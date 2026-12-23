@@ -2,13 +2,62 @@
 //! a line across the page.
 use super::*;
 
-/// How paragraphs are sorted.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SortParagraphs {
-    pub descending: bool,
+/// How paragraphs, or the rows of a table, are sorted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SortBy {
+    /// Column, or part of the paragraph, and whether from the last to the first: by the first one,
+    /// and by the next ones where that is the same. None is by the whole text.
+    pub keys: Vec<(Option<usize>, bool)>,
+    /// What goes between the parts of a paragraph.
+    pub between: char,
     /// By the number they start with; the ones without it go last.
     pub numeric: bool,
     pub match_case: bool,
+    /// The first one stays where it is.
+    pub header: bool,
+}
+impl Default for SortBy {
+    fn default() -> SortBy {
+        SortBy { keys: vec![(None, false)], between: '\t', numeric: false, match_case: false, header: false }
+    }
+}
+/// The most keys to sort by.
+pub const SORT_KEYS: usize = 8;
+
+/// A text as it is compared.
+pub(super) struct Key {
+    number: Option<f64>,
+    text: String,
+    exact: String,
+}
+impl Key {
+    fn of(t: &str, how: &SortBy) -> Key {
+        let t = t.trim();
+        let low = t.to_lowercase();
+        let number = how.numeric.then(|| leading_number(t)).flatten();
+        if how.match_case { Key { number, text: t.into(), exact: t.into() } } else { Key { number, text: plain(&low), exact: low } }
+    }
+    fn against(&self, b: &Key, descending: bool) -> std::cmp::Ordering {
+        use std::cmp::Ordering::*;
+        let text = || self.text.cmp(&b.text).then_with(|| self.exact.cmp(&b.exact));
+        let o = match (self.number, b.number) {
+            (Some(x), Some(y)) => x.total_cmp(&y).then_with(text),
+            // The ones without a number stay last either way.
+            (Some(_), None) => return Less,
+            (None, Some(_)) => return Greater,
+            _ => text(),
+        };
+        if descending { o.reverse() } else { o }
+    }
+}
+impl SortBy {
+    /// Those of a text; `part` gives each of its parts.
+    pub(super) fn keys_of(&self, part: impl Fn(Option<usize>) -> String) -> Vec<Key> {
+        self.keys.iter().take(SORT_KEYS).map(|k| Key::of(&part(k.0), self)).collect()
+    }
+    pub(super) fn compare(&self, a: &[Key], b: &[Key]) -> std::cmp::Ordering {
+        a.iter().zip(b).zip(&self.keys).map(|((a, b), k)| a.against(b, k.1)).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
+    }
 }
 
 /// What each press adds to or takes from the space before and after, in points.
@@ -54,6 +103,40 @@ fn plain(t: &str) -> String {
 fn ends_section(h: &Child) -> bool {
     matches!(h, Child::E(e) if e.is("sectPr") || e.is("p") && e.child("pPr").is_some_and(|q| q.child("sectPr").is_some()))
 }
+/// Whether each of these can go anywhere: a field, a comment, a bookmark… that starts in one and
+/// ends in another would be left with its end before its start.
+pub(super) fn can_be_sorted<'a>(pieces: impl Iterator<Item = &'a Elem>) -> R<()> {
+    for x in pieces {
+        let (mut depth, mut broken) = (0i32, false);
+        // By kind and number, from its start to its end.
+        let mut open: Vec<(String, String)> = vec![];
+        x.walk(&mut |y| {
+            if y.is("fldChar") {
+                match y.attr("fldCharType").as_deref() {
+                    Some("begin") => depth += 1,
+                    Some("end") => depth -= 1,
+                    _ => broken |= depth < 1,
+                }
+                broken |= depth < 0;
+            } else if let Some(k) = y.local().strip_suffix("Start").filter(|k| is_range(k)) {
+                open.push((k.into(), y.attr("id").unwrap_or_default()));
+            } else if let Some(k) = y.local().strip_suffix("End").filter(|k| is_range(k)) {
+                let id = y.attr("id").unwrap_or_default();
+                match open.iter().rposition(|o| o.0 == k && o.1 == id) {
+                    Some(i) => drop(open.swap_remove(i)),
+                    None => broken = true,
+                }
+            }
+        });
+        if broken || depth != 0 || !open.is_empty() {
+            return Err("un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar".into());
+        }
+    }
+    Ok(())
+}
+fn is_range(k: &str) -> bool {
+    matches!(k, "bookmark" | "perm") || k.ends_with("Range")
+}
 
 impl Editor {
     /// The paragraphs of a selection that are one after another: their parent and the places of
@@ -92,7 +175,7 @@ impl Editor {
         })
     }
     /// Puts the chosen paragraphs in order.
-    pub fn sort_paragraphs(&mut self, sel: Selection, how: SortParagraphs) -> R<Selection> {
+    pub fn sort_paragraphs(&mut self, sel: Selection, how: &SortBy) -> R<Selection> {
         let (parent, a, b) = self.siblings(sel)?;
         let p = self.root(parent).find(parent).ok_or("no se encuentra el párrafo")?;
         let range = &p.children[a..=b];
@@ -102,35 +185,20 @@ impl Editor {
         if range.iter().any(ends_section) {
             return Err("ahí cambia la sección: no se puede mover al otro lado".into());
         }
-        let places: Vec<usize> = (a..=b).filter(|k| matches!(&p.children[*k], Child::E(x) if x.is("p"))).collect();
+        let mut places: Vec<usize> = (a..=b).filter(|k| matches!(&p.children[*k], Child::E(x) if x.is("p"))).collect();
+        if how.header && !places.is_empty() {
+            places.remove(0);
+        }
         if places.len() < 2 {
             return Err("elige los párrafos que quieres ordenar".into());
         }
-        struct Key {
-            number: Option<f64>,
-            text: String,
-            exact: String,
-        }
-        let mut v: Vec<(Key, Child)> = places
+        can_be_sorted(places.iter().filter_map(|k| if let Child::E(x) = &p.children[*k] { Some(x) } else { None }))?;
+        let mut v: Vec<(Vec<Key>, Child)> = places
             .iter()
-            .filter_map(|k| if let Child::E(x) = &p.children[*k] { Some((self.logical(x.id).trim().to_string(), p.children[*k].clone())) } else { None })
-            .map(|(t, h)| {
-                let low = t.to_lowercase();
-                (Key { number: how.numeric.then(|| leading_number(&t)).flatten(), text: if how.match_case { t.clone() } else { plain(&low) }, exact: if how.match_case { t } else { low } }, h)
-            })
+            .filter_map(|k| if let Child::E(x) = &p.children[*k] { Some((self.logical(x.id), p.children[*k].clone())) } else { None })
+            .map(|(t, h)| (how.keys_of(|n| n.map_or(t.as_str(), |n| t.split(how.between).nth(n).unwrap_or("")).to_string()), h))
             .collect();
-        v.light_sort_by(|(a, _), (b, _)| {
-            use std::cmp::Ordering::*;
-            let text = || a.text.cmp(&b.text).then_with(|| a.exact.cmp(&b.exact));
-            let o = match (a.number, b.number) {
-                (Some(x), Some(y)) => x.total_cmp(&y).then_with(text),
-                // The ones without a number stay last either way.
-                (Some(_), None) => return Less,
-                (None, Some(_)) => return Greater,
-                _ => text(),
-            };
-            if how.descending { o.reverse() } else { o }
-        });
+        v.light_sort_by(|a, b| how.compare(&a.0, &b.0));
         let mut new = range.to_vec();
         for (k, (_, h)) in places.iter().zip(v) {
             new[k - a] = h;
@@ -147,6 +215,13 @@ impl Editor {
             e.reread()?;
             Ok((TextPos { p: first, i: 0 }, TextPos { p: last, i: e.len(last) }))
         })
+    }
+    /// The text of the first of the chosen paragraphs, and of a few more to see what is between
+    /// their parts.
+    pub fn first_texts(&self, sel: Selection) -> Vec<String> {
+        let Ok((parent, a, b)) = self.siblings(sel) else { return vec![] };
+        let Some(p) = self.root(parent).find(parent) else { return vec![] };
+        p.children[a..=b].iter().filter_map(|h| if let Child::E(x) = h { x.is("p").then(|| self.logical(x.id)) } else { None }).take(50).collect()
     }
     /// More space before and after the chosen paragraphs, or less.
     pub fn more_spacing(&mut self, sel: Selection, more: bool) -> R<Selection> {
@@ -265,16 +340,55 @@ mod tests {
         assert!(e.move_paragraphs((one, cell), false).is_err());
     }
     #[test]
+    fn by_several_parts_with_a_heading() {
+        let mut e = with(&["ciudad;hab;país", "Vigo;30;ES", "Lyon;100;FR", "ávila;5;ES", "Nice;30;FR"]);
+        let s = (nth(&e, 0), nth(&e, 4));
+        let how = SortBy { keys: vec![(Some(2), true), (Some(1), false)], between: ';', numeric: true, header: true, ..Default::default() };
+        e.sort_paragraphs(s, &how).unwrap();
+        assert_eq!(texts(&e), ["ciudad;hab;país", "Nice;30;FR", "Lyon;100;FR", "ávila;5;ES", "Vigo;30;ES"]);
+        // A part that is not there is empty, and more keys than there can be do no harm.
+        let keys = (0..50).map(|k| (Some(k + 40), k % 2 == 0)).collect();
+        e.sort_paragraphs((nth(&e, 0), nth(&e, 4)), &SortBy { keys, between: ';', ..Default::default() }).unwrap();
+        assert_eq!(texts(&e)[1], "Nice;30;FR");
+        e.undo(false);
+        e.undo(false);
+        assert_eq!(texts(&e)[1], "Vigo;30;ES");
+    }
+    #[test]
+    fn a_field_or_a_comment_of_several_is_not_split() {
+        let p = |a: &str, t: &str, b: &str| format!("<w:p>{a}<w:r><w:t>{t}</w:t></w:r>{b}</w:p>");
+        let begin = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>TOC</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>";
+        let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        let mark = |k: &str, id: u8| format!("<w:{k} w:id=\"{id}\"/>");
+        let cases = [
+            (begin.to_string(), end.to_string()),
+            (mark("commentRangeStart", 1), mark("commentRangeEnd", 1)),
+            ("<w:bookmarkStart w:id=\"3\" w:name=\"x\"/>".into(), mark("bookmarkEnd", 3)),
+        ];
+        for (a, b) in &cases {
+            // In one paragraph it goes with it; from one to another it stops the sorting.
+            for (body, fine) in [(p(a, "z", b) + &p("", "b", "") + &p("", "a", ""), true), (p(a, "z", "") + &p("", "b", b) + &p("", "a", ""), false)] {
+                let mut e = crate::edit_tests::editor_with(&body);
+                let s = (nth(&e, 0), nth(&e, 2));
+                assert_eq!(e.sort_paragraphs(s, &SortBy::default()).is_ok(), fine, "{a}");
+                assert_eq!(texts(&e), if fine { ["a", "b", "z"] } else { ["z", "b", "a"] });
+                let rows: String = body.split_inclusive("</w:p>").map(|p| format!("<w:tr><w:tc>{p}</w:tc></w:tr>")).collect();
+                let mut e = crate::edit_tests::editor_with(&format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid>{rows}</w:tbl><w:p/>"));
+                assert_eq!(e.sort_table(e.start(), &SortBy::default()).is_ok(), fine, "{a}, in a table");
+            }
+        }
+    }
+    #[test]
     fn sorts() {
         let mut e = with(&["título", "10 peras", "Ñu", "nube", "9 higos", "África", "zorro", "fin"]);
         let s = (nth(&e, 1), nth(&e, 6));
-        e.sort_paragraphs(s, SortParagraphs::default()).unwrap();
+        e.sort_paragraphs(s, &SortBy::default()).unwrap();
         assert_eq!(texts(&e), ["título", "10 peras", "9 higos", "África", "nube", "Ñu", "zorro", "fin"]);
         e.undo(false).unwrap();
-        e.sort_paragraphs(s, SortParagraphs { numeric: true, descending: true, ..Default::default() }).unwrap();
+        e.sort_paragraphs(s, &SortBy { numeric: true, keys: vec![(None, true)], ..Default::default() }).unwrap();
         assert_eq!(texts(&e), ["título", "10 peras", "9 higos", "zorro", "Ñu", "nube", "África", "fin"]);
         let one = nth(&e, 0);
-        assert!(e.sort_paragraphs((one, one), SortParagraphs::default()).is_err());
+        assert!(e.sort_paragraphs((one, one), &SortBy::default()).is_err());
     }
     #[test]
     fn space_and_a_line() {

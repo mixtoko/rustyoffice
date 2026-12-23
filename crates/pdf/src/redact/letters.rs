@@ -25,7 +25,7 @@ impl Ink {
     fn of(&mut self, s: &Shape, g: &Glyph) -> Option<Area> {
         let f = &s.faces[g.face as usize];
         let cx = &mut self.cx;
-        *self.known.entry((f.key, g.id)).or_insert_with(|| {
+        let ink = *self.known.entry((f.key, g.id)).or_insert_with(|| {
             let mut e = cx.builder(f.font()).size(1000.).hint(false).variations(f.variations()).build();
             let o = e.scale_outline(g.id)?;
             let b = o.bounds();
@@ -41,7 +41,9 @@ impl Ink {
                 b = [b[0] - 0.02, b[1] - 0.02, b[2] + 0.02, b[3] + 0.02];
             }
             Some(b)
-        })
+        });
+        let k = s.look.stretch;
+        if k == 1. { ink } else { ink.map(|b| [b[0] * k, b[1], b[2] * k, b[3]]) }
     }
 }
 

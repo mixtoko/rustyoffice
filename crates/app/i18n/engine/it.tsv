@@ -1151,3 +1151,8 @@ este grupo no se puede separar	questo gruppo non si può separare
 los comentarios solo se ponen en el texto del documento	i commenti si possono inserire solo nel testo del documento
 hay demasiadas excepciones	ci sono troppe eccezioni
 la excepción debe ser una sola palabra, sin espacios	l'eccezione deve essere una sola parola, senza spazi
+todavía no hay notas a las que poner esos signos	non ci sono ancora note a cui mettere quei segni
+los signos de las notas son hasta diez, sin letras ni cifras	i segni delle note sono al massimo dieci, senza lettere né cifre
+un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un campo, un commento o un segnalibro va dall'uno all'altro: non si possono ordinare
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alcuni oggetti incorporati vengono salvati così come sono, senza cambiare formato: altri programmi potrebbero non aprirli.
+Las macros de los objetos incrustados no se guardan.	Le macro degli oggetti incorporati non vengono salvate.

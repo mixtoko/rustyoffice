@@ -35,6 +35,30 @@ impl Dash {
             _ => Dash::Dashed,
         }
     }
+    /// How long each dash and each gap of a straight line are, in widths of it. None if it has no gaps.
+    pub fn rhythm(self) -> Option<&'static [u8]> {
+        match self {
+            Dash::Solid => None,
+            Dash::Points => Some(&[1, 1]),
+            Dash::Dashed => Some(&[3, 3]),
+            Dash::Pattern(v) => Some(v).filter(|v| v.iter().any(|k| *k > 0)),
+        }
+    }
+}
+/// The dashes of a line that goes from `i` to `f`; of those before `lo`, only the nearest ones.
+fn dashes(v: &'static [u8], g: f32, (i, f): (f32, f32), lo: f32) -> impl Iterator<Item = (f32, f32)> {
+    let (g, i, f, lo) = (g as f64, i as f64, f as f64, lo as f64);
+    let period = v.iter().map(|k| *k as f64 * g).sum::<f64>();
+    let mut k = i + ((lo - i) / period).floor().max(0.) * period;
+    if k < lo - 2. * period && i < lo {
+        // It begins so far away that where its dashes fall is lost.
+        k = lo;
+    }
+    v.chunks(2).cycle().map_while(move |p| {
+        let (start, end) = (k, (k + p[0] as f64 * g).min(f));
+        k += p.iter().map(|x| *x as f64 * g).sum::<f64>();
+        (start < f).then_some((start as f32, end as f32))
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -244,16 +268,13 @@ impl<'a> Canvas<'a> {
     pub fn line(&mut self, a: (f32, f32), b: (f32, f32), thickness: f32, color: Color, p: Dash) {
         let g = thickness.max(1.).round();
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let chunk = match p {
-            Dash::Solid => 0.,
-            Dash::Points => g.max(1.),
-            Dash::Dashed | Dash::Pattern(_) => g * 3.,
-        };
+        let rhythm = p.rhythm();
         if dx == 0. || dy == 0. {
             // Lines aligned with the pixels: sharp.
             let d = (g / 2.).floor();
             let h = dy == 0.;
             let (i, f) = if h { (a.0.min(b.0), a.0.max(b.0)) } else { (a.1.min(b.1), a.1.max(b.1)) };
+            let lim = self.clip;
             let mut put = |i: f32, f: f32| {
                 if h {
                     self.rect(i.round(), a.1.round() - d, f.round() - i.round(), g, color)
@@ -261,23 +282,12 @@ impl<'a> Canvas<'a> {
                     self.rect(a.0.round() - d, i.round(), g, f.round() - i.round(), color)
                 }
             };
-            if chunk == 0. {
-                put(i, f + 1.);
-            } else {
+            if let Some(v) = rhythm {
                 // Only what falls on screen, so huge lines are not walked.
-                let lim = self.clip;
                 let (lo, hi) = if h { (lim.x0, lim.x1) } else { (lim.y0, lim.y1) };
-                let mut k = i + ((lo as f32 - i) / (chunk * 2.)).floor().max(0.) * chunk * 2.;
-                let f = f.min(hi as f32);
-                while k < f {
-                    let end = (k + chunk).min(f);
-                    if h {
-                        self.rect(k.round(), a.1.round() - d, end.round() - k.round(), g, color)
-                    } else {
-                        self.rect(a.0.round() - d, k.round(), g, end.round() - k.round(), color)
-                    }
-                    k += chunk * 2.;
-                }
+                dashes(v, g, (i, f.min(hi as f32)), lo as f32).for_each(|(k, end)| put(k, end));
+            } else {
+                put(i, f + 1.);
             }
             return;
         }
@@ -291,14 +301,9 @@ impl<'a> Canvas<'a> {
             let (p, q) = (p(t0), p(t1));
             self.polygon(&[(p.0 + nx, p.1 + ny), (q.0 + nx, q.1 + ny), (q.0 - nx, q.1 - ny), (p.0 - nx, p.1 - ny)], color);
         };
-        if chunk == 0. {
-            run(0., 1.);
-        } else {
-            let mut k = 0.;
-            while k < l {
-                run(k / l, ((k + chunk) / l).min(1.));
-                k += chunk * 2.;
-            }
+        match rhythm {
+            Some(v) => dashes(v, g, (0., l), 0.).for_each(|(k, end)| run(k / l, end / l)),
+            None => run(0., 1.),
         }
     }
     /// Antialiased fill: 4 scanlines per pixel and exact horizontal coverage.
@@ -596,6 +601,40 @@ pub fn argb(px: &[u8]) -> Vec<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Each kind of dash is seen, the same from the edge as when the line begins far outside.
+    #[test]
+    fn dashes_of_straight_lines() {
+        let row = |x0: f32, thickness: f32, p: Dash| {
+            let mut px = vec![0xFFFFFF; 24 * 5];
+            Canvas::new(&mut px, 24, 5).line((x0, 2.), (30., 2.), thickness, 0, p);
+            px[2 * 24..3 * 24].iter().map(|c| if *c == 0 { '#' } else { '.' }).collect::<String>()
+        };
+        for (p, seen) in [
+            (Dash::Solid, "########################"),
+            (Dash::Points, "#.#.#.#.#.#.#.#.#.#.#.#."),
+            (Dash::Dashed, "###...###...###...###..."),
+            (Dash::Pattern(&[5, 3, 1, 3]), "#####...#...#####...#..."),
+            (Dash::Pattern(&[4, 2, 1, 2, 1, 2]), "####..#..#..####..#..#.."),
+        ] {
+            assert_eq!(row(0., 1., p), seen, "{p:?}");
+            assert_eq!(row(-240_000., 1., p), seen, "{p:?}");
+        }
+        assert_eq!(row(0., 2., Dash::Pattern(&[2, 1, 1, 1])), "####..##..####..##..####");
+        // However far it begins, it ends.
+        for x in [-1e12, -1e30, f32::MIN, f32::NEG_INFINITY, f32::NAN] {
+            row(x, 1., Dash::Pattern(&[8, 3, 3, 3]));
+        }
+        // Neither an empty pattern nor one without length hangs.
+        for v in [&[][..], &[0, 0]] {
+            assert_eq!(row(0., 1., Dash::Pattern(v)), "########################");
+        }
+        // Slanted, there are as many pieces.
+        let mut px = vec![0xFFFFFF; 40 * 40];
+        Canvas::new(&mut px, 40, 40).line((0., 0.), (39., 39.), 1., 0, Dash::Pattern(&[8, 3, 3, 3]));
+        let ink: Vec<bool> = (0..40).map(|i| px[i * 41] != 0xFFFFFF).collect();
+        let starts = (0..40).filter(|i| ink[*i] && (*i == 0 || !ink[*i - 1])).count();
+        assert!((6..=7).contains(&starts), "{starts}");
+    }
     #[test]
     fn many_pixels_are_blended_as_one() {
         let px: Vec<u32> = (0..4099u32).map(|i| i.wrapping_mul(2_654_435_761)).collect();

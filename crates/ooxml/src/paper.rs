@@ -1,4 +1,5 @@
 //! Paper sizes and margins on offer, the same for Word and Excel.
+use std::sync::atomic::{AtomicU8, Ordering};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -73,7 +74,44 @@ fn length(s: &str) -> Option<f32> {
     };
     n.trim().parse::<f32>().ok().map(|v| v * k).filter(|v| (10. ..20_000.).contains(v))
 }
-/// Width and height in points of the paper of a `pageSetup`, as it is held. A4 if it is not known.
+/// Countries whose usual paper is Letter, as the Unicode CLDR lists them.
+const LETTER: [&str; 14] = ["BZ", "CA", "CL", "CO", "CR", "GT", "MX", "NI", "PA", "PH", "PR", "SV", "US", "VE"];
+/// What the country of the machine uses: 0 not known, 1 A4, 2 Letter.
+static MACHINE: AtomicU8 = AtomicU8::new(0);
+
+/// The country of the machine, of its locale (`fr_CA.UTF-8`, `es-CO`), when that is what decides the
+/// paper: there are more countries than regional settings. `None` leaves it to those.
+pub fn set_machine(locale: Option<&str>) {
+    MACHINE.store(locale.and_then(country).map_or(0, |c| 1 + LETTER.contains(&c.as_str()) as u8), Ordering::Relaxed);
+}
+fn country(locale: &str) -> Option<String> {
+    let base = locale.split(['.', '@']).next()?;
+    base.split(['_', '-']).skip(1).find(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_alphabetic())).map(str::to_ascii_uppercase)
+}
+/// Whether the paper of the country is Letter and not A4.
+pub fn is_letter() -> bool {
+    use crate::regional::{selected, Regional};
+    match MACHINE.load(Ordering::Relaxed) {
+        1 => return false,
+        2 => return true,
+        _ => {}
+    }
+    matches!(selected(), Regional::EnUs | Regional::EnCa | Regional::EsMx)
+}
+/// The paper of the country, index into `PAPERS`.
+pub fn usual() -> u8 {
+    if is_letter() { 3 } else { 0 }
+}
+/// Its width and height in twentieths of a point.
+pub fn usual_twips() -> (u32, u32) {
+    let p = PAPERS[usual() as usize];
+    (p.1, p.2)
+}
+/// The same in points.
+pub fn usual_size() -> (f32, f32) {
+    if is_letter() { (612., 792.) } else { (595.3, 841.9) }
+}
+/// Width and height in points of the paper of a `pageSetup`, as it is held. That of the country if it is not known.
 pub fn of_sheet<S: AsRef<str>>(attr: impl Fn(&str) -> Option<S>) -> (f32, f32) {
     let own = attr("paperWidth").and_then(|v| length(v.as_ref())).zip(attr("paperHeight").and_then(|v| length(v.as_ref())));
     let listed = || {
@@ -82,7 +120,7 @@ pub fn of_sheet<S: AsRef<str>>(attr: impl Fn(&str) -> Option<S>) -> (f32, f32) {
         // To tenths: 595.3 x 841.9.
         Some(((a * MM * 10.).round() / 10., (b * MM * 10.).round() / 10.))
     };
-    let (a, b) = own.or_else(listed).unwrap_or((595.3, 841.9));
+    let (a, b) = own.or_else(listed).unwrap_or_else(usual_size);
     if attr("orientation").is_some_and(|o| o.as_ref() == "landscape") { (a.max(b), a.min(b)) } else { (a, b) }
 }
 /// How a `pageSetup` says a size in points: `paperSize`, and `paperWidth` and `paperHeight` if no
@@ -112,6 +150,13 @@ mod tests {
     use super::*;
     fn read(v: &[(&str, Option<String>)], landscape: bool) -> (f32, f32) {
         of_sheet(|k| if k == "orientation" { landscape.then_some("landscape") } else { v.iter().find(|a| a.0 == k)?.1.as_deref() })
+    }
+    #[test]
+    fn countries_of_letter_paper() {
+        // Not through `set_machine`, which is for the whole process.
+        let letter = |l| country(l).map(|c| LETTER.contains(&c.as_str()));
+        assert_eq!(["fr_CA.UTF-8", "es-CO", "es_CL@x", "en-US", "zh-Hant-TW", "en_DK", "de_DE.UTF-8"].map(letter), [Some(true), Some(true), Some(true), Some(true), Some(false), Some(false), Some(false)]);
+        assert_eq!(["es", "C", "C.UTF-8", "", "ca@valencia", "es-419"].map(letter), [None; 6]);
     }
     #[test]
     fn every_paper_on_offer_has_its_number() {

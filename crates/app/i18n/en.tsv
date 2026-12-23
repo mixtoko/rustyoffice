@@ -16,6 +16,7 @@ Nuevo texto	New Document
 Presentaciones	Presentations
 Procesador de textos	Word Processor
 Textos	Text Documents
+contenido::Textos	Text
 Abrir…	Open…
 Aquí saldrán los documentos que abras	Documents you open will show up here
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	That file is no longer there: remove it from the list with ×
@@ -4453,6 +4454,8 @@ Título y objetos	Title and Content
 Encabezado de sección	Section Header
 Dos objetos	Two Content
 Solo el título	Title Only
+Este objeto está en un formato antiguo: {}	This object is in an old format: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	If you change and save it, the document will keep it as {}.
 A pantalla completa	Full screen
 Transiciones y tiempos de las diapositivas	Slide transitions and timings
 Al abrirlo	On opening
@@ -4636,7 +4639,46 @@ Comillas y excepciones	Quotes and Exceptions
 Las del idioma ({} {})	Those of the language ({} {})
 Palabras con DOs MAyúsculas	Words with TWo INitial capitals
 Seguido de	Followed by
+Anchura (%)	Width (%)
+Relieve	Relief
+Realzado	Raised
+Grabado	Sunken
+La anchura de las letras va del 1 al 600 %	The width of the letters goes from 1 to 600%
+Línea de las notas al pie…	Footnote Line…
+Línea de las notas al pie	Footnote Line
+Largo (% del texto)	Length (% of the text)
+El largo de la línea va del 1 al 100 %	The length of the line goes from 1 to 100%
+El grosor de la línea va de 0,25 a 12 pt	The width of the line goes from 0.25 to 12 pt
+Signo delante del número	Sign before the number
+Signo detrás del número	Sign after the number
+Los signos se escriben en cada nota: pon antes una	The signs are written in each note: add one first
+Línea entre párrafos iguales	Line between similar paragraphs
+Separación del texto (pt)	Padding (pt)
+Parte {}	Part {}
+Todo el párrafo	Whole paragraph
+Separación entre las partes	Separator between the parts
+El primer párrafo es el encabezado	The first paragraph is the heading
+Barra vertical	Vertical bar
+     Línea de las notas al pie…	     Footnote Line…
+está vacía	is empty
+no está vacía	is not empty
+Cifras enteras como mínimo	Minimum integer digits
+Contable	Accounting
+Contable doble	Double accounting
+Ft	Ft
+Los que ya usa el libro	Already used in the workbook
+Muy fino	Hairline
+Raya y dos puntos	Dash dot dot
+Rayas gruesas	Medium dashes
+Raya y punto gruesos	Medium dash dot
+Raya y dos puntos gruesos	Medium dash dot dot
+Raya y punto inclinados	Slanted dash dot
+Celdas enteras	Entire cells
+En las fórmulas	In formulas
+Celdas enteras o en las fórmulas	Entire cells or in formulas
 relleno::Patrón	Pattern
+Palabras parecidas (Alt+P)	Similar words (Alt+P)
+El orden nuevo no queda en el registro de cambios.	The new order is not recorded as a change.
 Encabezado y pie	Header and footer
 Encuadernación	Binding
 Márgenes	Margins

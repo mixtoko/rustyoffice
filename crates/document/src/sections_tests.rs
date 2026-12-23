@@ -105,6 +105,101 @@ fn notes_that_start_again_and_their_place() {
     assert_eq!((marks(&e), e.note_numbering(false)), (vec!["1".into(), "2".into(), "3".into()], NoteNumbering::default()));
 }
 #[test]
+fn signs_and_line_of_the_notes() {
+    let mut e = editor_with(&paragraphs(&["a", "b"]));
+    let s = (e.start(), e.start());
+    assert_eq!(e.note_signs(false), None);
+    assert!(e.set_note_signs(s, false, &["(".into(), ")".into()]).is_err());
+    let p = at(&e, "a").p;
+    e.insert_note((TextPos { p, i: 1 }, TextPos { p, i: 1 }), false).unwrap();
+    assert_eq!(e.note_signs(false), Some(Default::default()));
+    e.set_note_signs(s, false, &["[".into(), " ]\n".into()]).unwrap();
+    let p = at(&e, "b").p;
+    let r = e.insert_note((TextPos { p, i: 1 }, TextPos { p, i: 1 }), false).unwrap();
+    // The new ones are like those there were, and are typed in as always.
+    e.write(r, "texto", &[]).unwrap();
+    let texts = |d: &crate::Document| d.notes.iter().map(|n| { let mut s = String::new(); crate::paragraphs(&n.blocks, &mut |p| s += &p.text()); s }).collect::<Vec<_>>();
+    assert_eq!(texts(&e.doc), ["[1 ] ", "[2 ] texto"]);
+    let line = crate::NoteLine { width: 0.5, thickness: 1.5, color: 0xC00000, side: 0 };
+    e.set_note_line(s, Some(line)).unwrap();
+    let near = |l: Option<crate::NoteLine>| l.is_some_and(|l| (l.width - 0.5).abs() < 0.01 && l.thickness == 1.5 && l.color == 0xC00000 && l.side == 0);
+    assert!(near(e.doc.note_line), "{:?}", e.doc.note_line);
+    let x = part(&mut e, "word/settings.xml");
+    assert!(x.contains("<w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>"), "{x}");
+    let d = crate::Document::from_package(&mut ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap()).unwrap();
+    assert!(near(d.note_line) && texts(&d) == texts(&e.doc));
+    e.set_note_line(s, Some(crate::NoteLine::NONE)).unwrap();
+    assert_eq!(e.doc.note_line, Some(crate::NoteLine::NONE));
+    e.set_note_line(s, None).unwrap();
+    assert!(e.doc.note_line.is_none() && part(&mut e, "word/footnotes.xml").contains("<w:separator/>"));
+    e.undo(false);
+    e.undo(false);
+    assert!(near(e.doc.note_line));
+    e.set_note_signs(s, false, &Default::default()).unwrap();
+    assert_eq!(texts(&e.doc), ["1 ", "2 texto"]);
+}
+#[test]
+fn signs_of_the_notes_do_not_take_their_text() {
+    let mut e = editor_with(&paragraphs(&["a", "b", "c"]));
+    for t in ["a", "b", "c"] {
+        let p = at(&e, t).p;
+        e.insert_note((TextPos { p, i: 1 }, TextPos { p, i: 1 }), false).unwrap();
+    }
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = part(&mut e, "word/footnotes.xml");
+    let mut parts = x.split("<w:footnoteRef/>");
+    let mut x = parts.next().unwrap().to_string();
+    let long = "Véase la obra completa del autor";
+    for (p, t) in parts.zip([format!(" {long}"), ")".into(), ")Ibíd.".into()]) {
+        x += &format!("<w:footnoteRef/><w:t xml:space=\"preserve\">{t}</w:t>{p}");
+    }
+    q.set("word/footnotes.xml", x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let s = (e.start(), e.start());
+    assert_eq!(e.note_signs(false), Some([String::new(), ")".into()]));
+    let texts = |d: &crate::Document| d.notes.iter().map(|n| { let mut s = String::new(); crate::paragraphs(&n.blocks, &mut |p| s += &p.text()); s }).collect::<Vec<_>>();
+    for (new, want) in [(["[", "]"], ["[1] ", "[2] ", "[3]Ibíd. "]), (["", ""], ["1 ", "2 ", "3Ibíd. "]), (["", "."], ["1. ", "2. ", "3.Ibíd. "])] {
+        e.set_note_signs(s, false, &new.map(String::from)).unwrap();
+        let want = want.map(|w| w.to_string());
+        assert_eq!(texts(&e.doc), [want[0].trim_end().to_string() + &format!(" {long} "), want[1].clone(), want[2].clone()]);
+    }
+    assert!(e.set_note_signs(s, false, &["nota ".into(), String::new()]).is_err());
+    let d = crate::Document::from_package(&mut ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap()).unwrap();
+    assert_eq!(texts(&d), texts(&e.doc));
+    e.undo(false);
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(texts(&e.doc)[2], "3)Ibíd. ");
+}
+/// The separators may have other numbers, and none is written twice.
+#[test]
+fn separators_with_other_numbers() {
+    let mut e = editor_with(&paragraphs(&["a"]));
+    e.insert_note((e.start(), e.start()), false).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = part(&mut e, "word/footnotes.xml");
+    let x = x.replace("w:id=\"1\"", "w:id=\"2\"").replace("w:id=\"0\"", "w:id=\"1\"").replace("w:id=\"-1\"", "w:id=\"0\"");
+    q.set("word/footnotes.xml", x.into_bytes());
+    let main = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    q.set("word/document.xml", main.replace("footnoteReference w:id=\"1\"", "footnoteReference w:id=\"2\"").into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    e.set_note_line((e.start(), e.start()), Some(crate::NoteLine::NONE)).unwrap();
+    let x = part(&mut e, "word/settings.xml");
+    assert!(x.contains("<w:footnote w:id=\"0\"/><w:footnote w:id=\"1\"/></w:footnotePr>") && x.matches("<w:footnote ").count() == 2, "{x}");
+}
+#[test]
+fn absurd_note_lines() {
+    for (sz, ind) in [("-9", "-5000"), ("99999999", "99999999"), ("nan", "x"), ("0", "0")] {
+        let mut e = editor_with(&paragraphs(&["a"]));
+        e.insert_note((e.start(), e.start()), false).unwrap();
+        let x = part(&mut e, "word/footnotes.xml").replace("<w:r><w:separator/></w:r>", "").replacen("<w:pPr>", &format!("<w:pPr><w:pBdr><w:top w:val=\"single\" w:sz=\"{sz}\" w:color=\"auto\"/></w:pBdr><w:ind w:left=\"{ind}\" w:right=\"{ind}\"/>"), 1);
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        q.set("word/footnotes.xml", x.into_bytes());
+        let l = crate::Document::from_package(&mut q).unwrap().note_line.unwrap();
+        assert!((0. ..=1.).contains(&l.width) && (0. ..=12.).contains(&l.thickness), "{l:?}");
+    }
+}
+#[test]
 fn a_whole_document() {
     let mut other = editor_with(&paragraphs(&["uno", "dos"]));
     other.insert_note((at(&other, "uno"), at(&other, "uno")), false).unwrap();

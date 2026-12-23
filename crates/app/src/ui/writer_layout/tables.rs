@@ -150,38 +150,10 @@ impl App {
                 }
                 self.edit_word(|e, s| e.cell_props(s, &p));
             }
-            Am::Sort => {
-                let tab = self.layout_tab();
-                let cols = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().map(|s| (e.table_columns(s.p), s)))).flatten();
-                let Some((cols, s)) = cols.filter(|c| !c.0.is_empty()) else { return self.notify("El cursor no está en una tabla".to_string()) };
-                let col = self.vw_layout().and_then(|v| v.with_editor(|e| e.column_of(s.p))).flatten().unwrap_or(0);
-                let names = cols.iter().enumerate().map(|(i, c)| if c.trim().is_empty() { trf!("Columna {}", i + 1) } else { format!("{} ({})", c.trim(), i + 1) }).collect();
-                let d = Dialog::new(
-                    "Ordenar filas",
-                    Target::Sort,
-                    vec![
-                        ("Por la columna", Value::Choose(col.min(cols.len() - 1), names)),
-                        ("Orden", Value::Choose(0, vec!["De menor a mayor".into(), "De mayor a menor".into()])),
-                        ("La primera fila es la cabecera", Value::Check(true)),
-                    ],
-                    tab,
-                );
-                self.writer_layout.dialog = Some(d);
-            }
+            Am::Sort => self.open_sort_text(true),
             _ => {}
         }
     }
-    pub(super) fn accept_table(&mut self, d: &Dialog) -> Result<(), String> {
-        let choose = |i: usize| match d.fields.get(i).map(|c| &c.1) {
-            Some(Value::Choose(k, _)) => *k,
-            _ => 0,
-        };
-        let header = matches!(d.fields.get(2).map(|c| &c.1), Some(Value::Check(true)));
-        let (col, desc) = (choose(0), choose(1) == 1);
-        self.edit_word(|e, s| e.sort_table(s.1, col, desc, header));
-        Ok(())
-    }
-
     /// A press on a column edge starts dragging it. `true` if it was one.
     pub(super) fn column_click(&mut self, x: f32, y: f32) -> bool {
         let tab = self.layout_tab();

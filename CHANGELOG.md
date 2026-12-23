@@ -24,20 +24,53 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   already saved keep their lines and pages.
 - A column hidden in an XLSX that LibreOffice saved stays hidden: it was shown again.
 - A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
+- Straight lines of dashes and dots are drawn as such, on screen and in the PDF: all of them looked like plain dashes.
+- Turned and stacked text is drawn with its underline and its strike, and accounting formats with their strike. Double borders
+  written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
 - Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
   PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
-- **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file.
+- **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file. They
+  and the turned shapes take in the line, and leave free in the text, the place they are seen in, and a click on them finds them. The
+  space around that Word reads follows when their size changes. A group with something turned stays at its height from an ODT.
 - **The coloured tables of new DOCX documents keep their colours when LibreOffice saves them**: they carry their theme.
 - In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
 - The footer of our ODT files is at its height in LibreOffice, sparklines past the last value are printed, and a chart without a
   background keeps its frame.
 
+### In every app
+- **Embedded objects** are kept in ODT, ODP and ODG too, and from one format to another. Opening a document does not wait for the
+  pictures of the objects of LibreOffice: each one is drawn when it is seen, and the original is kept. An object copied in a text is
+  pasted as an object in another text or a slide.
+
 ### Changed
 - **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
   that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
-  seek, equations...) are now like the rest, and fit in narrow windows.
+  seek, equations...) are now like the rest.
+- **Every dialog fits in a window of 420 pixels**: tabs, fields and buttons go on in another line, and long paths in messages too.
+- **New documents, sheets and drawings are on Letter paper where the country uses it**: United States, Canada, Mexico, Colombia...
+  It is the country of the regional settings, or that of the system if none is chosen. So are sheets that say no paper, notes and
+  handouts.
+- Dialogs show decimals with the sign of the regional settings, and take both; lengths are in inches for the United States unless
+  another unit is chosen.
+
+### RustyWriter
+- **Outline, shadow, relief and width of the letters** are shown on screen and in PDF, and can be chosen in the Character dialog.
+- Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
+- Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
+- Sort by up to eight columns, or parts of the paragraphs separated by tabs, semicolons, commas or spaces, with a heading. What would
+  break a field, a comment or a bookmark is not sorted, and says so.
+- Find similar words (Alt+P in the find bar, in every app), with a letter or two that are not the same.
+- The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
+
+### RustyCalc
+- Format Cells: more currencies, the least digits of the whole part (`00123`), the codes the workbook already uses, all the line
+  styles of Excel for the borders (hairline, dash and dot, slanted…), and double and accounting underlines. Before, those lines
+  were drawn as the nearest one, and an accounting format lost its underline.
+- Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
+  results (the `…` button of the bar).
+- Standard filter: "is empty" and "is not empty".
 
 ## [0.5.1-alpha] - 2026-12-23
 

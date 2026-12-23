@@ -10,8 +10,10 @@ use std::sync::Arc;
 /// Pages shared between threads; those of a workbook are drawn as they are asked for.
 pub type Pages = Arc<dyn PageList + Send + Sync>;
 
-/// A4 portrait, in points.
-pub const A4: (f32, f32) = (595.3, 841.9);
+/// The paper of the country, upright, in points.
+pub fn sheet() -> (f32, f32) {
+    ooxml::paper::usual_size()
+}
 
 /// Pages of a range like "1-3, 5, 8-" (from 1), in the written order.
 pub fn page_range(s: &str, total: usize) -> Result<Vec<usize>, String> {
@@ -126,14 +128,14 @@ pub fn fit(p: (f32, f32), c: [f32; 4]) -> (f32, f32, f32) {
     (k, c[0] + (c[2] - p.0 * k) / 2., c[1] + (c[3] - p.1 * k) / 2.)
 }
 
-/// Header, date, footer and number of the notes of slide `i` of those in `page`, on A4.
+/// Header, date, footer and number of the notes of slide `i` of those in `page`, on the paper of the country.
 pub fn notes_edges(page: &NotesPage, i: usize, f: &mut Fonts) -> Vec<Command> {
     edges(page, page.numbers.get(i).copied().unwrap_or(i) as i64 + page.first, f)
 }
 /// The same with that number: a handout has several slides, and its own.
 fn edges(page: &NotesPage, number: i64, f: &mut Fonts) -> Vec<Command> {
     use presentation::edit::{date_shown, FooterDate};
-    let (w, h) = A4;
+    let (w, h) = sheet();
     let (size, face) = (11., f.find(page.font.as_deref().unwrap_or("Carlito"), false, false));
     let date = match &page.date {
         Some(FooterDate::Auto(k)) => date_shown(*k),
@@ -164,13 +166,13 @@ pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: 
         render::for_paper(&mut p.commands);
         return Some(p);
     }
-    let (w, h) = A4;
+    let (w, h) = sheet();
     let mut p = Page { width: w, height: h, ..Default::default() };
     let frame = |p: &mut Page, k: f32, x: f32, y: f32, d: &Page| p.commands.extend(render::frame(x, y, d.width * k, d.height * k, 0.5, 0x808080));
     match c {
         Content::Notes => {
             let d = &*chunk[0];
-            // The page of the notes master, on A4.
+            // The page of the notes master, on the paper of the country.
             let (kp, px, py) = fit(page.size, [0., 0., w, h]);
             let at = |b: [f32; 4]| [px + b[0] * kp, py + b[1] * kp, b[2] * kp, b[3] * kp];
             let (k, x, y) = fit((d.width, d.height), at(page.slide));
@@ -297,7 +299,7 @@ impl Source {
         }
         match self.content {
             Content::Pages => self.font.size(*self.selected.get(i)?),
-            _ => Some(A4),
+            _ => Some(sheet()),
         }
     }
     /// Pages of the document that go on that one.
@@ -331,25 +333,26 @@ struct Item {
     before: f32,
     color: u32,
 }
-/// Pages of A4 with those paragraphs, one after another.
+/// Pages with those paragraphs, one after another.
 fn flow(items: &[Item], f: &mut Fonts) -> Vec<Page> {
     const M: f32 = 56.;
-    let fresh = || Page { width: A4.0, height: A4.1, ..Default::default() };
+    let (w, h) = sheet();
+    let fresh = || Page { width: w, height: h, ..Default::default() };
     let mut v = vec![fresh()];
     let mut y = M;
     for it in items {
         let face = f.find("Carlito", it.bold, false);
         let run = [crate::text::Run { text: it.text.chars().take(50_000).collect(), face, size: it.size, color: it.color, underline: false, strike: false, rise: 0. }];
-        let lines = crate::text::compose(&run, Some(A4.0 - 2. * M - it.left), f32::MAX, f);
+        let lines = crate::text::compose(&run, Some(w - 2. * M - it.left), f32::MAX, f);
         if y > M {
             y += it.before;
         }
         // A title does not stay alone at the foot of the page.
-        if it.bold && y + 4. * it.size > A4.1 - M {
-            y = A4.1;
+        if it.bold && y + 4. * it.size > h - M {
+            y = h;
         }
         for l in lines {
-            if y + l.height() > A4.1 - M {
+            if y + l.height() > h - M {
                 if v.len() >= 3000 {
                     return v;
                 }
@@ -492,11 +495,11 @@ mod tests {
         let selected: Vec<usize> = (0..7).collect();
         assert_eq!(output(&d, &notes, &look, &selected, Content::Pages, 2, &mut f).unwrap().commands.len(), 1);
         let p = output(&d, &notes, &look, &selected, Content::Notes, 3, &mut f).unwrap();
-        assert_eq!((p.width, p.height), A4);
+        assert_eq!((p.width, p.height), sheet());
         // The slide fits on top, whole and scaled, with its link in place.
         let Some(Command::Rect { w, color: 3, .. }) = p.commands.iter().find(|o| matches!(o, Command::Rect { .. })) else { panic!() };
         assert!((w - p.links[0].bbox[2] * 100. / 720.).abs() < 0.1);
-        assert!((p.links[0].bbox[2] - look.slide[2] * A4.0 / look.size.0).abs() < 0.1);
+        assert!((p.links[0].bbox[2] - look.slide[2] * sheet().0 / look.size.0).abs() < 0.1);
         let texts = p.commands.iter().filter(|o| matches!(o, Command::Text { .. })).count();
         assert!(texts > 3, "las notas van debajo, en varias líneas");
         // The number is that of the slide, whatever else is printed.

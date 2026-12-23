@@ -24,6 +24,10 @@ pub fn read(content: &El, styles: &El, jobs: &[(El, bool)], z: &mut Zip) -> Foun
         o.shapes(e, if *in_styles { Scope::Styles } else { Scope::Content }, &mut p, &mut v, 0);
         shapes.push(v.pop());
     }
+    if !p.objects.is_empty() {
+        // In a group of a DOCX there is no place for them.
+        p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
+    }
     let numbers: HashMap<u32, u32> = o.ids.borrow().iter().filter_map(|(s, n)| Some((*n, s.parse().ok()?))).collect();
     fn renumber(f: &mut Shape, m: &HashMap<u32, u32>) {
         f.id = f.id.and_then(|i| m.get(&i).copied());

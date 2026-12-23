@@ -34,7 +34,7 @@ fn detail(i: &Issue, n: usize) -> String {
     match i.problem {
         Problem::NoAltText => trf!("Imagen u objeto {}", n),
         Problem::HeadingJump { before, level } => trf!("Del nivel {} al {}: {}", before, level, i.text),
-        Problem::LowContrast { ratio, .. } => format!("{} ({}:1)", i.text, format!("{ratio:.1}").replace('.', ",")),
+        Problem::LowContrast { ratio, .. } => format!("{} ({}:1)", i.text, crate::regional::decimal(format!("{ratio:.1}"))),
         _ => i.text.clone(),
     }
 }

@@ -29,6 +29,7 @@ pub(in super::super) const ON: u8 = 14;
 pub(in super::super) const BOLD: u8 = 15;
 const ITALIC: u8 = 16;
 pub(in super::super) const COLOR: u8 = 17;
+pub(in super::super) const FONT: u8 = 20;
 pub(in super::super) const ALIGN: u8 = 18;
 pub(in super::super) const FOLLOW: u8 = 19;
 
@@ -85,7 +86,7 @@ impl Form {
         let l = &self.levels[self.level];
         let (a, _, b) = parts(l, self.level);
         let bullet = l.format == "bullet";
-        vec![(BULLET, if bullet { l.text.clone() } else { "•".into() }), (BEFORE, if bullet { String::new() } else { a }), (AFTER, if bullet { ".".into() } else { b }), (START, l.start.to_string()), (LEFT, cm(l.left)), (HANGING, cm(l.hanging))]
+        vec![(BULLET, if bullet { l.text.clone() } else { "•".into() }), (BEFORE, if bullet { String::new() } else { a }), (AFTER, if bullet { ".".into() } else { b }), (START, l.start.to_string()), (LEFT, cm(l.left)), (HANGING, cm(l.hanging)), (FONT, l.look.font.clone().unwrap_or_default())]
     }
     fn show(&self, d: &mut Dialog) {
         for (id, s) in self.fields() {
@@ -109,6 +110,8 @@ impl Form {
         let measure = |id: u8, was: f32, least: f32| if d.text(id).trim() == cm(was) { Ok(was) } else { measures::between(d.text(id), least * CM..=50. * CM) };
         l.left = measure(LEFT, l.left, 0.)?;
         l.hanging = measure(HANGING, l.hanging, -50.)?;
+        // Empty, that of the text.
+        l.look.font = Some(d.text(FONT).trim().chars().take(100).collect::<String>()).filter(|f| !f.is_empty());
         Ok(l)
     }
     fn keep(&mut self, d: &Dialog) {
@@ -138,7 +141,7 @@ impl Content for Form {
             v.extend(presets().iter().map(|p| (0..3).map(|i| first_mark(p, i)).collect::<Vec<_>>().join("   ")));
             rows.push(vec![Control::Checkbox { id: ON, text: "Numerar los títulos".into(), on: self.on }, Control::Dropdown { id: PRESET, width: 240., options: v, selected: self.preset }]);
         }
-        let mut right = vec![vec![tag("Tipo"), Control::Dropdown { id: FORMAT, width: 160., options: FORMATS.iter().map(|f| f.0.to_string()).collect(), selected: FORMATS.iter().position(|f| f.1 == l.format).unwrap_or(1) }]];
+        let mut right = vec![vec![tag("Tipo"), Control::Dropdown { id: FORMAT, width: 160., options: FORMATS.iter().map(|f| f.0.to_string()).collect(), selected: FORMATS.iter().position(|f| f.1 == l.format).unwrap_or(1) }, tag("Fuente"), Control::Combo { id: FONT, width: 140., kind: picker::Kind::Font }]];
         if l.format == "bullet" {
             right.push(vec![tag("Viñeta"), Control::TextField { id: BULLET, width: 50. }]);
         } else {

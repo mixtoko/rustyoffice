@@ -206,6 +206,8 @@ impl Writer<'_> {
         if let Some(i) = self.by_data.get(&k) {
             return Some(*i);
         }
+        let seen = ooxml::stand_in::of(data).and_then(|_| ooxml::stand_in::now(data));
+        let data = seen.as_ref().unwrap_or(data);
         let (media, ext) = media_type(data)?;
         let i = self.images.len();
         self.images.push(Image { name: format!("images/image{}.{ext}", i + 1), media, data: data.clone() });

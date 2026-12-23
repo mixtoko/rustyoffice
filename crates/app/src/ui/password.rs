@@ -403,6 +403,7 @@ impl App {
         let Some(path) = file else {
             self.following = After::Nothing;
             self.forget_lighter();
+            self.let_object_go();
             return None;
         };
         match purpose {

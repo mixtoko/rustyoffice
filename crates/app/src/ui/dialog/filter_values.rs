@@ -4,7 +4,7 @@ use ::spreadsheet::filter::{Comparison, Condition, Criterion};
 use ::spreadsheet::Range;
 
 /// What the condition lists offer, in order.
-const CONDITIONS: [&str; 12] = [
+const CONDITIONS: [&str; 14] = [
     "es igual a",
     "no es igual a",
     "es mayor que",
@@ -17,7 +17,11 @@ const CONDITIONS: [&str; 12] = [
     "no termina en",
     "contiene",
     "no contiene",
+    "está vacía",
+    "no está vacía",
 ];
+/// The first of the two that need no value.
+const BLANK: usize = 12;
 /// Only for the first condition: they take a number of items or a percent.
 const BEST: [&str; 4] = ["los N mayores", "los N menores", "el N % mayor", "el N % menor"];
 
@@ -57,6 +61,9 @@ fn unescaped(s: &str) -> Option<String> {
 fn read(k: &Condition) -> (usize, String) {
     let v = k.value.as_str();
     let same = k.op == Comparison::Equals;
+    if v.trim().is_empty() && matches!(k.op, Comparison::Equals | Comparison::NotEquals) {
+        return (BLANK + !same as usize, String::new());
+    }
     let simple = |op: usize| (op, unescaped(v).unwrap_or_else(|| v.to_string()));
     match k.op {
         Comparison::Equals | Comparison::NotEquals => {
@@ -98,6 +105,9 @@ fn condition(op: usize, text: &str) -> Condition {
         8 => (Comparison::Equals, format!("*{}", escape(t))),
         9 => (Comparison::NotEquals, format!("*{}", escape(t))),
         10 => (Comparison::Equals, format!("*{}*", escape(t))),
+        BLANK => (Comparison::Equals, String::new()),
+        // As Excel writes it.
+        13 => (Comparison::NotEquals, " ".into()),
         _ => (Comparison::NotEquals, format!("*{}*", escape(t))),
     };
     Condition { op, value }
@@ -170,11 +180,17 @@ impl Content for Standard {
         let best = self.op1 >= CONDITIONS.len();
         let mut v = vec![
             vec![Control::Label("Columna".into()), dropdown(COLUMN, 300., self.columns.iter().map(|c| c.1.clone()).collect(), self.col)],
-            vec![dropdown(OP1, 220., ops1, self.op1), Control::TextField { id: V1, width: 280. }],
+            vec![dropdown(OP1, 220., ops1, self.op1)],
         ];
+        if !(BLANK..CONDITIONS.len()).contains(&self.op1) {
+            v[1].push(Control::TextField { id: V1, width: 280. });
+        }
         if !best {
             v.push(vec![dropdown(UNION, 220., vec![tr("y además"), tr("o bien")], (!self.y) as usize)]);
-            v.push(vec![dropdown(OP2, 220., ops2, self.op2), Control::TextField { id: V2, width: 280. }]);
+            v.push(vec![dropdown(OP2, 220., ops2, self.op2)]);
+            if self.op2 <= BLANK {
+                v[3].push(Control::TextField { id: V2, width: 280. });
+            }
         }
         v.push(vec![Control::Muted("En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».".into())]);
         v.push(vec![Control::Button { id: REMOVE, text: "Quitar el filtro de esta columna".into() }]);
@@ -251,7 +267,7 @@ mod tests {
 
     #[test]
     fn conditions_round_trip() {
-        for (op, t, value) in [(0, "1,5", "1.5"), (6, "a*b", "a~*b*"), (10, "rojo", "*rojo*"), (9, "és", "*és"), (11, "x", "*x*"), (0, "a?c", "a?c"), (3, "10", "10")] {
+        for (op, t, value) in [(0, "1,5", "1.5"), (6, "a*b", "a~*b*"), (10, "rojo", "*rojo*"), (9, "és", "*és"), (11, "x", "*x*"), (0, "a?c", "a?c"), (3, "10", "10"), (12, "", ""), (13, "", " ")] {
             let k = condition(op, t);
             assert_eq!(k.value, value, "{op} {t}");
             let back = if op == 0 && t.contains('?') { (0, "a?c".to_string()) } else { (op, if op == 0 { value.into() } else { t.into() }) };

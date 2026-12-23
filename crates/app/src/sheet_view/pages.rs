@@ -402,6 +402,42 @@ mod tests {
         assert_eq!(order(&l), [(false, true), (true, true)]);
     }
 
+    /// Every kind of underline and the strike are drawn once, whichever way the text goes.
+    #[test]
+    fn underlines_of_turned_and_accounting_cells() {
+        use spreadsheet::{styles::HAlign, Restyle};
+        let code = "_($* #,##0.00_);_($* (#,##0.00);_(@_)";
+        for (rotation, format) in [(0, "General"), (0, code), (30, "General"), (90, "General"), (-45, "General"), (255, "General")] {
+            for (single, double, accounting, strike) in [(false, false, false, false), (true, false, false, false), (true, false, true, false), (true, true, false, false), (true, true, true, false), (true, false, false, true), (false, false, false, true)] {
+                let (mut l, mut e) = workbook(vec![(0, 0, "12".into())]);
+                let mut v = vec![Restyle::Rotation(rotation), Restyle::Format(format.into()), Restyle::HAlign(HAlign::General)];
+                if single {
+                    v.push(Restyle::Underlined { double, accounting });
+                }
+                v.push(Restyle::Strike(strike));
+                e.style(&mut l, 0, Range::single(0, 0), &|_, _| v.clone()).unwrap();
+                e.width(&mut l, 0, 0, 0, 150.).unwrap();
+                let mut v = SheetView::fresh(l);
+                v.paper = true;
+                let h = v.sheet().unwrap();
+                let o = v.on_paper(&h, Range::single(0, 0), (None, None), 1., &mut Fonts::default()).commands;
+                let lines: Vec<_> = o.iter().filter_map(|c| match c { Command::Line { x0, y0, x1, y1, .. } => Some((*x0, *y0, *x1, *y1)), _ => None }).collect();
+                let what = format!("{rotation} {format} {single} {double} {accounting} {strike}");
+                let letters = if rotation == 255 { 2 } else { 1 };
+                // The symbol and the figure of accounting are struck each on its side.
+                let strikes = if format == code { 2 } else { 1 };
+                assert_eq!(lines.len(), letters * (single as usize + double as usize + strike as usize * strikes), "{what}: {lines:?}");
+                for (i, a) in lines.iter().enumerate() {
+                    assert!((a.0 - a.2).hypot(a.1 - a.3) > 3., "{what}: {a:?}");
+                    assert!(lines[..i].iter().all(|b| (a.0 - b.0).hypot(a.1 - b.1) > 0.5), "{what}: twice at the same place {lines:?}");
+                    if rotation != 255 {
+                        let turned = (a.1 - a.3).atan2(a.2 - a.0).to_degrees();
+                        assert!((turned - rotation as f32).abs() < 0.1, "{what}: {turned}");
+                    }
+                }
+            }
+        }
+    }
     /// A page is only taken as good without drawing it when drawing it would say the same.
     #[test]
     fn a_glance_agrees_with_drawing() {

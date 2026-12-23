@@ -188,6 +188,22 @@ impl Map {
     }
 }
 
+impl SlidesView {
+    /// The thumbnail of a page, which is made again if it lacks something.
+    fn keep_thumbnail(&mut self, key: u64, p: &Page, (w, h): (usize, usize), painter: &mut Painter) {
+        painter.unfinished = false;
+        self.thumbnails.insert(key, Map::from_page(p, w, h, 0xFFFFFF, painter));
+        if painter.unfinished {
+            self.unfinished.push(key);
+        }
+    }
+    pub(super) fn finish_thumbnails(&mut self) {
+        for k in std::mem::take(&mut self.unfinished) {
+            self.thumbnails.remove(&k);
+        }
+    }
+}
+
 /// The slide being edited, drawn with its shapes recorded.
 pub(super) struct Sheet {
     i: usize,
@@ -281,6 +297,8 @@ pub struct SlidesView {
     pub(super) gesture: Gesture,
     pub(super) scroll_off: f32,
     thumbnails: HashMap<u64, Map>,
+    /// Those with an object that is still being painted.
+    unfinished: Vec<u64>,
     thumbs_width: (usize, usize),
     /// Notes being typed.
     pub(super) notes_field: Option<TextField>,
@@ -317,6 +335,7 @@ impl SlidesView {
             gesture: Gesture::Nothing,
             scroll_off: 0.,
             thumbnails: HashMap::new(),
+            unfinished: vec![],
             thumbs_width: (0, 0),
             notes_field: None,
             shown_notes: None,

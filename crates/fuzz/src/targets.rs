@@ -497,6 +497,10 @@ fn embedded(b: &[u8]) -> bool {
             assert_eq!(ooxml::embedded::format(&b).map(|g| g.kind), Some(f.kind), "an object is not what it was said to be");
             true
         }
+        binary::ole::Inside::Old { document, format, .. } => {
+            assert_eq!(ooxml::embedded::format(&document).map(|g| g.kind), Some(format.kind), "a translated object is not what it was said to be");
+            true
+        }
         binary::ole::Inside::File { name, .. } => {
             assert_eq!(ooxml::embedded::clean_name(&name), name);
             false
@@ -537,6 +541,19 @@ fn embedded(b: &[u8]) -> bool {
         if let Ok(saved) = e.bytes() {
             whole("a PPTX with another object", Some(b), &saved);
         }
+    }
+    // From ODF, with its pictures made and for other programs, and back.
+    type Turn = fn(&[u8]) -> odf::ConvResult;
+    let turns: [(Turn, Turn); 3] = [(odf::text::to_docx, odf::text::from_docx), (odf::slides::to_pptx, odf::slides::from_pptx), (odf::slides::to_pptx, odf::slides::from_pptx_drawing)];
+    for (to, from) in turns {
+        let Ok(c) = to(b) else { continue };
+        let c = std::sync::Arc::new(c.bytes);
+        ok |= from(&c).is_ok();
+        let c = ooxml::stand_in::painted(&c, &|_, _| Some(png.clone())).bytes.map_or(c, std::sync::Arc::new);
+        if let Some(o) = odf::objects::for_office(&c) {
+            whole("a file for Office with objects from ODF", Some(&c), &o.bytes);
+        }
+        ok |= from(&c).is_ok();
     }
     ok
 }
