@@ -971,6 +971,14 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
     }
 }
 
+/// Whether a sheet names a table before its list of them, such as in the text of a cell: nobody
+/// reads it there, and it stays when the table goes.
+fn stray_table(xlsx: &[u8]) -> bool {
+    let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
+    testdir::package::parts(xlsx).is_ok_and(|v| {
+        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j)))
+    })
+}
 /// Saves an edited workbook, and checks it if the one that was opened was `good`.
 #[track_caller]
 fn whole_book(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good: bool) {
@@ -1089,7 +1097,7 @@ fn sheets(b: &[u8]) -> bool {
     if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
         return true;
     }
-    let good = testdir::package::problems(&xlsx).is_empty();
+    let good = testdir::package::problems(&xlsx).is_empty() && !stray_table(&xlsx);
     // Saving: styles and panes are written back from what was read.
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {

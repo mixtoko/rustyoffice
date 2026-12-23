@@ -25,9 +25,11 @@ pub fn free_id(rels: &Elem) -> String {
     let used = used_ids(rels);
     (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default()
 }
-/// Says what a part holds.
+/// Says what a part holds. A damaged file may say it already of a part that nothing points to:
+/// twice, other programs would not open it.
 pub fn add_type(q: &mut Package, part: &str, content: &str) -> Result<(), Error> {
     edit(q, "[Content_Types].xml", |a| {
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| n.trim_start_matches('/').eq_ignore_ascii_case(part))));
         let pre = a.root.prefix().to_string();
         let mut e = a.new(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
         e.set_attr("PartName", &format!("/{part}"));

@@ -396,3 +396,21 @@ fn typing_below_a_big_table() {
     assert_eq!(l.sheets[0].tables[0].range.f1, n + 20);
     assert_eq!(l.sheets[0].formula(n + 5, 3).as_deref(), Some("Tabla1[[#This Row],[Uds]]*Tabla1[[#This Row],[Precio]]"));
 }
+
+/// The styles are in the file, and in its list of kinds, but the workbook does not point to them:
+/// the new ones take their place, and are not said twice.
+#[test]
+fn styles_that_the_workbook_does_not_name() {
+    let (l, mut e) = sales();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let rels = "xl/_rels/workbook.xml.rels";
+    let x = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    let i = x[..x.find("styles.xml").unwrap()].rfind("<Relationship ").unwrap();
+    let end = i + x[i..].find("/>").unwrap() + 2;
+    q.set(rels, format!("{}{}", &x[..i], &x[end..]).into_bytes());
+    let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    testdir::package::check("without its table", &e.bytes(&l).unwrap());
+}
