@@ -1168,3 +1168,5 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Der Text um die Nummer der Fuß- und Endnoten ist zu lang oder hat Ziffern daneben: er wird nicht gelesen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Es sind zu viele Objekte über den Zellen: Einige fehlen.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Es sind zu viele Objekte über den Zellen: Beim erneuten Öffnen der ODS-Datei werden einige fehlen.
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Eine Schriftart im Dokument ist beschädigt oder zu groß: Sie wird nicht mitgespeichert.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Eine Schriftart im Dokument darf nicht eingebettet werden: Sie wird nicht mitgespeichert.

@@ -1148,3 +1148,5 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	De tekst om het nummer van de noten is te lang of heeft cijfers ernaast: hij wordt niet gelezen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Een lettertype in het document is beschadigd of te groot: het wordt niet mee opgeslagen.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Een lettertype in het document mag niet worden ingesloten: het wordt niet mee opgeslagen.

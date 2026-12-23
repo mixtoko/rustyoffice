@@ -266,3 +266,4 @@ Microsoft Word
 Origin
 LibreOffice
 /Volumes
+RustyOffice no such font

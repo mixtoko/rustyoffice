@@ -339,6 +339,15 @@ impl Package {
         })
     }
 
+    /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
+    pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {
+        let most = most.min(*left);
+        let mut v = vec![];
+        let read = self.with_part(n, |r| r.take(most as u64 + 1).read_to_end(&mut v).map_err(Error::from_io));
+        *left -= v.len().min(*left);
+        (read.is_ok() && v.len() <= most).then_some(v)
+    }
+
     pub fn xml(&mut self, n: &str) -> Result<Node, Error> {
         self.with_part(n, |r| {
             let mut l = Reader::new(r)?;

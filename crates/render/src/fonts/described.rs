@@ -76,8 +76,7 @@ impl Fonts {
         }
         let open = || {
             let mut left = t.left.lock().ok()?;
-            let b = d.carried[from].as_ref()?.bytes(left.bytes.min(fontfile::MAX_FONT))?;
-            left.bytes -= b.len();
+            let b = d.carried[from].as_ref()?.bytes(fontfile::MAX_FONT, &mut left.bytes)?;
             // Written again: the font engine never opens the bytes of a file.
             let work = left.work.get_or_insert(fontfile::MAX_WORK);
             let b = fontfile::rebuild(b, name, from & 1 != 0, from & 2 != 0, work)?;

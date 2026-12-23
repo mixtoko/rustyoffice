@@ -35,13 +35,23 @@ pub fn carried(v: &[Font]) -> bool {
     v.iter().any(Font::carried)
 }
 
-/// A TrueType or OpenType font, and not one wrapped for the web.
-fn plain(b: &[u8]) -> bool {
-    matches!(b.get(..4), Some([0, 1, 0, 0] | b"true" | b"OTTO"))
+/// One that could not be read.
+const BROKEN: &str = "Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.";
+/// One whose owner does not let it go inside documents.
+const RESTRICTED: &str = "Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.";
+
+/// A TrueType or OpenType font, not wrapped for the web, that may go in another document.
+fn usable(b: &[u8]) -> Result<(), &'static str> {
+    match b.get(..4) {
+        Some([0, 1, 0, 0] | b"true" | b"OTTO") if fontfile::may_be_carried(b) => Ok(()),
+        Some([0, 1, 0, 0] | b"true" | b"OTTO") => Err(RESTRICTED),
+        _ => Err(BROKEN),
+    }
 }
 
-pub fn from_odt<'a>(roots: impl Iterator<Item = &'a E>, mut q: Option<&mut Package>) -> Vec<Font> {
-    let mut v: Vec<Font> = vec![];
+/// The fonts of the declarations in `roots`, and what there is to tell about the ones left out.
+pub fn from_odt<'a>(roots: impl Iterator<Item = &'a E>, mut q: Option<&mut Package>) -> (Vec<Font>, Vec<&'static str>) {
+    let (mut v, mut told): (Vec<Font>, Vec<&str>) = (vec![], vec![]);
     let mut seen: std::collections::HashMap<String, Option<Arc<Vec<u8>>>> = Default::default();
     let mut left = MAX_BYTES;
     for f in roots.flat_map(|r| r.child("office:font-face-decls")).flat_map(|d| d.children("style:font-face")).take(4 * MAX_FONTS) {
@@ -63,9 +73,14 @@ pub fn from_odt<'a>(roots: impl Iterator<Item = &'a E>, mut q: Option<&mut Packa
             let place = &mut v[i].files[bold as usize + 2 * italic as usize];
             if place.is_none() && seen.len() < MAX_FONTS {
                 let read = || {
-                    let b = q.part(h.trim_start_matches("./")).ok().filter(|b| plain(b) && b.len() <= left.min(fontfile::MAX_FONT))?;
-                    left -= b.len();
-                    Some(Arc::new(b))
+                    let b = q.small_part(h.trim_start_matches("./"), fontfile::MAX_FONT, &mut left).ok_or(BROKEN);
+                    match b.and_then(|b| usable(&b).map(|_| b)) {
+                        Ok(b) => Some(Arc::new(b)),
+                        Err(e) => {
+                            told.push(e);
+                            None
+                        }
+                    }
                 };
                 *place = seen.entry(h.to_string()).or_insert_with(read).clone();
             }
@@ -75,16 +90,22 @@ pub fn from_odt<'a>(roots: impl Iterator<Item = &'a E>, mut q: Option<&mut Packa
         }
     }
     v.retain(Font::says_something);
-    v
+    (v, told)
 }
 
-pub fn from_docx(t: &FontTable) -> Vec<Font> {
-    let mut left = MAX_BYTES;
+/// The fonts of the table of a DOCX, and what there is to tell about the ones left out.
+pub fn from_docx(t: &FontTable) -> (Vec<Font>, Vec<&'static str>) {
+    let (mut left, mut told) = (MAX_BYTES, vec![]);
     let one = |d: &ooxml::font_table::Described| {
         let files = [0, 1, 2, 3].map(|k| {
-            let b = d.carried[k].as_ref()?.bytes(left.min(fontfile::MAX_FONT)).filter(|b| plain(b))?;
-            left -= b.len();
-            Some(Arc::new(b))
+            let b = d.carried[k].as_ref()?.bytes(fontfile::MAX_FONT, &mut left).ok_or(BROKEN);
+            match b.and_then(|b| usable(&b).map(|_| b)) {
+                Ok(b) => Some(Arc::new(b)),
+                Err(e) => {
+                    told.push(e);
+                    None
+                }
+            }
         });
         let class = match d.kind {
             Some(Kind::Serif) => Class::Serif,
@@ -94,7 +115,8 @@ pub fn from_docx(t: &FontTable) -> Vec<Font> {
         };
         Font { family: d.family.clone(), class, symbols: d.symbols, files }
     };
-    t.fonts.iter().map(one).filter(Font::says_something).collect()
+    let v = t.fonts.iter().map(one).filter(Font::says_something).collect();
+    (v, told)
 }
 
 /// The declarations of an ODT, of the fonts `used`. With `files` also of the others that are
@@ -201,7 +223,7 @@ mod tests {
     #[test]
     fn fonts_go_from_one_format_to_the_other() {
         let docx = super::super::to_docx(&odt(true)).unwrap().bytes;
-        let told = |t: &FontTable| t.fonts.iter().map(|f| (f.family.clone(), f.kind, f.symbols, f.carried.each_ref().map(|c| c.as_ref().and_then(|c| c.bytes(1000))))).collect::<Vec<_>>();
+        let told = |t: &FontTable| t.fonts.iter().map(|f| (f.family.clone(), f.kind, f.symbols, f.carried.each_ref().map(|c| c.as_ref().and_then(|c| c.bytes(1000, &mut 1000))))).collect::<Vec<_>>();
         let t = told(&table(&docx).unwrap());
         assert_eq!(t[0], ("Invented Letters".into(), Some(Kind::Serif), false, [Some(font(1)), Some(font(2)), None, None]));
         assert_eq!(t[1..], [("Typed".into(), Some(Kind::Fixed), false, [None, None, None, None]), ("Signs".into(), None, true, [None, None, None, None])]);
@@ -215,6 +237,43 @@ mod tests {
         assert_eq!(q.part("Fonts/Font_1.ttf").unwrap(), font(1));
         assert!(String::from_utf8(q.part("settings.xml").unwrap()).unwrap().contains("config:name=\"EmbedFonts\" config:type=\"boolean\">true<"));
         assert_eq!(told(&table(&super::super::to_docx(&back).unwrap().bytes).unwrap()), t[..1]);
+    }
+
+    /// One that says how it may be used.
+    fn licensed(kind: u8) -> Vec<u8> {
+        let mut b = vec![0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        b.extend(b"OS/2\0\0\0\0\0\0\0\x1C\0\0\0\x0A");
+        b.extend([0, 4, 0, 0, 0, 0, 0, 0, 0, kind]);
+        b
+    }
+
+    #[test]
+    fn what_may_not_or_cannot_be_carried_is_told() {
+        let font = |f: Vec<u8>| Font { family: "Invented Letters".into(), class: Class::Serif, symbols: false, files: [Some(Arc::new(f)), None, None, None] };
+        let of = |parts: Vec<(String, Vec<u8>)>, most: usize| {
+            let mut q = Package::new(&[]);
+            parts.into_iter().for_each(|(n, b)| q.set(&format!("word/{n}"), b));
+            let r = ooxml::Relationship { kind: "fontTable".into(), target: "word/fontTable.xml".into(), external: false };
+            let t = q.font_table(&[("a".to_string(), r)].into()).unwrap();
+            let (v, told) = from_docx(&t);
+            assert!(v.len() == 1 && most == 0 || v[0].files[0].as_ref().is_some_and(|b| b.len() == most));
+            told
+        };
+        const W: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+        for (b, told) in [(licensed(8), None), (licensed(4), None), (licensed(2), Some(RESTRICTED)), (b"wOFF".to_vec(), Some(BROKEN)), (vec![], Some(BROKEN)), ([&[0, 1, 0, 0][..], &vec![0; fontfile::MAX_FONT]].concat(), Some(BROKEN))] {
+            let most = if told.is_none() { b.len() } else { 0 };
+            assert_eq!(of(to_docx(&[font(b)], W), most), Vec::from_iter(told));
+        }
+        // The same from an ODT, and it reaches whoever converts it.
+        let mut parts = std::collections::BTreeMap::new();
+        let mut q = Package::from_bytes(odt(true)).unwrap();
+        for n in ["mimetype", "content.xml", "Fonts/a.ttf", "Fonts/b.ttf"] {
+            parts.insert(n.to_string(), q.part(n).unwrap());
+        }
+        parts.insert("Fonts/a.ttf".into(), licensed(2));
+        let c = super::super::to_docx(&super::super::zip(parts.into_iter().rev().collect(), true).unwrap()).unwrap();
+        assert!([BROKEN, RESTRICTED].iter().all(|m| c.warnings.iter().any(|w| w == m)), "{:?}", c.warnings);
+        assert_eq!(table(&c.bytes).unwrap().fonts[0].carried.each_ref().map(|c| c.is_some()), [false, true, false, false]);
     }
 
     #[test]

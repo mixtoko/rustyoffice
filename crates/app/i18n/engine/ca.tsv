@@ -1168,3 +1168,5 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	El text que envolta el número de les notes és massa llarg o té xifres al costat: no es llegeix.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hi ha massa objectes sobre les cel·les: en falten alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hi ha massa objectes sobre les cel·les: en tornar a obrir l'ODS en faltaran alguns.
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Alguna lletra que el document porta dins està malmesa o és massa gran: no s'hi desa.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Alguna lletra que el document porta dins no permet anar incrustada: no s'hi desa.

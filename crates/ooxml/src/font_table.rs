@@ -117,17 +117,24 @@ impl Part {
     }
 }
 impl Carried {
-    /// The font file, of at most `most` bytes.
-    pub fn bytes(&self, most: usize) -> Option<Vec<u8>> {
+    /// The font file, of at most `most` bytes. All that is read is taken from `left`, of use or not:
+    /// many fonts may name the same part.
+    pub fn bytes(&self, most: usize, left: &mut usize) -> Option<Vec<u8>> {
+        let most = most.min(*left);
         let mut b = match &*self.part {
             Part::Plain(b) => (b.len() <= most).then(|| b.to_vec())?,
             Part::Packed(z) => {
                 let mut z: Archive = crate::archive(z).ok()?;
                 let mut v = vec![];
-                std::io::Read::read_to_end(&mut std::io::Read::take(z.by_index(0).ok()?, most as u64 + 1), &mut v).ok()?;
-                (v.len() <= most).then_some(v)?
+                let read = std::io::Read::read_to_end(&mut std::io::Read::take(z.by_index(0).ok()?, most as u64 + 1), &mut v);
+                if read.is_err() || v.len() > most {
+                    *left -= v.len().min(*left);
+                    return None;
+                }
+                v
             }
         };
+        *left -= b.len();
         b.iter_mut().take(32).zip(self.key.iter().cycle()).for_each(|(x, k)| *x ^= k);
         Some(b)
     }
@@ -243,7 +250,7 @@ mod tests {
                 }
                 let t = table(&mut q);
                 assert!(t.fonts[0].carried[0].is_none());
-                t.fonts[0].carried[1].as_ref().map(|c| (c.bytes(100), c.bytes(99)))
+                t.fonts[0].carried[1].as_ref().map(|c| (c.bytes(100, &mut 1000), c.bytes(99, &mut 1000)))
             };
             assert_eq!(open(guid, "r1", &mixed), Some((Some(font.clone()), None)));
             assert_eq!(open("{00000000-0000-0000-0000-000000000000}", "r1", &font), Some((Some(font.clone()), None)));
@@ -266,6 +273,13 @@ mod tests {
         assert!(Arc::ptr_eq(&t, &table(&mut q)));
         let part = |i: usize, k: usize| &t.fonts[i].carried[k].as_ref().unwrap().part;
         assert!(Arc::ptr_eq(part(0, 0), part(MAX_FONTS - 1, 1)));
+        // What is read counts each time, also if it is too large to be of use.
+        let of_file = table(&mut Package::from_bytes(q.write().unwrap()).unwrap());
+        let mut left = 2500;
+        let read = |left: &mut usize, most| of_file.fonts[0].carried[0].as_ref().unwrap().bytes(most, left).map(|b| b.len());
+        assert_eq!((read(&mut left, 1000), left), (Some(1000), 1500));
+        assert_eq!((read(&mut left, 999), left), (None, 500));
+        assert_eq!((read(&mut left, 1000), left), (None, 0));
         // Until it changes.
         let other = String::from_utf8(q.part("word/fontTable.xml").unwrap()).unwrap().replacen("\"X\"", "\"Y\"", 1);
         q.set("word/fontTable.xml", other.into_bytes());

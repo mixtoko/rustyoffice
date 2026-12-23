@@ -356,7 +356,9 @@ impl<'a> Reader<'a> {
                 }
             }
         }
-        l.doc.fonts = super::fonts::from_odt([styles, content].into_iter(), l.q.as_mut());
+        let (fonts, told) = super::fonts::from_odt([styles, content].into_iter(), l.q.as_mut());
+        l.doc.fonts = fonts;
+        told.iter().for_each(|s| l.doc.warn(s));
         // In the flat ODT everything is under the same root: the automatic styles apply everywhere.
         let plain = std::ptr::eq(content, styles);
         if styles.child("office:styles").and_then(|s| s.child("text:bibliography-configuration")).and_then(|x| x.attr("text:numbered-entries")) == Some("true") {

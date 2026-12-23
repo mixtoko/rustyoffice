@@ -236,7 +236,9 @@ impl L<'_, '_> {
     }
     fn prepare(&mut self) {
         if let Some(t) = self.q.font_table(&self.rels) {
-            self.doc.fonts = super::fonts::from_docx(&t);
+            let (fonts, told) = super::fonts::from_docx(&t);
+            self.doc.fonts = fonts;
+            told.iter().for_each(|s| self.doc.warn(s));
         }
         self.theme_path = self.of_kind("theme");
         if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
