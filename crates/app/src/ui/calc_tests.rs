@@ -179,7 +179,7 @@ fn standard_filter() {
     assert_eq!(views(&b), [2]);
     // The largest values need a whole number.
     open(&mut b, Open::Standard(0));
-    b.app.dialog_action(Act::Choose(2, 12));
+    b.app.dialog_action(Act::Choose(2, 14));
     b.app.dialog.as_mut().unwrap().set(3, "dos");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));

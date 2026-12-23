@@ -23,7 +23,7 @@ pub(super) struct Pref {
     lang: String,
     /// Installed dictionaries, as `es-ES`.
     langs: Vec<String>,
-    units: settings::Units,
+    pub(super) units: settings::Units,
     font: String,
     size: f32,
     check: bool,
@@ -59,7 +59,7 @@ fn every_text(m: u32) -> String {
     }
 }
 fn size_text(t: f32) -> String {
-    format!("{t}").replace('.', ",")
+    crate::regional::decimal(format!("{t}"))
 }
 
 fn unit_text(u: settings::Units) -> &'static str {
@@ -158,7 +158,14 @@ impl App {
             Op::PrefUnits(i) => p.units = settings::Units::ALL[i as usize % 4],
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
-            Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied()),
+            Op::Regional(i) => {
+                let of = |r: Option<Regional>| settings::Units::of(r.unwrap_or_else(crate::regional::default_value));
+                let followed = p.units == of(p.regional);
+                p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied());
+                if followed {
+                    p.units = of(p.regional);
+                }
+            }
             Op::UiLang(i) => p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied()),
             _ => {}
         }
@@ -187,7 +194,13 @@ impl App {
             a.set("recuperacion_minutos", p.minutes.to_string());
             a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
             a.set("idioma", &p.lang);
-            a.set("unidades", p.units.key());
+            // Those of the regional settings are not written down, to go on following them.
+            let own = settings::Units::of(p.regional.unwrap_or_else(crate::regional::default_value));
+            if p.units == own {
+                a.remove("unidades");
+            } else {
+                a.set("unidades", p.units.key());
+            }
             a.set("fuente", &p.font);
             a.set("tam", p.size.to_string());
             match p.regional {

@@ -177,6 +177,9 @@ pub struct PropP {
     pub page_break_before: Option<bool>,
     pub background: Option<String>,
     pub borders: Option<Borders>,
+    /// Between paragraphs with the same borders.
+    pub between: Option<Option<Border>>,
+    pub box_shadow: Option<bool>,
     /// Outline level, 1 to 9.
     pub outline: Option<u8>,
     pub rtl: Option<bool>,
@@ -190,12 +193,12 @@ impl PropP {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropP) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, outline, rtl, drop_cap, hyphenate, line_numbers);
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropP, said: &[&PropP]) {
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, outline, rtl, drop_cap, hyphenate, line_numbers);
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
 }
 
@@ -437,12 +440,18 @@ pub struct Image {
     pub height: f32,
     /// `None` sits inline with the text.
     pub anchor: Option<Anchor>,
+    /// Empty if it has none.
+    pub name: String,
     /// In a line of text, how far its bottom is over where the letters stand, in points.
     pub rise: f32,
     pub description: String,
     /// Washed out, as a picture watermark.
     pub washout: bool,
     pub look: ooxml::picture::Look,
+}
+/// The name of a picture; that of a watermark says that it is one, and is not kept.
+pub fn picture_name(n: &str) -> String {
+    if n.starts_with("PowerPlusWaterMarkObject") { String::new() } else { n.chars().filter(|c| !c.is_control()).take(200).collect() }
 }
 /// A chart, already translated for the format it goes to.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -908,6 +917,8 @@ pub struct Doc {
     pub endnotes_apart: bool,
     /// Room for the line above the footnotes, with its spaces.
     pub note_gap: Option<f32>,
+    /// That line, when it is not the usual one of the format.
+    pub note_line: Option<NoteLine>,
     /// The spaces of a justified line are never made narrower to fit one more word.
     pub no_shrink: bool,
     /// Those of `RULES` that an ODT says, with their value.
@@ -1268,6 +1279,39 @@ pub const RULES: [(&str, bool, bool); 49] = [
     ("SmallCapsPercentage66", false, false),
     ("DoNotResetParaAttrsForNumFont", false, false),
 ];
+/// The line above the footnotes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NoteLine {
+    /// How long, from 0 to 1 of the width of the text.
+    pub width: f32,
+    /// In points; with zero there is no line.
+    pub thickness: f32,
+    pub color: u32,
+    /// At the left (-1), in the middle or at the right (1).
+    pub side: i8,
+}
+impl NoteLine {
+    /// The thickest one, as a border of Word.
+    pub const THICKEST: f32 = 12.;
+    pub const NONE: NoteLine = NoteLine { width: 0.25, thickness: 0., color: 0, side: -1 };
+    /// With what is left at each side, in points, of a text that wide.
+    pub fn between(left: f32, right: f32, text: f32, thickness: f32, color: u32) -> NoteLine {
+        let share = |v: f32| if v.is_finite() { (v / text.max(1.)).clamp(0., 1.) } else { 0. };
+        let (a, b) = (share(left), share(right));
+        let thickness = if thickness.is_finite() { thickness } else { 0.5 };
+        let side = if a < 0.005 { -1 } else if b < 0.005 { 1 } else { 0 };
+        NoteLine { width: (1. - a - b).clamp(0., 1.), thickness: thickness.clamp(0., NoteLine::THICKEST), color, side }
+    }
+    /// What is left at each side, from 0 to 1.
+    pub fn sides(&self) -> (f32, f32) {
+        let free = 1. - self.width.clamp(0., 1.);
+        match self.side {
+            0 => (free / 2., free / 2.),
+            s if s > 0 => (free, 0.),
+            _ => (0., free),
+        }
+    }
+}
 /// How notes are numbered: the Word name of the format and the first number.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteNumbers {
@@ -1276,6 +1320,8 @@ pub struct NoteNumbers {
     pub restart: NoteRestart,
     /// Only the footnotes have a choice.
     pub place: NotePlace,
+    /// The signs before and after the number, at the start of the note.
+    pub signs: [String; 2],
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NoteRestart {
@@ -1300,6 +1346,6 @@ impl NoteNumbers {
 /// Until the document says how: an empty format.
 impl Default for NoteNumbers {
     fn default() -> NoteNumbers {
-        NoteNumbers { format: String::new(), start: 1, restart: NoteRestart::Never, place: NotePlace::Foot }
+        NoteNumbers { format: String::new(), start: 1, restart: NoteRestart::Never, place: NotePlace::Foot, signs: Default::default() }
     }
 }

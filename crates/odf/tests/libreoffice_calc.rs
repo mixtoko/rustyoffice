@@ -317,3 +317,42 @@ fn calculated_field() {
         assert_eq!(totals[1..], ["75", "151"], "{how}: {totals:?}");
     }
 }
+
+/// Every kind of line and of underline is still a line after LibreOffice has written it.
+#[test]
+#[ignore]
+fn lines_and_underlines() {
+    use spreadsheet::styles::Stroke::{self, *};
+    use spreadsheet::BorderSide;
+    const LINES: [Stroke; 13] = [Hair, Points, Dashed, DashDot, DashDotDot, Thin, Double, SlantDashDot, MediumDashDotDot, MediumDashDot, MediumDashed, Medium, Thick];
+    let x = edited(|e, l| {
+        let texts = LINES.iter().enumerate().flat_map(|(i, s)| [(i as u32 * 2, 3, format!("{s:?}")), (i as u32 * 2, 5, "Texto 12".to_string())]).collect();
+        e.write(l, 0, texts).unwrap();
+        e.style(l, 0, Range::read("D1:D26").unwrap(), &|f, _| if f % 2 == 0 { vec![Restyle::Border(BorderSide::Down, Some((LINES[f as usize / 2], 0)))] } else { vec![] }).unwrap();
+        e.style(l, 0, Range::read("F1:F26").unwrap(), &|f, _| if f % 2 == 0 && f < 16 { vec![Restyle::Underlined { double: f & 2 != 0, accounting: f & 4 != 0 }, Restyle::Rotation(if f < 8 { 0 } else { 45 })] } else { vec![] }).unwrap();
+        e.width(l, 0, 3, 5, 150.).unwrap();
+    });
+    let looks = |l: &Workbook| {
+        let h = &l.sheets[0];
+        let lines: Vec<_> = (0..13).map(|i| l.styles.border(l.styles.style(h.style(i * 2, 3))).bottom.map(|b| b.0)).collect();
+        let under: Vec<_> = (0..8).map(|i| { let f = l.styles.font(l.styles.style(h.style(i * 2, 5))); (f.underline, f.double, f.accounting) }).collect();
+        (lines, under)
+    };
+    let ours = looks(&book(&x));
+    assert_eq!(ours.0, LINES.map(Some));
+    for (way, l) in Lo::new("lines").trips(&x) {
+        let (lines, under) = looks(&l);
+        for (a, b) in ours.0.iter().zip(&lines) {
+            let same = match (way, a.unwrap()) {
+                // It has no finer line than its usual one, and its own ODS none with slanted dashes.
+                ("our xlsx, its ods", Hair) => Thin,
+                ("our xlsx, its ods", SlantDashDot) => MediumDashed,
+                ("our ods, its xlsx", SlantDashDot) => MediumDashDot,
+                (_, a) => a,
+            };
+            assert_eq!(*b, Some(same), "{way}");
+        }
+        // It has no underlines of accounting: they are left as usual ones.
+        assert!(under.iter().zip(&ours.1).all(|(a, b)| (a.0, a.1) == (b.0, b.1)), "{way}: {under:?}");
+    }
+}

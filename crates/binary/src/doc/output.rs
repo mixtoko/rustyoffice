@@ -2,7 +2,7 @@
 //! headers and footers, and inline images. What floats around the text is in `drawing`.
 use ooxml::light_sort::LightSort as _;
 use super::{drawing, image};
-use super::prop::{Border, CharProps, Toggle, Row, ParaProps, Sec, ITALIC, DOUBLE, CAPS, BOLD, HIDDEN, STRIKE, SMALL_CAPS};
+use super::prop::{Border, CharProps, Toggle, Row, ParaProps, Sec, ITALIC, DOUBLE, CAPS, BOLD, HIDDEN, OUTLINE, SHADOW, EMBOSS, IMPRINT, STRIKE, SMALL_CAPS};
 use super::Doc;
 use crate::write::{xml_escape, Zip};
 use crate::{Converted, ConvResult};
@@ -323,6 +323,10 @@ fn rpr(e: &Writer, c: &CharProps, base: &CharProps) -> String {
     toggles(&mut o, SMALL_CAPS, "smallCaps");
     toggles(&mut o, STRIKE, "strike");
     toggles(&mut o, DOUBLE, "dstrike");
+    toggles(&mut o, OUTLINE, "outline");
+    toggles(&mut o, SHADOW, "shadow");
+    toggles(&mut o, EMBOSS, "emboss");
+    toggles(&mut o, IMPRINT, "imprint");
     toggles(&mut o, HIDDEN, "vanish");
     if let Some(col) = c.color {
         o.push_str("<w:color w:val=\"");
@@ -331,6 +335,9 @@ fn rpr(e: &Writer, c: &CharProps, base: &CharProps) -> String {
     }
     if let Some(s) = c.char_spacing.filter(|s| *s != 0) {
         let _ = write!(o, "<w:spacing w:val=\"{s}\"/>");
+    }
+    if let Some(s) = c.scale.filter(|s| (1..=600).contains(s)) {
+        let _ = write!(o, "<w:w w:val=\"{s}\"/>");
     }
     if let Some(k) = c.kern.filter(|k| *k <= 3276) {
         let _ = write!(o, "<w:kern w:val=\"{k}\"/>");

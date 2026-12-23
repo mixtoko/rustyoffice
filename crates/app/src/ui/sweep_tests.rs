@@ -389,12 +389,16 @@ const MORE: [Start; 8] = [
 ];
 
 /// Language, window, scale and dark theme.
-const OTHERS: [(Lang, (f32, f32), f32, bool); 5] = [
+const OTHERS: [(Lang, (f32, f32), f32, bool); 8] = [
     (Lang::De, (700., 460.), 1., false),
     (Lang::Es, (900., 600.), 1.25, true),
     (Lang::De, (1180., 800.), 1., true),
     (Lang::Fr, (1000., 640.), 2., false),
     (Lang::Es, (1700., 1000.), 1., false),
+    // The smallest window there can be, and one of half a screen.
+    (Lang::De, (420., 600.), 1., false),
+    (Lang::Pl, (420., 600.), 1., true),
+    (Lang::Pl, (700., 600.), 1., false),
 ];
 
 /// Words of the documents made here that are also of the interface, the Polish for

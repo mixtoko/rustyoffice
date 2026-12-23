@@ -6,7 +6,7 @@ mod formula;
 mod hyphenation;
 mod pages;
 mod paragraph;
-pub use paragraph::{letter_space, wave};
+pub use paragraph::{letter_space, look_of, wave};
 mod table;
 mod turned;
 

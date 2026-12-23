@@ -29,6 +29,10 @@ pub struct Font {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+    /// Two lines under the text instead of one.
+    pub double: bool,
+    /// The underline of accounting: as wide as the cell.
+    pub accounting: bool,
     pub strike: bool,
     pub color: Option<Color>,
     /// 1 superscript, -1 subscript.
@@ -42,6 +46,8 @@ impl Default for Font {
             bold: false,
             italic: false,
             underline: false,
+            double: false,
+            accounting: false,
             strike: false,
             color: None,
             position: 0,
@@ -56,6 +62,13 @@ pub enum Stroke {
     Double,
     Points,
     Dashed,
+    Hair,
+    DashDot,
+    DashDotDot,
+    MediumDashed,
+    MediumDashDot,
+    MediumDashDotDot,
+    SlantDashDot,
 }
 pub type Side = Option<(Stroke, Color)>;
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -152,6 +165,17 @@ impl Styles {
     pub(crate) fn count(&self) -> usize {
         self.styles.len()
     }
+    /// The number formats that the book uses, without repeating any, as they are typed.
+    pub fn codes(&self) -> Vec<String> {
+        let mut v: Vec<String> = vec![];
+        for f in self.formats.iter().filter(|f| !f.unknown && !f.is_general()) {
+            let c = f.local_code();
+            if v.len() < 200 && !c.trim().is_empty() && !v.iter().any(|x| *x == c) {
+                v.push(c.to_string());
+            }
+        }
+        v
+    }
     /// A format, for a style made here.
     pub(crate) fn add_format(&mut self, code: &str) -> u32 {
         self.formats.push(Format::parse(code));
@@ -169,6 +193,7 @@ impl Styles {
     }
     pub fn read_font(&self, n: &Node) -> Font {
         let on = |k: &str| n.child(k).is_some_and(|x| x.active());
+        let under = n.child("u").and_then(|x| x.attr("val")).unwrap_or("");
         Font {
             name: n
                 .child("name")
@@ -185,6 +210,8 @@ impl Styles {
             bold: on("b"),
             italic: on("i"),
             underline: on("u"),
+            double: under.starts_with("double"),
+            accounting: under.ends_with("Accounting"),
             strike: on("strike"),
             color: n.child("color").and_then(|c| self.color(c)),
             position: match n.child("vertAlign").and_then(|x| x.attr("val")) {
@@ -225,7 +252,14 @@ impl Styles {
                 "medium" => Stroke::Medium,
                 "thick" => Stroke::Thick,
                 "double" => Stroke::Double,
-                "dotted" | "hair" => Stroke::Points,
+                "dotted" => Stroke::Points,
+                "hair" => Stroke::Hair,
+                "dashDot" => Stroke::DashDot,
+                "dashDotDot" => Stroke::DashDotDot,
+                "mediumDashed" => Stroke::MediumDashed,
+                "mediumDashDot" => Stroke::MediumDashDot,
+                "mediumDashDotDot" => Stroke::MediumDashDotDot,
+                "slantDashDot" => Stroke::SlantDashDot,
                 s if s.to_ascii_lowercase().contains("dash") => Stroke::Dashed,
                 _ => Stroke::Thin,
             };

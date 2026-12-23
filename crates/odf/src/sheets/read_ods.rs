@@ -854,6 +854,9 @@ fn border(s: &str) -> Option<(&'static str, Option<String>)> {
             style = match p {
                 "none" | "hidden" => return None,
                 "dashed" | "dotted" | "double" | "solid" | "dash-dot" | "dash-dot-dot" | "fine-dashed" => p,
+                // Those LibreOffice adds: two lines of several widths.
+                "double-thin" => "double",
+                p if p.starts_with("thinthick-") || p.starts_with("thickthin-") => "double",
                 _ => style,
             };
         }
@@ -3157,8 +3160,8 @@ impl Ods {
             short(m[5] / 72.)
         ));
         o.push_str("<pageSetup");
-        // Without a size, A4 is what is shown here; but a sheet of Office that says none is on letter paper.
-        let paper = p.paper.unwrap_or((595.3, 841.9));
+        // Without a size, the paper of the country is what is shown here; but a sheet of Office that says none is on letter paper.
+        let paper = p.paper.unwrap_or_else(ooxml::paper::usual_size);
         for (k, v) in ooxml::paper::for_sheet(paper.0, paper.1) {
             if let Some(v) = v {
                 o.push_str(&format!(" {k}=\"{v}\""));

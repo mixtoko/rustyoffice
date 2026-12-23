@@ -1462,6 +1462,24 @@ fn set(v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent) {
     v.push(Run { prop: p.clone(), content: c });
 }
 
+/// The line of a separator of notes that is not the usual one: a border, or nothing at all.
+fn line_of_notes(separator: &Node, body: &Node) -> Option<NoteLine> {
+    let p = separator.child("p")?;
+    if p.find("separator").is_some() || p.find("t").is_some() || p.find("drawing").is_some() {
+        return None;
+    }
+    let pp = p.child("pPr");
+    let top = pp.and_then(|x| x.path(&["pBdr", "top"])).filter(|b| !matches!(b.attr("val"), None | Some("nil" | "none")));
+    let Some(top) = top else { return Some(NoteLine::NONE) };
+    let sect = body.children.iter().find_map(|x| if x.is("sectPr") { Some(x) } else { x.path(&["pPr", "sectPr"]) });
+    let of = |k: &str, a: &str| sect.and_then(|s| twips(s.child(k)?, a));
+    let text = of("pgSz", "w").unwrap_or(595.3) - of("pgMar", "left").unwrap_or(72.) - of("pgMar", "right").unwrap_or(72.);
+    let ind = |a: &str, b: &str| pp.and_then(|x| x.child("ind")).and_then(|i| twips(i, a).or(twips(i, b))).unwrap_or(0.);
+    let thickness = top.num::<f32>("sz").map_or(0.5, |v| v / 8.);
+    let color = top.attr("color").and_then(ooxml::theme::hex).unwrap_or(0);
+    Some(NoteLine::between(ind("left", "start"), ind("right", "end"), text, thickness, color))
+}
+
 /// More comments than these on the same word are not shown: they stay in the file.
 const MAX_AT_POINT: usize = 200;
 /// How many pieces back the word of a comment is looked for.
@@ -1592,7 +1610,7 @@ impl Document {
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
-        let mut note_gap = None;
+        let (mut note_gap, mut note_line) = (None, None);
         let mut notes_rels = [Default::default(), Default::default()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
@@ -1600,6 +1618,7 @@ impl Document {
             if i == 0 {
                 let separator = x.children.iter().find(|k| k.attr("type") == Some("separator"));
                 let spacing = separator.and_then(|k| k.path(&["p", "pPr", "spacing"])).filter(|s| s.attr("lineRule") == Some("exact"));
+                note_line = separator.and_then(|k| line_of_notes(k, &body));
                 note_gap = spacing.and_then(|s| twips(s, "line")).filter(|g| (0.0..=200.).contains(g));
             }
             for k in x.children {
@@ -1681,6 +1700,7 @@ impl Document {
             shrink_spaces,
             endnotes_apart: setting("endnotesApart") == Some(1),
             note_gap,
+            note_line,
             note_rules,
             note_place,
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
