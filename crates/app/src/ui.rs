@@ -1147,6 +1147,7 @@ impl App {
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
+        self.spell.auto.forget_tab(p.id);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
         }

@@ -52,6 +52,7 @@ impl App {
         let id = tab.id;
         tab.note = None;
         self.given_up.retain(|g| g.0 != id);
+        self.spell.auto.forget_tab(id);
         let of = |x: &mut Option<(u64, u32)>| x.take_if(|r| r.0 == id);
         let (replacing, saving) = self.writer_layout.files_asked();
         let m = Moved {
