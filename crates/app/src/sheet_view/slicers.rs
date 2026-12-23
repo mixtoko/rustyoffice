@@ -105,7 +105,7 @@ pub(super) fn funnel(o: &mut Vec<Command>, c: Rect, filtered: bool, z: f32) {
     }
 }
 /// The part of a box inside of another one.
-pub(super) fn cut(c: Rect, by: Rect) -> Option<Rect> {
+pub(crate) fn cut(c: Rect, by: Rect) -> Option<Rect> {
     let (x, y) = (c[0].max(by[0]), c[1].max(by[1]));
     let r = [x, y, (c[0] + c[2]).min(by[0] + by[2]) - x, (c[1] + c[3]).min(by[1] + by[3]) - y];
     (r[2] > 0. && r[3] > 0.).then_some(r)
@@ -234,8 +234,8 @@ impl SheetView {
         let body = self.body();
         self.bboxes
             .iter()
-            .filter_map(|(b, i)| match &h.objects.get(*i)?.content {
-                Content::Slicer(s) if s.time.is_some() == time => Some((*i, s.clone(), *b, cut(*b, body)?)),
+            .filter_map(|Placed(b, i, pane)| match &h.objects.get(*i)?.content {
+                Content::Slicer(s) if s.time.is_some() == time => Some((*i, s.clone(), *b, cut(cut(*b, *pane)?, body)?)),
                 _ => None,
             })
             .collect()

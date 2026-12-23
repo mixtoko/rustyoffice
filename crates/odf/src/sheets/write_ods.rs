@@ -156,7 +156,8 @@ struct Xlsx {
     /// Documents inside of the sheets, and what is left to read of them.
     inside: crate::objects::Folders,
     placed_objects: usize,
-    object_pictures: HashMap<u128, String>,
+    /// The name of each picture already written, by what it has.
+    known_pictures: HashMap<u128, String>,
     /// What tells apart those already looked at, by where they are in memory.
     looked_at: HashMap<(usize, usize), u128>,
     /// The pictures of the objects of all the sheets.
@@ -166,6 +167,7 @@ struct Xlsx {
     used_dxfs: std::collections::BTreeSet<usize>,
     /// How many shapes have been written.
     shapes: usize,
+    gradients: BTreeMap<String, String>,
     /// Sheets with controls.
     controls: usize,
     diagrams: ooxml::smartart::Budget,
@@ -1275,6 +1277,15 @@ impl Xlsx {
         }
         if let Some(r) = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external) {
             let mut v = ooxml::form_controls::read(q, &r.target, &rels, w.child("controls").or_else(|| w.all_items("AlternateContent").find(|a| a.find("controls").is_some()))).unwrap_or_default();
+            let lines: Vec<_> = v.extract_if(.., |c| c.signature.is_some()).collect();
+            if !lines.is_empty() {
+                let heights = row_heights(&b[begin..end], default_height, default_hidden);
+                for (i, c) in lines.iter().enumerate() {
+                    let (cell, place) = over_cells(c, name, 30_000 + i, &cols, default_width_pt, &heights);
+                    let x = self.signature_line(c);
+                    d.frames.entry(cell).or_default().push_str(&format!("<draw:frame{place} draw:style-name=\"grFrame\" draw:name=\"{}\">{x}</draw:frame>", escaped(&format!("{} {}", ooxml::word("Imagen"), i + 1))));
+                }
+            }
             if !v.is_empty() {
                 self.controls += 1;
                 let id = format!("control{}", self.controls);
@@ -1316,7 +1327,9 @@ impl Xlsx {
             .filter_map(|c| Some((c.num::<u32>("min")?.checked_sub(1)?, c.num::<u32>("max")?.min(MAX_COLS), c.num::<u32>("outlineLevel").filter(|n| *n > 0)?, matches!(c.attr("hidden"), Some("1" | "true")))))
             .collect();
         outline.light_sort_by_key(|c| c.0);
-        let mut groups = super::outline::Groups::new(&outline);
+        let mut marks: Vec<u32> = w.child("cols").iter().flat_map(|c| c.all_items("col")).filter(|c| matches!(c.attr("collapsed"), Some("1" | "true"))).filter_map(|c| c.num::<u32>("min")?.checked_sub(1)).collect();
+        marks.light_sort();
+        let mut groups = super::outline::Groups::new(&outline, &marks);
         // Columns, with the column header if it is a print-titles range.
         let mut col = 0;
         let def = default_width_pt;
@@ -2336,6 +2349,25 @@ impl Xlsx {
         o
     }
 
+    /// What goes in the frame of a line to sign on.
+    fn signature_line(&mut self, c: &ooxml::form_controls::Control) -> String {
+        let Some(l) = &c.signature else { return String::new() };
+        let (b, ext) = match c.picture.as_ref().and_then(|p| Some((p.to_vec(), super::objects::extension(p)?))) {
+            Some(x) => x,
+            None => (l.picture(), "emf"),
+        };
+        let k = ooxml::stand_in::content(&b);
+        let name = match self.known_pictures.get(&k) {
+            Some(n) => n.clone(),
+            None => {
+                let name = format!("Pictures/object{}.{ext}", self.images.len() + 1);
+                self.known_pictures.insert(k, name.clone());
+                self.images.push((name.clone(), b));
+                name
+            }
+        };
+        format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{}", l.odf())
+    }
     /// What goes in the frame of an object: what it has inside, and its picture.
     fn object(&mut self, q: &mut Package, c: &ooxml::form_controls::Control) -> Option<String> {
         let mut x = String::new();
@@ -2351,12 +2383,12 @@ impl Xlsx {
             // Those that are the same one are in the same place, and stay there: `previews` has them.
             let at = (Arc::as_ptr(whole) as usize, p.len());
             let k = *self.looked_at.entry(at).or_insert_with(|| ooxml::stand_in::content(p));
-            let known = self.object_pictures.get(&k).cloned();
+            let known = self.known_pictures.get(&k).cloned();
             let new = known.is_none();
             let name = known.unwrap_or_else(|| format!("Pictures/object{}.{}", self.images.len() + 1, super::objects::extension(p).unwrap_or("png")));
             x.push_str(&format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>"));
             if new {
-                self.object_pictures.insert(k, name.clone());
+                self.known_pictures.insert(k, name.clone());
                 self.images.push((name, p.to_vec()));
             }
         }
@@ -2448,7 +2480,7 @@ impl Xlsx {
                 let mut style = "grFrame".to_string();
                 let (content, kind) = if let Some(g) = a.find("graphicFrame") {
                     // The buttons of a slicer: whoever saves says that they are lost.
-                    if g.find("slicer").is_some() {
+                    if g.find("slicer").or_else(|| g.find("timeslicer")).is_some() {
                         continue;
                     }
                     let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
@@ -2471,7 +2503,7 @@ impl Xlsx {
                         continue;
                     }
                     let look = blip.map(ooxml::picture::Look::of).unwrap_or_default();
-                    let (images, clearing) = (&mut self.images, &mut self.clearing);
+                    let (images, known_pictures, clearing) = (&mut self.images, &mut self.known_pictures, &mut self.clearing);
                     let key = img.target.to_ascii_lowercase() + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
                     let at = *self.written.entry(key).or_insert_with(|| {
                         let (mut b, mut ext) = (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase());
@@ -2479,7 +2511,12 @@ impl Xlsx {
                         if let Some(p) = look.clear.and_then(|c| clearing.of(&b, c)) {
                             (b, ext) = (p, "png".into());
                         }
-                        images.push((format!("Pictures/imagen{}.{ext}", images.len() + 1), b));
+                        // A sheet that was copied brings another part with the same picture.
+                        let name = known_pictures.entry(ooxml::stand_in::content(&b)).or_insert_with(|| format!("Pictures/imagen{}.{ext}", images.len() + 1));
+                        if let Some(i) = images.iter().position(|x| x.0 == *name) {
+                            return Some(i);
+                        }
+                        images.push((name.clone(), b));
                         Some(images.len() - 1)
                     });
                     let Some((name, bytes)) = at.and_then(|i| self.images.get(i)) else {
@@ -2502,7 +2539,7 @@ impl Xlsx {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
-                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes });
+                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes }, &mut self.gradients);
                     self.auto.push_str(&styles);
                     match (&mut together, cell) {
                         (Some(g), _) => g.push_str(&xml),
@@ -2761,7 +2798,7 @@ impl Xlsx {
             common.push_str("</style:style>");
         }
         common.push_str(&self.named_styles_xml());
-        let markers = if self.shapes > 0 { super::shapes::MARKER } else { "" };
+        let markers: String = if self.shapes > 0 { std::iter::once(super::shapes::MARKER).chain(self.gradients.values().map(String::as_str)).collect() } else { String::new() };
         let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
         let styles = format!(
             "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",

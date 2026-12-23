@@ -6,7 +6,7 @@ use ooxml::Package;
 const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:tableooo=\"http://openoffice.org/2009/table\"";
 
 /// ODS packaged with the given content, styles and settings.
-pub(super) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u8> {
+pub(crate) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u8> {
     let c = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content {NS} office:version=\"1.3\"><office:automatic-styles>{auto}</office:automatic-styles><office:body><office:spreadsheet>{body}</office:spreadsheet></office:body></office:document-content>");
     let s = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-styles {NS} office:version=\"1.3\"><office:styles><style:default-style style:family=\"table-cell\"><style:text-properties style:font-name=\"Liberation Sans\" fo:font-size=\"10pt\"/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"/>{styles}</office:styles></office:document-styles>");
     let a = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-settings {NS}><office:settings>{settings}</office:settings></office:document-settings>");
@@ -14,7 +14,7 @@ pub(super) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u
     q.write().unwrap()
 }
 
-pub(super) fn workbook(xlsx: &[u8]) -> Workbook {
+pub(crate) fn workbook(xlsx: &[u8]) -> Workbook {
     Workbook::from_package(&mut Package::from_bytes(xlsx.to_vec()).unwrap(), &mut |_| {}).unwrap()
 }
 
@@ -687,13 +687,14 @@ fn compare_with_libreoffice() {
     assert_eq!(total, 0);
 }
 
+/// 1×1 PNG.
+const PNG: &[u8] = &[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+    0xCF, 0xC0, 0xF0, 0x1F, 0, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
 #[test]
 fn images_round_trip() {
-    // 1×1 PNG.
-    let png: &[u8] = &[
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
-        0xCF, 0xC0, 0xF0, 0x1F, 0, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
-    ];
+    let png = PNG;
     let body = r#"<table:table table:name="H"><table:shapes><draw:frame draw:name="Logo" svg:width="2cm" svg:height="1cm" svg:x="1cm" svg:y="0.5cm"><draw:image xlink:href="Pictures/logo.png"/></draw:frame></table:shapes><table:table-row><table:table-cell office:value-type="float" office:value="1"/><table:table-cell><draw:frame table:end-cell-address="H.D6" table:end-x="0cm" table:end-y="0cm" svg:width="3cm" svg:height="2cm" svg:x="0cm" svg:y="0cm"><draw:image xlink:href="Pictures/logo.png"/></draw:frame></table:table-cell></table:table-row></table:table>"#;
     let mut q = Package::from_bytes(ods("", body, "", "")).unwrap();
     q.set("Pictures/logo.png", png.to_vec());
@@ -1214,7 +1215,7 @@ fn a_transparent_colour_goes_to_ods() {
         e.set_picture(&mut l, 0, k as usize, &p).unwrap();
     }
     let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
-    assert_eq!(crate::first_pixels(&o.bytes), [0, 0, 255], "the first one has no such colour");
+    assert_eq!(crate::first_pixels(&o.bytes), [0, 255], "the first one has no such colour, and the others are the same picture");
 }
 #[test]
 fn what_a_merged_range_covers_is_kept() {
@@ -1379,4 +1380,25 @@ fn formulas_that_take_the_format_of_what_they_read() {
     let number = "<table:table-cell office:value-type=\"float\" office:value=\"3\"><text:p>3 €</text:p></table:table-cell>";
     let l = workbook(&to_xlsx(&ods(AUTO, &format!("<table:table table:name=\"Uno\"><table:table-row>{row}{number}</table:table-row></table:table>"), STYLES, "")).unwrap().bytes);
     assert_eq!(["A1", "B1", "C1", "D1", "E1"].map(|c| show(&l, 0, c)), ["395,10 €", "12,50%", "18/01/26", "50,00%", "3"]);
+}
+
+/// The same picture in several sheets is one file, also when the XLSX has a copy for each.
+#[test]
+fn a_picture_of_several_sheets_is_one_file() {
+    let count = |b: &[u8], dir: &str| Package::from_bytes(b.to_vec()).unwrap().names().filter(|n| n.starts_with(dir)).count();
+    let sheet = |n: &str| format!(r#"<table:table table:name="{n}"><table:shapes><draw:frame svg:width="2cm" svg:height="1cm" svg:x="1cm" svg:y="0.5cm"><draw:image xlink:href="Pictures/logo.png"/></draw:frame></table:shapes><table:table-row><table:table-cell/></table:table-row></table:table>"#);
+    let mut q = Package::from_bytes(ods("", &[sheet("A"), sheet("B"), sheet("C")].concat(), "", "")).unwrap();
+    q.set("Pictures/logo.png", PNG.to_vec());
+    let x = to_xlsx(&q.write().unwrap()).unwrap().bytes;
+    assert_eq!(count(&x, "xl/media/"), 1);
+    let mut q = Package::from_bytes(x).unwrap();
+    let rels = "xl/drawings/_rels/drawing2.xml.rels";
+    let r = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    assert!(r.contains("media/imagen1.png"));
+    q.set(rels, r.replace("imagen1", "imagen9").into_bytes());
+    q.set("xl/media/imagen9.png", PNG.to_vec());
+    let o = from_xlsx(&q.write().unwrap()).unwrap().bytes;
+    assert_eq!(count(&o, "pictures/") + count(&o, "Pictures/"), 1);
+    let l = workbook(&to_xlsx(&o).unwrap().bytes);
+    assert!(l.sheets.len() == 3 && l.sheets.iter().all(|h| matches!(&h.objects[0].content, spreadsheet::Content::Image(b) if b.as_slice() == PNG)));
 }

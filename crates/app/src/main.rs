@@ -274,6 +274,7 @@ fn help() -> &'static str {
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
+/// `z:dy` or `z:dx,dy` turns the wheel where the mouse is, in pixels (down is positive; `z:^` with Ctrl, `z:+` with Shift).
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
@@ -386,6 +387,15 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                 app.move_to(x, y);
                 None
             }
+            ("z", _) => {
+                let d = v.trim_start_matches(['^', '+', '!']);
+                let mods = &v[..v.len() - d.len()];
+                let (dx, dy) = d.split_once(',').unwrap_or(("0", d));
+                if let (Ok(dx), Ok(dy)) = (dx.trim().parse(), dy.trim().parse()) {
+                    app.wheel(dx, dy, Mods { ctrl: mods.contains('^'), shift: mods.contains('+'), alt: mods.contains('!') });
+                }
+                None
+            }
             ("w", _) => {
                 std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000)));
                 None
@@ -465,6 +475,7 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
     if pdf {
         keeps_documents(output, &[b"%PDF"])?;
     }
+    remember_fonts(true);
     let lost = convert(file.as_ref(), output.as_ref(), pdf)?;
     if !lost.is_empty() {
         eprintln!("{}", trf!("Puede faltar algo: {}", formats::joined(&lost)));
@@ -697,6 +708,16 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     save_png(&px, w, h, output)
 }
 
+/// Windows and macOS: what the fonts of the system are called is kept for the next time.
+/// `wait` if the program ends by itself.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+fn remember_fonts(wait: bool) {
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(d) = libreoffice::cache() {
+        render::remember_fonts_in(d, wait);
+    }
+}
+
 /// Opens what was asked for: the launcher, the files in their components, or a component's window.
 fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<(), String> {
     let mut c = Component::from_program(program);
@@ -717,6 +738,7 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
         }
     }
     IN_DESKTOP_SESSION.store(true, Relaxed);
+    remember_fonts(false);
     if c == Component::Office {
         if !v.is_empty() {
             // Only dispatches: the launcher is not needed.

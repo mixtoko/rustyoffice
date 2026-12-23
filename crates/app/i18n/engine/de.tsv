@@ -187,7 +187,7 @@ forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
 tabla flotante colocada en el texto	schwebende Tabelle im Text platziert
 no se pudo leer una cabecera o un pie	eine Kopf- oder Fußzeile konnte nicht gelesen werden
-las macros no se ejecutan	Makros werden nicht ausgeführt
+las macros no se ejecutan; se conservan al guardar en este formato	Makros werden nicht ausgeführt; beim Speichern in diesem Format bleiben sie erhalten
 número no válido: {}	ungültige Zahl: {}
 celda no válida: {}	ungültige Zelle: {}
 {} necesita un valor	{} benötigt einen Wert
@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Eine Pi
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Eine Pivot-Tabelle bezieht ihre Daten von außerhalb der Arbeitsmappe: In ODS wird sie als einfache Daten gespeichert.
 Alguna forma de dibujo no se guarda en ODT.	Eine Zeichnungsform wird in ODT nicht gespeichert.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Ein gelöschter Absatzumbruch ist in der ODT nicht als gelöscht markiert.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	In gelöschtem Text aufgezeichnete Formatänderungen werden in ODT nicht gespeichert.
 Alguna forma de un grupo no se guarda en ODT.	Eine Form einer Gruppe wird in ODT nicht gespeichert.
 Alguna forma de dibujo no se ve.	Eine Zeichnungsform wird nicht angezeigt.
 El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält zu viele Formen: Einige werden nicht angezeigt.
@@ -822,7 +823,7 @@ los objetos tienen que estar en el mismo texto	die Objekte müssen im selben Tex
 solo se agrupan formas e imágenes	nur Formen und Bilder lassen sich gruppieren
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	dort gibt es einen ausgeblendeten oder geschützten Bereich: blenden Sie ihn erst ein oder heben Sie den Schutz auf
 aquí no se puede poner una sección	hier kann kein Bereich stehen
-el texto está en una sección protegida	der Text steht in einem geschützten Bereich
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	der Text steht in einem geschützten Bereich: Schutz aufheben unter Einfügen > Benannte Bereiche
 esa sección ya no está	diesen Bereich gibt es nicht mehr
 la sección necesita un nombre	der Bereich braucht einen Namen
 la selección corta un índice o un campo: cógelo entero	die Auswahl zerschneidet ein Verzeichnis oder ein Feld: wählen Sie es ganz aus
@@ -830,7 +831,6 @@ la selección no está en un solo texto	die Auswahl liegt nicht in einem einzige
 ya hay una sección con ese nombre	es gibt bereits einen Bereich mit diesem Namen
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	ein Abschnittsumbruch passt nicht in einen benannten Bereich: setzen Sie ihn davor oder danach
 lo que hay en las secciones ocultas no se guarda	der Inhalt ausgeblendeter Bereiche wird nicht gespeichert
-La contraseña de las secciones protegidas no se conserva.	Das Kennwort geschützter Bereiche bleibt nicht erhalten.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Mit einer anderen Datei verknüpfte Bereiche werden mit ihrem Inhalt gespeichert, ohne die Verknüpfung.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Bereiche, die durch eine Bedingung ausgeblendet werden, bleiben, wie sie jetzt sind.
 Las notas que se numeran por capítulo se cuentan por sección.	Kapitelweise nummerierte Fußnoten werden abschnittsweise gezählt.
@@ -967,7 +967,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Bild- un
 Alguna imagen no se pudo guardar en RTF.	Ein Bild konnte nicht in RTF gespeichert werden.
 ese archivo no tiene estilos	diese Datei hat keine Formatvorlagen
 ese archivo usa una variante de formato que aquí no se lee	diese Datei verwendet eine Formatvariante, die hier nicht gelesen wird
-esos estilos ya están en el documento	diese Formatvorlagen sind bereits im Dokument
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	diese Formatvorlagen sind bereits im Dokument: „Ersetzen“ ankreuzen, um sie zu ändern
 no hay nada que borrar	es gibt nichts zu löschen
 escribe el texto que hay que censurar	geben Sie den zu schwärzenden Text ein
 selecciona lo que hay que censurar	wählen Sie aus, was geschwärzt werden soll
@@ -1185,3 +1185,23 @@ los cambios de formato registrados se dan por aceptados	aufgezeichnete Formatän
 los párrafos dentro de un marco quedan en su sitio del texto	Absätze in einem Rahmen bleiben an ihrer Stelle im Text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Eine Schriftart im Dokument ist beschädigt oder zu groß: Sie wird nicht mitgespeichert.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Eine Schriftart im Dokument darf nicht eingebettet werden: Sie wird nicht mitgespeichert.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Zu viele Links auf einmal: Füge nur die Formeln oder die Werte ein
+Elige una opción	Option wählen
+Elige una fecha	Datum wählen
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	mit anderer Reihenfolge würden Formen andere verdecken: bitte mit Anordnen erledigen
+escribe el título	bitte den Titel eingeben
+el espacio de firma ya no está en el documento	die Signaturzeile ist nicht mehr im Dokument
+el documento no tiene texto	das Dokument hat keinen Text
+no hay más capítulos	es gibt keine weiteren Kapitel
+El documento maestro ha cambiado.	Das Masterdokument hat sich geändert.
+El documento no tiene texto.	Das Dokument hat keinen Text.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Die Bereiche mit Link der Bilder werden in RTF nicht gespeichert.
+Esta versión no se puede leer.	Diese Version kann nicht gelesen werden.
+La lista de versiones del documento está dañada.	Die Versionsliste des Dokuments ist beschädigt.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Die früheren Versionen des Dokuments bleiben nur in seinem eigenen OpenDocument-Format erhalten.
+Las versiones que guarda el documento no se han podido conservar.	Die Versionen des Dokuments konnten nicht erhalten werden.
+No se ha podido escribir la imagen	Das Bild konnte nicht geschrieben werden
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Nur die Farben von Pixelbildern wie PNG oder JPEG lassen sich ändern
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	einige Bereiche mit Link in einem Bild bleiben nicht erhalten: Es sind zu viele oder sie werden nicht verstanden
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Einige Bereiche mit Link in einem Bild bleiben nicht erhalten: Es sind zu viele oder sie werden nicht verstanden.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Das Kennwort eines geschützten Bereichs wird nicht verstanden: er bleibt ohne es geschützt.

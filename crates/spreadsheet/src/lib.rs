@@ -1,4 +1,5 @@
 //! Compact model of an Excel workbook, read-only.
+pub mod accessibility;
 pub mod parse;
 use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
@@ -12,6 +13,7 @@ mod carried_rules;
 mod controls_edit;
 mod controls_move;
 mod embedded_edit;
+pub mod signature_line;
 pub mod catalog;
 mod help;
 pub mod wizard;
@@ -63,7 +65,13 @@ mod places;
 mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod later;
 mod order_rows;
+mod along;
+#[cfg(test)]
+mod sort_tests;
+#[cfg(test)]
+mod pasted_links_tests;
 mod inherit;
 mod insert_format;
 pub mod input;
@@ -113,6 +121,7 @@ mod tables_ods;
 pub mod pivot_charts;
 pub mod slicers;
 mod slicers_edit;
+mod own_styles;
 pub mod slicer_styles;
 pub mod timelines;
 pub use tables_edit::Settings as TableSettings;
@@ -602,7 +611,11 @@ impl Sheet {
         self.style_in(self.row_index(f).map(|i| &self.rows[i]), c)
     }
     pub(crate) fn style_in(&self, row: Option<&Row>, c: u32) -> u16 {
-        row.and_then(Row::style).unwrap_or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map_or(0, |e| e.2))
+        row.and_then(Row::style).unwrap_or_else(|| self.col_style(c).map_or(0, |e| e.2))
+    }
+    /// The columns with a style of their own where `c` is: they are in order.
+    pub(crate) fn col_style(&self, c: u32) -> Option<(u32, u32, u16)> {
+        self.col_styles.get(self.col_styles.partition_point(|e| e.1 < c)).filter(|e| e.0 <= c).copied()
     }
     /// Original formula, in English and without the equals sign.
     pub fn formula(&self, f: u32, c: u32) -> Option<String> {
@@ -621,6 +634,10 @@ impl Sheet {
     }
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
         self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
+    }
+    /// The bytes it takes, more or less.
+    pub(crate) fn weight(&self) -> usize {
+        self.cells.len() * std::mem::size_of::<Cell>() + self.rows.len() * std::mem::size_of::<Row>() + self.fixed_heights.len() * 4 + self.texts.len() + self.formulas.len() * 40
     }
     /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {

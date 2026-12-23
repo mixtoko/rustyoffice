@@ -329,7 +329,7 @@ impl Editor {
     }
     fn put_validations(&mut self, l: &mut Workbook, i: usize, focus: Range, list: Vec<Validation>) -> R<()> {
         self.whole(l, (i, focus), |s, l| {
-            s.dump(l)?;
+            s.dump_around(l)?;
             let part = s.parts[i].clone();
             let x = crate::chunks::text(&s.package.part(&part).map_err(err)?).map_err(err)?;
             let (n, node) = around(

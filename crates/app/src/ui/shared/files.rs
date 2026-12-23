@@ -16,6 +16,10 @@ pub(in crate::ui) enum Op {
     SavePlain,
     /// The chosen picture or chart, to a file of its own.
     SaveObject,
+    /// The versions the document keeps in its own file.
+    Versions,
+    /// Writes the change that waits in `State::version`.
+    ChangeVersions,
     /// Reads the file again; if there are changes, asks before losing them.
     Reload,
     /// Already asked.
@@ -50,6 +54,8 @@ pub(in crate::ui) struct State {
     pub rtf: Option<(u64, odf::Converted)>,
     /// Tab and picture of it, while it is asked where to save it.
     pub object: Option<(u64, Vec<u8>)>,
+    /// Tab, and what has to be done with its versions in the next save.
+    pub version: Option<(u64, odf::versions::Change)>,
     /// Nobody is there to be asked: the command line.
     pub unasked: bool,
     /// Tabs whose RTF was written from here: there is nothing in it that is not in them.
@@ -64,7 +70,7 @@ impl App {
         let Some(p) = self.tabs.get(self.current).filter(|p| matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_))) else { return };
         let at = v.iter().position(|o| o.order == Some(Action::SaveAs)).map_or(v.len(), |i| i + 1);
         let own = |o| Action::Shared(Cmd::File(o));
-        let mut more = vec![op("Guardar una copia…", "", own(Op::SaveCopy)), op("Guardar una copia más ligera…", "", own(Op::Lighter))];
+        let mut more = vec![op("Guardar una copia…", "", own(Op::SaveCopy)), op("Guardar una copia más ligera…", "", own(Op::Lighter)), op("Versiones…", "", own(Op::Versions))];
         if self.tabs.iter().filter(|p| p.is_modified()).count() > 1 {
             more.push(op("Guardar todo", "", own(Op::SaveAll)));
         }
@@ -74,6 +80,7 @@ impl App {
         if matches!(&p.view, View::Word(v) if v.slides.is_none()) {
             more.push(op("Exportar a EPUB…", "", own(Op::ExportEpub)));
             more.push(op("Crear una presentación con el esquema", "", own(Op::OutlineToSlides)));
+            more.push(self.master_choice());
         }
         if matches!(&p.view, View::Slides(v) if !v.is_drawing()) {
             more.push(op("Enviar el esquema a RustyWriter", "", own(Op::OutlineToText)));
@@ -100,6 +107,8 @@ impl App {
             Op::SaveOver => {}
             Op::SavePlain => return self.save_plain(),
             Op::SaveObject => return self.ask_object_file(),
+            Op::Versions => self.open_versions(),
+            Op::ChangeVersions => return self.save(After::Nothing),
             Op::CloseAll => return self.close_all(),
             Op::Reload => self.ask_reload(),
             Op::Revert => self.revert(),

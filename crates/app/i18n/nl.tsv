@@ -4666,3 +4666,104 @@ No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si
 Estás escribiendo algo en «{}» y no lo has aceptado	U bent iets aan het schrijven in ‘{}’ en hebt het niet geaccepteerd
 Si cierras ahora, se pierde.	Als u nu sluit, gaat het verloren.
 Cerrar de todos modos	Toch sluiten
+Elige una opción	Kies een optie
+Elige una fecha	Kies een datum
+Tabla {}	Tabel {}
+Diapositivas sin título	Dia's zonder titel
+Orden de lectura distinto	Andere leesvolgorde
+ese texto ya no está	die tekst is er niet meer
+Color de fondo, primero	Achtergrondkleur, eerst
+Color de fondo, al final	Achtergrondkleur, laatst
+Color de letra, primero	Tekstkleur, eerst
+Color de letra, al final	Tekstkleur, laatst
+Solo se ofrecen los 24 primeros colores	Alleen de eerste 24 kleuren worden aangeboden
+Todas las celdas de ahí se ven del mismo color	Alle cellen daar hebben dezelfde kleur
+Espacio de firma…	Handtekeningregel…
+Editar el espacio de firma…	Handtekeningregel bewerken…
+Espacio de firma	Handtekeningregel
+Instrucciones para quien firma	Instructies voor de ondertekenaar
+Mostrar la fecha de la firma	Datum van de handtekening tonen
+Quien firma puede escribir un comentario	De ondertekenaar kan een opmerking schrijven
+El capítulo tiene que estar en la carpeta del documento maestro	Het hoofdstuk moet in de map van het hoofddocument staan
+El nombre de ese archivo no se puede escribir en un documento maestro	De naam van dat bestand kan niet in een hoofddocument worden geschreven
+Ese archivo no es un documento de texto	Dat bestand is geen tekstdocument
+No se encuentra ese archivo	Dat bestand is niet gevonden
+Un documento maestro no puede ser un capítulo	Een hoofddocument kan geen hoofdstuk zijn
+el nombre tiene que acabar en .odm	de naam moet eindigen op .odm
+no hay carpeta	er is geen map
+saldrían {} capítulos, y como mucho puede haber {}	er zouden {} hoofdstukken zijn, en er kunnen er hoogstens {} zijn
+Capítulos del documento maestro…	Hoofdstukken van het hoofddocument…
+Crear un documento maestro…	Hoofddocument maken…
+Acepta antes los cambios	Accepteer eerst de wijzigingen
+Al quitar uno, su archivo se queda donde está.	Als u er een verwijdert, blijft het bestand waar het is.
+Añadir…	Toevoegen…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Elk hoofdstuk wordt in een eigen bestand opgeslagen, naast het hoofddocument.
+Capítulos del documento maestro	Hoofdstukken van het hoofddocument
+Creando el documento maestro…	Het hoofddocument wordt gemaakt…
+Crear un documento maestro	Hoofddocument maken
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Hoofddocument gemaakt zonder hoofdstukken: er zijn geen koppen om op te splitsen
+Documento maestro creado, con 1 capítulo	Hoofddocument gemaakt, met 1 hoofdstuk
+Documento maestro creado, con {} capítulos	Hoofddocument gemaakt, met {} hoofdstukken
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	Het bestand is gewijzigd: sluit dit venster en open het opnieuw
+El capítulo no está en la carpeta del documento maestro	Het hoofdstuk staat niet in de map van het hoofddocument
+Este documento se queda como está.	Dit document blijft zoals het is.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Sla uw wijzigingen eerst op in een ander document: het hoofddocument wordt opnieuw gelezen als de hoofdstukken veranderen
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	De hoofdstukken staan in de map van het hoofddocument, of in de mappen daarin.
+No se ha creado el documento maestro: {}	Het hoofddocument is niet gemaakt: {}
+No se puede leer el documento maestro: {}	Het hoofddocument kan niet worden gelezen: {}
+Texto del documento maestro	Tekst van het hoofddocument
+Texto: {}	Tekst: {}
+Título 1 y Título 2	Kop 1 en Kop 2
+Título 1, Título 2 y Título 3	Kop 1, Kop 2 en Kop 3
+Un capítulo por cada	Een hoofdstuk voor elke
+no se ha podido crear el documento maestro	het hoofddocument kon niet worden gemaakt
+Documento maestro ODF	ODF-hoofddocument
+Mapa de imagen…	Afbeeldingsmap…
+Mapa de imagen	Afbeeldingsmap
+Arrastra sobre la imagen de una esquina a la otra.	Sleep over de afbeelding van de ene hoek naar de andere.
+Arrastra sobre la imagen desde el centro.	Sleep over de afbeelding vanuit het midden.
+Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Elk gebied heeft een adres nodig: een webpagina (https://…), een e-mail of # en een naam
+Como mucho {} zonas	Hoogstens {} gebieden
+El enlace funciona	De koppeling werkt
+Elige una forma para dibujar una zona, o arrastra las que hay.	Kies een vorm om een gebied te tekenen of sleep de bestaande.
+En los formatos de Office, las zonas solo las ve esta suite.	In Office-indelingen ziet alleen deze suite de gebieden.
+Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Klik op elke hoek; klik opnieuw op de eerste of dubbelklik om te sluiten.
+Una web, un correo o # y el nombre de un marcador.	Een webpagina, een e-mail of # en de naam van een bladwijzer.
+Una web, un correo o # y el nombre de una diapositiva.	Een webpagina, een e-mail of # en de naam van een dia.
+Versión borrada	Versie verwijderd
+Versión guardada	Versie opgeslagen
+Reemplazar colores…	Kleuren vervangen…
+Reemplazar colores	Kleuren vervangen
+Versiones…	Versies…
+Versiones	Versies
+Ahí la imagen es transparente	Daar is de afbeelding doorzichtig
+Color {}	Kleur {}
+Elige antes algún color de la imagen	Kies eerst een kleur van de afbeelding
+La imagen no tiene esos colores	De afbeelding heeft die kleuren niet
+La tolerancia va de 0 a 100	De tolerantie loopt van 0 tot 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Klik in de afbeelding op de kleur die u wilt wijzigen. Zonder nieuwe kleur wordt die doorzichtig.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Alleen de kleuren van pixelafbeeldingen, zoals PNG of JPEG, kunnen worden gewijzigd
+Tolerancia (%)	Tolerantie (%)
+Borrar…	Verwijderen…
+Este documento no tiene versiones guardadas.	Dit document heeft geen opgeslagen versies.
+Guardar versión	Versie opslaan
+La versión es el documento tal como está ahora. El documento se guarda con ella.	De versie is het document zoals het nu is. Het document wordt ermee opgeslagen.
+No se podrá recuperar.	Deze kan niet worden hersteld.
+No se podrá recuperar. Se guardan también los cambios del documento.	Deze kan niet worden hersteld. De wijzigingen in het document worden ook opgeslagen.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Alleen OpenDocument-bestanden bewaren versies: sla dit eerst op als .odt, .ods, .odp of .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Alleen de eerste {} worden getoond; de andere blijven in het bestand
+¿Borrar la versión del {}?	Versie van {} verwijderen?
+Plegar la sección	Sectie samenvouwen
+Desplegar la sección	Sectie uitvouwen
+Plegar todas las secciones	Alle secties samenvouwen
+Desplegar todas las secciones	Alle secties uitvouwen
+Plegar o desplegar la sección	Sectie samenvouwen of uitvouwen
+Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído	Een lettertype van die dia's mag niet in een ander document worden ingesloten: het is niet meegekomen
+La sección «{}» tiene contraseña	De sectie ‘{}’ heeft een wachtwoord
+Contraseña de la sección «{}»	Wachtwoord van de sectie ‘{}’
+Con contraseña	Met wachtwoord
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Dit wachtwoord is van een onbekende soort: verwijder het met het programma dat het heeft ingesteld
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Het wordt gevraagd om de sectie te wijzigen of de beveiliging op te heffen. Het versleutelt de tekst niet.
+En un DOCX solo la pide este programa.	In een DOCX vraagt alleen dit programma erom.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	een DOCX heeft geen plaats voor het wachtwoord van een beveiligde sectie: alleen dit programma vraagt erom
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	het wachtwoord van een blad of van de werkmapstructuur is van een soort die Excel niet begrijpt: daar gaat de beveiliging er zonder af

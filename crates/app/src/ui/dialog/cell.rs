@@ -83,7 +83,7 @@ impl App {
         }
         let Some((sheet, _, p)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        if h.protected {
+        if h.forbids(::spreadsheet::protection::Permission::Objects) {
             return self.warn("La hoja está protegida");
         }
         let before = h.comments.get(&p).cloned().unwrap_or_default();
@@ -94,19 +94,23 @@ impl App {
         }
     }
     pub(super) fn open_link(&mut self) {
+        self.open_link_at(2);
+    }
+    /// With the cursor in the text (1) or in the address (2).
+    pub(in super::super) fn open_link_at(&mut self, field: u8) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
         let Some((sheet, _, p)) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        if h.protected {
+        if h.forbids(::spreadsheet::protection::Permission::InsertHyperlinks) {
             return self.warn("La hoja está protegida");
         }
         let target = h.link(p.0, p.1).map(String::from);
         let text = v.workbook.visible(&h, p.0, p.1);
         let d = Hyperlink { sheet, cell: p, existing: target.is_some(), text: text.clone() };
-        self.open_dialog(Box::new(d), vec![(1, text), (2, target.unwrap_or_default())], 2);
+        self.open_dialog(Box::new(d), vec![(1, text), (2, target.unwrap_or_default())], field);
     }
     /// Notes that are always shown, next to their cell.
     pub(in super::super) fn paint_pinned_comments(&mut self, o: &mut Vec<Command>, t: &Theme) {

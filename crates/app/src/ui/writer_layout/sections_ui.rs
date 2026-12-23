@@ -111,12 +111,12 @@ impl App {
         None
     }
     /// To put the selection in a section, or to change one.
-    fn section_form(&mut self, before: Option<NamedSection>) {
+    pub(super) fn section_form(&mut self, before: Option<NamedSection>) {
         let s = before.clone().unwrap_or_else(|| NamedSection {
             name: self.vw_layout().and_then(|v| v.with_editor(|e| e.free_section_name(crate::lang::tr("Sección")))).unwrap_or_default(),
             ..Default::default()
         });
-        let mut fields = vec![("Nombre", Value::Text(TextField::new(&s.name))), ("Protegida", Value::Check(s.protected)), ("Oculta", Value::Check(s.hidden))];
+        let mut fields = vec![("Nombre", Value::Text(TextField::new(&s.name))), ("Protegida", Value::Check(s.protected)), ("Oculta", Value::Check(s.hidden)), ("Con contraseña", Value::Check(s.key.is_some()))];
         if before.is_some() {
             fields.push(("Quitar la sección", Value::Check(false)));
         }
@@ -202,10 +202,18 @@ impl App {
             Target::NamedSections => {
                 let i = d.listed(0).ok_or_else(|| crate::lang::tr("Elige un elemento de la lista").to_string())? as usize;
                 let v = self.vw_layout().and_then(|v| v.with_editor(|e| e.named_sections())).unwrap_or_default();
-                self.section_form(i.checked_sub(1).and_then(|i| v.get(i).cloned()));
+                match i.checked_sub(1).and_then(|i| v.get(i).cloned()) {
+                    Some(s) if s.key.is_some() => self.ask_section_key(s),
+                    s => self.section_form(s),
+                }
             }
             Target::NamedSection(before) => {
-                let s = NamedSection { name: d.text(0), protected: d.is_checked(1), hidden: d.is_checked(2) };
+                let with_key = d.is_checked(3);
+                // The password is of the protection: a new one protects, and without protection there is none.
+                let old = before.as_ref().and_then(|b| b.key.clone()).filter(|_| with_key);
+                let protected = d.is_checked(1) || with_key && old.is_none();
+                let key = old.filter(|_| protected);
+                let s = NamedSection { name: d.text(0), protected, hidden: d.is_checked(2), key };
                 if s.name.trim().is_empty() {
                     return Err(crate::lang::tr("Escribe un nombre").into());
                 }
@@ -214,11 +222,12 @@ impl App {
                 if taken.iter().any(|t| t.name == s.name.trim() && !same(&t.name)) {
                     return Err(crate::lang::tr("Ya hay una sección con ese nombre").into());
                 }
-                match before.as_ref().map(|b| b.name.clone()) {
-                    Some(n) if d.is_checked(3) => self.edit_word(|e, sel| e.remove_named_section(sel, &n)),
-                    Some(n) => self.edit_word(|e, sel| e.change_named_section(sel, &n, &s)),
-                    None => self.edit_word(|e, sel| e.insert_named_section(sel, &s)),
-                };
+                let before = before.as_ref().map(|b| b.name.clone());
+                match before {
+                    Some(n) if d.is_checked(4) => self.edit_word(|e, sel| e.remove_named_section(sel, &n)),
+                    before if with_key && s.protected && s.key.is_none() => self.ask_new_section_key(before, s),
+                    before => self.put_section(before, &s),
+                }
             }
             _ => {
                 let i = d.listed(0).ok_or_else(|| crate::lang::tr("Elige una forma").to_string())?;

@@ -219,6 +219,9 @@ impl Editor {
             Target::NewSheet => (d.sheet + 1, Range::single(0, 0)),
             Target::Cell(h, f, c) => (h, Range::single(f, c)),
         };
+        if let Target::Cell(h, ..) = target {
+            crate::protection::allowed(l.sheets.get(h).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
+        }
         self.whole(l, focus, |s, l| {
             let (i, anchor) = match target {
                 Target::NewSheet => (s.unrecorded(|s| s.add_sheet(l, d.sheet))?, (0, 0)),
@@ -253,7 +256,7 @@ impl Editor {
         let part = free(&self.package, "xl/pivotCache/pivotCacheDefinition");
         let records = free(&self.package, "xl/pivotCache/pivotCacheRecords");
         let w = self.package.xml(&workbook).map_err(err)?;
-        let id = w.child("pivotCaches").map_or(0, |p| p.all_items("pivotCache").filter_map(|c| c.num::<u32>("cacheId")).max().map_or(0, |m| m + 1)).max(1);
+        let id = ooxml::parts::free_number(w.child("pivotCaches").iter().flat_map(|p| p.all_items("pivotCache")).filter_map(|c| c.num::<u32>("cacheId")).map(i64::from), 1, i32::MAX as i64) as u32;
         add_part(&mut self.package, &workbook, &part, Vec::new(), "pivotCacheDefinition", &format!("{KIND}.pivotCacheDefinition+xml")).map_err(err)?;
         let rid = self.package.relationships(&workbook).iter().find(|(_, r)| r.target.eq_ignore_ascii_case(&part)).map(|(k, _)| k.clone()).unwrap_or_default();
         let rr = add_part(&mut self.package, &part, &records, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?;
@@ -286,6 +289,7 @@ impl Editor {
 
     /// Computes the table again from its source.
     pub fn refresh_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize) -> R<()> {
+        crate::protection::allowed(l.sheets.get(sheet).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
         let g = self.saved(l, sheet, k)?;
         let d = g.def.clone()?;
         if !self.sliced(l, &g.part, &d).is_empty() {
@@ -318,7 +322,7 @@ impl Editor {
     }
     /// How a table is painted, when what it has changed.
     fn paint_pivot(&mut self, l: &mut Workbook, i: usize, k: usize) {
-        let look = self.package.xml(&l.sheets[i].pivot_parts[k]).ok().and_then(|t| crate::pivot_styles::PivotLook::read(&t, l.sheets[i].pivots[k], &l.styles.theme));
+        let look = self.package.xml(&l.sheets[i].pivot_parts[k]).ok().and_then(|t| crate::pivot_styles::PivotLook::read(&t, l.sheets[i].pivots[k], &l.styles));
         Arc::make_mut(&mut l.sheets[i]).pivot_looks[k] = look.map(Arc::new);
     }
     /// Changes the fields of a table already in place.
@@ -329,6 +333,7 @@ impl Editor {
     /// when they are on no axis. Then the cache stays as it was, which other tables, slicers and
     /// formats of this one count its items by their place, and gets only the items it lacked.
     pub(crate) fn write_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition, extra: &[usize]) -> R<()> {
+        crate::protection::allowed(l.sheets.get(sheet).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
         let g = self.saved(l, sheet, k)?;
         let mut d = d.clone();
         d.drop_lost_values();
@@ -509,6 +514,7 @@ impl Editor {
     }
     /// Collapses or expands the item in that cell.
     pub fn toggle_pivot_item(&mut self, l: &mut Workbook, sheet: usize, f: u32, c: u32) -> R<()> {
+        crate::protection::allowed(l.sheets.get(sheet).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
         let k = Self::pivot_at(l, sheet, f, c).ok_or("Ahí no hay ninguna tabla dinámica")?;
         let g = self.saved(l, sheet, k)?;
         let mut d = g.def.clone()?;
@@ -542,6 +548,7 @@ impl Editor {
     }
     /// Removes the table and what it wrote.
     pub fn remove_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize) -> R<()> {
+        crate::protection::allowed(l.sheets.get(sheet).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
         let g = self.saved(l, sheet, k)?;
         let all = Range { f0: g.location.f0.saturating_sub(g.page_idx), ..g.location };
         let shared = l.sheets.iter().flat_map(|h| h.pivot_parts.clone()).filter(|p| *p != g.part).any(|p| self.package.relationships(&p).values().any(|r| r.target.eq_ignore_ascii_case(&g.cache)));

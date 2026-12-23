@@ -32,7 +32,7 @@ impl SlidesView {
     /// there is no drag, or it is not worth it: then it is painted as usual.
     pub(super) fn paint_dragging(&mut self, l: &mut Canvas, painter: &mut Painter, page: &Page, moved: &[(usize, usize)], d: (f32, f32), (ke, x0, y0): (f32, f32, f32), group: Option<(usize, usize)>) -> bool {
         let busy = match self.gesture {
-            Gesture::Nothing | Gesture::Text | Gesture::Mini { .. } | Gesture::Crop { .. } | Gesture::Comment { .. } => false,
+            Gesture::Nothing | Gesture::Text | Gesture::Mini { .. } | Gesture::Section { .. } | Gesture::Crop { .. } | Gesture::Comment { .. } => false,
             Gesture::Move { d, .. } => d != (0., 0.),
             _ => true,
         };

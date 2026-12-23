@@ -208,7 +208,7 @@ impl Content for EnvelopeDialog {
         } else {
             let mut q = e.document(crate::templates::blank_document(&crate::settings::current()))?;
             let title = app.free_title(&tr("Sobre"));
-            app.tab_from_bytes(title, "docx", q.write().map_err(|e| e.to_string())?)?;
+            app.typed_document(title, q.write().map_err(|e| e.to_string())?)?;
         }
         let name = ENVELOPES.get(self.size).map_or("", |e| e.0);
         remember(|a| {
@@ -454,7 +454,12 @@ impl Content for LabelsDialog {
         let (text, fill) = (self.text(d, &s), self.fill(d)?);
         let mut q = s.document(crate::templates::blank_document(&crate::settings::current()), &text, fill, self.edges)?;
         let title = app.free_title(&self.title());
-        app.tab_from_bytes(title, "docx", q.write().map_err(|e| e.to_string())?)?;
+        let b = q.write().map_err(|e| e.to_string())?;
+        if text.iter().any(|l| !l.text.trim().is_empty()) {
+            app.typed_document(title, b)?;
+        } else {
+            app.tab_from_bytes(title, "docx", b)?;
+        }
         let sheet = if s.name.is_empty() { format!("{};{};{};{};{};{};{};{};{}", self.letter as u8, s.cols, s.rows, s.width, s.height, s.left, s.top, s.pitch.0 - s.width, s.pitch.1 - s.height) } else { s.name.to_string() };
         let card: Vec<String> = (0..CARD_LINES.len() as u8).map(|i| d.text(CARD + i).trim().to_string()).collect();
         let cards = self.cards;
@@ -533,6 +538,14 @@ impl App {
             "envelope" => self.open_envelope(),
             s => self.open_labels(s == "cards"),
         }
+    }
+    /// A new document with what has been written in a dialog: closing it asks first.
+    fn typed_document(&mut self, title: String, b: Vec<u8>) -> Result<(), String> {
+        let id = self.tab_from_bytes(title, "docx", b)?;
+        if let Some(View::Word(v)) = self.tabs.iter_mut().find(|t| t.id == id).map(|t| &mut t.view) {
+            v.unsaved();
+        }
+        Ok(())
     }
     pub(in super::super) fn open_labels(&mut self, cards: bool) {
         let a = crate::settings::current();

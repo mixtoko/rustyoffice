@@ -19,7 +19,7 @@ fn png() -> Arc<Vec<u8>> {
     Arc::new([&[0x89, b'P', b'N', b'G', 13, 10, 26, 10][..], &[0; 16]].concat())
 }
 fn image(alt: &str, data: Arc<Vec<u8>>) -> Run {
-    let o = Object { around: [0.; 4], width: 100., height: 50., anchor: None, drawing: Drawing::Image { data, clip: [0.; 4], look: Default::default() }, alt: alt.into() };
+    let o = Object { around: [0.; 4], map: None, width: 100., height: 50., anchor: None, drawing: Drawing::Image { data, clip: [0.; 4], look: Default::default() }, alt: alt.into() };
     Run { prop: Arc::default(), content: RunContent::Object(Arc::new(o)) }
 }
 fn book(d: &Document, cover: bool) -> (Vec<String>, HashMap<String, String>, Vec<u8>) {
@@ -209,4 +209,19 @@ fn text_with_a_font_of_its_own() {
     d.sections.push(Section { blocks: vec![para("Normal", None, vec![run("a", |_| {}), run("b", |c| c.font = "O'Neil & \"Hijos\"".into())])], ..Default::default() });
     let (_, files, _) = book(&d, false);
     assert!(files.values().any(|x| x.contains("<span style=\"font-family: 'ONeil  Hijos', sans-serif;\">b</span>")), "{files:?}");
+}
+
+#[test]
+fn numbered_headings_keep_their_number() {
+    let mut d = Document::default();
+    let heading = |t: &str, mark: &str| {
+        let Block::Paragraph(mut p) = para("Heading1", Some(0), vec![run(t, |_| {})]) else { unreachable!() };
+        p.prop.num = Some((1, 0));
+        p.mark = Some(Mark { text: mark.into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
+        Block::Paragraph(p)
+    };
+    d.sections.push(Section { blocks: vec![heading("One", "1."), heading("Two", "2."), heading("Three", " ")], ..Default::default() });
+    let (_, f, _) = book(&d, false);
+    assert!(f["EPUB/chapter0002.xhtml"].contains(">2. Two</h1>") && !f["EPUB/chapter0002.xhtml"].contains("<ol>"), "{}", f["EPUB/chapter0002.xhtml"]);
+    assert!(f["EPUB/chapter0003.xhtml"].contains(">Three</h1>") && f["EPUB/nav.xhtml"].contains(">2. Two</a>"));
 }

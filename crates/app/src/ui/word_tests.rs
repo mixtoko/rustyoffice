@@ -520,6 +520,40 @@ fn the_first_key_after_scrolling_away() {
 }
 
 #[test]
+fn the_first_click_after_scrolling_away_is_where_it_was_made() {
+    let d = testdir::TempDir::new("word-click-away");
+    for n in [200, 4000] {
+        // Once, twice (the word) and with the right button.
+        for how in 0..3 {
+            let mut b = opened_with(&d, &long(n));
+            b.app.wheel(0., 2500., Mods::default());
+            b.paint();
+            let v = b.vw();
+            let y = v.bar(true).0;
+            assert!(y > 1000. && v.waits());
+            // The number of a line in the middle of what is seen.
+            let middle = b.app.content[1] + b.app.content[3] / 2.;
+            let (at, line) = (0..v.pages.len())
+                .flat_map(|i| v.pages[i].texts.iter().filter(|t| t.shape.text.parse::<u32>().is_ok()).map(move |t| (i, t)))
+                .map(|(i, t)| ((v.origin(i).0 + (t.x + 4.) * v.k(), v.origin(i).1 + (t.y + t.h / 2.) * v.k()), format!("Line {}", t.shape.text)))
+                .min_by(|a, b| (a.0 .1 - middle).abs().total_cmp(&(b.0 .1 - middle).abs()))
+                .unwrap();
+            if how == 2 {
+                b.app.right_click(at.0, at.1);
+            } else {
+                b.app.press(at.0, at.1, Mods::default(), how + 1);
+                b.app.release(at.0, at.1);
+            }
+            b.paint();
+            let v = b.vw();
+            assert!((v.bar(true).0 - y).abs() < 1., "{how} {n}: {y} {}", v.bar(true).0);
+            let s = v.current_selection().unwrap();
+            assert_eq!((v.editor().unwrap().logical(s.1.p), s.0 == s.1), (line, how != 1), "{how} {n}");
+        }
+    }
+}
+
+#[test]
 fn the_cursor_of_a_document_that_begins_with_something_else() {
     let d = testdir::TempDir::new("word-cursor-other");
     let at = |b: &Bench| b.vw().current_selection().unwrap().1;

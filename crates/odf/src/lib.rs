@@ -9,8 +9,11 @@ mod names;
 pub mod objects;
 pub mod sheets;
 pub mod slides;
+mod image_map;
+pub mod repack;
 pub mod text;
 pub mod vector;
+pub mod versions;
 
 /// Result of a conversion.
 #[derive(Debug, Default)]
@@ -64,6 +67,8 @@ pub fn kind(b: &[u8]) -> Option<Kind> {
     None
 }
 
+#[cfg(test)]
+mod signature_line_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

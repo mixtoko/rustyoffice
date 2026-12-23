@@ -149,6 +149,7 @@ impl App {
         }
         if image {
             v.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
+            v.push(App::image_map_choice());
             v.extend([op("Reemplazar imagen…", "", tool(Tool::ReplacePicture)), op("Guardar imagen…", "", tool(Tool::SavePicture))]);
         }
         v

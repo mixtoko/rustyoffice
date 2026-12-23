@@ -755,6 +755,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(sections().into_iter().chain(frames()).filter_map(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
     v.extend(macros());
     v.push(master());
+    v.extend(with_versions());
     let boxes = linked_boxes().expect("the seed of the linked boxes");
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
@@ -768,6 +769,19 @@ fn object_that_lacks_another() -> Vec<u8> {
     z(&[("mimetype", "application/vnd.oasis.opendocument.presentation".into()), ("content.xml", content.clone()), ("Object 1/content.xml", content)])
 }
 
+/// A text with an area of each kind over a picture, and a version of itself inside.
+fn with_versions() -> Option<Vec<u8>> {
+    use odf::versions::{change, Change, Version};
+    use ooxml::image_map::{Area, ImageMap, Zone};
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    e.insert_image((at, at), pictures().swap_remove(0), "jpg", 40, 24).ok()?;
+    let id = e.object_at(at)?;
+    let zones = [Zone::Rect([0.1, 0.1, 0.3, 0.3]), Zone::Circle([0.6, 0.5, 0.2]), Zone::Polygon(vec![[0.1, 0.9], [0.9, 0.9], [0.5, 0.6]])];
+    e.set_image_map((at, at), id, &ImageMap(zones.into_iter().map(|z| Area::new(z, "https://example.org/")).collect())).ok()?;
+    let b = odf::text::from_docx(&e.bytes().ok()?).ok()?.bytes;
+    change(&b, &Change::Add(Version { comment: "c".into(), date: "2026-01-31T10:20:30".into(), ..Default::default() })).ok()
+}
 /// A master document, with chapters in the text, in a list and inside another section.
 fn master() -> Vec<u8> {
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
@@ -849,7 +863,7 @@ fn sections() -> Option<Vec<u8>> {
     e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco", &[]).ok()?;
     let ids = std::iter::successors(Some(e.start().p), |p| e.neighbor(*p, 1)).take(5).collect::<Vec<_>>();
     let at = |k: usize| TextPos { p: ids[k.min(ids.len() - 1)], i: 0 };
-    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected };
+    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected, key: None };
     e.insert_note((at(0), at(0)), false).ok()?;
     e.insert_note((at(1), at(1)), false).ok()?;
     e.set_note_numbering((at(0), at(0)), false, &NoteNumbering { restart: NoteRestart::Page, ..Default::default() }).ok()?;
@@ -861,7 +875,7 @@ fn sections() -> Option<Vec<u8>> {
     }
     e.group_objects((at(4), at(4)), &items, at(4).p, 70.).ok()?;
     e.insert_named_section((at(1), at(3)), &named("Fuera", false, false)).ok()?;
-    e.insert_named_section((at(2), at(2)), &named("Fija", false, true)).ok()?;
+    e.insert_named_section((at(2), at(2)), &NamedSection { key: Some(document::SectionKey::new("a")), ..named("Fija", false, true) }).ok()?;
     e.insert_named_section((at(3), at(3)), &named("Oculta", true, false)).ok()?;
     e.bytes().ok()
 }

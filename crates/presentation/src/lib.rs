@@ -462,7 +462,7 @@ impl Engine<'_> {
     }
     fn image_part(&mut self, target: &str) -> Option<Arc<Vec<u8>>> {
         if !self.images.contains_key(target) {
-            let b = self.q.part(target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining).map(Arc::new);
+            let b = self.q.shared(target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining);
             self.remaining -= b.as_ref().map_or(0, |b| b.len());
             if b.is_none() {
                 let ext = target.rsplit('.').next().unwrap_or("").to_uppercase();
@@ -1144,6 +1144,10 @@ impl Slide<'_, '_> {
             e.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
             track = e.cmds;
         }
+        // Over the link of the whole picture: the last one at a place counts.
+        if let Some(m) = s.is("pic").then(|| s.child("nvPicPr")?.child("cNvPr")).flatten().and_then(ooxml::image_map::ImageMap::read) {
+            d.links.extend(m.links(g.w, g.h, g.rotation, [g.fh, g.fv]).into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [g.x + x, g.y + y, w, h], target }));
+        }
         if self.m.edit {
             self.last = Some((g, recorded, track));
         }
@@ -1448,11 +1452,15 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         return Err(Error::Corrupt("no es una presentación".into()));
     }
     let rels = q.relationships(&primary);
+    let macros = q.names().any(|n| n.ends_with("vbaproject.bin"));
     let mut l = Reader::new(q, &x, &rels);
     let document = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     m.layers = l.layers.clone();
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
+    if macros {
+        m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
+    }
     let mut r = Presentation { pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();

@@ -28,7 +28,7 @@ impl SlidesView {
         }
         let q = y - s.panel[1] + self.scroll_off;
         let i = self.minis(|i| self.mini_y(i) <= q).checked_sub(1)?;
-        (q - self.mini_y(i) <= s.mini.1 + 4.).then_some(i)
+        (self.closed(i).is_none() && q - self.mini_y(i) <= s.mini.1 + 4.).then_some(i)
     }
     /// Nearest gap between thumbnails, to drop one.
     fn gap_at(&self, y: f32) -> usize {
@@ -54,7 +54,7 @@ impl SlidesView {
             return Cursor::Text;
         }
         if !matches!(self.extra.mode, Mode::Normal | Mode::NotesPage) {
-            return if self.grid_thumb_at(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow };
+            return if self.grid_thumb_at(x, y).is_some() || self.grid_head_at(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow };
         }
         if !inside(self.position.canvas, x, y) {
             return Cursor::Arrow;
@@ -264,7 +264,7 @@ impl App {
             // The keys are for the slides from now on, also when it is the one in view.
             v.leave_text();
             v.sel.clear();
-            if self.section_click(x, y, times) {
+            if self.section_click(x, y, m, times) {
                 return None;
             }
             let (v, _) = self.slides_view()?;
@@ -488,6 +488,11 @@ impl App {
                 v.gesture = Gesture::Mini { de, a, moved: moved || !still };
                 Cursor::Hand
             }
+            Gesture::Section { i, moved, .. } => {
+                let a = v.section_gap(y);
+                v.gesture = Gesture::Section { i, a, moved: moved || !still };
+                Cursor::Hand
+            }
             Gesture::Rotate { id, g0, .. } => {
                 let shift = v.extra.mods.shift;
                 if let Some(f) = v.shape(id) {
@@ -585,6 +590,12 @@ impl App {
                     Ok(())
                 });
             }
+            Gesture::Section { i, a, moved: true } => {
+                self.with_slides(|v, _| {
+                    let at = v.editor.as_mut().ok_or("no se puede editar")?.move_section_to(i, a)?;
+                    v.pick_section(at)
+                });
+            }
             g @ Gesture::Crop { .. } => self.crop_release(g),
             Gesture::Curve(g) => self.curve_release(g),
             g @ (Gesture::SizeAll { .. } | Gesture::TurnAll { .. }) => self.together_release(g),
@@ -638,9 +649,11 @@ impl App {
                 return r;
             }
         }
+        let rows = self.drawn_fields.iter().find(|e| e.0 == FieldId::Notes).and_then(|e| e.1.rich.clone());
         let Some((v, _)) = self.slides_view() else { return false };
         if let Some(c) = &mut v.notes_field {
             match k {
+                Key::Up | Key::Down | Key::Home | Key::End if !m.ctrl && !m.alt && rows.as_ref().is_some_and(|r| r.move_by_rows(c, k, m.shift)) => {}
                 Key::Esc => {
                     if let Err(e) = v.leave_notes() {
                         self.notify(e);

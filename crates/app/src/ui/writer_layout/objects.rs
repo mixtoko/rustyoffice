@@ -140,6 +140,10 @@ impl App {
     pub(in crate::ui) fn chosen_box(&mut self) -> Option<Rect> {
         self.refreshed_selection().map(|o| o.bbox)
     }
+    #[cfg(test)]
+    pub(in crate::ui) fn layout_dialog_open(&self) -> bool {
+        self.writer_layout.dialog.is_some()
+    }
     pub(in crate::ui) fn object_selected(&self) -> bool {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }
@@ -177,6 +181,28 @@ impl App {
         let ov = self.refreshed_selection()?;
         let c = self.vw_layout()?.to_screen(ov.page_idx, ov.bbox);
         Some((ov, c))
+    }
+    /// The mouse over a handle of the chosen object, or over any object.
+    pub(in crate::ui) fn over_object(&mut self, x: f32, y: f32) -> Option<Cursor> {
+        if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
+            return None;
+        }
+        if let Some((ov, c)) = self.selected_box() {
+            let near = |p: &(f32, f32), r: f32| (p.0 - x).abs() <= r && (p.1 - y).abs() <= r;
+            if near(&turning(c, ov.turn), 7.) && self.can_turn(ov.id) {
+                return Some(Cursor::Hand);
+            }
+            if let Some(k) = handles(c, ov.turn).iter().position(|p| near(p, T + 2.)) {
+                // Turned, a side goes the way it is seen.
+                let k = (k + (ov.turn / 45.).round() as usize) % 8;
+                return Some(match k {
+                    1 | 5 => Cursor::RowResize,
+                    3 | 7 => Cursor::ColResize,
+                    _ => Cursor::Crosshair,
+                });
+            }
+        }
+        self.vw_layout()?.over_object(x, y).then_some(Cursor::Arrow)
     }
     /// A click on the document: on an object, it is chosen and starts to move. `true` if it was.
     pub(in crate::ui) fn press_layout(&mut self, x: f32, y: f32, times: u32, shift: bool) -> bool {

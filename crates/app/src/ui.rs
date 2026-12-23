@@ -606,6 +606,8 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// Something over the picture of a dialog.
+    Board,
     /// The thumb of a bar over the cells, held this far from its beginning.
     Control { k: usize, grab: f32 },
 }
@@ -845,6 +847,12 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             let p = layout::layout_with(&d, &mut f, &mut |p| send(p));
             let mut warnings = conv;
             warnings.extend(d.warnings.iter().cloned());
+            // The font of a checkbox, which is drawn the same without it. It is said if there is Japanese.
+            let japanese = |c: char| matches!(c as u32, 0x3000..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
+            let has = |f: &dyn Fn(char) -> bool| p.iter().any(|p| p.text().contains(f));
+            if !f.substituted.is_empty() && has(&|c| matches!(c, '☐' | '☑' | '☒')) && !has(&japanese) {
+                f.substituted.retain(|(a, _)| !a.eq_ignore_ascii_case("MS Gothic"));
+            }
             set_fonts(&mut warnings, &f);
             send(p);
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
@@ -2215,6 +2223,7 @@ impl App {
             Action::SaveSheetAs(ext) => return self.save_sheet_as(ext),
             Action::Cancelled => {
                 self.following = After::Nothing;
+                self.shared.files.version = None;
                 self.forget_export();
             }
             Action::ExportPdf => return self.request_pdf(),
@@ -2386,8 +2395,13 @@ impl App {
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
+            Drag::Board => {
+                self.board_drag(x, y);
+                return (true, Cursor::Cell);
+            }
             Drag::No => {}
         }
+        let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
         } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
@@ -2415,7 +2429,8 @@ impl App {
                 }
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
-                Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
+                Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
+                Some(View::Word(_)) if object.is_some() => object.unwrap_or(Cursor::Arrow),
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
                 Some(View::Slides(v)) => v.cursor(x, y),
                 _ => Cursor::Arrow,
@@ -2509,10 +2524,15 @@ impl App {
                 }
             }
             self.record(c, x, y, m.shift);
+            // The second click chooses the word in a text that is written; an address or a number, whole.
+            let words = matches!(c, FieldId::Cell | FieldId::Formula | FieldId::Notes) || matches!(c, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.has_lines(i)));
             if times >= 2 {
                 if let Some(c) = self.field(c) {
-                    c.all();
+                    if times > 2 || !words || !c.word() {
+                        c.all();
+                    }
                 }
+                return None;
             }
             self.dnd = Drag::TextField(c);
             return None;
@@ -2528,6 +2548,10 @@ impl App {
             }
         }
         if a == Some(Action::MenuOff) {
+            return None;
+        }
+        if self.prompt.is_none() && self.board_press(a, x, y, times) {
+            self.dnd = Drag::Board;
             return None;
         }
         if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
@@ -2644,6 +2668,7 @@ impl App {
             Drag::Break => self.release_break(x, y),
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
+            Drag::Board => self.board_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
@@ -2888,6 +2913,10 @@ impl App {
         }
         if let Some(r) = self.tools_panel_key(k, m, text) {
             return r;
+        }
+        // A shortcut goes on without the menu, as it does after Esc.
+        if self.menu.is_some() && m.ctrl && !m.alt && matches!(k, Key::Char(_)) {
+            self.menu = None;
         }
         if self.menu.is_some() {
             let a = self.menu_key(k)?;
@@ -3209,6 +3238,12 @@ mod writer_tests;
 mod odf_tests;
 #[cfg(test)]
 mod plain_tests;
+#[cfg(test)]
+mod by_hand_tests;
+#[cfg(test)]
+mod over_objects_tests;
+#[cfg(test)]
+mod first_gesture_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]

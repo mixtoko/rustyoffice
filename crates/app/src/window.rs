@@ -577,6 +577,7 @@ impl<P: Screen> Frame<P> {
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
+                        "odm" => d.add_filter(crate::lang::tr("Documento maestro ODF"), &["odm"]),
                         "epub" => d.add_filter(crate::lang::tr("Libro electrónico EPUB"), &["epub"]),
                         "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
                         "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
@@ -942,7 +943,10 @@ impl<P: Screen> Frame<P> {
                 self.app.wheel(dx, dy, self.mods);
                 self.redraw();
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            // Not the keys that were already down when the window comes to the front, which winit
+            // tells as pressed on Windows and X11: the Enter that closes the system's dialog to
+            // save would replace what is selected, before it is saved.
+            WindowEvent::KeyboardInput { event, is_synthetic: false, .. } if event.state == ElementState::Pressed => {
                 let k = match &event.logical_key {
                     WinitKey::Named(n) => match n {
                         NamedKey::ArrowLeft => Key::Left,

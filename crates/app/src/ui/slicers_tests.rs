@@ -204,6 +204,11 @@ fn a_timeline_swept_with_the_mouse() {
     act(&mut b, Act::Accept);
     let v = b.app.sheet_view().unwrap();
     assert_eq!(v.workbook.slicer(0, 0).unwrap().style.as_deref(), Some("TimeSlicerStyleDark2"));
+    // What OpenDocument loses is its buttons, not a chart: there is none.
+    let x = b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
+    let (_, warnings) = crate::formats::for_saving(std::path::Path::new("a.ods"), std::path::Path::new("a.xlsx"), x).unwrap();
+    assert_eq!(warnings.iter().filter(|w| w.contains("tiempo")).count(), 1);
+    assert!(!warnings.iter().any(|w| w.contains("gráfico")), "{warnings:?}");
 }
 
 #[test]

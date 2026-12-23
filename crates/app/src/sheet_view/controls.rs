@@ -119,7 +119,7 @@ impl SheetView {
                 }
             }
             What::Edit => plate(o, b, 0xFFFFFF),
-            What::Object => match c.picture.as_ref().filter(|p| ooxml::stand_in::of(p).is_some() || !ooxml::stand_in::is(p)) {
+            What::Object | What::Signature => match c.picture.as_ref().filter(|p| ooxml::stand_in::of(p).is_some() || !ooxml::stand_in::is(p)) {
                 Some(p) => o.push(Command::Image { x, y, w, h, data: p.clone(), clip: [0.; 4] }),
                 None => {
                     plate(o, b, 0xFFFFFF);
@@ -199,24 +199,23 @@ impl SheetView {
         }
         let body = self.body();
         let Some(h) = self.sheet() else { return vec![] };
-        let used = |k: usize| h.controls.get(k).is_some_and(|c| !matches!(c.kind, What::Label | What::Group | What::Edit | What::Object));
-        self.control_boxes.iter().filter(|x| used(x.1)).filter_map(|(b, k)| Some((self.seen(cut(*b, body)?), *k))).collect()
+        let used = |k: usize| h.controls.get(k).is_some_and(|c| !matches!(c.kind, What::Label | What::Group | What::Edit | What::Object | What::Signature));
+        self.control_boxes.iter().filter(|x| used(x.1)).filter_map(|Placed(b, k, pane)| Some((self.seen(cut(cut(*b, *pane)?, body)?), *k))).collect()
     }
     /// The control under a point of the sheet: a box only where there is nothing in it.
     pub fn control_at(&self, x: f32, y: f32) -> Option<usize> {
         let on = |b: &Rect| x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3];
-        let b = self.body();
-        if self.control_boxes.is_empty() || !on(&b) {
+        if self.control_boxes.is_empty() || !on(&self.body()) {
             return None;
         }
         let h = self.sheet()?;
         let group = |k: usize| h.controls.get(k).is_some_and(|c| c.kind == What::Group);
-        let v: Vec<usize> = self.control_boxes.iter().rev().filter(|c| on(&c.0)).map(|c| c.1).collect();
+        let v: Vec<usize> = self.control_boxes.iter().rev().filter(|c| on(&c.0) && on(&c.2)).map(|c| c.1).collect();
         v.iter().copied().find(|k| !group(*k)).or(v.first().copied())
     }
     /// Whether a point is on the edge or the title of a box, not on the cells in it.
     pub fn on_group_edge(&self, k: usize, x: f32, y: f32) -> bool {
-        let Some(b) = self.control_box(k) else { return false };
+        let Some(b) = self.control_box_at(k, x, y) else { return false };
         let near = 6.;
         x < b[0] + near || x > b[0] + b[2] - near || y < b[1] + LINE * self.zoom() || y > b[1] + b[3] - near
     }
@@ -228,9 +227,13 @@ impl SheetView {
     fn control_box(&self, k: usize) -> Option<Rect> {
         self.control_boxes.iter().find(|c| c.1 == k).map(|c| c.0)
     }
+    /// The one that is under a point: beside a frozen part there may be two, in different places.
+    fn control_box_at(&self, k: usize, x: f32, y: f32) -> Option<Rect> {
+        self.control_boxes.iter().rev().find(|c| c.1 == k && c.holds(x, y)).map(|c| c.0).or_else(|| self.control_box(k))
+    }
     /// What part of a control is at a point.
     pub fn control_part(&self, k: usize, x: f32, y: f32) -> Part {
-        let Some((b, c)) = self.control_box(k).zip(self.sheet().and_then(|h| h.controls.get(k).cloned())) else { return Part::Whole };
+        let Some((b, c)) = self.control_box_at(k, x, y).zip(self.sheet().and_then(|h| h.controls.get(k).cloned())) else { return Part::Whole };
         let (z, at) = (self.zoom(), (x - b[0], y - b[1]));
         let half = |back: bool| Part::Step(if back { -1 } else { 1 });
         match c.kind {

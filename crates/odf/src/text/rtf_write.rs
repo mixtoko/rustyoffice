@@ -934,7 +934,12 @@ impl<'a> RtfWriter<'a> {
                 }
                 // Its picture comes next, and is what goes.
                 Ins::Object(_) => {}
-                Ins::Image(im) => self.image(im),
+                Ins::Image(im) => {
+                    if im.map.is_some() {
+                        self.warn("Las zonas con enlace de las imágenes no se guardan en RTF.");
+                    }
+                    self.image(im)
+                }
                 // Those that could be painted came as pictures.
                 Ins::Chart(_) => self.warn("Algún gráfico no se pudo guardar en RTF."),
                 Ins::TextBox(b) => self.text_box(b),

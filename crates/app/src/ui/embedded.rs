@@ -206,7 +206,7 @@ impl App {
     /// What the menu of the chosen object starts with, if it has something inside.
     pub(in crate::ui) fn object_choices(&mut self) -> Vec<bar::Choice> {
         if self.object_place().is_none() {
-            return vec![];
+            return self.signature_choices();
         }
         let cmd = |o| Action::Shared(shared::Cmd::Object(o));
         vec![op("Abrir el objeto", "", cmd(Op::Open)), op("Guardar una copia del objeto…", "", cmd(Op::Copy)), rule()]
@@ -215,8 +215,15 @@ impl App {
     pub(in crate::ui) fn double_click_object(&mut self, x: f32, y: f32) -> bool {
         // In a sheet it was just chosen.
         let on = matches!(self.view(), Some(View::Sheet(_))) || self.is_chosen_at(x, y);
-        if self.dialog.is_some() || !on || self.object_place().is_none() {
+        if self.dialog.is_some() || !on {
             return false;
+        }
+        if self.object_place().is_none() {
+            let any = self.can_edit() && self.double_click_signature();
+            if any {
+                self.dnd = Drag::No;
+            }
+            return any;
         }
         self.dnd = Drag::No;
         self.open_object(false);

@@ -47,7 +47,7 @@ impl Content {
     }
 }
 
-struct State {
+pub(crate) struct State {
     workbook: Workbook,
     parts: Vec<String>,
     package: ooxml::Changes,
@@ -57,9 +57,37 @@ struct State {
     /// The cells of a workbook made from a CSV were not in its part yet.
     fresh: bool,
 }
+impl State {
+    /// Bytes that `o`, the next one kept, does not have.
+    fn weight_without(&self, o: Option<&State>) -> usize {
+        let other = |i: usize, h: &Arc<Sheet>| !o.and_then(|o| o.workbook.sheets.get(i)).is_some_and(|x| Arc::ptr_eq(x, h));
+        let sheets: usize = self.workbook.sheets.iter().enumerate().filter(|(i, h)| other(*i, h)).map(|(_, h)| h.weight()).sum();
+        // What is noted of each cell written since the file was opened.
+        let noted: usize = self.k.iter().map(|k| k.cells.len() * 12 + k.rows.len() * 24 + k.cols.len() * 24).sum();
+        sheets + noted + o.map_or(0, |o| self.parts_without(o)) + 1000
+    }
+    /// The same of the parts of the file alone: each saving writes those of the sheets that changed.
+    fn parts_without(&self, o: &State) -> usize {
+        let theirs = o.parts_kept();
+        self.parts_kept().iter().filter(|(p, _)| !theirs.contains_key(*p)).map(|x| x.1).sum()
+    }
+    /// The parts it keeps, each once, and their size.
+    pub(crate) fn parts_kept(&self) -> HashMap<*const Vec<u8>, usize> {
+        let lifted = self.k.iter().filter_map(|k| k.moved.as_ref()).flat_map(|m| m.parts());
+        self.package.values().filter_map(|x| x.1.as_ref()).chain(lifted).map(|b| (Arc::as_ptr(b), b.len())).collect()
+    }
+}
+/// The last state that is kept whole in a step made of several.
+pub(crate) fn last_whole(w: &What) -> Option<&State> {
+    match w {
+        What::All(e) => Some(e),
+        What::Several(v) => v.iter().rev().find_map(|p| last_whole(&p.what)),
+        _ => None,
+    }
+}
 /// The size of a row or a column without one of its own.
 pub(crate) const USUAL: f32 = f32::NAN;
-enum What {
+pub(crate) enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
     /// Cells, and the tables of a sheet as they were: those that grew as they were typed in.
@@ -77,10 +105,10 @@ type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32)
 pub(crate) struct Step {
     before: u64,
     after: u64,
-    what: What,
+    pub(crate) what: What,
     /// Sheet and cells to show.
     focus: (usize, Range),
-    weight: usize,
+    pub(crate) weight: usize,
 }
 
 pub struct Editor {
@@ -127,6 +155,9 @@ pub struct Editor {
     moves: u64,
     /// In a workbook computed by hand, what is waiting; and it has been asked for.
     pub(crate) late: crate::calculation::Late,
+    /// Every formula has been computed since it was opened, in a workbook computed by hand: the file
+    /// may have the results of before.
+    pub(crate) computed: bool,
     /// Which charts may no longer say what their cells do.
     pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
@@ -173,14 +204,45 @@ pub struct Clipboard {
     pub(crate) merged: Vec<Range>,
     /// Notes, counted from the corner, and validations with the cell their formulas are seen from.
     pub(crate) notes: Vec<(u32, u32, String)>,
+    /// Links, counted from the corner.
+    pub(crate) links: Vec<crate::Link>,
     pub(crate) rules: Vec<(Range, (u32, u32), crate::validation::Validation)>,
     /// The conditional formats and validations, as the sheet has them.
     pub(crate) carries: crate::carried_rules::CellRules,
     /// Row and column of the sheet each row and column of the block comes from, when they were
     /// not together: of only what a filter leaves, or of several ranges.
     pub(crate) apart: Option<(Vec<u32>, Vec<u32>)>,
+    /// The styles of the rows and columns, which are seen where there is no cell.
+    pub(crate) under: Under,
+}
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Under {
+    rows: Vec<(u32, u16)>,
+    cols: Vec<(u32, u32, u16)>,
+}
+impl Under {
+    pub fn of(h: &Sheet, f0: u32, f1: u32) -> Under {
+        let first = h.rows.partition_point(|x| x.num < f0);
+        Under { rows: h.rows[first..].iter().take_while(|x| x.num <= f1).filter_map(|x| Some((x.num, x.style()?))).collect(), cols: h.col_styles.clone() }
+    }
+    fn style(&self, (f, c): (u32, u32)) -> u16 {
+        let row = self.rows.binary_search_by_key(&f, |x| x.0).ok().map(|k| self.rows[k].1);
+        row.or_else(|| self.cols.get(self.cols.partition_point(|e| e.1 < c)).filter(|e| e.0 <= c).map(|e| e.2)).unwrap_or(0)
+    }
 }
 impl Clipboard {
+    /// The style of a place of the block without a cell.
+    pub(crate) fn style_under(&self, k: (u32, u32)) -> u16 {
+        self.under.style(self.source(k))
+    }
+    /// The same. Nothing if pasting it at `(f, c)` changes
+    /// nothing: whole columns with a format would leave thousands of cells that say what they do.
+    pub(crate) fn blank(&self, k: (u32, u32), h: &Sheet, f: u32, c: u32, styled: bool) -> Option<u16> {
+        let style = self.style_under(k);
+        let same = h.cell(f, c).is_none() && h.arrays.is_empty() && (!styled || style == h.style(f, c));
+        // There is always a first one, or there would be no step to undo.
+        (!same || k == (0, 0)).then_some(style)
+    }
     /// The cell of the sheet that this one of the block comes from: its formula is as it is there.
     pub(crate) fn source(&self, (f, c): (u32, u32)) -> (u32, u32) {
         let at = |v: Option<&Vec<u32>>, k: u32, from: u32| v.and_then(|v| v.get(k as usize)).copied().unwrap_or(from + k);
@@ -218,7 +280,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), stale: Default::default(), computing: false, unknown: Default::default(), copied: None, rules_left: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, rules_left: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -285,7 +347,14 @@ impl Editor {
             What::Several(v) => v.iter().map(|p| p.weight).sum(),
             What::Widths(..) => 100,
             What::Heights(_, v) => v.len() * 8 + 100,
-            What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
+            What::All(e) => {
+                // What the one before has and this one does not is only there for it.
+                if let Some((u, b, alone)) = self.done.iter_mut().rev().find_map(|u| Some((&mut u.weight, last_whole(&u.what)?, matches!(u.what, What::All(_))))) {
+                    let own = b.weight_without(Some(e));
+                    *u = if alone { own } else { own.max(*u) };
+                }
+                e.weight_without(None)
+            }
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
         self.undone.clear();
@@ -294,11 +363,11 @@ impl Editor {
         if self.gathering {
             return;
         }
-        self.forget_old_steps();
+        self.forget_old_steps(MAX_WEIGHT);
     }
-    fn forget_old_steps(&mut self) {
+    pub(crate) fn forget_old_steps(&mut self, most: usize) {
         let mut total: usize = self.done.iter().map(|p| p.weight).sum();
-        while self.done.len() > 1 && (total > MAX_WEIGHT || self.done.len() > 500) {
+        while self.done.len() > 1 && (total > most || self.done.len() > 500) {
             total -= self.done.remove(0).weight;
         }
     }
@@ -394,7 +463,7 @@ impl Editor {
         let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
         self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight } });
         if !self.gathering {
-            self.forget_old_steps();
+            self.forget_old_steps(MAX_WEIGHT);
         }
         r
     }
@@ -461,7 +530,7 @@ impl Editor {
             let width = &mut Arc::make_mut(&mut l.sheets[i]).width;
             if w.is_nan() { width.clear(*a, *b) } else { width.set(*a, *b, *w) }
             if !csv {
-                self.k[i].cols.push((*a, *b, Some(*w), None));
+                self.k[i].column((*a, *b, Some(*w), None));
             }
         }
         was
@@ -898,9 +967,16 @@ impl Editor {
                     _ => runs.push((f, f, k)),
                 }
             }
-            let runs: Vec<_> = runs.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
+            let spans = runs;
+            let runs: Vec<_> = spans.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![], carries, apart };
+            let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|(p, t)| Some((*view.get(&p.0)?, p.1 - r.c0, t.clone()))).collect();
+            let links = crate::links::copied_rows(h, r, &|a, b| {
+                let some = spans.get(spans.partition_point(|s| s.1 < a)..spans.partition_point(|s| s.0 <= b))?;
+                let (x, y) = (some.first()?, some.last()?);
+                Some((x.2 + a.max(x.0) - x.0, y.2 + b.min(y.1) - y.0))
+            });
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], links, notes, rules: vec![], carries, apart, under: Under::of(h, r.f0, r.f1) };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
@@ -910,20 +986,29 @@ impl Editor {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
             rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
         }
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, links: crate::links::copied(h, r), notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None, under: Under::of(h, r.f0, r.f1) }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
         let o = what.range;
         let whole = (o.f1 - o.f0 == MAX_ROWS - 1, o.c1 - o.c0 == MAX_COLS - 1);
         let h = &l.sheets[what.sheet.min(l.sheets.len() - 1)];
-        let (al, an) = (
+        let (mut al, mut an) = (
             if whole.0 { h.used.0.max(1) } else { o.f1 - o.f0 + 1 },
             if whole.1 { h.used.1.max(1) } else { o.c1 - o.c0 + 1 },
         );
-        // A target that is a multiple of what was copied is filled entirely.
-        let times = |a: u32, b: u32, n: u32| if !what.cut && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
-        let (vf, vc) = (times(en.f0, en.f1, al), times(en.c0, en.c1, an));
+        // A target that is a multiple of what was copied is filled entirely. A whole row goes once,
+        // however many of its columns are used.
+        let times = |a: u32, b: u32, n: u32, whole: bool| if !what.cut && !whole && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
+        let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
+        if !what.cut {
+            // It takes the place of all that the row had there.
+            let used = l.sheets[i].used;
+            let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
+            if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
+                (al, an) = more;
+            }
+        }
         let total = al as u64 * an as u64 * vf as u64 * vc as u64;
         if total > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
@@ -934,13 +1019,16 @@ impl Editor {
         }
         let dest = Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 };
         let de: HashMap<(u32, u32), (u16, &Content, &Value)> = what.cells.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
-        let mut v = Vec::with_capacity(total as usize);
+        let mut v = Vec::with_capacity(what.cells.len());
         for f in dest.f0..=dest.f1 {
             for c in dest.c0..=dest.c1 {
                 let k = ((f - dest.f0) % al, (c - dest.c0) % an);
                 let (e, mut x, value) = match de.get(&k) {
                     Some((e, x, v)) => (*e, (*x).clone(), (*v).clone()),
-                    None => (0, Content::empty(), Value::Empty),
+                    None => match what.blank(k, &l.sheets[i], f, c, !values) {
+                        Some(e) => (e, Content::empty(), Value::Empty),
+                        None => continue,
+                    },
                 };
                 if !what.cut {
                     let from = what.source(k);
@@ -962,7 +1050,8 @@ impl Editor {
         if !what.cut {
             let notes = !values && !self.is_csv() && !what.notes.is_empty();
             let rules = if values { Default::default() } else { self.pasted_rules(l, i, what, dest, false) };
-            if brings.is_empty() && !notes && rules.is_empty() {
+            let linked = !values && self.links_change(l, i, dest, !what.links.is_empty());
+            if brings.is_empty() && !notes && !linked && rules.is_empty() {
                 self.change(l, i, v, dest)?;
             } else {
                 self.whole(l, (i, dest), |s, l| {
@@ -970,6 +1059,9 @@ impl Editor {
                     s.merge_pasted(l, i, dest, brings)?;
                     if notes {
                         s.bring(l, i, dest, what, false, (true, false))?;
+                    }
+                    if linked {
+                        s.bring_links(l, i, dest, what, false, false)?;
                     }
                     s.put_rules(l, i, rules)
                 })?;
@@ -1028,7 +1120,8 @@ impl Editor {
         }
         let used = self.is_used(l, what.sheet, &op)?;
         let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
-        if !used && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() {
+        let linked = self.links_change(l, i, dest, !what.links.is_empty());
+        if !used && !linked && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
             return Ok(dest);
@@ -1044,6 +1137,10 @@ impl Editor {
             s.bring(l, i, dest, what, false, (true, false))?;
             s.put_rules(l, i, arrive)?;
             s.put_rules(l, what.sheet, leave)?;
+            if linked {
+                s.put_links(l, what.sheet, &[o], vec![])?;
+                s.bring_links(l, i, dest, what, false, false)?;
+            }
             s.unrecorded(|s| {
                 what.notes.iter().try_for_each(|(f, c, _)| s.set_comment(l, what.sheet, (o.f0 + f, o.c0 + c), None))
             })?;
@@ -1137,36 +1234,7 @@ impl Editor {
     }
     /// Sorts the rows of the range by one column. Numbers go before texts, and empty ones at the end.
     pub fn sort(&mut self, l: &mut Workbook, i: usize, r: Range, col: u32, descending: bool) -> R<()> {
-        let h = &l.sheets[i];
-        if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-            return Err("No se puede ordenar con celdas combinadas".into());
-        }
-        let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-        if h.arrays.wide().any(|a| crate::areas::intersect(a.range, r).is_some_and(|x| x != a.range || x.f0 != x.f1)) {
-            return Err("No se puede ordenar con fórmulas matriciales que ocupan varias filas".into());
-        }
-        // With a filter, what is visible is sorted.
-        let positions: Vec<u32> = (r.f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
-        let mut rows: Vec<(u32, Value)> = positions.iter().copied().map(|f| (f, crate::eval::cell_value(l, h, f, col))).collect();
-        let is_blank = |v: &Value| *v == Value::Empty;
-        rows.light_sort_by(|a, b| {
-            use std::cmp::Ordering::*;
-            match (is_blank(&a.1), is_blank(&b.1)) {
-                (true, true) => return Equal,
-                (true, _) => return Greater,
-                (_, true) => return Less,
-                _ => {}
-            }
-            let o = match (&a.1, &b.1) {
-                (Value::Error(_), Value::Error(_)) => Equal,
-                (Value::Error(_), _) => Greater,
-                (_, Value::Error(_)) => Less,
-                (x, y) => crate::eval::compare(x, y).unwrap_or(Equal),
-            };
-            if descending { o.reverse() } else { o }
-        });
-        let order: Vec<u32> = rows.iter().map(|x| x.0).collect();
-        self.put_back(l, i, r, &positions, &order)
+        self.sort_by(l, i, r, &[(col, descending)], false)
     }
 
     // ---------- Format ----------
@@ -1257,8 +1325,18 @@ impl Editor {
                 v.push((f, c.col as u32, None, Some(new(s, l, c.style, f, c.col as u32)?)));
             }
             if rows {
-                // Where a row with its own style crosses the column, a cell is needed.
+                // Where a row with its own style crosses the column, a cell is needed; the whole of the
+                // row only needs its style.
                 for f in h.rows.iter().filter(|f| f.style().is_some()) {
+                    if cols {
+                        let e = new(s, l, f.style().unwrap_or(0), f.num, MAX_COLS - 1)?;
+                        let hm = Arc::make_mut(&mut l.sheets[i]);
+                        if let Ok(k) = hm.rows.binary_search_by_key(&f.num, |x| x.num) {
+                            hm.rows[k].set_style(Some(e));
+                        }
+                        s.k[i].rows.entry(f.num).or_default().1 = true;
+                        continue;
+                    }
                     for c in (r.c0..=r.c1).take(1000).filter(|c| h.cell(f.num, *c).is_none()) {
                         v.push((f.num, c, None, Some(new(s, l, h.style(f.num, c), f.num, c)?)));
                     }
@@ -1266,9 +1344,14 @@ impl Editor {
                 let mut runs: Vec<(u32, u32, u16)> = vec![];
                 let mut c = r.c0;
                 while c <= r.c1 {
-                    let t = h.col_styles.iter().find(|e| c >= e.0 && c <= e.1);
-                    let end = t.map_or_else(|| h.col_styles.iter().map(|e| e.0).filter(|x| *x > c).min().map_or(r.c1, |x| x - 1), |e| e.1).min(r.c1);
-                    runs.push((c, end, new(s, l, t.map_or(0, |e| e.2), 0, c)?));
+                    let t = h.col_style(c);
+                    let next = h.col_styles.partition_point(|e| e.0 <= c);
+                    let end = t.map_or_else(|| h.col_styles.get(next).map_or(r.c1, |x| x.0 - 1), |e| e.1).min(r.c1);
+                    let x = new(s, l, t.map_or(0, |e| e.2), 0, c)?;
+                    match runs.last_mut() {
+                        Some(u) if u.2 == x => u.1 = end,
+                        _ => runs.push((c, end, x)),
+                    }
                     c = end + 1;
                 }
                 let hm = Arc::make_mut(&mut l.sheets[i]);
@@ -1282,7 +1365,7 @@ impl Editor {
                     }
                 }
                 for t in runs {
-                    s.k[i].cols.push((t.0, t.1, None, Some(t.2)));
+                    s.k[i].column((t.0, t.1, None, Some(t.2)));
                     rest.push(t);
                 }
                 rest.light_sort();
@@ -1291,15 +1374,23 @@ impl Editor {
                 if r.f1 - r.f0 > 20_000 {
                     return Err("Son demasiadas filas de una vez".into());
                 }
-                for (a, b, _) in &h.col_styles {
-                    for c in (*a..=*b).take(1000) {
-                        for f in (r.f0..=r.f1).filter(|f| h.cell(*f, c).is_none()) {
-                            v.push((f, c, None, Some(new(s, l, h.style(f, c), f, c)?)));
+                // A row without a style takes that of the columns that go on to the end, and only the
+                // others that have one, or the ones before with none, need cells.
+                let end = h.col_style(MAX_COLS - 1).filter(|e| e.0 < 1000);
+                let usual = end.map_or(0, |e| e.2);
+                let mut crossed: Vec<u32> = match end {
+                    Some(e) => (0..e.0).collect(),
+                    None => h.col_styles.iter().flat_map(|(a, b, _)| (*a..=*b).take(1000)).collect(),
+                };
+                crossed.retain(|c| h.col_style(*c).map_or(0, |e| e.2) != usual);
+                for f in (r.f0..=r.f1).filter(|f| !h.filtered(*f)) {
+                    let own = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style());
+                    if own.is_none() {
+                        for c in crossed.iter().filter(|c| h.cell(f, **c).is_none()) {
+                            v.push((f, *c, None, Some(new(s, l, h.style(f, *c), f, *c)?)));
                         }
                     }
-                }
-                for f in (r.f0..=r.f1).filter(|f| !h.filtered(*f)) {
-                    let base = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style()).unwrap_or(0);
+                    let base = own.unwrap_or(usual);
                     let e = new(s, l, base, f, MAX_COLS - 1)?;
                     let hm = Arc::make_mut(&mut l.sheets[i]);
                     match hm.rows.binary_search_by_key(&f, |x| x.num) {
@@ -1328,7 +1419,7 @@ impl Editor {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         self.whole(l, (i, r), |s, l| {
             Arc::make_mut(&mut l.sheets[i]).width.set(c0, c1, w);
-            s.k[i].cols.push((c0, c1, Some(w), None));
+            s.k[i].column((c0, c1, Some(w), None));
             Ok(())
         })
     }
@@ -1503,6 +1594,17 @@ impl Editor {
 
     /// Moves into the package what has been recorded so far.
     pub(crate) fn dump(&mut self, l: &Workbook) -> R<()> {
+        self.prepare_dump(l)?;
+        for i in 0..self.parts.len() {
+            self.write_sheet(l, i)?;
+        }
+        if self.compute {
+            crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
+        }
+        Ok(())
+    }
+    /// What goes before writing the sheets: the parts of what is over them.
+    pub(crate) fn prepare_dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
         self.sync_tables(l)?;
         self.sync_books(l)?;
@@ -1518,28 +1620,27 @@ impl Editor {
             }
         }
         self.sync_axes(l);
-        for i in 0..self.parts.len() {
-            if self.k[i].empty() {
-                continue;
-            }
-            if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
-                self.mark_fresh(i, &l.sheets[i]);
-                if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
-                    self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
-                }
-            }
-            if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
-                self.free_objects(l, i, |_| true)?;
-            }
-            let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
-            let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
-            self.package.set(&self.parts[i].clone(), n.into_bytes());
-            self.stale.touch(&self.parts[i], &self.k[i]);
-            self.k[i] = Changes::default();
+        Ok(())
+    }
+    /// Moves into its part what has been recorded of a sheet.
+    pub(crate) fn write_sheet(&mut self, l: &Workbook, i: usize) -> R<()> {
+        if self.k[i].empty() || self.put_rows_back(i) {
+            return Ok(());
         }
-        if self.compute {
-            crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
+        if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
+            self.mark_fresh(i, &l.sheets[i]);
+            if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
+                self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
+            }
         }
+        if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
+            self.free_objects(l, i, |_| true)?;
+        }
+        let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
+        let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
+        self.package.set(&self.parts[i].clone(), n.into_bytes());
+        self.stale.touch(&self.parts[i], &self.k[i]);
+        self.k[i] = Changes::default();
         Ok(())
     }
     /// The file with all the changes, already checked.
@@ -1653,7 +1754,7 @@ impl Editor {
             h.print = n.sheets[0].print.clone();
         }
         for (a, b, w) in h.width.list() {
-            e.k[0].cols.push((a, b - 1, Some(w), None));
+            e.k[0].column((a, b - 1, Some(w), None));
         }
         n.sheets[0] = h;
         e.fresh = true;

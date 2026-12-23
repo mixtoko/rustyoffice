@@ -164,7 +164,7 @@ fn alphabetical(s: impl Iterator<Item = char>) -> impl Iterator<Item = (bool, ch
 }
 /// Two texts in dictionary order, whatever their case. Sorting and searching spend their time
 /// here: the first letter that differs usually decides, and nothing is copied.
-fn compare_texts(x: &str, y: &str) -> Ordering {
+pub(crate) fn compare_texts(x: &str, y: &str) -> Ordering {
     let (p, q) = (x.as_bytes(), y.as_bytes());
     let same = p.iter().zip(q).take_while(|(a, b)| a.is_ascii() && a.eq_ignore_ascii_case(b)).count();
     match (p.get(same), q.get(same)) {
@@ -206,13 +206,17 @@ pub fn compare(a: &Value, b: &Value) -> Option<Ordering> {
         _ if order(a) == order(b) => {
             // Excel compares with 15 digits: 0.1+0.2 equals 0.3.
             let (x, y) = (a.num()?, b.num()?);
-            if (x - y).abs() <= 4. * f64::EPSILON * x.abs().max(y.abs()) {
-                return Some(Ordering::Equal);
-            }
-            x.partial_cmp(&y)
+            compare_numbers(x, y)
         }
         _ => Some(order(a).cmp(&order(b))),
     }
+}
+#[inline]
+pub(crate) fn compare_numbers(x: f64, y: f64) -> Option<Ordering> {
+    if (x - y).abs() <= 4. * f64::EPSILON * x.abs().max(y.abs()) {
+        return Some(Ordering::Equal);
+    }
+    x.partial_cmp(&y)
 }
 
 type R = Result<Value, u8>;

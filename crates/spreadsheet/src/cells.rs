@@ -9,7 +9,7 @@ use crate::outline::{runs_of, Run};
 use crate::structure::{dangling, fix, fix_tree, move_range, place, whole_after, Op};
 use crate::stylize::Restyle;
 use crate::{Kind, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use ooxml::tree::{Child, Tree};
+use ooxml::tree::Tree;
 use std::sync::Arc;
 
 /// Most ranges a selection can have for these operations.
@@ -62,7 +62,7 @@ impl Sheet {
     /// Style of a cell that does not exist: that of its row or its column.
     fn base_style(&self, f: u32, c: u32) -> u16 {
         let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style());
-        row.or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map(|e| e.2)).unwrap_or(0)
+        row.or_else(|| self.col_style(c).map(|e| e.2)).unwrap_or(0)
     }
     /// The range without the rows and columns after the last one in use.
     pub fn in_use(&self, r: Range) -> Range {
@@ -259,33 +259,7 @@ impl Editor {
         // Old-style notes repeat their cell in a separate drawing.
         for p in dangling(q, &part, "vmlDrawing") {
             let Ok(mut a) = Tree::read(&ooxml::form_controls::well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
-            let cell = |e: &ooxml::tree::Elem| {
-                let n = |k: &str| e.child(k)?.text().trim().parse::<u32>().ok();
-                Some((n("Row")?, n("Column")?))
-            };
-            let gone = |e: &ooxml::tree::Elem| e.is("shape") && e.child("ClientData").and_then(cell).is_some_and(|(f, c)| place(op, f, c).is_none());
-            a.root.children.retain(|h| !matches!(h, Child::E(e) if gone(e)));
-            a.root.walk_mut(&mut |e| {
-                if !e.is("ClientData") {
-                    return;
-                }
-                let Some((f, c)) = cell(e) else { return };
-                let Some((nf, nc)) = place(op, f, c).filter(|p| *p != (f, c)) else { return };
-                for (k, v) in [("Row", nf), ("Column", nc)] {
-                    if let Some(x) = e.child_mut(k) {
-                        x.set_text(&v.to_string());
-                    }
-                }
-                if let Some(x) = e.child_mut("Anchor") {
-                    let mut n: Vec<i64> = x.text().split(',').filter_map(|t| t.trim().parse().ok()).collect();
-                    if n.len() == 8 {
-                        for (k, d) in [(0, nc as i64 - c as i64), (4, nc as i64 - c as i64), (2, nf as i64 - f as i64), (6, nf as i64 - f as i64)] {
-                            n[k] = (n[k] + d).max(0);
-                        }
-                        x.set_text(&n.iter().map(i64::to_string).collect::<Vec<_>>().join(", "));
-                    }
-                }
-            });
+            crate::along::move_boxes(&mut a, &|f, c| place(op, f, c));
             q.set(&p, a.write());
         }
         Ok(())
@@ -303,6 +277,9 @@ impl Editor {
     pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
         const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
         self.wait_graph(l);
+        if l.calculation.manual && !std::mem::replace(&mut self.computed, true) {
+            self.late.everything();
+        }
         let (mut start, all) = self.take_late();
         start.retain(|p| l.sheets.get(p.0).is_some_and(|h| h.formula_at(p.1, p.2).is_some()));
         let owed = all || !start.is_empty();
@@ -420,6 +397,7 @@ impl Editor {
         let (Some(first), Some(mark)) = (v.first().copied(), bounds(&v)) else { return Err("No hay nada que copiar".into()) };
         let mut cells = vec![];
         let mut merged = vec![];
+        let mut links = vec![];
         let mut pieces = vec![];
         let mut apart: Option<(Vec<u32>, Vec<u32>)> = None;
         // Rows or columns already put.
@@ -445,6 +423,7 @@ impl Editor {
             }
             pieces.push(Spread { from: c.range, to: Range { f0: first.f0 + df, c0: first.c0 + dc, f1: first.f0 + df + c.range.f1 - c.range.f0, c1: first.c0 + dc + c.range.c1 - c.range.c0 }, transpose: false });
             cells.extend(c.cells.into_iter().map(|(f, q, e, x, value)| (f + df, q + dc, e, x, value)));
+            links.extend(c.links.into_iter().map(|x| crate::Link { range: Range { f0: x.range.f0 + df, f1: x.range.f1 + df, c0: x.range.c0 + dc, c1: x.range.c1 + dc }, ..x }));
             merged.extend(c.merged.into_iter().map(|m| Range { f0: m.f0 + df, f1: m.f1 + df, c0: m.c0 + dc, c1: m.c1 + dc }));
             at += if down { rows } else { cols };
         }
@@ -454,7 +433,7 @@ impl Editor {
         let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![], carries, apart })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, links, notes: vec![], rules: vec![], carries, apart, under: crate::edit::Under::of(h, mark.f0, mark.f1) })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {
@@ -477,9 +456,14 @@ impl Editor {
         let h = l.sheets[i].clone();
         crate::protection::allowed(&h, crate::protection::Permission::FormatRows)?;
         let whole = v.iter().any(|x| *x == (0, MAX_ROWS - 1));
-        // Rows with something of their own: the rest look like the default.
-        let known = h.used.0.max(h.rows.last().map_or(0, |r| r.num + 1)).max(h.height.list().last().map_or(0, |x| x.1.min(MAX_ROWS)));
-        let rows = |v: &[(u32, u32)], end: u32| v.iter().flat_map(|x| x.0..=x.1.min(end)).collect::<Vec<u32>>();
+        // Rows with something of their own: the rest look like the default. One of them may be the last
+        // of the sheet, with a million before that have nothing.
+        let known = || {
+            let mut v: Vec<u32> = h.rows.iter().map(|r| r.num).chain(h.height.list().flat_map(|x| x.0..x.1.min(MAX_ROWS))).chain(h.fixed_heights.iter().copied()).chain(self.k.get(i).into_iter().flat_map(|k| k.rows.keys().copied())).collect();
+            v.light_sort();
+            v.dedup();
+            v
+        };
         let focus = Range { f0: first.0, c0: 0, f1: end.1, c1: MAX_COLS - 1 };
         let csv = self.is_csv();
         let (heights, default): (Vec<(u32, f32)>, Option<f32>) = match size {
@@ -488,17 +472,16 @@ impl Editor {
                 if t == 0. {
                     return self.show_rows(l, i, true, v, false);
                 }
-                let end = if whole { known.saturating_sub(1) } else { MAX_ROWS - 1 };
                 if !whole && v.iter().map(|x| x.1 - x.0 + 1).sum::<u32>() > MAX_SIZED {
                     return Err("Son demasiadas filas de una vez".into());
                 }
-                let all = if whole && known == 0 { vec![] } else { rows(if whole { &[(0, MAX_ROWS - 1)] } else { v }, end) };
+                let all = if whole { known() } else { v.iter().flat_map(|x| x.0..=x.1.min(MAX_ROWS - 1)).collect() };
                 (all.into_iter().filter(|f| !h.filtered(*f)).map(|f| (f, t)).collect(), whole.then_some(t))
             }
             Size::Optimal => {
                 let default = h.height.default as f32;
-                let all = if known == 0 { vec![] } else { rows(v, known - 1) };
-                (all.into_iter().filter(|f| h.height.size(*f) > 0. && *f < known).map(|f| (f, Self::needed_height(l, &h, f).max(default))).filter(|(f, t)| h.height.size(*f) as f32 != *t || h.fixed_heights.binary_search(f).is_ok()).collect(), None)
+                let all = known().into_iter().filter(|f| v.iter().any(|x| (x.0..=x.1).contains(f)));
+                (all.filter(|f| h.height.size(*f) > 0.).map(|f| (f, Self::needed_height(l, &h, f).max(default))).filter(|(f, t)| h.height.size(*f) as f32 != *t || h.fixed_heights.binary_search(f).is_ok()).collect(), None)
             }
         };
         let own = matches!(size, Size::Pixels(_));
@@ -561,7 +544,7 @@ impl Editor {
             for (a, b, w) in v {
                 let w = w.clamp(0., 1790.);
                 h.width.set(*a, *b, w);
-                s.k[i].cols.push((*a, *b, Some(w), None));
+                s.k[i].column((*a, *b, Some(w), None));
             }
             Ok(())
         })

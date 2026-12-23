@@ -18,7 +18,7 @@ fn five() -> Editor {
     editor_with(&["a", "b", "c", "d", "e"].map(p).concat())
 }
 fn named(name: &str, hidden: bool, protected: bool) -> NamedSection {
-    NamedSection { name: name.into(), hidden, protected }
+    NamedSection { name: name.into(), hidden, protected, key: None }
 }
 fn over(e: &Editor, a: &str, b: &str) -> Selection {
     (at(e, a), at(e, b))

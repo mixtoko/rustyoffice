@@ -98,6 +98,9 @@ impl SlidesView {
             if ty > y + h {
                 break;
             }
+            if self.closed(i).is_some() {
+                continue;
+            }
             let [tx, ty, mw, mh] = page_sizes::within([x + 28., ty, mw, mh], self.size_of(i));
             let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
             let show = self.show(i);
@@ -125,6 +128,10 @@ impl SlidesView {
         self.paint_heads(&mut o, f, t);
         if let Gesture::Mini { de, a, moved: true } = self.gesture {
             let ty = y + self.gap_y(a, de) - self.scroll_off - 8.;
+            o.push(Command::Rect { x: x + 8., y: ty - 1.5, w: w - 16., h: 3., color: t.accent });
+        }
+        if let Gesture::Section { a, moved: true, .. } = self.gesture {
+            let ty = y + self.mini_top(a) - self.scroll_off - 4.;
             o.push(Command::Rect { x: x + 8., y: ty - 1.5, w: w - 16., h: 3., color: t.accent });
         }
         painter.paint(l, &o, e, 0., 0.);

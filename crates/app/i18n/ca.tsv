@@ -4730,3 +4730,104 @@ No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si
 Estás escribiendo algo en «{}» y no lo has aceptado	Estàs escrivint una cosa a «{}» i no l'has acceptada
 Si cierras ahora, se pierde.	Si tanques ara, es perd.
 Cerrar de todos modos	Tanca igualment
+Elige una opción	Trieu una opció
+Elige una fecha	Trieu una data
+Tabla {}	Taula {}
+Diapositivas sin título	Diapositives sense títol
+Orden de lectura distinto	Ordre de lectura diferent
+ese texto ya no está	aquest text ja no hi és
+Color de fondo, primero	Color de fons, primer
+Color de fondo, al final	Color de fons, al final
+Color de letra, primero	Color de lletra, primer
+Color de letra, al final	Color de lletra, al final
+Solo se ofrecen los 24 primeros colores	Només s’ofereixen els 24 primers colors
+Todas las celdas de ahí se ven del mismo color	Totes les cel·les d’aquí es veuen del mateix color
+Espacio de firma…	Línia de signatura…
+Editar el espacio de firma…	Edita la línia de signatura…
+Espacio de firma	Línia de signatura
+Instrucciones para quien firma	Instruccions per a qui signa
+Mostrar la fecha de la firma	Mostra la data de la signatura
+Quien firma puede escribir un comentario	Qui signa pot escriure un comentari
+El capítulo tiene que estar en la carpeta del documento maestro	El capítol ha de ser a la carpeta del document mestre
+El nombre de ese archivo no se puede escribir en un documento maestro	El nom d’aquest fitxer no es pot escriure en un document mestre
+Ese archivo no es un documento de texto	Aquest fitxer no és un document de text
+No se encuentra ese archivo	No es troba aquest fitxer
+Un documento maestro no puede ser un capítulo	Un document mestre no pot ser un capítol
+el nombre tiene que acabar en .odm	el nom ha d’acabar en .odm
+no hay carpeta	no hi ha carpeta
+saldrían {} capítulos, y como mucho puede haber {}	sortirien {} capítols, i com a molt n’hi pot haver {}
+Capítulos del documento maestro…	Capítols del document mestre…
+Crear un documento maestro…	Crea un document mestre…
+Acepta antes los cambios	Accepta abans els canvis
+Al quitar uno, su archivo se queda donde está.	En treure’n un, el fitxer es queda on és.
+Añadir…	Afegeix…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Cada capítol es desa en el seu propi fitxer, al costat del document mestre.
+Capítulos del documento maestro	Capítols del document mestre
+Creando el documento maestro…	S’està creant el document mestre…
+Crear un documento maestro	Crea un document mestre
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Document mestre creat sense capítols: no hi ha títols per on tallar
+Documento maestro creado, con 1 capítulo	Document mestre creat, amb 1 capítol
+Documento maestro creado, con {} capítulos	Document mestre creat, amb {} capítols
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	El fitxer ha canviat: tanca aquest quadre i torna’l a obrir
+El capítulo no está en la carpeta del documento maestro	El capítol no és a la carpeta del document mestre
+Este documento se queda como está.	Aquest document es queda com és.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Desa abans els canvis en un altre document: el mestre es torna a llegir en canviar-ne els capítols
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	Els capítols són a la carpeta del document mestre, o a les que té a dins.
+No se ha creado el documento maestro: {}	No s’ha creat el document mestre: {}
+No se puede leer el documento maestro: {}	No es pot llegir el document mestre: {}
+Texto del documento maestro	Text del document mestre
+Texto: {}	Text: {}
+Título 1 y Título 2	Títol 1 i Títol 2
+Título 1, Título 2 y Título 3	Títol 1, Títol 2 i Títol 3
+Un capítulo por cada	Un capítol per cada
+no se ha podido crear el documento maestro	no s’ha pogut crear el document mestre
+Documento maestro ODF	Document mestre ODF
+Mapa de imagen…	Mapa d'imatge…
+Mapa de imagen	Mapa d'imatge
+Arrastra sobre la imagen de una esquina a la otra.	Arrossega sobre la imatge d'una cantonada a l'altra.
+Arrastra sobre la imagen desde el centro.	Arrossega sobre la imatge des del centre.
+Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Cada zona necessita una adreça: un web (https://…), un correu o # i un nom
+Como mucho {} zonas	Com a màxim {} zones
+El enlace funciona	L'enllaç funciona
+Elige una forma para dibujar una zona, o arrastra las que hay.	Tria una forma per dibuixar una zona, o arrossega les que hi ha.
+En los formatos de Office, las zonas solo las ve esta suite.	En els formats d'Office, les zones només les veu aquesta suite.
+Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Fes clic a cada cantonada; per tancar-lo, torna a fer clic a la primera o fes doble clic.
+Una web, un correo o # y el nombre de un marcador.	Un web, un correu o # i el nom d'un marcador.
+Una web, un correo o # y el nombre de una diapositiva.	Un web, un correu o # i el nom d'una diapositiva.
+Versión borrada	Versió suprimida
+Versión guardada	Versió desada
+Reemplazar colores…	Reemplaça colors…
+Reemplazar colores	Reemplaça colors
+Versiones…	Versions…
+Versiones	Versions
+Ahí la imagen es transparente	Aquí la imatge és transparent
+Color {}	Color {}
+Elige antes algún color de la imagen	Tria abans algun color de la imatge
+La imagen no tiene esos colores	La imatge no té aquests colors
+La tolerancia va de 0 a 100	La tolerància va de 0 a 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Fes clic a la imatge al color que vols canviar. Sense color nou, queda transparent.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Només es canvien els colors de les imatges de punts, com les PNG o les JPEG
+Tolerancia (%)	Tolerància (%)
+Borrar…	Suprimeix…
+Este documento no tiene versiones guardadas.	Aquest document no té versions desades.
+Guardar versión	Desa la versió
+La versión es el documento tal como está ahora. El documento se guarda con ella.	La versió és el document tal com està ara. El document es desa amb ella.
+No se podrá recuperar.	No es podrà recuperar.
+No se podrá recuperar. Se guardan también los cambios del documento.	No es podrà recuperar. També es desen els canvis del document.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Només els documents OpenDocument desen versions: desa abans aquest com a .odt, .ods, .odp o .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Només es mostren les {} primeres; les altres continuen al fitxer
+¿Borrar la versión del {}?	Vols suprimir la versió del {}?
+Plegar la sección	Plega la secció
+Desplegar la sección	Desplega la secció
+Plegar todas las secciones	Plega totes les seccions
+Desplegar todas las secciones	Desplega totes les seccions
+Plegar o desplegar la sección	Plega o desplega la secció
+Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído	Alguna lletra d'aquestes diapositives no permet anar incrustada en un altre document: no s'ha portat
+La sección «{}» tiene contraseña	La secció «{}» té contrasenya
+Contraseña de la sección «{}»	Contrasenya de la secció «{}»
+Con contraseña	Amb contrasenya
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Aquesta contrasenya és d'un tipus que no es coneix: traieu-la amb el programa que la va posar
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Es demana per canviar la secció o treure'n la protecció. No xifra el text.
+En un DOCX solo la pide este programa.	En un DOCX només la demana aquest programa.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX no té on posar la contrasenya d'una secció protegida: només la demana aquest programa
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	la contrasenya d'un full o de l'estructura del llibre és d'un tipus que l'Excel no entén: allà la protecció es treu sense

@@ -177,12 +177,40 @@ pub struct Shape {
     pub look: crate::LetterLook,
 }
 impl Shape {
+    /// Bytes it takes in the cache, its text twice.
+    fn weight(&self) -> usize {
+        160 + 2 * self.text.len() + self.glyphs.capacity() * std::mem::size_of::<Glyph>() + self.faces.capacity() * 8
+    }
     /// Distance from the left to the place before byte `b` (after the end for `b` past it), in ems.
     pub fn x_of(&self, b: usize) -> f32 {
-        if self.rtl {
+        if self.reordered() {
             return self.caret(b);
         }
         self.glyphs.iter().filter(|g| (g.byte as usize) < b).map(|g| g.advance).sum()
+    }
+    /// Whether some letters do not follow the order of the text: it is right to left, or has a part that is.
+    fn reordered(&self) -> bool {
+        self.rtl || crate::bidi::has_rtl(&self.text)
+    }
+    /// The stretches, from left to right and in ems, that the bytes from `a` to `b` take: more than
+    /// one when the text goes in both directions.
+    pub fn spans(&self, a: usize, b: usize) -> Vec<(f32, f32)> {
+        if !self.reordered() {
+            return vec![(self.x_of(a), self.x_of(b))];
+        }
+        let mut v: Vec<(f32, f32)> = vec![];
+        let mut x = 0.;
+        for g in &self.glyphs {
+            let (l, r) = (x, x + g.advance);
+            x = r;
+            if (a..b).contains(&(g.byte as usize)) {
+                match v.last_mut() {
+                    Some(s) if s.1 >= l - 1e-4 => s.1 = r,
+                    _ => v.push((l, r)),
+                }
+            }
+        }
+        v
     }
     /// Width of the text before byte `b`, in whatever direction it runs, in ems.
     pub fn advance_to(&self, b: usize) -> f32 {
@@ -241,7 +269,7 @@ impl Shape {
     }
     /// Byte closest to distance `x`, in ems.
     pub fn byte_at(&self, x: f32) -> usize {
-        if self.rtl {
+        if self.reordered() {
             // Each glyph offers the caret on both of its edges: before its character on its
             // start edge, and before the next character on the other.
             let mut bytes: Vec<u32> = self.glyphs.iter().map(|g| g.byte).collect();
@@ -348,6 +376,8 @@ pub struct Fonts {
     /// Per face: the glyph of each character of `FAST_CHARS`, if they never affect each other.
     fast: FastMap<u64, Box<Fast>>,
     num_shapes: usize,
+    /// Bytes they take.
+    shapes_weight: usize,
     /// The fonts carried by documents that `shapes` keeps in memory.
     own: Vec<Arc<Face>>,
     of_document: Option<described::OfDocument>,
@@ -371,6 +401,7 @@ impl Default for Fonts {
             shapes: Default::default(),
             fast: Default::default(),
             num_shapes: 0,
+            shapes_weight: 0,
             own: vec![],
             of_document: None,
             substituted: BTreeSet::new(),
@@ -390,6 +421,8 @@ fn fc() -> Option<&'static Fontconfig> {
 const RTL: u64 = 1 << 63;
 /// Families drawn with the bundled fonts, whatever is installed.
 const BUNDLED_FAMILIES: [&str; 4] = ["Calibri", "Cambria", "Carlito", "Caladea"];
+/// Bytes of shaped words that are kept.
+const MAX_SHAPES: usize = 8 << 20;
 /// More families than this are not listed.
 const MAX_FAMILIES: usize = 20_000;
 
@@ -672,28 +705,30 @@ impl Fonts {
     }
 
     fn keep_shape(&mut self, key: u64, face: &Arc<Face>, text: &str, f: &Arc<Shape>) {
-        if self.num_shapes > 20_000 {
+        if self.num_shapes > 20_000 || self.shapes_weight > MAX_SHAPES {
             self.shapes.clear();
             self.own.clear();
-            self.num_shapes = 0;
+            (self.num_shapes, self.shapes_weight) = (0, 0);
         }
         if matches!(face.data, Data::Owned(_)) && !self.own.iter().any(|o| o.key == face.key) {
             self.forget_closed();
             self.own.push(face.clone());
         }
         self.num_shapes += 1;
+        self.shapes_weight += f.weight();
         self.shapes.entry(key).or_default().insert(text.into(), f.clone());
     }
     /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
     /// kept here (one reference each) and by `own`.
     pub fn forget_closed(&mut self) {
-        let Fonts { own, shapes, fast, num_shapes, .. } = self;
+        let Fonts { own, shapes, fast, num_shapes, shapes_weight, .. } = self;
         own.retain(|c| {
             let keys = [c.key, !c.key, c.key ^ RTL, !c.key ^ RTL];
             let kept: usize = keys.iter().filter_map(|k| shapes.get(k)).map(HashMap::len).sum();
             let open = Arc::strong_count(c) > kept + 1;
             if !open {
-                keys.iter().for_each(|k| drop(shapes.remove(k)));
+                let gone: usize = keys.iter().filter_map(|k| shapes.remove(k)).flat_map(HashMap::into_values).map(|f| f.weight()).sum();
+                *shapes_weight = shapes_weight.saturating_sub(gone);
                 fast.remove(&c.key);
                 *num_shapes = num_shapes.saturating_sub(kept);
             }

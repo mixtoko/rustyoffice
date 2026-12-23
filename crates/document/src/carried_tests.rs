@@ -134,6 +134,18 @@ fn hidden_sections_are_said() {
     let mut e = editor_with(&[p("a"), p("b")].concat());
     let s = start(&e);
     assert!(export::page(&e.doc, "t").1.is_empty() && export::text(&e.doc).1.is_empty());
-    e.insert_named_section((s, s), &crate::NamedSection { name: "s".into(), hidden: true, protected: false }).unwrap();
+    e.insert_named_section((s, s), &crate::NamedSection { name: "s".into(), hidden: true, protected: false, key: None }).unwrap();
     assert_eq!((export::page(&e.doc, "t").1.len(), export::text(&e.doc).1.len()), (1, 1));
+}
+#[test]
+fn a_page_has_the_map_of_a_picture() {
+    use ooxml::image_map::{Area, ImageMap, Zone};
+    let mut e = sample();
+    let s = start(&e);
+    let id = e.object_at(s).unwrap();
+    let area = |h: &str| Area::new(Zone::Rect([0.25, 0.5, 0.5, 0.25]), h);
+    e.set_image_map((s, s), id, &ImageMap(vec![area("https://example.org/?a&b"), area("javascript:x()")])).unwrap();
+    let map = "usemap=\"#map1\"><map name=\"map1\"><area shape=\"rect\" coords=\"10,10,30,15\" href=\"https://example.org/?a&amp;b\" alt=\"https://example.org/?a&amp;b\"><area shape=\"rect\" coords=\"10,10,30,15\" alt=\"javascript:x()\"></map>";
+    let (page, plain) = (export::page(&e.doc, "t").0, String::from_utf8(from_document(&e.doc, Format::Html, None, "t").0).unwrap());
+    assert!(page.contains(map) && plain.contains(map), "{page}");
 }

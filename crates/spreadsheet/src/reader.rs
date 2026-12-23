@@ -148,13 +148,13 @@ struct PivotPart {
 }
 impl PivotPart {
     /// `charts`: with the names of the fields, that only the buttons of pivot charts need.
-    fn read(p: &mut Package, part: &str, charts: bool, theme: &ooxml::theme::Theme) -> PivotPart {
+    fn read(p: &mut Package, part: &str, charts: bool, styles: &Styles) -> PivotPart {
         let Ok(t) = p.xml(part) else { return PivotPart::default() };
         let range = t.child("location").and_then(|n| Range::read(n.attr("ref")?));
         let mut fields = vec![];
         let layout = range.and_then(|g| crate::pivot_layout::read(p, part, &t, g, charts.then_some(&mut fields))).map(Arc::new);
         let buttons = charts.then(|| crate::pivot_charts::buttons(part, &t, &fields));
-        let look = range.and_then(|g| crate::pivot_styles::PivotLook::read(&t, g, theme)).map(Arc::new);
+        let look = range.and_then(|g| crate::pivot_styles::PivotLook::read(&t, g, styles)).map(Arc::new);
         PivotPart { range, layout, look, buttons }
     }
 }
@@ -811,7 +811,7 @@ impl ReadState<'_> {
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
             tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
-                let t = self.pivots.borrow_mut().entry(r.target.clone()).or_insert_with(|| PivotPart::read(p, &r.target, charts, &self.e.theme)).clone();
+                let t = self.pivots.borrow_mut().entry(r.target.clone()).or_insert_with(|| PivotPart::read(p, &r.target, charts, self.e)).clone();
                 h.pivot_layouts.extend(t.layout);
                 h.pivot_buttons.extend(t.buttons);
                 h.pivot_looks.push(t.look);
@@ -888,22 +888,8 @@ pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: 
     (lines as f32 * pitch + 2.).max(if lines > 0 { line } else { 0. }).min(546.)
 }
 
-/// Widths of the printable ASCII letters in Arial, in thousandths of the size.
-#[rustfmt::skip]
-const WIDTHS: [u16; 95] = [
-    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
-    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
-    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
-];
-fn letter_width(c: char) -> f32 {
-    match c as u32 {
-        k @ 32..=126 => WIDTHS[k as usize - 32] as f32 / 1000.,
-        0x1100.. if c as u32 >= 0x2E80 || (c as u32) < 0x1200 => 1.,
-        _ => 0.556,
-    }
-}
 fn text_width(s: &str) -> f32 {
-    s.chars().take(2000).map(letter_width).sum()
+    s.chars().take(2000).map(ooxml::widths::letter).sum()
 }
 /// Whole pixels a text takes in the letter of a new workbook: capitals need more than digits.
 pub(crate) fn pixels(s: &str) -> f32 {
@@ -1148,7 +1134,7 @@ impl Workbook {
         }
         l.styles = Arc::new(e);
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
-            l.warnings.push("las macros no se ejecutan".into());
+            l.warnings.push("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
         l.books = Arc::new(crate::books::read(q, &n, &rels));
         let mut parts = vec![];

@@ -234,7 +234,7 @@ impl Editor {
             return Err("Una tabla no puede tener fórmulas matriciales de varias celdas".into());
         }
         let name = tables::free_name(label("Tabla"), &|n| l.name_taken(n, None));
-        let id = l.sheets.iter().flat_map(|h| h.tables.iter().map(|t| t.id)).max().unwrap_or(0) + 1;
+        let id = ooxml::parts::free_number(l.sheets.iter().flat_map(|h| h.tables.iter().map(|t| t.id as i64)), 1, i32::MAX as i64) as u32;
         let style = style.map(String::from);
         self.whole(l, (i, r), |s, l| {
             let mut r = r;
@@ -398,6 +398,10 @@ impl Editor {
             }
         }
         for j in 0..l.sheets.len() {
+            // With thousands of tables and nothing to write in them, copying them for each one takes seconds.
+            if !l.sheets[j].tables.iter().any(|t| t.calculated.iter().any(|x| x.is_some()) || t.totals_row.iter().any(|x| matches!(x, Total::Custom(_)))) {
+                continue;
+            }
             let mut v = l.sheets[j].tables.clone();
             let mut changed = false;
             for t in v.iter_mut() {
@@ -793,11 +797,14 @@ impl Editor {
     /// The look of the table's style as formats of its cells, those of `r`. With `mark`, each new
     /// format says the one the cell had.
     pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table, r: Range, mark: bool) -> R<()> {
-        if t.style.as_deref().and_then(crate::table_styles::index).is_none() {
+        let Some(name) = t.style.as_deref() else { return Ok(()) };
+        let own = l.styles.own_style(name).cloned();
+        if crate::table_styles::index(name).is_none() && own.is_none() {
             return Ok(());
         }
-        let theme = l.styles.theme.clone();
-        self.bake_look(l, i, r, mark, &|f, c| crate::table_styles::look(t, &theme, f, c))
+        let mut styles = crate::styles::Styles::basic(l.styles.theme.clone());
+        styles.own_styles = own.into_iter().collect();
+        self.bake_look(l, i, r, mark, &|f, c| crate::table_styles::look(t, &styles, f, c))
     }
     /// The same with the look of each cell said by a function.
     pub(crate) fn bake_look(&mut self, l: &mut Workbook, i: usize, r: Range, mark: bool, look: &dyn Fn(u32, u32) -> Option<crate::table_styles::Look>) -> R<()> {

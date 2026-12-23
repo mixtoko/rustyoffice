@@ -453,10 +453,10 @@ impl Target {
 /// The home of who types: neither the settings nor the dictionaries, templates and recovery
 /// copies of whoever runs the fuzzer, nor a way to their desktop.
 #[cfg(feature = "typing")]
-pub(crate) struct Home(pub std::path::PathBuf);
+pub struct Home(pub std::path::PathBuf);
 #[cfg(feature = "typing")]
 impl Home {
-    pub(crate) fn new() -> Home {
+    pub fn new() -> Home {
         static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         // In memory if possible: each document is written to the disk for good.
         let shm = std::path::PathBuf::from("/dev/shm");
@@ -1006,6 +1006,10 @@ fn picture(b: &[u8]) -> bool {
         // With other colours, which reads it whole and writes it again.
         let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5, clear: Some([255; 3]) };
         let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), look.into());
+        let changes = [Some(0xFF0000), None].map(|to| render::recolor::Change { from: 0x203040, tolerance: 30, to });
+        if let Ok(Some((b, _))) = render::recolor::replace(b, &changes) {
+            assert_eq!(image_read::dimensions(&b), Some((w, h)), "other colours, the same size");
+        }
         // Cropped in a slide, and then in a lighter copy.
         let mut e = presentation::edit::Editor::blank();
         let ext = if b.starts_with(b"\x89PNG") { "png" } else { "jpeg" };
@@ -1108,6 +1112,7 @@ fn odf(b: &[u8]) -> bool {
             let v: Vec<String> = testdir::package::problems(&c.bytes).into_iter().filter(|p| !p.starts_with("Embedded ")).collect();
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
+        versions(b, &c.bytes);
         // The macros of the file go on in the new one, byte by byte: as good as they came.
         if let Ok(m) = odf::macros::carry(std::io::Cursor::new(b), &c.bytes) {
             if testdir::package::problems(b).is_empty() {
@@ -1116,6 +1121,30 @@ fn odf(b: &[u8]) -> bool {
         }
     }
     true
+}
+
+/// The versions a file keeps: read, carried to the new one, and one more and one less.
+fn versions(b: &[u8], new: &[u8]) {
+    use odf::versions::{any, carry, change, list, open, Change, Version};
+    if !any(std::io::Cursor::new(b)) {
+        return;
+    }
+    if let Ok((v, _)) = list(b) {
+        for v in v.iter().take(4) {
+            let _ = open(b, &v.name);
+        }
+    }
+    let Ok(kept) = carry(std::io::Cursor::new(b), new) else { return };
+    let good = testdir::package::problems(b).is_empty();
+    let from = good.then_some(new).unwrap_or(b);
+    whole("ODF with the versions it had", Some(from), &kept);
+    let Ok(more) = change(&kept, &Change::Add(Version { comment: "x".into(), ..Default::default() })) else { return };
+    whole("ODF with one version more", Some(from), &more);
+    let (all, _) = list(&more).expect("the list just written is read");
+    if let Some(v) = all.first() {
+        let less = change(&more, &Change::Remove(v.name.clone())).expect("a version of the list is taken away");
+        whole("ODF with one version less", Some(from), &less);
+    }
 }
 
 /// Text boxes that go on in others: unlinked, linked again and taken away one by one.
@@ -1153,6 +1182,15 @@ fn chapters(b: &[u8]) {
     let found: Vec<bool> = (0..all.len().min(12)).map(|k| k % 3 != 2).collect();
     let Ok(c) = odf::text::master_to_docx(b, &found) else { return };
     whole("a master to OOXML", Some(b), &c.bytes);
+    // Its chapters the other way round, and a new one.
+    if let Ok(v) = odf::text::pieces(b) {
+        use odf::text::Put;
+        let new = (0..v.len()).rev().map(Put::Old).chain([Put::New { href: "../new one.odt".into(), name: "a".into() }]).collect::<Vec<_>>();
+        if let Ok(r) = odf::text::arranged(b, &new) {
+            let after = odf::text::pieces(&r).expect("a master arranged is read");
+            assert!(odf::text::is_master(&r) && after.len() > v.len().min(1), "{v:?} {after:?}");
+        }
+    }
     let Ok(mut e) = document::edit::Editor::new(c.bytes.clone()) else { return };
     let new = document::edit::Editor::blank().bytes().unwrap_or_default();
     let v = found.iter().enumerate().filter(|x| *x.1).filter_map(|(k, _)| {

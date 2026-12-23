@@ -4,7 +4,7 @@ use super::*;
 use std::collections::HashMap;
 use ooxml::named_section::{clean_name, hide_text};
 
-const INSIDE: &str = "el texto está en una sección protegida";
+const INSIDE: &str = "el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre";
 const AROUND: &str = "ahí hay una sección oculta o protegida: muéstrala o desprotégela antes";
 
 /// The same elements, without the sections around some of them. What is hidden is left out.

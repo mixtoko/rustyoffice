@@ -6,7 +6,8 @@
 //! taken from `presetTableStyles.xml` as it comes with Apache POI (Apache-2.0, see
 //! THIRD-PARTY-LICENSES.txt), written here in another way. What each row and column is of (total,
 //! subtotal, group) is said by the definition of the table.
-use crate::styles::Stroke;
+use crate::own_styles::stripe;
+use crate::styles::{Stroke, Styles};
 use crate::table_styles::{paint, Element, Look};
 use crate::Range;
 use ooxml::theme::{tint, Color, Theme};
@@ -15,8 +16,17 @@ use ooxml::xml::Node;
 /// The parts of a style, in the order they are painted; what comes later wins. Labels and values of
 /// the filters, whole table, first and second stripe of the columns and of the rows, first column,
 /// headers, first header, subtotal column, subtotal rows of the outermost field and the next one,
-/// headers of columns and groups of rows by their level, and grand total.
-const PARTS: &str = "PQWcCrRFHExsSijk123T";
+/// headers of columns and groups of rows by their level, and grand total. Only styles that
+/// somebody made have the last ones: the other subtotal columns, the third subtotal row, blank rows
+/// and the column of the grand total.
+pub(crate) const PARTS: &str = "PQWcCrRFHExsSijk123TyzubL";
+/// How each part is painted.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Parts {
+    pub looks: [Element; PARTS.len()],
+    /// What each stripe takes, as in `table_styles::Style`.
+    pub sizes: [u32; 4],
+}
 /// Each part with what it paints, for the accents and, after the bar, for the greys if they are not
 /// the same: `*` bold (`!` also, but not with the first accent), `c` letters, `f` background, and
 /// lines on some sides (`l`, `r`, `t`, `b`, and `h` and `v` the inner ones), thin `-`, medium `~` or
@@ -66,7 +76,9 @@ enum Line {
 /// How a pivot table is painted.
 #[derive(Clone, Debug)]
 pub(crate) struct PivotLook {
-    parts: [Element; PARTS.len()],
+    parts: Parts,
+    /// Its style is one of Excel, not of the file.
+    pub built_in: bool,
     /// It has something for the filters, over the table.
     range: Range,
     /// First row and column of the data.
@@ -90,7 +102,7 @@ fn index(name: &str) -> Option<(usize, usize)> {
     ["Light", "Medium", "Dark"].iter().enumerate().find_map(|(i, f)| Some((i, s.strip_prefix(f)?.parse::<usize>().ok().filter(|n| (1..=28).contains(n))? - 1)))
 }
 
-fn parts(name: &str, theme: &Theme) -> Option<[Element; PARTS.len()]> {
+fn parts(name: &str, theme: &Theme) -> Option<Parts> {
     let (family, n) = index(name)?;
     let k = n % 7;
     let color = |s: &str| -> Option<Color> {
@@ -102,11 +114,11 @@ fn parts(name: &str, theme: &Theme) -> Option<[Element; PARTS.len()]> {
         };
         Some(tint(c, s[1..].parse::<i32>().map_or(0., |t| t as f64 / 100.)))
     };
-    let mut all = [Element::default(); PARTS.len()];
+    let mut all = Parts::default();
     for p in PATTERNS[family * 4 + n / 7].split("; ") {
         let (code, p) = p.split_once(' ')?;
         let (accents, greys) = p.split_once('/').unwrap_or((p, p));
-        let e = &mut all[PARTS.find(code)?];
+        let e = &mut all.looks[PARTS.find(code)?];
         for t in if k == 0 { greys } else { accents }.split(' ') {
             match t.as_bytes().first() {
                 Some(b'*') => e.bold = true,
@@ -132,9 +144,12 @@ fn parts(name: &str, theme: &Theme) -> Option<[Element; PARTS.len()]> {
 
 impl PivotLook {
     /// How the table with that definition is painted, if its style is one of these.
-    pub(crate) fn read(t: &Node, range: Range, theme: &Theme) -> Option<PivotLook> {
+    pub(crate) fn read(t: &Node, range: Range, styles: &Styles) -> Option<PivotLook> {
         let info = t.child("pivotTableStyleInfo")?;
-        let parts = parts(info.attr("name")?, theme)?;
+        let parts = {
+            let name = info.attr("name")?;
+            parts(name, &styles.theme).or_else(|| Some(styles.own_style(name)?.pivot.clone()))?
+        };
         let on = |a: &str| matches!(info.attr(a), Some("1" | "true"));
         let place = t.child("location")?;
         let first = |a: &str| place.num::<u32>(a).unwrap_or(1);
@@ -171,6 +186,7 @@ impl PivotLook {
         };
         let size = ((range.f1 + 1).saturating_sub(data.0), (range.c1 + 1).saturating_sub(data.1));
         Some(PivotLook {
+            built_in: info.attr("name").and_then(index).is_some(),
             parts,
             range,
             data,
@@ -192,7 +208,7 @@ impl PivotLook {
         std::iter::once(r).chain(Some(self.pages).filter(|p| p.0 > 0).and_then(|(n, across)| filters(n, across.max(1)))).collect()
     }
     fn put(&self, x: &mut Look, part: char, r: Range, f: u32, c: u32) {
-        if let Some(e) = PARTS.find(part).map(|i| &self.parts[i]) {
+        if let Some(e) = PARTS.find(part).map(|i| &self.parts.looks[i]) {
             paint(x, e, r, f, c);
         }
     }
@@ -225,10 +241,12 @@ impl PivotLook {
         let (across, down) = (Range { f0: f, f1: f, ..r }, Range { c0: c, c1: c, ..r });
         self.put(&mut x, 'W', r, f, c);
         if self.col_stripes && row.is_some() && row != Some(Line::Total) && col.is_some_and(|l| l != Line::Total) {
-            self.put(&mut x, if (c - dc) % 2 == 0 { 'c' } else { 'C' }, Range { f0: df, ..down }, f, c);
+            let (k, a, b) = stripe(c - dc, [self.parts.sizes[0], self.parts.sizes[1]]);
+            self.put(&mut x, ['c', 'C'][k], Range { f0: df, c0: dc + a, c1: (dc + b).min(r.c1), ..r }, f, c);
         }
         if self.row_stripes && row.is_some_and(|l| l != Line::Total) {
-            self.put(&mut x, if (f - df) % 2 == 0 { 'r' } else { 'R' }, across, f, c);
+            let (k, a, b) = stripe(f - df, [self.parts.sizes[2], self.parts.sizes[3]]);
+            self.put(&mut x, ['r', 'R'][k], Range { f0: df + a, f1: (df + b).min(r.f1), ..r }, f, c);
         }
         if self.row_headers && c == r.c0 {
             self.put(&mut x, 'F', down, f, c);
@@ -239,11 +257,14 @@ impl PivotLook {
                 self.put(&mut x, 'E', Range::single(f, c), f, c);
             }
         }
-        if let Some(Line::Subtotal(0)) = col {
-            self.put(&mut x, 'x', down, f, c);
+        if let Some(Line::Subtotal(k @ 0..3)) = col {
+            self.put(&mut x, level(&['x', 'y', 'z'], k), down, f, c);
         }
-        if let Some(Line::Subtotal(k @ 0..2)) = row {
-            self.put(&mut x, level(&['s', 'S'], k), across, f, c);
+        if row == Some(Line::Blank) {
+            self.put(&mut x, 'b', across, f, c);
+        }
+        if let Some(Line::Subtotal(k @ 0..3)) = row {
+            self.put(&mut x, level(&['s', 'S', 'u'], k), across, f, c);
         }
         if self.col_headers && row.is_none() && col.is_some() && self.levels > 1 {
             if let Some(k) = (f + self.levels).checked_sub(df).filter(|k| *k < self.levels) {
@@ -252,6 +273,9 @@ impl PivotLook {
         }
         if let Some(Line::Group(k)) = row.filter(|_| self.row_headers) {
             self.put(&mut x, level(&['1', '2', '3'], k), across, f, c);
+        }
+        if col == Some(Line::Total) {
+            self.put(&mut x, 'L', down, f, c);
         }
         if row == Some(Line::Total) {
             self.put(&mut x, 'T', across, f, c);
@@ -273,7 +297,7 @@ mod tests {
         let t = format!("<pivotTableDefinition><location ref=\"A5:D11\" firstHeaderRow=\"1\" firstDataRow=\"2\" firstDataCol=\"1\" rowPageCount=\"2\" colPageCount=\"1\"/>\
             <rowFields><field x=\"0\"/><field x=\"1\"/></rowFields><colFields><field x=\"2\"/></colFields>{rows}<dataFields><dataField fld=\"3\"/></dataFields>\
             <pivotTableStyleInfo name=\"{style}\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"1\"/></pivotTableDefinition>");
-        PivotLook::read(&Node::read(t.as_bytes()).unwrap(), Range::read("A5:D11").unwrap(), &Theme::default()).unwrap()
+        PivotLook::read(&Node::read(t.as_bytes()).unwrap(), Range::read("A5:D11").unwrap(), &Styles::default()).unwrap()
     }
 
     #[test]
@@ -282,7 +306,7 @@ mod tests {
         for f in ["Light", "Medium", "Dark"] {
             for n in 1..=28 {
                 let p = parts(&format!("PivotStyle{f}{n}"), &t).unwrap();
-                let head = &p[PARTS.find('H').unwrap()];
+                let head = &p.looks[PARTS.find('H').unwrap()];
                 assert!(head.fill.is_some() || head.lines.iter().any(Option::is_some) || head.color.is_some(), "{f}{n}");
             }
         }
@@ -295,7 +319,7 @@ mod tests {
         for bad in ["PivotStyleLight0", "PivotStyleLight29", "TableStyleLight1", "PivotStyle", "Mine"] {
             assert!(parts(bad, &t).is_none(), "{bad}");
         }
-        assert!(!parts("PivotStyleLight2", &t).unwrap()[PARTS.find('2').unwrap()].bold && parts("PivotStyleLight3", &t).unwrap()[PARTS.find('2').unwrap()].bold);
+        assert!(!parts("PivotStyleLight2", &t).unwrap().looks[PARTS.find('2').unwrap()].bold && parts("PivotStyleLight3", &t).unwrap().looks[PARTS.find('2').unwrap()].bold);
     }
 
     #[test]
@@ -333,7 +357,7 @@ mod tests {
         let t = |place: &str| format!("<p><location {place}/><rowItems><i r=\"4294967295\"><x/></i></rowItems><pivotTableStyleInfo name=\"PivotStyleDark28\" showColHeaders=\"1\" showColStripes=\"1\"/></p>");
         for place in ["", "firstDataRow=\"4294967295\"", "firstDataRow=\"9\" firstDataCol=\"9\"", "firstDataRow=\"0\" firstDataCol=\"0\" rowPageCount=\"4294967295\" colPageCount=\"4294967295\""] {
             for r in ["A1", "A1:B3", "XFD1048576", "C9:F20"] {
-                if let Some(p) = PivotLook::read(&Node::read(t(place).as_bytes()).unwrap(), Range::read(r).unwrap(), &Theme::default()) {
+                if let Some(p) = PivotLook::read(&Node::read(t(place).as_bytes()).unwrap(), Range::read(r).unwrap(), &Styles::default()) {
                     assert!((0..30).all(|f| (0..12).all(|c| p.at(f, c).is_some() || !p.range.contains(f, c))));
                     p.zones();
                 }
@@ -353,7 +377,7 @@ mod tests {
         d.rows = vec![0];
         d.filters = vec![1];
         d.values = vec![Data::new(2, Function::Sum)];
-        let all = |l: &Workbook| (0..12).map(|f| (0..6).map(|c| l.sheets[0].styled(&l.styles.theme, f, c + 4)).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let all = |l: &Workbook| (0..12).map(|f| (0..6).map(|c| l.sheets[0].styled(&l.styles, f, c + 4)).collect::<Vec<_>>()).collect::<Vec<_>>();
         assert!(all(&l).iter().flatten().all(Option::is_none));
         let (_, r) = e.create_pivot(&mut l, &d, Target::Cell(0, 2, 4)).unwrap();
         let made = all(&l);
