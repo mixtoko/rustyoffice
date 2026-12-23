@@ -1496,7 +1496,7 @@ impl Editor {
             return Ok((b, t));
         }
         self.dump(l)?;
-        self.open_on(l.active)?;
+        self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
