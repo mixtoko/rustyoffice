@@ -202,6 +202,8 @@ pub struct Editor {
     parsed_masters: bool,
     /// Every master, layout and theme there has been, and how many got a number.
     design_parts: HashSet<String>,
+    /// Something brought from another presentation leads to a slide that did not come.
+    leads_nowhere: bool,
     next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
@@ -376,6 +378,7 @@ impl Editor {
             master_info: vec![],
             parsed_masters: false,
             design_parts: Default::default(),
+            leads_nowhere: false,
             next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
@@ -1459,6 +1462,9 @@ impl Editor {
         for n in orphans.iter().flat_map(|p| [p.clone(), rels_path(p)]) {
             aside.push((key(&n), self.q.changes.get(&key(&n)).cloned()));
             self.q.delete(&n);
+        }
+        if !deleted.is_empty() || self.leads_nowhere {
+            self.without_dead_links(&current, &mut aside);
         }
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);

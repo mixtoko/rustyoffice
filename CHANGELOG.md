@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- A button of a master that goes to a slide no longer leaves the file with a link to nothing when that slide is deleted, or when the design is taken to another presentation: PowerPoint could call it damaged.
 - The table styles that a presentation brings can be chosen for its other tables.
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
 - Large presentations and drawings take less memory to open and to save as ODP and ODG.

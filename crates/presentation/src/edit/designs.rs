@@ -12,7 +12,8 @@ const MAX_BYTES: usize = 1 << 30;
 const MAX_DEPTH: usize = 12;
 /// First number for masters and layouts, which share them.
 const FIRST_ID: u32 = 1 << 31;
-/// Where a link to a slide that did not come leads: nowhere, and it goes away when saving.
+/// Where a link to a slide that did not come leads: nowhere, and it goes away when saving
+/// (`drop_dead_links` in the slides, `without_dead_links` in their masters).
 const GONE: &str = "ppt/slides/gone.xml";
 const PRES_ORDER: &[&str] = &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz"];
 
@@ -110,13 +111,18 @@ impl Editor {
     /// Points the relationships of a part brought here to what comes with it.
     fn carry_rels(&mut self, from: &mut Editor, c: &mut Carried, r: &mut Tree, dir: &str, new_dir: &str, depth: usize) -> R<()> {
         let mut targets = vec![];
+        // The notes are of a slide, which brings its own: anything else that says to have them is damaged.
+        r.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide"))));
         for (id, x) in list_rels(r, dir) {
             if x.external {
                 continue;
             }
             let to = match c.map.get(&key(&x.target)) {
                 Some(p) => p.clone(),
-                None if x.kind == "slide" => GONE.into(),
+                None if x.kind == "slide" => {
+                    self.leads_nowhere = true;
+                    GONE.into()
+                }
                 None if !from.q.exists(&x.target) => continue,
                 None => self.carry(from, c, &x.target, depth + 1)?,
             };
