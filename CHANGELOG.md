@@ -15,6 +15,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **ODT: opening a file from LibreOffice lost, without a word, the tables, lists and sections deleted with tracked changes.** They are read,
+  and saved back as they were. A note, a comment, a bookmark and the formatting of deleted text are deleted with it and come back with it.
 - **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
 - **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
 - **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.

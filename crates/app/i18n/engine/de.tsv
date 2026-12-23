@@ -1168,3 +1168,5 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Der Text um die Nummer der Fuß- und Endnoten ist zu lang oder hat Ziffern daneben: er wird nicht gelesen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Es sind zu viele Objekte über den Zellen: Einige fehlen.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Es sind zu viele Objekte über den Zellen: Beim erneuten Öffnen der ODS-Datei werden einige fehlen.
+Hay texto eliminado que no se ha podido leer.	Es gibt gelöschten Text, der nicht gelesen werden konnte.
+Una sección con columnas se queda en una sola columna.	Ein Abschnitt mit Spalten hat jetzt nur noch eine Spalte.
