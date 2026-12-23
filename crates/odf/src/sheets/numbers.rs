@@ -50,7 +50,8 @@ pub fn to_excel(name: &str, styles: &HashMap<String, Node>) -> Option<String> {
         .collect();
     let custom = section(n);
     if maps.is_empty() {
-        return custom.filter(|c| c != "General");
+        // Alone, a code with nothing would be the general one.
+        return custom.map(|c| if c.is_empty() { "\"\"".into() } else { c }).filter(|c| c != "General");
     }
     let another = |k: &str| styles.get(k).and_then(section).unwrap_or_else(|| "General".into());
     let cond = |c: &str| c.strip_prefix("value()").map(String::from);
@@ -158,6 +159,11 @@ fn section(n: &Node) -> Option<String> {
     if indian && !n.children.iter().any(|h| &*h.name == "currency-symbol" && lcid(h.attr("language"), h.attr("country")).is_some()) {
         o.push_str(&format!("[$-{:X}]", lcid(n.attr("language"), Some("IN")).unwrap_or(0x4009)));
     }
+    // The names of months and days are in the language of the style.
+    let named = |h: &Node| &*h.name == "day-of-week" || (&*h.name == "month" && h.attr("textual") == Some("true"));
+    if let (true, Some(l)) = (date && n.children.iter().any(named), lcid(n.attr("language"), n.attr("country"))) {
+        o.push_str(&format!("[$-{l:X}]"));
+    }
     let mut hours_seen = false;
     let mut found_any = false;
     for h in &n.children {
@@ -225,12 +231,15 @@ fn section(n: &Node) -> Option<String> {
             }
             "scientific-number" => {
                 let d = num("decimal-places").unwrap_or(0).min(30);
-                o.push_str(&"0".repeat(num("min-integer-digits").unwrap_or(1).clamp(1, 30)));
+                let min = num("min-integer-digits").unwrap_or(1).clamp(1, 30);
+                // The exponent goes in steps: `##0.0E+0`.
+                o.push_str(&"#".repeat(num("exponent-interval").unwrap_or(1).min(30).saturating_sub(min)));
+                o.push_str(&"0".repeat(min));
                 if d > 0 {
                     o.push('.');
                     o.push_str(&"0".repeat(d));
                 }
-                o.push_str("E+");
+                o.push_str(if h.attr("forced-exponent-sign") == Some("false") { "E-" } else { "E+" });
                 o.push_str(&"0".repeat(num("min-exponent-digits").unwrap_or(2).clamp(1, 5)));
                 found_any = true;
             }
@@ -294,7 +303,13 @@ fn section(n: &Node) -> Option<String> {
                 }
             }
             "seconds" => {
-                o.push_str(if len { "ss" } else { "s" });
+                let t = if len { "ss" } else { "s" };
+                if no_cap && !hours_seen {
+                    o.push_str(&format!("[{t}]"));
+                    hours_seen = true;
+                } else {
+                    o.push_str(t);
+                }
                 let d = num("decimal-places").unwrap_or(0).min(3);
                 if d > 0 {
                     o.push('.');
@@ -309,8 +324,8 @@ fn section(n: &Node) -> Option<String> {
         }
     }
     if !found_any {
-        // Only text: the number is not shown, as in ODF.
-        if o.is_empty() {
+        // Only text: the number is not shown, as in ODF. An empty one says that nothing is.
+        if o.is_empty() && n.child("text").is_none() {
             return None;
         }
     }
@@ -334,7 +349,8 @@ enum Piece {
     Lit(String),
     /// `places`: all the digits of the integer part, 0 for General.
     Digits { int_part: usize, places: usize, groups: bool, dec: usize, min_dec: usize, factor: u32 },
-    Scientific { int_part: usize, dec: usize, exp: usize },
+    /// `step`: the exponent is a multiple of it. `minus`: it only has a sign below zero (`E-`).
+    Scientific { int_part: usize, step: usize, dec: usize, exp: usize, minus: bool },
     Fraction { int_part: Option<usize>, num: usize, den: Result<u32, usize> },
     Currency(String, Option<u32>),
     Date(&'static str, bool),
@@ -352,6 +368,8 @@ struct Section {
     elapsed_hours: bool,
     /// Language of India whose thousands it has, by its tag or by how the digits are grouped.
     indian: Option<u32>,
+    /// Language of the names of its months and days.
+    language: Option<u32>,
 }
 
 fn split(c: &str) -> Vec<String> {
@@ -381,7 +399,7 @@ fn split(c: &str) -> Vec<String> {
 }
 
 fn parse_section(s: &str) -> Section {
-    let mut x = Section { color: None, cond: None, pieces: vec![], pct: false, elapsed_hours: false, indian: None };
+    let mut x = Section { color: None, cond: None, pieces: vec![], pct: false, elapsed_hours: false, indian: None, language: None };
     let c: Vec<char> = s.chars().collect();
     let mut i = 0;
     let mut lit = String::new();
@@ -436,13 +454,15 @@ fn parse_section(s: &str) -> Section {
                         x.pieces.push(Piece::Currency(symbol.into(), lcid));
                     } else if ooxml::format::indian_locale(loc) {
                         x.indian = Some(lcid.unwrap_or(0x4009));
+                    } else {
+                        x.language = lcid.or_else(|| loc.split_once('-').and_then(|(l, c)| self::lcid(Some(l), Some(c))));
                     }
                 } else if matches!(l.as_str(), "h" | "hh" | "m" | "mm" | "s" | "ss") {
                     flush_literal(&mut lit, &mut x.pieces);
                     x.elapsed_hours = true;
                     let t = match &l[..1] {
                         "h" => ("hh", "h"),
-                        "m" => ("mm", "m"),
+                        "m" => ("min2", "min1"),
                         _ => ("ss", "s"),
                     };
                     if t.0 == "ss" {
@@ -528,7 +548,7 @@ fn parse_section(s: &str) -> Section {
                     }
                     flush_literal(&mut lit, &mut x.pieces);
                     let p = match l {
-                        'y' | 'e' => Piece::Date(if rep > 2 { "yyyy" } else { "yy" }, false),
+                        'y' | 'e' => Piece::Date(if rep > 2 || l == 'e' { "yyyy" } else { "yy" }, false),
                         'd' => Piece::Date(["d", "dd", "ddd", "dddd"][rep.clamp(1, 4) - 1], false),
                         'h' => {
                             after_hour = true;
@@ -574,7 +594,7 @@ fn block(b: &str) -> Piece {
     if let Some(p) = b.find(['E', 'e']) {
         let (m, e) = (&b[..p], &b[p + 2..]);
         let (int_part, dec) = m.split_once('.').unwrap_or((m, ""));
-        return Piece::Scientific { int_part: zeros(int_part).max(1), dec: count(dec), exp: count(e).max(1) };
+        return Piece::Scientific { int_part: zeros(int_part).max(1), step: count(int_part).max(1), dec: count(dec), exp: count(e).max(1), minus: b[p + 1..].starts_with('-') };
     }
     if let Some((left, den)) = b.split_once('/') {
         let (int_part, num) = match left.trim().rsplit_once(' ') {
@@ -649,9 +669,15 @@ pub fn to_odf(name: &str, code: &str) -> Option<String> {
         return None;
     }
     let mut secs: Vec<Section> = split(code).iter().map(|s| parse_section(s)).collect();
+    for s in &mut secs {
+        // With only a colour or a condition, the number is shown as it is.
+        if s.pieces.is_empty() && (s.color.is_some() || s.cond.is_some()) {
+            s.pieces.push(Piece::Digits { int_part: 1, places: 0, groups: false, dec: 0, min_dec: 0, factor: 0 });
+        }
+    }
     let explicit = secs.iter().any(|s| s.cond.is_some());
     // The fourth section is for text: the main style is that of texts, and links the other three.
-    if explicit || secs.get(3).is_some_and(|s| s.class() != Class::Text) {
+    if explicit || secs.get(3).is_some_and(|s| s.class() != Class::Text && !s.pieces.is_empty()) {
         secs.truncate(3);
     }
     secs.truncate(4);
@@ -678,6 +704,7 @@ pub fn to_odf(name: &str, code: &str) -> Option<String> {
         maps.push((cond, sub));
     }
     let last = &secs[n - 1];
+    // An empty fourth section hides the texts.
     write_style(&mut o, name, last, &maps);
     Some(o)
 }
@@ -706,7 +733,7 @@ fn embedded(p: &[Piece]) -> Option<(Piece, Vec<(usize, &str)>, usize)> {
 }
 
 fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)]) {
-    let class = s.class();
+    let class = if maps.len() == 3 { Class::Text } else { s.class() };
     let tag = match class {
         Class::Date => "date-style",
         Class::Hour => "time-style",
@@ -718,6 +745,8 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
     o.push_str(&format!("<number:{tag} style:name=\"{}\"", escape(name)));
     if s.indian.is_some() && s.pieces.iter().any(|p| matches!(p, Piece::Digits { groups: true, .. })) {
         let (l, c) = s.indian.and_then(lang).unwrap_or(("en", "IN"));
+        o.push_str(&format!(" number:language=\"{l}\" number:country=\"{c}\""));
+    } else if let (Class::Date, Some((l, c))) = (class, s.language.and_then(lang)) {
         o.push_str(&format!(" number:language=\"{l}\" number:country=\"{c}\""));
     }
     if s.elapsed_hours {
@@ -744,6 +773,9 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
             t.clear();
         }
     };
+    if s.pieces.is_empty() {
+        o.push_str("<number:text/>");
+    }
     let mut number_done = false;
     let mut skip = 0;
     for (k, p) in s.pieces.iter().enumerate() {
@@ -763,6 +795,12 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
             Piece::Fill(c) => {
                 close(o, &mut text);
                 o.push_str(&format!("<number:fill-character>{}</number:fill-character>", escape(&c.to_string())));
+            }
+            // General: as many decimals as the number has.
+            Piece::Digits { places: 0, .. } if !number_done && !matches!(class, Class::Date | Class::Hour | Class::Text) => {
+                close(o, &mut text);
+                o.push_str("<number:number number:min-integer-digits=\"1\"/>");
+                number_done = true;
             }
             Piece::Digits { int_part, groups, dec, min_dec, factor, .. } if !number_done && !matches!(class, Class::Date | Class::Hour | Class::Text) => {
                 close(o, &mut text);
@@ -784,9 +822,16 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
                 }
                 number_done = true;
             }
-            Piece::Scientific { int_part, dec, exp } if !number_done => {
+            Piece::Scientific { int_part, step, dec, exp, minus } if !number_done => {
                 close(o, &mut text);
-                o.push_str(&format!("<number:scientific-number number:decimal-places=\"{dec}\" number:min-integer-digits=\"{int_part}\" number:min-exponent-digits=\"{exp}\"/>"));
+                o.push_str(&format!("<number:scientific-number number:decimal-places=\"{dec}\" number:min-integer-digits=\"{int_part}\" number:min-exponent-digits=\"{exp}\""));
+                if step > int_part {
+                    o.push_str(&format!(" number:exponent-interval=\"{step}\""));
+                }
+                if *minus {
+                    o.push_str(" number:forced-exponent-sign=\"false\"");
+                }
+                o.push_str("/>");
                 number_done = true;
             }
             Piece::Fraction { int_part, num, den } if !number_done => {

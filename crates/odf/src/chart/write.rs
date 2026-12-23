@@ -8,7 +8,7 @@ use ooxml::theme::{tint, Color, Theme};
 use std::collections::HashMap;
 use std::fmt::Write;
 
-const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:chartooo=\"http://openoffice.org/2010/chart\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
+const NS: &str = "xmlns:ro=\"urn:rustyoffice:odf\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:chartooo=\"http://openoffice.org/2010/chart\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
 
 /// Automatic styles of the chart, each one once.
 #[derive(Default)]
@@ -287,6 +287,10 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     if base.is_round() {
         let a = first.child("firstSliceAng").and_then(|a| a.num::<f64>("val")).filter(|a| a.is_finite()).unwrap_or(0.);
         let _ = write!(p, " chart:angle-offset=\"{}\"", (90. - a).rem_euclid(360.).round() as i64);
+        // ODF has rings with one hole only.
+        if let Some(h) = first.child("holeSize").and_then(|h| h.num::<u32>("val")).filter(|h| (1..=90).contains(h) && *h != 50) {
+            let _ = write!(p, " ro:hole-size=\"{h}\"");
+        }
     }
     let blanks = val(ch, "dispBlanksAs").and_then(|v| to_left(BLANKS, v)).unwrap_or("leave-gap");
     let _ = write!(p, " chart:include-hidden-cells=\"{}\" chart:auto-position=\"true\" chart:auto-size=\"true\" chart:treat-empty-cells=\"{blanks}\"", !flag(ch, "plotVisOnly").unwrap_or(true));

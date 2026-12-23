@@ -89,13 +89,14 @@ fn kinds_and_stacking() {
         }
     }
     for (kind, stub) in [("pieChart", false), ("doughnutChart", true)] {
-        let p = part(&format!("<c:plotArea><c:{kind}><c:varyColors val=\"1\"/>{}<c:firstSliceAng val=\"30\"/></c:{kind}></c:plotArea>", ser(1, "<c:explosion val=\"10\"/>")));
+        let p = part(&format!("<c:plotArea><c:{kind}><c:varyColors val=\"1\"/>{}<c:firstSliceAng val=\"30\"/><c:holeSize val=\"70\"/></c:{kind}></c:plotArea>", ser(1, "<c:explosion val=\"10\"/>")));
         let (n, g) = round(&p, SHEET);
         assert_eq!(g.groups[0].kind, T::Circular { stub });
         // The name of the only series was the title.
         assert_eq!(g.title.as_deref(), Some("Gastos"));
         assert_eq!(g.groups[0].series[0].point_colors.len(), 4);
         assert_eq!(n.find("firstSliceAng").and_then(|x| x.attr("val")), Some("30"));
+        assert_eq!(n.find("holeSize").and_then(|x| x.attr("val")), stub.then_some("70"));
         assert_eq!(n.find("explosion").and_then(|x| x.attr("val")), Some("10"));
     }
     // LibreOffice's own ones may turn the other way: they are saved as they were.
