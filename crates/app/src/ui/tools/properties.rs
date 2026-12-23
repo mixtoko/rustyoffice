@@ -44,6 +44,9 @@ fn from_file(r: &Path) -> Properties {
     if r.as_os_str().is_empty() || crate::formats::read_only(r) {
         return Properties::default();
     }
+    if crate::formats::own_rtf(r) {
+        return crate::formats::package(r).map(|(mut q, _)| props::read(&mut q)).unwrap_or_default();
+    }
     Package::open(r).map(|mut q| props::read(&mut q)).unwrap_or_default()
 }
 

@@ -3,7 +3,7 @@
 //! never open in two of them and what arrives for a tab finds it. What one asks of the others,
 //! or of the loop, is left there too. And closing: a window with its tabs, or all of them.
 use super::bar::{op, rule, Choice, NO_MARK};
-use super::file::After;
+use super::file::{After, Prompt};
 use super::*;
 use std::cell::{Cell, RefCell};
 
@@ -107,6 +107,8 @@ pub(super) enum Win {
     Move(Option<u64>),
     /// The windows it can go to.
     MoveMenu,
+    /// Closes although something is being written in a dialog.
+    Drop(After),
 }
 
 impl App {
@@ -203,6 +205,15 @@ impl App {
             Win::New => self.program.ask(Ask::New),
             Win::Show(n) => self.program.ask(Ask::Show(n)),
             Win::Close => return self.start_closing(),
+            Win::Drop(t) => {
+                let i = self.current;
+                self.dropped = self.tabs.get(i).map(|p| p.id);
+                if t == After::Close {
+                    self.close_unprinted(i);
+                } else {
+                    return self.leave(t);
+                }
+            }
             Win::MoveMenu => self.open_menu(self.menu_pos.0, self.menu_pos.1, self.move_options()),
             // The only one, to a new window: it would be the same.
             Win::Move(None) if self.tabs.len() < 2 => {}
@@ -220,6 +231,19 @@ impl App {
     /// The user wants to leave: what was answered another time does not count.
     pub fn forget_answers(&mut self) {
         self.given_up.clear();
+        self.dropped = None;
+    }
+    /// Asks if something is being written in a dialog over one of these tabs, which would go.
+    pub(super) fn ask_typed(&mut self, tab: Option<usize>, t: After) -> bool {
+        let on = |i: usize| self.tabs.get(i).is_some_and(|p| self.dropped != Some(p.id) && self.unaccepted(p.id).is_some());
+        let Some(i) = tab.map_or_else(|| (0..self.tabs.len()).find(|i| on(*i)), |i| Some(i).filter(|i| on(*i))) else { return false };
+        // Showing its tab again would close the dialog.
+        if i != self.current {
+            return false;
+        }
+        let p = &self.tabs[i];
+        self.prompt = Some(Prompt { de: Some(p.id), text: trf!("Estás escribiendo algo en «{}» y no lo has aceptado", p.title), detail: "Si cierras ahora, se pierde.".into(), buttons: vec![("Cerrar de todos modos", Action::Windows(Win::Drop(t))), ("Cancelar", Action::Cancelled)] });
+        true
     }
     /// The user closes this window.
     pub fn start_closing(&mut self) -> Option<WindowCommand> {
@@ -236,7 +260,7 @@ impl App {
                 return None;
             }
         }
-        if self.ask_printing(None, t) {
+        if self.ask_typed(None, t) || self.ask_printing(None, t) {
             return None;
         }
         let left = |p: &Tab| p.is_modified() && !self.given_up.contains(&(p.id, recover::version(p)));

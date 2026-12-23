@@ -62,6 +62,8 @@ pub(super) struct Dialog {
     tab: u64,
     what: What,
     fields: Vec<(&'static str, TextField)>,
+    /// What the fields said at first.
+    was: Vec<String>,
     focus: usize,
     bookmarks: Vec<String>,
     /// Among the bookmarks.
@@ -456,7 +458,7 @@ impl App {
         if s.is_none() && !matches!(what, What::Bookmarks) {
             return self.notify("Pon el cursor en el texto del documento");
         }
-        let mut d = Dialog { tab: id, what, fields: vec![], focus: 0, bookmarks: vec![], selected: 0, shown: None };
+        let mut d = Dialog { tab: id, what, fields: vec![], was: vec![], focus: 0, bookmarks: vec![], selected: 0, shown: None };
         match what {
             What::Comment | What::Reply(_) => d.fields.push(("", TextField::default())),
             What::EditComment(i) => {
@@ -481,6 +483,7 @@ impl App {
         if let Some(c) = d.fields.get_mut(d.focus) {
             c.1.set(c.1.text.len(), true);
         }
+        d.was = d.fields.iter().map(|c| c.1.text.clone()).collect();
         let focus = d.focus as u8;
         self.writer.dialog = Some(d);
         self.menu = None;
@@ -488,6 +491,12 @@ impl App {
     }
     pub(super) fn writer_field(&mut self, i: u8) -> Option<&mut TextField> {
         self.writer.dialog.as_mut()?.fields.get_mut(i as usize).map(|c| &mut c.1)
+    }
+    /// What is typed in this dialog, for the recovery copy of a tab.
+    pub(super) fn writer_unaccepted<'a>(&'a self, tab: u64, v: &mut Vec<&'a str>) {
+        let Some(d) = self.writer.dialog.as_ref().filter(|d| d.tab == tab) else { return };
+        let lines = matches!(d.what, What::Comment | What::Reply(_) | What::EditComment(_));
+        v.extend(d.fields.iter().zip(&d.was).filter(|(c, was)| c.1.text != **was && super::unaccepted::counts(&c.1.text, lines)).map(|(c, _)| c.1.text.as_str()));
     }
     pub(super) fn writer_focus(&mut self, i: u8) {
         if let Some(d) = &mut self.writer.dialog {

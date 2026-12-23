@@ -21,6 +21,7 @@ mod gallery;
 mod measures;
 mod preferences;
 mod recover;
+mod unaccepted;
 mod imposition;
 mod poster;
 mod sheets;
@@ -617,6 +618,8 @@ pub struct App {
     pub window: u64,
     /// Tabs whose changes the user said not to save while leaving, and at which version.
     given_up: Vec<(u64, Option<u64>)>,
+    /// The tab whose dialog may go with what is written in it.
+    dropped: Option<u64>,
     pub dark: bool,
     areas: Vec<(Rect, Action)>,
     content: Rect,
@@ -881,6 +884,7 @@ impl App {
             program: Default::default(),
             window: 1,
             given_up: vec![],
+            dropped: None,
             dark,
             areas: vec![],
             content: [0.; 4],
@@ -1063,6 +1067,8 @@ impl App {
         ooxml::stand_in::renumbered(p.id, id);
         let before = p.id;
         p.previous = p.stamp;
+        // What the file has now may be something else.
+        p.told = Told::default();
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());

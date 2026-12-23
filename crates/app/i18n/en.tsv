@@ -4706,3 +4706,9 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Save as Image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Some conditional formats or validations are in too many pieces: they did not go with the cells.
 {} con fórmula	{} with a formula
+ya no se puede comprobar si el archivo original tenía algo más	it is no longer possible to check whether the original file had anything else
+Lo que estabas escribiendo	What you were writing
+No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	You had not accepted it, so it is not in the document. Copy it from here if you want it.
+Estás escribiendo algo en «{}» y no lo has aceptado	You are writing something in “{}” and have not accepted it
+Si cierras ahora, se pierde.	If you close now, it is lost.
+Cerrar de todos modos	Close anyway
