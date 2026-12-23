@@ -98,7 +98,7 @@ mod tests {
         Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, within: HashMap::new(), steps, trig, fired: 0, timelines: HashMap::new(), hidden: Default::default() }
     }
     fn one(id: u32) -> Vec<Animation> {
-        vec![Animation { id, effect: animation::Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 1, para: None, node: 0 }]
+        vec![Animation { id, effect: animation::Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 1, para: None, after: None, node: 0 }]
     }
 
     #[test]

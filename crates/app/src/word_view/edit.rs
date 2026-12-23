@@ -12,6 +12,32 @@ pub use writer_layout::{ColumnBorder, NavChanges, ObjectView};
 fn shown(s: &StyleName) -> String {
     crate::lang::style_name(&s.name, s.own)
 }
+/// What the bar says of letters like these in this paragraph, with the identifier of its style.
+pub(super) fn look_of(p: &document::Paragraph, c: &PropC) -> Appearance {
+    Appearance {
+        font: c.font.to_string(),
+        size: c.size,
+        bold: c.bold,
+        italic: c.italic,
+        underline: c.underline.is_some(),
+        strike: c.strike || c.double_strike,
+        position: c.position,
+        color: c.color,
+        fill: c.background,
+        // As it is seen: the start of a right-to-left paragraph is on the right.
+        align: match (p.prop.align, p.prop.rtl) {
+            (Align::Left, false) | (Align::Right, true) => 0,
+            (Align::Center, _) => 1,
+            (Align::Right, false) | (Align::Left, true) => 2,
+            (Align::Justified, _) => 3,
+        },
+        rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
+        // The headings of LibreOffice are in a list whose marker is nothing.
+        list: p.mark.as_ref().filter(|m| p.prop.num.is_some() && !m.text.trim().is_empty()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
+        paragraph: Some(p.prop.style.clone()),
+        ..Default::default()
+    }
+}
 /// A change of the document: it is given the selection and says the new one.
 pub type Operation<'a> = Box<dyn FnOnce(&mut Editor, Selection) -> Result<Selection, String> + 'a>;
 pub(super) mod merge;
@@ -90,7 +116,10 @@ impl WordView {
             Some(checkpoints) => {
                 let (p, sel) = (std::mem::take(&mut self.pages), self.sel);
                 self.put_editor(ed, p, checkpoints);
-                self.sel = sel.filter(|s| [s.0, s.1].iter().all(|q| q.page_idx < n && self.pages.get(q.page_idx).is_some_and(|g| q.txt < g.texts.len())));
+                // With nowhere to put it, where `put_editor` has.
+                if sel.is_some() {
+                    self.sel = sel.filter(|s| [s.0, s.1].iter().all(|q| q.page_idx < n && self.pages.get(q.page_idx).is_some_and(|g| q.txt < g.texts.len())));
+                }
                 self.wake_with(|| wake);
                 self.rest_in_background();
             }
@@ -98,6 +127,7 @@ impl WordView {
         }
     }
     fn put_editor(&mut self, mut ed: Editor, p: Vec<Page>, checkpoints: layout::Checkpoints) {
+        let at_start = self.opening.take().is_some();
         ed.take_change();
         sign(&mut ed, &crate::settings::user_name());
         ed.form_hint = crate::lang::tr("Escribe aquí").into();
@@ -111,19 +141,29 @@ impl WordView {
         let styles = ed.style_names();
         self.sel = sel;
         self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), near: 0 }));
+        if self.sel.is_none() && at_start {
+            let s = self.editing.as_ref().map(|e| e.ed.start());
+            s.into_iter().for_each(|s| self.set_sel((s, s)));
+        }
         if self.sel.is_none() {
             self.start_here();
         }
     }
-    /// With the cursor nowhere yet, it goes where the text that is seen begins: menus and keys
+    /// With the cursor nowhere yet, it goes to the first line that is seen whole: menus and keys
     /// need a place in the document, as if it had been clicked.
     fn start_here(&mut self) {
-        let page_idx = self.page_at(self.y);
-        let Some(e) = &mut self.editing else { return };
-        let Some(g) = self.pages.get(page_idx) else { return };
-        let Some((txt, _)) = g.texts.iter().enumerate().find(|(_, t)| t.source.p != 0 && !e.ed.in_story(t.source.p)) else { return };
+        let here = self.page_at(self.y);
+        let Some(e) = self.editing.as_ref().map(|e| &e.ed) else { return };
+        let own = |i: usize| {
+            self.pages.get(i).into_iter().flat_map(move |g| g.texts.iter().enumerate().filter(|(_, t)| t.source.p != 0 && !e.in_story(t.source.p)).map(move |(j, t)| (i, j, t.y)))
+        };
+        // The end of this page may have nothing more, and the next one be in sight.
+        let seen = own(here).chain(own(here + 1)).find(|(i, _, y)| self.origin(*i).1 + y * self.k() >= self.area[1]);
+        let Some((page_idx, txt, _)) = seen.or_else(|| own(here).next()) else { return };
         let p = Pos { page_idx, txt, byte: 0 };
-        e.near = page_idx;
+        if let Some(e) = &mut self.editing {
+            e.near = page_idx;
+        }
         self.sel = Some((p, p));
     }
     /// Whose the changes and comments are from now on.
@@ -564,31 +604,12 @@ impl WordView {
         Some(c)
     }
     pub(crate) fn appearance(&self) -> Appearance {
+        if let Some(a) = self.waiting_look() {
+            return a;
+        }
         let c = self.letters().unwrap_or_default();
         let mut a = self
-            .prop(|p, _| Appearance {
-                font: c.font.to_string(),
-                size: c.size,
-                bold: c.bold,
-                italic: c.italic,
-                underline: c.underline.is_some(),
-                strike: c.strike || c.double_strike,
-                position: c.position,
-                color: c.color,
-                fill: c.background,
-                // As it is seen: the start of a right-to-left paragraph is on the right.
-                align: match (p.prop.align, p.prop.rtl) {
-                    (Align::Left, false) | (Align::Right, true) => 0,
-                    (Align::Center, _) => 1,
-                    (Align::Right, false) | (Align::Left, true) => 2,
-                    (Align::Justified, _) => 3,
-                },
-                rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
-                // The headings of LibreOffice are in a list whose marker is nothing.
-                list: p.mark.as_ref().filter(|m| p.prop.num.is_some() && !m.text.trim().is_empty()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
-                paragraph: Some(p.prop.style.clone()),
-                ..Default::default()
-            })
+            .prop(|p, _| look_of(p, &c))
             .unwrap_or_default();
         a.paragraph.get_or_insert_default();
         if let Some(e) = &self.editing {
@@ -745,6 +766,8 @@ impl WordView {
 
 #[cfg(test)]
 mod pending_tests;
+#[cfg(test)]
+mod whole_text_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

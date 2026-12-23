@@ -388,7 +388,7 @@ fn removing_the_lock_asks_if_the_file_changed() {
         assert!(tab(&b).modify.info.verifier.is_some() && tab(&b).is_modified(), "{n}");
         // In another file.
         b.app.make(unrestrict);
-        let elsewhere = b.app.prompt.as_ref().unwrap().buttons[1].1;
+        let elsewhere = b.app.prompt.as_ref().unwrap().buttons[0].1;
         let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.app.reply(elsewhere) else { panic!("{n}") };
         let q = d.join(format!("otro-{n}"));
         b.app.handle_event(purpose.answer(id, Some(q.clone())));
@@ -400,7 +400,7 @@ fn removing_the_lock_asks_if_the_file_changed() {
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::write(&q, b"otro").unwrap();
         b.app.make(unrestrict);
-        let over = b.app.prompt.as_ref().unwrap().buttons[0].1;
+        let over = b.app.prompt.as_ref().unwrap().buttons[1].1;
         b.app.reply(over);
         assert_eq!(said(&std::fs::read(&q).unwrap()), Modify::default(), "{n}: {}", note(&b));
         assert!(!tab(&b).modify.info.any(), "{n}");

@@ -16,6 +16,23 @@ pub struct Look {
     letter: Option<GlyphInfo>,
     para: Option<ParaInfo>,
 }
+/// Copies made one after another: what each one changes from the one before.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Series {
+    pub copies: usize,
+    pub step: (f32, f32),
+    pub turn: f32,
+    pub grow: (f32, f32),
+    /// The last copy has the second one; the original stays as it is.
+    pub colors: Option<(u32, u32)>,
+}
+/// The colour at `t` (0 to 1) of the way from `a` to `b`.
+fn mixed(a: u32, b: u32, t: f32) -> u32 {
+    [16, 8, 0].iter().fold(0, |c, k| {
+        let (x, y) = ((a >> k & 255) as f32, (b >> k & 255) as f32);
+        c << 8 | (x + (y - x) * t).round() as u32
+    })
+}
 const LOOK_PARTS: [&str; 7] = ["noFill", "solidFill", "gradFill", "pattFill", "ln", "effectLst", "effectDag"];
 
 /// Puts the letter format of `l` in some run properties. Links stay.
@@ -130,6 +147,11 @@ impl Editor {
     /// Copies of some shapes on the same slide, each one `d` further than the last and turned
     /// `turn` more. Returns those of the last copy.
     pub fn duplicate_shapes(&mut self, i: usize, shapes: &[(u32, [f32; 4], f32)], copies: usize, d: (f32, f32), turn: f32) -> R<Vec<u32>> {
+        self.duplicate_series(i, shapes, Series { copies, step: d, turn, ..Default::default() })
+    }
+    /// The same, each copy also larger or smaller than the one before, and with a colour on the way
+    /// from one to another.
+    pub fn duplicate_series(&mut self, i: usize, shapes: &[(u32, [f32; 4], f32)], s: Series) -> R<Vec<u32>> {
         let boxes: Vec<(u32, [f32; 4])> = shapes.iter().map(|s| (s.0, s.1)).collect();
         let clip = self.copy(i, &boxes)?;
         // As pasted: those that are still there, in the same order.
@@ -137,16 +159,38 @@ impl Editor {
             let t = scoped(&self.xml(i)?.0).ok_or("diapositiva sin formas")?;
             shapes.iter().filter(|s| t.elems().any(|e| e.id == s.0)).collect()
         };
+        // They grow as one: from the corner of all of them.
+        let edge = |k: usize| (found.iter().map(|s| s.1[k]).fold(f32::MAX, f32::min), found.iter().map(|s| s.1[k] + s.1[k + 2]).fold(f32::MIN, f32::max));
+        let sides = [edge(0), edge(1)];
+        let copies = s.copies.clamp(1, 100);
         self.group(|e| {
             let mut ids = vec![];
-            for k in 1..=copies.clamp(1, 100) {
+            for k in 1..=copies {
                 ids = e.paste(i, &clip)?;
+                let share = k as f32 / copies as f32;
                 let k = k as f32;
-                let moved: Vec<(u32, [f32; 4])> = ids.iter().zip(&found).map(|(id, s)| (*id, [s.1[0] + d.0 * k, s.1[1] + d.1 * k, s.1[2], s.1[3]])).collect();
+                let (step, grow) = ([s.step.0, s.step.1], [s.grow.0, s.grow.1]);
+                let one = |b: [f32; 4]| {
+                    let mut b = b;
+                    for a in 0..2 {
+                        let (from, to) = sides[a];
+                        let was = to - from;
+                        // A line on one axis does not grow on the other, and nothing is turned over.
+                        let by = if was > 0.01 { ((was + grow[a] * k).max(1f32.min(was)) / was).max(0.) } else { 1. };
+                        b[a] = from + (b[a] - from) * by + step[a] * k;
+                        b[a + 2] *= by;
+                    }
+                    b
+                };
+                let moved: Vec<(u32, [f32; 4])> = ids.iter().zip(&found).map(|(id, s)| (*id, one(s.1))).collect();
                 e.put_boxes(i, &moved)?;
-                if turn != 0. {
-                    let turned: Vec<(u32, [f32; 4], f32)> = moved.iter().zip(&found).map(|(m, s)| (m.0, m.1, s.2 + turn * k)).collect();
+                if s.turn != 0. {
+                    let turned: Vec<(u32, [f32; 4], f32)> = moved.iter().zip(&found).map(|(m, f)| (m.0, m.1, f.2 + s.turn * k)).collect();
                     e.turn(i, &turned)?;
+                }
+                if let Some((a, b)) = s.colors {
+                    // A line has no fill, and a picture keeps what it shows through.
+                    e.color_sites(i, &ids, &|s| (!s.is("pic")).then(|| s.is("cxnSp")), Some(mixed(a, b, share)))?;
                 }
             }
             Ok(ids)
@@ -282,6 +326,43 @@ mod tests {
         let count = v.len();
         e.undo(false);
         assert_eq!(order(&mut e).len(), count - 3);
+    }
+    #[test]
+    fn copies_that_grow_and_change_colour() {
+        let mut e = Editor::blank();
+        let a = e.insert_shape(0, 0, [100., 100., 50., 40.]).unwrap();
+        let b = e.insert_shape(0, 0, [150., 100., 50., 40.]).unwrap();
+        let u = [None, None];
+        let c = e.insert_line(0, (100., 200.), (200., 200.), ["none", "none"], u).unwrap();
+        let v = [(a, [100., 100., 50., 40.], 0.), (b, [150., 100., 50., 40.], 0.), (c, [100., 200., 100., 0.], 0.)];
+        let n = e.done.len();
+        let s = Series { copies: 4, step: (10., 0.), grow: (20., -30.), colors: Some((0xFF0000, 0x0000FF)), ..Default::default() };
+        let last = e.duplicate_series(0, &v, s).unwrap();
+        assert_eq!(e.done.len(), n + 1);
+        let now = e.draw(0, &mut Fonts::default()).unwrap().1;
+        let at = |k: usize| now.iter().find(|s| s.id == last[k]).unwrap().bbox;
+        // 100 wide in all, and 180 the last one: they are still side by side.
+        let near = |a: [f32; 4], b: [f32; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.05);
+        assert!(near(at(0), [140., 100., 90., 0.4]) && near(at(1), [230., 100., 90., 0.4]), "{:?} {:?}", at(0), at(1));
+        assert!(near(at(2), [140., 101., 180., 0.]), "{:?}", at(2));
+        let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
+        for c in ["BF0040", "800080", "4000BF", "0000FF"] {
+            assert_eq!(s.matches(&format!("val=\"{c}\"")).count(), 3, "{c}");
+        }
+        e.undo(false);
+        assert_eq!(order(&mut e).len(), now.len() - 12);
+        assert_eq!((mixed(0, 0xFFFFFF, 0.5), mixed(0x102030, 0x102030, 0.3)), (0x808080, 0x102030));
+    }
+    #[test]
+    fn pictures_keep_their_background_in_coloured_copies() {
+        let mut e = Editor::blank();
+        let a = e.insert_shape(0, 0, [100., 100., 50., 40.]).unwrap();
+        let png = e.insert_image(0, b"\x89PNG\r\n\x1a\n".to_vec(), "png", 50, 40).unwrap();
+        let v = [(a, [100., 100., 50., 40.], 0.), (png, [200., 100., 50., 40.], 0.)];
+        let s = Series { copies: 1, colors: Some((0, 0x123456)), ..Default::default() };
+        e.duplicate_series(0, &v, s).unwrap();
+        let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
+        assert_eq!((s.matches("val=\"123456\"").count(), s.matches("<p:pic>").count()), (1, 2), "{s}");
     }
     #[test]
     fn copied_connectors_join_the_copies() {

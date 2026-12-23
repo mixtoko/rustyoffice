@@ -2281,6 +2281,10 @@ Opciones de la transición…	Transition Options…
 Dibujar…	Draw…
 Otra	Another
 Repetición, texto y sonido…	Repeat, Text and Sound…
+Después de la animación	After animation
+No cambia	No change
+Atenuar con un color	Dim with color
+Ocultar con el siguiente clic	Hide on next click
 Trayectoria	Motion Path
 10 veces	10 times
 2 veces	2 times
@@ -4453,6 +4457,7 @@ Solo el título	Title Only
 Este objeto está en un formato antiguo: {}	This object is in an old format: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	If you change and save it, the document will keep it as {}.
 A pantalla completa	Full screen
+Transiciones y tiempos de las diapositivas	Slide transitions and timings
 Al abrirlo	On opening
 De dos en dos	Two by two
 De dos en dos, con la primera sola	Two by two, the first one alone
@@ -4492,6 +4497,25 @@ Redondos	Round
 Sin punta	No Arrowhead
 Pasar de diapositiva también con un clic	Also change slides with a click
 Puntero del ratón	Mouse pointer
+Desvío del tramo central del conector (cm)	Offset of the connector’s middle segment (cm)
+Separación entre el conector y las formas (cm)	Spacing between the connector and the shapes (cm)
+Arriba en el centro	Top centre
+Centro a la izquierda	Middle left
+Centro a la derecha	Middle right
+Abajo en el centro	Bottom centre
+Punto de base	Base point
+Alrededor de	Around
+Aumento del ancho (cm)	Width increase (cm)
+Aumento del alto (cm)	Height increase (cm)
+Cambiar el color de una copia a otra	Change the colour from one copy to the next
+Del color	From colour
+al color	to colour
+Notas y documentos	Notes and handouts
+Se ven al imprimir las notas y los documentos para el público.	Shown when the notes and the handouts for the audience are printed.
+Pantalla de la presentación	Presentation screen
+Consola del presentador en la otra pantalla	Presenter console on the other screen
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	The presentation is read-only: here you choose what belongs to this computer.
+{} (no conectada)	{} (not connected)
 Se ve al moverlo	Shown while it moves
 Se ve siempre	Always shown
 No se ve	Not shown
@@ -4653,6 +4677,16 @@ Celdas enteras	Entire cells
 En las fórmulas	In formulas
 Celdas enteras o en las fórmulas	Entire cells or in formulas
 relleno::Patrón	Pattern
+Ver las filas de este valor	Show the Rows of This Value
+Fondo de los datos	Plot Area Fill
+Mostrar en la leyenda	Show in the Legend
+El archivo está vacío.	The file is empty.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Read-only file: to save changes use Save As
+Guardar de todos modos	Save Anyway
+LibreOffice tiene abierto este archivo ({})	LibreOffice has this file open ({})
+No se ha guardado «{}»	“{}” was not saved
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	If both save it, the work done in one of them is lost.
+Guardar lo vuelve a crear donde estaba.	Saving creates it again where it was.
 Palabras parecidas (Alt+P)	Similar words (Alt+P)
 El orden nuevo no queda en el registro de cambios.	The new order is not recorded as a change.
 Encabezado y pie	Header and footer
@@ -4661,3 +4695,5 @@ Márgenes	Margins
 Lo copiado no cabe en la hoja: se ha pegado solo una parte	What was copied does not fit in the sheet: only part of it has been pasted
 La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	The list has {} values and the first {} are shown: the others can be typed in the cell
 La de cada hoja	The one of each sheet
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice has this file open ({}): meanwhile it is not saved automatically
+No se ha guardado: elige otra vez la contraseña	Not saved: choose the password again

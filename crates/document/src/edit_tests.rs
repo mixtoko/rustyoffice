@@ -989,6 +989,38 @@ fn paste_html_and_export() {
     assert_eq!(texts(&e), ["Antes después"]);
 }
 
+/// Fields, the marks of the notes and the lists inside of others are also in HTML and in text.
+#[test]
+fn export_what_is_not_plain_letters() {
+    let field = |t: &str, shows: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>{t}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>{shows}</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    let mut e = editor_with(&format!("<w:p><w:r><w:t>By </w:t></w:r>{}{}</w:p>{}", field("AUTHOR", "Ana & Co"), field("DATE \\@ \"yyyy\"", "1999"), p("end")));
+    let year = crate::fields::Field { kind: crate::fields::LiveField::Date { picture: Some("yyyy".into()), time: false }, cached: String::new(), case: None }.value(&Default::default(), "en-US");
+    let at = pos_at(&e, 1, 3);
+    let n = e.insert_note((at, at), false).unwrap();
+    e.write(n, "Said there", &[]).unwrap();
+    let (text, html) = (crate::export::plain_text(&e.doc), crate::export::html(&e.doc, ""));
+    assert!(text.starts_with(&format!("By Ana & Co{year}\nend1\n")), "{text}");
+    assert!(html.contains(&format!("<p>By Ana &amp; Co{year}</p>\n<p>end<sup>1</sup></p>")), "{html}");
+
+    let mut e = editor_with(&p(""));
+    e.paste_html((e.start(), e.start()), "<ol><li>a<ol><li>b</li><li>c</li></ol></li><li>d</li></ol><p>x</p><ul><li>e<ul><li>f</li></ul></li></ul>").unwrap();
+    let html = crate::export::html(&e.doc, "").replace('\n', "");
+    let tags = |t: &str| html.matches(t).count();
+    assert!(html.contains("<li>b</li><li>c</li></ol></li><li>d</li></ol><p>x</p><ul><li>e<ul><li>f</li></ul></li></ul>"), "{html}");
+    assert_eq!((tags("<li"), tags("<ol"), tags("<ul")), (tags("</li>"), tags("</ol>"), tags("</ul>")));
+    // A list that goes on after something else, one that starts again, and one that skips a level.
+    let mut o = String::new();
+    let item = |t: &str, level: usize, mark: &str| {
+        let mut q = Paragraph::default();
+        q.prop.num = Some((1, level));
+        q.mark = Some(Mark { text: mark.into(), number: (0, mark.len() as u16 - 1), prop: Default::default(), align: Align::Left, tab: true, space: false });
+        q.chunks.push(Run { prop: Default::default(), content: RunContent::Text(t.into()) });
+        Block::Paragraph(q)
+    };
+    crate::export::html_blocks(&[item("a", 0, "3."), item("b", 3, "a)"), item("c", 0, "1.")], &mut o);
+    assert_eq!(o.replace('\n', ""), "<ol start=\"3\"><li>a<ol type=\"a\"><li>b</li></ol></li></ol><ol><li>c</li></ol>");
+}
+
 /// Leaves documents with changes, comments, notes and a table of contents in `FOLIO_MUESTRAS` to open them with LibreOffice.
 #[test]
 #[ignore]

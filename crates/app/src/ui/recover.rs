@@ -297,10 +297,20 @@ impl App {
         if !unsaved(p) {
             return self.forget_copy(id);
         }
-        if self.saves_itself(p) {
+        let own = self.saves_itself(p);
+        if let Some(who) = own.then(|| crate::file_lock::holder(&p.path)).flatten() {
+            // It may be a lock that nobody took away: known, it can be saved by hand.
+            if !self.shared.files.waiting_told.contains(&id) {
+                self.shared.files.waiting_told.push(id);
+                self.tabs[i].note = Some(trf!("LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", who));
+            }
+        } else if own {
             let (before, path) = (self.current, p.path.clone());
             self.current = i;
+            // Nobody asked for it: if it fails, the bar says so and there is a copy. What was being asked stays.
+            let prompt = self.prompt.take();
             self.write_to(path);
+            self.prompt = prompt;
             self.current = before;
             if self.tabs.get(i).is_some_and(|p| p.id == id && !p.is_modified()) {
                 return;
@@ -773,6 +783,38 @@ mod tests {
             assert_eq!(text(&mut recovered(&d)), "una frase más");
             std::fs::remove_dir_all(&d).ok();
         }
+    }
+    /// A file that LibreOffice has open, or had: it does not save itself, and says so once.
+    #[test]
+    fn a_locked_file_that_does_not_save_itself_is_told() {
+        let d = folder("auto-lock");
+        let t = testdir::TempDir::new("auto-lock");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.common.recovery.autosave = Some(true);
+        b.app.new_document();
+        let p = t.join("a.odt");
+        b.app.save_to(b.app.tabs[0].id, p.clone());
+        std::fs::write(t.join(".~lock.a.odt#"), ",ana,pc1,,;").unwrap();
+        let before = std::fs::read(&p).unwrap();
+        for told in [true, false] {
+            b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+            b.paint();
+            b.app.tabs[0].note = None;
+            tic(&mut b);
+            assert_eq!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("no se guarda solo")), told, "{:?}", b.app.tabs[0].note);
+            assert!(b.app.tabs[0].is_modified() && std::fs::read(&p).unwrap() == before);
+        }
+        assert!(!copies(&d).is_empty());
+        std::fs::remove_file(t.join(".~lock.a.odt#")).unwrap();
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.paint();
+        // What was being asked is still there after saving.
+        b.app.ask_save(Action::DontSave(After::Close), Action::SaveThen(After::Close));
+        let i = b.app.current;
+        b.app.copy_tab(i);
+        assert!(!b.app.tabs[0].is_modified() && b.app.prompt.is_some());
+        std::fs::remove_dir_all(&d).ok();
     }
     /// With automatic saving, its file waits for the text box to be closed, and a copy is made.
     #[test]

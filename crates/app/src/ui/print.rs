@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::{channel, Sender};
 #[path = "print_extras.rs"]
-mod extras;
+pub(super) mod extras;
 
 const ROW_H: f32 = 32.;
 const LABEL_W: f32 = 116.;
@@ -86,6 +86,7 @@ enum Row {
     Zoom,
     Arrangement,
     FullScreen,
+    Transitions,
     /// The PDF is opened once it is made.
     ShowIt,
 }
@@ -217,6 +218,8 @@ pub(super) struct Dialog {
     zoom: usize,
     arrangement: usize,
     full_screen: bool,
+    /// The slides come in as in the presentation, and leave by themselves.
+    transitions: bool,
     show_it: bool,
     open_at: TextField,
     watermark: TextField,
@@ -235,6 +238,8 @@ pub(super) struct Dialog {
     current: usize,
     /// Number, from 0, of each of the slides there are, when some are left out.
     numbers: Vec<usize>,
+    /// What each slide does in a PDF seen in full screen.
+    shows: Vec<pdf::PageShow>,
     selected_doc: Option<(usize, usize)>,
     workbook: Option<(Workbook, bool, usize, Option<::spreadsheet::Range>)>,
     /// The sheets chosen at once, or the one in view.
@@ -294,6 +299,8 @@ struct Kept {
     /// Beside the pages, their size and how they are arranged.
     view: [usize; 3],
     full_screen: bool,
+    /// The slides come in as in the presentation, and leave by themselves.
+    transitions: bool,
     show_it: bool,
 }
 /// Fields from this one on are passwords.
@@ -301,7 +308,7 @@ pub(super) const KEYS: u8 = 7;
 const KEPT_KEY: &str = "pdf_opciones";
 impl Default for Kept {
     fn default() -> Self {
-        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false, hidden: false, view: [0; 3], full_screen: false, show_it: false }
+        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false, hidden: false, view: [0; 3], full_screen: false, show_it: false, transitions: true }
     }
 }
 impl Kept {
@@ -311,12 +318,12 @@ impl Kept {
         v.extend(self.may.map(u32::from));
         v.extend([self.tagged as u32, self.hidden as u32]);
         v.extend(self.view.map(|x| x as u32));
-        v.extend([self.full_screen as u32, self.show_it as u32]);
+        v.extend([self.full_screen as u32, self.show_it as u32, self.transitions as u32]);
         v.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")
     }
     /// What cannot be understood stays as from the factory.
     fn read(s: &str) -> Kept {
-        let v: Vec<Option<u32>> = s.split(' ').take(17).map(|x| x.parse().ok()).collect();
+        let v: Vec<Option<u32>> = s.split(' ').take(18).map(|x| x.parse().ok()).collect();
         let n = |i: usize, max: u32| v.get(i).copied().flatten().filter(|x| *x <= max);
         let d = Kept::default();
         Kept {
@@ -332,6 +339,7 @@ impl Kept {
             view: std::array::from_fn(|i| n(12 + i, [PANELS.len(), ZOOMS.len(), ARRANGEMENTS.len()][i] as u32 - 1).unwrap_or(0) as usize),
             full_screen: n(15, 1) == Some(1),
             show_it: n(16, 1) == Some(1),
+            transitions: n(17, 1) != Some(0),
         }
     }
 }
@@ -358,6 +366,7 @@ impl Dialog {
             view: [self.panel, self.zoom, self.arrangement],
             full_screen: self.full_screen,
             show_it: self.show_it,
+            transitions: self.transitions,
         }
     }
     fn printer_name(&self) -> Option<&str> {
@@ -641,6 +650,7 @@ impl Dialog {
             Row::Hidden => Some(&mut self.hidden),
             Row::Caption => Some(&mut self.caption),
             Row::FullScreen => Some(&mut self.full_screen),
+            Row::Transitions => Some(&mut self.transitions),
             Row::ShowIt => Some(&mut self.show_it),
             Row::MayModify => Some(&mut self.may_modify),
             Row::MayAnnotate => Some(&mut self.may_annotate),
@@ -827,7 +837,7 @@ fn tag(d: &Dialog, f: Row) -> &'static str {
         Row::Resolution => "Resolución",
         Row::Subset => "Incluir",
         Row::Comments => "Comentarios",
-        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => "",
+        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::Transitions | Row::ShowIt => "",
         Row::Watermark => "Marca de agua",
         Row::Panel => "Al abrirlo",
         Row::OpenAt => "En la página",
@@ -854,7 +864,7 @@ impl App {
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
         let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);
-        let mut numbers = vec![];
+        let (mut numbers, mut shows) = (vec![], vec![]);
         let mut notes_page = presentation::NotesPage::default();
         let mut has_comments = false;
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
@@ -865,7 +875,7 @@ impl App {
                 let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, false, &mut self.fonts);
                 has_comments = (0..v.num()).any(|i| !v.comments_of(i).is_empty());
                 topics = s.topics;
-                numbers = s.numbers;
+                (numbers, shows) = (s.numbers, s.shows);
                 notes_page = s.notes_page;
                 (Class::Slides, Some(Arc::new(s.pages) as imposition::Pages), Arc::new(s.notes), s.current, None, None)
             }
@@ -936,9 +946,13 @@ impl App {
                 extras::look_for_forms(path.clone(), self.sender.clone(), stamp);
             }
             rows.push(Row::Watermark);
+            let mut view = vec![Row::Panel, Row::OpenAt, Row::Zoom, Row::Arrangement, Row::FullScreen, Row::ShowIt];
+            if !shows.is_empty() {
+                view.insert(5, Row::Transitions);
+            }
             vec![
                 ("General", rows),
-                ("Vista", vec![Row::Panel, Row::OpenAt, Row::Zoom, Row::Arrangement, Row::FullScreen, Row::ShowIt]),
+                ("Vista", view),
                 ("Metadatos", vec![Row::Title, Row::Author, Row::Subject, Row::Keywords]),
                 ("Seguridad", vec![Row::OpenKey, Row::OpenAgain, Row::OwnerKey, Row::OwnerAgain, Row::MayPrint, Row::MayModify, Row::MayAnnotate, Row::MayCopy]),
             ]
@@ -1008,6 +1022,8 @@ impl App {
             arrangement: kept.view[2],
             full_screen: kept.full_screen,
             show_it: kept.show_it,
+            transitions: kept.transitions,
+            shows,
             open_at: TextField::new("1"),
             watermark: TextField::default(),
             title: TextField::new(&title),
@@ -1429,6 +1445,7 @@ impl App {
             op.archive = d.archive;
             op.links = d.links;
             op.view = pdf::View { panel: PANELS[d.panel].0, page: d.open_page().unwrap_or(0), zoom: ZOOMS[d.zoom], arrangement: ARRANGEMENTS[d.arrangement].0, full_screen: d.full_screen };
+            op.show = if d.transitions { d.shows.clone() } else { vec![] };
             op.images = pdf::Images { quality: QUALITIES[d.quality].map_or(pdf::Quality::Lossless, pdf::Quality::Jpeg), dpi: d.dpi };
         }
         op.grey = d.grey;
@@ -1669,7 +1686,7 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => {
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::Transitions | Row::ShowIt => {
                     let s = match (f, d.class) {
                         (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
@@ -1684,6 +1701,7 @@ impl App {
                         (Row::Hidden, _) => "Diapositivas ocultas",
                         (Row::Caption, _) => "Nombre, fecha y hora al pie",
                         (Row::FullScreen, _) => "A pantalla completa",
+                        (Row::Transitions, _) => "Transiciones y tiempos de las diapositivas",
                         (Row::ShowIt, _) => "Ver el PDF al terminar",
                         (Row::MayModify, _) => "Permitir cambiar el documento",
                         (Row::MayAnnotate, _) => "Permitir comentar y rellenar formularios",

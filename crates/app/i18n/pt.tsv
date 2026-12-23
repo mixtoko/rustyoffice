@@ -2282,6 +2282,10 @@ Opciones de la transición…	Opções da transição…
 Dibujar…	Desenhar…
 Otra	Outra
 Repetición, texto y sonido…	Repetição, texto e som…
+Después de la animación	Depois da animação
+No cambia	Não muda
+Atenuar con un color	Esbater com uma cor
+Ocultar con el siguiente clic	Ocultar no clique seguinte
 Trayectoria	Trajetória
 10 veces	10 vezes
 2 veces	2 vezes
@@ -4452,6 +4456,7 @@ Solo el título	Só o título
 Este objeto está en un formato antiguo: {}	Este objeto está num formato antigo: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Se o alterar e guardar, o documento ficará com ele em {}.
 A pantalla completa	Em ecrã inteiro
+Transiciones y tiempos de las diapositivas	Transições e tempos dos diapositivos
 Al abrirlo	Ao abrir
 De dos en dos	Duas a duas
 De dos en dos, con la primera sola	Duas a duas, com a primeira sozinha
@@ -4491,6 +4496,25 @@ Redondos	Redondas
 Sin punta	Sem ponta
 Pasar de diapositiva también con un clic	Mudar de diapositivo também com um clique
 Puntero del ratón	Ponteiro do rato
+Desvío del tramo central del conector (cm)	Desvio do troço central do conector (cm)
+Separación entre el conector y las formas (cm)	Espaço entre o conector e as formas (cm)
+Arriba en el centro	Em cima ao centro
+Centro a la izquierda	Ao centro à esquerda
+Centro a la derecha	Ao centro à direita
+Abajo en el centro	Em baixo ao centro
+Punto de base	Ponto base
+Alrededor de	À volta de
+Aumento del ancho (cm)	Aumento da largura (cm)
+Aumento del alto (cm)	Aumento da altura (cm)
+Cambiar el color de una copia a otra	Mudar a cor de uma cópia para outra
+Del color	Da cor
+al color	à cor
+Notas y documentos	Notas e folhetos
+Se ven al imprimir las notas y los documentos para el público.	Vêem-se ao imprimir as notas e os folhetos para o público.
+Pantalla de la presentación	Ecrã da apresentação
+Consola del presentador en la otra pantalla	Consola do apresentador no outro ecrã
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	A apresentação é só de leitura: aqui escolhe-se o que é deste computador.
+{} (no conectada)	{} (não ligado)
 Se ve al moverlo	Vê-se ao mover
 Se ve siempre	Vê-se sempre
 No se ve	Não se vê
@@ -4652,6 +4676,16 @@ Celdas enteras	Células inteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Células inteiras ou nas fórmulas
 relleno::Patrón	Padrão
+Ver las filas de este valor	Ver as linhas deste valor
+Fondo de los datos	Fundo dos dados
+Mostrar en la leyenda	Mostrar na legenda
+El archivo está vacío.	O ficheiro está vazio.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Ficheiro só de leitura: para guardar alterações use Guardar como
+Guardar de todos modos	Guardar mesmo assim
+LibreOffice tiene abierto este archivo ({})	O LibreOffice tem este ficheiro aberto ({})
+No se ha guardado «{}»	«{}» não foi guardado
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se ambos o guardarem, perde-se o trabalho feito num deles.
+Guardar lo vuelve a crear donde estaba.	Ao guardar, é criado de novo onde estava.
 Palabras parecidas (Alt+P)	Palavras semelhantes (Alt+P)
 El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registo de alterações.
 Encabezado y pie	Cabeçalho e rodapé
@@ -4660,3 +4694,5 @@ Márgenes	Margens
 Lo copiado no cabe en la hoja: se ha pegado solo una parte	O que foi copiado não cabe na folha: só foi colada uma parte
 La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	A lista tem {} valores e veem-se os primeiros {}: os outros podem ser escritos na célula
 La de cada hoja	A de cada folha
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O LibreOffice tem este ficheiro aberto ({}): entretanto não é guardado automaticamente
+No se ha guardado: elige otra vez la contraseña	Não foi guardado: escolha novamente a palavra-passe

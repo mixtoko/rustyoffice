@@ -79,6 +79,14 @@ struct ByText {
     letters: bool,
     gap_ms: f64,
 }
+/// What becomes of the shape after its effect.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct After {
+    /// It takes this colour; `None`: it is hidden.
+    dim: Option<u32>,
+    /// With the next click, and not as soon as the effect ends.
+    next: bool,
+}
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Anim {
     /// Model id of the shape (`Shape::id`).
@@ -95,6 +103,7 @@ pub struct Anim {
     acts: Vec<Act>,
     /// The sound it starts with, among the presentation's media, and its name.
     sound: Option<(usize, String)>,
+    after: Option<After>,
     /// Only this paragraph of the shape's text.
     pub para: Option<u32>,
     /// Model id of the shape whose click starts it, if it is not in the main sequence.
@@ -257,6 +266,23 @@ fn pptx_act(e: &Node, src: &mut dyn Source) -> Result<Act, bool> {
     };
     Ok(Act { clock: pptx_clock(c), what, splines: c.attr("tmFilter").map(splines).unwrap_or_default(), text: b.attr("override") == Some("childStyle") })
 }
+/// What a behaviour of a `subTnLst` makes of the shape after its effect.
+fn pptx_after(e: &Node, src: &mut dyn Source) -> Option<After> {
+    let b = e.child("cBhvr")?;
+    let dim = match &*e.name {
+        "animClr" => Some(src.color(e.child("to")?)?),
+        "set" => {
+            let what = b.path(&["attrNameLst", "attrName"]).map(|a| a.text.trim().to_string());
+            let to = e.child("to")?.children.first()?.attr("val");
+            if what.as_deref() != Some("style.visibility") || to != Some("hidden") {
+                return None;
+            }
+            None
+        }
+        _ => return None,
+    };
+    Some(After { dim, next: b.child("cTn").and_then(|c| c.attr("masterRel")) == Some("nextClick") })
+}
 /// The effects of a PowerPoint slide (main sequence, then triggers); the flag says something was
 /// left out.
 pub fn from_pptx(sld: &Node, src: &mut dyn Source) -> (Vec<Anim>, bool) {
@@ -332,6 +358,12 @@ pub fn from_pptx(sld: &Node, src: &mut dyn Source) -> (Vec<Anim>, bool) {
                         let n = |k: &str| it.child(k).and_then(|e| e.num::<f64>("val"));
                         let gap = n("tmAbs").or_else(|| n("tmPct").map(|p| p / 100_000. * a.dur_ms() as f64)).unwrap_or(0.);
                         a.text = Some(ByText { letters, gap_ms: gap.clamp(0., MAX_MS as f64) });
+                    }
+                    for e in c.child("subTnLst").into_iter().flat_map(|l| &l.children).filter(|e| matches!(&*e.name, "set" | "animClr")).take(MAX_ACTS) {
+                        a.after = a.after.or(pptx_after(e, src));
+                        // ODF only dims with the next click.
+                        lost |= a.after.is_some_and(|x| x.dim.is_some() && !x.next);
+                        lost |= a.after.is_none();
                     }
                     if let Some(s) = c.child("subTnLst").and_then(|l| l.find("sndTgt")) {
                         a.sound = s.rel("embed").and_then(|r| src.sound(r, s.attr("name").unwrap_or_default())).map(|m| (m, s.attr("name").unwrap_or_default().chars().take(200).collect()));
@@ -484,12 +516,24 @@ fn pptx_effect(a: &Anim, spid: u32, kind: &str, n: &mut Ids, media: &mut dyn FnM
             d => format!("<p:iterate type=\"{kind}\"><p:tmPct val=\"{}\"/></p:iterate>", (t.gap_ms / d as f64 * 100_000.).round()),
         }
     }).unwrap_or_default();
-    let sound = a.sound.as_ref().map(|(m, name)| {
-        format!("<p:subTnLst><p:audio><p:cMediaNode><p:cTn id=\"{}\" display=\"0\" masterRel=\"sameClick\"><p:stCondLst><p:cond evt=\"begin\" delay=\"0\"><p:tn val=\"{own}\"/></p:cond></p:stCondLst><p:endCondLst><p:cond evt=\"onStopAudio\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:endCondLst></p:cTn><p:tgtEl><p:sndTgt r:embed=\"{}\" name=\"{}\"/></p:tgtEl></p:cMediaNode></p:audio></p:subTnLst>", n.next(), media(*m), xml_escape(name))
+    let after = a.after.map(|x| {
+        let (rel, wait) = match x.next {
+            true => ("nextClick", "/>".to_string()),
+            false => ("sameClick", format!("><p:stCondLst><p:cond evt=\"end\" delay=\"0\"><p:tn val=\"{own}\"/></p:cond></p:stCondLst></p:cTn>")),
+        };
+        let bhvr = |attr: &str| format!("<p:cBhvr override=\"childStyle\"><p:cTn dur=\"1\" fill=\"hold\" display=\"0\" masterRel=\"{rel}\" afterEffect=\"1\"{wait}{tgt}<p:attrNameLst><p:attrName>{attr}</p:attrName></p:attrNameLst></p:cBhvr>");
+        match x.dim {
+            Some(c) => format!("<p:animClr clrSpc=\"rgb\" dir=\"cw\">{}<p:to>{}</p:to></p:animClr>", bhvr("ppt_c"), pptx_color(c)),
+            None => format!("<p:set>{}<p:to><p:strVal val=\"hidden\"/></p:to></p:set>", bhvr("style.visibility")),
+        }
     }).unwrap_or_default();
+    let sound = a.sound.as_ref().map(|(m, name)| {
+        format!("<p:audio><p:cMediaNode><p:cTn id=\"{}\" display=\"0\" masterRel=\"sameClick\"><p:stCondLst><p:cond evt=\"begin\" delay=\"0\"><p:tn val=\"{own}\"/></p:cond></p:stCondLst><p:endCondLst><p:cond evt=\"onStopAudio\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:endCondLst></p:cTn><p:tgtEl><p:sndTgt r:embed=\"{}\" name=\"{}\"/></p:tgtEl></p:cMediaNode></p:audio>", n.next(), media(*m), xml_escape(name))
+    }).unwrap_or_default();
+    let sub_list = if a.after.is_some() || a.sound.is_some() { format!("<p:subTnLst>{after}{sound}</p:subTnLst>") } else { String::new() };
     let fill = if a.clock.hold == Some(false) { "remove" } else { "hold" };
     let (preset, class, sub, grp, timing) = (a.preset, a.class.pptx(), a.sub, a.class as u32, pptx_timing(&a.clock));
-    format!("<p:par><p:cTn id=\"{own}\" presetID=\"{preset}\" presetClass=\"{class}\" presetSubtype=\"{sub}\"{timing} fill=\"{fill}\" grpId=\"{grp}\" nodeType=\"{kind}\"><p:stCondLst><p:cond delay=\"{}\"/></p:stCondLst>{end}{iterate}<p:childTnLst>{body}</p:childTnLst>{sound}</p:cTn></p:par>", a.clock.begin)
+    format!("<p:par><p:cTn id=\"{own}\" presetID=\"{preset}\" presetClass=\"{class}\" presetSubtype=\"{sub}\"{timing} fill=\"{fill}\" grpId=\"{grp}\" nodeType=\"{kind}\"><p:stCondLst><p:cond delay=\"{}\"/></p:stCondLst>{end}{iterate}<p:childTnLst>{body}</p:childTnLst>{sub_list}</p:cTn></p:par>", a.clock.begin)
 }
 
 /// When each effect of a list starts within its click: (new click, new group).
@@ -679,6 +723,17 @@ fn class_of(acts: &[Act]) -> Class {
     }
 }
 
+/// What becomes of a shape after its effect, as LibreOffice says it: a behaviour next to the effects
+/// that names its own (`presentation:master-element`), or inside it in what it converts.
+/// `same`: in the group of its effect.
+fn odp_after(e: &El, same: bool) -> Option<After> {
+    match (&*e.n, e.attr("smil:attributeName")?) {
+        ("anim:animateColor", "dim") => Some(After { dim: Some(hex(e.attr("smil:to")?)?), next: true }),
+        ("anim:set", "visibility") if e.attr("smil:to") == Some("hidden") => Some(After { dim: None, next: !same }),
+        _ => None,
+    }
+}
+
 /// Shape id of a trigger: `id4.click` or `id4.click+0s`.
 fn odp_trigger(begin: Option<&str>) -> Option<&str> {
     let b = begin?.trim();
@@ -707,6 +762,10 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
     let seqs: Vec<&El> = root.elems().filter(|e| e.is("anim:seq")).collect();
     let main = seqs.iter().filter(|s| s.attr("presentation:node-type") == Some("main-sequence"));
     let interactive = seqs.iter().filter(|s| s.attr("presentation:node-type") == Some("interactive-sequence"));
+    // The effects by their name in the file, with the group they are in, and what comes after them.
+    let mut made: HashMap<&str, (usize, usize)> = HashMap::new();
+    let mut afters: Vec<(&str, usize, &El)> = vec![];
+    let mut groups = 0;
     lost |= seqs.iter().any(|s| !matches!(s.attr("presentation:node-type"), Some("main-sequence" | "interactive-sequence")));
     for (s, is_main) in main.map(|s| (s, true)).chain(interactive.map(|s| (s, false))) {
         // A trigger names its shape on the sequence or on its clicks.
@@ -725,6 +784,8 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
             };
             for (g, group) in click.all_items("anim:par").enumerate() {
                 let group_ms = odp_clock(group).begin;
+                groups += 1;
+                afters.extend(group.elems().filter_map(|e| Some((e.attr("presentation:master-element")?, groups, e))).take(MAX - afters.len().min(MAX)));
                 for (j, ef) in group.elems().filter(is_par).enumerate() {
                     let start = match ef.attr("presentation:node-type") {
                         Some("with-previous") => Start::With,
@@ -738,6 +799,9 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                     let mut target = ef.attr("smil:targetElement");
                     let mut acts = vec![];
                     let mut sound = None;
+                    let mut after: Option<(After, &El)> = None;
+                    let mut sure = true;
+                    let class_said = ef.attr("presentation:preset-class");
                     for b in ef.elems().take(MAX_ACTS) {
                         if b.is("anim:audio") {
                             sound = b.attr("xlink:href").and_then(|h| Some(((names.sound)(h)?, super::media::file_name(h))));
@@ -745,6 +809,16 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                             continue;
                         }
                         target = target.or(b.attr("smil:targetElement"));
+                        // An exit hides by itself, at its own time.
+                        let begin = b.attr("smil:begin");
+                        if begin.is_none_or(|b| b.contains(".end")) && (b.attr("smil:attributeName") == Some("dim") || class_said != Some("exit") || begin.is_some()) {
+                            if let Some(x) = odp_after(b, begin.is_some()) {
+                                after = Some((x, b));
+                                // One that does not say what it is may be an exit.
+                                sure = x.dim.is_some() || class_said.is_some() || begin.is_some();
+                                continue;
+                            }
+                        }
                         match odp_act(b) {
                             Some(mut a) => {
                                 // Files of earlier versions said how much bigger, not how big.
@@ -759,12 +833,20 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                             None => lost = true,
                         }
                     }
+                    // After an effect that does nothing else, it is what the effect does.
+                    sure |= acts.iter().any(|a| matches!(&a.what, What::Set("visibility", v) if v == "visible"));
+                    if let (true, Some((_, b))) = (acts.is_empty() || !sure, after) {
+                        after = None;
+                        acts.extend(odp_act(b));
+                        lost |= acts.is_empty();
+                    }
+                    let after = after.map(|a| a.0);
                     let Some(t) = target.filter(|_| !acts.is_empty()) else { continue };
                     let (target, para) = match (names.para)(t) {
                         Some((shape, k)) => (shape, Some(k)),
                         None => ((names.shape)(t), None),
                     };
-                    let class = match ef.attr("presentation:preset-class") {
+                    let class = match class_said {
                         Some(c) => match Class::of(c) {
                             Some(c) => c,
                             None => {
@@ -790,10 +872,19 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                         Some(ByText { letters, gap_ms: gap as f64 })
                     });
                     if v.len() < MAX {
-                        v.push(Anim { target, class, preset, sub, start, clock: odp_clock(ef), group_ms, text, acts, sound, para, trigger });
+                        if let Some(id) = ef.attr("xml:id").or(ef.attr("anim:id")) {
+                            made.insert(id, (v.len(), groups));
+                        }
+                        v.push(Anim { target, class, preset, sub, start, clock: odp_clock(ef), group_ms, text, acts, sound, para, trigger, after });
                     }
                 }
             }
+        }
+    }
+    for (master, group, e) in afters {
+        match made.get(master).and_then(|(k, g)| Some((*k, odp_after(e, group == *g)?))) {
+            Some((k, a)) => v[k].after = Some(a),
+            None => lost = true,
         }
     }
     (v, lost)
@@ -910,13 +1001,14 @@ fn odp_behaviour(a: &Act, t: &str) -> String {
 }
 
 /// One effect of LibreOffice, as it writes its presets. `media` gives where a sound is.
-fn odp_effect(a: &Anim, t: &str, start: &str, media: &dyn Fn(usize) -> String) -> String {
+fn odp_effect(a: &Anim, t: &str, own: Option<&str>, start: &str, media: &dyn Fn(usize) -> String) -> String {
     let mut body: String = a.acts.iter().map(|x| odp_behaviour(x, t)).collect();
     if let Some((m, _)) = &a.sound {
         let _ = write!(body, "<anim:audio xlink:href=\"{}\"/>", xml_escape(&media(*m)));
     }
     let clock = Clock { hold: a.clock.hold.or(Some(true)), ..a.clock };
-    let mut s = format!(" smil:begin=\"{}\"{} presentation:node-type=\"{start}\" presentation:preset-class=\"{}\"", secs(clock.begin as f64), odp_timing(&clock), a.class.odp());
+    let own = own.map(|o| format!(" xml:id=\"{o}\" anim:id=\"{o}\"")).unwrap_or_default();
+    let mut s = format!("{own} smil:begin=\"{}\"{} presentation:node-type=\"{start}\" presentation:preset-class=\"{}\"", secs(clock.begin as f64), odp_timing(&clock), a.class.odp());
     let name = names::preset(a.class, a.preset);
     if !name.is_empty() {
         let _ = write!(s, " presentation:preset-id=\"{name}\"");
@@ -935,8 +1027,20 @@ pub fn para_id(shape: &str, k: u32) -> String {
     format!("{shape}p{k}")
 }
 
-/// The clicks of one sequence; `trigger`: the shape whose click plays them.
-fn odp_clicks(v: &[(&Anim, String)], trigger: Option<&str>, media: &dyn Fn(usize) -> String) -> String {
+/// What becomes of `t` after the effect named `own`, from `begin` on.
+fn odp_after_node(a: After, t: &str, own: &str, begin: &str) -> String {
+    let (name, what) = match a.dim {
+        Some(c) => ("animateColor", format!("smil:attributeName=\"dim\" smil:to=\"#{c:06x}\" anim:color-interpolation=\"rgb\" anim:color-interpolation-direction=\"clockwise\"")),
+        None => ("set", "smil:attributeName=\"visibility\" smil:to=\"hidden\"".to_string()),
+    };
+    format!("<anim:{name} smil:begin=\"{begin}\" smil:dur=\"0.001s\" smil:fill=\"hold\" presentation:master-element=\"{own}\" smil:targetElement=\"{t}\" {what}/>")
+}
+
+/// The clicks of one sequence; `trigger`: the shape whose click plays them. `n` counts the effects
+/// that need a name.
+fn odp_clicks(v: &[(&Anim, String)], trigger: Option<&str>, n: &mut u32, media: &dyn Fn(usize) -> String) -> String {
+    // What waits for the next click: its first group begins with it.
+    let mut waiting = String::new();
     let mut s = String::new();
     let mut opened = false;
     for ((a, t), (click, group)) in v.iter().zip(grouping(v.iter().map(|x| x.0))) {
@@ -957,6 +1061,9 @@ fn odp_clicks(v: &[(&Anim, String)], trigger: Option<&str>, media: &dyn Fn(usize
         }
         if group {
             let _ = write!(s, "<anim:par smil:begin=\"{}\" smil:fill=\"hold\">", secs(if click { 0. } else { a.group_ms as f64 }));
+            if click {
+                s += &std::mem::take(&mut waiting);
+            }
         }
         opened = true;
         let start = match a.start {
@@ -966,9 +1073,26 @@ fn odp_clicks(v: &[(&Anim, String)], trigger: Option<&str>, media: &dyn Fn(usize
             Start::After if trigger.is_none() => "after-previous",
             _ => "on-click",
         };
-        s += &odp_effect(a, t, start, media);
+        // LibreOffice always dims with the next click.
+        let next = a.after.is_some_and(|x| x.next || x.dim.is_some());
+        let own = a.after.map(|_| {
+            *n += 1;
+            format!("{t}fx{n}")
+        });
+        s += &odp_effect(a, t, own.as_deref(), start, media);
+        if let (Some(x), Some(own)) = (a.after, own) {
+            match next {
+                true => waiting += &odp_after_node(x, t, &own, "0s"),
+                false => s += &odp_after_node(x, t, &own, &format!("{own}.end+0s")),
+            }
+        }
     }
     s += "</anim:par></anim:par>";
+    if !waiting.is_empty() {
+        // LibreOffice adds a click for it.
+        let when = trigger.map_or("next".into(), |t| format!("{t}.click"));
+        let _ = write!(s, "<anim:par smil:begin=\"{when}\" smil:fill=\"hold\"><anim:par smil:begin=\"0s\" smil:fill=\"hold\">{waiting}</anim:par></anim:par>");
+    }
     s
 }
 
@@ -986,13 +1110,14 @@ pub fn to_odp(v: &[Anim], id: &dyn Fn(u32) -> Option<String>, media: &dyn Fn(usi
         .collect();
     let of = |t: Option<u32>| -> Vec<(&Anim, String)> { v.iter().filter(|x| x.0.trigger == t).cloned().collect() };
     let mut s = String::new();
+    let mut n = 0;
     let main = of(None);
     if !main.is_empty() {
-        let _ = write!(s, "<anim:seq smil:dur=\"indefinite\" presentation:node-type=\"main-sequence\">{}</anim:seq>", odp_clicks(&main, None, media));
+        let _ = write!(s, "<anim:seq smil:dur=\"indefinite\" presentation:node-type=\"main-sequence\">{}</anim:seq>", odp_clicks(&main, None, &mut n, media));
     }
     for t in triggers(v.iter().map(|x| x.0)) {
         let Some(tr) = id(t) else { continue };
-        let _ = write!(s, "<anim:seq smil:fill=\"hold\" smil:restart=\"whenNotActive\" smil:endsync=\"all\" presentation:node-type=\"interactive-sequence\">{}</anim:seq>", odp_clicks(&of(Some(t)), Some(&tr), media));
+        let _ = write!(s, "<anim:seq smil:fill=\"hold\" smil:restart=\"whenNotActive\" smil:endsync=\"all\" presentation:node-type=\"interactive-sequence\">{}</anim:seq>", odp_clicks(&of(Some(t)), Some(&tr), &mut n, media));
     }
     s
 }

@@ -57,6 +57,46 @@ pub(super) struct Slides {
     pub current: usize,
     /// Which slide each one is, if some are left out.
     pub numbers: Vec<usize>,
+    /// What each one does in a PDF seen in full screen.
+    pub shows: Vec<pdf::PageShow>,
+}
+/// How the slides come in and leave by themselves, with the transitions a PDF has. The ones it has
+/// not are the most alike.
+pub(in crate::ui) fn shows(v: &mut crate::ui::impress::SlidesView, slides: &[usize]) -> Vec<pdf::PageShow> {
+    use pdf::Entry;
+    use presentation::transition::{Direction, Kind};
+    if v.is_drawing() {
+        return vec![];
+    }
+    let of = |v: &mut crate::ui::impress::SlidesView, i: usize| {
+        let t = v.transition(i);
+        let angle = match t.dir {
+            Direction::Right => 0,
+            Direction::Up => 90,
+            Direction::Left => 180,
+            Direction::Down => 270,
+        };
+        let vertical = matches!(t.dir, Direction::Left | Direction::Right);
+        let entry = match t.kind {
+            Kind::Nothing => None,
+            Kind::Fade | Kind::Black | Kind::Random => Some(Entry::Fade),
+            Kind::Push => Some(Entry::Push(angle)),
+            Kind::Wipe => Some(Entry::Wipe(angle)),
+            Kind::Cover => Some(Entry::Cover(angle)),
+            Kind::Uncover => Some(Entry::Uncover(angle)),
+            Kind::Split => Some(Entry::Split { vertical, inwards: matches!(t.dir, Direction::Left | Direction::Up) }),
+            Kind::Dissolve | Kind::Checker => Some(Entry::Dissolve),
+            Kind::Zoom => Some(Entry::Box { inwards: t.dir == Direction::Right }),
+            Kind::Shape | Kind::Diamond | Kind::Plus | Kind::News => Some(Entry::Box { inwards: false }),
+            Kind::Wedge | Kind::Wheel(_) => Some(Entry::Split { vertical: true, inwards: false }),
+            Kind::Blinds | Kind::Comb | Kind::Bars => Some(Entry::Blinds { vertical }),
+            Kind::Strips => Some(Entry::Glitter(315)),
+        };
+        let after = v.advance(i).map(|ms| ms as f32 / 1000.);
+        pdf::PageShow { entry: entry.filter(|_| t.ms > 0).map(|e| (e, t.ms as f32 / 1000.)), after }
+    };
+    let shows: Vec<_> = slides.iter().map(|i| of(v, *i)).collect();
+    if shows.iter().all(|s| *s == Default::default()) { vec![] } else { shows }
 }
 /// A strip under each slide with its name and when it is printed. The slide is not touched: the
 /// page is taller, so it goes well with any size of paper and any number per sheet.
@@ -98,9 +138,10 @@ pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, capti
         put_captions(v, &mut pages, &shown, f);
     }
     let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
+    let shows = shows(v, &shown);
     let numbers = if shown.len() < v.num() { shown } else { vec![] };
     notes_page.numbers.clone_from(&numbers);
-    Slides { pages, notes, notes_page, topics, current, numbers }
+    Slides { pages, notes, notes_page, topics, current, numbers, shows }
 }
 impl App {
     /// The hidden slides or the captions were asked for, or left out: what the dialog has, again.
@@ -109,7 +150,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == d.tab).map(|p| &mut p.view) else { return };
         let s = slides(v, d.hidden, d.caption, &mut self.fonts);
         (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages) as super::imposition::Pages), Arc::new(s.notes), Arc::new(s.topics), s.current);
-        (d.numbers, d.notes_page) = (s.numbers, s.notes_page);
+        (d.numbers, d.notes_page, d.shows) = (s.numbers, s.notes_page, s.shows);
         d.redo();
     }
 }

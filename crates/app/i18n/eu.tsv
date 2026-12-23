@@ -2229,6 +2229,10 @@ Opciones de la transición…	Trantsizioaren aukerak…
 Dibujar…	Marraztu…
 Otra	Beste bat
 Repetición, texto y sonido…	Errepikapena, testua eta soinua…
+Después de la animación	Animazioaren ondoren
+No cambia	Ez da aldatzen
+Atenuar con un color	Ilundu kolore batekin
+Ocultar con el siguiente clic	Ezkutatu hurrengo klikean
 Trayectoria	Ibilbidea
 10 veces	10 aldiz
 2 veces	2 aldiz
@@ -4388,6 +4392,7 @@ Solo el título	Izenburua soilik
 Este objeto está en un formato antiguo: {}	Objektu hau formatu zahar batean dago: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Aldatu eta gordetzen baduzu, dokumentuak {} gisa gordeko du.
 A pantalla completa	Pantaila osoan
+Transiciones y tiempos de las diapositivas	Diapositiben trantsizioak eta denborak
 Al abrirlo	Irekitzean
 De dos en dos	Binaka
 De dos en dos, con la primera sola	Binaka, lehenengoa bakarrik
@@ -4427,6 +4432,25 @@ Redondos	Biribilak
 Sin punta	Puntarik gabe
 Pasar de diapositiva también con un clic	Aldatu diapositiba klik batekin ere
 Puntero del ratón	Saguaren erakuslea
+Desvío del tramo central del conector (cm)	Konektorearen erdiko zatiaren desbideratzea (cm)
+Separación entre el conector y las formas (cm)	Konektorearen eta formen arteko tartea (cm)
+Arriba en el centro	Goian erdian
+Centro a la izquierda	Erdian ezkerrean
+Centro a la derecha	Erdian eskuinean
+Abajo en el centro	Behean erdian
+Punto de base	Oinarri-puntua
+Alrededor de	Honen inguruan
+Aumento del ancho (cm)	Zabaleraren igoera (cm)
+Aumento del alto (cm)	Altueraren igoera (cm)
+Cambiar el color de una copia a otra	Aldatu kolorea kopia batetik bestera
+Del color	Kolore honetatik
+al color	kolore honetara
+Notas y documentos	Oharrak eta eskuorriak
+Se ven al imprimir las notas y los documentos para el público.	Oharrak eta publikoarentzako eskuorriak inprimatzean ikusten dira.
+Pantalla de la presentación	Aurkezpenaren pantaila
+Consola del presentador en la otra pantalla	Aurkezlearen kontsola beste pantailan
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	Aurkezpena irakurtzeko soilik da: hemen ordenagailu honi dagokiona aukeratzen da.
+{} (no conectada)	{} (konektatu gabe)
 Se ve al moverlo	Mugitzean ikusten da
 Se ve siempre	Beti ikusten da
 No se ve	Ez da ikusten
@@ -4588,6 +4612,16 @@ Celdas enteras	Gelaxka osoak
 En las fórmulas	Formuletan
 Celdas enteras o en las fórmulas	Gelaxka osoak edo formuletan
 relleno::Patrón	Eredua
+Ver las filas de este valor	Ikusi balio honen errenkadak
+Fondo de los datos	Datuen atzeko planoa
+Mostrar en la leyenda	Erakutsi legendan
+El archivo está vacío.	Fitxategia hutsik dago.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Irakurtzeko soilik den fitxategia: aldaketak gordetzeko, erabili Gorde honela
+Guardar de todos modos	Gorde hala ere
+LibreOffice tiene abierto este archivo ({})	LibreOfficek irekita dauka fitxategi hau ({})
+No se ha guardado «{}»	«{}» ez da gorde
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Biek gordetzen badute, bietako batean egindako lana galduko da.
+Guardar lo vuelve a crear donde estaba.	Gordetzean berriro sortzen da zegoen lekuan.
 Palabras parecidas (Alt+P)	Antzeko hitzak (Alt+P)
 El orden nuevo no queda en el registro de cambios.	Ordena berria ez da aldaketen erregistroan gordetzen.
 Encabezado y pie	Goiburua eta oina
@@ -4596,3 +4630,5 @@ Márgenes	Marjinak
 Lo copiado no cabe en la hoja: se ha pegado solo una parte	Kopiatutakoa ez da orrian sartzen: zati bat bakarrik itsatsi da
 La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	Zerrendak {} balio ditu eta lehen {} ikusten dira: besteak gelaxkan idatz daitezke
 La de cada hoja	Orri bakoitzarena
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro pasahitza

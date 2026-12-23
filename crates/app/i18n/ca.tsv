@@ -2282,6 +2282,10 @@ Opciones de la transición…	Opcions de la transició…
 Dibujar…	Dibuixa…
 Otra	Una altra
 Repetición, texto y sonido…	Repetició, text i so…
+Después de la animación	Després de l'animació
+No cambia	No canvia
+Atenuar con un color	Atenua amb un color
+Ocultar con el siguiente clic	Amaga amb el clic següent
 Trayectoria	Trajectòria
 10 veces	10 vegades
 2 veces	2 vegades
@@ -4452,6 +4456,7 @@ Solo el título	Només el títol
 Este objeto está en un formato antiguo: {}	Aquest objecte és en un format antic: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Si el canvies i el deses, el document el conservarà com a {}.
 A pantalla completa	A pantalla completa
+Transiciones y tiempos de las diapositivas	Transicions i temps de les diapositives
 Al abrirlo	En obrir-lo
 De dos en dos	De dues en dues
 De dos en dos, con la primera sola	De dues en dues, amb la primera sola
@@ -4491,6 +4496,25 @@ Redondos	Rodons
 Sin punta	Sense punta
 Pasar de diapositiva también con un clic	Canvia de diapositiva també amb un clic
 Puntero del ratón	Punter del ratolí
+Desvío del tramo central del conector (cm)	Desviació del tram central del connector (cm)
+Separación entre el conector y las formas (cm)	Separació entre el connector i les formes (cm)
+Arriba en el centro	A dalt al centre
+Centro a la izquierda	Al centre a l’esquerra
+Centro a la derecha	Al centre a la dreta
+Abajo en el centro	A baix al centre
+Punto de base	Punt de base
+Alrededor de	Al voltant de
+Aumento del ancho (cm)	Augment de l’amplada (cm)
+Aumento del alto (cm)	Augment de l’alçada (cm)
+Cambiar el color de una copia a otra	Canvia el color d’una còpia a l’altra
+Del color	Del color
+al color	al color
+Notas y documentos	Notes i documents
+Se ven al imprimir las notas y los documentos para el público.	Es veuen en imprimir les notes i els documents per al públic.
+Pantalla de la presentación	Pantalla de la presentació
+Consola del presentador en la otra pantalla	Consola del presentador a l’altra pantalla
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	La presentació és de només lectura: aquí es tria el que és d'aquest equip.
+{} (no conectada)	{} (no connectada)
 Se ve al moverlo	Es veu en moure'l
 Se ve siempre	Es veu sempre
 No se ve	No es veu
@@ -4652,6 +4676,16 @@ Celdas enteras	Cel·les senceres
 En las fórmulas	A les fórmules
 Celdas enteras o en las fórmulas	Cel·les senceres o a les fórmules
 relleno::Patrón	Patró
+Ver las filas de este valor	Mostra les files d'aquest valor
+Fondo de los datos	Fons de les dades
+Mostrar en la leyenda	Mostra a la llegenda
+El archivo está vacío.	El fitxer és buit.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Fitxer de només lectura: per desar els canvis fes servir Desa com a
+Guardar de todos modos	Desa igualment
+LibreOffice tiene abierto este archivo ({})	El LibreOffice té obert aquest fitxer ({})
+No se ha guardado «{}»	No s'ha desat «{}»
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Si el deseu tots dos, es perd el que s'hagi fet en un d'ells.
+Guardar lo vuelve a crear donde estaba.	En desar es torna a crear on era.
 Palabras parecidas (Alt+P)	Paraules semblants (Alt+P)
 El orden nuevo no queda en el registro de cambios.	L'ordre nou no queda en el registre de canvis.
 Encabezado y pie	Capçalera i peu
@@ -4660,3 +4694,5 @@ Márgenes	Marges
 Lo copiado no cabe en la hoja: se ha pegado solo una parte	El que s'ha copiat no cap al full: només se n'ha enganxat una part
 La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	La llista té {} valors i es veuen els {} primers: els altres es poden escriure a la cel·la
 La de cada hoja	La de cada full
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El LibreOffice té obert aquest fitxer ({}): mentrestant no es desa automàticament
+No se ha guardado: elige otra vez la contraseña	No s’ha desat: torneu a triar la contrasenya

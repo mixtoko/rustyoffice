@@ -2229,6 +2229,10 @@ Opciones de la transición…	Overgangsopties…
 Dibujar…	Tekenen…
 Otra	Andere
 Repetición, texto y sonido…	Herhaling, tekst en geluid…
+Después de la animación	Na de animatie
+No cambia	Geen wijziging
+Atenuar con un color	Dimmen met kleur
+Ocultar con el siguiente clic	Verbergen bij volgende klik
 Trayectoria	Bewegingspad
 10 veces	10 keer
 2 veces	2 keer
@@ -4388,6 +4392,7 @@ Solo el título	Alleen titel
 Este objeto está en un formato antiguo: {}	Dit object heeft een oude indeling: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Als u het wijzigt en opslaat, bewaart het document het als {}.
 A pantalla completa	Volledig scherm
+Transiciones y tiempos de las diapositivas	Dia-overgangen en tijden
 Al abrirlo	Bij openen
 De dos en dos	Twee aan twee
 De dos en dos, con la primera sola	Twee aan twee, de eerste alleen
@@ -4427,6 +4432,25 @@ Redondos	Rond
 Sin punta	Geen punt
 Pasar de diapositiva también con un clic	Ook met een klik van dia wisselen
 Puntero del ratón	Muisaanwijzer
+Desvío del tramo central del conector (cm)	Verschuiving van het middelste deel van de verbindingslijn (cm)
+Separación entre el conector y las formas (cm)	Afstand tussen de verbindingslijn en de vormen (cm)
+Arriba en el centro	Middenboven
+Centro a la izquierda	Midden links
+Centro a la derecha	Midden rechts
+Abajo en el centro	Middenonder
+Punto de base	Basispunt
+Alrededor de	Rond
+Aumento del ancho (cm)	Toename van de breedte (cm)
+Aumento del alto (cm)	Toename van de hoogte (cm)
+Cambiar el color de una copia a otra	Kleur van kopie tot kopie wijzigen
+Del color	Van kleur
+al color	naar kleur
+Notas y documentos	Notities en hand-outs
+Se ven al imprimir las notas y los documentos para el público.	Te zien bij het afdrukken van de notities en de hand-outs voor het publiek.
+Pantalla de la presentación	Scherm van de presentatie
+Consola del presentador en la otra pantalla	Presentatieconsole op het andere scherm
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	De presentatie is alleen-lezen: hier kiest u wat bij deze computer hoort.
+{} (no conectada)	{} (niet aangesloten)
 Se ve al moverlo	Zichtbaar bij bewegen
 Se ve siempre	Altijd zichtbaar
 No se ve	Niet zichtbaar
@@ -4588,6 +4612,16 @@ Celdas enteras	Hele cellen
 En las fórmulas	In formules
 Celdas enteras o en las fórmulas	Hele cellen of in formules
 relleno::Patrón	Patroon
+Ver las filas de este valor	Rijen van deze waarde tonen
+Fondo de los datos	Achtergrond van gegevens
+Mostrar en la leyenda	In de legenda tonen
+El archivo está vacío.	Het bestand is leeg.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Alleen-lezenbestand: gebruik Opslaan als om wijzigingen op te slaan
+Guardar de todos modos	Toch opslaan
+LibreOffice tiene abierto este archivo ({})	LibreOffice heeft dit bestand geopend ({})
+No se ha guardado «{}»	‘{}’ is niet opgeslagen
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Als beide het opslaan, gaat het werk uit een van de twee verloren.
+Guardar lo vuelve a crear donde estaba.	Bij opslaan wordt het opnieuw gemaakt waar het stond.
 Palabras parecidas (Alt+P)	Vergelijkbare woorden (Alt+P)
 El orden nuevo no queda en el registro de cambios.	De nieuwe volgorde wordt niet als wijziging bijgehouden.
 Encabezado y pie	Koptekst en voettekst
@@ -4596,3 +4630,5 @@ Márgenes	Marges
 Lo copiado no cabe en la hoja: se ha pegado solo una parte	Het gekopieerde past niet op het blad: er is maar een deel geplakt
 La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	De lijst heeft {} waarden en de eerste {} worden getoond: de andere kunnen in de cel worden getypt
 La de cada hoja	Die van elk blad
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+No se ha guardado: elige otra vez la contraseña	Niet opgeslagen: kies het wachtwoord opnieuw

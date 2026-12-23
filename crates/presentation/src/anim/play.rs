@@ -41,6 +41,8 @@ pub enum Part {
     Fill,
     Line,
     Text,
+    /// What is most of the shape: its fill, or its text without one, or its line.
+    Most,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Recolor {
@@ -137,6 +139,9 @@ pub struct Timeline {
     exit: bool,
     /// Relationship of the sound it plays.
     pub sound: Option<String>,
+    /// What becomes of the shape after it: with the next click or as soon as it ends (`true`,
+    /// `false`), and in which colour (`None`: hidden).
+    pub after: Option<(bool, Option<u32>)>,
 }
 
 /// SMIL's progress with smooth ends.
@@ -171,7 +176,7 @@ fn formula(s: &str) -> Option<Formula> {
 impl Timeline {
     /// Reads an effect (its `par`); `color` resolves the colour inside an element.
     pub fn read(ef: &Elem, color: &dyn Fn(&Elem) -> Option<u32>) -> Timeline {
-        let mut t = Timeline { parts: vec![], tints: vec![], cycle: 0., repeat: Repeat::Once, accel: 0., decel: 0., auto_rev: false, rewind: false, text: None, entrance: false, exit: false, sound: None };
+        let mut t = Timeline { parts: vec![], tints: vec![], cycle: 0., repeat: Repeat::Once, accel: 0., decel: 0., auto_rev: false, rewind: false, text: None, entrance: false, exit: false, sound: None, after: None };
         let Some(c) = ef.child("cTn") else { return t };
         t.repeat = repeat_of(c);
         (t.accel, t.decel) = (fraction(c, "accel"), fraction(c, "decel"));
@@ -186,6 +191,10 @@ impl Timeline {
         }
         t.parts.light_sort_by(|a, b| a.begin.total_cmp(&b.begin));
         t.sound = c.child("subTnLst").and_then(sound_of);
+        t.after = super::options::after_of(c).map(|(a, e)| (a.next, a.dim.map(|c| e.child("to").and_then(color).unwrap_or(c & 0xFF_FFFF))));
+        if let Some((false, Some(c))) = t.after {
+            t.tints.push((Part::Most, Recolor::To(c)));
+        }
         t
     }
     fn behaviour(&mut self, b: &Elem, color: &dyn Fn(&Elem) -> Option<u32>) {
@@ -307,6 +316,16 @@ impl Timeline {
     /// Changes the state of the shape (or of its word or letter `item` of `n`) to what this effect
     /// makes of it `t` milliseconds after it began. Infinity is after it has ended.
     pub fn apply(&self, t: f32, item: usize, n: usize, s: &mut State) {
+        self.play(t, item, n, s);
+        match self.after {
+            Some((false, c)) if t >= self.length(n).unwrap_or(f32::INFINITY) => match c {
+                Some(_) => s.tint = 1.,
+                None => s.visible = false,
+            },
+            _ => {}
+        }
+    }
+    fn play(&self, t: f32, item: usize, n: usize, s: &mut State) {
         if t < 0. {
             s.visible &= !self.entrance;
             return;

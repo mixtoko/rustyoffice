@@ -59,7 +59,7 @@ impl Editor {
         // Header, footer, date and number: their places, in the corners.
         let (w, h) = x.size;
         let (cw, ch) = (w * 0.433, h * 0.05);
-        let places = [("hdr", !x.header.is_empty(), [0., 0., cw, ch], "l"), ("dt", x.date, [w - cw, 0., cw, ch], "r"), ("ftr", !x.footer.is_empty(), [0., h - ch, cw, ch], "l"), ("sldNum", x.number, [w - cw, h - ch, cw, ch], "r")];
+        let places = [("hdr", !x.header.is_empty(), [0., 0., cw, ch], "l"), ("dt", x.date.is_some(), [w - cw, 0., cw, ch], "r"), ("ftr", !x.footer.is_empty(), [0., h - ch, cw, ch], "l"), ("sldNum", x.number, [w - cw, h - ch, cw, ch], "r")];
         let mut flags = vec![];
         for (kind, on, place, side) in places {
             flags.push((kind, on));
@@ -78,16 +78,33 @@ impl Editor {
                 }
                 continue;
             }
+            let run = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
             let field = |id: &str, kind: &str, t: &str| format!("<{pa}:fld id=\"{{{id}}}\" type=\"{kind}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{t}</{pa}:t></{pa}:fld>");
             let body = match kind {
-                "dt" => field("1D8BD707-D9CF-40AE-B4C6-C98DA3205C09", "datetime1", &today_date()),
+                "dt" => match &x.date {
+                    Some(FooterDate::Fixed(s)) => run(s),
+                    Some(FooterDate::Auto(k)) => field("1D8BD707-D9CF-40AE-B4C6-C98DA3205C09", &format!("datetime{}", k.clamp(&1, &13)), &ooxml::tree::escape(&date_shown(*k))),
+                    None => String::new(),
+                },
                 "sldNum" => field("B6F15528-21DE-4FAA-801E-634DDDAF4B2B", "slidenum", "‹#›"),
-                _ => format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(text)),
+                _ => run(text),
             };
             let paragraph = format!("<{pa}:p>{body}</{pa}:p>");
             match has {
-                Some(id) if matches!(kind, "hdr" | "ftr") => {
-                    let p = a.from_text(&paragraph);
+                Some(id) if kind == "hdr" && now.header != x.header || kind == "ftr" && now.footer != x.footer || kind == "dt" && now.date != x.date => {
+                    let mut p = a.from_text(&paragraph);
+                    // With the look its letters and its paragraph had.
+                    let was = a.root.find(id).and_then(|e| e.child("txBody")?.child("p").cloned());
+                    if let Some(was) = was {
+                        let run = |e: &Elem| e.is("r") || e.is("fld");
+                        if let (Some(look), Some(new)) = (was.elems().find(|e| run(e)).and_then(|r| r.child("rPr").cloned()), p.elems_mut().find(|e| run(e))) {
+                            new.remove("rPr");
+                            new.children.insert(0, Child::E(look));
+                        }
+                        if let Some(pp) = was.child("pPr").cloned() {
+                            p.children.insert(0, Child::E(pp));
+                        }
+                    }
                     if let Some(b) = a.root.find_mut(id).and_then(|e| e.child_mut("txBody")) {
                         b.children.retain(|c| !matches!(c, Child::E(e) if e.is("p")));
                         b.children.push(Child::E(p));
@@ -153,13 +170,13 @@ mod tests {
         let before = e.notes_page();
         assert_eq!((before.letters, before.number, before.header.as_str()), (12., false, ""));
         let mut x = before.clone();
-        (x.letters, x.header, x.footer, x.number, x.date) = (18., "Course <1>".into(), "Foot".into(), true, true);
+        (x.letters, x.header, x.footer, x.number, x.date) = (18., "Course <1>".into(), "Foot".into(), true, Some(FooterDate::Auto(4)));
         x.slide = [100., 80., 340., 191.];
         x.font = Some("Georgia".into());
         e.set_notes_page(&x).unwrap();
         let same = |a: &NotesPage, b: &NotesPage| {
             assert!(a.slide.iter().zip(&b.slide).all(|(p, q)| (p - q).abs() < 0.1));
-            assert_eq!((a.letters, &a.font, &a.header, &a.footer, a.number, a.date), (b.letters, &b.font, &b.header, &b.footer, b.number, b.date));
+            assert_eq!((a.letters, &a.font, &a.header, &a.footer, a.number, &a.date), (b.letters, &b.font, &b.header, &b.footer, b.number, &b.date));
         };
         same(&e.notes_page(), &x);
         e.set_notes(0, "note").unwrap();
@@ -168,10 +185,30 @@ mod tests {
         same(&g.notes_page(), &x);
         same(&notes_page::of_package(&mut Package::from_bytes(b).unwrap()), &x);
         let mut y = g.notes_page();
-        (y.header, y.number) = (String::new(), false);
+        (y.header, y.number, y.date) = (String::new(), false, Some(FooterDate::Fixed("May & June".into())));
         g.set_notes_page(&y).unwrap();
         let mut h = Editor::new(g.bytes().unwrap()).unwrap();
         same(&h.notes_page(), &y);
+        // Another letter leaves the header as it was, and another text keeps its look.
+        let part = "ppt/notesMasters/notesMaster1.xml";
+        let of = |b: Vec<u8>| String::from_utf8(Package::from_bytes(b).unwrap().part(part).unwrap()).unwrap();
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+        let run = |look: &str, t: &str| format!("<a:r><a:rPr lang=\"es-ES\"{look}<a:t>{t}</a:t></a:r>");
+        let k = s.find("Course").unwrap();
+        let (from, to) = (s[..k].rfind("<a:p>").unwrap(), k + s[k..].find("</a:p>").unwrap());
+        let two = format!("<a:p><a:pPr algn=\"ctr\"/>{}{}", run(" b=\"1\"/>", "Course"), run("/>", " two"));
+        q.set(part, format!("{}{two}{}", &s[..from], &s[to..]).into_bytes());
+        let mut k = Editor::new(q.write().unwrap()).unwrap();
+        let mut z = k.notes_page();
+        assert_eq!(z.header, "Course two");
+        z.letters = 20.;
+        k.set_notes_page(&z).unwrap();
+        assert!(of(k.bytes().unwrap()).contains(&two));
+        z.header = "Another".into();
+        k.set_notes_page(&z).unwrap();
+        let s = of(k.bytes().unwrap());
+        assert!(s.contains(&format!("<a:p><a:pPr algn=\"ctr\"/>{}</a:p>", run(" b=\"1\"/>", "Another"))), "{s}");
         // The number is that of the slides.
         h.set_first_number(5).unwrap();
         assert_eq!((h.notes_page().first, notes_page::of_package(&mut Package::from_bytes(h.bytes().unwrap()).unwrap()).first), (5, 5));
