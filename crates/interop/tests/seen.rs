@@ -60,10 +60,10 @@ fn libreoffice(dir: &Path, to: &str, out: &Path, files: &[PathBuf]) {
 }
 
 /// The words of each page. Those that change by themselves are made the same.
-fn pages(pdf: &Path) -> Vec<Vec<String>> {
+fn pages(pdf: &Path, name: &str) -> Vec<Vec<String>> {
     let o = Command::new("pdftotext").args(["-layout"]).arg(pdf).arg("-").output().unwrap().stdout;
     let text = String::from_utf8_lossy(&o).replace(['\u{ad}', '\u{200b}'], "").replace('\u{2011}', "-");
-    let mut v: Vec<Vec<String>> = text.split('\u{c}').map(|p| p.split_whitespace().map(|w| if clock(w) { "0:00".into() } else { w.to_string() }).collect()).collect();
+    let mut v: Vec<Vec<String>> = text.split('\u{c}').map(|p| p.split_whitespace().map(|w| if clock(w) { "0:00".into() } else if let Some(more) = w.strip_prefix(name).and_then(|e| e.strip_prefix('.')) { format!("file{}", more.trim_start_matches(|c: char| c.is_ascii_alphanumeric())) } else { w.to_string() }).collect()).collect();
     v.pop();
     v
 }
@@ -72,11 +72,19 @@ fn clock(w: &str) -> bool {
     w.contains(':') && w.split(':').all(|n| (1..=2).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()))
 }
 /// How many of each letter: turned text comes in pieces, so words are not enough. Dots of a leader
-/// depend on the width of each one.
+/// depend on the width of each one, and so do the `#` of a number that does not fit.
 fn letters(v: &[String]) -> BTreeMap<char, i32> {
     let mut o = BTreeMap::new();
-    v.iter().flat_map(|w| w.chars()).filter(|c| !matches!(c, '.' | '…')).for_each(|c| *o.entry(c).or_default() += 1);
+    v.iter().flat_map(|w| w.chars()).filter(|c| !matches!(c, '.' | '…' | '#')).for_each(|c| *o.entry(plain(c)).or_default() += 1);
     o
+}
+/// The slanted letters that an equation is written with, as any other.
+fn plain(c: char) -> char {
+    match c as u32 {
+        n @ 0x1D434..=0x1D44D => (b'A' + (n - 0x1D434) as u8) as char,
+        n @ 0x1D44E..=0x1D467 => (b'a' + (n - 0x1D44E) as u8) as char,
+        _ => c,
+    }
 }
 /// The words that only one of them has.
 fn only(a: &[String], b: &[String]) -> String {
@@ -126,7 +134,8 @@ fn unlike(a: &Zones, b: &Zones) -> Vec<(usize, usize)> {
 
 /// The first difference between two PDF, if there is one: what of, and how it is told.
 fn differences(ours: &Path, theirs: &Path, dir: &Path) -> Vec<(&'static str, String)> {
-    let (a, b) = (pages(ours), pages(theirs));
+    let own = |p: &Path| p.file_stem().unwrap().to_string_lossy().trim_end_matches(".ours").to_string();
+    let (a, b) = (pages(ours, &own(ours)), pages(theirs, &own(theirs)));
     let mut o = vec![];
     if a.len() != b.len() {
         o.push(("pages", format!("{} pages, and there {}", a.len(), b.len())));
@@ -147,23 +156,62 @@ fn differences(ours: &Path, theirs: &Path, dir: &Path) -> Vec<(&'static str, Str
     o
 }
 
-/// What is seen in another way and is not the fault of the file: sample, formats, what of, and why.
-const KNOWN: &[(&str, &str, &str, &str)] = &[];
+/// What is seen in another way and is not the fault of the file: samples, formats, what of, and why.
+const KNOWN: &[(&str, &str, &str, &str)] = &[
+    ("chart", "docx odt pptx odp odg", "text look", "LibreOffice chooses another step for the axis"),
+    ("charts chart-looks", "xlsx ods", "text look", "the steps of the axes, and the rows of height fitted again move what goes below"),
+    ("everything", "pptx odp odg", "text look", "the axis of the chart, the fields, the pages of other sizes and the footer without its master, as in their own samples"),
+    ("fields", "pptx odp odg", "text", "the number of the page is shown with its name before"),
+    ("hidden", "pptx odp", "open", "with no slide to show there is no PDF"),
+    ("notes", "docx odt rtf", "text pages", "notes numbered by page begin at 1, and those at the end have a page of their own"),
+    ("notes-links", "xlsx", "text look", "a note that is always seen is also printed"),
+    ("number-formats", "xlsx ods", "text", "the day zero is 30/12/1899 there"),
+    ("cells", "xlsx", "text", "a space before the percent sign"),
+    ("outline", "xlsx ods", "text", "a text that does not fit is cut at another letter"),
+    ("page", "xlsx ods", "look", "the lines of the grid are printed black"),
+    ("pictures", "ods", "look", "the height of the rows is fitted again"),
+    ("shapes", "xlsx", "text", "the turned text that does not fit is cut"),
+    ("pivot pivot-chart-slicers", "xlsx", "text look pages", "the pivot table is made again, with its own words and borders"),
+    ("slicers pivot-chart-slicers", "xlsx", "text look", "there are no slicers"),
+    ("text-ways", "odp odg", "text", "turned letters are not found one by one in its PDF"),
+    ("watermark", "docx odt rtf", "text look", "nor those of a watermark, which RTF places higher"),
+    ("picture-watermark", "rtf", "look", "it is placed higher"),
+    ("report", "docx odt", "text", "some points of difference take a row to the next page"),
+    ("group shapes object-tools", "rtf", "text look pages", "a shape is made as small as its text"),
+];
 
-fn seen(p: &Program) {
+/// The same, of what we show once LibreOffice has opened it and saved it again.
+const KNOWN_AGAIN: &[(&str, &str, &str, &str)] = &[
+    ("everything", "pptx odp odg", "text look", "the lengths and the patterns, as in their own samples"),
+    ("dimension", "odg", "text", "a length may change in its last digit"),
+    ("more-looks", "pptx", "look", "it has not all the patterns, and puts another"),
+    ("charts pictures", "ods", "text look", "the rows of height fitted again move what goes below"),
+    ("pivot pivot-chart-slicers slicers", "xlsx", "text look", "the pivot table is made again and there are no slicers"),
+    ("envelope", "docx odt", "pages text look", "the last line of the envelope is no longer the smallest, and does not fit"),
+    ("envelope sections page", "rtf", "pages text look", "the columns and the background are lost, and RTF has no paper as large as that envelope"),
+    ("shapes group object-tools", "rtf", "pages text look", "the text of a shape is saved as that of a WordArt, with its size"),
+    ("notes report", "rtf", "pages text", "the notes at the end have a page of their own, and the headings of a table are not repeated"),
+    ("picture-looks picture-watermark watermark", "rtf", "look", "a picture is no longer washed out or mirrored, and a watermark is in another place"),
+    ("report", "docx", "text", "some points of difference take a row to the next page"),
+];
+
+/// What LibreOffice shows of what we save or, with `again`, what we show once it has saved it.
+fn seen(p: &Program, again: bool) {
     if !["soffice", "pdftotext", "pdftoppm"].into_iter().all(tool) {
         eprintln!("no LibreOffice or poppler: skipped");
         return;
     }
-    let temp = testdir::TempDir::new(&format!("seen-{}", p.name));
-    let keep = std::env::var_os("INTEROP_KEEP").map(|d| PathBuf::from(d).join(format!("seen-{}", p.name)));
+    let title = format!("{}-{}", if again { "again" } else { "seen" }, p.name);
+    let temp = testdir::TempDir::new(&title);
+    let keep = std::env::var_os("INTEROP_KEEP").map(|d| PathBuf::from(d).join(&title));
     let dir = keep.as_deref().unwrap_or(&temp);
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir.join("lo")).unwrap();
     let only = std::env::var("INTEROP_ONLY").ok();
-    let samples: Vec<Sample> = (p.samples)().into_iter().filter(|s| only.as_ref().is_none_or(|o| o.split(',').any(|x| x == s.name))).collect();
+    let samples: Vec<Sample> = (p.samples)().into_iter().filter(|s| s.name != "everything" || p.name == "impress" || p.name == "draw").filter(|s| only.as_ref().is_none_or(|o| o.split(',').any(|x| x == s.name))).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let saved = std::sync::Mutex::new(vec![]);
+    // All of them in one document or workbook move one another from page to page.
     std::thread::scope(|s| {
         for _ in 0..6 {
             s.spawn(|| loop {
@@ -183,17 +231,37 @@ fn seen(p: &Program) {
     saved.sort();
     let files: Vec<PathBuf> = saved.iter().map(|x| x.2.clone()).collect();
     let out = dir.join("lo");
-    libreoffice(dir, "pdf", &out, &files);
+    if again {
+        let back = dir.join("back");
+        for ext in p.formats {
+            let some: Vec<PathBuf> = files.iter().filter(|f| f.extension().is_some_and(|e| e == *ext)).cloned().collect();
+            libreoffice(dir, ext, &back, &some);
+        }
+        for f in &files {
+            let f = back.join(f.file_name().unwrap());
+            if f.exists() {
+                rustyoffice::convert(&f, &out.join(f.with_extension("pdf").file_name().unwrap()), true).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+            }
+        }
+    } else {
+        libreoffice(dir, "pdf", &out, &files);
+    }
+    let known_ones = if again { KNOWN_AGAIN } else { KNOWN };
     let mut bad = vec![];
-    let mut used = vec![false; KNOWN.len()];
+    let mut used = vec![false; known_ones.len()];
     for (name, ext, file, lost) in &saved {
         let theirs = out.join(file.with_extension("pdf").file_name().unwrap());
+        let known = |what: &str| known_ones.iter().position(|k| k.0.split(' ').any(|x| x == *name) && k.1.split(' ').any(|x| x == *ext) && k.2.split(' ').any(|x| x == what));
+        if let (false, Some(k)) = (theirs.exists(), known("open")) {
+            used[k] = true;
+            continue;
+        }
         if !theirs.exists() {
             bad.push(format!("{name} in {ext}: LibreOffice does not open it"));
             continue;
         }
         for (what, e) in differences(&dir.join(format!("{name}.ours.pdf")), &theirs, &out) {
-            if let Some(k) = KNOWN.iter().position(|k| k.0 == *name && k.1.split(' ').any(|x| x == *ext) && k.2.split(' ').any(|x| x == what)) {
+            if let Some(k) = known(what) {
                 used[k] = true;
                 continue;
             }
@@ -206,7 +274,7 @@ fn seen(p: &Program) {
         }
     }
     let formats = |k: &str| k.split(' ').any(|x| p.formats.contains(&x));
-    for (k, _) in KNOWN.iter().zip(&used).filter(|(k, u)| !**u && only.is_none() && formats(k.1)) {
+    for (k, _) in known_ones.iter().zip(&used).filter(|(k, u)| !**u && only.is_none() && formats(k.1)) {
         eprintln!("no longer different: {} in {}: {}", k.0, k.1, k.2);
     }
     assert!(bad.is_empty(), "{} things LibreOffice shows in another way:\n{}", bad.len(), bad.join("\n"));
@@ -216,20 +284,40 @@ fn seen(p: &Program) {
 #[test]
 #[ignore]
 fn libreoffice_shows_what_writer_saves() {
-    seen(&PROGRAMS[0]);
+    seen(&PROGRAMS[0], false);
 }
 #[test]
 #[ignore]
 fn libreoffice_shows_what_calc_saves() {
-    seen(&PROGRAMS[1]);
+    seen(&PROGRAMS[1], false);
 }
 #[test]
 #[ignore]
 fn libreoffice_shows_what_impress_saves() {
-    seen(&PROGRAMS[2]);
+    seen(&PROGRAMS[2], false);
 }
 #[test]
 #[ignore]
 fn libreoffice_shows_what_draw_saves() {
-    seen(&PROGRAMS[3]);
+    seen(&PROGRAMS[3], false);
+}
+#[test]
+#[ignore]
+fn writer_shows_what_libreoffice_saves_again() {
+    seen(&PROGRAMS[0], true);
+}
+#[test]
+#[ignore]
+fn calc_shows_what_libreoffice_saves_again() {
+    seen(&PROGRAMS[1], true);
+}
+#[test]
+#[ignore]
+fn impress_shows_what_libreoffice_saves_again() {
+    seen(&PROGRAMS[2], true);
+}
+#[test]
+#[ignore]
+fn draw_shows_what_libreoffice_saves_again() {
+    seen(&PROGRAMS[3], true);
 }
