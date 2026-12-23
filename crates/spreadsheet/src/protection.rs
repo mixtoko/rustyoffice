@@ -351,12 +351,12 @@ mod tests {
     fn ranges_that_anyone_can_edit() {
         let mut q = crate::blank::template("H");
         let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
-        let ranges = "<protectedRange sqref=\"B2 D4:E5\" name=\"a\"/><protectedRange sqref=\"G1\" name=\"b\" password=\"83AF\"/><protectedRange algorithmName=\"SHA-512\" hashValue=\"AA==\" sqref=\"G2\" name=\"c\"/><protectedRange sqref=\"G3\" name=\"d\" securityDescriptor=\"O:WDG:WDD:(A;;CC;;;WD)\"/>";
+        let ranges = "<protectedRange sqref=\"B2 D4:E5\" name=\"a\"/><protectedRange sqref=\"G1\" name=\"b\" password=\"83AF\"/><protectedRange algorithmName=\"SHA-512\" hashValue=\"AA==\" sqref=\"G2\" name=\"c\"/><protectedRange sqref=\"G3\" name=\"d\" securityDescriptor=\"O:WDG:WDD:(A;;CC;;;WD)\"/><protectedRange sqref=\"G4\" name=\"e\"><securityDescriptor>O:WDG:WDD:(A;;CC;;;WD)</securityDescriptor></protectedRange>";
         q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", &format!("<sheetData/><sheetProtection sheet=\"1\" insertRows=\"0\" deleteRows=\"0\"/><protectedRanges>{ranges}</protectedRanges>")).into_bytes());
         let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         let mut e = Editor::from_package(q).unwrap();
-        let open = |l: &Workbook| ["B2", "D4", "E5", "G1", "G2", "G3", "A1", "F5"].map(|a| crate::cell_ref(a).map(|(f, c)| l.is_open(&l.sheets[0], f, c)).unwrap());
-        assert_eq!(open(&l), [true, true, true, false, false, false, false, false]);
+        let open = |l: &Workbook| ["B2", "D4", "E5", "G1", "G2", "G3", "G4", "A1", "F5"].map(|a| crate::cell_ref(a).map(|(f, c)| l.is_open(&l.sheets[0], f, c)).unwrap());
+        assert_eq!(open(&l), [true, true, true, false, false, false, false, false, false]);
         e.write(&mut l, 0, vec![(1, 1, "x".into()), (4, 4, "y".into())]).unwrap();
         assert!(e.write(&mut l, 0, vec![(1, 1, "x".into()), (0, 0, "y".into())]).is_err() && e.write(&mut l, 0, vec![(0, 6, "x".into())]).is_err());
         // They move with their cells, and are still there once saved.
@@ -369,7 +369,7 @@ mod tests {
         assert!(open(&l)[0]);
         // Without protection there is nothing to ask for.
         e.unprotect_sheet(&mut l, 0, "").unwrap();
-        assert_eq!(open(&l), [true; 8]);
+        assert_eq!(open(&l), [true; 9]);
     }
 
     #[test]

@@ -266,7 +266,7 @@ impl App {
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
         let (sheet, cell) = editing.as_ref().map_or((sheet, cell), |e| (e.2, e.3));
-        if editing.is_none() && !v.workbook.is_open(h, cell.0, cell.1) {
+        if editing.is_none() && !v.workbook.is_open(&h, cell.0, cell.1) {
             return self.warn("La hoja está protegida: esta celda no se puede cambiar");
         }
         let book = v.workbook.clone();
