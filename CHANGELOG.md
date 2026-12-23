@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the wheel stopped at the end of the data, and in a new sheet it did nothing. It goes as far as the sheet does.
 - RustyCalc: what is pasted with the cell scrolled out of sight is brought into view, pictures too, and in a sheet seen from afar a double click
   in the middle of a cell edits it instead of jumping to the end of the data.
 - **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters

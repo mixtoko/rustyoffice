@@ -502,8 +502,21 @@ impl SheetView {
     pub fn shift(&mut self, dx: f64, dy: f64) {
         let z = self.zoom() as f64;
         let (x, y) = self.est.get(self.idx).map_or((0., 0.), |s| (s.x, s.y));
-        self.scroll_to(false, x + dx / z);
-        self.scroll_to(true, y + dy / z);
+        // As far as the sheet goes, not only what is written: in an empty one there is where to go too.
+        for (vertical, p, d) in [(false, x, dx), (true, y, dy)] {
+            if d > 0. {
+                let end = self.sheet().map_or(0., |h| {
+                    let (axis, frozen, cap) = if vertical { (&h.height, h.frozen.0, MAX_ROWS) } else { (&h.width, h.frozen.1, MAX_COLS) };
+                    axis.pos(cap) - axis.pos(frozen)
+                });
+                let p = (p + d / z).min(end - self.bar(vertical).1).max(p);
+                if let Some(s) = self.est.get_mut(self.idx) {
+                    if vertical { s.y = p } else { s.x = p }
+                }
+            } else {
+                self.scroll_to(vertical, p + d / z);
+            }
+        }
     }
     fn clamp_scroll(&mut self) {
         self.shift(0., 0.);

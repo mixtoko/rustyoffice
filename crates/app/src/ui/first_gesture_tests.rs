@@ -492,3 +492,31 @@ fn keys_and_orders_in_a_text() {
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
+
+/// The wheel goes past what is written, as far as the sheet goes, and comes back.
+#[test]
+fn past_the_data() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.move_to(300., 400.);
+    b.app.wheel(0., 600., Mods::default());
+    b.app.wheel(600., 0., Mods::default());
+    b.paint();
+    let c = b.sheet_box("A1");
+    assert!(c[1] < -300. && c[0] < -300., "{c:?}");
+    let place = (300., 400.);
+    gesture(&mut b, "click", place);
+    let at = b.sheet_selection().1;
+    assert!(at.0 > 30 && at.1 > 9, "{at:?}");
+    // Twice: the numbers of the last rows take more room beside the columns.
+    for _ in 0..2 {
+        b.app.wheel(1e12, 1e12, Mods::default());
+        b.paint();
+    }
+    let c = b.sheet_box("XFD1048576");
+    assert!((c[0] + c[2] - b.app.content[0] - b.app.content[2]).abs() < 2. && (c[1] + c[3] - b.app.content[1] - b.app.content[3]).abs() < 2., "{c:?} {:?}", b.app.content);
+    b.app.wheel(-1e12, -1e12, Mods::default());
+    b.paint();
+    assert!(b.sheet_box("A1")[1] > 100.);
+}

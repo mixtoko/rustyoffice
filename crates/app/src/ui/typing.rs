@@ -110,7 +110,7 @@ impl Typist {
         } else {
             self.new_one(kind)
         };
-        let start = d.state();
+        let (start, read) = (d.state(), d.reading());
         for (i, s) in lines.take(MAX_STEPS).enumerate() {
             // Not every key is drawn, as when somebody types fast; what is clicked has been.
             if i % 3 == 0 || s.starts_with(['a', 'b', 'c', 'm', 'z']) {
@@ -122,7 +122,8 @@ impl Typist {
         d.finish_cell();
         let end = d.state();
         let n = d.undo_all(false, MAX_UNDO);
-        if n < KEPT {
+        // Read again with other separators, it is another file.
+        if n < KEPT && read == d.reading() {
             same("undone", &start, &d.state());
         }
         d.paint(&mut self.px);
@@ -433,6 +434,10 @@ impl Desk {
         }
         o
     }
+    /// How a CSV has been read.
+    fn reading(&self) -> Option<String> {
+        self.app.tabs.get(self.app.current).and_then(|t| t.csv.as_ref()).map(|b| format!("{:?}", b.reading))
+    }
     fn breaks(&mut self) -> bool {
         match self.app.view() {
             Some(View::Word(v)) => v.document().is_some_and(|d| document::plain::from_document(d, document::plain::Format::Text, None, "").0.contains(&0xc)),
@@ -567,6 +572,11 @@ mod tests {
         for kind in ["docx es docx file", "docx es odt file", "pptx es pptx file", "pptx es odp file", "odg es odg file"] {
             run(&format!("{kind}\nt:año\nk:Enter\nm:2,-8,0,0\nt:é\na:zoom+\nm:3,-4,0,0\nk:^z\nm:1,-30,0,25\nk:Delete\nk:^y"));
         }
+    }
+    #[test]
+    fn a_csv_read_in_another_way() {
+        // Spaces press the buttons of the dialog that asks how to read it.
+        run("tsv pt tsv\nt: \nc:302,144\nt:       \nk:+Enter");
     }
     #[test]
     fn wheel_and_mouse() {
