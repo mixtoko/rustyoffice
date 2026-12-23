@@ -20,6 +20,36 @@ pub(super) struct Across {
     stays: Option<usize>,
 }
 
+/// Without the fields of which only one end was copied: what they showed stays as text.
+pub(super) fn whole_fields(v: &mut [Elem]) {
+    let (mut open, mut out): (Vec<Vec<u32>>, HashSet<u32>) = (vec![], HashSet::new());
+    for e in v.iter() {
+        e.walk(&mut |x| match x.local() {
+            "fldChar" => match x.attr("fldCharType").as_deref() {
+                Some("begin") => open.push(vec![x.id]),
+                Some("end") => {
+                    if open.pop().is_none() {
+                        out.insert(x.id);
+                    }
+                }
+                _ => match open.last_mut() {
+                    Some(f) => f.push(x.id),
+                    None => drop(out.insert(x.id)),
+                },
+            },
+            "instrText" => match open.last_mut() {
+                Some(f) => f.push(x.id),
+                None => drop(out.insert(x.id)),
+            },
+            _ => {}
+        });
+    }
+    out.extend(open.into_iter().flatten());
+    if !out.is_empty() {
+        v.iter_mut().for_each(|e| e.walk_mut(&mut |x| x.children.retain(|h| !matches!(h, Child::E(y) if out.contains(&y.id)))));
+    }
+}
+
 impl Editor {
     /// From the start to the end of the text a paragraph is in: the body, a note, a header, a
     /// footer or a text box. The boxes anchored in it are not ends of it.
@@ -93,6 +123,21 @@ impl Editor {
         let parent = self.root(a.p).at_path(&ca[..n]).filter(|x| holds_blocks(x))?;
         let (ia, ib) = (*ca.get(n)?, *cb.get(n)?);
         let mut v: Vec<Elem> = parent.children[ia..=ib].iter().filter_map(|h| if let Child::E(e) = h { Some(e.clone()) } else { None }).collect();
+        // An index or a section that is only taken in part: what is taken of it.
+        for (last, p) in [(false, a.p), (true, b.p)] {
+            while let Some(k) = if last { v.len().checked_sub(1) } else { Some(0) } {
+                let Some(e) = v.get_mut(k).filter(|e| e.is("sdt")) else { break };
+                let Some(c) = e.child_mut("sdtContent") else { break };
+                let mut inner: Vec<Elem> = std::mem::take(&mut c.children).into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect();
+                let at = inner.iter().position(|e| e.find(p).is_some())?;
+                if last {
+                    inner.truncate(at + 1);
+                } else {
+                    inner.drain(..at);
+                }
+                v.splice(k..=k, inner);
+            }
+        }
         let is_end = |e: &Elem, p: u32| e.id == p || e.is("tbl");
         if !is_end(v.first()?, a.p) || !is_end(v.last()?, b.p) {
             return None;

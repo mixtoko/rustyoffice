@@ -735,9 +735,9 @@ impl WordView {
         let is = |i: &usize| here(g.texts[*i].source.p) && !line.contains(i);
         let next = if d > 0 { (*line.last()? + 1..g.texts.len()).find(is)? } else { (0..*line.first()?).rev().find(is)? };
         let n = &g.texts[next];
-        // The usual one is the line below, or the one above.
-        let up = (n.y + n.h / 2.) < (t.y + t.h / 2.) - 1.;
-        if up != (d > 0) || self.beside_table(p.page_idx, n) {
+        // The usual one is the line below, or the one above. At the same height it is in the other column.
+        let on = ((n.y + n.h / 2.) - (t.y + t.h / 2.)) * d as f32;
+        if on > 1. || self.beside_table(p.page_idx, n) {
             return None;
         }
         let to = self.line(Pos { txt: next, ..p });

@@ -159,9 +159,46 @@ impl Editor {
         order
     }
 }
+/// The numbers for the notes of a part to go up as the text has them, if they do not: the same ones,
+/// given to others. Each with whether it is an endnote.
+pub(super) fn in_sequence(root: &Elem, order: &HashMap<(bool, String), usize>) -> Option<Vec<((bool, String), String)>> {
+    let end = root.is("endnotes");
+    if !end && !root.is("footnotes") {
+        return None;
+    }
+    let notes = root.elems().filter(|x| matches!(x.local(), "footnote" | "endnote") && x.attr("type").is_none_or(|t| t == "normal"));
+    let mut v = notes.map(|x| x.attr("id").and_then(|i| Some((order.get(&(end, i.clone())).copied().unwrap_or(usize::MAX), i.parse::<i64>().ok()?, i)))).collect::<Option<Vec<_>>>()?;
+    v.sort_by_key(|x| x.0);
+    // Those without a mark are not looked at, if the others are right.
+    let marked = v.partition_point(|x| x.0 < usize::MAX);
+    if v[..marked].is_sorted_by_key(|x| x.1) {
+        return None;
+    }
+    let mut numbers: Vec<(i64, String)> = v.iter().map(|x| (x.1, x.2.clone())).collect();
+    numbers.sort();
+    if numbers.windows(2).any(|w| w[0].0 == w[1].0) {
+        return None;
+    }
+    Some(v.into_iter().zip(numbers).map(|(x, n)| ((end, x.2), n.1)).collect())
+}
+/// Gives other numbers to the notes and to their marks.
+pub(super) fn renumber(root: &mut Elem, numbers: &HashMap<(bool, String), String>) {
+    root.walk_mut(&mut |x| {
+        let end = match x.local() {
+            "footnote" | "footnoteReference" => false,
+            "endnote" | "endnoteReference" => true,
+            _ => return,
+        };
+        if let Some((name, old)) = x.attributes().into_iter().find(|a| a.0 == "id" || a.0.ends_with(":id")) {
+            if let Some(new) = numbers.get(&(end, old.to_string())).filter(|n| **n != *old) {
+                x.set_attr(&name, new);
+            }
+        }
+    });
+}
 /// Sorts the notes of a part as the text has them, if they are not: so does Word, and LibreOffice
-/// gives the first mark the first note that is written, whatever its number says. The ones that are for the lines above the notes stay
-/// first, and last the ones that nothing marks.
+/// sometimes gives the first mark the first note that is written. The ones that are for the lines above
+/// the notes stay first, and last the ones that nothing marks.
 pub(super) fn put_in_order(t: &mut std::borrow::Cow<Tree>, order: &HashMap<(bool, String), usize>) -> bool {
     let last = t.root.is("endnotes");
     if !last && !t.root.is("footnotes") {
@@ -204,6 +241,16 @@ mod tests {
             written.push(s.trim().to_string());
         }
         assert_eq!(written[..3], ["first", "second", "third"]);
+        // LibreOffice takes them by their numbers: they go up as in the text, and here nothing changes.
+        let ids = |b: &[u8]| {
+            let mut v = vec![];
+            Tree::read(&Package::from_bytes(b.to_vec()).unwrap().part("word/document.xml").unwrap()).unwrap().root.walk(&mut |x| v.extend(x.attr("id").filter(|_| is_note(x)).map(|i| i.parse::<i64>().unwrap())));
+            v
+        };
+        assert!(ids(&b).len() == 3 && ids(&b).is_sorted(), "{:?}", ids(&b));
+        assert_eq!(e.bytes().unwrap(), b);
+        e.undo(false);
+        assert_eq!(ids(&e.bytes().unwrap()).len(), 4);
         // And read again, each one is that of its mark.
         let r = Editor::new(b).unwrap();
         assert_eq!(r.logical(r.start().p), "one\u{1} two\u{1} three\u{1}");

@@ -18,6 +18,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.
+- **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
+  one was right here and in Word.
 - **ODT: rejecting in LibreOffice something inserted that had a note or a table left them there.** And an index deleted whole left empty
   paragraphs when it was accepted, and lost its styles when it was rejected.
 - **ODT: rows of a table inserted or deleted with tracked changes are read and saved as such**, and so is a page number.
@@ -62,6 +65,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
     text of a box instead of going to the one behind.
   - Down goes from the last line of a column to the top of the next, and Shift with Up or Down on the first or last line selects the
     rest of it.
+  - Copied text takes its comments along, with their answers, and part of a table of contents copied with the text around it keeps
+    its styles and spaces.
   - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
 - **With the changes tracked, what is pasted is marked as inserted and a change of format is recorded too**, and the cursor goes past
   what Delete strikes out: what is typed over a selection comes after it.
