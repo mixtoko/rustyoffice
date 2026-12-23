@@ -507,8 +507,15 @@ pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
 
 /// Moves relative references, as when copying the formula to another cell.
 pub fn shift(f: &str, df: i64, dc: i64) -> String {
-    let quick = crate::plain::rewrite(f, false, |o, _, a, _| {
+    let quick = crate::plain::rewrite(f, false, |o, x| {
+        let a = &x.a;
         let to = |x: u32, d: i64, fixed: bool, max: u32| if fixed { Some(x) } else { u32::try_from(x as i64 + d).ok().filter(|x| *x < max) };
+        if let Some(b) = x.b {
+            return match (to(a.0, dc, a.1, MAX_COLS), to(b.0, dc, b.1, MAX_COLS)) {
+                (Some(p), Some(q)) => crate::plain::push_columns(o, a, &b, p, q),
+                _ => o.push_str("#REF!"),
+            };
+        }
         match (to(a.2, df, a.3, MAX_ROWS), to(a.0, dc, a.1, MAX_COLS)) {
             (Some(f), Some(c)) => crate::plain::push_ref(o, a, f, c),
             _ => o.push_str("#REF!"),

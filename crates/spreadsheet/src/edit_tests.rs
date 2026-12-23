@@ -715,6 +715,30 @@ fn lookups_after_inserting_inside_of_what_they_read() {
     assert_eq!(all(&g), all(&l));
 }
 
+/// Only what reads other cells is computed again: a book with many lookups takes no longer for a row above them.
+#[test]
+fn what_is_computed_again_after_inserting() {
+    use crate::structure::Op;
+    let (mut l, mut e) = empty();
+    e.add_sheet(&mut l, 0).unwrap();
+    put(&mut e, &mut l, &[("A1", "1"), ("A2", "2"), ("A3", "4"), ("A4", "8")]);
+    let name = l.sheets[0].name.clone();
+    let texts = [format!("=SUMA({name}!A2:A3)"), format!("=SUMA({name}!A2:INDICE({name}!A1:A4;3))"), format!("=SUMA('{name}'!$A$1:$A$4;B9)"), format!("={name}!A3*2"), "=SUMA(B7:B8)".into(), "=SUMA(B7:INDICE(B8;1))".into()];
+    e.write(&mut l, 1, texts.iter().enumerate().map(|(k, t)| (k as u32, 0, t.clone())).collect()).unwrap();
+    let rows = |l: &Workbook, op: Op, i: usize| crate::structure::looks_at_places(l, i, &op).into_iter().map(|p| p.1).collect::<Vec<_>>();
+    let shift = |en, n| Op::Shift { axis: Axis2::Rows, en, n };
+    assert_eq!(rows(&l, shift(8, 1), 0), [0u32; 0]);
+    // The second is a range that only computing it says.
+    assert_eq!(rows(&l, shift(0, 1), 0), [1]);
+    assert_eq!(rows(&l, shift(2, 1), 0), [0, 1, 2]);
+    assert_eq!(rows(&l, shift(2, -1), 0), [0, 1, 2, 3]);
+    assert_eq!(rows(&l, shift(6, 1), 1), [5]);
+    assert_eq!(rows(&l, shift(7, 1), 1), [4, 5]);
+    e.insert(&mut l, 0, Axis2::Rows, 2, 1).unwrap();
+    let g = saved(&mut e, &l);
+    assert_eq!(all(&g), all(&l));
+}
+
 /// `Hoja1:Hoja2!A1:A2` stays when the rows of one of them move, and there are other cells there.
 #[test]
 fn the_same_cells_of_several_sheets_after_inserting() {

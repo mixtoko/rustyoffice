@@ -1,7 +1,7 @@
 //! Changes that move cells or sheets: everything that names them has to be fixed.
 use crate::areas::{inside, intersect, subtract};
 use crate::parse::{read_ref, sheet_name, Corner};
-use crate::plain::{push_cell, push_ref};
+use crate::plain::{push_cell, push_columns, push_ref};
 use crate::edit::{err, Editor, Axis2};
 use crate::functions::{quote_sheet, shift, tokens, Token};
 use crate::recalc::Pos;
@@ -206,13 +206,17 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
     if !f.contains('!') && (!custom || matches!(op, Op::Rename(_))) {
         return None;
     }
-    if custom && !matches!(op, Op::Rename(_) | Op::Remove { .. } | Op::Send { .. }) {
+    if !matches!(op, Op::Rename(_) | Op::Remove { .. } | Op::Send { .. }) {
         let mut changes = false;
-        let quick = crate::plain::rewrite(f, true, |o, raw, a, b| {
-            let r = b.map_or(Range::single(a.2, a.0), |b| crate::parse::bbox(a, b));
+        let quick = crate::plain::rewrite(f, true, |o, x| {
+            if !x.of(sheet, custom) {
+                return o.push_str(x.text);
+            }
+            let (a, r) = (&x.a, x.range());
             match move_range(r, op) {
-                Some(q) if q == r => return o.push_str(raw),
-                Some(q) => match b {
+                Some(q) if q == r => return o.push_str(x.text),
+                Some(q) => match &x.b {
+                    Some(b) if x.columns => push_columns(o, a, b, q.c0, q.c1),
                     Some(b) => push_range(o, a, b, q),
                     None => push_ref(o, a, q.f0, q.c0),
                 },
@@ -452,9 +456,40 @@ pub(crate) fn request_calc(q: &mut Package, workbook: &str) -> Result<(), Error>
 fn uses(t: &str, names: &[String]) -> bool {
     !names.is_empty() && { let t = t.to_lowercase(); names.iter().any(|n| t.contains(n)) }
 }
+/// Whether some reference to the sheet is one of those, or names several sheets: they stay as they
+/// are written and what is there moves. `None` if there is a range that only its result says.
+fn some_ref(t: &str, own: bool, sheet: &str, is: &dyn Fn(Range) -> bool) -> Option<bool> {
+    let v = tokens(t);
+    let (mut i, mut here, mut unsure) = (0, own, false);
+    while i < v.len() {
+        if crate::sheet_span::span(&v, i).is_some() {
+            return Some(true);
+        }
+        match &v[i] {
+            Token::Ident(t) if t.ends_with('!') => {
+                here = sheet_name(t).to_lowercase() == sheet.to_lowercase();
+                i += 1;
+                continue;
+            }
+            Token::Op(":") => unsure = true,
+            _ => {}
+        }
+        match read_ref(&v, i).filter(|_| v.get(i + 1) != Some(&Token::Op("("))) {
+            Some((a, b, n)) => {
+                if here && is(crate::parse::bbox(&a, &b)) {
+                    return Some(true);
+                }
+                i += n;
+            }
+            None => i += 1,
+        }
+        here = own;
+    }
+    (!unsure).then_some(false)
+}
 /// Formulas whose result depends on where the cells are, or that will read more cells than they did, or
 /// fewer, after `op` on sheet `i`.
-fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
+pub(crate) fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
     const WORDS: [&str; 8] = ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"];
     let looks = |t: &str| {
         let b = t.as_bytes();
@@ -468,17 +503,16 @@ fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
         if grows && !t.contains(':') || !own && !t.contains('!') {
             return false;
         }
-        // The same cells of several sheets: the reference stays and what is there moves.
-        if t.rfind('!').is_some_and(|k| t[..k].contains(':')) {
-            let v = crate::functions::tokens(t);
-            if (0..v.len()).any(|k| crate::sheet_span::span(&v, k).is_some()) {
-                return true;
-            }
+        let (mut found, mut pairs) = (false, 0);
+        let plain = crate::plain::rewrite(t, true, |_, x| {
+            pairs += x.b.is_some() as usize;
+            found |= x.of(name, own) && other_size(x.range());
+        }).is_some();
+        // With a `:` that is not of two cells, `A1:INDEX(…)`, what is between them is not known.
+        if plain && t.matches(':').count() == pairs {
+            return found;
         }
-        let mut found = false;
-        let plain = own && crate::plain::rewrite(t, true, |_, _, a, b| found |= other_size(b.map_or(Range::single(a.2, a.0), |b| crate::parse::bbox(a, b)))).is_some();
-        // When in doubt, computing it again does no harm.
-        if plain { found } else { fix(t, own, name, op).is_some() }
+        found || some_ref(t, own, name, &other_size).unwrap_or_else(|| fix(t, own, name, op).is_some())
     };
     let names: Vec<String> = l.names.iter().filter(|n| resized(&n.formula, false)).map(|n| n.name.to_lowercase()).collect();
     let tables = l.sheets[i].tables.iter().any(|t| other_size(t.range));

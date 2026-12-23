@@ -1,20 +1,61 @@
-//! Formulas with nothing but numbers, texts, functions and references to their own sheet, which is
-//! nearly all of them: their references are changed as they are read, without cutting them in tokens.
+//! Formulas with nothing but numbers, texts, functions and references to their own sheet or to
+//! another one, which is nearly all of them: their references are changed as they are read, without
+//! cutting them in tokens.
 use crate::functions::ref_a1;
-use crate::parse::Corner;
-use crate::letters;
+use crate::parse::{col_a1, sheet_name, Corner};
+use crate::{letters, Range, MAX_ROWS};
 
-/// The formula with each reference as `each` writes it: a cell, or with `pairs` also the two of a
-/// range. `None` if there is anything that needs a closer look.
-pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, &str, &Corner, Option<&Corner>)) -> Option<String> {
+/// A reference, as it is found.
+pub(crate) struct Found<'a> {
+    pub text: &'a str,
+    /// What the formula says before it, with its `!`.
+    pub sheet: Option<&'a str>,
+    pub a: Corner,
+    pub b: Option<Corner>,
+    /// `A:B`: the two corners are the first cell and the last one.
+    pub columns: bool,
+}
+impl Found<'_> {
+    pub fn range(&self) -> Range {
+        self.b.map_or(Range::single(self.a.2, self.a.0), |b| crate::parse::bbox(&self.a, &b))
+    }
+    /// Whether it is of the sheet `name`. `own`: the formula is in it.
+    pub fn of(&self, name: &str, own: bool) -> bool {
+        self.sheet.map_or(own, |s| s.strip_suffix('!') == Some(name) || sheet_name(s).to_lowercase() == name.to_lowercase())
+    }
+}
+
+/// The formula with each reference as `each` writes it: a cell, some whole columns, or with `pairs`
+/// also the two cells of a range. `None` if there is anything that needs a closer look.
+pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, Found)) -> Option<String> {
     let b = f.as_bytes();
     let mut o = String::with_capacity(f.len() + 8);
     let at = |i: usize| b.get(i).copied().unwrap_or(0);
     let word = |i: usize| i + b[i..].iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b'.')).count();
     // Up to where it has been copied.
     let (mut i, mut done) = (0, 0);
+    let mut sheet = None;
+    // Of the sheets that are named with others, `T1:T4!A1`, or next to something strange.
+    let apart = |i: usize| i == 0 || !(b[i - 1].is_ascii_alphanumeric() || matches!(b[i - 1], b':' | b'.' | b'"' | b'!'));
     while i < b.len() {
+        if sheet.is_some() && !matches!(b[i], b'A'..=b'Z' | b'a'..=b'z' | b'$') {
+            return None;
+        }
         match b[i] {
+            b'\'' if apart(i) => {
+                let mut end = i + 1;
+                while at(end) != b'\'' || at(end + 1) == b'\'' {
+                    if end >= b.len() || matches!(b[end], b':' | b'[') {
+                        return None;
+                    }
+                    end += 1 + (b[end] == b'\'') as usize;
+                }
+                if at(end + 1) != b'!' {
+                    return None;
+                }
+                sheet = Some(&f[i..end + 2]);
+                i = end + 2;
+            }
             b'"' => {
                 // One written twice is two texts together.
                 i += 2 + b[i + 1..].iter().position(|c| *c == b'"')?;
@@ -24,10 +65,30 @@ pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, &s
                 if !(b.get(end).is_none_or(u8::is_ascii)) {
                     return None;
                 }
+                if at(end) == b'!' {
+                    if sheet.is_some() || !apart(i) || f[i..end].contains('$') {
+                        return None;
+                    }
+                    sheet = Some(&f[i..end + 1]);
+                    i = end + 1;
+                    continue;
+                }
                 let a = if at(end) == b'(' { None } else { ref_a1(&f[i..end]) };
                 let Some(a) = a else {
-                    // `A:B` and `$1:3`.
                     if at(end) == b':' {
+                        // `A:B`, but not `$1:3`.
+                        let until = word(end + 1);
+                        let (p, q) = (col_a1(&f[i..end])?, col_a1(&f[end + 1..until])?);
+                        if at(until) == b'!' || b.get(until).is_some_and(|c| !c.is_ascii()) {
+                            return None;
+                        }
+                        o.push_str(&f[done..i]);
+                        each(&mut o, Found { text: &f[i..until], sheet: sheet.take(), a: (p.0, p.1, 0, true), b: Some((q.0, q.1, MAX_ROWS - 1, true)), columns: true });
+                        (i, done) = (until, until);
+                        continue;
+                    }
+                    // A name of that sheet.
+                    if sheet.is_some() {
                         return None;
                     }
                     i = end;
@@ -37,6 +98,9 @@ pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, &s
                 let mut z = None;
                 if pairs && at(end) == b':' {
                     let k = word(end + 1);
+                    if at(k) == b'!' {
+                        return None;
+                    }
                     // `A1:1B` are other tokens.
                     z = ref_a1(&f[end + 1..k]);
                     if z.is_some() {
@@ -44,7 +108,7 @@ pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, &s
                     }
                 }
                 o.push_str(&f[done..i]);
-                each(&mut o, &f[i..until], &a, z.as_ref());
+                each(&mut o, Found { text: &f[i..until], sheet: sheet.take(), a, b: z, columns: false });
                 (i, done) = (until, until);
             }
             b'0'..=b'9' | b'.' => {
@@ -66,6 +130,9 @@ pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, &s
             _ => i += 1,
         }
     }
+    if sheet.is_some() {
+        return None;
+    }
     o.push_str(&f[done..]);
     Some(o)
 }
@@ -80,6 +147,13 @@ pub(crate) fn push_ref(o: &mut String, like: &Corner, f: u32, c: u32) {
         o.push('$');
     }
     push_number(o, f + 1);
+}
+/// The same for whole columns.
+pub(crate) fn push_columns(o: &mut String, a: &Corner, b: &Corner, p: u32, q: u32) {
+    o.push_str(if a.1 { "$" } else { "" });
+    push_column(o, p);
+    o.push_str(if b.1 { ":$" } else { ":" });
+    push_column(o, q);
 }
 /// The name of a cell, as A1.
 pub(crate) fn push_cell(o: &mut String, f: u32, c: u32) {
@@ -116,8 +190,8 @@ mod tests {
     /// Pieces put together in any order give what cutting them in tokens gives.
     #[test]
     fn as_with_tokens() {
-        const P: [&str; 44] = [
-            "A1", "$B$7", "C$12", "$D3", "XFD1048576", "AB20", "a5", ":", ":", ",", "+", "(", ")", "SUM(", "LOG10(", "LOG10", "1", "2.5", "1E5", "1E+3", ".5", ".", "\"A1\"", "\"a\"\"b\"", "\"", " ", "_x", "Tasa", "A:B", "$2:4", "Otra!", "'Hoja 1'!", "#REF!",
+        const P: [&str; 52] = [
+            "Otra!", "'Hoja 1'!", "HOJA!", "Hoja!", "$A:$C", "B:F", "A1", "$B$7", "C$12", "$D3", "XFD1048576", "AB20", "a5", ":", ":", ",", "+", "(", ")", "SUM(", "LOG10(", "LOG10", "1", "2.5", "1E5", "1E+3", ".5", ".", "\"A1\"", "\"a\"\"b\"", "\"", " ", "_x", "Tasa", "A:B", "$2:4", "Otra!", "'Hoja 1'!", "'a''b'!", "'x:y'!", "#REF!",
             "#N/A", "{1,2;3}", "Tabla1[Uno]", "[1]Hoja!A2", "é", "A1048577", "<=", "%", "A1#", "\\", "T1:T4!",
         ];
         let mut n = 11u64;
@@ -127,7 +201,7 @@ mod tests {
         };
         let mut quick = 0;
         for turn in 0..60_000 {
-            let few = if turn % 2 == 0 { 26 } else { P.len() };
+            let few = if turn % 2 == 0 { 32 } else { P.len() };
             let f: String = (0..1 + rnd(7)).map(|_| P[rnd(few)]).collect();
             let (en, k) = (rnd(12) as u32, rnd(9) as i64 - 4);
             let op = match rnd(5) {
@@ -137,12 +211,13 @@ mod tests {
                 3 => Op::Rename("Otro".into()),
                 x => Op::Shift { axis: if x + rnd(2) == 4 { Axis2::Rows } else { Axis2::Columns }, en, n: if k == 0 { 1 } else { k } },
             };
+            let name = ["Hoja 1", "Hoja"][rnd(2)];
             for own in [true, false] {
-                assert_eq!(fix(&f, own, "Hoja 1", &op), fix_tokens(&f, own, "Hoja 1", &op), "{f} {op:?} {own}");
+                assert_eq!(fix(&f, own, name, &op), fix_tokens(&f, own, name, &op), "{f} {op:?} {own}");
             }
             let (df, dc) = (rnd(9) as i64 - 4, rnd(5) as i64 - 2);
             assert_eq!(shift(&f, df, dc), shift_tokens(&f, df, dc), "{f} {df} {dc}");
-            quick += super::rewrite(&f, true, |_, _, _, _| {}).is_some() as u32;
+            quick += super::rewrite(&f, true, |_, _| {}).is_some() as u32;
         }
         assert!(quick > 20_000, "{quick}");
     }
