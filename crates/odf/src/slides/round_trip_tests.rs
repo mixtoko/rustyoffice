@@ -314,7 +314,8 @@ fn what_the_presentation_says_of_itself_comes_back() {
 #[test]
 fn animated_text_is_in_the_build_list() {
     let mut e = presentation::edit::Editor::new(deck(&letters("<a:rPr/>"))).unwrap();
-    e.set_effect(0, &[7], Some((presentation::animation::Effect::Fade, false))).unwrap();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1.last().unwrap().id;
+    e.set_effect(0, &[id], Some((presentation::animation::Effect::Fade, false))).unwrap();
     let p = part(&super::to_pptx(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes, "ppt/slides/slide1.xml");
     let id = p.split("spid=\"").nth(1).unwrap().split('"').next().unwrap();
     assert!(p.contains(&format!("<p:bldLst><p:bldP spid=\"{id}\" grpId=\"0\" animBg=\"1\"/></p:bldLst>")), "{p}");
