@@ -23,6 +23,9 @@ const MAX_PAUSE: Duration = Duration::from_secs(20);
 /// Marks the version of a tab copied while something was being typed in it, when what is due is
 /// saving its file: that is done once it is finished.
 const TYPING: u64 = 1 << 63;
+/// Past this size a workbook is not read again to add the cell being typed to its copy: that
+/// takes hundreds of MB for a single cell.
+const MOST_READ_AGAIN: usize = 4 << 20;
 
 #[derive(Default)]
 pub(crate) struct Recovery {
@@ -90,8 +93,12 @@ fn unsaved(p: &Tab) -> bool {
     p.is_modified() || typed_cell(p).is_some()
 }
 /// The workbook of a copy with the cell that was being typed: what is not valid as a formula yet
-/// goes as text. It is read again, away from the interface; as it was if anything fails.
+/// goes as text. It is read again, away from the interface; as it was if it is very large or
+/// anything fails.
 fn with_cell(b: Vec<u8>, csv: bool, sheet: usize, pos: (u32, u32), text: String) -> Vec<u8> {
+    if b.len() > MOST_READ_AGAIN {
+        return b;
+    }
     let whole = Arc::new(b);
     let b = whole.clone();
     let put = move || -> Option<Vec<u8>> {
@@ -791,6 +798,14 @@ mod tests {
         assert!(!b.app.tabs[0].is_modified());
         assert_eq!(presentation::edit::Editor::new(std::fs::read(t.join("a.pptx")).unwrap()).unwrap().notes(0), "hola");
         std::fs::remove_dir_all(&d).ok();
+    }
+    #[test]
+    fn a_very_large_workbook_is_not_read_again() {
+        let first = |b: Vec<u8>| b.split(|c| *c == b'\n').next().unwrap().to_vec();
+        let of = |rows: usize| "uno;dos\n".repeat(rows).into_bytes();
+        assert_eq!(first(with_cell(of(10), true, 0, (0, 0), "tres".into())), b"tres;dos");
+        let b = of(MOST_READ_AGAIN / 8 + 1);
+        assert_eq!(with_cell(b.clone(), true, 0, (0, 0), "tres".into()), b);
     }
     #[test]
     fn a_cell_is_copied_while_it_is_typed() {
