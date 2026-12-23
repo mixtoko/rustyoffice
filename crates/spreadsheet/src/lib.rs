@@ -57,6 +57,7 @@ mod painted;
 mod pivot_edit;
 mod pivot_details;
 mod pivot_layout;
+mod pivot_styles;
 mod places;
 pub use pivot_edit::Target;
 mod in_place;
@@ -480,6 +481,8 @@ pub struct Sheet {
     pub(crate) pivot_parts: Vec<String>,
     /// What the lines of the compact ones are of.
     pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
+    /// How each pivot table is painted, in the same order; nothing if it has no built-in style.
+    pub(crate) pivot_looks: Vec<Option<Arc<pivot_styles::PivotLook>>>,
     /// Part, name and field buttons of each pivot table, for its charts.
     pub(crate) pivot_buttons: Vec<(String, String, Vec<String>)>,
     /// Grouped rows and columns.
@@ -539,6 +542,7 @@ impl Default for Sheet {
             pivots: vec![],
             pivot_parts: vec![],
             pivot_layouts: vec![],
+            pivot_looks: vec![],
             pivot_buttons: vec![],
             outline: Default::default(),
             warnings: vec![],

@@ -20,13 +20,13 @@ pub struct Look {
 }
 
 /// One part of a style: what it paints on its cells.
-#[derive(Clone, Copy, Default)]
-struct Element {
-    fill: Option<Color>,
-    color: Option<Color>,
-    bold: bool,
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Element {
+    pub fill: Option<Color>,
+    pub color: Option<Color>,
+    pub bold: bool,
     /// Left, right, top, bottom, inner horizontal and inner vertical lines.
-    lines: [Side; 6],
+    pub lines: [Side; 6],
 }
 
 /// A whole style.
@@ -215,7 +215,7 @@ fn style(name: &str, theme: &Theme) -> Option<Style> {
 }
 
 /// Lays an element over a cell of region `r`.
-fn paint(o: &mut Look, e: &Element, r: Range, f: u32, c: u32) {
+pub(crate) fn paint(o: &mut Look, e: &Element, r: Range, f: u32, c: u32) {
     if e.fill.is_some() {
         o.fill = e.fill;
     }
@@ -259,6 +259,19 @@ pub fn look_in(name: &str, theme: &Theme, o: Options, r: Range, f: u32, c: u32) 
         paint(&mut x, &s.totals, Range { f0: f, ..r }, f, c);
     }
     Some(x)
+}
+
+impl crate::Sheet {
+    /// Look of a cell by the style of the table or pivot table it is in.
+    pub fn styled(&self, theme: &Theme, f: u32, c: u32) -> Option<Look> {
+        if self.tables.is_empty() && self.pivot_looks.is_empty() {
+            return None;
+        }
+        match self.tables.iter().find(|t| t.range.contains(f, c)) {
+            Some(t) => look(t, theme, f, c),
+            None => self.pivot_looks.iter().flatten().find_map(|p| p.at(f, c)),
+        }
+    }
 }
 
 /// Look of cell (f, c) of a table, if it is inside and has a style.

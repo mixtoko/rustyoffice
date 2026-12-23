@@ -1682,11 +1682,7 @@ fn button_side(b: Rect, z: f32) -> Option<f32> {
 
 /// How a cell of a table looks with the table's style.
 fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_styles::Look> {
-    if h.tables.is_empty() {
-        return None;
-    }
-    let t = h.tables.iter().find(|t| t.range.contains(f, c))?;
-    spreadsheet::table_styles::look(t, &l.styles.theme, f, c)
+    h.styled(&l.styles.theme, f, c)
 }
 
 #[cfg(test)]

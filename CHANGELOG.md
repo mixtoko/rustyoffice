@@ -22,6 +22,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
   that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
   without them, of fixed width). The fonts inside go from DOCX to ODT and back.
+- **RustyCalc shows pivot tables with their style**, the 84 of Excel, on screen, on paper and in PDF: headers, groups, subtotals,
+  totals, filters and stripes. In ODS other programs see it as the format of the cells.
 
 ### Fixed
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
