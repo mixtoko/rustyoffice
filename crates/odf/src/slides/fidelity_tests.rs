@@ -248,3 +248,53 @@ fn picture_bullets_both_ways() {
     let x = part(&super::from_pptx(&pptx).unwrap().bytes, "content.xml");
     assert!(x.contains("<text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/") && x.contains("fo:width=\"0.98") && x.contains("fo:height=\"0.49"), "{x}");
 }
+
+/// Each slide keeps the format of its date, whatever that of its master.
+#[test]
+fn a_date_with_a_format_unlike_that_of_the_master() {
+    use presentation::edit::*;
+    let mut e = Editor::blank();
+    e.set_footer(&[0], &Footer { date: Some(FooterDate::Auto), ..Default::default() }, false).unwrap();
+    let b = e.bytes().unwrap();
+    for (n, style) in [(3, "Fecha3"), (13, "Hora13")] {
+        let name = "ppt/slides/slide1.xml";
+        let b = super::tests::relayout(&b, &|f, x| {
+            if f != name {
+                return x;
+            }
+            let k = x.find("type=\"datetime").unwrap();
+            let end = k + 14 + x[k + 14..].find('"').unwrap();
+            format!("{}type=\"datetime{n}{}", &x[..k], &x[end..])
+        });
+        let odp = super::from_pptx(&b).unwrap().bytes;
+        assert!(part(&odp, "content.xml").contains(&format!("presentation:source=\"current-date\" style:data-style-name=\"{style}\"")));
+        let back = super::to_pptx(&odp).unwrap().bytes;
+        assert!(part(&back, name).contains(&format!("type=\"datetime{n}\"")), "{n}");
+    }
+}
+
+/// LibreOffice shows the name of the page in the field of its title.
+#[test]
+fn the_field_of_the_title_shows_it_in_libreoffice() {
+    use presentation::edit::*;
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.new_slide(Some(1), 1).unwrap();
+    for i in 0..3 {
+        let (_, v) = e.draw(i, &mut render::Fonts::default()).unwrap();
+        let f = v.iter().find(|f| f.text.is_some()).unwrap();
+        let body = f.text.as_ref().unwrap().body;
+        let at = BodyPos::default();
+        e.write(i, f.id, body, at, at, "Same  title", &[]).unwrap();
+        if i > 0 {
+            let id = e.insert_text_box(i, [100., 300., 600., 50.]).unwrap();
+            e.insert_field(i, id, 0, at, at, TextField::Title, &[]).unwrap();
+        }
+    }
+    let odp = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let x = part(&odp, "content.xml");
+    assert!(x.contains("draw:name=\"page1\"") && x.contains("draw:name=\"Same title\"") && x.contains("draw:name=\"Same title (2)\""), "{x}");
+    // It is not a name of its own: with another title, the field follows it.
+    let mut e = Editor::new(super::to_pptx(&odp).unwrap().bytes).unwrap();
+    assert_eq!((1..3).map(|i| e.nombre_pagina(i)).collect::<Vec<_>>(), [None, None]);
+}

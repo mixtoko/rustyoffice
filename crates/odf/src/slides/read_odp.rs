@@ -183,7 +183,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             break;
         }
         let (master, size) = page_places.pages.get(i).copied().unwrap_or_default();
-        let mut l = Slide { master, size, name: pg.attr("draw:name").filter(|n| !is_auto_name(n)).map(String::from), section: pg.attr("ro:section").map(|s| s.chars().take(200).collect()), show_master_shapes: true, ..Default::default() };
+        let mut l = Slide { master, size, name: pg.attr("draw:name").filter(|n| !is_auto_name(n) && pg.attr("ro:title") != Some(n)).map(String::from), section: pg.attr("ro:section").map(|s| s.chars().take(200).collect()), show_master_shapes: true, ..Default::default() };
         if let Some(e) = pg.attr("draw:style-name").and_then(|n| o.auto_c.get(&("drawing-page", n))) {
             let dp = e.child("style:drawing-page-properties");
             let a = |k: &str| dp.and_then(|d| d.attr(k));
@@ -248,7 +248,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                             // Each slide may have a format of its own.
                             Some(None) if field => {
                                 if let (Some(f0), Some(t)) = (pg.attr("presentation:use-date-time-name").and_then(|n| formats.get(n)), &mut f.text) {
-                                    t.paragraphs.iter_mut().flat_map(|p| &mut p.runs).for_each(|r| if let Run::Field(Field::Date(n), ..) = r { *n = *f0 });
+                                    t.paragraphs.iter_mut().flat_map(|p| &mut p.runs).for_each(|r| if let Run::Field(Field::Date(n) | Field::Hour(n), ..) = r { *n = *f0 });
                                 }
                                 None
                             }
@@ -382,7 +382,7 @@ fn resolve_links(shapes: &mut [Shape]) {
 }
 
 /// LibreOffice calls unnamed slides `pageN`.
-fn is_auto_name(n: &str) -> bool {
+pub(super) fn is_auto_name(n: &str) -> bool {
     n.strip_prefix("page").is_some_and(|r| r.parse::<u32>().is_ok())
 }
 

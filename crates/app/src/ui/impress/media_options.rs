@@ -74,8 +74,9 @@ impl Content for MediaOptions {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let names = |v: Vec<&'static str>| v.into_iter().map(|n| crate::lang::tr(n).to_string()).collect::<Vec<_>>();
         let start = STARTS.iter().position(|s| s.1 == self.play.start).unwrap_or(0);
-        let mut v = vec![vec![Control::Label("Empieza".into()), Control::Dropdown { id: START, width: 280., options: names(STARTS.iter().map(|s| s.0).collect()), selected: start }]];
-        let mut until = vec![Control::Label("Se para".into()), Control::Dropdown { id: UNTIL, width: 280., options: names(UNTILS.to_vec()), selected: self.until }];
+        let label = |s: &str| Control::Column(110., vec![vec![Control::Label(s.into())]]);
+        let mut v = vec![vec![label("Empieza"), Control::Dropdown { id: START, width: 280., options: names(STARTS.iter().map(|s| s.0).collect()), selected: start }]];
+        let mut until = vec![label("Se para"), Control::Dropdown { id: UNTIL, width: 280., options: names(UNTILS.to_vec()), selected: self.until }];
         if self.until == 2 {
             until.push(Control::TextField { id: SLIDES, width: 60. });
         }

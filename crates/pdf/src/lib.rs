@@ -193,6 +193,9 @@ impl Writer {
 }
 
 type ImageKey = (usize, [u32; 4], u32, u32, Filter);
+/// Gradients that fade made into pictures of a good size: any other is a small one.
+const MANY_FADES: usize = 100;
+
 struct State<'a> {
     w: Writer,
     op: &'a Options,
@@ -203,6 +206,8 @@ struct State<'a> {
     /// By the address of its data, which is kept so that no other image can take it.
     images: HashMap<ImageKey, (Arc<Vec<u8>>, Option<(usize, bool)>)>,
     looks: Budget,
+    /// Gradients already made into a picture.
+    fades: HashMap<Vec<u32>, usize>,
     /// Fonts of the metafiles, if there are any.
     metafile_fonts: Option<Box<render::Fonts>>,
     /// For an archive, how the notes look.
@@ -267,7 +272,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
     let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), fades: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {
@@ -602,42 +607,46 @@ impl State<'_> {
                 }
                 s.push_str("Q\n");
             }
+            // In pieces side by side a line would be seen where they meet: a picture.
+            Some(Paint::Rectangular { m, focus, stops }) if stops.iter().any(|q| q.2 != stops[0].2) => {
+                let id = self.fading(m, focus, stops);
+                drawings.insert(id, ());
+                let e = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
+                let (o, x, y) = (e(0., 1.), e(1., 1.), e(0., 0.));
+                s.push_str("q ");
+                path(s);
+                let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
+            }
             Some(Paint::Rectangular { m, focus, stops }) if !stops.is_empty() => {
                 s.push_str("q ");
                 path(s);
                 s.push_str("W* n ");
-                let same = stops.iter().all(|q| q.2 == stops[0].2);
-                let bands = if same { 1 } else { 16 };
-                let opaque = same && stops[0].2 >= 1.;
                 let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
-                for i in 0..bands {
-                    let (t0, t1) = (i as f32 / bands as f32, (i + 1) as f32 / bands as f32);
-                    if i == 0 && focus[2] > focus[0] && focus[3] > focus[1] {
-                        // Inside, all of the first colour.
-                        let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
-                        s.push_str("q ");
-                        overlay(s, stops[0].2);
-                        paint_at(s, stops[0].1, false, self.w.grey);
-                        s.push(' ');
-                        for (k, q) in [at(focus[0], focus[1]), at(focus[2], focus[1]), at(focus[2], focus[3]), at(focus[0], focus[3])].into_iter().enumerate() {
-                            digits(s, &[q.0, q.1]);
-                            s.push_str(if k == 0 { "m " } else { "l " });
-                        }
-                        s.push_str("f Q ");
+                if focus[2] > focus[0] && focus[3] > focus[1] {
+                    // Inside, all of the first colour.
+                    let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
+                    s.push_str("q ");
+                    overlay(s, stops[0].2);
+                    paint_at(s, stops[0].1, false, self.w.grey);
+                    s.push(' ');
+                    for (k, q) in [at(focus[0], focus[1]), at(focus[2], focus[1]), at(focus[2], focus[3]), at(focus[0], focus[3])].into_iter().enumerate() {
+                        digits(s, &[q.0, q.1]);
+                        s.push_str(if k == 0 { "m " } else { "l " });
                     }
-                    let function = self.function(stops);
-                    for (v, a, b) in Paint::sides(m, focus, t0, t1, opaque) {
-                        let o = self.w.object(&format!("<</ShadingType 2/ColorSpace/{space}/Coords[{} {} {} {}]/Function {function}/Extend[true true]>>", n(a.0), n(h - a.1), n(b.0), n(h - b.1)));
-                        shadows.push(o);
-                        s.push_str("q ");
-                        for (k, q) in v.iter().enumerate() {
-                            digits(s, &[q.0, h - q.1]);
-                            s.push_str(if k == 0 { "m " } else { "l " });
-                        }
-                        s.push_str("W n ");
-                        overlay(s, render::figure::color_at(stops, (t0 + t1) / 2.).1);
-                        let _ = write!(s, "/S{o} sh Q ");
+                    s.push_str("f Q ");
+                }
+                let function = self.function(stops);
+                for (v, a, b) in Paint::sides(m, focus, 0., 1., stops[0].2 >= 1.) {
+                    let o = self.w.object(&format!("<</ShadingType 2/ColorSpace/{space}/Coords[{} {} {} {}]/Function {function}/Extend[true true]>>", n(a.0), n(h - a.1), n(b.0), n(h - b.1)));
+                    shadows.push(o);
+                    s.push_str("q ");
+                    for (k, q) in v.iter().enumerate() {
+                        digits(s, &[q.0, h - q.1]);
+                        s.push_str(if k == 0 { "m " } else { "l " });
                     }
+                    s.push_str("W n ");
+                    overlay(s, stops[0].2);
+                    let _ = write!(s, "/S{o} sh Q ");
                 }
                 s.push_str("Q\n");
             }
@@ -674,6 +683,37 @@ impl State<'_> {
             path(s);
             s.push_str("S Q\n");
         }
+    }
+    /// A rectangular gradient whose opacity changes, as a picture of its whole box.
+    fn fading(&mut self, m: &[f32; 6], focus: &[f32; 4], stops: &[render::figure::GradientStop]) -> usize {
+        let side = |a: f32, b: f32| (a.hypot(b) * 1.5).clamp(32., 600.) as u32;
+        let (w, h) = (side(m[0], m[1]), side(m[2], m[3]));
+        let key: Vec<u32> = [w, h].into_iter().chain(focus.iter().map(|v| v.to_bits())).chain(stops.iter().flat_map(|q| [q.0.to_bits(), q.1, q.2.to_bits()])).collect();
+        if let Some(id) = self.fades.get(&key) {
+            return *id;
+        }
+        // A file may bring thousands, all different.
+        let most = if self.fades.len() < MANY_FADES { 600 } else { 48 };
+        let (w, h) = (w.min(most), h.min(most));
+        let table: Vec<[u8; 4]> = (0..=1023).map(|i| {
+            let (c, a) = render::figure::color_at(stops, i as f32 / 1023.);
+            [(c >> 16) as u8, (c >> 8) as u8, c as u8, (a.clamp(0., 1.) * 255.).round() as u8]
+        }).collect();
+        let [l, t, r, b] = *focus;
+        // How far out it is between the focus and each side.
+        let out = |v: f32, a: f32, b: f32| if v < a { (a - v) / a } else if v > b { (v - b) / (1. - b) } else { 0. };
+        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            let down = out((y as f32 + 0.5) / h as f32, t, b);
+            for x in 0..w {
+                let k = out((x as f32 + 0.5) / w as f32, l, r).max(down).clamp(0., 1.);
+                px.extend(table[(k * 1023.).round() as usize]);
+            }
+        }
+        self.unseen_pixels(&mut px);
+        let id = self.w.image_rgba(w, h, &px, None);
+        self.fades.insert(key, id);
+        id
     }
     /// Colour function of a gradient.
     fn function(&mut self, v: &[render::figure::GradientStop]) -> String {
@@ -922,6 +962,33 @@ mod tests {
         assert_eq!(jpeg_components(b"\xFF\xD8\xFF"), None);
     }
     use super::*;
+    #[test]
+    fn thousands_of_gradients_that_fade_do_not_make_a_huge_file() {
+        let figure = |k: usize| {
+            let fill = Some(Paint::Rectangular { m: [900., 0., 0., 600., 0., 0.], focus: [0.5; 4], stops: vec![(0., k as u32, 1.), (1., 0xFF, 0.)] });
+            Command::Figure(Box::new(Figure { contours: vec![(vec![(0., 0.), (90., 0.), (90., 60.), (0., 60.)], true)], fill, stroke: None }))
+        };
+        let write = |n: usize| {
+            let page = Page { width: 200., height: 200., commands: (0..n).map(figure).collect(), ..Default::default() };
+            create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap().len()
+        };
+        let (few, many) = (write(MANY_FADES), write(3 * MANY_FADES));
+        assert!(many < few + few / 2, "{few} {many}");
+    }
+    #[test]
+    fn a_rectangular_gradient_that_fades_is_a_single_picture() {
+        let figure = |a: f32| {
+            let c = vec![(0., 0.), (90., 0.), (90., 60.), (0., 60.)];
+            let fill = Some(Paint::Rectangular { m: [90., 0., 0., 60., 0., 0.], focus: [0.5; 4], stops: vec![(0., 0xFF0000, 1.), (1., 0xFF, a)] });
+            Command::Figure(Box::new(Figure { contours: vec![(c, true)], fill, stroke: None }))
+        };
+        let write = |a: f32| {
+            let page = Page { width: 200., height: 200., commands: vec![figure(a), figure(a)], ..Default::default() };
+            String::from_utf8_lossy(&create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap()).matches("/Subtype/Image").count()
+        };
+        // The picture and its mask, once for both.
+        assert_eq!([write(0.), write(1.)], [2, 0]);
+    }
     #[test]
     fn numbers() {
         assert_eq!([n(1.), n(-0.001), n(2.5), n(f32::NAN), n(100.)], ["1", "0", "2.5", "0", "100"]);

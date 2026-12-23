@@ -22,6 +22,10 @@ pub(in crate::ui) struct ShowExtra {
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
+    /// Nobody changes the slide but with its links; without use for this long, back to the first.
+    pub kiosk: Option<Duration>,
+    /// Last click or movement.
+    pub used: Option<Instant>,
     /// The slide a jump left.
     pub last: Option<usize>,
     /// What is drawn over the slides.
@@ -53,6 +57,18 @@ impl ShowExtra {
     }
 }
 
+impl SlideShow {
+    /// When a kiosk left on a slide that does not go on by itself starts again.
+    pub(in crate::ui) fn abandoned_at(&self) -> Option<Instant> {
+        let wait = self.extra.kiosk?;
+        let (_, since, only) = self.arrival?;
+        if only.is_some() || (self.i, self.click) == (0, 0) || self.extra.question.is_some() {
+            return None;
+        }
+        Some(self.extra.used.map_or(since, |u| u.max(since)) + wait)
+    }
+}
+
 impl App {
     /// Applies the presentation's show settings to the show just started.
     pub(super) fn setup_show(&mut self, from_here: bool) {
@@ -64,6 +80,7 @@ impl App {
         let Some(s) = v.editor.as_mut().map(|e| e.show_settings()) else { return };
         let hidden_items: Vec<bool> = (0..n).map(|i| v.hidden(i)).collect();
         let Some(p) = self.show.as_mut() else { return };
+        p.extra.kiosk = s.kiosk.map(|ms| Duration::from_millis(ms.max(1000).into()));
         (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {
             return;
@@ -84,6 +101,7 @@ impl App {
         if self.present(true).is_some() {
             if let Some(p) = self.show.as_mut() {
                 p.extra.preview = true;
+                p.extra.kiosk = None;
                 p.extra.pending = Some(true);
             }
         }
@@ -107,7 +125,7 @@ impl App {
     pub(in crate::ui) fn start_rehearsal(&mut self) -> Option<WindowCommand> {
         let o = self.present(false)?;
         if let Some(p) = self.show.as_mut() {
-            (p.extra.looping, p.i) = (false, 0);
+            (p.extra.looping, p.i, p.extra.kiosk) = (false, 0, None);
             p.extra.rehearsal = Some(Rehearsal { times: HashMap::new(), current: None });
         }
         Some(o)

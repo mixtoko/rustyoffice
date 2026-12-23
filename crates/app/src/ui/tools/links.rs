@@ -4,7 +4,7 @@
 //! away. With nothing chosen, the link under the cursor is the one edited.
 use super::super::dialog::{Content, Control, Dialog};
 use super::*;
-use super::super::impress::action::{Target, ADDRESS};
+use super::super::impress::action::{Target, ADDRESS, TIP};
 use super::super::dialog::Act;
 use presentation::edit::BodyPos;
 use presentation::ClickAction;
@@ -53,11 +53,12 @@ impl App {
         };
         let new = from == until;
         let text = if new || body == 0 { String::new() } else { self.slides().and_then(|v| v.editor.as_mut()).map(|e| e.text_between(i, body, from, until)).unwrap_or_default() };
+        let tip = self.slides().and_then(|v| v.editor.as_mut()).filter(|_| target.is_some() && body != 0).and_then(|e| e.link_tip(i, body, from)).unwrap_or_default();
         let Some(v) = self.slides() else { return };
         let (target, address) = Target::new(v, target.as_ref(), false);
         let target = target.beside(self.tabs.get(self.current));
         let focus = if new { 1 } else { ADDRESS };
-        self.open_dialog(Box::new(LinkDialog { shape, from, until, new, target }), vec![(1, text), (ADDRESS, address)], focus);
+        self.open_dialog(Box::new(LinkDialog { shape, from, until, new, target }), vec![(1, text), (ADDRESS, address), (TIP, tip)], focus);
     }
     pub(in crate::ui) fn go_to_slide_link(&mut self) -> Option<WindowCommand> {
         let (d, _, _) = self.slide_link()?;
@@ -148,6 +149,7 @@ impl Content for LinkDialog {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let target = self.target.value(d)?;
         let (shape, from, until) = (self.shape, self.from, self.until);
+        let tip = d.text(TIP).to_string();
         if self.new {
             let Some(target) = target else { return Ok(()) };
             let t: String = d.text(1).chars().filter(|c| !c.is_control()).take(2000).collect();
@@ -166,11 +168,11 @@ impl Content for LinkDialog {
                 }
                 e.group(|e| {
                     let (c, end) = e.write(i, shape, x.body, from, from, &t, &[])?;
-                    Ok((e.link(i, shape, c, from, end, Some(&target))?, end))
+                    Ok((e.link_and_tip(i, shape, c, from, end, Some(&target), Some(&tip))?, end))
                 })
             });
         } else {
-            app.in_text(|e, i, x| e.link(i, shape, x.body, from, until, target.as_ref()).map(|c| (c, until)));
+            app.in_text(|e, i, x| e.link_and_tip(i, shape, x.body, from, until, target.as_ref(), Some(&tip)).map(|c| (c, until)));
         }
         Ok(())
     }
@@ -231,6 +233,14 @@ mod tests {
         b.app.open_slide_link();
         b.paint();
         assert_eq!(b.app.dialog.as_ref().map(|d| d.text(2).to_string()).as_deref(), Some("https://ejemplo.org"));
+        // What is read under the pointer, put and taken away.
+        for t in ["Our page", ""] {
+            b.app.dialog.as_mut().unwrap().set(TIP, t);
+            b.app.key(Key::Enter, Mods::default(), None);
+            b.app.open_slide_link();
+            b.paint();
+            assert_eq!(b.app.dialog.as_ref().map(|d| d.text(TIP)), Some(t));
+        }
         b.app.key(Key::Esc, Mods::default(), None);
         b.app.make(Action::Herr(Hr::RemoveLink));
         assert_eq!(b.app.go_to_slide_link(), None);

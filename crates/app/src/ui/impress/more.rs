@@ -23,6 +23,8 @@ pub(in crate::ui) enum Mode {
 /// State of the features in this module, kept together so the view stays small.
 #[derive(Default)]
 pub(in crate::ui) struct Extra {
+    /// Another view was painted last, without the panel of the normal one.
+    pub panel_away: bool,
     /// Zoom over "fit to window"; `None` is fit.
     pub zoom: Option<f32>,
     /// Scroll of a zoomed slide, in screen points.

@@ -2,7 +2,7 @@
 //! custom shows (named lists of slides, typed as "1, 3, 5-7").
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::*;
-use presentation::edit::{CustomShow, ShowRange, ShowSettings, MAX_PAUSE};
+use presentation::edit::{CustomShow, ShowRange, ShowSettings, KIOSK_RESTART, MAX_PAUSE, MAX_RESTART};
 
 const RANGE: u8 = 10;
 const FROM: u8 = 11;
@@ -11,6 +11,8 @@ const TIMINGS: u8 = 13;
 const CUSTOM: u8 = 14;
 const REHEARSE: u8 = 15;
 const PAUSE: u8 = 16;
+const KIOSK: u8 = 17;
+const RESTART: u8 = 18;
 
 const LIST: u8 = 20;
 const NAME: u8 = 21;
@@ -98,8 +100,8 @@ impl App {
             ShowRange::From(k) => k + 1,
             _ => 1,
         };
-        let pause = s.pause;
-        self.open_dialog(Box::new(SettingsDialog { s, n }), vec![(FROM, from.to_string()), (PAUSE, pause.to_string())], RANGE);
+        let (pause, restart) = (s.pause, s.kiosk.unwrap_or(KIOSK_RESTART).div_ceil(1000));
+        self.open_dialog(Box::new(SettingsDialog { s, n }), vec![(FROM, from.to_string()), (PAUSE, pause.to_string()), (RESTART, restart.to_string())], RANGE);
     }
     pub(super) fn open_custom_shows(&mut self) {
         let Some((s, n)) = self.show_settings_now() else { return };
@@ -142,9 +144,15 @@ impl Content for SettingsDialog {
         if self.s.looping {
             looping.extend([Control::Label("Pausa entre repeticiones (s)".into()), Control::TextField { id: PAUSE, width: 60. }]);
         }
+        let mut kiosk = vec![Control::Checkbox { id: KIOSK, text: "Modo quiosco".into(), on: self.s.kiosk.is_some() }];
+        if self.s.kiosk.is_some() {
+            kiosk.extend([Control::Label("Vuelve al principio sin uso (s)".into()), Control::TextField { id: RESTART, width: 60. }]);
+        }
         vec![
             row,
             looping,
+            kiosk,
+            vec![Control::Muted("En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.".into())],
             vec![Control::Checkbox { id: TIMINGS, text: "Pasar las diapositivas con sus tiempos".into(), on: self.s.use_timings }],
             vec![Control::Button { id: CUSTOM, text: "Presentaciones personalizadas…".into() }, Control::Button { id: REHEARSE, text: "Ensayar los tiempos".into() }],
         ]
@@ -157,7 +165,15 @@ impl Content for SettingsDialog {
                 d.focus = FROM;
             }
             Act::Choose(RANGE, k) if (k as usize) < self.s.custom.len() + 2 => self.s.range = ShowRange::Custom(k as usize - 2),
-            Act::Toggle(LOOP) => self.s.looping = !self.s.looping,
+            Act::Toggle(LOOP) => {
+                self.s.looping = !self.s.looping;
+                // A kiosk always begins again.
+                self.s.kiosk = self.s.kiosk.filter(|_| self.s.looping);
+            }
+            Act::Toggle(KIOSK) => {
+                self.s.kiosk = if self.s.kiosk.is_some() { None } else { Some(KIOSK_RESTART) };
+                self.s.looping |= self.s.kiosk.is_some();
+            }
             Act::Toggle(TIMINGS) => self.s.use_timings = !self.s.use_timings,
             Act::Button(CUSTOM) => {
                 let fields = self.s.custom.first().map(|c| vec![(NAME, c.name.clone()), (SLIDES, format_slides(&c.slides))]).unwrap_or_default();
@@ -183,6 +199,14 @@ impl Content for SettingsDialog {
             let t = d.text(PAUSE).trim();
             let k = if t.is_empty() { Some(0.) } else { number(t) };
             self.s.pause = k.filter(|x| (0. ..=MAX_PAUSE as f64).contains(x)).ok_or_else(|| trf!("escribe una pausa entre 0 y {} segundos", MAX_PAUSE))?.round() as u32;
+        }
+        if let Some(ms) = &mut self.s.kiosk {
+            let most = MAX_RESTART / 1000;
+            let k = number(d.text(RESTART)).filter(|x| (1. ..=most as f64).contains(x)).ok_or_else(|| trf!("escribe un tiempo entre 1 y {} segundos", most))?;
+            // Untouched, it stays as exact as it was.
+            if k as u32 != ms.div_ceil(1000) {
+                *ms = (k * 1000.) as u32;
+            }
         }
         app.save_show_settings(&self.s)
     }

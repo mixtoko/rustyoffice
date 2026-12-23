@@ -390,3 +390,34 @@ fn a_kiosk_and_closed_conversations_are_kept() {
     let part = comments::to_pptx([&v[..]].into_iter()).1.remove(0).unwrap();
     assert_eq!(states(&comments::from_pptx(&Node::read(part.as_bytes()).unwrap(), &vec![])), [true, true, false]);
 }
+
+#[test]
+fn a_picture_with_round_corners_keeps_them_and_it_is_said() {
+    let png = render::image_write::fast_png(&[200; 16], 2, 2).unwrap();
+    let mut e = presentation::edit::Editor::blank();
+    let id = e.insert_image(0, png, "png", 100, 100).unwrap();
+    let said = |b: &[u8]| super::from_pptx(b).unwrap().warnings.iter().filter(|w| super::is_shaped_picture(w)).count();
+    assert_eq!(said(&e.bytes().unwrap()), 0);
+    e.set_corner(0, &[(id, [0., 0., 100., 100.])], 20.).unwrap();
+    let b = e.bytes().unwrap();
+    assert_eq!(said(&b), 1);
+    let odp = super::from_pptx(&b).unwrap().bytes;
+    let back = part(&super::to_pptx(&odp).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(back.contains("<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 20000\"/>"), "{back}");
+}
+#[test]
+fn fontwork_with_a_highlight_comes_back_without_a_box() {
+    use presentation::edit::{BodyPos, Editor, TextFormat};
+    let mut f = render::Fonts::default();
+    let mut kinds = |b: Vec<u8>| -> Vec<_> { Editor::new(b).unwrap().draw(0, &mut f).unwrap().0.commands.iter().map(std::mem::discriminant).collect() };
+    for style in render::fontwork::GALLERY.iter().filter(|s| !s.shadow) {
+        let mut e = Editor::blank();
+        let id = e.insert_fontwork(0, style, "Hola", [100., 100., 400., 150.]).unwrap();
+        let body = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().text.as_ref().unwrap().body;
+        e.format_values(0, id, body, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, &[TextFormat::Highlight(Some(0xFFFF00))]).unwrap();
+        let a = e.bytes().unwrap();
+        let back = [super::from_pptx(&a), super::from_pptx_drawing(&a)].map(|o| kinds(super::to_pptx(&o.unwrap().bytes).unwrap().bytes));
+        let own = kinds(a);
+        assert!(back.iter().all(|b| *b == own), "{}", style.preset);
+    }
+}

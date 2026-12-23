@@ -7,7 +7,7 @@ fn show_settings_survive_odp_both_ways() {
     for k in 0..3 {
         e.new_slide(Some(k), 1).unwrap();
     }
-    let s = ShowSettings { looping: true, pause: 75, use_timings: false, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Final & cierre".into(), slides: vec![3, 1] }] };
+    let s = ShowSettings { looping: true, pause: 75, use_timings: false, kiosk: None, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Final & cierre".into(), slides: vec![3, 1] }] };
     e.set_show_settings(&s).unwrap();
     let odp = from_pptx(&e.bytes().unwrap()).unwrap();
     let content = {

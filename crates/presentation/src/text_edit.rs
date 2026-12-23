@@ -33,7 +33,7 @@ pub enum TextFormat {
     Color(Option<u32>),
     /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
     /// `None` removes it.
-    Link(Option<(String, String, String)>),
+    Link(Option<(String, String, String, Option<String>)>),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ParaFormat {
@@ -391,7 +391,8 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
             // Led somewhere else, it still shows its text under the pointer.
             let tip = rpr.child("hlinkClick").and_then(|h| h.attr("tooltip"));
             rpr.remove("hlinkClick");
-            if let Some((attr, id, action)) = e {
+            if let Some((attr, id, action, new_tip)) = e {
+                let tip = new_tip.clone().or(tip).filter(|t| !t.is_empty());
                 let mut h = a.new(&name(pre, "hlinkClick"));
                 if let Some(t) = tip {
                     h.set_attr("tooltip", &t);

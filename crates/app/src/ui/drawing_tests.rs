@@ -369,6 +369,15 @@ fn save_odg_and_reopen_it() {
     assert_eq!(b.app.tabs[0].path, path, "{:?}", b.app.tabs[0].note);
     assert!(!b.app.tabs[0].is_modified());
     assert_eq!(crate::formats::odf(&path), Some(odf::Kind::Drawing));
+    // With that of another kind of document, its own instead; one that is only part of the name stays.
+    for (given, saved) in [("otro.pptx", "otro.odg"), ("plano v1.2", "plano v1.2.odg")] {
+        b.app.save_to(id, d.join(given));
+        assert_eq!(b.app.tabs[0].path, d.join(saved), "{:?}", b.app.tabs[0].note);
+    }
+    // Never over a file that was not chosen.
+    std::fs::write(d.join("hecho.odg"), "x").unwrap();
+    b.app.save_to(id, d.join("hecho.pptx"));
+    assert_eq!(std::fs::read(d.join("hecho.odg")).unwrap(), b"x");
     if let Some(copy) = std::env::var_os("RUSTYDRAW_COPIA") {
         std::fs::copy(&path, copy).unwrap();
     }

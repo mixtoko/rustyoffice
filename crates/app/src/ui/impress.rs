@@ -546,8 +546,12 @@ impl SlidesView {
             }
         }
         self.current = i;
-        // Make its thumbnail visible.
-        let s = self.position;
+        self.show_thumbnail();
+        Ok(())
+    }
+    /// Scrolls the panel to the thumbnail of the slide in view.
+    pub(super) fn show_thumbnail(&mut self) {
+        let (i, s) = (self.current, self.position);
         if s.step > 0. {
             let y = 10. + i as f32 * s.step;
             if y < self.scroll_off {
@@ -557,7 +561,6 @@ impl SlidesView {
             }
             self.scroll_off = self.scroll_off.max(0.);
         }
-        Ok(())
     }
     /// After any change in the editor.
     fn touched(&mut self) {

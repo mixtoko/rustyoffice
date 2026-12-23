@@ -4263,3 +4263,8 @@ los capítulos son demasiado grandes	i capitoli sono troppo grandi
 no se ha podido traer todo	non è stato possibile portare tutto
 solo se pide una sección de ese archivo	è richiesta solo una sezione di quel file
 tiene contraseña	ha una password
+Texto emergente	Descrizione comando
+Modo quiosco	Modalità chiosco
+Vuelve al principio sin uso (s)	Ricomincia se inattiva (s)
+escribe un tiempo entre 1 y {} segundos	scrivi un tempo tra 1 e {} secondi
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In modalità chiosco i clic e i tasti non cambiano diapositiva: solo i tempi e i collegamenti. Esc termina.

@@ -7,7 +7,7 @@ pub const SPREAD: f32 = 8.;
 /// The glow that pixels with their opacity in the top byte leave `r` pixels around them: red,
 /// green, blue and opacity.
 pub fn glow(px: &[u32], w: usize, h: usize, r: f32, c: Color, a: f32) -> Vec<u8> {
-    let m = spread(px.iter().map(|p| (p >> 24) as u8).collect(), w, h, r, true);
+    let m = spread(px.iter().map(|p| (p >> 24) as u8).collect(), w, h, r, Some(true));
     let mut out = Vec::with_capacity(px.len() * 4);
     let a = a.clamp(0., 1.);
     out.extend(m.iter().flat_map(|m| [(c >> 16) as u8, (c >> 8) as u8, c as u8, (*m as f32 * a).round() as u8]));
@@ -25,7 +25,7 @@ pub fn soft(px: &[u32], w: usize, h: usize, r: f32) -> Vec<u8> {
         sum[(i / w / f + 1) * sw + i % w / f + 1] += p >> 24;
     }
     let small = sum.iter().map(|v| (v / (f * f) as u32) as u8).collect();
-    let m = spread(small, sw, sh, r / f as f32, false);
+    let m = spread(small, sw, sh, r / f as f32, Some(false));
     for (i, p) in px.iter().enumerate() {
         let a = p >> 24;
         if a == 0 {
@@ -45,10 +45,39 @@ pub fn soft(px: &[u32], w: usize, h: usize, r: f32) -> Vec<u8> {
     out
 }
 
-/// A mask that grows `r` pixels fading away, or that fades that much from its edge inwards.
-fn spread(mut m: Vec<u8>, w: usize, h: usize, r: f32, grow: bool) -> Vec<u8> {
+/// The shadow that the edge of those pixels casts on them, moved and blurred `r` pixels.
+pub fn inner(px: &[u32], w: usize, h: usize, r: f32, by: (f32, f32), c: Color, a: f32) -> Vec<u8> {
+    let m = spread(px.iter().map(|p| (p >> 24) as u8).collect(), w, h, r, None);
+    let by = (by.0.round() as i64, by.1.round() as i64);
+    let a = a.clamp(0., 1.) / 255.;
+    let mut out = Vec::with_capacity(px.len() * 4);
+    for (i, p) in px.iter().enumerate() {
+        let (x, y) = ((i % w) as i64 - by.0, (i / w) as i64 - by.1);
+        let covered = if x >= 0 && y >= 0 && x < w as i64 && y < h as i64 { m[y as usize * w + x as usize] } else { 0 };
+        out.extend([(c >> 16) as u8, (c >> 8) as u8, c as u8, ((p >> 24) as f32 * (255 - covered) as f32 * a).round() as u8]);
+    }
+    out
+}
+
+/// Those pixels upside down, with the opacity that `fade` gives for each part of the way down.
+pub fn mirrored(px: &[u32], w: usize, h: usize, fade: impl Fn(f32) -> f32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(px.len() * 4);
+    for (y, row) in px.chunks_exact(w).rev().enumerate() {
+        let k = fade((y as f32 + 0.5) / h as f32).clamp(0., 1.);
+        for p in row {
+            let a = p >> 24;
+            let c = |s: u32| ((p >> s & 255) * 255).checked_div(a).unwrap_or(0).min(255) as u8;
+            out.extend([c(16), c(8), c(0), (a as f32 * k).round() as u8]);
+        }
+    }
+    out
+}
+
+/// A mask that grows `r` pixels fading away, that fades that much from its edge inwards or, with
+/// neither, that is only blurred on both sides of its edge.
+fn spread(mut m: Vec<u8>, w: usize, h: usize, r: f32, grow: Option<bool>) -> Vec<u8> {
     // Half the way whole, and a blur as wide as the other half on both sides of there.
-    let whole = (r / 2.).round() as usize;
+    let whole = if grow.is_some() { (r / 2.).round() as usize } else { 0 };
     let blur = [(r / 4.).ceil() as usize, (r / 4.).floor() as usize];
     let mut o = vec![0; m.len()];
     // Rows, and what comes out turned, so that columns are rows the second time.
@@ -56,7 +85,7 @@ fn spread(mut m: Vec<u8>, w: usize, h: usize, r: f32, grow: bool) -> Vec<u8> {
         for (y, row) in m.chunks(w).enumerate() {
             for x in 0..w {
                 let near = &row[x.saturating_sub(whole)..(x + whole + 1).min(w)];
-                o[x * h + y] = if grow { near.iter().max() } else { near.iter().min() }.copied().unwrap_or(0);
+                o[x * h + y] = if grow != Some(false) { near.iter().max() } else { near.iter().min() }.copied().unwrap_or(0);
             }
         }
         std::mem::swap(&mut m, &mut o);

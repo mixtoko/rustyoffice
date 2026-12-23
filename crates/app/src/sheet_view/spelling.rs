@@ -191,7 +191,7 @@ pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs
                 let (xa, xb) = (xa.min(xb), xa.max(xb));
                 // As the words of the line in a sheet that is mirrored afterwards.
                 let (xa, xb) = if mirrored { (2. * x + l.width - xb, 2. * x + l.width - xa) } else { (xa, xb) };
-                wavy(o, xa, xb, base + t.size * 0.16, px);
+                o.push(wavy(xa, xb, base + t.size * 0.16, px));
                 er.seen.borrow_mut().push(SeenWord { bbox: [xa, base - t.size, xb - xa, t.size * 1.3], row: cell.0, col: cell.1, a: a as u32, b: b as u32 });
             }
         }

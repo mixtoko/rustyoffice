@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Inner shadows and reflections of shapes, pictures and letters are drawn, also in PDF and SVG. A page to be redacted is drawn without them.
+- Slide Show > Settings has the kiosk mode: clicks and keys do not change the slide, only the timings and the links, and it starts again when nobody uses it. The text that a link or a click action shows under the pointer can be written in their dialogs.
+- The "Slide title" field shows the title in LibreOffice too, instead of "page 3": slides without a name are saved in ODP with that of their title.
+- The date or the time of a slide with a format unlike that of its master keeps it in ODP.
+- The red line under an unknown word no longer shows over a picture or a shape that covers it.
+- A rectangular gradient that fades away no longer leaves thin lines in the PDF.
+- After moving slides in the sorter, or undoing it, the panel of the normal view shows the slide in view.
+- Saving pictures with rounded corners, or cut with another shape, as ODP or ODG says that other programs show them as rectangles.
+- Saving a drawing as `x.pptx` makes `x.odg` instead of `x.pptx.odg`, and so with any document given the extension of another kind.
 - Snap to Shapes also works while drawing and resizing, not only while moving. The context menu offers Ungroup only on a group.
 - Position and size of an object can be protected: Format > Protect Position and Size, its context menu, or F4. It is then not moved, resized or deleted by accident, and what cannot be done says so. Kept in PPTX and ODF, and read from other programs.
 - Glow, soft edges, gradients towards the sides of a rectangle, letters one under another and tiles turned over are drawn as in PowerPoint, also in PDF and SVG. Automatic dates are shown in their own format and in the language of their text, with the local day.

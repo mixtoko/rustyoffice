@@ -310,6 +310,10 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             if t == odf::Kind::Sheet && spreadsheet::slicers::any(&ooxml) {
                 warnings.push("OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no".into());
             }
+            // It was already so in the file.
+            if odf(own) == Some(t) {
+                warnings.retain(|w| !odf::slides::is_shaped_picture(w));
+            }
             // Whatever was not translated on opening does not reach the new file either.
             let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read(own).ok()).map(|x| x.1));
             if let Some(mut before) = known {

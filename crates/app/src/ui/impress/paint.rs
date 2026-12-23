@@ -41,6 +41,8 @@ impl SlidesView {
     pub fn paint(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.ensure(f);
         self.sync_points();
+        // Without the panel in view, undoing or moving slides does not scroll it.
+        let away = std::mem::replace(&mut self.extra.panel_away, self.extra.mode != Mode::Normal);
         if self.extra.mode == Mode::Sorter {
             return self.paint_mode(l, painter, f, area, e, t);
         }
@@ -48,6 +50,9 @@ impl SlidesView {
             return self.paint_outline(l, painter, f, area, e, t);
         }
         self.measure(area);
+        if away && !self.in_master() {
+            self.show_thumbnail();
+        }
         if self.in_master() {
             self.paint_master_panel(l, painter, f, e, t);
         } else {
@@ -156,6 +161,7 @@ impl SlidesView {
         moved.light_sort();
         let cmds = &page_idx.commands;
         let group = self.group_range().filter(|g| g.0 <= g.1 && g.1 <= cmds.len());
+        let mut marks = if moved.is_empty() { self.underline(&page_idx, ke / e) } else { vec![] };
         if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0), group) {
             let mut a = 0;
             let mut cmds = &cmds[..];
@@ -170,7 +176,21 @@ impl SlidesView {
                 painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
                 a = i1;
             }
-            painter.paint(l, &cmds[a..], ke, x0, y0);
+            // The red lines go with their text: under what covers it.
+            marks.retain(|m| m.0 > a && m.0 <= cmds.len());
+            if marks.is_empty() {
+                painter.paint(l, &cmds[a..], ke, x0, y0);
+            } else {
+                // All at once: what clips the page starts before the text and ends after it.
+                let mut all = Vec::with_capacity(cmds.len() - a + marks.len());
+                for (i, v) in marks {
+                    all.extend_from_slice(&cmds[a..i]);
+                    all.extend(v);
+                    a = i;
+                }
+                all.extend_from_slice(&cmds[a..]);
+                painter.paint(l, &all, ke, x0, y0);
+            }
         }
         // Sample text of empty placeholders, except where text is being typed.
         let type_text = self.text.as_ref().map(|t| t.shape);
@@ -179,10 +199,6 @@ impl SlidesView {
                 let dd = if self.sel.contains(&fv.id) { d } else { (0., 0.) };
                 painter.paint(l, &fv.track, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
             }
-        }
-        if d == (0., 0.) {
-            let o = self.underline(&page_idx, ke / e);
-            painter.paint(l, &o, ke, x0, y0);
         }
         l.pop_clip();
     }
