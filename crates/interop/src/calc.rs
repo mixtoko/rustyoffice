@@ -148,7 +148,8 @@ const FEATURES: &[Feature] = &[
         let k = e.insert_chart(l, i, r("B1:C5"), 0)?;
         let Content::Chart(g) = &l.sheets[i].objects[k].content else { return Err("not a chart".into()) };
         let mut g = (**g).clone();
-        g.title = Some("Título & <más>".into());
+        // As the dialog does: what is typed no longer follows a cell.
+        (g.title, g.title_ref) = (Some("Título & <más>".into()), None);
         for s in g.series_mut() {
             s.trends.push(ooxml::chart::Trend::new(ooxml::chart::TrendKind::Linear));
         }

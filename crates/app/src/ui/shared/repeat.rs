@@ -98,7 +98,17 @@ impl App {
             }
             Some(Last::Text(s)) => {
                 if matches!(self.view(), Some(View::Word(v)) if v.with_cursor()) {
-                    self.in_word(|v, f| v.write(f, &s));
+                    // A step of its own, apart from what was typed.
+                    self.in_word(|v, f| {
+                        if let Some(e) = v.editor_mut() {
+                            e.close_step();
+                        }
+                        let r = v.write(f, &s);
+                        if let Some(e) = v.editor_mut() {
+                            e.close_step();
+                        }
+                        r
+                    });
                 }
                 self.shared.repeat = State { last: Some(Last::Text(s)), end: None };
                 None
@@ -154,6 +164,11 @@ mod tests {
             _ => panic!(),
         };
         assert_eq!(text(&mut b), "dos dos ");
+        write(&mut b, "y");
+        for left in ["dos dos ", "dos "] {
+            b.key(Key::Char('z'), true);
+            assert_eq!(text(&mut b), left);
+        }
         // What was made bold, and what already is stays so.
         b.app.make(Action::All);
         b.app.make(Action::Bold);

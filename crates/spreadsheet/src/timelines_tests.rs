@@ -270,3 +270,9 @@ fn styles_of_timelines_stay() {
     e.paint_slicer(&mut l, 0, v[0], &s, "Own", 0x7030A0).unwrap();
     stays(&l, &mut e, "a style of a slicer");
 }
+#[test]
+fn a_number_of_no_day() {
+    assert_eq!([1e300, f64::MAX, 45_000.5].map(iso_time), ["9999-12-31T23:59:59", "9999-12-31T23:59:59", "2023-03-15T12:00:00"]);
+    // Before the first one there is none.
+    assert_eq!(iso_time(-1e300), iso_time(0.));
+}

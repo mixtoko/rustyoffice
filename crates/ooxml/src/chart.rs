@@ -258,6 +258,8 @@ pub struct Axis {
     pub log: Option<f64>,
     pub reversed: bool,
     pub format: Option<String>,
+    /// `format` is only what its cells had when it was saved: it changes with them.
+    pub linked: bool,
     pub grid: bool,
     pub minor_grid: bool,
     pub grid_color: Option<Color>,
@@ -535,6 +537,7 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
         log: limit("logBase").map(|b| if (2. ..=1000.).contains(&b) { b } else { 10. }),
         reversed: s.and_then(|s| val(s, "orientation")) == Some("maxMin"),
         format: a.child("numFmt").and_then(|f| f.attr("formatCode")).map(Into::into),
+        linked: a.child("numFmt").is_some_and(|f| matches!(f.attr("sourceLinked"), Some("1" | "true")) && f.attr("formatCode").is_some_and(|c| c != "General")),
         grid: a.child("majorGridlines").is_some(),
         minor_grid: a.child("minorGridlines").is_some(),
         grid_color: a.path(&["majorGridlines", "spPr", "ln", "solidFill"]).and_then(|f| theme.color_dml(f)),

@@ -19,6 +19,26 @@ impl Render for ShapeOut {
     }
 }
 
+/// What was copied as a shape for a sheet: that of another one or, with its colours and its letters
+/// already said, those of a slide or a drawing. `None` if some of them cannot be, and then they go
+/// as a picture.
+fn loose(b: &[u8]) -> Option<LooseShape> {
+    use odf::slides::to_sheet;
+    if let Some(s) = clip::guarded(|| SheetShape::read(b)) {
+        let pictures = s.pictures.into_iter().map(|(id, ext, b)| (id, Reference::Picture(ext, b)));
+        let references = pictures.chain(s.links.into_iter().map(|(id, to)| (id, Reference::Link(to)))).collect();
+        return Some(LooseShape { xml: s.xml, references, size: (s.size.0 as f64 / 0.75, s.size.1 as f64 / 0.75) });
+    }
+    let q = clip::guarded(|| presentation::edit::Editor::clip_as_drawing(b).ok())?;
+    let s = clip::guarded(|| to_sheet::for_sheet(&q).ok())?;
+    let references: Vec<(String, Reference)> = s.references.into_iter().map(|(id, r)| (id, match r {
+        to_sheet::Reference::Picture(ext, b) => Reference::Picture(ext, b),
+        to_sheet::Reference::Link(to) => Reference::Link(to),
+    })).collect();
+    let shape = LooseShape { xml: s.xml, references, size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
+    shape.is_sound().then_some(shape)
+}
+
 impl App {
     /// The object `k` of the sheet in view, which is neither a picture nor a chart. False if it
     /// cannot be copied, or not whole when it is going to be `cut`; then it is said.
@@ -69,14 +89,11 @@ impl App {
         if !matches!(self.view(), Some(View::Sheet(_))) {
             return false;
         }
-        let Some(s) = clip::guarded(|| SheetShape::read(b)) else { return false };
+        let Some(shape) = loose(b) else { return false };
         if !self.can_edit() {
             return true;
         }
         let Some((sheet, _, at)) = self.active() else { return true };
-        let pictures = s.pictures.into_iter().map(|(id, ext, b)| (id, Reference::Picture(ext, b)));
-        let references = pictures.chain(s.links.into_iter().map(|(id, to)| (id, Reference::Link(to)))).collect();
-        let shape = LooseShape { xml: s.xml, references, size: (s.size.0 as f64 / 0.75, s.size.1 as f64 / 0.75) };
         if let Some(k) = self.edit(|e, v| e.paste_shape(&mut v.workbook, sheet, at, &shape)) {
             self.choose_picture(k);
         }
@@ -146,6 +163,35 @@ mod tests {
         assert_eq!(v.pages[0].objects.len(), 1);
         let png = m.0.unwrap().get(clip::PNG).unwrap().to_vec();
         assert_eq!(render::image_size(&png).unwrap().2, "png");
+    }
+    #[test]
+    fn those_of_a_slide_are_shapes_too() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let r = b.app.with_slides(|v, _| {
+            let e = v.editor.as_mut().ok_or("no editor")?;
+            let r = e.insert_shape(0, 0, [100., 100., 200., 100.])?;
+            e.write(0, r, r, Default::default(), Default::default(), "Meta", &[])?;
+            Ok(r)
+        }).unwrap();
+        b.paint();
+        b.app.slides().unwrap().sel = vec![r];
+        b.paint();
+        let mut m = copy(&mut b, Action::Copy);
+        b.action(Action::New);
+        b.paint();
+        b.app.paste_from(&mut m);
+        assert_eq!(shapes(&mut b), ["Meta"]);
+        let v = b.app.sheet_view().unwrap();
+        let h = v.sheet().unwrap();
+        let Content::Shape(s) = &h.objects[0].content else { panic!() };
+        assert!(s.fill.is_some(), "{s:?}");
+        let c = ::spreadsheet::objects::bbox(&h, &h.objects[0].anchor);
+        assert!((c[2] - 200. * 96. / 72.).abs() < 1. && (c[3] - 100. * 96. / 72.).abs() < 1., "{c:?}");
+        testdir::package::check("a shape of a slide in a sheet", &b.app.tabs[b.app.current].bytes().unwrap());
+        b.app.make(Action::Undo);
+        assert!(shapes(&mut b).is_empty());
     }
     #[test]
     fn a_line_too() {

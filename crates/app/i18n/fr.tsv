@@ -216,7 +216,7 @@ La hoja está protegida	La feuille est protégée
 Mostrar comentario	Afficher le commentaire
 Ocultar comentario	Masquer le commentaire
 Quitar el hipervínculo	Supprimer l'hyperlien
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passe à la ligne suivante. Sans texte, elle est supprimée.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Entrée commence une autre ligne et Ctrl+Entrée valide. Sans texte, il est supprimé.
 Texto       	Texte        
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un site web (https://…), un e-mail (ana@…) ou un emplacement du classeur (#Feuille2!A1).
 # Conditional formatting
@@ -4167,7 +4167,6 @@ Cuadro de grupo	Zone de groupe
 Cuadro de lista	Zone de liste
 Editar el control	Modifier le contrôle
 Editar el control…	Modifier le contrôle…
-En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Cette liste accepte plusieurs choix, et RustyOffice ne sait pas encore les modifier
 Incremento	Pas
 Incremento por página	Pas par page
 La celda dice VERDADERO o FALSO.	La cellule indique VRAI ou FAUX.

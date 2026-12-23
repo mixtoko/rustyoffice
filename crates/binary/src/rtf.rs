@@ -53,6 +53,9 @@ struct Chars {
     size: u16,
     flags: u16,
     underline: u8,
+    /// As `underline`; only LibreOffice has words for it.
+    overline: u8,
+    over_color: u16,
     /// Superscript 1, subscript 2.
     vertical: u8,
     color: u16,
@@ -1646,9 +1649,15 @@ impl<'a> Reader<'a> {
             "cf" => self.state.chars.color = v.clamp(0, 4095) as u16,
             "cb" | "chcbpat" | "highlight" => self.state.chars.background = v.clamp(0, 4095) as u16,
             "ulnone" => self.state.chars.underline = 0,
+            "olnone" => self.state.chars.overline = 0,
+            "olc" => self.state.chars.over_color = v.clamp(0, 4095) as u16,
             "ul" | "ulw" | "uldb" | "uld" | "ulth" | "uldash" | "uldashd" | "uldashdd" | "ulwave" | "ulthd" | "ulthdash" | "ulthdashd" | "ulthdashdd" | "ulhwave" | "ulldash" | "ululdbwave" | "ulthldash" => {
                 const WORDS: [&str; 17] = ["ul", "ulw", "uldb", "uld", "ulth", "uldash", "uldashd", "uldashdd", "ulwave", "ulthd", "ulthdash", "ulthdashd", "ulthdashdd", "ulhwave", "ulldash", "ululdbwave", "ulthldash"];
                 self.state.chars.underline = if on { WORDS.iter().position(|x| *x == w).map_or(1, |k| k as u8 + 1) } else { 0 };
+            }
+            "ol" | "olw" | "oldb" | "old" | "olth" | "oldash" | "oldashd" | "oldashdd" | "olwave" | "olthd" | "olthdash" | "olthdashd" | "olthdashdd" | "olhwave" | "olldash" | "ololdbwave" | "olthldash" => {
+                const WORDS: [&str; 17] = ["ol", "olw", "oldb", "old", "olth", "oldash", "oldashd", "oldashdd", "olwave", "olthd", "olthdash", "olthdashd", "olthdashdd", "olhwave", "olldash", "ololdbwave", "olthldash"];
+                self.state.chars.overline = if on { WORDS.iter().position(|x| *x == w).map_or(1, |k| k as u8 + 1) } else { 0 };
             }
             "super" => self.state.chars.vertical = on as u8,
             "sub" => self.state.chars.vertical = 2 * on as u8,

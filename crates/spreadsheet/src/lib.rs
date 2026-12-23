@@ -217,7 +217,7 @@ pub struct Axis {
 }
 /// Whether an axis of a chart leaves its format to its cells.
 fn is_linked(a: &ooxml::chart::Axis) -> bool {
-    a.format.as_deref().is_none_or(|f| f == "General")
+    a.linked || a.format.as_deref().is_none_or(|f| f == "General")
 }
 
 impl Axis {
@@ -807,27 +807,31 @@ impl Workbook {
     }
     /// The axes without a format of their own take that of their cells.
     pub fn axes_as_cells(&self, g: &mut Chart, sheet: usize) {
-        for second in [false, true] {
-            let of = g.groups.iter().filter(|q| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct);
-            let code = self.source_format(of.flat_map(|q| &q.series).filter_map(|s| s.refs[2].as_deref()), sheet);
-            let axis = if second { &mut g.y2 } else { &mut g.y };
-            if let Some(code) = code.filter(|_| is_linked(axis)) {
-                axis.format = Some(code);
+        let codes = self.axis_formats(g, sheet);
+        for (axis, code) in [&mut g.x, &mut g.y, &mut g.y2].into_iter().zip(codes) {
+            if let Some((_, code)) = code.filter(|x| x.1 != axis.format.as_deref().unwrap_or("General")) {
+                (axis.format, axis.linked) = (Some(code), true);
             }
         }
-        if g.groups.iter().any(|q| q.kind.is_xy()) && is_linked(&g.x) {
-            let code = self.source_format(g.series().filter_map(|s| s.refs[1].as_deref()), sheet);
-            g.x.format = code.or(g.x.format.take());
-        }
     }
-    /// The format of the first cell of the first of those references that has a cell there.
-    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize) -> Option<String> {
-        let code = refs.find_map(|r| {
+    /// The format that the X, Y and second Y axes take from their cells, and the cell it is of:
+    /// only for those that leave it to them.
+    pub(crate) fn axis_formats(&self, g: &Chart, sheet: usize) -> [Option<((usize, u32, u32), String)>; 3] {
+        let of = |axis: &ooxml::chart::Axis, groups: &dyn Fn(&ooxml::chart::Group) -> bool, k: usize| {
+            let refs = g.groups.iter().filter(|q| groups(q)).flat_map(|q| &q.series).filter_map(|s| s.refs[k].as_deref());
+            is_linked(axis).then(|| self.source_format(refs, sheet)).flatten()
+        };
+        let y = |second: bool| move |q: &ooxml::chart::Group| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct;
+        [of(&g.x, &|_| g.groups.iter().any(|q| q.kind.is_xy()), 1), of(&g.y, &y(false), 2), of(&g.y2, &y(true), 2)]
+    }
+    /// The first cell there is that begins one of those references, and its format.
+    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize) -> Option<((usize, u32, u32), String)> {
+        refs.find_map(|r| {
             let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
             let r = Range::read(r)?;
-            self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())
-        });
-        code.filter(|c| c != "General" && c != "@")
+            let code = self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())?;
+            Some(((h, r.f0, r.c0), if code == "@" { "General".into() } else { code }))
+        })
     }
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {

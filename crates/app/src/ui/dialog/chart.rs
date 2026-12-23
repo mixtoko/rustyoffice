@@ -751,7 +751,7 @@ impl ChartDialog {
                     a.title = text(t);
                 }
                 if let Some(t) = self.changed(d, A_FORMAT) {
-                    a.format = text(t);
+                    (a.format, a.linked) = (text(t), false);
                 }
                 a.turn = turn.map_or(a.turn, |t| t.map(|t| t as f32));
                 a.min = min.unwrap_or(a.min);

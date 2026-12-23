@@ -218,3 +218,29 @@ fn empty_fields_at_the_end_stay() {
     e.sort_by(&mut l, 0, r("A2:B5"), &[(0, true)], false).unwrap();
     assert!(text(&l, &e).starts_with("a;b;;\n3;;\n2;x\n1;;;\n"), "{}", text(&l, &e));
 }
+/// A file of an old program goes on with its letters, unless what is typed does not fit in them
+/// or nothing says any more which they are.
+#[test]
+fn letters_of_dos_stay() {
+    let (mut l, mut e) = open(b"a\xA4o;caf\x82\n1;2\n");
+    e.write(&mut l, 0, vec![(1, 0, "ESPAÑA".into())]).unwrap();
+    assert_eq!(e.csv_bytes(&l).unwrap(), b"a\xA4o;caf\x82\nESPA\xA5A;2\n");
+    e.write(&mut l, 0, vec![(1, 1, "5 €".into())]).unwrap();
+    assert_eq!(text(&l, &e), "\u{feff}año;café\nESPAÑA;5 €\n");
+    e.write(&mut l, 0, vec![(0, 0, "x".into()), (1, 0, "y".into()), (1, 1, "z".into())]).unwrap();
+    assert_eq!(text(&l, &e), "\u{feff}x;café\ny;z\n");
+}
+/// The longest text that fits in a cell, also in a column of texts.
+#[test]
+fn the_longest_text_is_imported() {
+    use crate::csv::{detect, import, ColumnKind};
+    let t = "a".repeat(32_767);
+    let mut o = detect(t.as_bytes()).0;
+    for kinds in [vec![], vec![ColumnKind::Text], vec![ColumnKind::Date(0)]] {
+        o.kinds = kinds;
+        let (l, mut e) = import(t.as_bytes(), &o, "a").unwrap();
+        assert_eq!(l.visible(&l.sheets[0], 0, 0).len(), 32_767);
+        e.bytes(&l).unwrap();
+        assert!(import(format!("{t}a").as_bytes(), &o, "a").is_err());
+    }
+}

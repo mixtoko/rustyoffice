@@ -209,7 +209,7 @@ La hoja está protegida	Arkusz jest chroniony
 Mostrar comentario	Pokaż komentarz
 Ocultar comentario	Ukryj komentarz
 Quitar el hipervínculo	Usuń hiperłącze
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab przechodzi do następnego wiersza. Bez tekstu komentarz zostanie usunięty.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter zaczyna nowy wiersz, a Ctrl+Enter zatwierdza. Bez tekstu zostanie usunięty.
 Texto       	Tekst      
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Strona internetowa (https://…), e-mail (ana@…) lub miejsce w arkuszu kalkulacyjnym (#Arkusz2!A1).
 2 colores	2 kolory
@@ -4103,7 +4103,6 @@ Cuadro de grupo	Pole grupy
 Cuadro de lista	Pole listy
 Editar el control	Edytuj formant
 Editar el control…	Edytuj formant…
-En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Na tej liście można wybrać kilka pozycji, a RustyOffice jeszcze nie potrafi ich zmieniać
 Incremento	Krok
 Incremento por página	Krok strony
 La celda dice VERDADERO o FALSO.	Komórka pokazuje PRAWDA lub FAŁSZ.

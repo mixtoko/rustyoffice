@@ -127,6 +127,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 - Accepting Change Keyboard Shortcuts right after pressing a combination gives it to the command, without Assign in between.
+- Ctrl+Z and Ctrl+Y undo and redo in the document with the panel of special characters open.
 
 ### RustyCalc
 - The text of a turned shape is drawn turned with it, and also when only the text is turned.
@@ -220,6 +221,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter. Nor does a single letter in a column that already has others.
 - Rows and columns put in among others take their format, as a line more in an invoice; just under the titles, that of the data.
 - Columns of a CSV or a pivot table with texts in capitals are wide enough to read them whole.
+- The comment of a cell is written in one field, with its lines and with the long ones going on in the next row. It was eight separate lines, and what did not fit ended up together in the last one.
+- Dates grouped in a pivot table before they are placed bring their years with them. Only the months went in, and those of every year were added up together.
+- Renaming a table, or turning it into cells, also reaches the formulas with its name alone (`=ROWS(Table1)`), validations, conditional formats, names, charts and links.
+- The axes of a chart whose cells have a format such as that of a currency show it in LibreOffice too: in XLSX they came out as plain numbers.
+- CSV files of DOS (CP850 and CP437) are read and saved in their encoding. CP850 is recognized by its accents, and when in doubt the file is read as before; the encoding can be chosen when importing or in the band over the sheet.
+- A CSV with a text of exactly 32,767 characters, the most that fit in a cell, is imported.
+- The menu of a cell with a link copies its address.
+- Columns widened for a date or an amount leave some room for the letters of another program: without Calibri or Carlito, LibreOffice showed `###` in an ODS.
+- Justified cells open their spaces to fill the width of the cell in every line but the last of each paragraph, also printed and in PDF.
+- Lists over the cells where several can be chosen can be used, with the mouse or with the arrows and the space bar. What is chosen is kept in XLSX, and in ODS for RustyCalc.
+- Shapes copied in RustyImpress or RustyDraw are pasted in a sheet as shapes, with their colours, text, pictures and links. They came as a picture.
+- A formula that reads another workbook, written before this one had been saved, reads it when it is accepted again: it had to be typed anew.
 
 ### RustyWriter
 - Tracked changes of format, tables with text around them and the space between cells are kept in ODT. In ODT, the columns at the end of a document are filled one by one, as in Word.
@@ -303,6 +316,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
 - The cursor after a field (date, file name, page number) was drawn after its first letter, and only that letter
   looked selected.
+- The line above the letters is kept in RTF, in EPUB and when copying and pasting.
+- Repeating what was typed (Ctrl+Shift+Y) is a step of its own to undo, apart from the typing before it.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.

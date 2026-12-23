@@ -576,7 +576,9 @@ impl Runner {
             let mut q = ooxml::Package::from_bytes(b).expect("and it is a package");
             let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).expect("that is read");
         }
-        let _ = Editor::clip_as_drawing(b);
+        if let Ok(q) = Editor::clip_as_drawing(b) {
+            shapes_in_a_sheet(&q);
+        }
         if let Some(c) = ClippedChart::read(b) {
             chart_everywhere(&c);
         }
@@ -810,6 +812,24 @@ fn signatures(b: &[u8]) -> bool {
         }
     }
 }
+/// The shapes of a slide over the cells of a workbook.
+fn shapes_in_a_sheet(pptx: &[u8]) {
+    use odf::slides::to_sheet::{for_sheet, Reference as From};
+    use spreadsheet::shape_copy::{LooseShape, Reference};
+    let Ok(s) = for_sheet(pptx) else { return };
+    let references = s.references.into_iter().map(|(id, r)| (id, match r {
+        From::Picture(ext, b) => Reference::Picture(ext, b),
+        From::Link(to) => Reference::Link(to),
+    }));
+    let shape = LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
+    let mut q = spreadsheet::blank::template("Data");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("a new workbook is read");
+    let mut e = spreadsheet::edit::Editor::from_package(q).expect("and edited");
+    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape).is_ok() {
+        let b = e.bytes(&l).expect("a workbook with pasted shapes is saved");
+        whole("shapes pasted in a sheet", None, &b);
+    }
+}
 
 /// The chart that arrived, in a sheet and in a document.
 fn chart_everywhere(c: &presentation::edit::ClippedChart) {
@@ -1029,12 +1049,16 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
     }
 }
 
-/// Whether a sheet names a table before its list of them, such as in the text of a cell: nobody
-/// reads it there, and it stays when the table goes.
+/// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
+/// cell: nobody reads it there, and it stays when the table goes.
 fn stray_table(xlsx: &[u8]) -> bool {
     let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
     testdir::package::parts(xlsx).is_ok_and(|v| {
-        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j)))
+        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
+            // Nothing among the cells refers to another part.
+            let cells = place(b, b"<sheetData").zip(place(b, b"</sheetData>")).and_then(|(i, j)| b.get(i..j)).unwrap_or_default();
+            place(cells, b"r:id=").is_some() || place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j))
+        })
     })
 }
 /// Saves an edited workbook, and checks it if the one that was opened was `good`.
@@ -1129,6 +1153,8 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
 
 /// Cells of a workbook that is only read.
 const MAX_CELLS: usize = 1 << 19;
+/// Controls of a workbook that is changed: each change goes through all of them, and there are many.
+const MAX_CONTROLS: usize = 1000;
 
 fn sheets(b: &[u8]) -> bool {
     let xlsx = match odf::kind(b) {
@@ -1164,7 +1190,7 @@ fn sheets(b: &[u8]) -> bool {
         }
     }
     // A click on each control, and all of them saved.
-    if l.sheets.iter().any(|h| !h.controls.is_empty()) {
+    if (1..=MAX_CONTROLS).contains(&l.sheets.iter().map(|h| h.controls.len()).sum::<usize>()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
             let mut l = l.clone();
             for i in 0..l.sheets.len().min(MAX_EACH) {

@@ -63,3 +63,21 @@ fn in_a_header_and_with_the_brush() {
     };
     assert!(x.split("Ignorable=\"").nth(1).unwrap().split('"').next().unwrap().contains("ro"), "{x}");
 }
+#[test]
+fn it_goes_through_the_clipboard_and_to_an_epub() {
+    let mut e = Editor::blank();
+    e.write((e.start(), e.start()), "one two", &[]).unwrap();
+    over(&mut e, 0, 3, Some((Underline::Double, Some(0xFF0000))));
+    let html = crate::export::html(&e.doc, "t");
+    assert!(html.contains("<span style=\"text-decoration:overline\">one</span> two"), "{html}");
+    let simple = vec![("one".to_string(), Some((Underline::Simple, None))), (" two".to_string(), None)];
+    for h in [html.as_str(), "<p><span style='text-decoration: Overline'>one</span> two</p>", "<p><u style='text-decoration-line: underline overline'>one</u> two</p>"] {
+        let mut o = Editor::blank();
+        o.paste_html((o.start(), o.start()), h).unwrap();
+        assert_eq!(letters(&o.doc).into_iter().filter(|x| !x.0.trim().is_empty()).collect::<Vec<_>>(), simple, "{h}");
+    }
+    let book = crate::epub::write(&e.doc, &crate::epub::EpubOptions { title: "t".into(), author: String::new(), lang: "en".into(), cover: false, modified: 0 }).unwrap();
+    let mut q = ooxml::Package::from_bytes(book).unwrap();
+    let x = String::from_utf8(q.part("EPUB/chapter0001.xhtml").unwrap().to_vec()).unwrap();
+    assert!(x.contains("text-decoration: overline;text-decoration-style: double;text-decoration-color: #ff0000;\">one</span>"), "{x}");
+}

@@ -434,3 +434,60 @@ fn a_table_with_a_strange_relationship() {
     e.table_to_range(&mut l, 0, 0).unwrap();
     testdir::package::check("without its table", &e.bytes(&l).unwrap());
 }
+
+#[test]
+fn the_name_on_its_own_follows_the_table() {
+    use crate::validation::{Class, Validation};
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(6, 0, "=FILAS(tabla1)".into())]).unwrap();
+    e.define_name(&mut l, None, "Todo", None, "Tabla1").unwrap();
+    let v = Validation { class: Class::Own, f1: "ROWS(Tabla1)>E1".into(), ..Default::default() };
+    e.validate(&mut l, 0, Range::read("E1:E3").unwrap(), Some(v)).unwrap();
+    e.tail(&mut l, 0, |a, pre| {
+        for x in Tree::read(b"<r><conditionalFormatting sqref=\"F1:F2\"><cfRule type=\"expression\" priority=\"1\"><formula>F1&gt;ROWS(Tabla1)</formula></cfRule></conditionalFormatting></r>").unwrap().root.elems() {
+            assert!(pre.is_empty());
+            let at = a.root.children.iter().position(|c| matches!(c, ooxml::tree::Child::E(e) if e.is("dataValidations"))).unwrap();
+            a.root.children.insert(at, ooxml::tree::Child::E(x.clone()));
+        }
+        Ok(())
+    })
+    .unwrap();
+    // A pivot table that takes its data from the table.
+    let mut d = crate::pivot::Definition::fresh(0, Range::read("A1:C4").unwrap());
+    d.rows = vec![0];
+    d.values = vec![crate::pivot::Data::new(1, crate::pivot::Function::Sum)];
+    e.create_pivot(&mut l, &d, crate::pivot_edit::Target::NewSheet).unwrap();
+    e.dump(&l).unwrap();
+    let cache: String = e.package.names().find(|n| n.starts_with("xl/pivotcache/pivotcachedefinition") && n.ends_with(".xml")).unwrap().into();
+    let mut a = Tree::read(&e.package.part(&cache).unwrap()).unwrap();
+    a.root.walk_mut(&mut |x| {
+        if x.is("worksheetSource") {
+            x.remove_attr("ref");
+            x.remove_attr("sheet");
+            x.set_attr("name", "Tabla1");
+        }
+    });
+    e.package.set(&cache, a.write());
+
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.name = "Compras".into();
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    let check = |l: &Workbook, e: &mut Editor, n: &str| {
+        assert_eq!(l.sheets[0].formula(6, 0), Some(format!("ROWS({n})").into()));
+        assert_eq!(shown(l, "A7"), "3");
+        assert_eq!(l.names.iter().find(|x| x.name == "Todo").unwrap().formula, n);
+        assert_eq!(l.sheets[0].validations[0].f1, format!("ROWS({n})>E1"));
+        let x = String::from_utf8(e.package.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(x.contains(&format!("F1&gt;ROWS({n})")), "{x}");
+        assert_eq!(e.read_pivot(l, 1, 0).unwrap().origin, Range::read("A1:C4").unwrap());
+    };
+    check(&l, &mut e, "Compras");
+    let (l2, mut e2, _) = reread(&l, &mut e);
+    check(&l2, &mut e2, "Compras");
+    e.undo(&mut l, false);
+    assert_eq!(l.sheets[0].validations[0].f1, "ROWS(Tabla1)>E1");
+    // As normal cells, what named it names its cells.
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    assert_eq!(l.sheets[0].validations[0].f1, "ROWS(Hoja1!$A$2:$C$4)>E1");
+    assert_eq!(e.read_pivot(&l, 1, 0).unwrap().origin, Range::read("A1:C4").unwrap());
+}

@@ -15,6 +15,7 @@ pub struct HtmlRun {
     pub italic: bool,
     pub underline: bool,
     pub strike: bool,
+    pub overline: bool,
     pub link: Option<String>,
     /// Superscript (1) or subscript (-1).
     pub raised: i8,
@@ -65,6 +66,7 @@ struct Style {
     bold: bool,
     italic: bool,
     underline: bool,
+    overline: bool,
     strike: bool,
     link: Option<String>,
     raised: i8,
@@ -244,7 +246,7 @@ impl Reader {
                 }
                 if !l.is_empty() {
                     let e = self.stack.last().cloned().unwrap_or_default();
-                    self.current.push(HtmlRun { text: l.into(), bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link, raised: e.raised, code: true });
+                    self.current.push(HtmlRun { text: l.into(), bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: true });
                 }
             }
             if s.ends_with('\n') {
@@ -280,7 +282,7 @@ impl Reader {
             return;
         }
         let e = self.stack.last().cloned().unwrap_or_default();
-        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link, raised: e.raised, code: e.code };
+        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code };
         match d.last_mut() {
             Some(u) if HtmlRun { text: String::new(), ..u.clone() } == HtmlRun { text: String::new(), ..new.clone() } => u.text.push_str(&new.text),
             _ => d.push(new),
@@ -472,6 +474,9 @@ impl Reader {
             }
             if st.contains("text-decoration:underline") || st.contains("text-decoration-line:underline") {
                 e.underline = true;
+            }
+            if st.contains("text-decoration") && st.contains("overline") {
+                e.overline = true;
             }
             if st.contains("line-through") {
                 e.strike = true;

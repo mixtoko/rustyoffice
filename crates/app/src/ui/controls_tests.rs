@@ -3,7 +3,7 @@ use super::data::DataAction;
 use super::data_tools::Tool;
 use super::tests::Bench;
 use super::*;
-use ::spreadsheet::controls::Kind;
+use ::spreadsheet::controls::{Control, Kind};
 
 fn book() -> Vec<u8> {
     let mut q = ::spreadsheet::blank::template("Hoja1");
@@ -128,6 +128,33 @@ fn a_list_with_the_mouse_and_the_keys() {
     b.key(Key::Esc, false);
     b.key(Key::Down, false);
     assert_eq!(cell(&mut b, 0, 7), "5");
+}
+#[test]
+fn a_list_with_several() {
+    let mut b = with(Kind::List, "F1:F7", "");
+    b.key(Key::Esc, false);
+    b.app.edit(|e, v| {
+        let c = Control { multi: true, ..v.workbook.sheets[0].controls[0].clone() };
+        e.remove_control(&mut v.workbook, 0, 0)?;
+        e.insert_control(&mut v.workbook, 0, c)
+    });
+    b.paint();
+    let picked = |b: &mut Bench| b.app.sheet_view().unwrap().workbook.sheets[0].controls[0].picked.clone();
+    let c = area(&b, 0);
+    let row = |n: f32| (c[0] + 10., c[1] + 1. + 17. * n + 8.);
+    for (n, now) in [(2., vec![3]), (0., vec![1, 3]), (2., vec![1])] {
+        b.click(row(n).0, row(n).1);
+        assert_eq!(picked(&mut b), now);
+    }
+    // The arrows go through it, and the space bar chooses.
+    b.key(Key::Down, false);
+    assert_eq!(picked(&mut b), [1]);
+    b.key(Key::Char(' '), false);
+    b.key(Key::End, false);
+    b.key(Key::Enter, false);
+    assert_eq!(picked(&mut b), [1, 4, 7]);
+    b.key(Key::Char('z'), true);
+    assert_eq!(picked(&mut b), [1, 4]);
 }
 #[test]
 fn a_drop_down_list() {

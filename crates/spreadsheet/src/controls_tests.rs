@@ -75,6 +75,42 @@ fn options_and_lists() {
     assert_eq!((l.control_choice(0, c), l.control_items(0, c, 1, 9)), (3, vec!["dos".to_string(), "tres".into()]));
 }
 #[test]
+fn several_of_a_list() {
+    let list = |more: &str| shape(1, "List", BOX, &format!("<x:FmlaRange>$A$1:$A$5</x:FmlaRange><x:FmlaLink>$D$5</x:FmlaLink><x:SelType>Multi</x:SelType>{more}"), "");
+    for (more, parts) in [("<x:MultiSel>2,4</x:MultiSel>", &[][..]), ("", &[(1, "objectType=\"List\" fmlaRange=\"$A$1:$A$5\" selType=\"extended\" multiSel=\"4, 2\"")])] {
+        let b = book(&list(more), parts).write().unwrap();
+        let (mut l, mut e) = open(b.clone());
+        let picked = |l: &Workbook| l.sheets[0].controls[0].picked.clone();
+        assert_eq!(picked(&l), [2, 4]);
+        // Nothing is written for having opened it.
+        let part = |b: Vec<u8>, p: &str| Package::from_bytes(b).unwrap().part(p).unwrap();
+        for p in ["xl/drawings/v.vml"].into_iter().chain((!parts.is_empty()).then_some("xl/ctrlProps/c1.xml")) {
+            if parts.is_empty() || p != "xl/drawings/v.vml" {
+                assert_eq!(part(e.bytes(&l).unwrap(), p), part(b.clone(), p));
+            }
+        }
+        for (n, now) in [(5, vec![2, 4, 5]), (2, vec![4, 5]), (1, vec![1, 4, 5])] {
+            assert!(e.pick_control(&mut l, 0, 0, n).unwrap());
+            assert_eq!(picked(&l), now);
+            assert_eq!(picked(&open(e.bytes(&l).unwrap()).0), now);
+        }
+        // Not those that are not there, nor its cell.
+        assert!(!e.pick_control(&mut l, 0, 0, 6).unwrap() && !e.pick_control(&mut l, 0, 0, 0).unwrap() && !e.pick_control(&mut l, 0, 3, 1).unwrap());
+        assert_eq!(l.visible(&l.sheets[0], 4, 3), "");
+        for _ in 0..3 {
+            e.undo(&mut l, false).unwrap();
+        }
+        assert_eq!(picked(&l), [2, 4]);
+        for n in [2, 4] {
+            e.pick_control(&mut l, 0, 0, n).unwrap();
+        }
+        assert!(picked(&open(e.bytes(&l).unwrap()).0).is_empty());
+    }
+    let odd = (0..200_000).map(|n| n.to_string()).collect::<Vec<_>>().join(",") + ",-1,x,99999999999";
+    let (l, _) = open(book(&list(&format!("<x:MultiSel>{odd}</x:MultiSel>")), &[]).write().unwrap());
+    assert_eq!(l.sheets[0].controls[0].picked.len(), ooxml::form_controls::MAX_PICKED);
+}
+#[test]
 fn hostile_controls() {
     let odd = ["", "=", "$", "XFE1", "A1048577", "Nadie!A1", "'", "'!'!A1", "#REF!", "[1]Hoja1!A1", "http://a/b", "A1:XFD1048576", "a_name", "$D$4+1"];
     let at = ["-1, -2, -3, -4, -5, -6, -7, -8", "99999999999, 0, 99999999999, 0, 0, 0, 0, 0", "3, 0, 3, 0, 1, 0, 1, 0", BOX];

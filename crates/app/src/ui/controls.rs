@@ -142,7 +142,6 @@ impl App {
         let Some(c) = self.control_of(k) else { return };
         match c.kind {
             Kind::Button => self.notify("RustyOffice no ejecuta macros: este botón no hace nada"),
-            Kind::List | Kind::Drop if c.multi => self.notify("En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos"),
             Kind::Drop => self.open_control(k, &c),
             Kind::Check | Kind::Radio => {
                 self.edit(|e, v| e.press_control(&mut v.workbook, v.idx, k));
@@ -161,7 +160,8 @@ impl App {
         if items.is_empty() {
             return self.notify("La lista está vacía: sus celdas se eligen en Editar el control");
         }
-        let entry = |(n, t): (u32, String)| op(format!("{} {t}", if n == now { "✓" } else { "    " }), "", cmd(Tool::Choose(k as u16, n)));
+        let several: Vec<bool> = self.sheet_view().map(|v| (skip + 1..).zip(&items).map(|(n, _)| v.workbook.control_picked(v.idx, c, n)).collect()).unwrap_or_default();
+        let entry = |(n, t): (u32, String)| op(format!("{} {t}", if several.get((n - skip - 1) as usize) == Some(&true) { "✓" } else { "    " }), "", cmd(Tool::Choose(k as u16, n)));
         let (x, y) = spot.map_or(self.mouse, |b| (b[0], b[1] + b[3] + 1.));
         self.open_menu(x, y, (skip + 1..).zip(items).map(entry).collect());
         if let Some(m) = &mut self.menu {
@@ -172,13 +172,23 @@ impl App {
     pub(super) fn choose_control(&mut self, k: usize, n: i64) {
         let Some(c) = self.control_of(k) else { return };
         if c.multi {
-            return self.press_control(k);
+            let n = n.clamp(0, u32::MAX.into()) as u32;
+            self.go_in_list(k, n);
+            self.edit(|e, v| e.pick_control(&mut v.workbook, v.idx, k, n));
+            return;
         }
         let was = self.sheet_view().map_or(0, |v| v.workbook.control_choice(v.idx, &c));
         self.edit(|e, v| e.set_control(&mut v.workbook, v.idx, k, n));
         if let Some(v) = self.sheet_view() {
             v.show_choice(k, was);
         }
+    }
+    /// Puts the keyboard in a line of a list where several can be chosen.
+    fn go_in_list(&mut self, k: usize, n: u32) {
+        let Some(v) = self.sheet_view() else { return };
+        let was = if v.held.line.0 == k { v.held.line.1 } else { 0 };
+        v.held.line = (k, n);
+        v.show_choice(k, was);
     }
     /// Some steps of a bar, or of its pages.
     fn step_control(&mut self, k: usize, d: i64, page: bool) {
@@ -229,6 +239,31 @@ impl App {
         // Up is the one before in a list, and more in a number.
         let up = if c.kind == Kind::Spin { 1 } else { -1 };
         let now = self.sheet_view().map_or(0, |v| i64::from(v.workbook.control_choice(v.idx, &c)));
+        if c.multi && c.kind == Kind::List {
+            let Some((at, count)) = self.sheet_view().map(|v| (if v.held.line.0 == i { v.held.line.1 } else { 0 }, v.workbook.control_count(v.idx, &c))) else { return false };
+            let to = match k {
+                Key::Up => at.saturating_sub(1),
+                Key::Down => at.saturating_add(1),
+                Key::PageUp => at.saturating_sub(8),
+                Key::PageDown => at.saturating_add(8),
+                Key::Home => 1,
+                Key::End => count,
+                Key::Char(' ') | Key::Enter => {
+                    if at > 0 {
+                        self.choose_control(i, at.into());
+                    }
+                    return true;
+                }
+                _ => {
+                    self.hold_control(None);
+                    return false;
+                }
+            };
+            if count > 0 {
+                self.go_in_list(i, to.clamp(1, count));
+            }
+            return true;
+        }
         match k {
             Key::Char(' ') | Key::Enter if matches!(c.kind, Kind::Check | Kind::Radio | Kind::Button | Kind::Drop) => self.press_control(i),
             Key::Down | Key::F4 if c.kind == Kind::Drop && (m.alt || k == Key::F4) => self.press_control(i),

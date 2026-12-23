@@ -88,6 +88,12 @@ impl Definition {
         let extra = self.extra.iter().filter(|x| x.base == column).map(|x| &x.by);
         self.grouped.get(&column).into_iter().chain(extra).filter_map(|by| if let By::Steps { unit, .. } = by { *unit } else { None }).collect()
     }
+    /// The fields that go with a column of dates in groups, the biggest unit first: without its
+    /// years, a month would be that of all of them.
+    pub fn with_column(&self, column: usize) -> Vec<usize> {
+        let v: BTreeMap<Unit, usize> = self.extra.iter().enumerate().filter(|x| x.1.base == column).filter_map(|(k, x)| if let By::Steps { unit: Some(u), .. } = &x.by { Some((*u, self.width() + k)) } else { None }).collect();
+        v.into_values().rev().collect()
+    }
     /// Groups a column of dates by those units, all with the same bounds. The smallest one stays
     /// in the column, and each of the others is a field of its own, before it.
     pub fn group_dates(&mut self, l: &Workbook, column: usize, units: &BTreeSet<Unit>, start: Option<f64>, end: Option<f64>, step: f64) -> Result<(), String> {

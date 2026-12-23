@@ -209,7 +209,7 @@ La hoja está protegida	A folla está protexida
 Mostrar comentario	Amosar comentario
 Ocultar comentario	Agochar comentario
 Quitar el hipervínculo	Retirar a hiperligazón
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab pasa á liña seguinte. Sen texto, elimínase.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Intro comeza outra liña e Ctrl+Intro acepta. Sen texto, bórrase.
 Texto       	Texto       
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Unha web (https://…), un correo (ana@…) ou un sitio do libro (#Folla2!A1).
 2 colores	2 cores
@@ -4103,7 +4103,6 @@ Cuadro de grupo	Cadro de grupo
 Cuadro de lista	Cadro de lista
 Editar el control	Editar o control
 Editar el control…	Editar o control…
-En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Nesta lista pódense escoller varios, e RustyOffice aínda non sabe cambialos
 Incremento	Incremento
 Incremento por página	Incremento por páxina
 La celda dice VERDADERO o FALSO.	A cela di VERDADEIRO ou FALSO.

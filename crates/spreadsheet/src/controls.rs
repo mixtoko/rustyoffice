@@ -4,7 +4,7 @@ use crate::edit::{err, Content, Editor, R};
 use crate::eval::{cell_value, Value};
 use crate::objects::bbox;
 use crate::{Anchor, Point, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use ooxml::form_controls::well_formed;
+use ooxml::form_controls::{picks, picks_text, well_formed};
 use ooxml::tree::{Child, Elem, Tree};
 use std::sync::Arc;
 
@@ -79,10 +79,17 @@ impl Workbook {
     }
     /// Which one of its list is chosen, from 1.
     pub fn control_choice(&self, i: usize, c: &Control) -> u32 {
+        if c.multi {
+            return c.picked.first().copied().unwrap_or(0);
+        }
         match self.control_value(i, &c.link) {
             Some(Value::Num(n)) if (0. ..1e6).contains(&n) => n as u32,
             _ => c.chosen,
         }
+    }
+    /// Whether the one in place `n` of a list, from 1, is chosen.
+    pub fn control_picked(&self, i: usize, c: &Control, n: u32) -> bool {
+        if c.multi { c.picked.binary_search(&n).is_ok() } else { self.control_choice(i, c) == n }
     }
     /// How many a list has: the rows of its cells.
     pub fn control_count(&self, i: usize, c: &Control) -> u32 {
@@ -161,6 +168,27 @@ impl Editor {
         Ok(true)
     }
 
+    /// Chooses the one in place `n`, from 1, of a list where several can be, or no longer does.
+    /// `false` if there is not such a one.
+    pub fn pick_control(&mut self, l: &mut Workbook, i: usize, k: usize, n: u32) -> R<bool> {
+        let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
+        let Some(c) = h.controls.get(k).filter(|c| c.multi && matches!(c.kind, Kind::List | Kind::Drop) && n > 0 && n <= l.control_count(i, c)) else { return Ok(false) };
+        if h.protected {
+            return Err("La hoja está protegida".into());
+        }
+        let mut picked = c.picked.clone();
+        match picked.binary_search(&n) {
+            Ok(at) => _ = picked.remove(at),
+            Err(_) if picked.len() >= ooxml::form_controls::MAX_PICKED => return Ok(false),
+            Err(at) => picked.insert(at, n),
+        }
+        self.whole(l, (i, spot(c)), |_, l| {
+            Arc::make_mut(&mut Arc::make_mut(&mut l.sheets[i]).controls)[k].picked = picked;
+            Ok(())
+        })?;
+        Ok(true)
+    }
+
     /// Writes what the controls have now, in their drawing and in their parts.
     pub(crate) fn sync_controls(&mut self, l: &Workbook) -> R<()> {
         for (i, h) in l.sheets.iter().enumerate() {
@@ -173,7 +201,11 @@ impl Editor {
                         let s = l.control_state(i, k);
                         ("Checked", "checked", [State::Off.code(), State::Off.word()], [s.code().into(), s.word().into()])
                     }
-                    Kind::List | Kind::Drop if !c.multi => {
+                    Kind::List | Kind::Drop if c.multi => {
+                        let n = picks_text(&c.picked);
+                        ("MultiSel", "multiSel", [""; 2], [n.clone(), n])
+                    }
+                    Kind::List | Kind::Drop => {
                         let n = l.control_choice(i, c).to_string();
                         ("Sel", "sel", ["0"; 2], [n.clone(), n])
                     }
@@ -193,13 +225,15 @@ impl Editor {
             let q = &mut self.package;
             let Ok(mut a) = Tree::read(&well_formed(q.part(&part).map_err(err)?)) else { continue };
             let all: std::collections::HashMap<&str, &Said> = list.iter().map(|(c, s)| (c.id.as_str(), s)).collect();
+            // Several chosen are the same with other spaces between them.
+            let same = |name: &str, a: &str, b: &str| a == b || name.eq_ignore_ascii_case("MultiSel") && picks(a) == picks(b);
             let mut changed = false;
             let mut marks: Vec<_> = list.iter().map(|_| a.new("x:_")).collect();
             for e in a.root.elems_mut().filter(|e| e.is("shape")) {
                 let Some((name, _, [usual, _], [now, _])) = e.attr("id").and_then(|i| all.get(&*i).copied()) else { continue };
                 let Some(d) = e.child_mut("ClientData") else { continue };
                 let old = d.child(name).map(|x| x.text().trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| usual.to_string());
-                if old != *now {
+                if !same(name, &old, now) {
                     changed = true;
                     let mark = marks.pop();
                     put(d, name, if now == usual { "" } else { now }, mark);
@@ -211,7 +245,7 @@ impl Editor {
             for (c, (_, name, [_, usual], [_, now])) in &list {
                 let Some(p) = c.part.as_ref().filter(|p| q.exists(p)) else { continue };
                 let Ok(mut a) = Tree::read(&q.part(p).map_err(err)?) else { continue };
-                if a.root.attr(name).as_deref().unwrap_or(usual) != now {
+                if !same(name, a.root.attr(name).as_deref().unwrap_or(usual), now) {
                     if now == usual { a.root.remove_attr(name) } else { a.root.set_attr(name, now) }
                     q.set(p, a.write());
                 }

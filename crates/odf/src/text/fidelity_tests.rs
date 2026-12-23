@@ -86,6 +86,10 @@ fn the_room_above_the_footnotes_is_kept() {
     let odt = from_docx(&docx).unwrap().bytes;
     // And its number does not touch the text of the note.
     assert!(part(&odt, "styles.xml").contains("text:note-class=\"footnote\" style:num-suffix=\" \""));
+    // A document that does not say how its notes are numbered: those at the end go in roman numbers.
+    let plain = odt_write::write(&model::Doc::default()).unwrap();
+    let styles = part(&plain, "styles.xml");
+    assert!(styles.contains("note-class=\"footnote\" style:num-suffix=\" \"  style:num-format=\"1\"") && styles.contains("note-class=\"endnote\" style:num-suffix=\" \"  style:num-format=\"i\""), "{styles}");
     let back = to_docx(&odt).unwrap().bytes;
     assert!((open(&back).note_gap.unwrap() - 6.2).abs() < 0.1);
 }

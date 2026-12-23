@@ -102,6 +102,23 @@ fn what_is_not_read() {
     write(&mut b, 8, "='//srv/x/[a.xlsx]H'!A1");
     assert!(note(&b).contains("red"), "{}", note(&b));
 }
+/// Written before this one has a folder: once saved, accepting the same formula again reads it.
+#[test]
+fn accepted_again_once_saved() {
+    let dir = testdir::TempDir::new("books-ui-again");
+    csv(&dir, "otro.csv", "5\n");
+    let mut b = Bench::new();
+    b.action(Action::New);
+    write(&mut b, 0, "=[otro.csv]otro!A1*2");
+    done(&mut b);
+    assert_ne!(see(&mut b, 0, 0), "10");
+    saved(&mut b, dir.join("uno.xlsx"));
+    b.app.sheet_view().unwrap().go_to_cell(0, 0);
+    b.key(Key::F2, false);
+    b.key(Key::Enter, false);
+    done(&mut b);
+    assert_eq!(see(&mut b, 0, 0), "10");
+}
 #[test]
 fn saved_elsewhere() {
     let dir = testdir::TempDir::new("books-ui-place");

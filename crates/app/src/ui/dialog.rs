@@ -36,6 +36,7 @@ mod pages;
 mod header_footer;
 mod story;
 pub(super) mod form;
+mod lines;
 mod analysis;
 mod compute;
 pub(super) mod solving;
@@ -279,6 +280,7 @@ pub(super) struct Dialog {
     pub fields: HashMap<u8, TextField>,
     pub focus: u8,
     from: HashMap<u8, usize>,
+    sights: HashMap<u8, lines::Sight>,
     /// How far down the rows are, when they do not all fit in the window, and the control that was in view.
     scroll: f32,
     shown: Option<u8>,
@@ -320,7 +322,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -624,6 +626,9 @@ impl App {
         self.dialog = Some(d);
     }
     pub(super) fn dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        if self.dialog.as_ref().is_some_and(|d| d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines)) && self.lines_key(k, m) {
+            return None;
+        }
         let d = self.dialog.as_mut()?;
         let focus = d.order.iter().find(|x| x.0 == d.focus).copied();
         let kind = focus.map(|x| x.1);
@@ -702,7 +707,7 @@ impl App {
             return self.give_dialog(tab, Box::new(s));
         }
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
-            let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
+            let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(30_000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
         } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
             let s: String = s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
@@ -713,7 +718,7 @@ impl App {
         let mouse = self.mouse;
         let Some(d) = self.dialog.as_mut() else { return };
         let lists: Vec<u8> = d.order.iter().filter(|x| x.1 == Kind::List).map(|x| x.0).collect();
-        let mut taken = false;
+        let mut taken = Self::lines_wheel(d, mouse, dy);
         for id in lists {
             if d.bboxes.get(&id).is_some_and(|c| inside(*c, mouse.0, mouse.1)) {
                 let v = d.from.entry(id).or_default();
