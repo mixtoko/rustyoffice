@@ -334,3 +334,29 @@ fn broken_files_too() {
     e.bytes(&l).unwrap();
     assert_eq!(l.visible(&l.sheets[0], 0, 1), "0");
 }
+
+/// An array that cannot be computed leaves on opening the cells it had in the file: they are not of
+/// anybody when something else is saved.
+#[test]
+fn what_an_array_had_is_not_left_loose() {
+    for new in ["_xlfn.SEQUENCE(3)of:=1</f>", "_xlfn.SEQUENCE(2)</f>"] {
+        let (mut l, mut e) = with("<row r=\"3\"><c r=\"C3\"><v>7</v></c></row>", "");
+        e.write(&mut l, 0, vec![(0, 0, "=SECUENCIA(3)".into())]).unwrap();
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let part = "xl/worksheets/sheet1.xml";
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap().replace("_xlfn.SEQUENCE(3)</f><v>1</v>", new);
+        assert!(s.contains(new) && s.contains("ref=\"A1:A3\""), "{s}");
+        q.set(part, s.into_bytes());
+        let b = q.write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        assert!(l.sheets[0].cell(2, 0).is_none());
+        e.write(&mut l, 0, vec![(2, 1, "=A1:A9".into())]).unwrap();
+        e.bytes(&l).unwrap();
+        e.insert(&mut l, 0, Axis2::Rows, 1, 2).unwrap();
+        e.bytes(&l).unwrap();
+        e.insert(&mut l, 0, Axis2::Rows, 2, -1).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "5".into())]).unwrap();
+        e.bytes(&l).unwrap();
+    }
+}

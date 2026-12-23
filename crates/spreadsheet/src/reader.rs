@@ -1180,6 +1180,13 @@ impl Workbook {
         if !sin.is_empty() {
             let before: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
             let photos = recalc::complete(&mut l, &sin);
+            let full = |c: Option<&Cell>| c.is_some_and(|c| c.kind != Kind::Blank);
+            for f in photos.iter().filter(|f| f.formula.is_none() && full(f.cell.as_ref())) {
+                let (i, f, c) = f.pos;
+                if !full(l.sheets[i].cell(f, c)) {
+                    Arc::make_mut(&mut l.sheets[i]).arrays.left.insert((f, c));
+                }
+            }
             let mut last: Option<(usize, Range)> = None;
             for f in photos.iter().filter(|f| !l.sheets[f.pos.0].arrays.is_empty()).map(|f| f.pos).collect::<Vec<_>>() {
                 // The cells of an array come one after the other.

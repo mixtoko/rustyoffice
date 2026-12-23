@@ -1443,7 +1443,7 @@ impl Editor {
             if self.k[i].empty() {
                 continue;
             }
-            if !l.sheets[i].arrays.is_empty() {
+            if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
                 self.mark_fresh(i, &l.sheets[i]);
                 if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
                     self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;

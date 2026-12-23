@@ -153,8 +153,10 @@ pub(crate) fn operate(l: &mut Workbook, i: usize, own: bool, name: &str, op: &Op
             Op::Shift { axis: Axis2::Columns, .. } => move_columns(h, op),
             _ => move_rows(h, op),
         }
-        if !h.arrays.is_empty() {
-            for a in std::mem::take(&mut h.arrays).iter() {
+        if !h.arrays.is_empty() || !h.arrays.left.is_empty() {
+            let old = std::mem::take(&mut h.arrays);
+            h.arrays.left = old.left.iter().filter_map(|p| place(op, p.0, p.1)).collect();
+            for a in old.iter() {
                 if let Some(range) = move_range(a.range, op) {
                     h.arrays.set((range.f0, range.c0), Some(crate::arrays::Array { range, ..*a }));
                 }
@@ -369,7 +371,7 @@ fn used(h: &Sheet) -> (u32, u32) {
 #[cfg(test)]
 pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
     use std::collections::BTreeSet;
-    let lines = |h: &Sheet| {
+    let lines = |h: &Sheet, unknown: bool| {
         let mut h = h.clone();
         // The file does not say it of a hidden one.
         let height = h.height.clone();
@@ -377,11 +379,17 @@ pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
         (h.rows, h.cells, h.texts, h.formulas, h.bases) = Default::default();
         (h.arrays, h.height, h.no_value, h.previous_heights) = (Default::default(), Axis::new(h.height.default, vec![]), Default::default(), Default::default());
         h.warnings.clear();
+        // What an array without a result had is still in the file.
+        if unknown {
+            h.used = (0, 0);
+        }
         format!("{h:#?}")
     };
     assert_eq!(a.sheets.len(), b.sheets.len());
     for (x, y) in a.sheets.iter().zip(&b.sheets) {
-        let (p, q) = (lines(x), lines(y));
+        let some = |h: &Sheet| h.arrays.iter().any(|a| h.no_value.contains(&a.anchor()));
+        let unknown = some(x) || some(y);
+        let (p, q) = (lines(x, unknown), lines(y, unknown));
         if let Some((n, (_, r))) = p.lines().zip(q.lines()).enumerate().find(|(_, (p, q))| !results && p != q) {
             panic!("«{}»: {} is not {r}", x.name, p.lines().skip(n.saturating_sub(4)).take(5).collect::<String>());
         }
