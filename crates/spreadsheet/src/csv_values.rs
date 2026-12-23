@@ -22,7 +22,7 @@ pub(crate) enum With {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Date {
-    order: Order,
+    pub(crate) order: Order,
     sep: u8,
     /// Two digits for the day and the month, and for the year.
     pads: [bool; 3],
@@ -30,7 +30,7 @@ pub(crate) struct Date {
     time: Option<(u8, bool, bool)>,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Order {
+pub(crate) enum Order {
     Dmy,
     Mdy,
     Ymd,

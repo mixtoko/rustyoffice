@@ -4063,6 +4063,58 @@ tecla::Espacio	Espazo
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, co que escribas; Esc déixao.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí non se pode debuxar: comeza dentro da páxina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para unha gráfica, escolla columnas coas mesmas filas, ou filas coas mesmas columnas
+Apellidos	Apelidos
+Código postal	Código postal
+Elegir archivo…	Escoller ficheiro…
+Insertar un campo…	Inserir un campo…
+País	País
+Provincia	Provincia
+Copiar la dirección del enlace	Copiar o enderezo da ligazón
+Insertar leyenda…	Inserir lenda…
+Color de fondo de la celda…	Cor de fondo da cela…
+Sombreado: otro color…	Sombreado: outra cor…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrástrao ao seu sitio e preme fóra del para comezar a usalo
+Barra de desplazamiento	Barra de desprazamento
+Botón de opción	Botón de opción
+Casilla de verificación	Caixa de verificación
+Celda vinculada	Cela vinculada
+Celdas de la lista	Celas da lista
+Control de número	Control de número
+Cuadro de grupo	Cadro de grupo
+Cuadro de lista	Cadro de lista
+Editar el control	Editar o control
+Editar el control…	Editar o control…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Nesta lista pódense escoller varios, e RustyOffice aínda non sabe cambialos
+Incremento	Incremento
+Incremento por página	Incremento por páxina
+La celda dice VERDADERO o FALSO.	A cela di VERDADEIRO ou FALSO.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	A cela di cal do grupo está escollida: 1, 2, 3…
+La celda dice el número.	A cela di o número.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	A cela di que liña da lista está escollida: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	A lista está baleira: as súas celas escóllense en Editar o control
+Opción	Opción
+Usar los controles con el teclado	Usar os controis co teclado
+vacía: ninguna	baleira: ningunha
+Insertar control	Inserir control
+Más…	Máis…
+Codificación: {}	Codificación: {}
+Fechas: {}	Datas: {}
+Hay fechas que parecen {} y se han quedado como texto	Hai datas que semellan {} e quedaron como texto
+Lo que has cambiado en la hoja se pierde.	O que cambiaches na folla pérdese.
+Puede haber acentos mal leídos	Pode haber acentos mal lidos
+Separador: {}	Separador: {}
+Todo está en una columna: puede que el separador sea otro	Todo está nunha columna: pode que o separador sexa outro
+Volver a leer	Volver ler
+¿Volver a leer «{}»?	Volver ler «{}»?
+Hay conceptos repetidos, cada uno en su porción.	Hai conceptos repetidos, cada un na súa porción.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Hai conceptos repetidos, cada un na súa porción: para sumalos, fai antes unha táboa dinámica (Datos)
+Súmalos antes con una tabla dinámica.	Súmaos antes cunha táboa dinámica.
+{}: escribe un número entre 1 y {}	{}: escribe un número entre 1 e {}
+No se puede volver a leer el archivo: {}	Non se pode volver ler o ficheiro: {}
+Insertar tabla a medida…	Inserir táboa a medida…
+Copiado como imagen	Copiado como imaxe
+Este objeto no se puede copiar	Este obxecto non se pode copiar
+Este objeto solo se puede copiar como imagen: no se ha cortado	Este obxecto só se pode copiar como imaxe: non se cortou
 1 imagen	1 imaxe
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Calquera poderá ler a copia. Un PDF protéxese co seu propio contrasinal na lapela Seguranza, ao exportalo.
 Cualquiera podrá leerlos.	Calquera poderá lelos.
@@ -4073,3 +4125,5 @@ Posición y tamaño sin proteger	Posición e tamaño sen protexer
 Quitar la protección de posición y tamaño	Quitar a protección de posición e tamaño
 Proteger posición y tamaño	Protexer posición e tamaño
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} xa existe e é outra clase de ficheiro: non se sobrescribe. O documento vai primeiro e o resultado despois.
+Suprarrayado	Sobreliñado
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word non ten sobreliñado e non o amosará. En ODT vese tamén en LibreOffice.

@@ -29,6 +29,7 @@ pub(super) enum Hr {
     /// Hyperlinks in slides and drawings.
     Link,
     OpenLink,
+    CopyLink,
     RemoveLink,
 }
 
@@ -126,6 +127,7 @@ impl App {
             Hr::Character(c) => self.insert_char(c),
             Hr::ClosePanel => self.herr.special_chars = None,
             Hr::Link => self.open_slide_link(),
+            Hr::CopyLink => return self.slide_link_address().map(WindowCommand::Copy),
             Hr::OpenLink => return self.go_to_slide_link(),
             Hr::RemoveLink => self.remove_slide_link(),
         }

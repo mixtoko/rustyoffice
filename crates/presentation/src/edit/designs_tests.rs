@@ -216,3 +216,78 @@ fn a_new_chart_follows_the_colors() {
     e.set_colors_and_fonts("Mine", c, "Arial", "Arial").unwrap();
     assert_eq!(e.chart(0, id, &mut f).unwrap().0.series().next().unwrap().color, Some(0x123456));
 }
+
+/// A master with a button that goes to a slide, as templates have: the slide may not come to another
+/// file, or may be deleted, and no link leads to where there is nothing.
+#[test]
+fn the_buttons_of_a_master_lead_somewhere() {
+    let mut o = other();
+    o.ensure_masters();
+    let master = o.entries()[0].part.clone();
+    let mut q = Package::from_bytes(o.bytes().unwrap()).unwrap();
+    let slide = q.relationships("ppt/presentation.xml").into_values().find(|r| r.kind == "slide" && r.target.ends_with("slide1.xml")).unwrap().target;
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let xml = text(&mut q, &master);
+    let button = "<p:sp><p:nvSpPr><p:cNvPr id=\"900\" name=\"Home\"><a:hlinkClick r:id=\"rIdHome\" action=\"ppaction://hlinksldjump\"/></p:cNvPr><p:cNvSpPr/><p:nvPr userDrawn=\"1\"/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"500000\" cy=\"500000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:sp>";
+    assert!(xml.contains("</p:spTree>"));
+    q.set(&master, xml.replace("</p:spTree>", &format!("{button}</p:spTree>")).into_bytes());
+    let rels = rels_path(&master);
+    let r = text(&mut q, &rels).replace("</Relationships>", &format!("<Relationship Id=\"rIdHome\" Type=\"{REL}/slide\" Target=\"/{slide}\"/></Relationships>"));
+    q.set(&rels, r.into_bytes());
+    let file = q.write().unwrap();
+    sound(&file);
+    let buttons = |b: &[u8]| {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.starts_with("ppt/slidemasters/slidemaster")).map(String::from).collect();
+        let v: Vec<String> = names.iter().map(|n| text(&mut q, n)).collect();
+        (v.iter().filter(|x| x.contains("name=\"Home\"")).count(), v.iter().filter(|x| x.contains("hlinksldjump")).count())
+    };
+    // To another file: the button comes, and leads nowhere.
+    let mut e = Editor::blank();
+    let mut from = Editor::new(file.clone()).unwrap();
+    e.import_slides(&mut from, &[1], 1, true).unwrap();
+    for _ in 0..2 {
+        let b = e.bytes().unwrap();
+        sound(&b);
+        testdir::package::check("slides with the button of their master", &b);
+        assert_eq!(buttons(&b), (1, 0));
+    }
+    // Here: as long as its slide is there; back if the slide comes back.
+    let mut e = Editor::new(file).unwrap();
+    assert_eq!(buttons(&e.bytes().unwrap()), (1, 1));
+    let k = e.state.slides.iter().position(|d| key(&d.part) == key(&slide)).unwrap();
+    e.delete_slide(k).unwrap();
+    let b = e.bytes().unwrap();
+    sound(&b);
+    testdir::package::check("a presentation without the slide of the button", &b);
+    assert_eq!(buttons(&b), (1, 0));
+    assert!(e.undo(false));
+    assert_eq!(buttons(&e.bytes().unwrap()), (1, 1));
+}
+
+/// Files whose lists are inside of others: the relationships that nobody asked to remove stay,
+/// and the new ones do not take an identifier that is already there.
+#[test]
+fn lists_inside_of_lists() {
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let wrap = |s: &str, name: &str| {
+        let i = s.find(&format!("<{name}")).unwrap();
+        let open = &s[i..=i + s[i..].find('>').unwrap()];
+        format!("{}{open}{}</{name}>", &s[..i], &s[i..])
+    };
+    let file = Editor::blank().bytes().unwrap();
+    let mut q = Package::from_bytes(file.clone()).unwrap();
+    let x = wrap(&text(&mut q, "ppt/presentation.xml"), "p:presentation");
+    q.set("ppt/presentation.xml", x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    testdir::package::check("a list of slides inside of another", &e.bytes().unwrap());
+
+    let mut q = Package::from_bytes(file).unwrap();
+    let n = "ppt/slides/_rels/slide1.xml.rels";
+    let x = wrap(&text(&mut q, n), "Relationships");
+    q.set(n, x.into_bytes());
+    let mut o = Editor::new(q.write().unwrap()).unwrap();
+    let mut e = Editor::blank();
+    e.import_slides(&mut o, &[0], 1, true).unwrap();
+    testdir::package::check("relationships inside of others", &e.bytes().unwrap());
+}

@@ -73,7 +73,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) => return None,
     })
 }
 
@@ -289,6 +289,7 @@ impl App {
             italic: f.italic,
             underline: f.underline.then_some(document::Underline::Simple),
             underline_color: None,
+            overline: None,
             strike: f.strike as u8,
             color: f.color,
             fill: None,

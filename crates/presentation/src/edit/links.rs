@@ -129,7 +129,30 @@ impl Editor {
         }
         Ok(())
     }
+    /// On saving: what is no slide and leads to one that is not there, as the button of a master
+    /// that goes to the first one, is written without the link. What it was goes to `aside`.
+    pub(super) fn without_dead_links(&mut self, current: &HashSet<String>, aside: &mut Vec<(String, Option<Change>)>) {
+        let owners: Vec<String> = self.q.names().filter(|n| n.ends_with(".rels")).map(|n| n.trim_end_matches(".rels").replacen("_rels/", "", 1)).collect();
+        for p in owners.into_iter().filter(|p| !current.contains(p) && *p != key(&self.pres_part)) {
+            let rp = key(&rels_path(&p));
+            if !self.q.relationships(&p).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) {
+                continue;
+            }
+            let mut read = |n: &str| self.q.part(n).ok().and_then(|b| Tree::read(&b).ok());
+            let (Some(mut xml), Some(mut rels)) = (read(&p), read(&rp)) else { continue };
+            drop_dead_links(&mut xml, &mut rels, dir_of(&p), current);
+            for (n, t) in [(p, xml), (rp, rels)] {
+                let before = self.q.changes.get(&n).cloned();
+                // A part that is not in the file yet keeps the capitals of its name.
+                let name = before.as_ref().map_or_else(|| n.clone(), |c| c.0.clone());
+                self.q.set(&name, t.write());
+                aside.push((n, before));
+            }
+        }
+    }
 }
+/// A part changed in the package.
+type Change = (String, Option<Arc<Vec<u8>>>);
 /// Takes away the links to slides that are not in `current`. Returns whether there were any.
 pub(super) fn drop_dead_links(xml: &mut Tree, rels: &mut Tree, dir: &str, current: &HashSet<String>) -> bool {
     let dead: Vec<String> = list_rels(rels, dir).into_iter().filter(|(_, r)| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))).map(|r| r.0).collect();

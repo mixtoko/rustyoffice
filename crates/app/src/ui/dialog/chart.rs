@@ -176,6 +176,24 @@ struct Typed {
     left: usize,
 }
 
+/// Whether a pie or a ring has several slices of the same name: each row is one, nothing is added up.
+fn repeated_slices(g: &Chart) -> bool {
+    let of = |q: &Group| matches!(q.kind, ChartKind::Circular { .. });
+    g.groups.iter().filter(|q| of(q)).flat_map(|q| q.series.first()).any(|s| {
+        let mut seen = std::collections::HashSet::new();
+        s.categories.iter().filter(|c| !c.trim().is_empty()).any(|c| !seen.insert(c.trim().to_lowercase()))
+    })
+}
+impl App {
+    /// Says it of a chart just made in the sheet.
+    pub(in crate::ui) fn tell_repeated_slices(&mut self, k: usize) {
+        let h = self.sheet_view().and_then(|v| v.sheet());
+        if h.is_some_and(|h| matches!(h.objects.get(k).map(|o| &o.content), Some(::spreadsheet::Content::Chart(g)) if repeated_slices(g))) {
+            self.notify("Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)");
+        }
+    }
+}
+
 struct ChartDialog {
     place: Place,
     was: Chart,
@@ -1260,6 +1278,10 @@ impl ChartDialog {
                     v.push(vec![label("Agujero (%)"), field(HOLE)]);
                 }
                 v.push(vec![check(LEFTWARD, "Hacia la izquierda", q.counterclockwise)]);
+                if repeated_slices(&self.g) {
+                    v.push(vec![Control::Muted("Hay conceptos repetidos, cada uno en su porción.".into())]);
+                    v.push(vec![Control::Muted("Súmalos antes con una tabla dinámica.".into())]);
+                }
             }
             ChartKind::Radar { filled } => v.push(vec![check(FILLED, "Relleno", filled)]),
             ChartKind::Stock => {

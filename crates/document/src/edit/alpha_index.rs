@@ -170,6 +170,12 @@ impl Editor {
     /// Puts the alphabetical index before the paragraph at the cursor, or updates the one there
     /// is. `page` gives the page of a paragraph.
     pub fn insert_alphabetical_index(&mut self, sel: Selection, title: &str, letters: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        if sel.0 != sel.1 && self.current_index().is_none() {
+            return self.as_one(|e| {
+                let s = e.index_room(sel)?;
+                e.insert_alphabetical_index(s, title, letters, page)
+            });
+        }
         let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
         let entries: Vec<(String, String, Option<usize>)> = self.index_entries().into_iter().map(|(p, a, b)| (a, b, page(p))).collect();
         let lines = index_lines(&entries, letters);

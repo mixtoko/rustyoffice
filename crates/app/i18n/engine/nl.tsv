@@ -300,7 +300,7 @@ El documento está anidado demasiado hondo.	Het document is te diep genest.
 El documento es demasiado grande.	Het document is te groot.
 No es un documento de texto ODF.	Het is geen ODF-tekstdocument.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Macro's worden niet uitgevoerd en blijven alleen bewaard bij opslaan in dezelfde OpenDocument-indeling.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	De macro's konden niet worden bewaard: het zijn er te veel of ze zijn beschadigd.
+Las macros no se han podido conservar.	De macro's konden niet worden bewaard.
 Los índices se ven como texto: no se actualizan.	Indexen worden als tekst weergegeven: ze worden niet bijgewerkt.
 Las formas de dibujo no se ven.	Tekenvormen worden niet weergegeven.
 Los objetos incrustados se ven como imagen fija.	Ingesloten objecten worden als stilstaand beeld weergegeven.
@@ -1035,12 +1035,21 @@ algunas transiciones se cambian por un fundido	sommige overgangen worden vervang
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	sommige effecten gaan verloren (weerspiegelingen, schuine randen, binnenschaduwen of tweekleurige afbeeldingen)
 las líneas diagonales de las celdas se pierden	de diagonale lijnen van cellen gaan verloren
 hay imágenes que no se muestran: entre todas ocupan demasiado	sommige afbeeldingen worden niet getoond: samen zijn ze te groot
+El mínimo es mayor que el máximo	Het minimum is groter dan het maximum
+Los controles de esta hoja no se pueden cambiar aquí	De besturingselementen van dit blad kunnen hier niet worden gewijzigd
+No se puede poner ese control	Dat besturingselement kan niet worden ingevoegd
+Un CSV no guarda controles: guárdalo como Excel u ODS	Een CSV bewaart geen besturingselementen: sla op als Excel of ODS
+ese control ya no está	dat besturingselement is er niet meer
+La hoja tiene controles que RustyOffice no sabe mover	Het blad heeft besturingselementen die RustyOffice niet kan verplaatsen
 las animaciones no se leen	animaties worden niet gelezen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	sommige acties van koppelingen gaan verloren (bij aanwijzen met de muis, macro's, programma's of aangepaste voorstellingen)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	De patronen en kleurverlopen van de cellen worden in ODS als een effen kleur opgeslagen.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Pictogrammen die een voor een zijn gekozen in een voorwaardelijke opmaak, worden in ODS opgeslagen als die van hun set.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	De bereiken met toestemming van een beveiligd blad worden niet in ODS opgeslagen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Wat in een beveiligd blad mag, wordt in ODS maar deels opgeslagen: sorteren, opmaken en de bereiken met toestemming niet.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	de selectie bevat maar een deel van een benoemde sectie: selecteer die helemaal
+las columnas no van dentro de una tabla: selecciona también texto de fuera	kolommen kunnen niet binnen een tabel: selecteer ook tekst erbuiten
+la tabla es demasiado grande	de tabel is te groot
 las formas dibujadas en las páginas de notas se pierden	de vormen die op de notitiepagina's zijn getekend, gaan verloren
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	de positie is beschermd: dat zet u uit in Positie, grootte en effecten (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	de grootte is beschermd: dat zet u uit in Positie, grootte en effecten (F4)

@@ -459,6 +459,10 @@ impl L<'_, '_> {
                     c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
                     c.underline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")))
                 }
+                "ro:overline" => {
+                    c.overline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")));
+                    c.overline_color = x.attr("w:color").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                }
                 "w:vertAlign" => {
                     c.vertical = Some(match x.attr("w:val") {
                         Some("superscript") => Vert::Super,

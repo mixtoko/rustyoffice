@@ -1,7 +1,9 @@
 //! CSV import choosing separator, quotes, encoding and the type of each column,
 //! and the options used when a sheet is saved as CSV.
 use super::data::{DataAction, Panel, ROW_H};
+use super::csv_band::Band;
 use super::*;
+use ::spreadsheet::csv_reading::Reading;
 use ::spreadsheet::csv::{self, Options, Output, ColumnKind, ENCODINGS};
 
 pub(super) struct PanelCsv {
@@ -26,6 +28,8 @@ pub(super) struct PanelCsv {
     from_col: usize,
     /// Only the options to save as CSV.
     output: bool,
+    /// The tab that already shows this file, if it is being read again.
+    again: Option<u64>,
 }
 /// Its place among the separators, and width of a letter in its preview.
 const FIXED: u8 = 8;
@@ -151,12 +155,32 @@ impl App {
         if tabs && bytes.contains(&b'\t') {
             o.sep = b'\t';
         }
+        self.csv_dialog(path.to_path_buf(), bytes, m.len(), o, None);
+        true
+    }
+    fn csv_dialog(&mut self, path: PathBuf, bytes: Vec<u8>, size: u64, o: Options, again: Option<u64>) {
         let other = TextField::new(&if SEPARATORS.iter().any(|x| x.0 == o.sep) { String::new() } else { (o.sep as char).to_string() });
         let row = TextField::new(&(o.from + 1).to_string());
-        let mut p = PanelCsv { tab: self.current_tab(), focus: None, other, row, cuts: TextField::new(""), path: path.to_path_buf(), bytes, size: m.len(), o, sample: String::new(), view: vec![], lines: vec![], column: 0, from_col: 0, output: false };
+        let cuts = TextField::new(&o.cuts.iter().flatten().map(u32::to_string).collect::<Vec<_>>().join(", "));
+        let mut p = PanelCsv { tab: self.current_tab(), focus: None, other, row, cuts, path, bytes, size, o, sample: String::new(), view: vec![], lines: vec![], column: 0, from_col: 0, output: false, again };
         p.redo(true);
         self.data.panel = Some(Panel::Csv(Box::new(p)));
-        true
+    }
+    /// The dialog to read again the file of the tab in view.
+    pub(super) fn reread_csv(&mut self) {
+        let Some((t, b)) = self.tabs.get(self.current).and_then(|t| Some((t, t.csv.as_ref()?))) else { return };
+        let (id, path, o) = (t.id, b.path.clone(), b.reading.suggested.clone());
+        let head = || {
+            use std::io::Read;
+            let f = std::fs::File::open(&path)?;
+            let (size, mut v) = (f.metadata()?.len(), vec![]);
+            f.take(START).read_to_end(&mut v)?;
+            Ok::<_, std::io::Error>((v, size))
+        };
+        match head() {
+            Ok((v, size)) => self.csv_dialog(path, v, size, o, Some(id)),
+            Err(e) => self.notify(trf!("No se puede volver a leer el archivo: {}", e)),
+        }
     }
     /// Data > CSV options: how sheets are written when saved as CSV.
     pub(super) fn output_options(&mut self) {
@@ -164,7 +188,7 @@ impl App {
         let o = Options { sep: s.sep, quotes: Some(b'"'), code: s.code, from: 0, point: s.always_quote, join: false, kinds: vec![], cuts: None };
         let own = if SEPARATORS.iter().any(|x| x.0 == s.sep) { String::new() } else { (s.sep as char).to_string() };
         let other = TextField::new(&own);
-        let p = PanelCsv { tab: self.current_tab(), focus: None, other, row: TextField::new("1"), cuts: TextField::new(""), path: PathBuf::new(), bytes: vec![], size: 0, o, sample: String::new(), view: vec![], lines: vec![], column: 0, from_col: 0, output: true };
+        let p = PanelCsv { tab: self.current_tab(), focus: None, other, row: TextField::new("1"), cuts: TextField::new(""), path: PathBuf::new(), bytes: vec![], size: 0, o, sample: String::new(), view: vec![], lines: vec![], column: 0, from_col: 0, output: true, again: None };
         self.data.panel = Some(Panel::Csv(Box::new(p)));
     }
     pub(super) fn csv_action(&mut self, a: DataAction) {
@@ -247,7 +271,9 @@ impl App {
         let title = p.path.file_name().map_or(name.clone(), |n| n.to_string_lossy().into_owned());
         let large = p.size > LARGE;
         self.add_tab(title, View::Loading);
+        let again = p.again.and_then(|id| Some((id, self.tabs.iter().find(|t| t.id == id)?.is_modified())));
         let Some(t) = self.tabs.last_mut() else { return };
+        t.csv = Some(Box::new(Band { reading: Reading::chosen(&p.o), path: p.path.clone(), again }));
         t.is_loading = true;
         let (id, closed, em) = (t.id, t.closed.clone(), self.sender.clone());
         let read = move || {
@@ -274,6 +300,12 @@ impl App {
     pub(super) fn imported(&mut self, id: u64, r: Result<Box<(::spreadsheet::Workbook, ::spreadsheet::edit::Editor)>, String>) {
         let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
         t.is_loading = false;
+        let again = t.csv.as_mut().and_then(|b| b.again.take());
+        let r = match (r, again) {
+            // What there was stays as it was.
+            (Err(e), Some(old)) => return self.not_read_again(id, old.0, e),
+            (r, _) => r,
+        };
         match r {
             Ok(x) => {
                 let (l, e) = *x;
@@ -282,6 +314,9 @@ impl App {
                 t.editor = Some(e);
             }
             Err(e) => t.view = View::Error(e),
+        }
+        if let Some(old) = again {
+            self.replace_tab(id, old);
         }
     }
     pub(super) fn csv_key(&mut self, k: Key, m: Mods, text: Option<&str>) {

@@ -1219,7 +1219,17 @@ Todos como de fábrica	Redefinir todos
 Pulsar otro atajo	Pressionar outro atalho
 Pulsa la combinación, o Esc para dejarlo	Pressione a combinação ou Esc para cancelar
 Alt y una letra abre los menús: añade Ctrl	Alt e uma letra abre os menus: adicione Ctrl
+Apellidos	Sobrenome
+Código postal	CEP
+Elegir archivo…	Escolher arquivo…
+Provincia	Estado
+Copiar la dirección del enlace	Copiar o endereço do link
+Lo que has cambiado en la hoja se pierde.	O que você alterou na planilha será perdido.
+No se puede volver a leer el archivo: {}	Não é possível ler o arquivo novamente: {}
+Insertar tabla a medida…	Inserir tabela sob medida…
+{}: escribe un número entre 1 y {}	{}: digite um número entre 1 e {}
 1 imagen	1 imagem
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualquer pessoa poderá ler a cópia. Um PDF é protegido com sua própria senha na guia Segurança, ao exportá-lo.
 Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} já existe e é outro tipo de arquivo: não é substituído. O documento vem primeiro e o resultado depois.
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	O Word não tem linha por cima e não a mostrará. Em ODT, ela também aparece no LibreOffice.

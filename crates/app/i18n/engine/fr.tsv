@@ -307,7 +307,7 @@ El documento está anidado demasiado hondo.	Le document est trop profondément i
 El documento es demasiado grande.	Le document est trop volumineux.
 No es un documento de texto ODF.	Ce n'est pas un document texte ODF.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Les macros ne s'exécutent pas et ne sont conservées qu'en enregistrant dans le même format OpenDocument.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	Les macros n'ont pas pu être conservées : elles sont trop nombreuses ou endommagées.
+Las macros no se han podido conservar.	Les macros n'ont pas pu être conservées.
 Los índices se ven como texto: no se actualizan.	Les index s'affichent comme du texte : ils ne sont pas mis à jour.
 Las formas de dibujo no se ven.	Les formes de dessin ne s'affichent pas.
 Los objetos incrustados se ven como imagen fija.	Les objets incorporés s'affichent sous forme d'images fixes.
@@ -1055,12 +1055,21 @@ algunas transiciones se cambian por un fundido	certaines transitions sont rempla
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	certains effets sont perdus (reflets, biseaux, ombres internes ou images en deux tons)
 las líneas diagonales de las celdas se pierden	les lignes diagonales des cellules sont perdues
 hay imágenes que no se muestran: entre todas ocupan demasiado	certaines images ne sont pas affichées : ensemble, elles sont trop volumineuses
+El mínimo es mayor que el máximo	Le minimum est supérieur au maximum
+Los controles de esta hoja no se pueden cambiar aquí	Les contrôles de cette feuille ne peuvent pas être modifiés ici
+No se puede poner ese control	Ce contrôle ne peut pas être inséré
+Un CSV no guarda controles: guárdalo como Excel u ODS	Un CSV ne conserve pas les contrôles : enregistrez-le en Excel ou ODS
+ese control ya no está	ce contrôle n’existe plus
+La hoja tiene controles que RustyOffice no sabe mover	La feuille contient des contrôles que RustyOffice ne sait pas déplacer
 las animaciones no se leen	les animations ne sont pas lues
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	certaines actions des liens sont perdues (au survol de la souris, macros, programmes ou diaporamas personnalisés)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les motifs et les dégradés des cellules sont enregistrés en ODS comme une couleur unie.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icônes choisies une à une dans une mise en forme conditionnelle sont enregistrées en ODS comme celles de leur jeu.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Les plages autorisées d'une feuille protégée ne sont pas enregistrées en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ce qui est permis dans une feuille protégée n'est enregistré en ODS qu'en partie : ni le tri, ni la mise en forme, ni les plages autorisées.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	la sélection ne prend qu'une partie d'une section nommée : sélectionnez-la en entier
+las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
+la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la position est protégée : cela se retire dans Position, taille et effets (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la taille est protégée : cela se retire dans Position, taille et effets (F4)

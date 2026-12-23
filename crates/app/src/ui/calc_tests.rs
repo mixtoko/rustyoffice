@@ -201,7 +201,8 @@ fn sheet_printing() {
     b.app.dialog_action(Act::Choose(1, 2));
     {
         let d = b.app.dialog.as_mut().unwrap();
-        d.set(3, "1");
+        // One page wide and as many high as needed, unless something else is typed.
+        assert_eq!((d.text(3), d.text(4)), ("1", ""));
         d.set(5, "$1:$2");
         d.set(6, "a");
     }
@@ -224,6 +225,21 @@ fn sheet_printing() {
     assert_eq!(sheet(&b).print.breaks, (vec![], vec![2]));
 }
 
+#[test]
+fn justify_from_the_menu() {
+    use ::spreadsheet::styles::HAlign;
+    let mut b = Bench::new();
+    b.action(Action::New);
+    write(&mut b, "a long text");
+    b.key(Key::Enter, false);
+    bbox(&mut b, "a1");
+    let h = |b: &mut Bench| workbook(b).styles.style(sheet(b).style(0, 0)).h;
+    b.app.make(Action::HAlign(3));
+    assert_eq!(h(&mut b), HAlign::Justify);
+    assert!(b.app.menu_with(Action::HAlign(3)).is_some(), "it is in the Format menu");
+    b.app.make(Action::Undo);
+    assert_ne!(h(&mut b), HAlign::Justify);
+}
 #[test]
 fn insert_image() {
     let mut b = Bench::new();

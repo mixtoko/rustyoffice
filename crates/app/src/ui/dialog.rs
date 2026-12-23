@@ -27,9 +27,10 @@ mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
 mod names;
+mod new_table;
 pub(super) mod books;
 mod pages;
 mod header_footer;
@@ -86,6 +87,8 @@ pub(super) enum Open {
     Chart,
     /// A new chart in a document or a slide.
     NewChart,
+    /// A table of the size that is typed.
+    NewTable,
     Note,
     Link,
     Series,
@@ -504,6 +507,7 @@ impl App {
                 Open::Validation => self.open_validation(),
                 Open::Chart => self.open_chart(),
                 Open::NewChart => self.open_new_chart(),
+                Open::NewTable => self.open_table_size(),
                 Open::Note => self.open_note(),
                 Open::Link => self.open_link(),
                 Open::Protect(i) => self.open_protect(i, true),

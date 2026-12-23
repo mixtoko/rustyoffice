@@ -133,7 +133,7 @@ impl App {
         }
     }
     /// Starts typing at the end of a shape, or in the first cell of a table.
-    pub(super) fn type_in(&mut self, id: u32) {
+    pub(in crate::ui) fn type_in(&mut self, id: u32) {
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.ensure(f);

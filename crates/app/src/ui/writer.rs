@@ -32,6 +32,8 @@ pub(super) enum Extra {
     DifferentFirst,
     Link,
     RemoveLink,
+    OpenLink,
+    CopyLink,
     Paragraph,
     SpecialChars,
     ColumnBreak,
@@ -198,6 +200,12 @@ impl App {
                 self.edit_word(|e, s| e.title_page(s, !on));
             }
             Extra::Link => self.open_writer_dialog(What::Link),
+            Extra::OpenLink => return self.link_at_cursor().and_then(|d| self.follow_link(d)),
+            Extra::CopyLink => {
+                let d = self.link_at_cursor()?;
+                // A mail address is wanted as it is read.
+                return Some(WindowCommand::Copy(d.strip_prefix("mailto:").map_or(d.clone(), String::from)));
+            }
             Extra::RemoveLink => self.edit_word(|e, s| e.remove_link(s)),
             Extra::Paragraph => self.open_para_form(0),
             // The same panel in every app.
@@ -238,6 +246,23 @@ impl App {
                 }
             }
         }
+        None
+    }
+    fn link_at_cursor(&self) -> Option<String> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        v.editor()?.link_at(v.current_selection()?.1)
+    }
+    /// Opens the target of a link: a place of this document, a web, a mail address or, after asking, a file.
+    pub(super) fn follow_link(&mut self, d: String) -> Option<WindowCommand> {
+        if let Some(m) = d.strip_prefix('#').filter(|_| matches!(self.view(), Some(View::Word(_)))) {
+            self.go_to_bookmark(m);
+            return None;
+        }
+        // Only web and mail: never files or programs.
+        if ooxml::is_safe_link(&d) {
+            return Some(WindowCommand::OpenExternal(d));
+        }
+        self.ask_file_link(&d);
         None
     }
     pub(super) fn go_to_bookmark(&mut self, name: &str) {
@@ -351,6 +376,18 @@ impl App {
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
         ]
     }
+    /// What can be done with the link at the cursor, besides changing it.
+    fn of_a_link() -> [bar::Choice; 3] {
+        let f = |m: Extra| Action::Writer(m);
+        [op("Abrir hipervínculo", "", f(Extra::OpenLink)), op("Copiar la dirección del enlace", "", f(Extra::CopyLink)), op("Quitar hipervínculo", "", f(Extra::RemoveLink))]
+    }
+    /// For the menu of a misspelled word that is also a link; otherwise, nothing.
+    pub(super) fn misspelled_link(&self) -> Vec<bar::Choice> {
+        if self.link_at_cursor().is_none() {
+            return vec![];
+        }
+        [rule(), op("Editar hipervínculo…", "", Action::Writer(Extra::Link))].into_iter().chain(Self::of_a_link()).collect()
+    }
     /// What RustyWriter adds to the right-click menu.
     pub(super) fn writer_context(&self) -> Vec<bar::Choice> {
         let Some(View::Word(v)) = self.view() else { return vec![] };
@@ -361,7 +398,7 @@ impl App {
         let link = e.link_at(s.1).is_some();
         o.push(op(if link { "Editar hipervínculo…" } else { "Hipervínculo…" }, "", f(Extra::Link)));
         if link {
-            o.push(op("Quitar hipervínculo", "", f(Extra::RemoveLink)));
+            o.extend(Self::of_a_link());
         }
         match e.comment_at(s.1) {
             Some(i) => o.extend([op("Responder al comentario…", "", f(Extra::Reply(i))), op("Eliminar el comentario", "", f(Extra::DeleteComment(i)))]),

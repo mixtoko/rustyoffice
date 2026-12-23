@@ -1086,9 +1086,26 @@ fn sheets(b: &[u8]) -> bool {
                 for (k, c) in l.sheets[i].controls.clone().iter().enumerate().take(20) {
                     let _ = (spreadsheet::controls::place(&l.sheets[i], c), l.control_items(i, c, l.control_choice(i, c), 20), l.control_number(i, c));
                     let _ = e.press_control(&mut l, i, k);
+                    let _ = e.set_control(&mut l, i, k, k as i64);
                 }
             }
             let _ = e.bytes(&l);
+            // Rows and columns through them, their sheet with another name, and one more, changed
+            // and removed.
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                use spreadsheet::edit::Axis2;
+                let _ = (e.insert(&mut l, i, Axis2::Rows, 2, 3), e.insert(&mut l, i, Axis2::Columns, 1, -1), e.insert(&mut l, i, Axis2::Rows, 1, -2));
+                let _ = e.rename(&mut l, i, &format!("Otra {i}"));
+                let kinds = spreadsheet::controls::KINDS;
+                let mut c = spreadsheet::controls::Control { kind: kinds[i % kinds.len()], link: "$A$1".into(), text: "<a> &".into(), anchor: [0, 1, 2, 3, 2, 1, 5, 3], ..Default::default() };
+                if let Ok(k) = e.insert_control(&mut l, i, c.clone()) {
+                    c.source = "$B$1:$B$9".into();
+                    let _ = (e.change_control(&mut l, i, k, &c), e.remove_control(&mut l, i, 0));
+                }
+            }
+            if let Ok(b) = e.bytes(&l) {
+                let _ = Package::from_bytes(b).ok().map(|mut q| spreadsheet::Workbook::from_package(&mut q, &mut |_| {}));
+            }
         }
     }
     // The links to other workbooks: as if they led to this one, somewhere else, and broken.
