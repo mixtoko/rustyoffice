@@ -569,9 +569,85 @@ fn only_what_is_the_same_in_all_the_pages_is_laid_out_once() {
     for (i, p) in build(&d).iter().enumerate() {
         assert!(p.text().split_whitespace().any(|w| w == (i + 1).to_string()), "{i}: {}", p.text());
     }
-    // And the first page may have another.
+}
+/// Once for each different one, or in each page if it does not depend only on its text.
+#[test]
+fn how_many_times_a_header_is_laid_out() {
+    let head = |b: Paragraph| Some(Arc::new(vec![Block::Paragraph(b)]));
+    let long = || {
+        let mut d = doc((0..60).map(|i| Block::Paragraph(para(&format!("texto {i}")))).collect());
+        d.sections[0].headers[0] = head(para("igual"));
+        d
+    };
+    let laid = |d: &Document| {
+        crate::pages::STORIES.set(0);
+        let p = build(d);
+        assert!(p.len() > 3);
+        (p, crate::pages::STORIES.get())
+    };
+    let shown = |p: &[Page], what: &str| p.iter().map(|p| p.text().contains(what)).collect::<Vec<_>>();
+    let all = |v: Vec<bool>| v.into_iter().all(|x| x);
+    let (p, n) = laid(&long());
+    assert!(all(shown(&p, "igual")));
+    assert_eq!(n, 1);
+    // The first page with another, and even and odd ones.
+    let mut d = long();
     d.sections[0].title_page = true;
-    d.sections[0].headers[1] = head(vec![Block::Paragraph(para("portada"))]);
-    let v: Vec<bool> = build(&d).iter().map(|p| p.text().contains("igual")).collect();
-    assert!(!v[0] && v[1..].iter().all(|x| *x), "{v:?}");
+    d.sections[0].headers[1] = head(para("portada"));
+    let (p, n) = laid(&d);
+    assert_eq!((shown(&p, "portada").iter().filter(|x| **x).count(), n), (1, 2));
+    assert!(p[0].text().contains("portada") && !p[0].text().contains("igual") && all(shown(&p[1..], "igual")));
+    let mut d = long();
+    d.even_and_odd_headers = true;
+    d.sections[0].headers[2] = head(para("pares"));
+    let (p, n) = laid(&d);
+    assert_eq!(n, 2);
+    assert!(p.iter().enumerate().all(|(i, p)| p.text().contains("pares") == (i % 2 == 1) && p.text().contains("igual") == (i % 2 == 0)));
+    // The heading of each page.
+    let mut d = long();
+    d.shows_headings = true;
+    for (i, b) in d.sections[0].blocks.iter_mut().enumerate().filter(|x| x.0 % 5 == 0) {
+        let Block::Paragraph(p) = b else { continue };
+        *p = para(&format!("capítulo{i}"));
+        (p.prop.style, p.prop.outline) = ("Heading1".into(), Some(0));
+    }
+    let kind = document::fields::parse("STYLEREF 1").unwrap();
+    let mut h = para("en ");
+    push_run(&mut h, RunContent::Field(Arc::new(document::fields::Field { kind, cached: "nada".into(), case: None })));
+    d.sections[0].headers[0] = head(h);
+    let (p, n) = laid(&d);
+    let said = |p: &Page| p.text().split_whitespace().skip_while(|w| *w != "en").nth(1).unwrap().to_string();
+    // The first pages are also closed before the rest, to be seen soon.
+    assert!(n >= p.len());
+    assert!((1..p.len()).any(|i| said(&p[i]) != said(&p[0])), "{}", said(&p[0]));
+    // What is not only its text, a note or a comment, is laid out in each one.
+    let mut d = long();
+    let mut h = para("con nota");
+    push_run(&mut h, RunContent::Note(0));
+    d.notes.push(Note { mark: "7".into(), blocks: vec![Block::Paragraph(para("la nota"))], final_: false, id: "1".into() });
+    d.sections[0].headers[0] = head(h);
+    let (p, n) = laid(&d);
+    assert!(n >= p.len() && all(shown(&p, "con nota")));
+    let mut d = long();
+    let mut h = para("comentado");
+    h.chunks[0].prop = Arc::new(PropC { comment: Some("0".into()), ..(*h.end).clone() });
+    d.comments = vec![Comment { id: "0".into(), text: "ojo".into(), ..Default::default() }];
+    d.sections[0].headers[0] = head(h);
+    let (p, n) = laid(&d);
+    assert!(n >= p.len() && p.iter().all(|p| p.balloons.len() == 1));
+    // Two sections, one wider, with the same header: it goes to the right of each.
+    let mut d = long();
+    let mut h = para("igual");
+    h.prop.align = Align::Right;
+    d.sections[0].headers[0] = head(h);
+    let mut wide = d.sections[0].clone();
+    wide.width = 500.;
+    d.sections.push(wide);
+    let (p, n) = laid(&d);
+    assert_eq!(n, 2);
+    for p in &p {
+        let t = p.texts.iter().find(|t| &*t.shape.text == "igual").unwrap();
+        assert!((t.x + t.w - (p.width - 20.)).abs() < 1., "{} {} {}", t.x, t.w, p.width);
+    }
+    assert!(p[0].width != p[p.len() - 1].width);
 }
