@@ -876,3 +876,29 @@ fn text_next_to_the_number_of_a_note_is_not_a_sign() {
         assert_eq!(part(&docx, "word/footnotes.xml").matches("Ibíd.").count(), 1);
     }
 }
+
+/// Words around the number of the notes are seen, and they are still those of all the notes when
+/// it is saved.
+#[test]
+fn words_around_the_number_of_a_note() {
+    let note = |t: &str| format!("<text:p>a<text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body><text:p>{t}</text:p></text:note-body></text:note></text:p>");
+    for (signs, notes, want, kept) in [
+        ("style:num-prefix=\"Nota \" style:num-suffix=\": \"", 1, "Nota 1: uno", "style:num-prefix=\"Nota \" style:num-suffix=\": \""),
+        ("style:num-suffix=\"º\"", 1, "1º uno", " style:num-suffix=\"º \""),
+        ("style:num-prefix=\"(nota\u{a0}\" style:num-suffix=\" del autor)\"", 2, "(nota\u{a0}1 del autor) uno", "style:num-prefix=\"(nota\u{a0}\" style:num-suffix=\" del autor) \""),
+    ] {
+        let body: String = ["uno", "dos"][..notes].iter().map(|t| note(t)).collect();
+        let styles = format!("<text:notes-configuration text:note-class=\"footnote\" {signs} style:num-format=\"1\" text:start-value=\"0\"/>");
+        let mut odt = odt(&styles, "", &body, "");
+        for _ in 0..2 {
+            let c = to_docx(&odt).unwrap();
+            assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+            let mut t = String::new();
+            document::paragraphs(&open(&c.bytes).notes[0].blocks, &mut |p| t += &p.text());
+            assert_eq!(t, want);
+            odt = from_docx(&c.bytes).unwrap().bytes;
+            assert!(part(&odt, "styles.xml").contains(&format!("note-class=\"footnote\" {}", kept.trim())), "{}", part(&odt, "styles.xml"));
+            assert!(part(&odt, "content.xml").contains(">uno<"));
+        }
+    }
+}

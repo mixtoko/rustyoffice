@@ -778,9 +778,20 @@ pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
             d.warn("Las notas que se numeran por capítulo se cuentan por sección.");
         }
         // The space after the number is part of the text in DOCX.
-        // In DOCX it goes in each note: with letters it would be their text.
-        let sign = |a: &str| c.attr(a).map(str::trim).filter(|s| ooxml::note_signs::is_sign(s)).unwrap_or("").to_string();
-        let signs = [sign("style:num-prefix"), sign("style:num-suffix")];
+        let sign = |a: &str, after: bool| {
+            let s = c.attr(a).unwrap_or("");
+            let s = if ooxml::note_signs::is_sign(s) { s.trim() } else { s.trim_end_matches(|c: char| after && c.is_whitespace()) };
+            s.to_string()
+        };
+        let mut signs = [sign("style:num-prefix", false), sign("style:num-suffix", true)];
+        for (i, s) in signs.iter_mut().enumerate() {
+            if s.trim().is_empty() {
+                s.clear();
+            } else if !ooxml::note_signs::can_be(s, i == 1) {
+                s.clear();
+                d.warn("El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.");
+            }
+        }
         d.note_numbers[k] = NoteNumbers { format: f.into(), start, restart, place, signs };
     }
 }

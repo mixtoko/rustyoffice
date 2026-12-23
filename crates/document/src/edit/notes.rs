@@ -50,8 +50,8 @@ impl Editor {
             return Err("todavía no hay notas a las que poner esos signos".into());
         };
         let signs = signs.each_ref().map(|s| s.chars().filter(|c| !c.is_control()).collect::<String>());
-        if signs.iter().any(|s| !s.trim().is_empty() && !ooxml::note_signs::is_sign(s)) {
-            return Err("los signos de las notas son hasta diez, sin letras ni cifras".into());
+        if signs.iter().enumerate().any(|(i, s)| !ooxml::note_signs::can_be(s, i == 1)) {
+            return Err("lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él".into());
         }
         let k = self.notes_part(final_)?;
         let signs = signs.map(|s| if s.trim().is_empty() { String::new() } else { s });
