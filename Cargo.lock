@@ -2878,6 +2878,7 @@ version = "0.6.0"
 dependencies = [
  "flate2",
  "memchr",
+ "odf",
  "ooxml",
  "search",
  "testdir",

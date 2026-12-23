@@ -466,7 +466,7 @@ impl Editor {
         });
         let bare: Vec<_> = bare.map(|(f, c)| (f, c, None, Some(h.style(f, c)))).collect();
         // Pasting refuses to cut merged cells, but they were taken from them.
-        let cut = |m: &Range| intersect(*m, from).is_some() && !crate::areas::inside(*m, from);
+        let cut = |m: &Range| intersect(*m, from).is_some() && !crate::areas::inside(*m, from) && !(i == j && crate::areas::inside(*m, to));
         let around: Vec<Range> = h.merged.iter().filter(|m| cut(m)).copied().collect();
         if !around.is_empty() {
             Arc::make_mut(&mut l.sheets[i]).merged.retain(|m| !cut(m));

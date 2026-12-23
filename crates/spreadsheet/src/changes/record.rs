@@ -230,9 +230,13 @@ impl Editor {
                     }
                 }
                 t.rewrite(i, &name, op);
-                if recording && !spans.is_empty() {
+                if recording {
                     let axis = if matches!(op, Op::Shift { axis: Axis2::Columns, .. }) { Axis::Columns } else { Axis::Rows };
-                    self.change_id(t, What::Insert { axis, sheet, spans })?;
+                    // Each on its own: others only know of lines that go together.
+                    for s in spans {
+                        t.room(1)?;
+                        self.change_id(t, What::Insert { axis, sheet, spans: vec![s] })?;
+                    }
                 }
                 t.weigh();
             }

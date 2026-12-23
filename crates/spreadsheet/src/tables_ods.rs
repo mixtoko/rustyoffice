@@ -14,17 +14,23 @@ const NOTES: &str = "rustyoffice/structured.xml";
 /// whole sheet; the rest of it has its style anyway, that only this program reads.
 const MAX_LOOK: u64 = 2 * MAX_CELLS;
 
-/// The workbook ready for OpenDocument. `None` if it has no tables nor pivot tables with a style.
+/// The workbook ready for OpenDocument. `None` if it has no tables nor pivot tables with a style, nor tracked changes.
 ///
 /// The formats that come from the style of a table say in `roBase` the one the cell had, and the
 /// part `NOTES` has the formulas as they were: `s` for each sheet with an `f` for each cell, and an
 /// `n` for each defined name.
 pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
-    if !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {
+    let tracked = crate::changes::any(&mut q);
+    if !tracked && !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {
         return Ok(None);
     }
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
+    crate::changes::before_ods(&mut l);
+    if l.changes.is_some() && l.sheets.iter().all(|h| h.tables.is_empty() && h.pivot_looks.iter().all(Option::is_none)) {
+        crate::changes::for_ods(&mut q, &l);
+        return q.write().map(Some).map_err(err);
+    }
     if l.sheets.iter().all(|h| h.tables.is_empty() && h.pivot_looks.iter().all(Option::is_none)) {
         return Ok(None);
     }
@@ -63,13 +69,14 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
             }
         }
     }
-    let notes = e.to_cells(&mut l)?;
+    let notes = e.untracked(|e| e.to_cells(&mut l))?;
     for (h, p) in l.sheets.iter_mut().zip(locked).filter(|x| x.1) {
         Arc::make_mut(h).protected = p;
     }
     // Nothing leads to that part, so it is not saved with the others.
     let mut q = ooxml::Package::from_bytes(e.bytes(&l)?).map_err(err)?;
     q.set(NOTES, notes.into_bytes());
+    crate::changes::for_ods(&mut q, &l);
     q.write().map(Some).map_err(err)
 }
 

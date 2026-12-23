@@ -420,10 +420,14 @@ impl Package {
 
 /// What `Package::fingerprint` says of a part with these bytes.
 pub fn fingerprint(b: &[u8]) -> u64 {
-    (crc32(b) as u64) << 32 | (b.len() as u64 & 0xFFFF_FFFF)
+    fingerprint_of(&[b])
+}
+/// The same, with the bytes in several pieces.
+pub fn fingerprint_of(v: &[&[u8]]) -> u64 {
+    (crc32(v) as u64) << 32 | (v.iter().map(|b| b.len() as u64).sum::<u64>() & 0xFFFF_FFFF)
 }
 /// The checksum ZIP uses.
-fn crc32(b: &[u8]) -> u32 {
+fn crc32(v: &[&[u8]]) -> u32 {
     const T: [u32; 256] = {
         let mut t = [0u32; 256];
         let mut i = 0;
@@ -439,7 +443,7 @@ fn crc32(b: &[u8]) -> u32 {
         }
         t
     };
-    !b.iter().fold(!0, |c, x| c >> 8 ^ T[((c ^ *x as u32) & 0xFF) as usize])
+    !v.iter().fold(!0, |c, b| b.iter().fold(c, |c, x| c >> 8 ^ T[((c ^ *x as u32) & 0xFF) as usize]))
 }
 
 /// Seconds to add to universal time to get local time.

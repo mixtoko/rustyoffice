@@ -120,6 +120,13 @@ fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods
             return Err(MEASURE.into());
         }
         r.map_err(|e| e.to_string())?;
+        // Its formats go by name.
+        if q.exists(super::changes::FILE) {
+            if x.x.xfs.is_empty() {
+                x.xf("Default");
+            }
+            x.own_changes = super::changes::own(&mut q, &mut |s| Some(x.xf(s)));
+        }
         x.read_charts(Some(&mut q));
         x.properties = q.part("meta.xml").map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
         let layouts = [&x.common, &x.auto, &x.auto_styles].into_iter().flat_map(|m| m.iter()).filter(|k| k.0.starts_with("page-layout/"));
@@ -212,6 +219,9 @@ struct Ods {
     date1904: bool,
     /// Attributes of `calcPr`: computed by hand, and circular references.
     calculation: String,
+    /// The tracked changes as others say them, and as this program does.
+    changes: String,
+    own_changes: Option<String>,
     /// Some array takes the cells it needs.
     dynamic: bool,
     validations: HashMap<String, Node>,
@@ -619,7 +629,7 @@ struct ReadState {
     content: Content,
 }
 
-fn skip(l: &mut Reader) -> Result<(), Error> {
+pub(super) fn skip(l: &mut Reader) -> Result<(), Error> {
     let mut p = 1;
     while p > 0 {
         match l.next()? {
@@ -1053,6 +1063,13 @@ impl Ods {
             match l.next()? {
                 Ev::Open => match l.name() {
                     b"table" => self.table(l)?,
+                    b"tracked-changes" => {
+                        let x = super::changes::standard(l, &mut |f| super::changes::english(f, &mut |r| self.books.reference(r)))?;
+                        if x.is_none() {
+                            self.warning(super::changes::LOST);
+                        }
+                        self.changes = x.unwrap_or_default();
+                    }
                     b"named-expressions" => {
                         let t = l.node()?;
                         self.names(&t, None);
@@ -2947,6 +2964,11 @@ impl Ods {
         z.write_all(sst.as_bytes()).map_err(|e| bad(&e))?;
         z.write_all(self.sst.xml.as_bytes()).map_err(|e| bad(&e))?;
         z.write_all(b"</sst>").map_err(|e| bad(&e))?;
+        for (n, x) in [(super::changes::OWN, self.own_changes.take().unwrap_or_default()), (super::changes::STANDARD, std::mem::take(&mut self.changes))] {
+            if !x.is_empty() {
+                set(&mut z, n, x.as_bytes(), true)?;
+            }
+        }
         for (n, b) in std::mem::take(&mut self.read_images) {
             // Images are already compressed.
             set(&mut z, &n, &b, false)?;

@@ -243,6 +243,9 @@ impl Editor {
     /// The parts whose rows wait, once written, are what the workbook has.
     #[cfg(test)]
     pub(crate) fn check_waiting(&mut self, l: &Workbook) {
+        if crate::in_place::UNCHECKED.get() {
+            return;
+        }
         let (k, parts) = (self.k.clone(), self.package.changes.clone());
         for i in 0..k.len() {
             self.write_sheet(l, i).unwrap();

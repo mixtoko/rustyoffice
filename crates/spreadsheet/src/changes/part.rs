@@ -17,6 +17,8 @@ const NS: &str = "urn:rustyoffice:changes";
 const ITEM_ID: &str = "{B4C5D9A6-7E1D-4E0B-9C33-52A7F1E60D48}";
 /// Where they come from an OpenDocument file, that has already looked whether they are of it.
 pub(crate) const FROM_ODS: &str = "rustyoffice/track.xml";
+/// The same as the standard says them, with the formulas in English.
+pub(crate) const STANDARD: &str = "rustyoffice/changes.xml";
 pub(crate) const FOREIGN: &str = "los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa";
 pub(crate) const BROKEN: &str = "los cambios registrados no se han podido leer";
 /// Parts of others that are looked at to find it.
@@ -240,11 +242,15 @@ impl Track {
                         }
                         Some(())
                     })?;
+                    if let What::Cell { was, .. } = &mut what {
+                        settle(was);
+                    }
                     t.list.push(Arc::new(Change { id, author, date, note, state, rejects, what }));
                 }
                 b"g" => {
                     let (at, mut was) = (to_spot(&r.attr("at")?)?, to_was(&r)?);
                     inside(&mut r, &mut texts, |name, t| fill(&mut was, name, t))?;
+                    settle(&mut was);
                     ghosts.push(Ghost { at, was });
                 }
                 b"l" => {
@@ -374,8 +380,10 @@ impl Track {
                 }
         });
         let mut there = HashSet::new();
-        let ghosts = self.ghosts.iter().all(|g| spot(&g.at) && fits(&g.at, &g.was) && there.insert(g.at));
-        let looks = self.looks.iter().all(|x| x.axis != Axis::Sheets && good(Axis::Sheets, x.sheet, 1) && good(x.axis, x.line, 1));
+        // Kept only for what is not in the sheets: with one of a cell that is, there would be two.
+        let away = |s: &Spot| s.under != 0 || [s.sheet, s.row, s.col].iter().any(|x| x.gone != 0);
+        let ghosts = self.ghosts.iter().all(|g| away(&g.at) && spot(&g.at) && fits(&g.at, &g.was) && there.insert(g.at));
+        let looks = self.looks.iter().all(|x| (x.line.gone != 0 || x.sheet.gone != 0) && x.axis != Axis::Sheets && good(Axis::Sheets, x.sheet, 1) && good(x.axis, x.line, 1));
         let merged = self.merged.iter().all(|u| rect(&u.rect) && (u.under == 0 || moves.contains(&u.under)));
         let side = |axis: Axis, p: Option<(Line, Line)>| p.is_none_or(|(a, b)| good(axis, a, 1) && good(axis, b, 1) && (a.gone != b.gone || a.n <= b.n));
         let kept = self.kept.iter().all(|k| {
@@ -500,6 +508,12 @@ fn to_was(r: &Reader) -> Option<Was> {
     };
     Some(Was { value, shared: None, formula: None, array, style: r.attr_num("s").unwrap_or(0) })
 }
+/// Those of dynamic arrays are only results: a file cannot have them without the formula.
+fn settle(w: &mut Was) {
+    if w.formula.is_none() && matches!(w.value, Value::Error(e) if e > 6) {
+        w.value = Value::Error(2);
+    }
+}
 fn fill(w: &mut Was, name: &[u8], t: String) -> Option<()> {
     match (name, &mut w.value) {
         (b"f", _) => w.formula = Some(t.into()),
@@ -566,10 +580,18 @@ fn put(q: &mut Package, workbook: &str, sheets: &[String], t: &Track) -> Result<
 /// The ones a file has, if they are still of it.
 pub(crate) fn load(q: &mut Package, l: &mut Workbook) {
     if q.exists(FROM_ODS) {
-        if let Some(t) = q.part(FROM_ODS).ok().and_then(|b| Track::read(&b, l)) {
+        if let Some(mut t) = q.part(FROM_ODS).ok().and_then(|b| Track::read(&b, l)) {
+            t.formulas_of(l, false);
             l.changes = Some(Arc::new(t));
             return;
         }
+    }
+    if q.exists(STANDARD) {
+        match q.part(STANDARD).map_err(|_| BROKEN.into()).and_then(|b| super::standard::read(&b, l)) {
+            Ok(t) => l.changes = Some(Arc::new(t)),
+            Err(e) => l.warnings.push(e),
+        }
+        return;
     }
     let Some((workbook, item)) = q.primary().ok().and_then(|w| find(q, &w).map(|i| (w, i))) else { return };
     let Ok(sheets) = crate::reader::parts(q, &workbook) else { return };
@@ -585,8 +607,10 @@ pub(crate) fn load(q: &mut Package, l: &mut Workbook) {
 }
 /// The file as it will be, with those of `l` and no others.
 pub(crate) fn save(q: &mut Package, workbook: &str, sheets: &[String], l: &Workbook) -> Result<(), ooxml::Error> {
-    if q.exists(FROM_ODS) {
-        q.delete(FROM_ODS);
+    for p in [FROM_ODS, STANDARD] {
+        if q.exists(p) {
+            q.delete(p);
+        }
     }
     match &l.changes {
         Some(t) if !t.is_idle() => put(q, workbook, sheets, t),
@@ -595,4 +619,48 @@ pub(crate) fn save(q: &mut Package, workbook: &str, sheets: &[String], l: &Workb
             Ok(())
         }
     }
+}
+/// Whether a file has any, to read it or not.
+pub(crate) fn any(q: &mut Package) -> bool {
+    q.primary().is_ok_and(|w| find(q, &w).is_some())
+}
+impl Track {
+    /// The formulas that lost something are written there in another way: `now` is the one there is.
+    /// With `only`, those that somebody has changed since then are no longer kept.
+    fn formulas_of(&mut self, l: &Workbook, only: bool) {
+        if self.kept.is_empty() {
+            return;
+        }
+        Arc::make_mut(&mut self.kept).retain_mut(|k| {
+            let is = match &k.home {
+                Home::Cell(s) => match s.now() {
+                    Some((i, f, c)) => l.sheets.get(i).and_then(|h| h.formula(f, c)),
+                    None => return true,
+                },
+                Home::Name(n, None) => l.names.iter().find(|x| x.name == **n && x.sheet.is_none()).map(|x| x.formula.clone()),
+                Home::Name(n, Some(h)) if h.gone == 0 => l.names.iter().find(|x| x.name == **n && x.sheet == Some(h.n as usize)).map(|x| x.formula.clone()),
+                _ => return true,
+            };
+            let Some(is) = is else { return false };
+            if only {
+                return *k.now == *is;
+            }
+            k.now = is.into();
+            true
+        });
+        self.tidy();
+    }
+}
+/// Before anything in the workbook is written in another way.
+pub(crate) fn before_ods(l: &mut Workbook) {
+    if let Some(mut t) = l.changes.take() {
+        Arc::make_mut(&mut t).formulas_of(l, true);
+        l.changes = Some(t);
+    }
+}
+/// Leaves in a file on its way to OpenDocument those of `l`, as `odf::sheets` wants them.
+pub(crate) fn for_ods(q: &mut Package, l: &Workbook) {
+    let Some(t) = l.changes.as_ref().filter(|t| !t.is_idle()) else { return };
+    q.set(FROM_ODS, t.write(0).into_bytes());
+    q.set(STANDARD, super::standard::write(t, l).unwrap_or_default().into_bytes());
 }

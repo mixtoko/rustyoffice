@@ -560,7 +560,8 @@ impl Track {
                 let Piece::Ref(r) = p else { continue };
                 if r.stay.contains(&id) {
                     r.stay.retain(|x| *x != id);
-                } else if r.now().is_some_and(|(k, x)| k == j && inside(x, to)) {
+                } else if r.stay.iter().all(|x| *x < id) && r.now().is_some_and(|(k, x)| k == j && inside(x, to)) {
+                    // What a later move covered is not what this one carried.
                     r.sent(i, df, dc);
                 }
             }
