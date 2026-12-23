@@ -35,6 +35,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The fill handle goes on with more**: «Invoice 7» and «Invoice 8» with «Invoice 9» (it repeated them), «1.º» with «2.º», the first of
   January and of February with the first of March (it counted 31 days), «Jan-26» with «Feb-26» and 10:00 with 11:00.
 - Enter pastes what is marked as copied, as in the other programs.
+- **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.
 - **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
   file, and a new sheet could get those of the old one. Undoing brings everything back.
 - Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.

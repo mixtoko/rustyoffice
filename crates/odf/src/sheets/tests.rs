@@ -1311,3 +1311,15 @@ fn a_format_written_only_with_the_headers() {
     let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
     assert_eq!((show(&l, 0, "A1"), show(&l, 0, "B1")), ("3,00".into(), "3,0".into()));
 }
+
+/// A formula without a format of its own is seen in LibreOffice with that of what it reads: the
+/// file only says so in its text.
+#[test]
+fn formulas_that_take_the_format_of_what_they_read() {
+    let cell = |style: &str, f: &str, v: &str, t: &str| format!("<table:table-cell{style} table:formula=\"of:={f}\" office:value-type=\"float\" office:value=\"{v}\"><text:p>{t}</text:p></table:table-cell>");
+    let own = " table:style-name=\"ce3\"";
+    let row = [cell("", "[.B9]", "395.1", "395,10 €"), cell("", "[.B9]/2", "0.125", "12,50%"), cell("", "[.B9]", "46040", "18/01/26"), cell(own, "[.B9]", "0.5", "50,0 €")].concat();
+    let number = "<table:table-cell office:value-type=\"float\" office:value=\"3\"><text:p>3 €</text:p></table:table-cell>";
+    let l = workbook(&to_xlsx(&ods(AUTO, &format!("<table:table table:name=\"Uno\"><table:table-row>{row}{number}</table:table-row></table:table>"), STYLES, "")).unwrap().bytes);
+    assert_eq!(["A1", "B1", "C1", "D1", "E1"].map(|c| show(&l, 0, c)), ["395,10 €", "12,50%", "18/01/26", "50,00%", "3"]);
+}
