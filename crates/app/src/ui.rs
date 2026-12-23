@@ -457,7 +457,7 @@ enum Action {
     RemoveSheet(usize),
     RenameSheet(usize),
     // Word only.
-    Style(u8),
+    Style(u16),
     ListText(bool),
     Indent(i8),
     LineSpacingMenu,

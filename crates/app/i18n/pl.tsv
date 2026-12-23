@@ -4206,3 +4206,47 @@ Modo quiosco	Tryb kiosku
 Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
 escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.
+Título 1	Nagłówek 1
+Título 2	Nagłówek 2
+Título 3	Nagłówek 3
+Título 4	Nagłówek 4
+Título 5	Nagłówek 5
+Título 6	Nagłówek 6
+Título {}	Nagłówek {}
+Índice {}	Spis treści {}
+estilo::Subtítulo	Podtytuł
+estilo::Cita	Cytat
+estilo::Figura	Rysunek
+Cita destacada	Cytat intensywny
+Cuerpo del texto	Treść tekstu
+Sin espaciado	Bez odstępów
+Párrafo de lista	Akapit z listą
+Texto de nota al pie	Tekst przypisu dolnego
+Texto de nota final	Tekst przypisu końcowego
+Texto de comentario	Tekst komentarza
+Referencia de comentario	Odwołanie do komentarza
+Título de índice	Nagłówek spisu treści
+Texto en negrita	Pogrubienie
+Énfasis sutil	Wyróżnienie delikatne
+Énfasis intenso	Wyróżnienie intensywne
+Referencia sutil	Odwołanie delikatne
+Referencia intensa	Odwołanie intensywne
+Título del libro	Tytuł książki
+Fuente de párrafo predeterminada	Domyślna czcionka akapitu
+Referencia de nota al pie	Odwołanie przypisu dolnego
+Referencia de nota final	Odwołanie przypisu końcowego
+Texto de globo	Tekst dymka
+Título (base)	Nagłówek (podstawa)
+Contenido de la tabla	Zawartość tabeli
+Título de la tabla	Nagłówek tabeli
+Contenido del marco	Zawartość ramki
+Llamada de nota al pie	Kotwica przypisu dolnego
+Llamada de nota final	Kotwica przypisu końcowego
+Caracteres de nota al pie	Znaki przypisu dolnego
+Caracteres de nota final	Znaki przypisu końcowego
+Texto preformateado	Tekst wstępnie sformatowany
+Diapositiva de título	Slajd tytułowy
+Título y objetos	Tytuł i zawartość
+Encabezado de sección	Nagłówek sekcji
+Dos objetos	Dwie zawartości
+Solo el título	Tylko tytuł

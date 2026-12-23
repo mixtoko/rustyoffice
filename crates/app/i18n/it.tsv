@@ -4270,3 +4270,47 @@ Modo quiosco	Modalità chiosco
 Vuelve al principio sin uso (s)	Ricomincia se inattiva (s)
 escribe un tiempo entre 1 y {} segundos	scrivi un tempo tra 1 e {} secondi
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In modalità chiosco i clic e i tasti non cambiano diapositiva: solo i tempi e i collegamenti. Esc termina.
+Título 1	Titolo 1
+Título 2	Titolo 2
+Título 3	Titolo 3
+Título 4	Titolo 4
+Título 5	Titolo 5
+Título 6	Titolo 6
+Título {}	Titolo {}
+Índice {}	Sommario {}
+estilo::Subtítulo	Sottotitolo
+estilo::Cita	Citazione
+estilo::Figura	Figura
+Cita destacada	Citazione intensa
+Cuerpo del texto	Corpo del testo
+Sin espaciado	Nessuna spaziatura
+Párrafo de lista	Paragrafo elenco
+Texto de nota al pie	Testo nota a piè di pagina
+Texto de nota final	Testo nota di chiusura
+Texto de comentario	Testo commento
+Referencia de comentario	Rimando commento
+Título de índice	Titolo sommario
+Texto en negrita	Enfasi (grassetto)
+Énfasis sutil	Enfasi delicata
+Énfasis intenso	Enfasi intensa
+Referencia sutil	Riferimento delicato
+Referencia intensa	Riferimento intenso
+Título del libro	Titolo del libro
+Fuente de párrafo predeterminada	Carattere predefinito paragrafo
+Referencia de nota al pie	Rimando nota a piè di pagina
+Referencia de nota final	Rimando nota di chiusura
+Texto de globo	Testo fumetto
+Título (base)	Titolo (base)
+Contenido de la tabla	Contenuto tabella
+Título de la tabla	Titolo tabella
+Contenido del marco	Contenuto cornice
+Llamada de nota al pie	Ancora nota a piè di pagina
+Llamada de nota final	Ancora nota di chiusura
+Caracteres de nota al pie	Caratteri nota a piè di pagina
+Caracteres de nota final	Caratteri nota di chiusura
+Texto preformateado	Testo preformattato
+Diapositiva de título	Diapositiva titolo
+Título y objetos	Titolo e contenuto
+Encabezado de sección	Intestazione sezione
+Dos objetos	Due contenuti
+Solo el título	Solo titolo

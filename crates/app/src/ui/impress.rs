@@ -649,6 +649,15 @@ impl SlidesView {
     }
 }
 
+/// A layout as it is shown: those of the presentations made here have a name in each language, and
+/// with several masters theirs goes before it. The file keeps its own.
+fn layout_name(n: &str) -> String {
+    match n.rsplit_once(" · ") {
+        Some((master, layout)) => format!("{master} · {}", crate::lang::tr(layout)),
+        None => crate::lang::tr(n).into(),
+    }
+}
+
 impl App {
     pub fn new_presentation(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Presentación {}", n))).unwrap_or(1);
@@ -909,7 +918,7 @@ impl App {
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
-        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(n, "", Action::Impress(Op::New(k as u8)))).collect();
+        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(layout_name(&n), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
         v
     }

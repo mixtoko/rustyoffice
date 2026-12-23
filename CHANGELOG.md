@@ -31,7 +31,10 @@ read it. It is almost 1 MB smaller than 0.4.4.
 - `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the
   document was lost.
 - Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
-- Moving to another slide with the keys leaves only that one chosen: Delete could take all those chosen before.
+- **Saving while typing in RustyImpress and RustyDraw** leaves the cursor where it was: what was typed next went to the end of the
+  box.
+- In the slides panel, Delete takes only what is seen chosen. After undoing a move it could take other slides; after moving to
+  another one with the keys, all those chosen before; and after a click on the slide in view, a shape of it.
 - What a merged range covers is no longer lost when opening an ODS.
 - Endnotes that a document does not say how to number are i, ii, iii in LibreOffice too, not 1, 2, 3.
 - A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
@@ -64,9 +67,11 @@ read it. It is almost 1 MB smaller than 0.4.4.
 - Many texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole.
 
 ### RustyWriter
+- **The names of the styles are in the language of the interface**; they were in Spanish in all of them. Those of LibreOffice
+  and Word are shown by their name (Body Text, not `BodyText`) and can be chosen if the document uses them. Files keep the names
+  they had.
 - **Table styles** (Table > Table Style): those of the document and 30 of Word's, in the colours of its theme, with header, total
-  row
-  and bands. Also cell margins, turned text in cells and any background colour.
+  row and bands. Also cell margins, turned text in cells and any background colour.
 - **Linked text boxes**: the text that does not fit in one goes on in the next (right-click > Link To…).
 - **Mail merge to e-mail drafts**: an `.eml` for each record, with the document as its text or attached. RustyOffice sends nothing.
   Letters can have conditional text, and the `IF` fields of Word are followed.
@@ -112,6 +117,13 @@ read it. It is almost 1 MB smaller than 0.4.4.
   with thousands of links open in about a second, not in minutes.
 
 ### RustyImpress
+- **Connectors of other programs keep their sides** when a shape moves, and those of the shapes that did not move are left
+  alone: moving one box of an organisation chart routed all of them again.
+- In the slides panel and the sorter, Ctrl+A chooses all the slides, Shift with the arrows picks several and Ctrl+Shift with the
+  arrows moves them. Undo shows the slide it changes.
+- Ctrl+D while typing in a shape duplicates the shape, not the whole slide.
+- In a drawing to scale, the object format dialog (F4) shows and takes the real position and size.
+- The names of the layouts are in the language of the interface; they were in Spanish in all of them.
 - **Slide designs**: eight to start from or to give to a presentation, or the one of another presentation; and the colours and fonts
   of the theme can be changed.
 - Presenter console: clicks, clips and the laser pointer work over it, and the notes begin at their first line. The screen no longer
@@ -119,8 +131,7 @@ read it. It is almost 1 MB smaller than 0.4.4.
 - Videos and sounds can start by themselves, loop, go on over the next slides and stop when told.
 - An outline goes from RustyWriter to a presentation and back (File menu).
 - Position and size of an object can be protected (F4), connectors have labels and go round the shapes they join, and the shapes of
-  a
-  group can be animated on their own.
+  a group can be animated on their own.
 - The 57 preset shapes of PowerPoint that were drawn as rectangles have their own outline. Glow, soft edges, inner shadows,
   reflections and fills of groups are drawn, also in PDF and SVG.
 - Kiosk mode (Slide Show > Slide Show Settings): only the timings and the links change the slide, and the show starts again when
