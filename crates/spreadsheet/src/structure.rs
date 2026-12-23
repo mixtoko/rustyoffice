@@ -973,7 +973,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         self.whole(l, (i, focus), |s, l| {
@@ -1051,7 +1051,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let focus = if rows { Range { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: en, f1: MAX_ROWS - 1, c1: en + k - 1 } };
@@ -1106,7 +1106,7 @@ impl Editor {
         if h.arrays.wide().any(|a| !a.is_dynamic() && cut(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);

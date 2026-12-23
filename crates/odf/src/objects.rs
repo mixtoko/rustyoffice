@@ -223,6 +223,9 @@ impl Folders {
         });
         reference(&self.made[k].1)
     }
+    pub fn all(&self) -> impl Iterator<Item = &Written> {
+        self.made.iter().map(|x| &x.1)
+    }
     pub fn into_all(self) -> impl Iterator<Item = Written> {
         self.made.into_iter().map(|x| x.1)
     }

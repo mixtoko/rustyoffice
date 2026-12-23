@@ -15,6 +15,7 @@ pub mod theme;
 pub mod paper;
 pub mod header_pictures;
 pub mod form_controls;
+pub mod sheet_objects;
 pub mod shared_parts;
 pub mod picture;
 pub mod properties;

@@ -102,7 +102,7 @@ impl App {
         // A control and the buttons of a slicer are used, unless they are being arranged.
         let item = v.item_at(sx, y).filter(|i| match i {
             _ if arrow => true,
-            Item::Control(_) => m.ctrl || m.shift && !picks.is_empty() || picks.contains(i),
+            Item::Control(k) => v.is_object(*k) || m.ctrl || m.shift && !picks.is_empty() || picks.contains(i),
             Item::Object(_) => !over,
         });
         if grip.is_none() && item.is_none() && !arrow {
@@ -147,7 +147,9 @@ impl App {
     fn double_click_item(&mut self, item: Item, x: f32, y: f32) -> bool {
         if let Item::Control(k) = item {
             self.choose_items(vec![item]);
-            self.edit_control(k);
+            if !self.double_click_object(x, y) {
+                self.edit_control(k);
+            }
             return true;
         }
         if self.double_click_chart(x, y) {
@@ -167,7 +169,10 @@ impl App {
     fn keeps(&self, shift: bool) -> bool {
         let Some(View::Sheet(v)) = self.view() else { return shift };
         let Some(h) = v.sheet() else { return shift };
-        let pictures = v.picks().iter().all(|i| i.object().and_then(|k| h.objects.get(k)).is_some_and(|o| matches!(o.content, ::spreadsheet::Content::Image(_))));
+        let pictures = v.picks().iter().all(|i| match i {
+            Item::Object(k) => h.objects.get(*k).is_some_and(|o| matches!(o.content, ::spreadsheet::Content::Image(_))),
+            Item::Control(k) => v.is_object(*k),
+        });
         pictures != shift
     }
     fn dragged(&self, grip: Grip, keep: bool, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {

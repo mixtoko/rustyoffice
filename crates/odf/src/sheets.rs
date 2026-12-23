@@ -18,6 +18,7 @@ pub(crate) mod formulas;
 mod books;
 mod logos;
 mod controls;
+mod objects;
 mod arrays;
 mod outline;
 mod reach;
