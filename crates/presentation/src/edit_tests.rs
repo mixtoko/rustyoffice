@@ -407,3 +407,17 @@ fn what_changes_nothing_is_not_a_change() {
     e.z_order(0, &[id], true).unwrap();
     assert!(e.can().1);
 }
+
+#[test]
+fn macros_are_said_not_to_run_and_kept() {
+    let mut q = Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    q.set("ppt/vbaProject.bin", vec![1; 9]);
+    let b = q.write().unwrap();
+    assert_eq!(reread(b.clone()).warnings, ["las macros no se ejecutan; se conservan al guardar en este formato"]);
+    let mut e = Editor::new(b).unwrap();
+    write(&mut e, 0, "hola");
+    assert_eq!(part_bytes(&e.bytes().unwrap(), "ppt/vbaProject.bin"), vec![1; 9]);
+}
+fn part_bytes(b: &[u8], n: &str) -> Vec<u8> {
+    Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()
+}

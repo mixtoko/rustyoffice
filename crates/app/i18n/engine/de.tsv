@@ -187,7 +187,7 @@ forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
 tabla flotante colocada en el texto	schwebende Tabelle im Text platziert
 no se pudo leer una cabecera o un pie	eine Kopf- oder Fußzeile konnte nicht gelesen werden
-las macros no se ejecutan	Makros werden nicht ausgeführt
+las macros no se ejecutan; se conservan al guardar en este formato	Makros werden nicht ausgeführt; beim Speichern in diesem Format bleiben sie erhalten
 número no válido: {}	ungültige Zahl: {}
 celda no válida: {}	ungültige Zelle: {}
 {} necesita un valor	{} benötigt einen Wert
@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Eine Pi
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Eine Pivot-Tabelle bezieht ihre Daten von außerhalb der Arbeitsmappe: In ODS wird sie als einfache Daten gespeichert.
 Alguna forma de dibujo no se guarda en ODT.	Eine Zeichnungsform wird in ODT nicht gespeichert.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Ein gelöschter Absatzumbruch ist in der ODT nicht als gelöscht markiert.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	In gelöschtem Text aufgezeichnete Formatänderungen werden in ODT nicht gespeichert.
 Alguna forma de un grupo no se guarda en ODT.	Eine Form einer Gruppe wird in ODT nicht gespeichert.
 Alguna forma de dibujo no se ve.	Eine Zeichnungsform wird nicht angezeigt.
 El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält zu viele Formen: Einige werden nicht angezeigt.
@@ -822,7 +823,7 @@ los objetos tienen que estar en el mismo texto	die Objekte müssen im selben Tex
 solo se agrupan formas e imágenes	nur Formen und Bilder lassen sich gruppieren
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	dort gibt es einen ausgeblendeten oder geschützten Bereich: blenden Sie ihn erst ein oder heben Sie den Schutz auf
 aquí no se puede poner una sección	hier kann kein Bereich stehen
-el texto está en una sección protegida	der Text steht in einem geschützten Bereich
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	der Text steht in einem geschützten Bereich: Schutz aufheben unter Einfügen > Benannte Bereiche
 esa sección ya no está	diesen Bereich gibt es nicht mehr
 la sección necesita un nombre	der Bereich braucht einen Namen
 la selección corta un índice o un campo: cógelo entero	die Auswahl zerschneidet ein Verzeichnis oder ein Feld: wählen Sie es ganz aus
@@ -967,7 +968,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Bild- un
 Alguna imagen no se pudo guardar en RTF.	Ein Bild konnte nicht in RTF gespeichert werden.
 ese archivo no tiene estilos	diese Datei hat keine Formatvorlagen
 ese archivo usa una variante de formato que aquí no se lee	diese Datei verwendet eine Formatvariante, die hier nicht gelesen wird
-esos estilos ya están en el documento	diese Formatvorlagen sind bereits im Dokument
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	diese Formatvorlagen sind bereits im Dokument: „Ersetzen“ ankreuzen, um sie zu ändern
 no hay nada que borrar	es gibt nichts zu löschen
 escribe el texto que hay que censurar	geben Sie den zu schwärzenden Text ein
 selecciona lo que hay que censurar	wählen Sie aus, was geschwärzt werden soll
@@ -1186,3 +1187,5 @@ los párrafos dentro de un marco quedan en su sitio del texto	Absätze in einem 
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Eine Schriftart im Dokument ist beschädigt oder zu groß: Sie wird nicht mitgespeichert.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Eine Schriftart im Dokument darf nicht eingebettet werden: Sie wird nicht mitgespeichert.
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Zu viele Links auf einmal: Füge nur die Formeln oder die Werte ein
+Elige una opción	Option wählen
+Elige una fecha	Datum wählen

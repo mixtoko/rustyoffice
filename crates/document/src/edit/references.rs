@@ -562,7 +562,7 @@ impl Editor {
                 done.indexes += 1;
             }
             if let Some(letters) = e.alphabetical_index_letters() {
-                s = e.insert_alphabetical_index(s, "", letters, page)?;
+                s = e.update_alphabetical_index(s, letters, page)?;
                 s = e.valid(s);
                 done.indexes += 1;
             }

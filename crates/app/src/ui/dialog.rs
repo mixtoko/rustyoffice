@@ -339,6 +339,10 @@ impl Dialog {
     pub fn content(&self) -> &dyn Content {
         &*self.what
     }
+    /// Whether that field is one of several rows.
+    pub fn has_lines(&self, id: u8) -> bool {
+        self.order.iter().any(|x| x.0 == id && x.1 == Kind::Lines)
+    }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
         let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None, by_key: false, written: vec![] };

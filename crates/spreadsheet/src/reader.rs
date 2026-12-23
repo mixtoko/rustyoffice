@@ -1148,7 +1148,7 @@ impl Workbook {
         }
         l.styles = Arc::new(e);
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
-            l.warnings.push("las macros no se ejecutan".into());
+            l.warnings.push("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
         l.books = Arc::new(crate::books::read(q, &n, &rels));
         let mut parts = vec![];

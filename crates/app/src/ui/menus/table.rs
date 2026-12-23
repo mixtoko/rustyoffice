@@ -361,7 +361,7 @@ const INSERT_WRITER: &[Row] = &[
 ];
 const INSERT_CALC: &[Row] = &[
     IMAGE, Always("Gráfico", "", Action::ChartMenu), Do("Minigráficos", dt(Dt::Menu(Group::Sparklines))), Do("Insertar forma", dt(Dt::Menu(Group::Shapes))), Do("Insertar control", dt(Dt::Menu(Group::Controls))), QR, OBJECT, Line,
-    Own("Tabla dinámica…", data(Da::Pivot)), Do("Segmentación de datos…", dt(Dt::Slicers)), Own("", dt(Dt::SlicerSettings)), Own("Tabla…", dt(Dt::Table(0))), Own("Diseño de tabla…", dt(Dt::Table(1))), Own("Convertir en rango", dt(Dt::Table(2))), Line,
+    Own("Tabla dinámica…", data(Da::Pivot)), Do("Segmentación de datos…", dt(Dt::Slicers)), Own("Escala de tiempo…", dt(Dt::Timelines)), Own("", dt(Dt::SlicerSettings)), Own("Tabla…", dt(Dt::Table(0))), Own("Diseño de tabla…", dt(Dt::Table(1))), Own("Convertir en rango", dt(Dt::Table(2))), Line,
     Always("Asistente de funciones…", "Ctrl+F2", opens(Open::FunctionWizard)), Always("Autosuma", "Alt+=", Action::Sum), Sub("Nombres", &[
         Do("Gestionar nombres…", opens(Open::Names)), Always("Insertar un nombre…", "", more(More::Names)), Always("Crear nombres con los títulos…", "", more(More::Titles)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]), CHARACTERS, Line,
@@ -530,7 +530,13 @@ const DATA_CALC: &[Row] = &[
         Do("Agrupar filas", data(Da::Group(true))), Do("Agrupar columnas", data(Da::Group(false))), Do("Desagrupar filas", data(Da::Ungroup(true))), Do("Desagrupar columnas", data(Da::Ungroup(false))), Line,
         Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Quitar el esquema", data(Da::RemoveOutline)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]),
-    // What the pivot table at the cursor can do, and whatever has no other place.
+    // What the pivot table at the cursor can do.
+    Sub("Tabla dinámica", &[
+        Own("Tabla dinámica…", data(Da::Pivot)), Do("Actualizar", data(Da::Refresh)), Do("Quitar la tabla dinámica", data(Da::RemovePivot)), Line,
+        Do("Mostrar u ocultar el detalle", data(Da::Collapse)), Do("Ver las filas de este valor", data(Da::Behind)), Do("Ordenar el campo…", data(Da::DOrder)), Do("Agrupar el campo…", data(Da::DGroups(true))), Do("Desagrupar el campo", data(Da::DGroups(false))), Do("Campo calculado…", data(Da::DFormula(true))), Line,
+        Own("Gráfico dinámico", dt(Dt::Table(3))), Own("Tipo de gráfico dinámico", dt(Dt::Table(4))),
+    ], &[Menu(Action::Dialog(Act::DataMenu))]),
+    // Whatever has no other place.
     Rest,
 ];
 const SLIDE_IMPRESS: &[Row] = &[

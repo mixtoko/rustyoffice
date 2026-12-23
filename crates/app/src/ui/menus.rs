@@ -161,6 +161,8 @@ pub(super) fn find(k: Kind, path: &str) -> Option<(Go, Action, String)> {
 pub(super) fn opens_menu(a: Action) -> bool {
     match a {
         Action::Menus(g) => g != Go::Quit,
+        // The charts of a pivot table.
+        Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::Table(3 | 4))) => true,
         Action::RecentMenu(_) | Action::FontsMenu | Action::MenuColor(_) | Action::MenuSize => false,
         _ => {
             let s = format!("{a:?}");

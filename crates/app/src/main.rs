@@ -274,6 +274,7 @@ fn help() -> &'static str {
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
+/// `z:dy` or `z:dx,dy` turns the wheel where the mouse is, in pixels (down is positive; `z:^` with Ctrl, `z:+` with Shift).
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
@@ -384,6 +385,15 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             }
             ("m", Some((x, y))) => {
                 app.move_to(x, y);
+                None
+            }
+            ("z", _) => {
+                let d = v.trim_start_matches(['^', '+', '!']);
+                let mods = &v[..v.len() - d.len()];
+                let (dx, dy) = d.split_once(',').unwrap_or(("0", d));
+                if let (Ok(dx), Ok(dy)) = (dx.trim().parse(), dy.trim().parse()) {
+                    app.wheel(dx, dy, Mods { ctrl: mods.contains('^'), shift: mods.contains('+'), alt: mods.contains('!') });
+                }
                 None
             }
             ("w", _) => {

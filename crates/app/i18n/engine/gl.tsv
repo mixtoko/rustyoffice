@@ -183,7 +183,7 @@ forma antigua no visible	forma antiga non visible
 control de cambios mostrado como aceptado	control de cambios mostrado como aceptado
 tabla flotante colocada en el texto	táboa flotante colocada no texto
 no se pudo leer una cabecera o un pie	non se puido ler unha cabeceira ou un rodapé
-las macros no se ejecutan	as macros non se executan
+las macros no se ejecutan; se conservan al guardar en este formato	as macros non se executan; consérvanse ao gardar neste formato
 número no válido: {}	número non válido: {}
 celda no válida: {}	cela non válida: {}
 {} necesita un valor	{} precisa un valor
@@ -725,6 +725,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Unha t�
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Unha táboa dinámica toma os seus datos de fóra do libro: en ODS gárdase como datos normais.
 Alguna forma de dibujo no se guarda en ODT.	Algunha forma de debuxo non se garda en ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algún salto de parágrafo eliminado queda no ODT sen marcar como eliminado.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Os cambios de formato rexistrados dentro de texto eliminado non se gardan en ODT.
 Alguna forma de un grupo no se guarda en ODT.	Algunha forma dun grupo non se garda en ODT.
 Alguna forma de dibujo no se ve.	Algunha forma de debuxo non se ve.
 El documento tiene demasiadas formas: algunas no se ven.	O documento ten demasiadas formas: algunhas non se ven.
@@ -805,7 +806,7 @@ los objetos tienen que estar en el mismo texto	os obxectos teñen que estar no m
 solo se agrupan formas e imágenes	só se agrupan formas e imaxes
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aí hai unha sección agochada ou protexida: amósea ou desprotéxaa antes
 aquí no se puede poner una sección	aquí non se pode poñer unha sección
-el texto está en una sección protegida	o texto está nunha sección protexida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	o texto está nunha sección protexida: quítalle a protección en Inserir > Seccións con nome
 esa sección ya no está	esa sección xa non está
 la sección necesita un nombre	a sección precisa un nome
 la selección corta un índice o un campo: cógelo entero	a selección corta un índice ou un campo: cóllao enteiro
@@ -944,7 +945,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Os reche
 Alguna imagen no se pudo guardar en RTF.	Algunha imaxe non se puido gardar en RTF.
 ese archivo no tiene estilos	ese ficheiro non ten estilos
 ese archivo usa una variante de formato que aquí no se lee	ese ficheiro usa unha variante de formato que aquí non se le
-esos estilos ya están en el documento	eses estilos xa están no documento
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	eses estilos xa están no documento: marque Substituír para cambialos
 la tabla no cabe en una diapositiva	a táboa non cabe nunha diapositiva
 las fórmulas se guardan como valores	as fórmulas gárdanse como valores
 los formatos y los gráficos no se guardan	os formatos e as gráficas non se gardan
@@ -1166,3 +1167,5 @@ los párrafos dentro de un marco quedan en su sitio del texto	os parágrafos den
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Algunha letra que o documento leva dentro está danada ou é grande de máis: non se garda con el.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Algunha letra que o documento leva dentro non permite ir incrustada: non se garda con el.
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Son demasiadas ligazóns dunha vez: pega só as fórmulas ou os valores
+Elige una opción	Escolla unha opción
+Elige una fecha	Escolla unha data

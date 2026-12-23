@@ -183,7 +183,7 @@ forma antigua no visible	oude vorm niet weergegeven
 control de cambios mostrado como aceptado	bijgehouden wijzigingen als geaccepteerd weergegeven
 tabla flotante colocada en el texto	zwevende tabel in de tekst geplaatst
 no se pudo leer una cabecera o un pie	een kop- of voettekst kon niet worden gelezen
-las macros no se ejecutan	macro's worden niet uitgevoerd
+las macros no se ejecutan; se conservan al guardar en este formato	macro's worden niet uitgevoerd; ze blijven behouden bij opslaan in deze indeling
 número no válido: {}	ongeldig getal: {}
 celda no válida: {}	ongeldige cel: {}
 {} necesita un valor	{} heeft een waarde nodig
@@ -725,6 +725,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Een dra
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Een draaitabel haalt gegevens van buiten de werkmap: in ODS wordt deze als gewone gegevens opgeslagen.
 Alguna forma de dibujo no se guarda en ODT.	Een tekenvorm wordt niet in ODT opgeslagen.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Een verwijderd alinea-einde staat in de ODT niet als verwijderd gemarkeerd.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Opmaakwijzigingen die in verwijderde tekst zijn bijgehouden, worden niet in ODT opgeslagen.
 Alguna forma de un grupo no se guarda en ODT.	Een vorm uit een groep wordt niet in ODT opgeslagen.
 Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
 El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
@@ -805,7 +806,7 @@ los objetos tienen que estar en el mismo texto	de objecten moeten in dezelfde te
 solo se agrupan formas e imágenes	alleen vormen en afbeeldingen kunnen worden gegroepeerd
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	daar is een verborgen of beveiligde sectie: geef deze eerst weer of hef de beveiliging op
 aquí no se puede poner una sección	hier kan geen sectie worden geplaatst
-el texto está en una sección protegida	de tekst staat in een beveiligde sectie
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	de tekst staat in een beveiligde sectie: verwijder de beveiliging via Invoegen > Benoemde secties
 esa sección ya no está	die sectie is er niet meer
 la sección necesita un nombre	de sectie heeft een naam nodig
 la selección corta un índice o un campo: cógelo entero	de selectie doorsnijdt een index of een veld: selecteer het in zijn geheel
@@ -944,7 +945,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Vullinge
 Alguna imagen no se pudo guardar en RTF.	Een afbeelding kon niet in RTF worden opgeslagen.
 ese archivo no tiene estilos	dat bestand heeft geen stijlen
 ese archivo usa una variante de formato que aquí no se lee	dat bestand gebruikt een variant van de indeling die hier niet wordt gelezen
-esos estilos ya están en el documento	die stijlen staan al in het document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	die stijlen staan al in het document: vink Vervangen aan om ze te wijzigen
 la tabla no cabe en una diapositiva	de tabel past niet op een dia
 las fórmulas se guardan como valores	formules worden als waarden opgeslagen
 los formatos y los gráficos no se guardan	opmaak en diagrammen worden niet opgeslagen
@@ -1166,3 +1167,5 @@ los párrafos dentro de un marco quedan en su sitio del texto	alinea's in een ka
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Een lettertype in het document is beschadigd of te groot: het wordt niet mee opgeslagen.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Een lettertype in het document mag niet worden ingesloten: het wordt niet mee opgeslagen.
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Te veel koppelingen tegelijk: plak alleen de formules of de waarden
+Elige una opción	Kies een optie
+Elige una fecha	Kies een datum

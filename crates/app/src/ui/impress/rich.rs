@@ -22,6 +22,8 @@ struct Row {
     b: usize,
     /// Where the text starts.
     x: f32,
+    /// Its pieces go from right to left.
+    rtl: bool,
     mark: Option<Arc<Shape>>,
     pieces: Vec<Piece>,
 }
@@ -68,15 +70,15 @@ pub(in crate::ui) fn layout(f: &mut Fonts, n: &Notes, font: &str, w: f32, size: 
             let (mut start, mut x0, mut x) = (begin, 0f32, 0f32);
             let mut after_space: Option<(usize, f32)> = None;
             for (s, (a, ..)) in shaped.iter().zip(&parts) {
-                for g in s.glyphs.iter() {
-                    let k = a + g.byte as usize;
+                for (k, advance) in wrap::in_text_order(s) {
+                    let k = a + k;
                     let space = bytes.get(k) == Some(&b' ');
-                    if k > start && !space && (x + g.advance - x0) * size > w {
+                    if k > start && !space && (x + advance - x0) * size > w {
                         let (nk, nx) = after_space.filter(|p| p.0 > start).unwrap_or((k, x));
                         starts.push(nk);
                         (start, x0, after_space) = (nk, nx, None);
                     }
-                    x += g.advance;
+                    x += advance;
                     if space {
                         after_space = Some((k + 1, x));
                     }
@@ -87,17 +89,19 @@ pub(in crate::ui) fn layout(f: &mut Fonts, n: &Notes, font: &str, w: f32, size: 
             let b = starts.get(j + 1).copied().unwrap_or(end);
             let mut at = x;
             let mut pieces = vec![];
+            // A line that begins right to left leans on the right, and its pieces go that way.
+            let rtl = render::bidi::starts_rtl(&n.text[begin..end]);
             for (pa, pb, look) in &parts {
                 let (pa, pb) = ((*pa).max(*a), (*pb).min(b));
                 if pa < pb {
                     let face = face(f, look);
-                    let shape = f.shape_text(&face, &n.text[pa..pb]);
+                    let shape = f.shape_line(&face, &n.text[pa..pb], Some(rtl));
                     let width = shape.width * size;
-                    pieces.push(Piece { a: pa, x: at, look: *look, shape });
+                    pieces.push(Piece { a: pa, x: if rtl { 2. * x + w - at - width } else { at }, look: *look, shape });
                     at += width;
                 }
             }
-            rows.push(Row { a: *a, b, x, mark: mark.take(), pieces });
+            rows.push(Row { a: *a, b, x, rtl, mark: mark.take(), pieces });
         }
     }
     Rich { rows, step: normal.height() * size, size, ascent: (normal.ascent + normal.line_gap) * size }
@@ -118,14 +122,46 @@ impl Rich {
             None => r.x,
         }
     }
-    fn end(&self, row: usize) -> f32 {
-        self.rows.get(row).map_or(0., |r| r.pieces.last().map_or(r.x, |p| p.x + p.shape.width * self.size))
+    /// Where a row ends, as it is read, and what a line break chosen after it takes.
+    fn line_break(&self, r: &Row) -> (f32, f32) {
+        let (more, last) = (self.size * 0.3, r.pieces.last());
+        if r.rtl {
+            let x = last.map_or(r.x, |p| p.x);
+            return (x - more, x);
+        }
+        let x = last.map_or(r.x, |p| p.x + p.shape.width * self.size);
+        (x, x + more)
+    }
+    /// The keys that move by the rows that are seen; false if these are not the rows of the text.
+    pub(super) fn move_by_rows(&self, c: &mut TextField, k: Key, extend: bool) -> bool {
+        if self.rows.last().is_none_or(|r| r.b != c.text.len()) {
+            return false;
+        }
+        let now = self.rows.iter().rposition(|r| r.a <= c.cur).unwrap_or(0);
+        // The end of a row that goes on is where the next one begins: before its last letter.
+        let end = |k: usize| match self.rows.get(k + 1) {
+            Some(n) if n.a == self.rows[k].b => c.text[..n.a].char_indices().last().map_or(n.a, |x| x.0).max(self.rows[k].a),
+            _ => self.rows[k].b,
+        };
+        let i = match k {
+            Key::Home => self.rows[now].a,
+            Key::End => end(now),
+            Key::Up if now == 0 => 0,
+            Key::Down if now + 1 == self.rows.len() => c.text.len(),
+            _ => {
+                let to = if k == Key::Up { now - 1 } else { now + 1 };
+                self.byte_at(self.x_in(now, c.cur), (to as f32 + 0.5) * self.step).min(end(to))
+            }
+        };
+        c.set(i, extend);
+        true
     }
     /// Byte under a point, from the top left corner of the text.
     pub fn byte_at(&self, x: f32, y: f32) -> usize {
         let k = ((y / self.step).floor().max(0.) as usize).min(self.rows.len().saturating_sub(1));
         let Some(r) = self.rows.get(k) else { return 0 };
-        match r.pieces.iter().rev().find(|p| p.x <= x).or(r.pieces.first()) {
+        let (right, left) = if r.rtl { (r.pieces.first(), r.pieces.iter().find(|p| p.x <= x)) } else { (r.pieces.first(), r.pieces.iter().rev().find(|p| p.x <= x)) };
+        match left.or(if r.rtl { r.pieces.last() } else { right }) {
             Some(p) => (p.a + p.shape.byte_at((x - p.x) / self.size)).min(r.b),
             None => r.a,
         }
@@ -183,9 +219,19 @@ impl App {
         for k in first..last {
             let (a, b) = (r.rows[k].a, r.rows[k].b);
             if sa != sb && sa <= b && sb > a {
-                let p = if sa > a { r.x_in(k, sa) } else { r.rows[k].x };
-                let q = if sb < b { r.x_in(k, sb) } else { r.end(k) + size * 0.3 };
-                o.push(Command::Overlay { x: x + p, y: y0 + k as f32 * step, w: (q - p).max(0.), h: step, color: t.accent, alpha: 0.3 });
+                let mut mark = |p: f32, q: f32| o.push(Command::Overlay { x: x + p, y: y0 + k as f32 * step, w: (q - p).max(0.), h: step, color: t.accent, alpha: 0.3 });
+                for p in &r.rows[k].pieces {
+                    let end = p.a + p.shape.text.len();
+                    if sa < end && sb > p.a {
+                        for (l, m) in p.shape.spans(sa.max(p.a) - p.a, sb.min(end) - p.a) {
+                            mark(p.x + l * size, p.x + m * size);
+                        }
+                    }
+                }
+                if sb >= b {
+                    let (l, m) = r.line_break(&r.rows[k]);
+                    mark(l, m);
+                }
             }
         }
         r.paint(o, x, y0, color, first..last);
