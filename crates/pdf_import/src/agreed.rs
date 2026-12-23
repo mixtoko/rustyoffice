@@ -37,7 +37,10 @@ pub fn agreed(b: &[u8]) -> HashSet<u32> {
     // Told to draw them again, a program does it its own way; what a script writes is not known.
     let again = acro.get(b"NeedAppearances").is_some_and(|x| *f.resolve(x) != Obj::Bool(false));
     let whole = read.acro_at.is_none_or(|(n, _)| f.faithful(n)) && only(acro, &FORM);
-    if again || !whole || read.form.scripts || read.form.xfa {
+    // Said twice, some programs take the first form and others the last. And a field that was not
+    // looked at may be one of these with another value.
+    let one = matches!(f.trailer.get(b"Root"), Some(Obj::Ref(n, _)) if f.faithful(*n)) && f.catalog().0.iter().filter(|x| x.0 == b"AcroForm").count() == 1;
+    if again || !whole || !one || read.form.scripts || read.form.xfa || read.form.skipped > 0 {
         return none;
     }
     let mut names: HashMap<Vec<u8>, usize> = HashMap::new();
@@ -233,6 +236,10 @@ fn equal(f: &File, o: &Obj, made: &Stream) -> bool {
     }
     let o = f.resolve(o);
     let Some(s) = o.as_stream() else { return false };
+    // With a false length, some programs draw only a piece and others look for the end.
+    if s.dict.get(b"Length").and_then(|l| f.resolve(l).as_i64()) != Some(s.raw.len() as i64) {
+        return false;
+    }
     // Three times as long at most: nothing is inflated for something else.
     if s.raw.len() > made.raw.len().saturating_mul(3).saturating_add(256) || !f.spend(made.raw.len()) {
         return false;

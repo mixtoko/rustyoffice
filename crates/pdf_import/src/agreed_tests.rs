@@ -225,6 +225,45 @@ fn what_the_whole_form_says_counts() {
     assert_eq!(fields(&b, None).unwrap().fields.len(), 6);
 }
 
+/// The file as it is written may be read in more than one way.
+#[test]
+fn what_may_be_read_in_two_ways_is_told() {
+    // A drawing written plain, to change its length by hand.
+    let b = drawn(&filled(), TEXT, |_, _| {});
+    assert_eq!(agreed(&b), all());
+    let swap = |b: &[u8], from: &str, to: &str| -> Vec<u8> {
+        assert_eq!(from.len(), to.len());
+        let at = b.windows(from.len()).rposition(|w| w == from.as_bytes()).unwrap_or_else(|| panic!("{from}"));
+        let mut b = b.to_vec();
+        b[at..at + to.len()].copy_from_slice(to.as_bytes());
+        b
+    };
+    let text = String::from_utf8_lossy(&b).into_owned();
+    let at = text.rfind("/Length ").unwrap();
+    let said: String = text[at + 8..].chars().take_while(char::is_ascii_digit).collect();
+    let less = format!("{:0w$}", 9, w = said.len());
+    let short = swap(&b, &format!("/Length {said}"), &format!("/Length {less}"));
+    assert!(!agreed(&short).contains(&TEXT), "whoever believes the length draws only a piece");
+    // Two forms: some programs take the first one, and others the last.
+    let two = with(&b, 1, |d| {
+        let a = d.get(b"AcroForm").unwrap().clone();
+        d.0.push((b"AcroForm".to_vec(), a));
+    });
+    assert!(agreed(&two).is_empty());
+    // A field that is not looked at may be the same one with another value.
+    let direct = with(&b, 1, |d| {
+        let mut a = d.get(b"AcroForm").unwrap().as_dict().unwrap().clone();
+        let mut v = a.get(b"Fields").unwrap().as_array().unwrap().to_vec();
+        let mut x = Dict::default();
+        x.insert(b"T", s("amount"));
+        x.insert(b"V", s("9000"));
+        v.push(Obj::Dict(x));
+        a.insert(b"Fields", Obj::Array(v));
+        d.insert(b"AcroForm", Obj::Dict(a));
+    });
+    assert!(!agreed(&direct).contains(&TEXT));
+}
+
 /// What signing it does to the file, as it is: nothing of it is touched, and all but the hole of the signature is signed.
 #[test]
 fn signing_a_filled_form_only_adds() {
