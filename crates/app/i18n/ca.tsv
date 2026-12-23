@@ -4142,6 +4142,11 @@ tecla::Espacio	Espai
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, amb la que escriguis; Esc ho deixa.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí no es pot dibuixar: comença dins de la pàgina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per a un gràfic, trieu columnes amb les mateixes files, o files amb les mateixes columnes
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	el tipus de lletra {} del PDF no té «{}»: aquesta línia s’escriu amb {}, que s’hi assembla
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	L’original no es canvia. Un PDF nou porta el que has corregit; un dibuix ODG, a més, es pot continuar editant.
+Guardar como ODG…	Desa com a ODG…
+{} corregido	{} corregit
+¿Cómo quieres guardar este PDF?	Com vols desar aquest PDF?
 Apellidos	Cognoms
 Código postal	Codi postal
 Elegir archivo…	Tria un fitxer…

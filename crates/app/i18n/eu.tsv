@@ -4078,6 +4078,11 @@ tecla::Espacio	Zuriunea
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	PDFaren {} letra-tipoak ez dauka «{}»: lerro hori {} letra-tipoarekin idazten da, antzekoa baita
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Jatorrizkoa ez da aldatzen. PDF berri batek zuzendu duzuna darama; ODG marrazki bat, gainera, editatzen jarrai daiteke.
+Guardar como ODG…	Gorde ODG gisa…
+{} corregido	{} zuzenduta
+¿Cómo quieres guardar este PDF?	Nola gorde nahi duzu PDF hau?
 Apellidos	Abizenak
 Código postal	Posta-kodea
 Elegir archivo…	Aukeratu fitxategia…

@@ -289,7 +289,7 @@ impl Editor {
     fn replace_each(&mut self, mut v: Vec<(&Match, String)>, keep: bool, format: &[TextFormat]) -> R<usize> {
         // From the last to the first, so earlier places stay where they were.
         v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
-        self.group(|e| {
+        self.fonts_at_the_end(|e| {
             for (x, by) in &v {
                 let (mut body, mut until) = (x.body, x.until);
                 if !keep {

@@ -61,6 +61,14 @@ impl Program {
         }
     }
     /// Units to the em of its outlines.
+    /// Whether the font itself says it is bold, and italic.
+    pub fn style(&self) -> (bool, bool) {
+        match self {
+            Program::TrueType(t) => t.t.style(),
+            Program::Cff(_, Some(t)) => t.style(),
+            _ => (false, false),
+        }
+    }
     pub fn units(&self) -> u16 {
         match self {
             Program::TrueType(t) => t.units,

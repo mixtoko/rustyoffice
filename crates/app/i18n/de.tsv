@@ -4142,6 +4142,11 @@ tecla::Espacio	Leertaste
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Zum Zeichnen auf der Seite ziehen. Ein Klick fügt sie in üblicher Größe ein; mit Eingabe geben Sie die Größe ein; Esc bricht ab.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kann nicht gezeichnet werden: Beginnen Sie innerhalb der Seite
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Wählen Sie für ein Diagramm Spalten mit denselben Zeilen oder Zeilen mit denselben Spalten
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	die Schriftart {} der PDF-Datei enthält „{}“ nicht: Diese Zeile wird mit der ähnlichen {} geschrieben
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Das Original wird nicht geändert. Eine neue PDF-Datei enthält Ihre Korrekturen; eine ODG-Zeichnung lässt sich außerdem weiter bearbeiten.
+Guardar como ODG…	Als ODG speichern…
+{} corregido	{} korrigiert
+¿Cómo quieres guardar este PDF?	Wie möchten Sie diese PDF-Datei speichern?
 Apellidos	Nachname
 Código postal	Postleitzahl
 Elegir archivo…	Datei wählen…

@@ -1049,6 +1049,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane w ODS jako ikony z ich zestawu.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Zakresy z uprawnieniami chronionego arkusza nie są zapisywane w ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	To, co wolno robić w chronionym arkuszu, jest zapisywane w ODS tylko częściowo: bez sortowania, formatowania i zakresów z uprawnieniami.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	niektóre litery z pliku PDF są widoczne, ale plik nie podaje, jakie to litery: nie można ich wyszukać ani poprawić
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	brakuje liter z pliku PDF: plik nie zawiera ich kształtu ani nie podaje, jakie to litery
 la selección coge solo una parte de una sección con nombre: selecciónala entera	zaznaczenie obejmuje tylko część nazwanej sekcji: zaznacz ją całą
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolumny nie mogą być wewnątrz tabeli: zaznacz także tekst poza nią
 la tabla es demasiado grande	tabela jest za duża

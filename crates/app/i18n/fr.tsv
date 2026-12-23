@@ -4142,6 +4142,11 @@ tecla::Espacio	Espace
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
 Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Pour un graphique, choisissez des colonnes ayant les mêmes lignes, ou des lignes ayant les mêmes colonnes
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	la police {} du PDF n’a pas « {} » : cette ligne est écrite avec {}, qui lui ressemble
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	L’original n’est pas modifié. Un nouveau PDF contient vos corrections ; un dessin ODG peut en plus être modifié par la suite.
+Guardar como ODG…	Enregistrer en ODG…
+{} corregido	{} corrigé
+¿Cómo quieres guardar este PDF?	Comment voulez-vous enregistrer ce PDF ?
 Apellidos	Nom de famille
 Código postal	Code postal
 Elegir archivo…	Choisir un fichier…

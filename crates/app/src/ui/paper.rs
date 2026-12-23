@@ -74,6 +74,7 @@ impl App {
     /// Opens the PDF export options; the file is chosen afterwards.
     pub(super) fn request_pdf(&mut self) -> Option<WindowCommand> {
         self.signing.plain_export();
+        self.pdf_saves = None;
         self.confirm_cell(0, 0);
         self.open_print(super::print::Mode::Pdf);
         None
@@ -146,6 +147,7 @@ impl App {
     pub(super) fn export_pdf(&mut self, path: PathBuf) -> Option<WindowCommand> {
         if let Some(t) = self.pdf_job(path) {
             self.run_job(t);
+            self.pdf_begins();
         }
         None
     }
@@ -215,7 +217,8 @@ impl App {
             }
             Err(e) => format!("PDF: {e}"),
         });
-        self.print_ended(id, done)
+        let following = self.pdf_saved(id, done);
+        self.print_ended(id, done).or(following)
     }
 }
 

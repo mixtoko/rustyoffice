@@ -1234,6 +1234,10 @@ Todos como de fábrica	Redefinir todos
 Pulsar otro atajo	Pressionar outro atalho
 Pulsa la combinación, o Esc para dejarlo	Pressione a combinação ou Esc para cancelar
 Alt y una letra abre los menús: añade Ctrl	Alt e uma letra abre os menus: adicione Ctrl
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	a fonte {} do PDF não tem “{}”: essa linha é escrita com {}, que é parecida
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	O original não é alterado. Um novo PDF leva o que você corrigiu; um desenho ODG, além disso, pode continuar sendo editado.
+Guardar como ODG…	Salvar como ODG…
+¿Cómo quieres guardar este PDF?	Como você quer salvar este PDF?
 Apellidos	Sobrenome
 Código postal	CEP
 Elegir archivo…	Escolher arquivo…

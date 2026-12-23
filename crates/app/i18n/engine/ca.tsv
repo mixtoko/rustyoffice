@@ -1069,6 +1069,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algunes lletres del PDF es veuen, però el fitxer no diu quines són: no es poden cercar ni corregir
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	falten lletres del PDF: el fitxer no en porta el dibuix ni diu quines són
 la selección coge solo una parte de una sección con nombre: selecciónala entera	la selecció només agafa una part d'una secció amb nom: selecciona-la sencera
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
 la tabla es demasiado grande	la taula és massa gran
