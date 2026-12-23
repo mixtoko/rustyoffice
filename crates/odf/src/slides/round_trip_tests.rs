@@ -123,6 +123,9 @@ fn cells_with_borders_and_turned_text() {
     let t = format!(r#"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4" name="T"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="3600000" cy="7200000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w="3600000"/></a:tblGrid><a:tr h="720000"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>a</a:t></a:r></a:p></a:txBody><a:tcPr vert="vert270">{b}</a:tcPr></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>"#);
     // The frame is as tall as its rows: LibreOffice would stretch them.
     kept(&t, &["fo:border-left=\"0.75pt dashed #c00000\"", "style:rotation-angle=\"90\"", "svg:height=\"2cm\""], &["vert=\"vert270\"", "<a:prstDash val=\"dash\"/>", "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"]);
+    // In one that is taller, its rows are stretched.
+    let taller = relayout(&super::from_pptx(&deck(&t)).unwrap().bytes, &|n, x| if n == "content.xml" { x.replace("svg:height=\"2cm\"", "svg:height=\"5cm\"") } else { x });
+    assert!(part(&super::to_pptx(&taller).unwrap().bytes, "ppt/slides/slide1.xml").contains("<a:tr h=\"1800000\""));
     let d = t.replace("lnL", "lnTlToBr");
     assert!(super::from_pptx(&deck(&d)).unwrap().warnings.iter().any(|w| w.contains("diagonales")));
     assert!(super::from_pptx(&deck(&t)).unwrap().warnings.is_empty());

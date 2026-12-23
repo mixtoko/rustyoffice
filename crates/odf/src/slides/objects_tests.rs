@@ -405,3 +405,34 @@ fn a_slide_number_with_words() {
     let said: Vec<String> = ids.iter().map(|i| back.draw(*i, &mut Default::default()).unwrap().0.text()).collect();
     assert_eq!(said.iter().map(|t| t.trim()).collect::<Vec<_>>(), ["1", "Page 2", ""]);
 }
+
+/// Slides born in ODF keep the lines of the font shown, there and back; those of PowerPoint, theirs.
+#[test]
+fn whose_lines_they_are() {
+    let marked = |b: &[u8]| draw_tests::part(b, "ppt/presentation.xml").contains("urn:rustyoffice:lines");
+    let ppt = Editor::blank().bytes().unwrap();
+    assert!(!marked(&ppt));
+    let odp = from_pptx(&ppt).unwrap().bytes;
+    assert!(!marked(&to_pptx(&odp).unwrap().bytes));
+    let odg = from_pptx_drawing(&Editor::blank_drawing().bytes().unwrap()).unwrap().bytes;
+    assert!(!marked(&to_pptx(&odg).unwrap().bytes));
+    // As any other program writes them.
+    let content = draw_tests::part(&odp, "content.xml");
+    assert!(content.contains(" ro:lines=\"even\""));
+    let mut z = ooxml::Package::from_bytes(odp).unwrap();
+    z.set("content.xml", content.replacen(" ro:lines=\"even\"", "", 1).into_bytes());
+    let plain = z.write().unwrap();
+    let from_odf = to_pptx(&plain).unwrap().bytes;
+    assert!(marked(&from_odf));
+    // What is not known of the font is as tall as what is shown in its place, also when typing.
+    let mut e = Editor::new(from_odf).unwrap();
+    let id = e.insert_text_box(0, [50., 50., 300., 40.]).unwrap();
+    let mut f = render::Fonts::default();
+    let body = e.draw(0, &mut f).unwrap().1.iter().find(|s| s.id == id).unwrap().text.as_ref().unwrap().body;
+    e.write(0, id, body, BodyPos::default(), BodyPos::default(), "x", &[TextFormat::Font("Nothing Like It".into()), TextFormat::Size(20.)]).unwrap();
+    let c = f.find("Nothing Like It", false, false);
+    let t = e.draw(0, &mut f).unwrap().1.into_iter().find(|s| s.id == id).unwrap().text.unwrap();
+    assert!((t.checkpoints[0].h - (c.ascent + c.line_gap + c.descent) * 20.).abs() < 0.1, "{}", t.checkpoints[0].h);
+    e.set_guides(vec![]).unwrap();
+    assert!(marked(&to_pptx(&from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes));
+}

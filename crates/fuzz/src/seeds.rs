@@ -867,7 +867,7 @@ fn sections() -> Option<Vec<u8>> {
 }
 
 /// Fields of every kind (complex, simple, nested, form fields), drop caps in a paragraph and in
-/// a style, line numbering in two sections; plus the test file of `binary`.
+/// a style, line numbering in two sections, a font inside; plus the test file of `binary`.
 pub fn docx() -> Vec<Vec<u8>> {
     let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
     let field = |instr: &str, shown: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {instr} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>{shown}</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
@@ -922,13 +922,15 @@ pub fn docx() -> Vec<Vec<u8>> {
     body += "<w:p><w:r><w:t>Segunda sección.</w:t></w:r></w:p>";
     body += "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId2\"/><w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/><w:pgNumType w:fmt=\"upperRoman\" w:start=\"4\"/></w:sectPr>";
     let styles = format!(
-        "{X}<w:styles {w}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>\
+        "{X}<w:styles {w}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Cuadros\" w:hAnsi=\"Redondos\"/><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>\
 <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"Capital\"><w:name w:val=\"Capital\"/><w:basedOn w:val=\"Normal\"/><w:pPr><w:framePr w:dropCap=\"drop\" w:lines=\"4\" w:hSpace=\"0\" w:wrap=\"around\"/></w:pPr><w:rPr><w:color w:val=\"C00000\"/></w:rPr></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style></w:styles>"
     );
     let header = format!("{X}<w:hdr {w}><w:p>{}<w:r><w:t xml:space=\"preserve\"> / </w:t></w:r>{}</w:p></w:hdr>", field("PAGE", "1"), field("NUMPAGES", "1"));
     let settings = format!("{X}<w:settings {w}><w:updateFields w:val=\"true\"/></w:settings>");
+    let (key, font) = ooxml::font_table::obfuscated(&pdf_import::hostile::squares(12));
+    let fonts = format!("{X}<w:fonts {w}><w:font w:name=\"Cuadros\"><w:family w:val=\"swiss\"/><w:embedRegular r:id=\"rId1\" w:fontKey=\"{key}\"/><w:embedBold r:id=\"rId1\" w:fontKey=\"{key}\"/></w:font><w:font w:name=\"Redondos\"><w:altName w:val=\"Cuadros\"/><w:family w:val=\"roman\"/><w:pitch w:val=\"variable\"/></w:font></w:fonts>");
     let docx = z(&[
         (
             "[Content_Types].xml",
@@ -937,15 +939,21 @@ pub fn docx() -> Vec<Vec<u8>> {
                 ("word/styles.xml", "wordprocessingml.styles+xml"),
                 ("word/header1.xml", "wordprocessingml.header+xml"),
                 ("word/settings.xml", "wordprocessingml.settings+xml"),
+                ("word/fontTable.xml", "wordprocessingml.fontTable+xml"),
             ]),
         ),
         ("_rels/.rels", rels(&[("rId1", "officeDocument", "word/document.xml")])),
-        ("word/_rels/document.xml.rels", rels(&[("rId1", "styles", "styles.xml"), ("rId2", "header", "header1.xml"), ("rId3", "settings", "settings.xml")])),
+        ("word/_rels/document.xml.rels", rels(&[("rId1", "styles", "styles.xml"), ("rId2", "header", "header1.xml"), ("rId3", "settings", "settings.xml"), ("rId4", "fontTable", "fontTable.xml")])),
+        ("word/_rels/fontTable.xml.rels", rels(&[("rId1", "font", "fonts/font1.odttf")])),
+        ("word/fontTable.xml", fonts),
         ("word/document.xml", format!("{X}<w:document {w}><w:body>{body}</w:body></w:document>")),
         ("word/styles.xml", styles),
         ("word/header1.xml", header),
         ("word/settings.xml", settings),
     ]);
+    let mut q = ooxml::Package::from_bytes(docx).expect("the seed of the fields");
+    q.set("word/fonts/font1.odttf", font);
+    let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     vec![sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }

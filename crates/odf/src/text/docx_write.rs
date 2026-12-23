@@ -232,6 +232,15 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
     }
+    let fonts = super::fonts::to_docx(&d.fonts, NAMESPACES);
+    if !fonts.is_empty() {
+        rels.set("fontTable", "fontTable.xml", false);
+        overlay("fontTable.xml", &format!("{T}.fontTable+xml"), &mut kinds);
+        if super::fonts::carried(&d.fonts) {
+            kinds.insert_str(0, "<Default Extension=\"odttf\" ContentType=\"application/vnd.openxmlformats-officedocument.obfuscatedFont\"/>");
+        }
+        parts.extend(fonts.into_iter().map(|(n, b)| (format!("word/{n}"), b)));
+    }
     if e.n_footnotes > 0 {
         rels.set("footnotes", "footnotes.xml", false);
         let line = super::references::docx_separator(d);
@@ -435,6 +444,9 @@ impl DocxWriter<'_> {
         let mut o = format!("{X}<w:settings {NAMESPACES}{database}>");
         if page_color(self.d).is_some() {
             o.push_str("<w:displayBackgroundShape/>");
+        }
+        if super::fonts::carried(&self.d.fonts) {
+            o.push_str("<w:embedTrueTypeFonts/>");
         }
         if self.d.mirrored {
             o.push_str("<w:mirrorMargins/>");

@@ -236,6 +236,9 @@ impl Editor {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.pivots.push(location);
             h.pivot_parts.push(part);
+            h.pivot_looks.push(None);
+            let k = h.pivots.len() - 1;
+            s.paint_pivot(l, i, k);
             Ok((i, location))
         })
     }
@@ -309,8 +312,14 @@ impl Editor {
             })
             .map_err(err)?;
             Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
+            s.paint_pivot(l, sheet, k);
             s.follow_pivot(l, sheet, k)
         })
+    }
+    /// How a table is painted, when what it has changed.
+    fn paint_pivot(&mut self, l: &mut Workbook, i: usize, k: usize) {
+        let look = self.package.xml(&l.sheets[i].pivot_parts[k]).ok().and_then(|t| crate::pivot_styles::PivotLook::read(&t, l.sheets[i].pivots[k], &l.styles.theme));
+        Arc::make_mut(&mut l.sheets[i]).pivot_looks[k] = look.map(Arc::new);
     }
     /// Changes the fields of a table already in place.
     pub fn change_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition) -> R<()> {
@@ -419,6 +428,7 @@ impl Editor {
             })
             .map_err(err)?;
             Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
+            s.paint_pivot(l, sheet, k);
             s.sync_spans(l, &g.part, d)?;
             s.sync_slicers(l, sheet, k, d)?;
             s.follow_pivot(l, sheet, k)
@@ -541,6 +551,7 @@ impl Editor {
             let h = Arc::make_mut(&mut l.sheets[sheet]);
             h.pivots.remove(k);
             h.pivot_parts.remove(k);
+            h.pivot_looks.remove(k);
             let v: Vec<(u32, u32, Option<Content>, Option<u16>)> = l.sheets[sheet].in_range(all).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
             s.change_unrecorded(l, vec![(sheet, v)])?;
             let sheet_part = s.parts[sheet].clone();

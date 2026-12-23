@@ -891,6 +891,8 @@ pub struct Doc {
     pub recording: bool,
     pub default_tab: Option<f32>,
     pub warnings: Vec<String>,
+    /// What it says of its fonts, and those it carries.
+    pub fonts: Vec<super::fonts::Font>,
     /// The space after a paragraph and the one before the next add up, instead of the larger one.
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.

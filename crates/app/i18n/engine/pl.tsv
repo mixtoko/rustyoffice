@@ -1157,3 +1157,5 @@ las propiedades propias y las variables del documento se pierden	właściwości 
 las viñetas con imagen quedan con otro signo	punktory graficzne otrzymają inny znak
 los cambios de formato registrados se dan por aceptados	śledzone zmiany formatowania zostaną uznane za zaakceptowane
 los párrafos dentro de un marco quedan en su sitio del texto	akapity w ramce pozostaną na swoim miejscu w tekście
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Czcionka zawarta w dokumencie jest uszkodzona lub zbyt duża: nie zostanie z nim zapisana.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Czcionka zawarta w dokumencie nie zezwala na osadzanie: nie zostanie z nim zapisana.
