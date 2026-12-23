@@ -9,6 +9,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
   version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
   already saved keep their lines and pages.
+- A column hidden in an XLSX that LibreOffice saved stays hidden: it was shown again.
 - A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
 - Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
