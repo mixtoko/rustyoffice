@@ -7,6 +7,7 @@ pub mod names;
 pub mod pages;
 pub mod header_footer;
 pub mod logos;
+pub mod controls;
 pub mod catalog;
 mod help;
 pub mod wizard;
@@ -398,6 +399,8 @@ pub struct Sheet {
     pub(crate) fixed_heights: Vec<u32>,
     pub width: Axis,
     pub merged: Vec<Range>,
+    /// Check boxes, buttons and lists over the cells.
+    pub controls: Arc<Vec<controls::Control>>,
     pub conditional: Vec<conditional::CfRule>,
     pub validations: Vec<validation::Validation>,
     /// Sparklines, by cell.
@@ -464,6 +467,7 @@ impl Default for Sheet {
             no_value: Default::default(),
             arrays: Default::default(),
             data_tables: vec![],
+            controls: Default::default(),
             scenarios: vec![],
             formulas: vec![],
             bases: Default::default(),

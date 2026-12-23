@@ -556,6 +556,7 @@ impl ReadState<'_> {
     }
     fn sheet(&self, p: &mut Package, part: &str, h: &mut Sheet) -> Result<(), Error> {
         let (mut drawing, mut logos) = (None, None);
+        let (mut notes, mut controls) = (None, None);
         let mut tables = vec![];
         p.with_part(part, |r| {
             let mut l = Reader::new(r)?;
@@ -739,7 +740,9 @@ impl ReadState<'_> {
                                     h.warnings.push("regla de formato condicional no compatible".into());
                                 }
                             }
-                            b"oleObjects" | b"controls" => h.warnings.push("controles u objetos incrustados no visibles".into()),
+                            b"oleObjects" => h.warnings.push("controles u objetos incrustados no visibles".into()),
+                            b"controls" => controls = Some(n),
+                            b"legacyDrawing" => notes = n.rel("id").map(String::from),
                             _ => {}
                         }
                     }
@@ -756,6 +759,17 @@ impl ReadState<'_> {
         conditional::sort(&mut h.conditional);
         if let Some(id) = logos {
             h.print.logos = Arc::new(crate::logos::read(p, &mut self.logos.borrow_mut(), &self.rels, &id));
+        }
+        if let Some(r) = notes.and_then(|i| self.rels.get(&i)).filter(|r| !r.external) {
+            h.controls = Arc::new(ooxml::form_controls::read(p, &r.target, &self.rels, controls.as_ref()).unwrap_or_default());
+        }
+        // The ActiveX ones are not among them.
+        if let Some(n) = controls {
+            let mut other = false;
+            n.walk(&mut |c| other |= c.is("control") && c.rel("id").and_then(|i| self.rels.get(i)).is_some_and(|r| r.kind != "ctrlProp"));
+            if other {
+                h.warnings.push("controles u objetos incrustados no visibles".into());
+            }
         }
         self.comments(p, h);
         if self.rels.values().any(|r| r.kind == "pivotTable") {

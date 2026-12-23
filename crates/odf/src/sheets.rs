@@ -17,6 +17,7 @@ fn natural(b: &[u8]) -> Option<(f64, f64)> {
 pub(crate) mod formulas;
 mod books;
 mod logos;
+mod controls;
 mod arrays;
 mod outline;
 mod read_ods;
