@@ -25,6 +25,8 @@ struct Writer<'d, 'a> {
     d: &'d Doc<'a>,
     /// Image from the store already written: its name in `media`, or `None` if it cannot be shown.
     media: HashMap<u32, Option<String>>,
+    /// The same for those that a shape keeps, by where they are in the file: a footer is on every slide.
+    own: HashMap<(usize, usize), Option<String>>,
     /// How many are written.
     pictures: usize,
     z: Zip,
@@ -38,7 +40,7 @@ struct Writer<'d, 'a> {
 
 pub fn pptx(d: &Doc) -> ConvResult {
     let usual: Cow<'static, str> = d.language.map_or_else(|| ooxml::text_language().to_string().into(), Cow::Borrowed);
-    let mut e = Writer { d, media: HashMap::new(), pictures: 0, z: Zip::new(), warnings: d.warnings.clone(), fields: 0, clicks: HashMap::new(), usual };
+    let mut e = Writer { d, media: HashMap::new(), own: HashMap::new(), pictures: 0, z: Zip::new(), warnings: d.warnings.clone(), fields: 0, clicks: HashMap::new(), usual };
     let mut kinds = String::from(HEADER);
     kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="wmf" ContentType="image/x-wmf"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
     let kind = |t: &mut String, p: &str, c: &str| {
@@ -347,7 +349,16 @@ impl Writer<'_, '_> {
         let tile = match f {
             Fill::Image(p, tile) if self.blip(&mut x, r, *p, "a:blipFill") => *tile,
             Fill::Own(b, tile) => {
-                let Some(n) = self.save(blip_(b)) else { return false };
+                let place = (b.as_ptr() as usize, b.len());
+                let n = match self.own.get(&place) {
+                    Some(n) => n.clone(),
+                    None => {
+                        let n = self.save(blip_(b));
+                        self.own.insert(place, n.clone());
+                        n
+                    }
+                };
+                let Some(n) = n else { return false };
                 Self::blip_of(&mut x, r, &n, "a:blipFill");
                 *tile
             }
@@ -730,5 +741,20 @@ mod tests {
         let mut b = String::from("<p:blipFill><a:blip r:embed=\"rId1\"/><a:stretch/></p:blipFill>");
         in_blip(&mut b, "<a:grayscl/>");
         assert_eq!(b, "<p:blipFill><a:blip r:embed=\"rId1\"><a:grayscl/></a:blip><a:stretch/></p:blipFill>");
+    }
+    /// The picture of a footer is on every slide, and it is stored only once.
+    #[test]
+    fn a_picture_of_its_own_is_stored_once() {
+        let mut b = vec![0x00, 0x6E, 0x1E, 0xF0, 20, 0, 0, 0];
+        b.extend([7; 20]);
+        let d = Doc { width: 1, height: 1, fonts: vec![], blips: vec![], photos: &[], masters: vec![], slides: vec![], links: HashMap::new(), places: HashMap::new(), warnings: vec![], language: None };
+        let mut e = Writer { d: &d, media: HashMap::new(), own: HashMap::new(), pictures: 0, z: Zip::new(), warnings: vec![], fields: 0, clicks: HashMap::new(), usual: "en-US".into() };
+        for _ in 0..3 {
+            let (mut o, mut r) = (String::new(), vec![]);
+            assert!(e.picture_fill(&mut o, &mut r, &Fill::Own(&b, true), Some(0.5)));
+            assert_eq!(r, [("image", "../media/imagen1.png".to_string())]);
+            assert!(o.contains("<a:alphaModFix amt=\"50000\"/></a:blip><a:tile "), "{o}");
+        }
+        assert_eq!(e.pictures, 1);
     }
 }

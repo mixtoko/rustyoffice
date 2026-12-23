@@ -21,8 +21,10 @@ pub(crate) struct Click {
 /// Of the container of a click; that of passing the mouse over (instance 1) is not taken.
 pub(super) fn click(i: u16, d: &[u8]) -> Option<Click> {
     let a = child(d, 0x0FF3).filter(|a| i == 0 && a.len() >= 11)?;
-    let c = Click { id: u32_(a, 4), action: a[8], jump: a[10] };
-    matches!(c.action, 1..=4 | 7).then_some(c)
+    // Only what counts for its action: two that do the same are the same.
+    let action = a[8];
+    let c = Click { id: if action == 4 { u32_(a, 4) } else { 0 }, action, jump: if action == 3 { a[10] } else { 0 } };
+    matches!(action, 1..=4 | 7).then_some(c)
 }
 
 fn text(d: &[u8], most: usize) -> String {
@@ -163,6 +165,7 @@ mod tests {
         // Macros, addresses that are not safe and links that are not there.
         assert!(go(action(0, 1, 0)).is_err() && go(action(3, 4, 0)).is_err() && go(action(9, 4, 0)).is_err());
         assert_eq!(rels, [("hyperlink", "https://example.com/".to_string()), ("slide", "../slides/slide2.xml".to_string())]);
+        assert_eq!((click(0, &action(1, 4, 7)), click(0, &action(5, 3, 1))), (click(0, &action(1, 4, 0)), click(0, &action(0, 3, 1))));
         assert_eq!((click(0, &action(0, 0, 0)), click(1, &action(1, 4, 0)), click(0, &[1, 2])), (None, None, None));
     }
     #[test]
