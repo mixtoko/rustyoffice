@@ -32,6 +32,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
 - In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
 - `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.
+- A workbook with characters that XML does not allow (U+FFFE and U+FFFF, of a damaged CSV) is saved as an ODS that other programs open.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
