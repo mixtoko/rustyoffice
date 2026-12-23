@@ -4131,3 +4131,8 @@ Para un gráfico, elige columnas con las mismas filas, o filas con las mismas co
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Anyone will be able to read the copy. A PDF is protected with a password of its own in the Security tab when it is exported.
 Cualquiera podrá leerlos.	Anyone will be able to read them.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} already exists and is another kind of file: it is not overwritten. The document goes first and the result after it.
+Guía de uso	User guide
+No hay ningún tema con esas palabras	No topic has those words
+Cierra antes el cuadro que hay debajo	Close the dialog underneath first
+Abre antes un documento de {}	Open a {} document first
+Ahora no se puede: haz antes lo que dicen los pasos	Not possible now: do what the steps say first

@@ -241,6 +241,12 @@ fn entry(key: &[&str]) -> Option<usize> {
     (u16_at(2 * group)..u16_at(2 * group + 2)).find(|i| KEYS[TAGS + 4 * i..][..4] == tag).map(|i| u16_at(LINES + 2 * i))
 }
 
+/// Whether the tables have this Spanish text, with its context if it says one.
+#[cfg(test)]
+pub(crate) fn is_known(key: &str) -> bool {
+    entry(&[key]).is_some()
+}
+
 /// The texts of a language, one per entry, with where each one ends.
 struct Texts {
     all: Cow<'static, str>,
@@ -260,7 +266,7 @@ impl Texts {
         Some(Texts::new(Cow::Owned(inflate(PACKED.iter().find(|p| p.0 == code)?.1)?)))
     }
 }
-fn inflate(z: &[u8]) -> Option<String> {
+pub(crate) fn inflate(z: &[u8]) -> Option<String> {
     use std::io::Read;
     let mut s = String::with_capacity(z.len() * 4);
     flate2::read::DeflateDecoder::new(z).take(4 << 20).read_to_string(&mut s).ok()?;

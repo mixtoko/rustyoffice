@@ -148,7 +148,7 @@ fn place_name(a: At) -> &'static str {
 
 /// Why a combination cannot be a shortcut, if it cannot.
 pub(super) fn refused(k: Key, m: Mods) -> Option<&'static str> {
-    let f = matches!(k, Key::F2 | Key::F3 | Key::F4 | Key::F5 | Key::F6 | Key::F7 | Key::F8 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
+    let f = matches!(k, Key::F1 | Key::F2 | Key::F3 | Key::F4 | Key::F5 | Key::F6 | Key::F7 | Key::F8 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
     let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown | Key::Enter | Key::Tab | Key::Backspace | Key::Delete);
     match k {
         Key::Esc | Key::ContextMenu => Some("Esa tecla no puede ser un atajo"),

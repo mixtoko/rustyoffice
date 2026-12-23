@@ -47,7 +47,7 @@ fn plain(s: &str) -> String {
     s.replace(['✓', '▾', '▸', '›'], "").trim().trim_end_matches('…').trim().to_string()
 }
 /// The start of a long word, which those of its family share.
-fn stem(w: &str) -> &str {
+pub(in crate::ui) fn stem(w: &str) -> &str {
     let n = w.chars().count();
     if n < 7 { w } else { w.char_indices().nth((n - 4).max(5)).map_or(w, |(i, _)| &w[..i]) }
 }

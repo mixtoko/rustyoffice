@@ -132,6 +132,26 @@ fn placed(k: Kind, a: Action) -> bool {
     let whole = matches!(a, Action::Writer(writer::Extra::ReviewMenu) | Action::Letters(letters::Op::Menu)) || a == super::calc_more::order(super::calc_more::More::CellsMenu);
     whole || table::bar(k).iter().any(|t| has(t.1, a))
 }
+/// An order by its place in the menus of an app, in Spanish: `Insertar > Encabezado…`. The menu
+/// that has it, the order and the same place in the language of the interface.
+pub(super) fn find(k: Kind, path: &str) -> Option<(Go, Action, String)> {
+    let bare = |s: &'static str| s.split_once("::").map_or(s, |p| p.1);
+    let mut p = path.split(" > ");
+    let top = p.next()?;
+    let (i, t) = table::bar(k).iter().enumerate().find(|t| bare(t.1.0.0) == top)?;
+    let (mut menu, mut rows, mut shown) = (Go::Top(i as u8), t.1, t.0.text().to_string());
+    for name in p {
+        let (j, r) = rows.iter().enumerate().find(|r| matches!(r.1, Do(s, _) | Own(s, _) | Always(s, ..) | Sub(s, ..) if bare(s) == name))?;
+        let (Do(s, _) | Own(s, _) | Always(s, ..) | Sub(s, ..)) = *r else { return None };
+        shown = format!("{shown} > {}", named(s));
+        match *r {
+            Do(_, a) | Own(_, a) | Always(_, _, a) => return Some((menu, a, shown)),
+            Sub(_, inside, _) => (menu, rows) = (Go::Sub(i as u8, j as u8), inside),
+            Line | Rest => {}
+        }
+    }
+    None
+}
 /// Whether choosing it opens another menu.
 pub(super) fn opens_menu(a: Action) -> bool {
     match a {
@@ -310,6 +330,10 @@ impl App {
             p.note = note;
         }
         v
+    }
+    /// An order of a menu as it is there now, if it can be done.
+    pub(super) fn ready(&mut self, menu: Go, a: Action) -> Option<Action> {
+        self.entries_of(Action::Menus(menu)).into_iter().filter(|c| !c.off).filter_map(|c| c.order).find(|b| same(*b, a))
     }
     /// Opens a menu whose button may not be in view.
     pub(super) fn open_without_button(&mut self, a: Action) -> Option<WindowCommand> {

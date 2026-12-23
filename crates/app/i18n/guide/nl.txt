@@ -1,0 +1,158 @@
+= writer
+* Een briefhoofd maken | koptekst, logo, briefpapier
+Typ de naam en het adres.
+Als het alleen voor de eerste pagina is, vink dan {} aan.
+* De pagina's nummeren | paginanummer, voettekst
+Kies {} of {}.
+* Vanaf de tweede pagina nummeren | voorblad zonder nummer, paginaverschuiving
+Zet het nummer in de voettekst.
+Vink {} aan: het voorblad blijft zonder nummer.
+Om de tweede pagina 1 te laten zijn, typ je 0 bij {}.
+* Een inhoudsopgave maken | index
+Geef elke kop zijn stijl: {} 1, {} 2…
+Zet de cursor waar hij moet komen en kies {}.
+Werk hem bij als je de koppen verandert.
+* De koppen nummeren | hoofdstuknummering, lijst met meerdere niveaus, 1.1
+Geef elke kop zijn stijl: {} 1, {} 2…
+* Eén pagina liggend maken | afdrukstand, pagina-opmaakprofiel
+Selecteer wat op die pagina komt.
+Kies {}.
+* In kolommen schrijven | krant, nieuwsbrief
+Om in de volgende kolom verder te gaan:
+* Eén brief aan veel mensen schrijven | afdruk samenvoegen, verzendlijst, databasevelden
+Druk op {} en zoek het rekenblad met de gegevens.
+Zet de cursor in de tekst en druk op de velden die erin horen.
+Kies bij {} of je een document of een PDF wilt.
+* Etiketten of kaartjes afdrukken | stickers, visitekaartjes
+* Met anderen aan een tekst werken | wijzigingen bijhouden, revisie, opmerkingen
+Vanaf hier wordt gemarkeerd wat verandert.
+Om iets te zeggen zonder de tekst te veranderen:
+Accepteer of verwerp elke wijziging.
+* Twee versies vergelijken | verschillen tussen documenten
+Open de nieuwe versie en kies daarna de oude.
+* Een voetnoot toevoegen | eindnoot, verwijzing
+Zet de cursor achter het woord.
+Om de nummers of de plaats te veranderen:
+* De koppen van een tabel herhalen | veldnamenrij op elke pagina
+Zet de cursor in de tabel.
+Vink {} aan.
+* Tekst om een afbeelding laten lopen | tekstterugloop, omloop, anker
+Klik met rechts op de afbeelding en kies {}.
+Kies {} en sleep de afbeelding naar haar plaats.
+* Plakken zonder kleuren of lettertypen | directe opmaak wissen, tekst zonder opmaak
+Als het al geplakt is, selecteer het dan.
+* Gegevens zwart maken voor verzending | redigeren, anonimiseren
+Selecteer het gegeven en kies {}.
+Kies in hetzelfde menu {}.
+= calc
+* De rij met koppen vastzetten | titels blokkeren, blokkeren
+Om meer vast te zetten, ga je naar de eerste cel die moet bewegen.
+* Op één pagina afdrukken | passend maken, schaal, verkleinen
+Kies {} en typ 1 bij {}.
+Laat {} leeg als de lijst lang is.
+* De koppen bij het afdrukken herhalen | rijen herhalen, titels afdrukken
+Typ 1:1 bij {}.
+* Slechts een deel afdrukken | afdrukbereik
+Selecteer de cellen.
+* Alleen bepaalde rijen zien | AutoFilter
+Ga naar de lijst.
+Druk op de pijl van een kolom en laat aangevinkt wat je wilt zien.
+* Een lijst sorteren | alfabetisch, op datum
+Ga naar de lijst.
+Vink {} aan en kies de kolom.
+* Kleuren naar waarde | voorwaardelijke opmaak, verkeerslichten
+Selecteer de cellen.
+Kies de voorwaarde en de kleur.
+* In een cel uit een lijst kiezen | keuzelijst, geldigheid, gegevensvalidatie
+Selecteer de cellen.
+Kies bij {} de optie {}.
+Typ bij {} de waarden of het bereik waar ze staan.
+* Iets in een andere tabel opzoeken | {}, {}, {}
+Zoek {}: die vraagt het gegeven, de kolom om het in te zoeken en de kolom met het resultaat.
+* Een lijst samenvatten | draaitabel
+Ga naar de lijst.
+Sleep de velden naar {}, {} en {}.
+* Een grafiek maken | diagram, staven, lijnen
+Selecteer de gegevens met hun koppen.
+Dubbelklik op de grafiek om hem te veranderen.
+* Nullen vooraan behouden | postcode, telefoonnummer, tekstopmaak
+Selecteer de cellen voordat je typt.
+Kies {}.
+* Voornaam en achternaam splitsen | tekst naar kolommen
+Selecteer de kolom.
+Vink aan wat ze scheidt.
+* Herhaalde rijen verwijderen | duplicaten, uniek
+Ga naar de lijst.
+* De formules beveiligen | cellen vergrendelen, bladwachtwoord
+Selecteer de cellen die wel veranderd mogen worden.
+Vink bij {} de optie {} uit.
+= impress
+* Notities voor de spreker schrijven | sprekersnotities, notitiepagina
+Typ onder de dia.
+Om ze af te drukken, kies je {} bij {}.
+* De notities lezen tijdens het presenteren | presentatorweergave, presentatieconsole, twee schermen
+Druk op C: je ziet de notities, de klok en de volgende dia.
+* De dia's nummeren | nummer, datum, voettekst
+Vink {} aan en druk op {}.
+* Het uiterlijk van alle dia's veranderen | thema, sjabloon, achtergrond
+Om alleen de kleuren of lettertypen te veranderen:
+* Het logo op alle dia's zetten | diamodel, model
+Om naar de dia's terug te gaan:
+* Iets laten verschijnen bij een klik | animatie, ingangseffect
+Selecteer het object en kies het effect.
+* De overgang tussen dia's animeren | diaovergang, vervagen
+Kies het effect en daarna {}.
+* Vanzelf laten lopen | automatisch, kiosk, lus, tijdsduur
+Loop de dia's in je eigen tempo door: de tijd van elke dia wordt bewaard.
+Vink {} aan.
+* Een video of muziek toevoegen | audio, media, film
+Zeg met het object geselecteerd wanneer het begint en stopt.
+* Dia's uit een andere presentatie halen | importeren, hergebruiken
+Kies {}.
+* Naar een andere dia springen | knop, interactie, hyperlink
+Selecteer het object dat als knop dient.
+Kies {}.
+* Van 16:9 naar 4:3 gaan | diaformaat, grootte
+Kies het formaat en vink {} aan.
+* Meerdere op één vel afdrukken | hand-outs
+Kies bij {} hoeveel er op elke pagina komen.
+* Sommige dia's overslaan | verbergen, aangepaste presentatie
+Om er meerdere versies van te hebben:
+* De volgorde veranderen | dia's verplaatsen, diasorteerder
+Sleep ze naar hun plaats.
+= draw
+* Twee vormen met een lijn verbinden | verbinding, organigram, stroomdiagram
+Sleep van de ene vorm naar de andere: de lijn volgt ze als ze bewegen.
+* Een PDF invullen | formulier
+* PDF's samenvoegen of pagina's verwijderen | combineren, splitsen
+Open de eerste.
+Om de zichtbare pagina te verwijderen:
+* Een PDF ondertekenen | digitale handtekening, certificaat
+* Als afbeelding opslaan | PNG, JPG, SVG
+* Vormen uitlijnen en verdelen | tussenruimte
+Selecteer er meerdere met Shift en een klik.
+* Iets voor of achter zetten | volgorde, naar voorgrond
+* Meerdere vormen tegelijk verplaatsen | groeperen
+Selecteer ze met Shift en een klik.
+Om er maar één te veranderen:
+* In een vorm schrijven | tekst, label
+Dubbelklik op de vorm en typ.
+* Met een kleurverloop of afbeelding vullen | vlak, arcering, transparantie
+Selecteer de vorm.
+* Op schaal tekenen | maatlijnen, afmetingen, plattegrond
+Typ bij {} bijvoorbeeld 1 : 100.
+Sleep om te meten.
+* Het papier veranderen | grootte, A3, liggend
+* Met lagen werken | verbergen, vergrendelen
+* Nauwkeurig plaatsen | raster, hulplijnen, positie en grootte
+* Vormen samenvoegen of uitsnijden | verenigen, aftrekken, doorsnede
+Selecteer er twee en kies {} of {}.
+= writer calc impress draw
+* Als PDF opslaan | exporteren, PDF/A
+Kies de pagina's en druk op {}.
+* Zoeken en vervangen | wijzigen
+* Een wachtwoord instellen | versleutelen, bestand beveiligen
+Schrijf het op: zonder wachtwoord gaat het bestand niet open.
+* De spelling controleren | spellingcontrole, woordenboek, taal
+Ontbreekt de taal, download haar dan.
+* Een opdracht vinden of de sneltoets ervan wijzigen | toetsenbord aanpassen

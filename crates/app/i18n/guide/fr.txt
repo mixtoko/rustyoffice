@@ -1,0 +1,158 @@
+= writer
+* Mettre un en-tête de lettre | papier à en-tête, logo
+Tapez le nom et l'adresse.
+Si c'est seulement pour la première page, cochez {}.
+* Numéroter les pages | numéro de page, pied de page
+Choisissez {} ou {}.
+* Numéroter à partir de la deuxième page | couverture sans numéro, décalage de page
+Mettez le numéro dans le pied de page.
+Cochez {} : la couverture reste sans numéro.
+Pour que la deuxième soit la page 1, tapez 0 dans {}.
+* Faire une table des matières | sommaire, index
+Donnez à chaque titre son style : {} 1, {} 2…
+Placez le curseur à l'endroit voulu et choisissez {}.
+Quand vous changez les titres, mettez-la à jour.
+* Numéroter les titres | numérotation des chapitres, liste à plusieurs niveaux, 1.1
+Donnez à chaque titre son style : {} 1, {} 2…
+* Mettre une page à l'horizontale | paysage, orientation, style de page
+Sélectionnez ce qui va sur cette page.
+Choisissez {}.
+* Écrire en colonnes | journal, bulletin
+Pour continuer dans la colonne suivante :
+* Écrire une lettre à plusieurs personnes | publipostage, mailing, champs de base de données
+Cliquez sur {} et cherchez le classeur qui contient les données.
+Placez le curseur dans le texte et cliquez sur les champs voulus.
+Sous {}, choisissez un document ou un PDF.
+* Imprimer des étiquettes ou des cartes | autocollants, cartes de visite
+* Corriger à plusieurs | suivi des modifications, révision, commentaires
+À partir d'ici, ce qui change est marqué.
+Pour dire quelque chose sans changer le texte :
+Acceptez ou refusez chaque modification.
+* Comparer deux versions | différences entre documents
+Ouvrez la nouvelle version, puis choisissez l'ancienne.
+* Mettre une note de bas de page | note de fin, référence
+Placez le curseur après le mot.
+Pour changer les numéros ou l'emplacement :
+* Répéter les titres d'un tableau | ligne d'en-tête sur chaque page
+Placez le curseur dans le tableau.
+Cochez {}.
+* Entourer une image de texte | habillage, ancrage, adaptation du texte
+Faites un clic droit sur l'image et choisissez {}.
+Choisissez {} et faites glisser l'image à sa place.
+* Coller sans couleurs ni polices | effacer le formatage direct, texte non formaté
+Si c'est déjà collé, sélectionnez-le.
+* Masquer des données avant l'envoi | caviarder, censurer, anonymiser
+Sélectionnez la donnée et choisissez {}.
+Dans le même menu, choisissez {}.
+= calc
+* Figer la ligne de titres | figer les volets, fixer
+Pour figer davantage, allez dans la première cellule qui doit bouger.
+* Imprimer sur une page | ajuster, échelle, réduire
+Choisissez {} et tapez 1 dans {}.
+Laissez {} vide si la liste est longue.
+* Répéter les titres à l'impression | lignes à répéter, imprimer les titres
+Dans {} tapez 1:1.
+* Imprimer seulement une partie | zone d'impression
+Sélectionnez les cellules.
+* Ne voir que certaines lignes | filtre automatique, AutoFiltre
+Allez dans la liste.
+Cliquez sur la flèche d'une colonne et laissez coché ce que vous voulez voir.
+* Trier une liste | par ordre alphabétique, par date
+Allez dans la liste.
+Cochez {} et choisissez la colonne.
+* Colorer selon la valeur | mise en forme conditionnelle, formatage conditionnel, feux
+Sélectionnez les cellules.
+Choisissez la condition et la couleur.
+* Choisir dans une liste dans la cellule | liste déroulante, validité, validation
+Sélectionnez les cellules.
+Dans {} choisissez {}.
+Dans {} tapez les valeurs ou la plage où elles sont.
+* Chercher une donnée dans un autre tableau | {}, {}, {}
+Cherchez {} : elle demande la donnée, la colonne où la chercher et la colonne du résultat.
+* Résumer une liste | tableau croisé dynamique, table de pilote
+Allez dans la liste.
+Faites glisser les champs vers {}, {} et {}.
+* Faire un graphique | diagramme, barres, lignes
+Sélectionnez les données avec leurs titres.
+Double-cliquez sur le graphique pour le changer.
+* Garder les zéros au début | code postal, téléphone, format texte
+Sélectionnez les cellules avant de taper.
+Choisissez {}.
+* Séparer nom et prénom | texte en colonnes, convertir
+Sélectionnez la colonne.
+Cochez ce qui les sépare.
+* Supprimer les lignes répétées | doublons, uniques
+Allez dans la liste.
+* Protéger les formules | verrouiller des cellules, mot de passe de feuille
+Sélectionnez les cellules qui peuvent changer.
+Dans {}, décochez {}.
+= impress
+* Écrire des notes pour l'orateur | commentaires, page de notes
+Tapez sous la diapositive.
+Pour les imprimer, choisissez {} dans {}.
+* Lire les notes pendant la présentation | mode présentateur, console de présentation, deux écrans
+Appuyez sur C : vous voyez les notes, l'horloge et la diapositive suivante.
+* Numéroter les diapositives | numéro, date, pied de page
+Cochez {} et cliquez sur {}.
+* Changer l'aspect de toutes | thème, modèle, arrière-plan
+Pour changer seulement les couleurs ou les polices :
+* Mettre le logo sur toutes | masque des diapositives, diapo maîtresse
+Pour revenir aux diapositives :
+* Faire apparaître quelque chose au clic | animation, effet d'entrée
+Sélectionnez l'objet et choisissez l'effet.
+* Animer le passage de l'une à l'autre | transition, fondu
+Choisissez l'effet, puis {}.
+* Présenter sans toucher à rien | automatique, kiosque, boucle, minutage
+Passez les diapositives à votre rythme : le temps de chacune est enregistré.
+Cochez {}.
+* Mettre une vidéo ou de la musique | audio, multimédia, film
+L'objet sélectionné, dites quand il commence et s'arrête.
+* Reprendre des diapositives d'une autre présentation | importer, réutiliser
+Choisissez {}.
+* Sauter à une autre diapositive | bouton, interaction, hyperlien
+Sélectionnez l'objet qui servira de bouton.
+Choisissez {}.
+* Passer de 16:9 à 4:3 | taille, format des diapositives
+Choisissez la taille et cochez {}.
+* En imprimer plusieurs par feuille | prospectus, documents
+Dans {} choisissez combien il y en a par page.
+* Sauter certaines diapositives | masquer, diaporama personnalisé
+Pour en garder plusieurs versions :
+* Changer l'ordre | déplacer des diapositives, trieuse
+Faites-les glisser à leur place.
+= draw
+* Relier deux formes par une ligne | connecteur, organigramme, diagramme de flux
+Faites glisser d'une forme à l'autre : la ligne les suit quand elles bougent.
+* Remplir un PDF | formulaire
+* Réunir des PDF ou enlever des pages | combiner, fusionner, diviser
+Ouvrez le premier.
+Pour enlever celle qu'on voit :
+* Signer un PDF | signature numérique, certificat
+* Enregistrer comme image | PNG, JPG, SVG
+* Aligner et répartir des formes | distribuer, espacement
+Sélectionnez-en plusieurs avec Maj et un clic.
+* Mettre devant ou derrière | ordre, mettre au premier plan
+* Déplacer plusieurs formes ensemble | grouper
+Sélectionnez-les avec Maj et un clic.
+Pour n'en changer qu'une :
+* Écrire dans une forme | texte, étiquette
+Double-cliquez sur la forme et tapez.
+* Remplir avec un dégradé ou une image | remplissage, hachures, transparence
+Sélectionnez la forme.
+* Dessiner à l'échelle | cotes, mesures, plan
+Dans {} tapez, par exemple, 1 : 100.
+Faites glisser pour mesurer.
+* Changer le papier | taille, A3, paysage
+* Travailler avec des calques | couches, masquer, verrouiller
+* Placer avec précision | grille, repères, position et taille
+* Ajouter ou découper des formes | fusionner, union, soustraire, intersection
+Sélectionnez-en deux et choisissez {} ou {}.
+= writer calc impress draw
+* Enregistrer en PDF | exporter, PDF/A
+Choisissez les pages et cliquez sur {}.
+* Rechercher et remplacer | substituer
+* Mettre un mot de passe | chiffrer, protéger le fichier
+Notez-le : sans lui, le fichier ne peut pas s'ouvrir.
+* Vérifier l'orthographe | correcteur, dictionnaire, langue
+Si la langue manque, téléchargez-la.
+* Trouver une commande ou changer son raccourci | personnaliser le clavier
