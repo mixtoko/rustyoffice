@@ -24,12 +24,23 @@ const RAISE: u8 = 64;
 pub(in super::super) const UNDERLINE: u8 = 72;
 pub(in super::super) const OVERLINE: u8 = 82;
 const OVERLINE_COLOR: u8 = 83;
+pub(in super::super) const LANGUAGE: u8 = 84;
 
 pub(super) struct Character {
     pub now: Letters,
     pub before: Letters,
     /// Letters of a cell, which have fewer formats.
     pub cell: bool,
+}
+
+/// Languages to choose from, with the one there is.
+fn languages(now: u16) -> Vec<(u16, String)> {
+    let mut v = vec![(document::lang::UNSPECIFIED, crate::lang::tr("El del documento").to_string()), (document::lang::NO_PROOFING, crate::lang::tr("Ninguno (no revisar)").to_string())];
+    v.extend(super::super::writer_layout::tools::languages(&::spellcheck::available()).iter().map(|l| (document::lang::number(l), super::super::spelling::lang_name(l))));
+    if !v.iter().any(|l| l.0 == now) {
+        v.push((now, document::lang::name(now).map_or_else(String::new, |l| super::super::spelling::lang_name(&l))));
+    }
+    v
 }
 
 fn points(v: f32) -> String {
@@ -117,6 +128,11 @@ impl Content for Character {
             vec![tag("Espacio entre letras (pt)"), Control::TextField { id: SPACING, width: 60. }],
             vec![Control::Sample(Box::new(self.result(d)))],
         ];
+        if let (Some(now), Some(was)) = (l.lang, self.before.lang) {
+            let v2 = languages(was);
+            let at = v2.iter().position(|x| x.0 == now).unwrap_or(0);
+            v[6].extend([tag("Idioma"), Control::Dropdown { id: LANGUAGE, width: 170., options: v2.into_iter().map(|x| x.1).collect(), selected: at }]);
+        }
         if let Some(over) = l.overline {
             let kind = over.map(|x| x.0);
             let mut row = vec![tag("Suprarrayado"), list(OVERLINE, 130., UNDERLINES.iter().map(|x| x.0).collect(), UNDERLINES.iter().position(|x| x.1 == kind).unwrap_or(0))];
@@ -141,6 +157,7 @@ impl Content for Character {
             Act::Choose(74, i) => l.strike = i.min(2) as u8,
             Act::Choose(75, i) => l.position = POSITIONS[i as usize % 3].1,
             Act::Choose(76, i) => l.caps = i.min(2) as u8,
+            Act::Choose(LANGUAGE, i) => l.lang = self.before.lang.map(|was| languages(was).get(i as usize).map_or(was, |x| x.0)),
             Act::Color(73, c) => l.underline_color = c,
             Act::Color(78, c) => l.color = c,
             Act::Color(79, c) => l.fill = c,

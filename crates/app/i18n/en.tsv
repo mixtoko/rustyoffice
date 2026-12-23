@@ -2185,7 +2185,6 @@ Margen	Margin
 Solo antes (a la izquierda)	Only before (on the left)
 Solo después (a la derecha)	Only after (on the right)
 Vertical: desde	Vertical: from
-Posición…	Position…
 Al hacer clic en {}	On click of {}
 Como un objeto	As one object
 Con la secuencia de clics	With the click sequence
@@ -4292,6 +4291,46 @@ Otra etiqueta	Other label
 Entre el número y el texto	Between the number and the text
 Número del capítulo delante, con	Chapter number before it, with
 (sin él)	(none)
+A los dos lados	On both sides
+Al final	At the end
+Al principio	At the start
+Barras de error	Error bars
+Con remate en los extremos	With caps at the ends
+Corta al otro eje	Crosses the other axis
+Corte en	Intercept
+Cruzadas	Crossing
+El intervalo secundario tiene que ser menor que el principal	The minor interval has to be smaller than the major one
+En un valor	At a value
+Error en X	Error in X
+Incluir las filas y columnas ocultas	Include hidden rows and columns
+Junto al eje	Next to the axis
+Marcas	Tick marks
+Más opciones…	More options…
+Prolongar atrás	Extend backward
+Raya vertical	Vertical bar
+Secundarias	Minor
+Separador	Separator
+Sin marcas	No tick marks
+Sin textos	No labels
+Solo hacia menos	Minus only
+Solo hacia más	Plus only
+Superposición (%)	Overlap (%)
+Volver	Back
+Con degradado	Gradient
+Escala de	Scale of
+Icono {} si es	Icon {} if it is
+Los porcentajes y los percentiles van de 0 a 100	Percentages and percentiles go from 0 to 100
+Solo la barra	Bar only
+a más de 1 desviación típica	by more than 1 standard deviation
+a más de 2 desviaciones típicas	by more than 2 standard deviations
+a más de 3 desviaciones típicas	by more than 3 standard deviations
+automático	automatic
+el mayor valor	the highest value
+el menor valor	the lowest value
+en el centro	in the middle
+fórmula	formula
+número	number
+sin contar desviaciones	regardless of deviations
 Abajo a la derecha	Bottom right
 Abajo a la izquierda	Bottom left
 Arriba a la derecha	Top right
@@ -4485,6 +4524,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	As if it were fo
 Un número, un texto o una fórmula que empiece por =	A number, a text or a formula starting with =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Type the values separated by semicolons, or a range such as =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Dates such as 12/31/2025, or a formula such as =TODAY()
+Escribe un número, o una fórmula que empiece por =	Type a number, or a formula starting with =
 Números, o una fórmula que empiece por =	Numbers, or a formula starting with =
 no hay escritorio gráfico: {}	there is no graphical desktop: {}
 no se puede crear la ventana: {}	the window cannot be created: {}
@@ -4544,3 +4584,23 @@ Mover y cambiar de tamaño con las celdas	Move and size with cells
 No mover ni cambiar con las celdas	Don’t move or size with cells
 Posición y tamaño…	Position and size…
 Seleccionar objetos	Select objects
+Margen interior (cm)	Inside margin (cm)
+Margen exterior (cm)	Outside margin (cm)
+Margen de encuadernación (cm)	Gutter, for binding (cm)
+Márgenes simétricos, para imprimir a dos caras	Mirrored margins, for two-sided printing
+Posición y separación…	Position and Spacing…
+Posición y separación	Position and Spacing
+Separación por arriba (cm)	Space above (cm)
+Separación por abajo (cm)	Space below (cm)
+Separación por la izquierda (cm)	Space on the left (cm)
+Separación por la derecha (cm)	Space on the right (cm)
+Dirección (vacía: sin enlace)	Address (empty: no link)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	That address is not valid: type a web page (https://…), an email or #bookmark
+Enlace	Link
+Abreviaturas: no empieza frase detrás	Abbreviations: no new sentence after them
+Comillas dobles	Double quotes
+Comillas simples	Single quotes
+Comillas y excepciones	Quotes and Exceptions
+Las del idioma ({} {})	Those of the language ({} {})
+Palabras con DOs MAyúsculas	Words with TWo INitial capitals
+Seguido de	Followed by

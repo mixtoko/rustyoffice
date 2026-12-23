@@ -39,7 +39,7 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     if let Some(p) = g.legend {
         o += &legend(p, &g.legend_font);
     }
-    let _ = write!(o, "<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", blanks(g.blanks));
+    let _ = write!(o, "<c:plotVisOnly val=\"{}\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", !g.hidden_cells as u8, blanks(g.blanks));
     if g.transparent {
         o += "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>";
     }
@@ -58,12 +58,7 @@ pub fn fill_colors(g: &mut Chart) {
         let slices = q.kind.is_round() || q.vary && q.series.len() == 1 && !q.kind.is_line();
         for s in &mut q.series {
             if slices {
-                for k in 0..s.values.len().min(MAX_SLICES) {
-                    if !s.point_colors.iter().any(|p| p.0 == k) {
-                        s.point_colors.push((k, base.palette(k)));
-                    }
-                }
-                s.point_colors.light_sort_by_key(|p| p.0);
+                s.color_points((0..s.values.len().min(MAX_SLICES)).collect(), |k| base.palette(k));
             } else if s.color.is_none() {
                 s.color = Some(base.palette(i));
             }
@@ -294,16 +289,21 @@ pub(super) fn trend(t: &Trend, of: Option<Color>) -> String {
     o + "</c:trendline>"
 }
 
+/// The colour of the error bars that say none.
+pub(super) const ERROR_COLOR: Color = 0x595959;
+pub(super) fn error_sides(e: &ErrorBars) -> &'static str {
+    match (e.plus, e.minus) {
+        (true, false) => "plus",
+        (false, true) => "minus",
+        _ => "both",
+    }
+}
 pub(super) fn errors(e: &ErrorBars, kind: Kind) -> String {
     let mut o = String::from("<c:errBars>");
     if kind.is_xy() {
         let _ = write!(o, "<c:errDir val=\"{}\"/>", if e.horizontal { "x" } else { "y" });
     }
-    let sides = match (e.plus, e.minus) {
-        (true, false) => "plus",
-        (false, true) => "minus",
-        _ => "both",
-    };
+    let sides = error_sides(e);
     let (name, v) = match &e.size {
         ErrorSize::Fixed(v) => ("fixedVal", Some(*v)),
         ErrorSize::Percent(v) => ("percentage", Some(*v)),
@@ -321,7 +321,7 @@ pub(super) fn errors(e: &ErrorBars, kind: Kind) -> String {
     if let Some(v) = v {
         let _ = write!(o, "<c:val val=\"{v}\"/>");
     }
-    let _ = write!(o, "<c:spPr><a:ln w=\"9525\">{}</a:ln></c:spPr>", fill(e.color.unwrap_or(0x595959)));
+    let _ = write!(o, "<c:spPr><a:ln w=\"9525\">{}</a:ln></c:spPr>", fill(e.color.unwrap_or(ERROR_COLOR)));
     o + "</c:errBars>"
 }
 
@@ -334,8 +334,8 @@ pub(super) fn point(i: usize, s: &Series, kind: Kind) -> String {
     if let Some(e) = s.point_explosion.iter().find(|p| p.0 == i) {
         let _ = write!(o, "<c:explosion val=\"{}\"/>", e.1);
     }
-    if let Some((_, c)) = s.point_colors.iter().find(|p| p.0 == i) {
-        let c = fill(*c);
+    if let Some(c) = s.point_color(i) {
+        let c = fill(c);
         let _ = if kind.is_line() {
             write!(o, "<c:spPr><a:ln w=\"28575\" cap=\"rnd\">{c}<a:round/></a:ln></c:spPr>")
         } else if kind.is_round() {
@@ -548,6 +548,29 @@ pub(super) fn ticks(t: Ticks) -> &'static str {
         Ticks::None => "none",
     }
 }
+pub(super) fn mark(m: Marks) -> &'static str {
+    match m {
+        Marks::None => "none",
+        Marks::In => "in",
+        Marks::Out => "out",
+        Marks::Cross => "cross",
+    }
+}
+/// The line of an axis, as `a:ln`.
+pub(super) fn axis_line(l: AxisLine) -> Option<String> {
+    match l {
+        AxisLine::Automatic => None,
+        AxisLine::None => Some("<a:ln><a:noFill/></a:ln>".into()),
+        AxisLine::Color(c) => Some(format!("<a:ln w=\"9525\">{}</a:ln>", fill(c))),
+    }
+}
+/// Where it crosses the other one.
+pub(super) fn crossing(a: &Axis) -> String {
+    match a.cross {
+        Some(v) => format!("<c:crossesAt val=\"{v}\"/>"),
+        None => format!("<c:crosses val=\"{}\"/>", if a.at_end { "max" } else { "autoZero" }),
+    }
+}
 /// Side of the chart the axis goes on.
 pub(super) fn side(f: Frame, values: bool, second: bool) -> &'static str {
     match (values != f.horizontal, second && values) {
@@ -573,15 +596,21 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
     o += &format(a);
     let _ = write!(
         o,
-        "<c:majorTickMark val=\"none\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"{}\"/>{}<c:crossAx val=\"{other}\"/><c:crosses val=\"{}\"/>",
+        "<c:majorTickMark val=\"{}\"/><c:minorTickMark val=\"{}\"/><c:tickLblPos val=\"{}\"/>{}{}<c:crossAx val=\"{other}\"/>{}",
+        mark(a.marks),
+        mark(a.minor_marks),
         ticks(a.ticks),
+        axis_line(a.line).map(|l| format!("<c:spPr>{l}</c:spPr>")).unwrap_or_default(),
         a.font.turned_format(a.turn),
-        if a.at_end { "max" } else { "autoZero" }
+        crossing(a)
     );
     if tag == "valAx" {
         let _ = write!(o, "<c:crossBetween val=\"{}\"/>", if f.edge { "midCat" } else { "between" });
         if let Some(s) = a.step {
             let _ = write!(o, "<c:majorUnit val=\"{s}\"/>");
+        }
+        if let Some(s) = a.minor_step {
+            let _ = write!(o, "<c:minorUnit val=\"{s}\"/>");
         }
     }
     o + &format!("</c:{tag}>")

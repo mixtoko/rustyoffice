@@ -549,7 +549,8 @@ impl WordView {
                 CharFormat::Font(s) => c.font = s.as_str().into(),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
-                CharFormat::Clear | CharFormat::Language(_) => {}
+                CharFormat::Language(l) => c.lang = if l.is_empty() { document::lang::UNSPECIFIED } else { document::lang::number(l) },
+                CharFormat::Clear => {}
             }
         }
         Some(c)

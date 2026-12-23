@@ -739,6 +739,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Eine Pivot-Tabelle ist beschädigt: In ODS wird sie als einfache Daten gespeichert.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Eine Pivot-Tabelle bezieht ihre Daten von außerhalb der Arbeitsmappe: In ODS wird sie als einfache Daten gespeichert.
 Alguna forma de dibujo no se guarda en ODT.	Eine Zeichnungsform wird in ODT nicht gespeichert.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Ein gelöschter Absatzumbruch ist in der ODT nicht als gelöscht markiert.
 Alguna forma de un grupo no se guarda en ODT.	Eine Form einer Gruppe wird in ODT nicht gespeichert.
 Alguna forma de dibujo no se ve.	Eine Zeichnungsform wird nicht angezeigt.
 El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält zu viele Formen: Einige werden nicht angezeigt.
@@ -1146,3 +1147,5 @@ Elige antes dos objetos o más	Wählen Sie zuerst zwei oder mehr Objekte aus
 Elige antes un grupo pulsando en él	Wählen Sie zuerst eine Gruppe durch Anklicken aus
 Solo se pueden agrupar formas, líneas e imágenes	Nur Formen, Linien und Bilder lassen sich gruppieren
 este grupo no se puede separar	diese Gruppe kann nicht aufgelöst werden
+hay demasiadas excepciones	es gibt zu viele Ausnahmen
+la excepción debe ser una sola palabra, sin espacios	die Ausnahme muss ein einzelnes Wort ohne Leerzeichen sein

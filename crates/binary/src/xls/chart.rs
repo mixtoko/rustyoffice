@@ -111,6 +111,8 @@ struct Group {
 pub(crate) struct Chart {
     title: Option<Title>,
     series: Vec<Series>,
+    /// Draws what is in hidden rows and columns.
+    hidden: bool,
     groups: Vec<Group>,
     /// Horizontal and vertical of the primary axes, and then of the secondary ones.
     axes: [[Axis; 2]; 2],
@@ -152,7 +154,8 @@ pub(crate) fn read(l: &Workbook, it: &mut Records) -> Option<Chart> {
     }
     let top = Rec { v: stack.pop()?, ..Default::default() };
     let c = top.get(0x1002)?;
-    let mut r = Chart { area: look(c.get(0x1032)), blanks: c.get(0x1044).map_or(0, |s| s.d.get(2).copied().unwrap_or(0)), ..Default::default() };
+    let hidden = c.get(0x1044).is_some_and(|s| s.d.len() >= 2 && s.u16(0) & 2 == 0);
+    let mut r = Chart { area: look(c.get(0x1032)), hidden, blanks: c.get(0x1044).map_or(0, |s| s.d.get(2).copied().unwrap_or(0)), ..Default::default() };
     // Which chart series each series of the file is: trend lines and error bars are series too.
     let mut index: Vec<Option<usize>> = vec![];
     let mut later = vec![];
@@ -615,7 +618,7 @@ impl Chart {
             };
             let _ = write!(o, "<c:legend><c:legendPos val=\"{p}\"/><c:overlay val=\"0\"/></c:legend>");
         }
-        let _ = write!(o, "<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", ["gap", "zero", "span"].get(self.blanks as usize).unwrap_or(&"gap"));
+        let _ = write!(o, "<c:plotVisOnly val=\"{}\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", !self.hidden as u8, ["gap", "zero", "span"].get(self.blanks as usize).unwrap_or(&"gap"));
         frame(&mut o, &self.area);
         o.push_str("</c:chartSpace>");
         o

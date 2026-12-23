@@ -739,6 +739,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Una tabella pivot è danneggiata: in ODS viene salvata come dati normali.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Una tabella pivot prende i dati da fuori della cartella di lavoro: in ODS viene salvata come dati normali.
 Alguna forma de dibujo no se guarda en ODT.	Una forma disegnata non viene salvata in ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Un'interruzione di paragrafo eliminata resta nell'ODT senza essere contrassegnata come eliminata.
 Alguna forma de un grupo no se guarda en ODT.	Una forma di un gruppo non viene salvata in ODT.
 Alguna forma de dibujo no se ve.	Una forma disegnata non si vede.
 El documento tiene demasiadas formas: algunas no se ven.	Il documento ha troppe forme: alcune non si vedono.
@@ -1146,3 +1147,5 @@ Elige antes dos objetos o más	Scegli prima due o più oggetti
 Elige antes un grupo pulsando en él	Scegli prima un gruppo facendo clic su di esso
 Solo se pueden agrupar formas, líneas e imágenes	Si possono raggruppare solo forme, linee e immagini
 este grupo no se puede separar	questo gruppo non si può separare
+hay demasiadas excepciones	ci sono troppe eccezioni
+la excepción debe ser una sola palabra, sin espacios	l'eccezione deve essere una sola parola, senza spazi

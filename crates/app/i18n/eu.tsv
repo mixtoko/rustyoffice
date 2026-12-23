@@ -2135,7 +2135,6 @@ Margen	Marjina
 Solo antes (a la izquierda)	Aurretik soilik (ezkerrean)
 Solo después (a la derecha)	Ondoren soilik (eskuinean)
 Vertical: desde	Bertikala: nondik
-Posición…	Posizioa…
 Al hacer clic en {}	Hemen klik egitean: {}
 Como un objeto	Objektu bakar gisa
 Con la secuencia de clics	Klik-segidarekin
@@ -4228,6 +4227,46 @@ Otra etiqueta	Beste etiketa bat
 Entre el número y el texto	Zenbakiaren eta testuaren artean
 Número del capítulo delante, con	Kapituluaren zenbakia aurretik, honekin
 (sin él)	(bat ere ez)
+A los dos lados	Bi aldeetan
+Al final	Amaieran
+Al principio	Hasieran
+Barras de error	Errore-barrak
+Con remate en los extremos	Muturretan marrarekin
+Corta al otro eje	Beste ardatza ebakitzen du
+Corte en	Ebakidura
+Cruzadas	Gurutzatuak
+El intervalo secundario tiene que ser menor que el principal	Bigarren mailako tarteak nagusia baino txikiagoa izan behar du
+En un valor	Balio batean
+Error en X	Errorea X-n
+Incluir las filas y columnas ocultas	Sartu ezkutuko errenkadak eta zutabeak
+Junto al eje	Ardatzaren ondoan
+Marcas	Markak
+Más opciones…	Aukera gehiago…
+Prolongar atrás	Luzatu atzerantz
+Raya vertical	Marra bertikala
+Secundarias	Bigarren mailakoak
+Separador	Bereizlea
+Sin marcas	Markarik gabe
+Sin textos	Testurik gabe
+Solo hacia menos	Beherantz bakarrik
+Solo hacia más	Gorantz bakarrik
+Superposición (%)	Gainjartzea (%)
+Volver	Itzuli
+Con degradado	Gradientearekin
+Escala de	Eskala
+Icono {} si es	{}. ikonoa baldin
+Los porcentajes y los percentiles van de 0 a 100	Ehunekoak eta pertzentilak 0tik 100era doaz
+Solo la barra	Barra bakarrik
+a más de 1 desviación típica	desbideratze tipiko 1 baino gehiagora
+a más de 2 desviaciones típicas	2 desbideratze tipiko baino gehiagora
+a más de 3 desviaciones típicas	3 desbideratze tipiko baino gehiagora
+automático	automatikoa
+el mayor valor	baliorik handiena
+el menor valor	baliorik txikiena
+en el centro	erdian
+fórmula	formula
+número	zenbakia
+sin contar desviaciones	desbideratzerik kontuan hartu gabe
 Abajo a la derecha	Behean eskuinean
 Abajo a la izquierda	Behean ezkerrean
 Arriba a la derecha	Goian eskuinean
@@ -4420,6 +4459,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Barrutiko lehen 
 Un número, un texto o una fórmula que empiece por =	Zenbaki bat, testu bat edo = ikurrarekin hasten den formula bat
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Idatzi balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
 Fechas como 31/12/2025, o una fórmula como =HOY()	2025/12/31 bezalako datak, edo =TODAY() bezalako formula bat
+Escribe un número, o una fórmula que empiece por =	Idatzi zenbaki bat, edo = ikurrarekin hasten den formula bat
 Números, o una fórmula que empiece por =	Zenbakiak, edo = ikurrarekin hasten den formula bat
 no hay escritorio gráfico: {}	ez dago mahaigain grafikorik: {}
 no se puede crear la ventana: {}	ezin da leihoa sortu: {}
@@ -4479,3 +4519,23 @@ Mover y cambiar de tamaño con las celdas	Mugitu eta aldatu tamaina gelaxkekin
 No mover ni cambiar con las celdas	Ez mugitu ez aldatu gelaxkekin
 Posición y tamaño…	Posizioa eta tamaina…
 Seleccionar objetos	Hautatu objektuak
+Margen interior (cm)	Barruko marjina (cm)
+Margen exterior (cm)	Kanpoko marjina (cm)
+Margen de encuadernación (cm)	Koadernaketarako marjina (cm)
+Márgenes simétricos, para imprimir a dos caras	Marjina simetrikoak, bi aldeetan inprimatzeko
+Posición y separación…	Kokapena eta tartea…
+Posición y separación	Kokapena eta tartea
+Separación por arriba (cm)	Goiko tartea (cm)
+Separación por abajo (cm)	Beheko tartea (cm)
+Separación por la izquierda (cm)	Ezkerreko tartea (cm)
+Separación por la derecha (cm)	Eskuineko tartea (cm)
+Dirección (vacía: sin enlace)	Helbidea (hutsik: estekarik ez)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Helbide horrek ez du balio: jarri webgune bat (https://…), posta bat edo #laster-marka
+Enlace	Esteka
+Abreviaturas: no empieza frase detrás	Laburdurak: ondoren ez da esaldirik hasten
+Comillas dobles	Komatxo bikoitzak
+Comillas simples	Komatxo bakunak
+Comillas y excepciones	Komatxoak eta salbuespenak
+Las del idioma ({} {})	Hizkuntzarenak ({} {})
+Palabras con DOs MAyúsculas	BI LArri dituzten hitzak
+Seguido de	Ondoren
