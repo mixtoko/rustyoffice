@@ -214,6 +214,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODT files keep which comments are replies and which are resolved, in both directions and with LibreOffice; a new reply goes after
   the earlier ones.
 - In ODT, tables have the cell margins they have in Word, and the entries of an index are not blue in LibreOffice.
+- Columns go only to the selected text, with the rest of the page as it was, as in Word and LibreOffice; without a selection, to
+  the section of the cursor. In ODT, a page that starts in columns and goes on without them is no longer all in columns.
+- The menu of a picture, a shape, a chart and a table has Insert Caption…; a caption below the last paragraph of a section stays in it.
+- Any colour for the background of the cells (Cell Background Colour… in the menu of the table), and not only nine.
+- The menu of a link also opens it and copies its address; in RustyImpress and RustyDraw too.
+- A new index takes the place of the selected text, instead of going before it.
+- The fields of labels and business cards are chosen from a list, which can come from the file with the data.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.
