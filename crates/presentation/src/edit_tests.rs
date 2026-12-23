@@ -320,3 +320,22 @@ fn fontwork_is_inserted_bent_and_flat_while_typing() {
     assert!(shapes.iter().any(|x| x.fontwork.is_some()));
     assert!(e.insert_fontwork(0, &render::fontwork::Style { preset: "ellipse", ..s }, "x", [0., 0., 1., 1.]).is_err());
 }
+#[test]
+fn what_changes_nothing_is_not_a_change() {
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    e.mark_saved();
+    // Already in front, where it was, with the transition it had, and shown.
+    e.z_order(0, &[id], true).unwrap();
+    e.set_boxes(0, &[(id, [10., 10., 50., 50.])]).unwrap();
+    let t = e.transition(0);
+    e.set_transition(0, t).unwrap();
+    e.hide(0, false).unwrap();
+    assert!(!e.is_modified());
+    e.hide(0, true).unwrap();
+    assert!(e.is_modified());
+    assert!(e.undo(false) && !e.hidden(0) && !e.is_modified());
+    // What can be done again still can.
+    e.z_order(0, &[id], true).unwrap();
+    assert!(e.can().1);
+}

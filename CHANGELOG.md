@@ -64,6 +64,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Moving to another slide with the keys leaves only that one chosen: Delete could take all those chosen before.
 - Changing the design keeps the text of the right column at the right when a picture or a video has the left one, a chart inserted under a title no longer covers it, and connectors leave turned shapes by the right side.
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
+- The text of shapes centred in their box (as in the drawings of LibreOffice, and in PowerPoint with Centred) is drawn in its place: it went to the right, out of the shape.
+- The black or white screen of a slide show (B, W) also hides a transition or an effect that is moving: they stayed on it, for ever if they had no end.
+- Fontwork being written is seen bent in the slide show, the thumbnails and what is printed or exported, not only after leaving it.
+- Accepting a dialog without changing anything, or choosing what was already chosen, does not mark the document as changed nor leave a step to undo.
+- A chart that came with a slide pasted from another presentation, and a master, leave the file when they are undone or deleted.
+- In several languages, some labels of the dialogs of transitions, duplicating, gradients and joining curves said something else.
 
 ### In every app
 - F1 opens a user guide, in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word use, with buttons that carry out their steps.

@@ -36,6 +36,36 @@ fn sound(b: &[u8]) -> Vec<String> {
 }
 
 #[test]
+fn a_chart_that_came_with_a_slide_leaves_with_it() {
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::RING, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let mut o = Editor::blank();
+    o.insert_chart(0, &g, book, &mut Fonts::default()).unwrap();
+    let mut e = Editor::blank();
+    let charts = |e: &mut Editor| sound(&e.bytes().unwrap()).iter().filter(|n| n.contains("chart") || n.contains("embeddings")).count();
+    e.import_slides(&mut o, &[0], 1, false).unwrap();
+    let with = charts(&mut e);
+    assert!(with >= 2, "the chart and its workbook");
+    assert!(e.undo(false));
+    assert_eq!(charts(&mut e), 0, "undone");
+    assert!(e.undo(true));
+    assert_eq!(charts(&mut e), with, "done again");
+    e.delete_slide(1).unwrap();
+    assert_eq!(charts(&mut e), 0, "deleted");
+}
+#[test]
+fn an_undone_master_is_not_in_the_file() {
+    let mut e = Editor::blank();
+    e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    let before = sound(&e.bytes().unwrap());
+    e.ensure_masters();
+    e.copy_master(MASTER).unwrap();
+    assert!(sound(&e.bytes().unwrap()).len() > before.len());
+    // Back to before the masters were looked at.
+    assert!(e.undo(false) && e.undo(false));
+    assert_eq!(sound(&e.bytes().unwrap()).len(), before.len());
+}
+#[test]
 fn slides_come_with_their_design() {
     let mut e = Editor::blank();
     let mut o = other();

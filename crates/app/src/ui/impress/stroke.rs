@@ -479,7 +479,7 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.flip_shapes(v.current, &ids, h));
             }
             OpD::AlignMenu => {
-                let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(*n, "", od(OpD::Align(k as u8)))).collect();
+                let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(crate::lang::trc("vertical", n), "", od(OpD::Align(k as u8)))).collect();
                 v.extend([rule(), op("Distribuir en horizontal", "", od(OpD::Distribute(true))), op("Distribuir en vertical", "", od(OpD::Distribute(false)))]);
                 v.extend(curve_edit::size_items());
                 self.menu_op(Op::Drawing(d), v);

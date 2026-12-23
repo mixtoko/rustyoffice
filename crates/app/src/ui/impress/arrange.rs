@@ -118,7 +118,7 @@ impl App {
 
 impl Content for Duplicate {
     fn title(&self) -> String {
-        "Duplicar".into()
+        crate::lang::trc("forma", "Duplicar").into()
     }
     fn width(&self) -> f32 {
         420.

@@ -177,3 +177,17 @@ fn right_to_left_brackets_in_runs_of_their_own_and_physical_sides() {
     // Without `algn`, on the left, as LibreOffice has it.
     assert!(at("דהו").x < 120.);
 }
+/// `anchorCtr` centres the text as a block: what was already centred stays where it was.
+#[test]
+fn text_centred_in_its_box_whatever_its_alignment() {
+    let centre = |algn: &str| {
+        let t = format!("<a:p><a:pPr algn='{algn}'/><a:r><a:t>Hola</a:t></a:r></a:p>");
+        let p = make(&shape("", &xf(""), &t).replace("<a:bodyPr/>", "<a:bodyPr anchorCtr='1'/>"), "");
+        let t = &p.pages[0].texts[0];
+        t.x + t.w / 2.
+    };
+    // The box goes from 100 to 300.
+    for algn in ["l", "ctr", "r", "just"] {
+        assert!((centre(algn) - 200.).abs() < 0.5, "{algn}: {}", centre(algn));
+    }
+}

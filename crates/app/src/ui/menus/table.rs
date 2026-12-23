@@ -367,7 +367,7 @@ const INSERT_IMPRESS: &[Row] = &[
 ];
 const INSERT_DRAW: &[Row] = &[
     IMAGE, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), Line,
-    Sub("Líneas", &[
+    Sub("menú::Líneas", &[
         Always("Línea", "", od(OpD::Herr(1))), Always("Flecha", "", od(OpD::Herr(2))), Always("Línea de cota", "", dr(DrawCmd::MeasureTool)), Always("Línea a mano alzada", "", od(OpD::Herr(4))), Line,
         PENS[0], PENS[1], PENS[2],
     ], &[]),

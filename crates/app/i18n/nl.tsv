@@ -4156,3 +4156,9 @@ Abre antes un documento de {}	Open eerst een document van {}
 Ahora no se puede: haz antes lo que dicen los pasos	Dat kan nu niet: doe eerst wat de stappen zeggen
 Suprarrayado	Bovenstrepen
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word kent geen bovenstreping en laat die niet zien. In ODT toont LibreOffice die ook.
+movimiento::Dirección	Richting
+forma::Duplicar	Dupliceren
+degradado::Radial	Radiaal
+menú::Líneas	Lijnen
+forma::Combinar	Combineren
+vertical::Medio	Midden

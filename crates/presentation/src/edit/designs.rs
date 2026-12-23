@@ -101,7 +101,12 @@ impl Editor {
         let n = self.free_part(if dir.starts_with("ppt/") { dir } else { "ppt/media" }, base, ext);
         c.map.insert(key(part), n.clone());
         self.q.set(&n, b);
-        self.added.push((n.clone(), from.kind_of(part).unwrap_or_else(|| "application/xml".into())));
+        let kind = from.kind_of(part).unwrap_or_else(|| "application/xml".into());
+        // When it is on no slide any more, or this is undone, it goes out of the file.
+        if kind.ends_with("drawingml.chart+xml") {
+            self.charts.push(n.clone());
+        }
+        self.added.push((n.clone(), kind));
         if let Some(mut r) = from.q.part(&rels_path(part)).ok().and_then(|b| Tree::read(&b).ok()) {
             self.carry_rels(from, c, &mut r, dir_of(part), dir_of(&n), depth)?;
             self.q.set(&rels_path(&n), r.write());
@@ -613,10 +618,12 @@ impl Editor {
     }
     /// Masters, layouts and themes in the package that no list names now.
     pub(super) fn orphan_designs(&mut self) -> Vec<String> {
-        if self.state.infos.is_empty() || self.design_parts.is_empty() {
+        // Undone to before they were listed: there are those it was opened with.
+        let infos = if self.state.infos.is_empty() { &self.master_info } else { &*self.state.infos };
+        if infos.is_empty() || self.design_parts.is_empty() {
             return vec![];
         }
-        let alive: HashSet<String> = self.state.infos.iter().map(|i| key(&i.part)).collect();
+        let alive: HashSet<String> = infos.iter().map(|i| key(&i.part)).collect();
         let mut gone: Vec<String> = self.design_parts.iter().filter(|p| !alive.contains(&key(p))).cloned().collect();
         if !gone.is_empty() {
             // The notes may use a theme too.

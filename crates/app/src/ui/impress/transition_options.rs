@@ -43,7 +43,7 @@ impl Content for TransitionOptions {
         let ways = self.t.kind.directions();
         if !ways.is_empty() {
             let k = ways.iter().position(|w| w.0 == self.t.dir).unwrap_or(0);
-            v.push(vec![Control::Label("Dirección".into()), Control::Dropdown { id: WAY, width: 280., options: names(ways.iter().map(|w| w.1).collect()), selected: k }]);
+            v.push(vec![Control::Label(crate::lang::trc("movimiento", "Dirección").into()), Control::Dropdown { id: WAY, width: 280., options: names(ways.iter().map(|w| w.1).collect()), selected: k }]);
         }
         if let Kind::Wheel(n) = self.t.kind {
             let k = SPOKES.iter().position(|s| s.0 == n).unwrap_or(3);
