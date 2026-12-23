@@ -166,6 +166,63 @@ impl Editor {
     }
 }
 
+/// Where the leg across of an elbow or curved connector goes, in points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Leg {
+    /// From half way, to the right or down.
+    Middle(f32),
+    /// Out of both shapes, when it leaves and arrives by the same side.
+    Around(f32),
+}
+/// The leg of a connector that has only one across, with its ends.
+fn leg_of(e: &Elem, own: &label::Sites) -> Option<(Leg, f32, f32)> {
+    let kind = ConnectorKind::of_preset(&preset_of(e)?)?;
+    if kind == ConnectorKind::Straight || !label::is_connector(e) || !preset_of(e)?.ends_with('3') {
+        return None;
+    }
+    let g = xf_of(e)?;
+    if let Some(side) = same_side(joins_of(e, own).map(|u| u.map(|u| u.1))) {
+        let [p, q] = g.ends().map(|p| if vertical(side) { p.1 } else { p.0 });
+        return Some((Leg::Around(out_of(e, side).unwrap_or(ROUND)), p, q));
+    }
+    let upright = (g.rot.rem_euclid(180.) - 90.).abs() < 45.;
+    let [p, q] = g.ends().map(|p| if upright { p.1 } else { p.0 });
+    Some((Leg::Middle((q - p) * (bend_of(e).unwrap_or(50_000.) / 100_000. - 0.5)), p, q))
+}
+impl Editor {
+    /// Where the leg across of a connector is, if it has one to move.
+    pub fn connector_leg(&mut self, i: usize, id: u32) -> Option<Leg> {
+        let x = self.xml(i).ok()?;
+        let own = label::sites_of(&x.0.root);
+        Some(leg_of(scoped(&x.0)?.elems().find(|e| e.id == id)?, &own)?.0)
+    }
+    /// Puts it `v` points from where it is counted, as `connector_leg` says it.
+    pub fn set_connector_leg(&mut self, i: usize, id: u32, v: f32) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pa = prefix(&mut x.0.root, A, "a");
+            let own = label::sites_of(&x.0.root);
+            let mut f = Self::shape_mut(&mut x.0, id)?.clone();
+            let (leg, p, q) = leg_of(&f, &own).ok_or("elige antes un conector")?;
+            if (q - p).abs() < 0.05 {
+                return Err("los extremos del conector están a la misma altura".into());
+            }
+            let edge = match leg {
+                Leg::Middle(_) => (p + q) / 2. + v,
+                Leg::Around(_) => {
+                    let side = same_side(joins_of(&f, &own).map(|u| u.map(|u| u.1))).unwrap_or(0);
+                    let v = v.clamp(2., 1999.);
+                    if side < 2 { p.min(q) - v } else { p.max(q) + v }
+                }
+            };
+            set_bend(&mut x.0, &mut f, (((edge - p) / (q - p)) as f64 * 100_000.).clamp(-2e9, 2e9).round() as i64, &pa);
+            label::place(&mut f);
+            *Self::shape_mut(&mut x.0, id)? = f;
+            Ok(())
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,5 +305,38 @@ mod tests {
         e.poner_tipo_conector(0, &[c], ConnectorKind::Standard).unwrap();
         let (_, v) = e.draw(0, &mut f).unwrap();
         assert!(v.iter().any(|x| x.id == c && x.line));
+    }
+
+    #[test]
+    fn the_leg_across_is_put_with_a_number() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "a", "rect", [100., 100., 100., 50.]).unwrap();
+        let b = e.insert_geometry(0, "b", "rect", [400., 300., 100., 50.]).unwrap();
+        let glue = |p, q| [Some(Union { shape: a, position: p }), Some(Union { shape: b, position: q })];
+        let o = (0., 0.);
+        let across = e.insertar_conector(0, o, o, ["none"; 2], glue(3, 1), ConnectorKind::Standard).unwrap();
+        let around = e.insertar_conector(0, o, o, ["none"; 2], glue(3, 3), ConnectorKind::Standard).unwrap();
+        let straight = e.insertar_conector(0, o, o, ["none"; 2], glue(3, 1), ConnectorKind::Straight).unwrap();
+        let is = |x: Option<Leg>, y: Leg| match (x, y) {
+            (Some(Leg::Middle(a)), Leg::Middle(b)) | (Some(Leg::Around(a)), Leg::Around(b)) => (a - b).abs() < 0.05,
+            _ => false,
+        };
+        assert!(is(e.connector_leg(0, across), Leg::Middle(0.)) && is(e.connector_leg(0, around), Leg::Around(ROUND)));
+        assert!(e.connector_leg(0, straight).is_none() && e.connector_leg(0, a).is_none() && e.set_connector_leg(0, a, 5.).is_err());
+        e.set_connector_leg(0, across, -40.).unwrap();
+        e.set_connector_leg(0, around, 60.).unwrap();
+        assert!(is(e.connector_leg(0, across), Leg::Middle(-40.)) && is(e.connector_leg(0, around), Leg::Around(60.)));
+        // From 200 to 400: at 260, a third of the way.
+        let bend = |e: &mut Editor, id| bend_of(scoped(&e.xml(0).unwrap().0).unwrap().elems().find(|f| f.id == id).unwrap()).unwrap();
+        assert_eq!(bend(&mut e, across), 30_000.);
+        // The room around the shapes stays when they move.
+        e.set_boxes(0, &[(b, [450., 300., 100., 50.])]).unwrap();
+        assert!(is(e.connector_leg(0, around), Leg::Around(60.)));
+        // Down the page it is counted down, whichever way the connector goes.
+        for (p, q) in [(2, 0), (0, 2)] {
+            let c = e.insertar_conector(0, o, o, ["none"; 2], glue(p, q), ConnectorKind::Curved).unwrap();
+            e.set_connector_leg(0, c, 25.).unwrap();
+            assert!(is(e.connector_leg(0, c), Leg::Middle(25.)));
+        }
     }
 }

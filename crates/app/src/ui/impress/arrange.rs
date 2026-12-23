@@ -3,12 +3,18 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures::{self, CM};
 use super::objects::{cm, trim};
 use super::*;
+use presentation::edit::Series;
 use presentation::GlyphInfo;
 
 const COPIES: u8 = 10;
 const RIGHT: u8 = 11;
 const DOWN: u8 = 12;
 const TURN: u8 = 13;
+const WIDER: u8 = 14;
+const TALLER: u8 = 15;
+const COLORED: u8 = 16;
+const FIRST: u8 = 17;
+const LAST: u8 = 18;
 /// How far Ctrl+D leaves the first copy, in points.
 const APART: f32 = 18.;
 
@@ -18,7 +24,11 @@ pub(in crate::ui) struct LastCopy {
     ids: Vec<u32>,
     from: [f32; 4],
 }
-struct Duplicate;
+struct Duplicate {
+    /// With the first and the last colour.
+    colored: bool,
+    colors: (u32, u32),
+}
 
 impl SlidesView {
     /// Format of the letter at the cursor, or of the first one of what is chosen.
@@ -71,7 +81,13 @@ impl App {
         if v.sel.is_empty() {
             return self.notify("Elige antes un objeto");
         }
-        self.open_dialog(Box::new(Duplicate), vec![(COPIES, "1".into()), (RIGHT, cm(APART)), (DOWN, cm(APART)), (TURN, "0".into())], COPIES);
+        let first = match v.shape(v.sel[0]).map(|s| (&s.look.fill, s.look.line)) {
+            Some((presentation::FillLook::Solid(c), _)) => *c,
+            Some((_, Some(l))) => l.color,
+            _ => 0x4472C4,
+        };
+        let what = Duplicate { colored: false, colors: (first, 0xFFFFFF) };
+        self.open_dialog(Box::new(what), vec![(COPIES, "1".into()), (RIGHT, cm(APART)), (DOWN, cm(APART)), (TURN, "0".into()), (WIDER, "0".into()), (TALLER, "0".into())], COPIES);
     }
     /// Takes the look of the shape, or only that of the letters if a text is being written.
     pub(super) fn copy_look(&mut self) -> Option<presentation::edit::Look> {
@@ -125,22 +141,42 @@ impl Content for Duplicate {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let row = |s: &str, id: u8| vec![Control::Column(260., vec![vec![Control::Label(units::label(s))]]), Control::TextField { id, width: 80. }];
-        vec![row("Número de copias", COPIES), row("Desplazamiento a la derecha (cm)", RIGHT), row("Desplazamiento hacia abajo (cm)", DOWN), row("Giro de cada copia (°)", TURN)]
+        let mut v = vec![
+            row("Número de copias", COPIES),
+            row("Desplazamiento a la derecha (cm)", RIGHT),
+            row("Desplazamiento hacia abajo (cm)", DOWN),
+            row("Giro de cada copia (°)", TURN),
+            row("Aumento del ancho (cm)", WIDER),
+            row("Aumento del alto (cm)", TALLER),
+            vec![Control::Checkbox { id: COLORED, text: "Cambiar el color de una copia a otra".into(), on: self.colored }],
+        ];
+        if self.colored {
+            v.push(vec![Control::Label("Del color".into()), Control::Color { id: FIRST, color: Some(self.colors.0) }, Control::Label("al color".into()), Control::Color { id: LAST, color: Some(self.colors.1) }]);
+        }
+        v
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let n = |id: u8, a: f64, b: f64| number(d.text(id)).filter(|v| (a..=b).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), trim(a as f32), trim(b as f32)));
         let away = |id: u8| measures::between(d.text(id), -140. * CM..=140. * CM);
         let (copies, x, y, turn) = (n(COPIES, 1., 100.)?.round() as usize, away(RIGHT)?, away(DOWN)?, n(TURN, -360., 360.)? as f32);
+        let series = Series { copies, step: (x, y), turn, grow: (away(WIDER)?, away(TALLER)?), colors: self.colored.then_some(self.colors) };
         app.with_slides(|v, f| {
             v.ensure(f);
             let s = v.placed();
-            let ids = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_shapes(v.current, &s, copies, (x, y), turn)?;
+            let ids = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_series(v.current, &s, series)?;
             v.sel = ids;
             Ok(())
         });
         Ok(())
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, _: Act) {}
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Toggle(COLORED) => self.colored = !self.colored,
+            Act::Color(FIRST, Some(c)) => self.colors.0 = c,
+            Act::Color(LAST, Some(c)) => self.colors.1 = c,
+            _ => {}
+        }
+    }
 }
 
 #[cfg(test)]
@@ -199,6 +235,24 @@ mod tests {
         b.app.make(obj(OpO::Step(true)));
         b.paint();
         assert_eq!(b.app.slides().unwrap().shapes()[n].id, id);
+    }
+    #[test]
+    fn copies_grow_and_go_from_one_colour_to_another() {
+        let (mut b, _) = bench();
+        b.app.key(Key::F3, Mods { shift: true, ..Default::default() }, None);
+        for (id, s) in [(COPIES, "2"), (WIDER, "1"), (TALLER, "-0,5")] {
+            b.app.dialog.as_mut().unwrap().set(id, s);
+        }
+        b.app.dialog_action(Act::Toggle(COLORED));
+        b.app.dialog_action(Act::Color(FIRST, Some(0xFF0000)));
+        b.app.dialog_action(Act::Color(LAST, Some(0x00FF00)));
+        b.paint();
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        let c = chosen(&mut b);
+        assert!((c[2] - 80. - 2. * CM).abs() < 0.1 && (c[3] - 60. + CM).abs() < 0.1, "{c:?}");
+        let v = b.app.slides().unwrap();
+        assert_eq!(v.shape(v.sel[0]).unwrap().look.fill, presentation::FillLook::Solid(0x00FF00));
     }
     #[test]
     fn format_painter() {

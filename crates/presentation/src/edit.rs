@@ -70,7 +70,7 @@ pub use locks::{Lock, HELD, SIZED};
 mod paint;
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
-pub use arrange::Look;
+pub use arrange::{Look, Series};
 mod links;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
@@ -80,7 +80,7 @@ pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};
-pub use stroke::{ConnectorKind, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
+pub use stroke::{ConnectorKind, Leg, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {
