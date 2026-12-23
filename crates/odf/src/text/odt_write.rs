@@ -1745,6 +1745,15 @@ impl OdtWriter<'_> {
     fn z_index(&self, a: Option<&Anchor>, n: u32) -> u32 {
         a.and_then(|a| a.depth).map_or(n, |z| self.d.depths.range(..z).count() as u32)
     }
+    /// Those of `placement`, for something that may be higher or lower in its line.
+    fn lifted(anchor: Option<&Anchor>, rise: f32, height: f32) -> (String, String) {
+        let (mut props, mut attrs) = Self::placement(anchor);
+        if anchor.is_none() && rise != 0. {
+            props = props.replace("\"top\"", "\"from-top\"");
+            let _ = write!(attrs, " svg:y=\"{}\"", pt(-rise - height));
+        }
+        (props, attrs)
+    }
     /// Properties and attributes that say where something goes.
     fn placement(anchor: Option<&Anchor>) -> (String, String) {
         match anchor {
@@ -1797,7 +1806,9 @@ impl OdtWriter<'_> {
     }
     fn image(&mut self, im: &Image, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };
-        let (st, attrs) = self.frame(im.anchor.as_ref(), &if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() });
+        let (props, attrs) = Self::lifted(im.anchor.as_ref(), im.rise, im.height);
+        let extra = if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() };
+        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);
@@ -1825,7 +1836,7 @@ impl OdtWriter<'_> {
         }
         // Without `Frame` behind it LibreOffice takes the box for a drawing, which cannot have
         // sections: it does not open the document.
-        let (props, attrs) = Self::placement(c.anchor.as_ref());
+        let (props, attrs) = Self::lifted(c.anchor.as_ref(), c.rise, c.height);
         self.frame_style = true;
         let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;

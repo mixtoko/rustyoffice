@@ -177,10 +177,7 @@ impl App {
         let (x, y) = (((aw - width) / 2.).max(2.), ((ah - height) / 3.).max(2.));
         // Modal: clicks outside do nothing.
         self.areas.push(([0., 0., aw, ah], Action::Herr(Hr::Nothing)));
-        o.push(Command::Overlay { x: x + 2., y: y + 3., w: width, h: height, color: 0, alpha: 0.18 });
-        o.push(Command::Rect { x, y, w: width, h: height, color: t.bar });
-        o.extend(render::frame(x, y, width, height, 1., t.line));
-        self.label(o, "Caracteres especiales", x + 12., y + 20., SIZE + 1., t.text, false);
+        self.dialog_panel(o, [x, y, width, height], [aw, ah], 12., "Caracteres especiales", t);
         let mut yy = y + 40.;
         let bbox = [x + 12., yy, width - 24., 28.];
         o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
@@ -216,10 +213,9 @@ impl App {
         };
         self.raw_clipped(o, &s, x + 12., yy + 12., width - 24., 13., t.muted);
         let yb = y + height - 38.;
-        let w = self.button(o, "Cerrar", x + width - 90., yb, 30., Action::Herr(Hr::ClosePanel), t);
-        let _ = w;
+        let from = self.foot_buttons(o, x + width - 12., yb - 4., &[("Cerrar", Action::Herr(Hr::ClosePanel))], t);
         let help = if recent { "Los primeros son los últimos usados. Intro inserta; Esc cierra." } else { "Flechas para elegir, Intro inserta y Esc cierra." };
-        self.clipped(o, help, x + 12., yb + 15., width - 120., 12., t.muted);
+        self.clipped(o, help, x + 12., yb + 11., from - x - 12., 12., t.muted);
     }
 }
 

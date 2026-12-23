@@ -189,7 +189,7 @@ pub fn docx(d: &Doc) -> ConvResult {
     z.set("word/document.xml", body.as_bytes())?;
     put_rels(&mut z, "word/_rels/document.xml.rels", &rels)?;
     z.set("word/styles.xml", styles(&e).as_bytes())?;
-    z.set("word/settings.xml", format!("{HEADER}<w:settings {W}><w:defaultTabStop w:val=\"{}\"/>{}{}</w:settings>", d.tab, if d.even_pages { "<w:evenAndOddHeaders/>" } else { "" }, if d.add_spacing { "<w:compat><w:doNotUseHTMLParagraphAutoSpacing/></w:compat>" } else { "" }).as_bytes())?;
+    z.set("word/settings.xml", format!("{HEADER}<w:settings {W}><w:defaultTabStop w:val=\"{}\"/>{}<w:compat>{}<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"{}\"/></w:compat></w:settings>", d.tab, if d.even_pages { "<w:evenAndOddHeaders/>" } else { "" }, if d.add_spacing { "<w:doNotUseHTMLParagraphAutoSpacing/>" } else { "" }, if d.fib.version >= 0x112 { 12 } else { 11 }).as_bytes())?;
     for (n, b) in &e.media {
         z.set(&format!("word/media/{n}"), b)?;
     }
