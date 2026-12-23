@@ -2100,10 +2100,15 @@ impl OdtWriter<'_> {
                     };
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
-                let format = cell_formula(&c.blocks).and_then(|(f, _)| number_picture(&f)).and_then(|code| self.pool().number(&code)).map(|n| format!(" style:data-style-name=\"{n}\"")).unwrap_or_default();
+                let format = cell_formula(&c.blocks).and_then(|(f, ..)| number_picture(&f)).and_then(|code| self.pool().number(&code)).map(|n| format!(" style:data-style-name=\"{n}\"")).unwrap_or_default();
                 let st = self.pool().set("table-cell", "TCel", None, &format, &format!("<style:table-cell-properties{cp}/>"));
-                let value = match cell_formula(&c.blocks).and_then(|(f, t)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t))) {
-                    Some((f, t)) => format!(" office:value-type=\"float\" office:value=\"{}\" table:formula=\"ooow:{}\"", ooxml::word_fields::parse_number(&t).unwrap_or(0.), xml_escape(&f)),
+                let value = match cell_formula(&c.blocks).and_then(|(f, t, l)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t, l))) {
+                    Some((f, t, language)) => {
+                        // `1.650` is a thousand and more in Spanish.
+                        let decimal = ooxml::word_fields::decimal_of(language.or(self.d.default_rp.lang.as_deref()).unwrap_or_default());
+                        let n = ooxml::word_fields::parse_number_in(&t, decimal).unwrap_or(0.);
+                        format!(" office:value-type=\"float\" office:value=\"{n}\" table:formula=\"ooow:{}\"", xml_escape(&f))
+                    }
                     None => " office:value-type=\"string\"".into(),
                 };
                 let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{a}>");
@@ -2126,11 +2131,11 @@ impl OdtWriter<'_> {
     }
 }
 
-/// The formula of a cell and the text of its result, if the cell is one.
-fn cell_formula(b: &[Block]) -> Option<(String, String)> {
+/// The formula of a cell, the text of its result and its language, if the cell is one.
+fn cell_formula(b: &[Block]) -> Option<(String, String, Option<&str>)> {
     let Some(Block::P(p)) = b.first() else { return None };
     p.ins.iter().find_map(|i| match i {
-        Ins::Field { field: Field::Formula(f), text, .. } => Some((f.clone(), text.clone())),
+        Ins::Field { field: Field::Formula(f), text, pc } => Some((f.clone(), text.clone(), pc.lang.as_deref())),
         _ => None,
     })
 }
@@ -2148,7 +2153,7 @@ fn empty_cells(tag: &str, n: usize, o: &mut String) {
 fn number_picture(f: &str) -> Option<String> {
     let w = ooxml::word_fields::words(f);
     let code = w.iter().position(|x| x == "\\#").and_then(|i| w.get(i + 1))?;
-    (!code.is_empty() && code.len() <= 200).then(|| code.replace('\'', "\""))
+    (!code.is_empty() && code.len() <= 200).then(|| ooxml::word_fields::us_picture(&code.replace('\'', "\"")))
 }
 
 /// Comments: paragraphs only.

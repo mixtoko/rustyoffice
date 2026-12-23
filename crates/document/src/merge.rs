@@ -7,6 +7,8 @@ use crate::*;
 use ooxml::tree::{escape, insert, Tree, Elem, Child};
 use ooxml::Package;
 use ooxml::condition::{self, Condition};
+use crate::fields::{days, format_date};
+use crate::table_formula::{format_number, parse_number_in};
 use ooxml::word_fields::words;
 pub use ooxml::word_fields::merge_instruction as instruction;
 use std::collections::HashMap;
@@ -111,6 +113,10 @@ pub struct Field {
     pub after: String,
     /// `\* Upper`, `Lower`, `FirstCap` or `Caps`.
     pub shift: Case,
+    /// How a number is written (`\\#`).
+    pub picture: Option<String>,
+    /// How a date is written (`\\@`).
+    pub date: Option<String>,
     /// It is `NEXT` and shows nothing: what follows belongs to the next record.
     pub next: bool,
     /// It is an `IF` with merge fields inside, and gives one of its two texts.
@@ -162,7 +168,8 @@ pub fn parse_field(instr: &str) -> Option<Field> {
                     _ => c.shift,
                 }
             }
-            "\\@" | "\\#" => {}
+            "\\#" => c.picture = Some(next).filter(|p| p.contains(['0', '#']) && p.len() <= 60),
+            "\\@" => c.date = Some(next).filter(|p| !p.is_empty() && p.len() <= 60),
             _ => {
                 i += 1;
                 continue;
@@ -171,6 +178,23 @@ pub fn parse_field(instr: &str) -> Option<Field> {
         i += 2;
     }
     Some(c)
+}
+/// The seconds from 1970 of a date as a sheet shows it: `2027-01-15`, or with the day and the
+/// month in the order of the interface.
+fn date_in(v: &str) -> Option<i64> {
+    let mut p = v.trim().split(['/', '-', '.']).map(|x| if x.bytes().all(|c| c.is_ascii_digit()) { x.parse::<i64>().ok().map(|n| (n, x.len())) } else { None });
+    let (a, b, c) = (p.next()??, p.next()??, p.next()??);
+    if p.next().is_some() {
+        return None;
+    }
+    let (y, m, d) = match (a.1, c.1) {
+        (4, 1..=2) => (a.0, b.0, c.0),
+        (1..=2, 4) if ooxml::regional::current().day_first => (c.0, b.0, a.0),
+        (1..=2, 4) => (c.0, a.0, b.0),
+        _ => return None,
+    };
+    let known = (1..=12).contains(&m) && (1..=31).contains(&d);
+    known.then(|| days(y, m, d)).flatten().map(|x| x * 86_400)
 }
 /// What a field without data shows.
 pub fn label(name: &str) -> String {
@@ -182,6 +206,12 @@ impl Field {
         if v.is_empty() {
             return String::new();
         }
+        // The data come as the sheet shows them, in the language of the interface.
+        let decimal = ooxml::regional::current().decimal;
+        let number = self.picture.as_deref().and_then(|p| Some(format_number(parse_number_in(v, decimal)?, Some(p), decimal == ',')));
+        let date = self.date.as_deref().and_then(|p| Some(format_date(date_in(v)?, p, ooxml::regional::current().code)));
+        let v = number.or(date).unwrap_or_else(|| v.to_string());
+        let v = v.as_str();
         let v = match self.shift {
             Case::Equals => v.to_string(),
             Case::Upper => v.to_uppercase(),

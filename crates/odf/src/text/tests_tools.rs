@@ -102,6 +102,12 @@ fn table_formulas_both_ways() {
     let mut f = f;
     let x = part(&f.bytes().unwrap(), "word/document.xml");
     assert!(x.contains("=SUM(B1:B2)"), "{x}");
+    // Thousands are not decimals, and Word's picture has the separators of its language.
+    e.write(at(cells[3]), "1.60", &[]).unwrap();
+    e.insert_table_formula(at(cells[5]), "SUM(ABOVE)", Some("#,##0 €")).unwrap();
+    assert_eq!(e.paragraph(cells[5]).unwrap().text(), "1.610 €");
+    let c = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+    assert!(c.contains("office:value=\"1610\"") && c.contains("number:grouping=\"true\"") && !c.contains("number:decimal-places=\"3\""), "{c}");
     // From LibreOffice: the formula is kept and can be updated.
     let body = r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:formula="ooow:&lt;A1&gt;*&lt;B1&gt;" office:value-type="float" office:value="6"><text:p>6</text:p></table:table-cell><table:table-cell table:formula="ooow:sum &lt;A1:B1&gt;" office:value-type="float" office:value="5"><text:p>5</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
     let b = odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
