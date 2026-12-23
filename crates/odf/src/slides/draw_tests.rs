@@ -219,7 +219,7 @@ fn a_drawing_to_scale() {
     let mut q = ooxml::Package::from_bytes(pptx).unwrap();
     let pres = String::from_utf8(q.part("ppt/presentation.xml").unwrap()).unwrap();
     assert!(!pres.contains("scale="), "{pres}");
-    q.set("ppt/presentation.xml", pres.replace("</p:presentation>", "<p:extLst><p:ext uri=\"urn:rustyoffice:odf\"><ro:layers xmlns:ro=\"urn:rustyoffice:odf\" scale=\"1:100 m\"/></p:ext></p:extLst></p:presentation>").into_bytes());
+    q.set("ppt/presentation.xml", pres.replace("<p:extLst>", "<p:extLst><p:ext uri=\"urn:rustyoffice:odf\"><ro:layers xmlns:ro=\"urn:rustyoffice:odf\" scale=\"1:100 m\"/></p:ext>").into_bytes());
     let back = from_pptx_drawing(&q.write().unwrap()).unwrap().bytes;
     let (c, s) = (part(&back, "content.xml"), part(&back, "settings.xml"));
     assert!(c.contains("draw:unit=\"m\"") && c.contains(">6.00<") && c.contains(">m<"), "{c}");

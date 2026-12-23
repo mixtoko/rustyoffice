@@ -23,6 +23,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
+  its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
 - **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges
   copied at once, and Paste Special > Link linked to rows that were not the copied ones.
 - **RustyImpress: text copied inside a slide keeps its format when pasted**: letters, levels, bullets and links. Ctrl+Shift+V pastes only

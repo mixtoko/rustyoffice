@@ -66,6 +66,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.scale = super::extras::read_scale(&pres.node);
+    l.p.font_lines = super::extras::read_lines(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
