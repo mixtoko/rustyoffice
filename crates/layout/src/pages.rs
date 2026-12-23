@@ -1,4 +1,5 @@
 //! Placement on pages: columns, notes, floating objects, headers and footers.
+use ooxml::light_sort::LightSort as _;
 use crate::paragraph::{Atom, Line, Break, Kind};
 use crate::table::side;
 use crate::{Checkpoints, Relaid, DrawList, Page, After};
@@ -1772,7 +1773,7 @@ impl<'a> Engine<'a> {
         }
         self.close_columns();
         let mut endnotes: Vec<&Note> = self.doc.notes.iter().filter(|n| self.at_the_end(n)).collect();
-        endnotes.sort_by_key(|n| n.final_);
+        endnotes.light_sort_by_key(|n| n.final_);
         if !endnotes.is_empty() {
             if self.doc.endnotes_apart && !self.is_blank {
                 self.new_page();
@@ -1858,7 +1859,7 @@ impl<'a> Engine<'a> {
         d.texts.shrink_to_fit();
         // One balloon per comment, in the order they appear.
         let mut seen = std::collections::HashSet::new();
-        d.balloons.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
+        d.balloons.light_sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
         Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
     }

@@ -1,5 +1,6 @@
 //! Shapes of a sheet, copied whole: their XML as it is in the file, with the pictures and links it
 //! uses. What is pasted may come from another program, so nothing in it is taken on trust.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::objects::{bbox, point};
 use crate::objects_many::{frame_of, put_anchor, set_frame, Hold};
@@ -119,7 +120,7 @@ impl Editor {
             all.insert(id, what);
         }
         let mut references: Vec<_> = all.into_iter().collect();
-        references.sort_by(|a, b| a.0.cmp(&b.0));
+        references.light_sort_by(|a, b| a.0.cmp(&b.0));
         let mut xml = String::new();
         x.write(&mut xml);
         Some(LooseShape { xml, references, size: (w, high) })
@@ -306,7 +307,7 @@ mod tests {
         // And copied again it takes the same with it.
         let y = e.loose_shape(&l, 0, 0).unwrap();
         let mut what: Vec<_> = y.references.into_iter().map(|r| r.1).collect();
-        what.sort_by_key(|w| matches!(w, Reference::Link(_)));
+        what.light_sort_by_key(|w| matches!(w, Reference::Link(_)));
         assert_eq!(what, [Reference::Picture("png".into(), png), Reference::Link("https://example.org/?a=1&b=2".into())]);
     }
     #[test]

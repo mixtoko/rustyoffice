@@ -1,5 +1,6 @@
 //! What is done with several objects of a sheet at once: placing, removing and ordering them, and
 //! how they follow the cells. Each is one step to undo.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::objects::{anchor, bbox, point};
 use crate::{Anchor, Content, Object, Point, Range, Sheet, Workbook};
@@ -281,8 +282,8 @@ impl Editor {
         let chosen = |k: &usize| items.contains(k);
         let mut v: Vec<usize> = (0..count).collect();
         match to {
-            Order::Front => v.sort_by_key(chosen),
-            Order::Back => v.sort_by_key(|k| !chosen(k)),
+            Order::Front => v.light_sort_by_key(chosen),
+            Order::Back => v.light_sort_by_key(|k| !chosen(k)),
             Order::Forward => (0..count.saturating_sub(1)).rev().for_each(|p| if chosen(&v[p]) && !chosen(&v[p + 1]) { v.swap(p, p + 1) }),
             Order::Backward => (1..count).for_each(|p| if chosen(&v[p]) && !chosen(&v[p - 1]) { v.swap(p, p - 1) }),
         }
