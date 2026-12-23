@@ -3,6 +3,7 @@
 //! In the neutral model a drop cap belongs to its paragraph (as in ODF); Word keeps the letters
 //! in a frame paragraph of their own before it, so the DOCX side splits and joins them.
 use super::dom::E;
+use super::kept::{BREAKS, CAP};
 use super::model::*;
 use std::fmt::Write;
 
@@ -270,6 +271,7 @@ pub fn odt_paragraph(p: &E, r: &mut PropP) {
         if lines >= 2 && letters > 0 {
             let distance = c.attr("style:distance").and_then(length).unwrap_or(0.).clamp(0., 200.);
             r.drop_cap = Some(DropCap { lines: lines.min(10), letters, distance });
+            r.cap = Kept::new(CAP, c, &[], || format!(" style:length=\"{letters}\""));
         }
     }
 }
@@ -304,6 +306,7 @@ pub fn odt_word_letters(p: &mut Paragraph) {
     if let Some(d) = &mut p.pp.drop_cap {
         d.letters = n;
     }
+    p.pp.cap.now("style:length", &n.to_string());
 }
 /// `text:linenumbering-configuration` from `office:styles`.
 pub fn odt_line_numbering(styles: &E) -> Option<LineNumbering> {
@@ -358,22 +361,29 @@ pub fn odt_paragraph_props(p: &PropP) -> (String, String) {
         None => String::new(),
     };
     let h = match p.drop_cap.filter(|d| d.letters > 0) {
-        Some(d) => format!("<style:drop-cap style:lines=\"{}\" style:length=\"{}\" style:distance=\"{}\"/>", d.lines, d.letters, pt(d.distance)),
+        Some(d) => {
+            let mut a = format!(" style:lines=\"{}\" style:length=\"{}\" style:distance=\"{}\"", d.lines, d.letters, pt(d.distance));
+            p.cap.put(CAP, &mut a);
+            format!("<style:drop-cap{a}/>")
+        }
         None => String::new(),
     };
     (a, h)
 }
 /// `fo:hyphenate` for a paragraph's text properties.
-pub fn odt_hyphens(p: &PropP) -> &'static str {
-    match p.hyphenate {
-        Some(true) => " fo:hyphenate=\"true\"",
-        Some(false) => " fo:hyphenate=\"false\"",
-        None => "",
+pub fn odt_hyphens(p: &PropP) -> String {
+    let mut o = String::new();
+    if let Some(v) = p.hyphenate {
+        let _ = write!(o, " fo:hyphenate=\"{v}\"");
     }
+    p.breaks.put(BREAKS, &mut o);
+    o
 }
 /// The whole document hyphenated: on the default paragraph style.
 pub fn odt_default_hyphens(d: &Doc) -> &'static str {
-    if d.hyphenation {
+    if d.hyphenation && d.default_pp.hyphenate == Some(false) {
+        " fo:hyphenate=\"false\" fo:hyphenation-remain-char-count=\"2\" fo:hyphenation-push-char-count=\"2\""
+    } else if d.hyphenation {
         " fo:hyphenate=\"true\" fo:hyphenation-remain-char-count=\"2\" fo:hyphenation-push-char-count=\"2\""
     } else {
         ""

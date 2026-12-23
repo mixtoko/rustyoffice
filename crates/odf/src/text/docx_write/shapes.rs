@@ -36,6 +36,7 @@ impl DocxWriter<'_> {
         let g = in_text::graphic(s, &mut Host { w: self, rels, texts: &f.texts });
         let name = if s.name.is_empty() { ooxml::numbered(if group { "Grupo" } else { "Forma" }, self.docpr) } else { s.name.clone() };
         self.map = s.map.clone();
+        self.kept = f.kept.word();
         let d = self.drawing(s.bbox.w.max(0), s.bbox.h.max(0), f.anchor.as_ref(), &name, s.description.as_deref().unwrap_or(""), &g);
         let asked = f.room.map(emu);
         let d = if f.anchor.is_none() && asked != [0; 4] {
