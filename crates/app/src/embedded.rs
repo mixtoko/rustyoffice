@@ -20,7 +20,10 @@ fn base() -> Option<PathBuf> {
 /// The folder of an object, if the file is one: also when nobody has it any longer.
 fn folder_of(p: &Path) -> Option<&Path> {
     let d = p.parent()?;
-    (d.parent()? == base()?).then_some(d)
+    // One of those that `leave` makes, and not a way up from there: it is deleted afterwards.
+    let (a, b) = d.file_name()?.to_str()?.split_once('-')?;
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    (number(a) && number(b) && p.file_name().is_some() && d.parent()? == base()?).then_some(d)
 }
 pub fn is_child(p: &Path) -> bool {
     folder_of(p).is_some()
@@ -176,7 +179,7 @@ fn paint(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Resu
             let (w, h) = ((p.width - left - right).max(20.), (p.height - top - bottom).max(20.));
             // As tall as what it has, up to the page.
             let end = render::sprite::bounds(&p.commands.iter().filter(|c| within(c, top, top + h)).cloned().collect::<Vec<_>>()).map_or(0., |b| b[3] - top);
-            (p.commands, [left, top, w, end.clamp(28., h)])
+            (p.commands, [left, top, w, end.max(28.).min(h)])
         }
         Kind::Sheet => {
             let read = |x: Vec<u8>| -> Result<spreadsheet::Workbook, String> {
@@ -190,13 +193,17 @@ fn paint(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Resu
         }
         Kind::Slides | Kind::Drawing => {
             let mut e = presentation::edit::Editor::new(x)?;
-            let p = e.draw(0, fonts)?.0;
+            let mut p = e.draw(0, fonts)?.0;
             let all = [0., 0., p.width, p.height];
-            // The page of a drawing is not part of it.
-            let area = match f.kind {
-                Kind::Drawing => render::sprite::bounds(&p.commands).filter(|b| b[2] - b[0] > 1. && b[3] - b[1] > 1.).map_or(all, |b| [b[0].max(0.), b[1].max(0.), b[2].min(p.width) - b[0].max(0.), b[3].min(p.height) - b[1].max(0.)]),
-                _ => all,
-            };
+            // The page of a drawing is not part of it, unless it has a color of its own.
+            if f.kind == Kind::Drawing && matches!(p.commands.first(), Some(render::Command::Rect { color: 0xFFFFFF, w, h, .. }) if [*w, *h] == all[2..]) {
+                p.commands.remove(0);
+            }
+            let area = render::sprite::bounds(&p.commands).filter(|_| f.kind == Kind::Drawing).map_or(all, |b| {
+                let (x, y) = (b[0].max(0.), b[1].max(0.));
+                let (w, h) = (b[2].min(p.width) - x, b[3].min(p.height) - y);
+                if w > 1. && h > 1. { [x, y, w, h] } else { all }
+            });
             (p.commands, area)
         }
     };
@@ -234,6 +241,51 @@ mod tests {
         remove(&p);
         assert!(!p.exists());
         assert!(!is_child(Path::new("/tmp/a.xlsx")) && holder(Path::new("/a")).is_none());
+    }
+
+    /// What goes up from the folder of the objects is not the folder of an object: closing it
+    /// would take the whole cache away.
+    #[test]
+    fn only_the_folders_made_here_are_ours() {
+        let b = base().unwrap();
+        for p in ["../a.docx", "./a.docx", "otra/a.docx", "12-x/a.docx", "a.docx", "12-3/b/a.docx"] {
+            assert!(!is_child(&b.join(p)), "{p}");
+        }
+        assert!(is_child(&b.join("12-3/a.docx")));
+    }
+
+    #[test]
+    fn names_that_are_long_in_bytes_can_be_written() {
+        let f = by_ext("docx").unwrap();
+        let p = leave(b"PK", &f, &"\u{65e5}".repeat(200), Component::Writer).unwrap();
+        remove(&p);
+    }
+
+    /// With hardly any room for text, with everything out of its page, and a small drawing.
+    #[test]
+    fn odd_pages_have_a_picture_too() {
+        let mut fonts = Fonts::default();
+        let mut q = ooxml::Package::from_bytes(blank(Kind::Text).unwrap().0).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        let i = x.find("<w:pgSz").unwrap();
+        let j = x[i..].find("</w:sectPr>").unwrap() + i;
+        let x = format!("{}<w:pgSz w:w=\"900\" w:h=\"900\"/><w:pgMar w:top=\"1440\" w:bottom=\"1440\" w:left=\"200\" w:right=\"200\"/>{}", &x[..i], &x[j..]);
+        q.set("word/document.xml", x.into_bytes());
+        look(&q.write().unwrap(), &by_ext("docx").unwrap(), None, &mut fonts).unwrap();
+
+        let mut e = presentation::edit::Editor::new(crate::formats::blank(odf::Kind::Drawing).unwrap()).unwrap();
+        let id = e.insert_embedded(0, b"PK".to_vec(), &by_ext("xlsx").unwrap(), paint_one(), (90., 40.)).unwrap();
+        e.set_boxes(0, &[(id, [-900., -900., 90., 40.])]).unwrap();
+        let odg = odf::slides::from_pptx_drawing(&e.bytes().unwrap()).unwrap().bytes;
+        look(&odg, &by_ext("odg").unwrap(), None, &mut fonts).unwrap();
+        // Only what is drawn, not its page.
+        e.set_boxes(0, &[(id, [100., 100., 90., 40.])]).unwrap();
+        let odg = odf::slides::from_pptx_drawing(&e.bytes().unwrap()).unwrap().bytes;
+        let l = look(&odg, &by_ext("odg").unwrap(), None, &mut fonts).unwrap();
+        assert!(l.size.0 < 120. && l.size.1 < 60., "{:?}", l.size);
+    }
+    fn paint_one() -> Vec<u8> {
+        crate::ui::clip_io::paint_png(&[], [0., 0., 10., 10.], 72.).unwrap()
     }
 
     #[test]
