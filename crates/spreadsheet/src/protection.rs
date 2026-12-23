@@ -372,6 +372,31 @@ mod tests {
         assert_eq!(open(&l), [true; 9]);
     }
 
+    /// What is open goes with its cells however the rows and columns come and go, also while the sheet
+    /// is not protected: it is what will be open when it is.
+    #[test]
+    fn open_ranges_move_before_protecting() {
+        let ranges = "<protectedRanges><protectedRange sqref=\"B3 D4:E5\" name=\"a\"/></protectedRanges>";
+        let looked = |l: &Workbook| (0..12).flat_map(|f| (0..9).map(move |c| (f, c))).filter(|p| l.is_open(&l.sheets[0], p.0, p.1)).collect::<Vec<_>>();
+        for (axis, at, n) in [(crate::edit::Axis2::Rows, 0, 2), (crate::edit::Axis2::Rows, 3, 1), (crate::edit::Axis2::Rows, 1, -1), (crate::edit::Axis2::Columns, 0, 1), (crate::edit::Axis2::Columns, 1, -1)] {
+            let mut q = crate::blank::template("H");
+            let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+            let rows = (1..=6).map(|r| format!("<row r=\"{r}\"><c r=\"A{r}\"><v>{r}</v></c><c r=\"E{r}\"><v>{r}</v></c></row>")).collect::<String>();
+            q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", &format!("<sheetData>{rows}</sheetData>{ranges}")).into_bytes());
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            e.insert(&mut l, 0, axis, at, n).unwrap();
+            e.protect_sheet(&mut l, 0, "", Permissions::default()).unwrap();
+            let (here, saved) = (looked(&l), looked(&reread(&mut e, &l)));
+            assert!(!here.is_empty() && here == saved, "{at} {n}: {here:?} {saved:?}");
+            // And in a copy of the sheet, and back where they were.
+            e.undo(&mut l, false).unwrap();
+            e.undo(&mut l, false).unwrap();
+            e.protect_sheet(&mut l, 0, "", Permissions::default()).unwrap();
+            assert_eq!(looked(&l), [(2, 1), (3, 3), (3, 4), (4, 3), (4, 4)]);
+        }
+    }
+
     #[test]
     fn workbook_structure() {
         let (mut l, mut e) = workbook();
