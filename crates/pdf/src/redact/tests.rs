@@ -672,5 +672,9 @@ fn a_text_over_another_is_not_after_it() {
         let v = vec![at(185.65 + i as f32 * 0.4, 151.8, 6., "12.345,67 €"), at(189.885, 153., 10., "W@j")];
         let r = done(v, &[[195.75, 154.5, 235., 166.25], [212.25, 138.75, 252.75, 160.75]], false).1;
         assert!(r.doubtful.is_empty(), "{i}");
+        // Nor does it hide where the other ends.
+        let v = vec![at(180. + i as f32 * 0.4, 151.8, 6., "12.345,67 €"), at(190. + i as f32 * 0.4, 151.2, 4., "lo")];
+        let r = done(v, &[[206.5, 150.25, 293.5, 172.25]], false).1;
+        assert!(r.doubtful.is_empty(), "{i}, over");
     }
 }

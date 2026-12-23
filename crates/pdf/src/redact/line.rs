@@ -620,11 +620,11 @@ fn place(v: &mut [Item], hidden: &Hidden) {
         // Not in many steps, for letters as big as a wall.
         let step = STEP * (c.iter().fold(0f32, |m, i| m.max(i.space)) / 50. / STEP).ceil().max(1.);
         let mut less = 0.;
-        while !lay(c, at, less, 0.) && c[c.len() - 1].goes.1 > limit {
+        while !lay(c, at, less, 0.) && reach(c) > limit {
             less += step;
         }
         // Not even with narrow spaces: its letters, a little closer. It depends only on what is seen.
-        let over = c[c.len() - 1].goes.1 - limit;
+        let over = reach(c) - limit;
         let letters: usize = c.iter().map(|i| i.letters.0).sum();
         if over > 0. && letters > 0 {
             let closer = (over / letters as f32 * 1.01).min(0.1 * c.iter().fold(f32::MAX, |m, i| m.min(i.size)));
@@ -635,7 +635,7 @@ fn place(v: &mut [Item], hidden: &Hidden) {
             }
         }
         // A letter alone, or one too long: a little before, if there is room.
-        let over = area.map_or(0., |h| (c[c.len() - 1].goes.1 - h.0).min(at - before));
+        let over = area.map_or(0., |h| (reach(c) - h.0).min(at - before));
         if over > 0. && over < c[0].size {
             for i in c.iter_mut() {
                 i.goes = (i.goes.0 - over, i.goes.1 - over);
@@ -643,6 +643,10 @@ fn place(v: &mut [Item], hidden: &Hidden) {
         }
         from = n;
     }
+}
+/// Where a stretch ends: a text drawn over another may begin after it and end before.
+fn reach(v: &[Item]) -> f32 {
+    v.iter().fold(f32::MIN, |m, i| m.max(i.goes.1))
 }
 /// One after another, with their spaces less wide by `less` and their letters closer; whether the
 /// spaces cannot be narrower.
