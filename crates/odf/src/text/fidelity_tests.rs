@@ -471,3 +471,22 @@ fn data_parts_of_word_are_told() {
     let empty = r#"<CoverPageProperties xmlns="http://schemas.microsoft.com/office/2006/coverPageProps"><Abstract/></CoverPageProperties>"#;
     assert_eq!([r#"<client xmlns="x"><name>Ana</name></client>"#, r#"<client id="7"/>"#, "broken", sources, empty].map(warned), [true, true, true, false, false]);
 }
+
+/// With chapters numbered, LibreOffice would number a paragraph that only has a level, and count it.
+#[test]
+fn a_level_alone_has_no_number() {
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    let mut s = e.write((s, s), "Chapter", &[]).unwrap();
+    e.set_chapters(s, Some(&document::edit::chapter_library("Chapter")[0])).unwrap();
+    let style = e.styles().into_iter().find(|x| x.0.to_lowercase().contains("heading")).unwrap().0;
+    s = e.paragraphs_with(s, &document::edit::ParaFormat::Style(style)).unwrap();
+    s = e.split((s.1, s.1)).unwrap();
+    s = e.paragraphs_with(s, &document::edit::ParaFormat::Style("Normal".into())).unwrap();
+    s = e.write(s, "only a level", &[]).unwrap();
+    let c = document::edit::ParaChange { outline: Some(Some(2)), ..Default::default() };
+    e.paragraphs_with(s, &document::edit::ParaFormat::Change(Box::new(c))).unwrap();
+    let c = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+    let heads: Vec<bool> = c.split("<text:h ").skip(1).map(|h| h[..h.find('>').unwrap()].contains("text:is-list-header=\"true\"")).collect();
+    assert_eq!(heads, [false, true], "{c}");
+}

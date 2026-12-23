@@ -217,6 +217,8 @@ impl L<'_, '_> {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));
         }
+        // Without settings, as our new documents, it is the mode of the Word before 2013.
+        (self.indent_of_text, self.doc.no_shrink) = (true, true);
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.mirrored = s.child("w:mirrorMargins").is_some_and(active);
