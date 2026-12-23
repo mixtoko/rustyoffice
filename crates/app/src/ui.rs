@@ -294,6 +294,7 @@ pub enum View {
 impl Drop for Tab {
     fn drop(&mut self) {
         self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        crate::kept::release(&self.path);
         if let Some(c) = &self.conversion {
             c.store(true, Relaxed);
         }
@@ -741,7 +742,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     if !m.is_file() {
         return Err("No es un archivo.".into());
     }
-    crate::kept::hold(path);
+    crate::kept::hold(path, closed);
     let class = class(path);
     if m.len() == 0 && matches!(class, Class::Foreign | Class::Unknown) {
         return Err("El archivo está vacío.".into());
@@ -1073,12 +1074,13 @@ impl App {
             return;
         }
         let p = self.tabs.remove(i);
+        // First of all: whoever is still reading it looks at this before keeping anything.
+        p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         self.password_closed(&p);
         self.objects_closed(&p);
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
-        p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
         }
@@ -1192,6 +1194,9 @@ impl App {
             }
             Event::Pdf(id, r, prints) => return self.pdf_done(id, r, prints),
             Event::Save(id, r) => {
+                if self.asks_over(id, SavePurpose::Plain, r.as_deref()) {
+                    return None;
+                }
                 return match r {
                     Some(r) => self.save_to(id, r),
                     None => {
