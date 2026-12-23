@@ -233,3 +233,42 @@ fn the_index_is_as_wide_as_its_section() {
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("w:pos=\"12000\"") && !x.contains("w:pos=\"6000\""), "{x}");
 }
+
+/// A new index takes the place of what is selected, whatever is around it, in one undo step.
+#[test]
+fn an_index_replaces_the_selection() {
+    let heading = "<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>Head</w:t></w:r></w:p>";
+    let body = format!("{}{}{heading}", p("before HERE after"), p("HERE"));
+    type Put = fn(&mut Editor, Selection) -> Result<Selection, String>;
+    let all: [Put; 4] = [
+        |e, s| e.insert_toc(s, &|_| Some(1)),
+        |e, s| e.insert_alphabetical_index(s, "", false, &|_| Some(1)),
+        |e, s| e.insert_table_of_figures(s, "Figure", "", &|_| Some(1)),
+        |e, s| e.insert_bibliography(s, ""),
+    ];
+    for put in all {
+        let mut e = editor_with(&body);
+        let first = e.start().p;
+        let second = e.neighbor(first, 1).unwrap();
+        let before = texts(&e);
+        // The whole paragraph: nothing is left of it.
+        put(&mut e, (at(second, 0).0, at(second, 4).0)).unwrap();
+        let v = texts(&e);
+        assert_eq!((v[0].as_str(), v.last().unwrap().as_str()), ("before HERE after", "Head"));
+        assert!(v.len() > 2 && !v.contains(&"HERE".to_string()), "{v:?}");
+        e.undo(false).unwrap();
+        assert_eq!(texts(&e), before);
+        // In the middle: between the two halves.
+        put(&mut e, (at(first, 7).0, at(first, 11).0)).unwrap();
+        let v = texts(&e);
+        assert_eq!(v[0], "before ");
+        assert!(v.iter().position(|t| t == " after").is_some_and(|i| i > 1), "{v:?}");
+        e.undo(false).unwrap();
+        assert_eq!(texts(&e), before);
+    }
+    // Not in a table, and then nothing is lost.
+    let mut e = editor_with(&format!("<w:tbl><w:tblGrid><w:gridCol/></w:tblGrid><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>{heading}", p("cell")));
+    let c = e.start().p;
+    assert!(e.insert_toc((at(c, 0).0, at(c, 4).0), &|_| Some(1)).is_err());
+    assert_eq!(texts(&e), ["cell", "Head"]);
+}
