@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
+  of the notes. In HTML, lists inside of others keep their level, one that goes on after a paragraph does not start again at 1, and
+  capitals and small capitals are seen.
 - **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
   RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
   version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
@@ -18,11 +21,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
   PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
-
 - **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file. They
   and the turned shapes take in the line, and leave free in the text, the place they are seen in, and a click on them finds them. The
   space around that Word reads follows when their size changes. A group with something turned stays at its height from an ODT.
-- **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file.
 - **The coloured tables of new DOCX documents keep their colours when LibreOffice saves them**: they carry their theme.
 - In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
 - The footer of our ODT files is at its height in LibreOffice, sparklines past the last value are printed, and a chart without a
