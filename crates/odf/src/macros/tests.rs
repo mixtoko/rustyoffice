@@ -141,4 +141,9 @@ fn many_names_are_cheap() {
     let _ = tie(&"<a ".repeat(200_000), &new);
     let _ = tie(&"<office:scripts>".repeat(200_000), &"<draw:g draw:name=\"r1\">".repeat(200_000));
     assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+    // Nor does it write much more than it reads.
+    let long: String = (0..150).map(|i| format!(" xmlns:n{i}=\"{}\"", "u".repeat(200))).collect();
+    let used: String = (0..150).map(|i| format!("n{i}: ")).collect();
+    let each: String = (0..20_000).map(|i| format!("<draw:rect draw:name=\"r{i}\">{}</draw:rect>", listeners(&used))).collect();
+    assert!(tie(&format!("<office:document-content {NS} {MORE}{long}><office:body>{each}</office:body></office:document-content>"), &new).is_none());
 }

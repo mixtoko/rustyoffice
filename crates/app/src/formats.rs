@@ -323,6 +323,9 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 } else {
                     warnings.push(odf::macros::NOTICE.into());
                 }
+            } else if crate::kept::was_said(own, odf::macros::NOTICE) {
+                // The file they were in is another one now, or is gone.
+                warnings.push(odf::macros::LOST.into());
             }
             Ok((b, warnings))
         }
@@ -344,15 +347,19 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
 
 /// The OpenDocument file a tab comes from, without its password, if it has macros.
 pub fn with_macros(own: &Path) -> Option<Box<dyn ooxml::Font>> {
+    use odf::macros::any;
     odf(own)?;
-    let open = || -> Option<Box<dyn ooxml::Font>> {
-        if crate::encrypted::is_known(own) {
-            let b = crate::encrypted::open_odf(own, std::fs::read(own).ok()?).ok()?;
-            return Some(Box::new(std::io::Cursor::new(b)));
+    if crate::encrypted::is_known(own) {
+        // The password takes long to try: only if its names say so, or do not let themselves be seen.
+        let b = std::fs::read(own).ok()?;
+        if !any(std::io::Cursor::new(&b)) && !odf::macros::is_sealed(&b) {
+            return None;
         }
-        Some(Box::new(std::io::BufReader::new(std::fs::File::open(own).ok()?)))
-    };
-    odf::macros::any(open()?).then(open)?
+        let b = crate::encrypted::open_odf(own, b).ok()?;
+        return any(std::io::Cursor::new(&b)).then(|| Box::new(std::io::Cursor::new(b)) as Box<dyn ooxml::Font>);
+    }
+    let open = || Some(Box::new(std::io::BufReader::new(std::fs::File::open(own).ok()?)) as Box<dyn ooxml::Font>);
+    any(open()?).then(open)?
 }
 
 /// Whether some slides have a size of their own, that only this program reads in a PPTX.
@@ -555,6 +562,31 @@ mod macro_tests {
             let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml).unwrap();
             assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");
             assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.contains("basic")));
+        }
+    }
+
+    /// With a password too, however it is encrypted; and it is said if the file is gone.
+    #[test]
+    fn macros_stay_in_a_file_with_a_password() {
+        use encryption::odf::{decrypt, encrypt_with_cost, Scheme};
+        let d = testdir::TempDir::new("macros-password");
+        for scheme in [Scheme::PerEntry, Scheme::WholePackage] {
+            let p = d.join("a.odt");
+            let sealed = |b: &[u8]| encrypt_with_cost(b, "p", scheme, 1000, (1, 64, 1)).unwrap();
+            std::fs::write(&p, sealed(&with_macro(odf::Kind::Text))).unwrap();
+            crate::encrypted::remember(&p, crate::encrypted::Protection::new(encryption::Password::take(&mut "p".to_string()), false));
+            let before = crate::kept::stamp(&p);
+            let (ooxml, said) = read(&p).unwrap();
+            crate::kept::said(&p, before, &said);
+            let (b, lost) = for_saving(&p, &p, ooxml.clone()).unwrap();
+            assert!(lost.is_empty(), "{lost:?}");
+            let back = decrypt(&sealed(&b), "p").unwrap().bytes;
+            assert_eq!(Package::from_bytes(back).unwrap().part("Basic/Standard/Module1.xml").unwrap(), MODULE);
+            std::fs::remove_file(&p).unwrap();
+            let lost = for_saving(&p, &p, ooxml).unwrap().1;
+            assert_eq!(lost, [odf::macros::LOST]);
+            crate::encrypted::forget(&p);
+            crate::kept::forget(&p);
         }
     }
 
