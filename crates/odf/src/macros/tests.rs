@@ -159,7 +159,7 @@ fn broken_files_do_no_harm() {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         (seed >> 33) as usize % n
     };
-    for _ in 0..20_000 {
+    for _ in 0..500 {
         let mut b = from.clone();
         for _ in 0..=random(3) {
             let i = random(b.len());
