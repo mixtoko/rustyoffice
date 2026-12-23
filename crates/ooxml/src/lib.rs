@@ -522,6 +522,10 @@ fn normal(n: &str) -> String {
     n.trim_start_matches('/').replace('\\', "/").to_ascii_lowercase()
 }
 
+/// The extension of an `autoFilter` with the conditions that are joined by OR across columns, which
+/// Excel has no words for. The conversions from and to ODS use it too.
+pub const FILTER_ANY: &str = "urn:rustyoffice:filter";
+
 pub fn resolve(dir: &str, target: &str) -> String {
     let d = target.split('#').next().unwrap_or("").replace('\\', "/");
     let mut v: Vec<&str> = if d.starts_with('/') { vec![] } else { dir.split('/').collect() };

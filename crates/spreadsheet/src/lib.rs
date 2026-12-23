@@ -63,6 +63,7 @@ mod places;
 mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod order_rows;
 mod inherit;
 mod insert_format;
 pub mod input;
@@ -95,6 +96,7 @@ mod stylize;
 mod structure;
 pub mod filter;
 pub mod filter_more;
+pub mod standard_filter;
 pub mod shapes;
 pub mod sparklines_edit;
 mod tail;
@@ -476,6 +478,8 @@ pub struct Sheet {
     /// What the protection still allows, and its password hashes.
     pub permissions: protection::Permissions,
     pub keys: key::Keys,
+    /// Where the protection lets anyone write, without a password (`protectedRanges`).
+    pub(crate) open_ranges: Vec<Range>,
     pub print: Print,
     /// It could not be read entirely: it cannot be edited.
     pub truncated: bool,
@@ -540,6 +544,7 @@ impl Default for Sheet {
             used: (0, 0),
             protected: false,
             permissions: Default::default(),
+            open_ranges: vec![],
             keys: Default::default(),
             print: Print::default(),
             truncated: false,

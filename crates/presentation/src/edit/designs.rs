@@ -185,7 +185,7 @@ impl Editor {
             self.design_parts.insert(i.part.clone());
             let k = self.next_master;
             self.next_master += 1;
-            self.state.masters.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, size: None, fresh: false, changed: false, show: self.next_version }));
+            self.state.masters.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, section: None, size: None, fresh: false, changed: false, show: self.next_version }));
             self.next_version += 1;
         }
         self.state.infos = Arc::new(infos);
@@ -414,6 +414,7 @@ impl Editor {
             }
             self.state.slides.insert(at + k, Arc::new(s));
         }
+        self.settle(at..at + picked.len(), false);
         Ok(())
     }
     /// A small presentation with some slides and their design, to take them to another window.
@@ -484,7 +485,7 @@ impl Editor {
                 Arc::make_mut(&mut e.state.infos).push(MasterInfo { part: new.clone(), name, ..info });
                 let (k, show) = (e.next_master, e.next_version);
                 (e.next_master, e.next_version) = (k + 1, show + 1);
-                e.state.masters.push(Arc::new(Slide { part: new, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, size: None, fresh: false, changed: false, show }));
+                e.state.masters.push(Arc::new(Slide { part: new, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, section: None, size: None, fresh: false, changed: false, show }));
                 Ok(())
             }),
         };

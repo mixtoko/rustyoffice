@@ -64,7 +64,7 @@ impl Editor {
     pub(super) fn complete_masters(&mut self) {
         if self.state.masters.is_empty() && !self.master_info.is_empty() {
             let base = self.next_version;
-            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, size: None, fresh: false, changed: false, show: base + k as u64 })).collect();
+            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, section: None, size: None, fresh: false, changed: false, show: base + k as u64 })).collect();
             self.next_version += self.master_info.len() as u64;
             self.state.infos = Arc::new(self.master_info.clone());
         }

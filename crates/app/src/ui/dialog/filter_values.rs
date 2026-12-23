@@ -1,7 +1,8 @@
-//! Standard filter: one or two conditions on a column, or its largest or smallest values.
+//! Standard filter: up to eight conditions on any of the columns, joined by AND and OR.
 use super::*;
 use ::spreadsheet::filter::{Comparison, Condition, Criterion};
-use ::spreadsheet::Range;
+use ::spreadsheet::filter_more::Destination;
+use ::spreadsheet::standard_filter::{escape, Line, Whose, MAX_LINES};
 
 /// What the condition lists offer, in order.
 const CONDITIONS: [&str; 14] = [
@@ -22,27 +23,19 @@ const CONDITIONS: [&str; 14] = [
 ];
 /// The first of the two that need no value.
 const BLANK: usize = 12;
-/// Only for the first condition: they take a number of items or a percent.
+/// These take a number of items or a percent.
 const BEST: [&str; 4] = ["los N mayores", "los N menores", "el N % mayor", "el N % menor"];
 
-const COLUMN: u8 = 1;
-const OP1: u8 = 2;
-const V1: u8 = 3;
-const UNION: u8 = 4;
-const OP2: u8 = 5;
-const V2: u8 = 6;
+const COPY: u8 = 1;
+const TO: u8 = 2;
+const UNIQUE: u8 = 3;
 const REMOVE: u8 = 20;
+// The controls of each line, by its number.
+const JOIN: u8 = 30;
+const COLUMN: u8 = 40;
+const OP: u8 = 50;
+const VALUE: u8 = 60;
 
-/// `*`, `?` and `~` typed by the user are themselves, not wildcards.
-fn escape(s: &str) -> String {
-    s.chars().fold(String::new(), |mut o, c| {
-        if matches!(c, '*' | '?' | '~') {
-            o.push('~');
-        }
-        o.push(c);
-        o
-    })
-}
 /// The opposite of [`escape`], if `s` has no wildcard of its own.
 fn unescaped(s: &str) -> Option<String> {
     let mut o = String::new();
@@ -113,54 +106,46 @@ fn condition(op: usize, text: &str) -> Condition {
     Condition { op, value }
 }
 
+/// A line of the dialog; what is typed is in its field.
+#[derive(Clone, Copy, Default)]
+struct Row {
+    or: bool,
+    /// 0 is none.
+    col: usize,
+    op: usize,
+}
 struct Standard {
     sheet: usize,
+    whose: Whose,
     /// The columns of the filter and their titles.
     columns: Vec<(u32, String)>,
-    col: usize,
-    /// The range that gets a filter, when it has none yet.
-    new: Option<Range>,
-    op1: usize,
-    y: bool,
-    /// 0 is none.
-    op2: usize,
+    lines: [Row; MAX_LINES],
+    /// Columns with a filter that is not a condition: they keep it.
+    kept: Vec<u32>,
+    /// What there is does not fit here.
+    too_much: bool,
+    copy: bool,
+    unique: bool,
 }
 impl Standard {
-    fn criterion(&self, d: &Dialog) -> Result<Criterion, String> {
-        let (v1, v2) = (d.text(V1).trim().to_string(), d.text(V2).trim().to_string());
-        if self.op1 >= CONDITIONS.len() {
-            let k = self.op1 - CONDITIONS.len();
-            let n = ::spreadsheet::input::number(&v1, 0., false).map(|x| x.0).filter(|n| n.fract() == 0.).ok_or("Escribe cuántos, con un número entero")?;
-            return Ok(Criterion::Top { top: k % 2 == 0, percent: k >= 2, n });
-        }
-        let mut list = vec![condition(self.op1, &v1)];
-        if self.op2 > 0 {
-            list.push(condition(self.op2 - 1, &v2));
-        }
-        Ok(Criterion::Conditions { y: self.y, list })
+    /// Rows of the dialog: the ones in use and another.
+    fn shown(&self) -> usize {
+        (self.lines.iter().rposition(|x| x.col > 0).map_or(0, |k| k + 1) + 1).clamp(3, MAX_LINES)
     }
-    /// Takes what the column has now; returns the two values to type.
-    fn set(&mut self, app: &mut App) -> (String, String) {
-        let (mut op1, mut op2, mut y, mut v1, mut v2) = (0, 0, true, String::new(), String::new());
-        let col = self.columns.get(self.col).map(|c| c.0);
-        let k = app.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.filter.as_ref().and_then(|g| col.and_then(|c| g.criteria.get(&c).cloned())));
-        match k {
-            Some(Criterion::Conditions { y: yy, list }) if !list.is_empty() => {
-                (op1, v1) = read(&list[0]);
-                if let Some(k) = list.get(1) {
-                    let (o, v) = read(k);
-                    (op2, v2) = (o + 1, v);
-                }
-                y = yy;
-            }
-            Some(Criterion::Top { top, percent, n }) => {
-                op1 = CONDITIONS.len() + (!top) as usize + 2 * percent as usize;
-                v1 = n.to_string();
-            }
-            _ => {}
+    fn read_lines(&self, d: &Dialog) -> Result<Vec<Line>, String> {
+        let mut v = vec![];
+        for (k, x) in self.lines.iter().enumerate() {
+            let Some((col, _)) = x.col.checked_sub(1).and_then(|c| self.columns.get(c)) else { continue };
+            let t = d.text(VALUE + k as u8).trim();
+            let what = if let Some(k) = x.op.checked_sub(CONDITIONS.len()) {
+                let n = ::spreadsheet::input::number(t, 0., false).map(|x| x.0).filter(|n| n.fract() == 0.).ok_or("Escribe cuántos, con un número entero")?;
+                Criterion::Top { top: k % 2 == 0, percent: k >= 2, n }
+            } else {
+                Criterion::Conditions { y: false, list: vec![condition(x.op, t)] }
+            };
+            v.push(Line { or: x.or && !v.is_empty(), col: *col, what });
         }
-        (self.op1, self.op2, self.y) = (op1, op2, y);
-        (v1, v2)
+        Ok(v)
     }
 }
 impl Content for Standard {
@@ -168,96 +153,163 @@ impl Content for Standard {
         "Filtro estándar".into()
     }
     fn width(&self) -> f32 {
-        540.
+        720.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let tr = |s: &str| crate::lang::tr(s).to_string();
-        let mut ops1: Vec<String> = CONDITIONS.iter().map(|s| tr(s)).collect();
-        ops1.extend(BEST.iter().map(|s| tr(s)));
-        let mut ops2 = vec![tr("(ninguna)")];
-        ops2.extend(CONDITIONS.iter().map(|s| tr(s)));
-        let dropdown = |id, width, options, selected| Control::Dropdown { id, width, options, selected };
-        let best = self.op1 >= CONDITIONS.len();
-        let mut v = vec![
-            vec![Control::Label("Columna".into()), dropdown(COLUMN, 300., self.columns.iter().map(|c| c.1.clone()).collect(), self.col)],
-            vec![dropdown(OP1, 220., ops1, self.op1)],
-        ];
-        if !(BLANK..CONDITIONS.len()).contains(&self.op1) {
-            v[1].push(Control::TextField { id: V1, width: 280. });
-        }
-        if !best {
-            v.push(vec![dropdown(UNION, 220., vec![tr("y además"), tr("o bien")], (!self.y) as usize)]);
-            v.push(vec![dropdown(OP2, 220., ops2, self.op2)]);
-            if self.op2 <= BLANK {
-                v[3].push(Control::TextField { id: V2, width: 280. });
+        let ops: Vec<String> = CONDITIONS.iter().chain(&BEST).map(|s| tr(s)).collect();
+        let mut names = vec![tr("(ninguna)")];
+        names.extend(self.columns.iter().map(|c| c.1.clone()));
+        let mut v: Vec<Vec<Control>> = vec![];
+        for (k, x) in self.lines.iter().enumerate().take(self.shown()) {
+            let id = k as u8;
+            let first = if k == 0 { Control::Label("Mostrar si".into()) } else { Control::Dropdown { id: JOIN + id, width: 106., options: vec![tr("y además"), tr("o bien")], selected: x.or as usize } };
+            let mut r = vec![Control::Column(114., vec![vec![first]]), Control::Dropdown { id: COLUMN + id, width: 180., options: names.clone(), selected: x.col }];
+            if x.col > 0 {
+                r.push(Control::Dropdown { id: OP + id, width: 180., options: ops.clone(), selected: x.op });
+                if !(BLANK..CONDITIONS.len()).contains(&x.op) {
+                    r.push(Control::TextField { id: VALUE + id, width: 180. });
+                }
             }
+            v.push(r);
+        }
+        if self.lines.iter().skip(1).any(|x| x.col > 0 && x.or) {
+            v.push(vec![Control::Muted("«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.".into())]);
         }
         v.push(vec![Control::Muted("En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».".into())]);
-        v.push(vec![Control::Button { id: REMOVE, text: "Quitar el filtro de esta columna".into() }]);
+        if self.too_much {
+            v.push(vec![Control::Muted("El filtro que hay no cabe aquí: al aceptar se cambia por este.".into())]);
+        } else if !self.kept.is_empty() && !self.copy {
+            let names: Vec<&str> = self.columns.iter().filter(|c| self.kept.contains(&c.0)).map(|c| c.1.as_str()).collect();
+            v.push(vec![Control::Text(trf!("Sigue también lo elegido en los botones de: {}.", names.join(", ")))]);
+        }
+        v.push(vec![Control::Checkbox { id: COPY, text: "Copiar el resultado a otro sitio".into(), on: self.copy }]);
+        if self.copy {
+            v.push(vec![Control::Label("Primera celda de la copia".into()), Control::TextField { id: TO, width: 180. }, Control::Checkbox { id: UNIQUE, text: "Quitar las filas repetidas".into(), on: self.unique }]);
+        }
+        if !matches!(self.whose, Whose::New(_)) {
+            v.push(vec![Control::Button { id: REMOVE, text: "Quitar todas las condiciones".into() }]);
+        }
         v
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        let line = |id: u8, base: u8| id.checked_sub(base).map(usize::from).filter(|k| *k < MAX_LINES);
         match a {
-            Act::Choose(COLUMN, i) if (i as usize) < self.columns.len() => {
-                self.col = i as usize;
-                let (v1, v2) = self.set(app);
-                d.set(V1, &v1);
-                d.set(V2, &v2);
-            }
-            Act::Choose(OP1, i) => self.op1 = (i as usize).min(CONDITIONS.len() + BEST.len() - 1),
-            Act::Choose(UNION, i) => self.y = i == 0,
-            Act::Choose(OP2, i) => self.op2 = (i as usize).min(CONDITIONS.len()),
-            Act::Button(REMOVE) => {
-                let (sheet, col) = (self.sheet, self.columns[self.col].0);
-                if self.new.is_none() && app.edit(|e, v| e.filter_by(&mut v.workbook, sheet, col, None, None)).is_none() {
-                    d.note = Some(conditional::note(app));
-                    return;
+            Act::Choose(id, i) => {
+                let i = i as usize;
+                if let Some(k) = line(id, JOIN) {
+                    self.lines[k].or = i == 1;
+                } else if let Some(k) = line(id, COLUMN) {
+                    self.lines[k].col = i.min(self.columns.len());
+                } else if let Some(k) = line(id, OP) {
+                    self.lines[k].op = i.min(CONDITIONS.len() + BEST.len() - 1);
                 }
-                d.close = true;
+            }
+            Act::Toggle(COPY) => self.copy = !self.copy,
+            Act::Toggle(UNIQUE) => self.unique = !self.unique,
+            Act::Button(REMOVE) => {
+                let (sheet, whose) = (self.sheet, self.whose);
+                match app.dialog_edit(|e, v| e.standard_filter(&mut v.workbook, sheet, whose, &[], &[], Destination::InPlace, false)) {
+                    Ok(_) => d.close = true,
+                    Err(e) => d.note = Some(e),
+                }
             }
             _ => {}
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let k = self.criterion(d)?;
-        let (sheet, col, new) = (self.sheet, self.columns[self.col].0, self.new);
-        app.edit(|e, v| e.filter_by(&mut v.workbook, sheet, col, Some(k), new)).ok_or_else(|| conditional::note(app))?;
+        let lines = self.read_lines(d)?;
+        let (sheet, whose) = (self.sheet, self.whose);
+        if lines.is_empty() && (self.copy || matches!(whose, Whose::New(_))) {
+            return Err("Elige al menos una columna y su condición".into());
+        }
+        let to = match self.copy {
+            true => {
+                let (j, r) = form::range(app, d.text(TO).trim())?;
+                Destination::Copy(j, r.f0, r.c0)
+            }
+            false => Destination::InPlace,
+        };
+        let (kept, unique) = (if self.copy { &[] } else { &self.kept[..] }, self.unique);
+        let n = app.dialog_edit(|e, v| e.standard_filter(&mut v.workbook, sheet, whose, &lines, kept, to, unique))?;
+        let excel = app.tabs.get(app.current).is_some_and(|p| p.path.extension().is_some_and(|x| ["xlsx", "xlsm", "xltx"].iter().any(|e| x.eq_ignore_ascii_case(e))));
+        let any = app.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| {
+            let g = match whose {
+                Whose::Table(k) => h.tables.get(k).and_then(|t| t.filter.as_ref()),
+                _ => h.filter.as_ref(),
+            };
+            g.is_some_and(|g| !g.any.is_empty())
+        });
+        let mut said = trf!("{} filas cumplen las condiciones", n);
+        if excel && any && !self.copy {
+            said = format!("{said}. {}", crate::lang::tr("Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas"));
+        }
+        app.notify(said);
         Ok(())
     }
 }
 
 impl App {
-    /// Opens the standard filter on column `col`, or on the cursor's with `u16::MAX`.
-    pub(in super::super) fn open_standard_filter(&mut self, col: u16) {
+    /// Opens the standard filter on column `col` (with its table, as `calc_tables::tag`), or on the
+    /// one of the cursor with `u32::MAX`.
+    pub(in super::super) fn open_standard_filter(&mut self, col: u32) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
         let Some((sheet, r, (f, c))) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        let (range, new) = match &h.filter {
-            Some(g) => (g.range, None),
-            None => {
+        let l = &v.workbook;
+        let (table, col) = match col {
+            u32::MAX => (l.table_at(sheet, f, c).map(|t| t.0), c),
+            _ => super::super::calc_tables::tagged(col).map_or((None, col), |(k, c)| (Some(k), c)),
+        };
+        let filter = match table {
+            Some(k) => h.tables.get(k).and_then(|t| t.filter.as_ref()),
+            None => h.filter.as_ref(),
+        };
+        let (whose, range) = match (table, filter) {
+            (Some(k), Some(g)) => (Whose::Table(k), g.range),
+            (Some(_), None) => return self.notify("La tabla no tiene botones de filtro"),
+            (None, Some(g)) => (Whose::Sheet, g.range),
+            (None, None) => {
                 let z = if (r.f0, r.c0) == (r.f1, r.c1) { super::super::sheet::whole_block(&h, f, c) } else { r };
-                (z, Some(z))
+                (Whose::New(z), z)
             }
         };
         if range.f1 <= range.f0 {
             self.notify("El filtro necesita una fila de títulos y datos debajo");
             return;
         }
-        let l = &v.workbook;
         let columns: Vec<(u32, String)> = (range.c0..=range.c1.min(range.c0 + 255))
             .map(|k| {
                 let t = l.visible(&h, range.f0, k);
                 (k, if t.trim().is_empty() { trf!("Columna {}", ::spreadsheet::letters(k)) } else { t })
             })
             .collect();
-        let col = if col == u16::MAX { c } else { col as u32 };
-        let i = columns.iter().position(|x| x.0 == col).unwrap_or(0);
-        let mut e = Standard { sheet, columns, col: i, new, op1: 0, y: true, op2: 0 };
-        let (v1, v2) = e.set(self);
-        self.open_dialog(Box::new(e), vec![(V1, v1), (V2, v2)], V1);
+        let place = |c: u32| columns.iter().position(|x| x.0 == c).map_or(0, |k| k + 1);
+        let now = filter.map(|g| l.filter_lines(&h, g));
+        let too_much = matches!(now, Some(None));
+        let (now, kept) = now.flatten().unwrap_or_default();
+        let mut lines = [Row::default(); MAX_LINES];
+        let mut fields = vec![(TO, String::new())];
+        for (k, x) in now.iter().enumerate().take(MAX_LINES) {
+            let (op, text) = match &x.what {
+                Criterion::Top { top, percent, n } => (CONDITIONS.len() + (!top) as usize + 2 * *percent as usize, n.to_string()),
+                Criterion::Conditions { list, .. } if !list.is_empty() => read(&list[0]),
+                _ => continue,
+            };
+            lines[k] = Row { or: x.or, col: place(x.col), op };
+            fields.push((VALUE + k as u8, text));
+        }
+        // The one asked for is ready to be typed in.
+        let line = now.iter().position(|x| x.col == col).unwrap_or(now.len().min(MAX_LINES - 1));
+        if line >= now.len() {
+            lines[line].col = place(col).max(1);
+        }
+        fields.extend((now.len()..MAX_LINES).map(|k| (VALUE + k as u8, String::new())));
+        let e = Standard { sheet, whose, columns, lines, kept, too_much, copy: false, unique: false };
+        self.open_dialog(Box::new(e), fields, VALUE + line as u8);
     }
 }
 

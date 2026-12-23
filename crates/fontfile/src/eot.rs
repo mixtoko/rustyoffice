@@ -37,6 +37,11 @@ pub fn wrap(font: &[u8], family: &str, bold: bool, italic: bool) -> Vec<u8> {
     o
 }
 
+/// Whether it is a font of a PPTX compressed as PowerPoint does, which is not read here.
+pub fn compressed(b: &[u8]) -> bool {
+    b.get(34..36) == Some(&MAGIC.to_le_bytes()) && b.get(12..16).is_some_and(|f| f[0] as u32 & COMPRESSED != 0)
+}
+
 /// The font inside, or the bytes themselves if they are a font already.
 pub fn unwrap(b: &[u8]) -> Option<Vec<u8>> {
     if matches!(b.get(..4)?, [0, 1, 0, 0] | b"true" | b"OTTO" | b"ttcf") {

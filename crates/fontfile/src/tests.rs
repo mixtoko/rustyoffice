@@ -33,6 +33,21 @@ fn the_owner_says_if_it_may_be_carried() {
     let mut out = b.clone();
     out[e + 8..e + 12].fill(0xFF);
     assert!(may_be_carried(&out) && (0..b.len()).step_by(7).all(|n| may_be_carried(&b[..n])));
+    // In a collection, each of its own.
+    let both = |k: [u16; 2]| {
+        let mut o = [&b"ttcf\0\x01\0\0\0\0\0\x02"[..], &20u32.to_be_bytes(), &(20 + b.len() as u32).to_be_bytes()].concat();
+        for (i, k) in k.into_iter().enumerate() {
+            let mut b = b.clone();
+            b[at..at + 2].copy_from_slice(&k.to_be_bytes());
+            // Its places are counted from the start of the file.
+            let moved = (at - 8 + 20 + i * b.len()) as u32;
+            b[e + 8..e + 12].copy_from_slice(&moved.to_be_bytes());
+            o.extend(b);
+        }
+        o
+    };
+    assert!(may_be_carried(&both([0, 8])) && !may_be_carried(&both([0, 2])) && !may_be_carried(&both([2, 0])));
+    assert!((0..30).all(|n| may_be_carried(&both([0, 0])[..n])) && !may_be_carried(b"ttcf\0\x01\0\0\xFF\xFF\xFF\xFF"));
 }
 
 #[test]
@@ -87,6 +102,11 @@ fn eot_round_trip() {
     assert_ne!(e, b);
     assert_eq!(from_eot(&e).unwrap(), b);
     assert_eq!(from_eot(&b).unwrap(), b);
+    // Compressed, as PowerPoint does, it is told apart from a damaged one.
+    let mut packed = e.clone();
+    packed[12] |= 4;
+    assert!(from_eot(&packed).is_none() && is_compressed_eot(&packed));
+    assert!([&e[..], &b, b"", &e[..20]].iter().all(|b| !is_compressed_eot(b)));
     assert!(from_eot(&e[..40]).is_none() || from_eot(&e[..40]).unwrap().len() < 40);
 }
 

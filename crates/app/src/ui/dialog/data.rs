@@ -111,7 +111,7 @@ impl App {
             op("Quitar duplicados…", "", opener(Open::Duplicates)),
             op("Texto en columnas…", "", opener(Open::Columns)),
             op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
-            op("Filtro estándar…", "", opener(Open::Standard(u16::MAX))),
+            op("Filtro estándar…", "", opener(Open::Standard(u32::MAX))),
             op("Gestionar nombres…", "Ctrl+F3", opener(Open::Names)),
             op("Insertar imagen…", "", Action::Image),
             op("Insertar código QR…", "", Action::Shared(crate::ui::shared::Cmd::Qr)),

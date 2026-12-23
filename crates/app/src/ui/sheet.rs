@@ -78,6 +78,8 @@ impl App {
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
         let (before, version) = (v.names(), e.version());
         let r = f(e, v);
+        // Whatever it takes, it is undone at once.
+        e.join_since(version);
         if e.version() != version || r.is_ok() {
             v.after_edit(&before);
         }
@@ -139,7 +141,7 @@ impl App {
         let Some((sheet, _, pos)) = self.active() else { return false };
         let Some(v) = self.sheet_view() else { return false };
         let Some(h) = v.sheet() else { return false };
-        if h.protected && !v.workbook.styles.style(h.style(pos.0, pos.1)).unlocked {
+        if !v.workbook.is_open(&h, pos.0, pos.1) {
             self.notify("La hoja está protegida: esta celda no se puede cambiar");
             return false;
         }

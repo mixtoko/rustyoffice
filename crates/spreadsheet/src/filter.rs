@@ -79,13 +79,26 @@ pub(crate) enum Check<'a> {
     Color(bool, Option<ooxml::theme::Color>),
     /// Nothing passes: a top filter on a column without numbers.
     Nothing,
+    /// All of any of these; of no column in particular.
+    Any(Vec<Vec<(u32, Check<'a>)>>),
 }
+/// The column of [`Check::Any`].
+const NO_COLUMN: u32 = u32::MAX;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Filter {
     /// The first row is the header.
     pub range: Range,
     pub criteria: BTreeMap<u32, Criterion>,
+    /// Besides them, a row has to meet all of what one of these says, if there is any: conditions
+    /// of several columns joined by OR.
+    pub any: Vec<Branch>,
 }
+/// Conditions that are met at once, with their columns; there may be several of one.
+pub type Branch = Vec<(u32, Criterion)>;
+/// Most branches read from a file, and conditions in each one.
+pub(crate) const MAX_BRANCHES: usize = 64;
+/// Where the ones of a filter are in its part: Excel does not know them.
+pub(crate) use ooxml::FILTER_ANY as ANY;
 /// Most distinct values offered.
 pub const MAX_VALUES: usize = 10_000;
 
@@ -93,9 +106,90 @@ fn key(s: &str) -> String {
     s.trim().to_lowercase()
 }
 impl Filter {
+    /// One that shows everything.
+    pub fn new(range: Range) -> Filter {
+        Filter { range, criteria: BTreeMap::new(), any: vec![] }
+    }
+    /// It may hide something.
+    pub fn active(&self) -> bool {
+        !self.criteria.is_empty() || !self.any.is_empty()
+    }
+    /// Something is asked of that column.
+    pub fn uses(&self, col: u32) -> bool {
+        self.criteria.contains_key(&col) || self.any.iter().flatten().any(|x| x.0 == col)
+    }
+    pub(crate) fn clear(&mut self) {
+        self.criteria.clear();
+        self.any.clear();
+    }
+    /// What is asked of the columns that `f` moves; those without a place any more, no longer.
+    /// Returns whether there was any of them.
+    pub(crate) fn move_columns(&mut self, f: impl Fn(u32) -> Option<u32>) -> bool {
+        let before = self.criteria.len() + self.any.iter().map(Vec::len).sum::<usize>();
+        self.criteria = ooxml::light_sort::small_map(std::mem::take(&mut self.criteria).into_iter().filter_map(|(c, x)| Some((f(c)?, x))));
+        for b in &mut self.any {
+            b.retain_mut(|x| f(x.0).map(|c| x.0 = c).is_some());
+        }
+        let after = self.criteria.len() + self.any.iter().map(Vec::len).sum::<usize>();
+        // One that asks for nothing lets everything through.
+        if self.any.iter().any(Vec::is_empty) {
+            self.any.clear();
+        }
+        before != after
+    }
+    /// The conditions joined by OR, from the extension list of the part that has the filter.
+    pub(crate) fn read_any(&mut self, extensions: &Node, dxfs: &[crate::styles::Dxf]) {
+        let Some(x) = extensions.children.iter().find(|x| x.attr("uri") == Some(ANY)) else { return };
+        let Some(x) = x.child("any") else { return };
+        let mut any = vec![];
+        for b in x.all_items("autoFilter").take(MAX_BRANCHES) {
+            // Of another range: something that does not know them has changed the filter.
+            if b.attr("ref").and_then(Range::read) != Some(self.range) {
+                return;
+            }
+            let v = Filter::columns(b, self.range, dxfs);
+            if v.is_empty() || v.iter().any(|x| x.1 == Criterion::Other) {
+                return;
+            }
+            any.push(v);
+        }
+        self.any = any;
+    }
+    /// Leaves in the part what `read_any` reads, or nothing.
+    pub(crate) fn write_any(filter: Option<&Filter>, a: &mut Tree, pre: &str) {
+        if let Some(all) = a.root.child_mut("extLst") {
+            all.children.retain(|x| !matches!(x, Child::E(x) if x.attr("uri").as_deref() == Some(ANY)));
+            if all.elems().next().is_none() {
+                a.root.remove("extLst");
+            }
+        }
+        let Some(g) = filter.filter(|g| !g.any.is_empty()) else { return };
+        let mut any = a.new("ro:any");
+        any.set_attr("xmlns:ro", ANY);
+        for b in &g.any {
+            let mut e = a.new(&format!("{pre}autoFilter"));
+            e.set_attr("ref", &g.range.a1());
+            g.write_columns(a, pre, &mut e, None, b.iter().map(|(c, x)| (c, x)));
+            any.children.push(Child::E(e));
+        }
+        let mut x = a.new(&format!("{pre}ext"));
+        x.set_attr("uri", ANY);
+        x.children.push(Child::E(any));
+        if a.root.child("extLst").is_none() {
+            // The last thing in a sheet and in a table.
+            let all = a.new(&format!("{pre}extLst"));
+            a.root.children.push(Child::E(all));
+        }
+        if let Some(all) = a.root.child_mut("extLst") {
+            all.children.push(Child::E(x));
+        }
+    }
     pub(crate) fn read(n: &Node, dxfs: &[crate::styles::Dxf]) -> Option<Filter> {
         let range = Range::read(n.attr("ref")?)?;
-        let mut criteria = BTreeMap::new();
+        Some(Filter { criteria: Filter::columns(n, range, dxfs).into_iter().collect(), ..Filter::new(range) })
+    }
+    fn columns(n: &Node, range: Range, dxfs: &[crate::styles::Dxf]) -> Branch {
+        let mut criteria = vec![];
         for k in n.all_items("filterColumn") {
             let Some(c) = k.num::<u32>("colId").map(|c| c.saturating_add(range.c0)).filter(|c| *c <= range.c1) else { continue };
             let x = match k.child("filters") {
@@ -137,20 +231,24 @@ impl Filter {
                     },
                 },
             };
-            criteria.insert(c, x);
+            criteria.push((c, x));
         }
-        Some(Filter { range, criteria })
+        criteria
     }
     /// Writes the filter into the sheet tree. Whatever is not understood is kept.
     pub(crate) fn write(&self, a: &mut Tree, pre: &str) -> Elem {
         let old = a.root.child("autoFilter").cloned();
         let mut e = a.new(&format!("{pre}autoFilter"));
         e.set_attr("ref", &self.range.a1());
-        for (c, k) in &self.criteria {
+        self.write_columns(a, pre, &mut e, old.as_ref(), self.criteria.iter());
+        e
+    }
+    fn write_columns<'a>(&self, a: &mut Tree, pre: &str, e: &mut Elem, old: Option<&Elem>, list: impl Iterator<Item = (&'a u32, &'a Criterion)>) {
+        for (c, k) in list {
             let id = (c - self.range.c0).to_string();
             match k {
                 Criterion::Other => {
-                    let x = old.as_ref().and_then(|v| v.elems().find(|x| x.is("filterColumn") && x.attr("colId").as_deref() == Some(&id)).cloned());
+                    let x = old.and_then(|v| v.elems().find(|x| x.is("filterColumn") && x.attr("colId").as_deref() == Some(&id)).cloned());
                     e.children.extend(x.map(Child::E));
                 }
                 Criterion::Values(v) => {
@@ -213,7 +311,6 @@ impl Filter {
                 }
             }
         }
-        e
     }
 }
 
@@ -251,10 +348,18 @@ pub(crate) struct Sieve<'a> {
     l: &'a Workbook,
     h: &'a Sheet,
     tests: Vec<((u32, Check<'a>), Memo<'a, bool>)>,
+    any: Vec<Sieve<'a>>,
 }
 impl<'a> Sieve<'a> {
     pub(crate) fn new(l: &'a Workbook, h: &'a Sheet, tests: Vec<(u32, Check<'a>)>) -> Self {
-        Sieve { l, h, tests: tests.into_iter().map(|t| (t, Memo::default())).collect() }
+        let mut s = Sieve { l, h, tests: vec![], any: vec![] };
+        for t in tests {
+            match t.1 {
+                Check::Any(v) => s.any = v.into_iter().map(|t| Sieve::new(l, h, t)).collect(),
+                _ => s.tests.push((t, Memo::default())),
+            }
+        }
+        s
     }
     pub(crate) fn passes(&mut self, f: u32) -> bool {
         let (l, h) = (self.l, self.h);
@@ -265,19 +370,19 @@ impl<'a> Sieve<'a> {
                 // A number costs nothing, and a colour may depend on the row.
                 _ => one(),
             }
-        })
+        }) && (self.any.is_empty() || self.any.iter_mut().any(|s| s.passes(f)))
     }
 }
 
 impl crate::Sheet {
     /// Row hidden by the filter, not by hand.
     pub fn filtered(&self, f: u32) -> bool {
-        let on = |g: &Filter| !g.criteria.is_empty() && f > g.range.f0 && f <= g.range.f1;
+        let on = |g: &Filter| g.active() && f > g.range.f0 && f <= g.range.f1;
         (self.filter.as_ref().is_some_and(on) || self.tables.iter().any(|t| t.filter.as_ref().is_some_and(on))) && self.height.size(f) == 0.
     }
     pub fn has_filtered(&self, f0: u32, f1: u32) -> bool {
         let tables = self.tables.iter().filter_map(|t| t.filter.as_ref());
-        self.filter.iter().chain(tables).filter(|g| !g.criteria.is_empty()).any(|g| (f0.max(g.range.f0)..=f1.min(g.range.f1)).any(|f| self.filtered(f)))
+        self.filter.iter().chain(tables).filter(|g| g.active()).any(|g| (f0.max(g.range.f0)..=f1.min(g.range.f1)).any(|f| self.filtered(f)))
     }
 }
 impl Workbook {
@@ -331,10 +436,7 @@ impl Workbook {
     /// The criteria of the filter but `except`'s, ready to test rows.
     fn tests<'a>(&self, h: &Sheet, g: &'a Filter, except: Option<u32>) -> Vec<(u32, Check<'a>)> {
         let end = self.filter_end(h, g);
-        g.criteria
-            .iter()
-            .filter(|k| Some(*k.0) != except)
-            .filter_map(|(c, k)| {
+        let test = |c: &u32, k: &'a Criterion| {
                 let p = match k {
                     Criterion::Values(v) => Check::Values(v),
                     Criterion::Conditions { y, list } => Check::Conditions(*y, list),
@@ -355,8 +457,12 @@ impl Workbook {
                     Criterion::Other => return None,
                 };
                 Some((*c, p))
-            })
-            .collect()
+        };
+        let mut v: Vec<(u32, Check)> = g.criteria.iter().filter(|k| Some(*k.0) != except).filter_map(|(c, k)| test(c, k)).collect();
+        if !g.any.is_empty() {
+            v.push((NO_COLUMN, Check::Any(g.any.iter().map(|b| b.iter().filter_map(|(c, k)| test(c, k)).collect()).collect())));
+        }
+        v
     }
     fn passes(&self, h: &Sheet, f: u32, tests: &[(u32, Check)]) -> bool {
         tests.iter().all(|(c, p)| match p {
@@ -369,6 +475,7 @@ impl Workbook {
             Check::Threshold(top, u) => h.cell(f, *c).and_then(|x| self.number(x)).is_some_and(|n| if *top { n >= *u } else { n <= *u }),
             Check::Color(background, k) => self.shown_color(h, f, *c, *background) == *k,
             Check::Nothing => false,
+            Check::Any(v) => v.iter().any(|t| self.passes(h, f, t)),
         })
     }
     /// Last filtered row: also whatever is added later right below.
@@ -398,6 +505,19 @@ impl Workbook {
     }
 }
 
+fn over_a_table(h: &Sheet, r: Range) -> Result<(), String> {
+    match h.tables.iter().any(|t| crate::areas::intersect(t.range, r).is_some()) {
+        true => Err("El filtro de una tabla todavía no se puede cambiar aquí".into()),
+        false => Ok(()),
+    }
+}
+pub(crate) fn top_allowed(percent: bool, n: f64) -> Result<(), String> {
+    if n >= 1. && n <= if percent { 100. } else { 500. } {
+        return Ok(());
+    }
+    Err(if percent { "El porcentaje va de 1 a 100" } else { "Son de 1 a 500 elementos" }.into())
+}
+
 impl Editor {
     /// Puts the filter on a range with a header, or removes it.
     pub fn filter_values(&mut self, l: &mut Workbook, i: usize, r: Option<Range>) -> Result<(), String> {
@@ -405,11 +525,9 @@ impl Editor {
             if r.f1 <= r.f0 || r.f1 >= MAX_ROWS || r.c1 >= MAX_COLS {
                 return Err("El filtro necesita una fila de títulos y datos debajo".into());
             }
-            if l.sheets[i].tables.iter().any(|t| t.range.f0 <= r.f1 && t.range.f1 >= r.f0 && t.range.c0 <= r.c1 && t.range.c1 >= r.c0) {
-                return Err("El filtro de una tabla todavía no se puede cambiar aquí".into());
-            }
+            over_a_table(&l.sheets[i], r)?;
         }
-        self.with_filter(l, i, |_| Ok(r.map(|range| Filter { range, criteria: BTreeMap::new() })))
+        self.with_filter(l, i, |_| Ok(r.map(|range| Filter::new(range))))
     }
     /// Shows only some values of a column, or all of them.
     pub fn filter_column(&mut self, l: &mut Workbook, i: usize, col: u32, show: Option<Vec<String>>) -> Result<(), String> {
@@ -420,9 +538,7 @@ impl Editor {
     pub fn filter_by(&mut self, l: &mut Workbook, i: usize, col: u32, k: Option<Criterion>, new: Option<Range>) -> Result<(), String> {
         match &k {
             Some(Criterion::Conditions { list, .. }) if list.is_empty() || list.len() > 2 => return Err("Un filtro lleva una o dos condiciones".into()),
-            Some(Criterion::Top { percent, n, .. }) if !(*n >= 1. && *n <= if *percent { 100. } else { 500. }) => {
-                return Err(if *percent { "El porcentaje va de 1 a 100" } else { "Son de 1 a 500 elementos" }.into());
-            }
+            Some(Criterion::Top { percent, n, .. }) => top_allowed(*percent, *n)?,
             Some(Criterion::Other) => return Err("Ese filtro no se sabe aplicar".into()),
             _ => {}
         }
@@ -431,10 +547,11 @@ impl Editor {
                 if r.f1 <= r.f0 || r.f1 >= MAX_ROWS || r.c1 >= MAX_COLS || col < r.c0 || col > r.c1 {
                     return Err("El filtro necesita una fila de títulos y datos debajo".into());
                 }
+                over_a_table(&l.sheets[i], r)?;
             }
         }
         self.with_filter(l, i, |g| {
-            let mut g = g.or(new.map(|range| Filter { range, criteria: BTreeMap::new() })).ok_or("No hay ningún filtro")?;
+            let mut g = g.or(new.map(|range| Filter::new(range))).ok_or("No hay ningún filtro")?;
             if col < g.range.c0 || col > g.range.c1 {
                 return Err("Esa columna está fuera del filtro".into());
             }

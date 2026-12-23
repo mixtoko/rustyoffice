@@ -168,7 +168,7 @@ impl Workbook {
     }
     fn table_entries(&self, h: &crate::Sheet, t: &Table, col: u32) -> (Vec<Entry>, bool) {
         let Some((a, b)) = t.data() else { return Default::default() };
-        let none = Filter { range: t.range, criteria: Default::default() };
+        let none = Filter::new(t.range);
         let g = t.filter.as_ref().unwrap_or(&none);
         let (own, others) = self.split_tests(h, g, col);
         let (mut own, mut others) = (Sieve::new(self, h, own), Sieve::new(self, h, others));
