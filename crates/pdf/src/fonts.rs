@@ -1,10 +1,10 @@
 //! Fonts inside the PDF: only the glyphs that are used.
-use crate::{compressed, n, Writer};
+use crate::{compressed, content::Content, n, Writer};
 use render::Face;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
-use swash::scale::{image::Content, Render, ScaleContext, Source, StrikeWith};
+use swash::scale::{image, Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Command, PathData};
 use swash::{tag_from_bytes, FontRef};
 
@@ -27,18 +27,19 @@ pub struct Font {
     pub objects: Vec<usize>,
 }
 
-/// Glyph code in hexadecimal, without allocating: it is requested once per letter.
-pub struct Hex([u8; 4], usize);
-impl Hex {
-    fn from_u32(v: u32, digits: usize) -> Hex {
-        let mut b = [0u8; 4];
-        for (i, c) in b[..digits].iter_mut().enumerate() {
-            *c = b"0123456789ABCDEF"[(v >> (4 * (digits - 1 - i)) & 15) as usize];
+/// Code of a glyph: two bytes, or one in the fonts that are drawn.
+pub struct Code(u16, bool);
+impl Code {
+    /// In hexadecimal: once per letter.
+    #[inline]
+    pub fn write(&self, s: &mut Content) {
+        const HEX: &[u8; 16] = b"0123456789ABCDEF";
+        let of = |shift: u32| HEX[(self.0 >> shift & 15) as usize];
+        if self.1 {
+            s.put(&[of(12), of(8), of(4), of(0)]);
+        } else {
+            s.put(&[of(4), of(0)]);
         }
-        Hex(b, digits)
-    }
-    pub fn as_str(&self) -> &str {
-        std::str::from_utf8(&self.0[..self.1]).unwrap_or("")
     }
 }
 
@@ -63,10 +64,15 @@ impl Font {
     pub fn face(&self) -> &Face {
         &self.face
     }
-    /// Records that a glyph is used. Returns its group and its code in hexadecimal.
-    pub fn use_glyphs(&mut self, g: u16, text: &str, w: &mut Writer) -> (usize, Hex) {
+    /// Whether it is known already what a glyph says.
+    #[inline]
+    pub fn has_text(&self, g: u16) -> bool {
+        self.with_text.get(g as usize).copied().unwrap_or(false)
+    }
+    /// Records that a glyph is used. Returns its group and its code.
+    pub fn use_glyphs(&mut self, g: u16, text: &str, w: &mut Writer) -> (usize, Code) {
         let i = g as usize;
-        if !self.with_text.get(i).copied().unwrap_or(false) {
+        if !self.has_text(g) {
             let t = self.used.entry(g).or_default();
             if t.is_empty() {
                 t.push_str(text);
@@ -79,7 +85,7 @@ impl Font {
             }
         }
         match &mut self.class {
-            Class::TrueType => (0, Hex::from_u32(g as u32, 4)),
+            Class::TrueType => (0, Code(g, true)),
             Class::Drawn { order, codes } => {
                 let (k, c) = *codes.entry(g).or_insert_with(|| {
                     order.push(g);
@@ -88,7 +94,7 @@ impl Font {
                 while self.objects.len() <= k {
                     self.objects.push(w.reserve());
                 }
-                (k, Hex::from_u32(c as u32, 2))
+                (k, Code(c as u16, false))
             }
         }
     }
@@ -169,7 +175,7 @@ impl Font {
                 const T: f32 = 160.;
                 let mut e = cx.builder(c.font()).size(T).build();
                 let im = Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit)]).render(&mut e, *g);
-                if let Some(im) = im.filter(|i| i.content == Content::Color && i.placement.width > 0 && i.placement.height > 0) {
+                if let Some(im) = im.filter(|i| i.content == image::Content::Color && i.placement.width > 0 && i.placement.height > 0) {
                     let p = im.placement;
                     let o = w.image_rgba(p.width, p.height, &im.data, None);
                     let _ = write!(images, "/i{i} {o} 0 R");

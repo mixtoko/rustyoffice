@@ -2,22 +2,23 @@
 use super::*;
 use layout::{PageLink, Page};
 
-/// More makes no sense on paper, and this avoids filling up memory.
-pub(super) const MAX_PAGES: usize = 20_000;
 /// Room for the numbers of the rows and the letters of the columns, in sheet pixels.
 const HEADINGS: (f64, f64) = (42., 20.);
 
 /// Cuts an axis into pieces that fit, respecting manual page breaks. The titles that repeat take
 /// room only on the pages after them: on their own they are already part of what is printed.
-fn cuts(e: &Axis, a: u32, b: u32, paper: f64, titles: Option<(u32, u32)>, breaks: &[u32]) -> Vec<(u32, u32)> {
+/// With `most`, no more than those.
+fn cuts(e: &Axis, a: u32, b: u32, paper: f64, titles: Option<(u32, u32)>, breaks: &[u32], most: usize) -> Vec<(u32, u32)> {
     let mut v = vec![];
     let mut begin = a;
-    while begin <= b && v.len() < MAX_PAGES {
+    let mut breaks = breaks.to_vec();
+    breaks.sort_unstable();
+    while begin <= b && v.len() < most {
         // Hidden rows or columns do not start a page.
         let p = e.pos(begin);
         let fits = (paper - titles.filter(|t| t.1 < begin).map_or(0., |t| e.pos(t.1 + 1) - e.pos(t.0))).max(20.);
         let mut end = if e.pos(b + 1) - p <= fits + 0.5 { b + 1 } else { e.index(p + fits + 0.5, b + 1).max(begin + 1).min(b + 1) };
-        if let Some(s) = breaks.iter().filter(|s| **s > begin && **s < end).min() {
+        if let Some(s) = breaks.get(breaks.partition_point(|s| *s <= begin)).filter(|s| **s < end) {
             end = *s;
         }
         if e.pos(end) > p {
@@ -76,17 +77,20 @@ impl SheetView {
         }
         let useful = ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
         let room = if im.headings { HEADINGS } else { (0., 0.) };
-        let dispatch = |r: &Range, k: f32| {
+        // All of them, though many may turn out to be blank: a value in the last row of an empty sheet
+        // is as far as 30,000 pages down.
+        let dispatch = |r: &Range, k: f32, most: (usize, usize)| {
             let z = k as f64 * 0.75;
-            let cols = cuts(&h.width, r.c0, r.c1, (useful.0 as f64 / z - room.0) / wider, title_cols, &im.breaks.1);
-            let rows = cuts(&h.height, r.f0, r.f1, useful.1 as f64 / z - room.1, titles, &im.breaks.0);
+            let cols = cuts(&h.width, r.c0, r.c1, (useful.0 as f64 / z - room.0) / wider, title_cols, &im.breaks.1, most.1);
+            let rows = cuts(&h.height, r.f0, r.f1, useful.1 as f64 / z - room.1, titles, &im.breaks.0, most.0);
             (rows, cols)
         };
         let mut k = im.scale;
         if let Some((an, al)) = im.fit {
             // The largest scale, up to natural size, at which it fits in those pages.
+            let most = |n: u32| if n == 0 { 0 } else { n as usize + 1 };
             let fits = |k: f32| areas.iter().all(|r| {
-                let (f, c) = dispatch(r, k);
+                let (f, c) = dispatch(r, k, (most(al), most(an)));
                 (an == 0 || c.len() <= an as usize) && (al == 0 || f.len() <= al as usize)
             });
             k = 1.;
@@ -95,7 +99,7 @@ impl SheetView {
             }
         }
         let areas = areas.into_iter().map(|r| {
-            let (rows, cols) = dispatch(&r, k);
+            let (rows, cols) = dispatch(&r, k, (usize::MAX, usize::MAX));
             (r, rows, cols)
         });
         Some(overlay::PageLayout { areas: areas.collect(), scale: k })
@@ -255,7 +259,7 @@ mod tests {
     #[test]
     fn split_into_pages() {
         let e = Axis::new(20., vec![(5, 6, 0.), (10, 11, 500.)]);
-        let v = cuts(&e, 0, 12, 100., None, &[3]);
+        let v = cuts(&e, 0, 12, 100., None, &[3], 99);
         assert_eq!(v, [(0, 2), (3, 8), (9, 9), (10, 10), (11, 12)]);
     }
 

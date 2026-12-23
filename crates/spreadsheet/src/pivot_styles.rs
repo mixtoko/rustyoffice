@@ -213,6 +213,9 @@ impl PivotLook {
         }
     }
 
+    pub(crate) fn last_row(&self) -> u32 {
+        self.range.f1
+    }
     /// Look of cell (f, c), if it is one of the table or of its filters.
     pub(crate) fn at(&self, f: u32, c: u32) -> Option<Look> {
         let r = self.range;

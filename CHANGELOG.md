@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: a sheet with something in its last rows lost it when printing or exporting to PDF, without a word.** It is printed, and the
+  empty pages on the way no longer take any time.
 - RustyCalc: a row or a column cut whole and pasted over a longer one of another sheet left the rest of the longer one. It takes its place
   whole, as in LibreOffice and Excel.
 - RustyWriter: a comment over several paragraphs whose only text is deleted is shown at once in the paragraph where it is now.

@@ -2,10 +2,11 @@
 use crate::areas::intersect;
 use crate::arrays::{Array, Fill};
 use crate::places::Places;
+use crate::plain::Original;
 use crate::parse::{bbox, compile_cell, deps, Deps, Corner, Expr};
 use crate::eval::{Ctx, Value};
 use crate::{Cell, Formula, Sheet, Workbook, Range, Kind};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 /// Sheet, row and column.
@@ -13,7 +14,35 @@ pub type Pos = (usize, u32, u32);
 
 /// Cells per column, to know quickly whether there is any inside a range.
 #[derive(Default, Debug)]
-struct Map(BTreeMap<u32, BTreeSet<u32>>);
+struct Map(BTreeMap<u32, Rows>);
+/// Rows, 64 in each block: most columns have all of them.
+#[derive(Default, Debug)]
+struct Rows(BTreeMap<u32, u64>);
+impl Rows {
+    fn insert(&mut self, f: u32) {
+        *self.0.entry(f >> 6).or_default() |= 1 << (f & 63);
+    }
+    fn remove(&mut self, f: u32) {
+        if let Some(b) = self.0.get_mut(&(f >> 6)) {
+            *b &= !(1 << (f & 63));
+            if *b == 0 {
+                self.0.remove(&(f >> 6));
+            }
+        }
+    }
+    /// The first one from `a` to `b`.
+    fn first(&self, a: u32, b: u32) -> Option<u32> {
+        if a >> 6 == b >> 6 {
+            let x = self.0.get(&(a >> 6))? >> (a & 63);
+            return (x != 0).then(|| a + x.trailing_zeros()).filter(|f| *f <= b);
+        }
+        let found = self.0.range(a >> 6..=b >> 6).find_map(|(k, x)| {
+            let x = if *k == a >> 6 { x >> (a & 63) << (a & 63) } else { *x };
+            (x != 0).then(|| (k << 6) + x.trailing_zeros())
+        });
+        found.filter(|f| *f <= b)
+    }
+}
 #[derive(Default, Debug)]
 pub struct Maps {
     sheets: Vec<Map>,
@@ -32,8 +61,8 @@ impl Maps {
     fn remove(&mut self, (h, f, c): Pos) {
         let Some(m) = self.sheets.get_mut(h) else { return };
         if let Some(s) = m.0.get_mut(&c) {
-            s.remove(&f);
-            if s.is_empty() {
+            s.remove(f);
+            if s.0.is_empty() {
                 m.0.remove(&c);
             }
         }
@@ -54,7 +83,7 @@ impl Maps {
         if let Some(x) = self.wide.get(h).and_then(|w| w.find(*g, |_| true)) {
             return Some((x.f0, x.c0));
         }
-        self.sheets.get(h)?.0.range(g.c0..=g.c1).find_map(|(c, s)| s.range(g.f0..=g.f1).next().map(|f| (*f, *c)))
+        self.sheets.get(h)?.0.range(g.c0..=g.c1).find_map(|(c, s)| s.first(g.f0, g.f1).map(|f| (f, *c)))
     }
 }
 
@@ -82,20 +111,77 @@ impl Read {
     }
 }
 
+/// The last formula read in a column that was not a copy of another, and what was read of it.
+struct Column {
+    original: Original,
+    deps: Deps,
+    /// Its expression, once somebody has asked for it.
+    e: Option<Option<Arc<Expr>>>,
+}
+/// How a column is doing.
+#[derive(Default)]
+struct Copies {
+    last: Option<Column>,
+    /// Formulas that were not copies, less those that were.
+    odd: u32,
+}
+/// After so many that are not copies it is no use to look for them.
+const MAX_ODD: u32 = 16;
+/// Longer ones may be too long only in some of their copies.
+const MAX_COPIED: usize = 8_000;
+
 /// Computes dependencies without repeating the analysis of shared formulas.
 #[derive(Default)]
 pub(crate) struct Reader {
     templates: HashMap<(usize, u32), Option<Deps>>,
+    /// To read many formulas: also without repeating that of the copies in the same column.
+    columns: Option<HashMap<(usize, u32), Copies>>,
 }
 impl Reader {
+    pub(crate) fn for_many() -> Reader {
+        Reader { templates: Default::default(), columns: Some(Default::default()) }
+    }
+    fn moved(d: &Deps, df: i64, dc: i64) -> (Vec<Read>, bool) {
+        let at = |a: &Corner, b: &Corner| bbox(&move_to(a, df, dc), &move_to(b, df, dc));
+        let one = d.ranges.iter().map(|(h, a, b)| Read { sheets: (*h, *h), range: at(a, b) });
+        (one.chain(d.spans.iter().map(|(x, y, a, b)| Read { sheets: (*x, *y), range: at(a, b) })).collect(), d.always)
+    }
+    /// The one of its column that `t` is a copy of, or `t` itself from now on.
+    fn original(&mut self, l: &Workbook, (h, f, c): Pos, t: &str) -> Option<&mut Column> {
+        if t.len() > MAX_COPIED {
+            return None;
+        }
+        let x = self.columns.as_mut()?.entry((h, c)).or_default();
+        if x.last.as_ref().is_some_and(|o| o.original.is_copy((f, c), t)) {
+            x.odd = x.odd.saturating_sub(1);
+        } else {
+            if x.odd >= MAX_ODD {
+                return None;
+            }
+            x.odd += 1;
+            x.last = None;
+            let original = Original::new((f, c), t)?;
+            let mut deps = Deps::default();
+            crate::parse::deps(l, h, (f, c), t, 0, &mut deps);
+            if deps.row || deps.named {
+                return None;
+            }
+            x.last = Some(Column { original, deps, e: None });
+        }
+        x.last.as_mut()
+    }
+    /// What a formula reads and its expression, with the cell where that one is written.
+    fn read_all(&mut self, l: &Workbook, p: Pos, t: &str) -> (Vec<Read>, Option<Arc<Expr>>, (u32, u32)) {
+        if let Some(o) = self.original(l, p, t) {
+            let at = o.original.at;
+            let e = o.e.get_or_insert_with(|| compile_cell(t).map(Arc::new)).clone();
+            return (Reader::moved(&o.deps, p.1 as i64 - at.0 as i64, p.2 as i64 - at.1 as i64).0, e, at);
+        }
+        (self.read(l, p).0, compile_cell(t).map(Arc::new), (p.1, p.2))
+    }
     pub(crate) fn read(&mut self, l: &Workbook, (h, f, c): Pos) -> (Vec<Read>, bool) {
         let sheet = &l.sheets[h];
         let k = sheet.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
-        let de = |d: &Deps, df: i64, dc: i64| {
-            let at = |a: &Corner, b: &Corner| bbox(&move_to(a, df, dc), &move_to(b, df, dc));
-            let one = d.ranges.iter().map(|(h, a, b)| Read { sheets: (*h, *h), range: at(a, b) });
-            (one.chain(d.spans.iter().map(|(x, y, a, b)| Read { sheets: (*x, *y), range: at(a, b) })).collect(), d.always)
-        };
         if let Ok(Formula::Shared(on)) = k.map(|k| &sheet.formulas[k].2) {
             if let Some((bf, bc, t)) = sheet.bases.get(on) {
                 let p = self.templates.entry((h, *on)).or_insert_with(|| {
@@ -104,18 +190,22 @@ impl Reader {
                     (!d.row).then_some(d)
                 });
                 if let Some(d) = p {
-                    return de(d, f as i64 - *bf as i64, c as i64 - *bc as i64);
+                    return Reader::moved(d, f as i64 - *bf as i64, c as i64 - *bc as i64);
                 }
             }
         }
         let mut d = Deps::default();
         // Own formulas are read in place: copying each one was a good part of the time.
         if let Ok(Formula::Own(t)) = k.map(|k| &sheet.formulas[k].2) {
+            if let Some(o) = self.original(l, (h, f, c), t) {
+                let at = o.original.at;
+                return Reader::moved(&o.deps, f as i64 - at.0 as i64, c as i64 - at.1 as i64);
+            }
             deps(l, h, (f, c), t, 0, &mut d);
         } else if let Some(t) = sheet.formula(f, c) {
             deps(l, h, (f, c), &t, 0, &mut d);
         }
-        de(&d, 0, 0)
+        Reader::moved(&d, 0, 0)
     }
 }
 
@@ -179,7 +269,9 @@ impl Sheet {
 
 /// A formula waiting to be computed.
 pub(crate) struct Node {
-    pub(crate) e: Option<Expr>,
+    pub(crate) e: Option<Arc<Expr>>,
+    /// The cell where that is written: its copies in others share it.
+    pub(crate) base: (u32, u32),
     pub(crate) refs: Vec<Read>,
     /// Array formula: the cells it fills.
     pub(crate) matrix: Option<Array>,
@@ -193,16 +285,24 @@ pub(crate) fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Optio
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     let written = AtomicUsize::new(0);
     let read = |v: &[Pos]| -> Vec<Option<Node>> {
-        let mut reader = Reader::default();
+        let mut reader = Reader::for_many();
         v.iter()
             .map(|p| {
                 let h = &l.sheets[p.0];
-                let t = if written.load(Relaxed) > max { None } else { h.formula(p.1, p.2) };
+                let t = match h.formula_at(p.1, p.2) {
+                    _ if written.load(Relaxed) > max => None,
+                    Some(Formula::Own(t)) => Some(std::borrow::Cow::Borrowed(&**t)),
+                    _ => h.formula(p.1, p.2).map(Into::into),
+                };
                 written.fetch_add(t.as_ref().map_or(0, |t| t.len()), Relaxed);
                 let matrix = h.arrays.at(p.1, p.2).copied();
+                if let (Some(t), None) = (&t, &matrix) {
+                    let (refs, e, base) = reader.read_all(l, *p, t);
+                    return Some(Node { e, base, refs, matrix });
+                }
                 let refs = reader.read(l, *p).0;
                 let e = t.filter(|_| !matrix.is_some_and(|a| a.fill == Fill::Table || !a.is_dynamic() && large(&a.range))).and_then(|t| compile_cell(&t));
-                Some(Node { e, refs, matrix })
+                Some(Node { e: e.map(Arc::new), base: (p.1, p.2), refs, matrix })
             })
             .collect()
     };
@@ -378,22 +478,24 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
         }
     }
     let cache = crate::eval::Cache::default();
-    let mut on_stack: HashSet<Pos> = HashSet::new();
+    // The formulas being looked at, by their place in `order`.
+    let mut on_stack = vec![false; order.len()];
+    let is_on = |on: &[bool], p: &Pos| find(p).is_some_and(|i| on[i]);
     let (mut deltas, mut later): (Vec<(usize, Range)>, Vec<Laid>) = (vec![], vec![]);
     for start in &order {
         let mut stack = vec![*start];
         while let Some(&p) = stack.last() {
-            let Some(n) = find(&p).and_then(|i| nodes[i].as_ref()) else {
+            let Some((index, n)) = find(&p).and_then(|i| Some((i, nodes[i].as_ref()?))) else {
                 stack.pop();
                 continue;
             };
-            on_stack.insert(p);
+            on_stack[index] = true;
             run.work += n.refs.iter().map(Read::count).sum::<u64>();
             let mut bad_one = n.e.is_none() || run.work > MAX_WORK || run.new > MAX_NEW || run.circular.contains(&p) || n.refs.iter().any(|r| r.any_found(&bad).is_some());
             if !bad_one {
                 if let Some(k) = n.refs.iter().find_map(|r| r.any_found(&pending)) {
                     let k = anchors.get(&k).copied().unwrap_or(k);
-                    if !on_stack.contains(&k) {
+                    if !is_on(&on_stack, &k) {
                         stack.push(k);
                         continue;
                     }
@@ -408,7 +510,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             let g = n.matrix.map(|a| a.range).filter(|g| dynamic || !large(g)).unwrap_or(Range::single(p.1, p.2));
             let mut size = (g.f1 - g.f0 + 1, g.c1 - g.c0 + 1);
             if let Some(e) = n.e.as_ref().filter(|_| !bad_one) {
-                let mut x = Ctx::new(l, &l.sheets[p.0], (p.1, p.2), (p.1, p.2));
+                let mut x = Ctx::new(l, &l.sheets[p.0], (p.1, p.2), n.base);
                 x.pending_items = Some(&pending);
                 x.cache = Some(&cache);
                 x.is_array.set(n.matrix.is_some());
@@ -431,7 +533,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                     // Writing them down costs more than reading them.
                     run.work += size.0 as u64 * size.1 as u64 * 8;
                 }
-                if let Some(k) = x.count.is_missing.get().map(|k| anchors.get(&k).copied().unwrap_or(k)).filter(|k| !on_stack.contains(k)) {
+                if let Some(k) = x.count.is_missing.get().map(|k| anchors.get(&k).copied().unwrap_or(k)).filter(|k| !is_on(&on_stack, k)) {
                     stack.push(k);
                     continue;
                 }
@@ -442,8 +544,8 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                 res = None;
             }
             stack.pop();
-            on_stack.remove(&p);
-            find(&p).into_iter().for_each(|i| nodes[i] = None);
+            on_stack[index] = false;
+            nodes[index] = None;
             if area(&g) > MANY {
                 pending.remove_wide(p.0, g);
                 pending.remove(p);
@@ -699,7 +801,7 @@ impl Graph {
         let threads = if nodes.len() < 20_000 { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8) };
         let chunk = nodes.len().div_ceil(threads).max(1);
         let read = |begin: usize, v: &[u64]| {
-            let (mut p, mut reader) = (Part::default(), Reader::default());
+            let (mut p, mut reader) = (Part::default(), Reader::for_many());
             for (j, k) in v.iter().enumerate() {
                 p.read(l, from_key(*k), (begin + j) as u32, &mut reader);
             }
@@ -917,5 +1019,78 @@ impl PendingGraph {
     /// Waits for the thread and throws its work away, so no copy of the sheets is left behind.
     pub(crate) fn discard(self) {
         let _ = self.thread.join();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first of each stretch, as looking one by one, while they come and go.
+    #[test]
+    fn rows_in_blocks() {
+        let mut n = 3u32;
+        let mut rnd = move |k: u32| {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            (n >> 12) % k
+        };
+        let (mut rows, mut all) = (Rows::default(), std::collections::BTreeSet::new());
+        for _ in 0..30_000 {
+            let f = [rnd(300), 1_048_575 - rnd(70)][rnd(2) as usize];
+            if rnd(2) == 0 {
+                rows.insert(f);
+                all.insert(f);
+            } else {
+                rows.remove(f);
+                all.remove(&f);
+            }
+            if rnd(40) == 0 {
+                (rows, all) = Default::default();
+            }
+            let a = rnd(400);
+            let b = [a, a + rnd(200), 1_048_575][rnd(3) as usize];
+            assert_eq!(rows.first(a, b), all.range(a..=b).next().copied());
+            assert_eq!(rows.0.is_empty(), all.is_empty());
+        }
+    }
+
+    /// Copies share what was read of the first one, and give the same values and dependencies.
+    #[test]
+    fn copies_are_read_as_the_rest() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = crate::edit::Editor::from_package(q).unwrap();
+        let of = |c: u32, f: u32| {
+            let r = f + 1;
+            match c {
+                0 => f.to_string(),
+                1 => format!("=A{r}*2+$A$1"),
+                2 if f == 0 => "=B1".into(),
+                2 => format!("=C{f}+B{r}"),
+                3 => format!("=IF(B{r}>50;\"x\"&A{r};SUMAR.SI(A:A;A{r};B:B))"),
+                4 => format!("=SUMA(A$1:A{r})+FILA()+COLUMNA(B{r})"),
+                // Of several kinds, and some with something changed in the middle.
+                5 if f % 7 == 0 => format!("=A{r}-1"),
+                5 => format!("=DESREF(A{r};1;0)+A{r}"),
+                _ => format!("=INDICE($A$1:$C$90;{};{})+Tasa*A{r}", f % 9 + 1, f % 3 + 1),
+            }
+        };
+        e.define_name(&mut l, None, "Tasa", None, "=H!$A$5").unwrap();
+        e.write(&mut l, 0, (0..90).flat_map(|f| (0..7).map(move |c| (f, c))).map(|(f, c)| (f, c, of(c, f))).collect()).unwrap();
+        let what: Vec<Pos> = l.sheets[0].formulas.iter().map(|x| (0, x.0, x.1 as u32)).collect();
+        assert_eq!(what.len(), 90 * 6);
+        let nodes = read_formulas(&l, &what, usize::MAX);
+        let mut shared = 0;
+        for (p, n) in what.iter().zip(nodes) {
+            let n = n.unwrap();
+            assert_eq!(n.refs, Reader::default().read(&l, *p).0, "{p:?}");
+            let t = l.sheets[0].formula(p.1, p.2).unwrap();
+            let h = &l.sheets[0];
+            let own = compile_cell(&t).unwrap();
+            let q = (p.1, p.2);
+            assert_eq!(Ctx::new(&l, h, q, n.base).compute(n.e.as_ref().unwrap()), Ctx::new(&l, h, q, q).compute(&own), "{t}");
+            shared += (n.base != q) as u32;
+        }
+        assert!(shared > 300, "{shared}");
     }
 }

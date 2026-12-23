@@ -6,7 +6,7 @@ use ooxml::form_controls as fc;
 use ooxml::light_sort::LightSort as _;
 use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
-use ooxml::xml::{unescape, local, Ev, Reader, Node};
+use ooxml::xml::{unescape, unescape_into, local, Ev, Reader, Node};
 use ooxml::Error;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -517,24 +517,24 @@ impl CellAttrs {
         let num = |v: &[u8]| std::str::from_utf8(v).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(1).max(1);
         for (k, v) in l.attributes() {
             match local(k) {
-                b"style-name" => self.style.push_str(&unescape(v)),
-                b"value-type" if k.starts_with(b"office") => self.kind.push_str(&unescape(v)),
-                b"value-type" => self.calc.push_str(&unescape(v)),
-                b"value" => self.value.push_str(&unescape(v)),
-                b"date-value" => self.date.push_str(&unescape(v)),
-                b"time-value" => self.time.push_str(&unescape(v)),
-                b"boolean-value" => self.logical.push_str(&unescape(v)),
+                b"style-name" => unescape_into(&mut self.style, v),
+                b"value-type" if k.starts_with(b"office") => unescape_into(&mut self.kind, v),
+                b"value-type" => unescape_into(&mut self.calc, v),
+                b"value" => unescape_into(&mut self.value, v),
+                b"date-value" => unescape_into(&mut self.date, v),
+                b"time-value" => unescape_into(&mut self.time, v),
+                b"boolean-value" => unescape_into(&mut self.logical, v),
                 b"string-value" => self.string = Some(unescape(v).into_owned()),
-                b"formula" => self.formula.push_str(&unescape(v)),
-                b"content-validation-name" => self.validation.push_str(&unescape(v)),
+                b"formula" => unescape_into(&mut self.formula, v),
+                b"content-validation-name" => unescape_into(&mut self.validation, v),
                 b"number-columns-repeated" => self.rep = num(v),
                 b"number-columns-spanned" => self.cspan = num(v),
                 b"number-rows-spanned" => self.rspan = num(v),
                 b"number-matrix-columns-spanned" => self.merged_cols = num(v),
                 b"number-matrix-rows-spanned" => self.merged_rows = num(v),
                 b"spill" if k.starts_with(b"ro:") => self.spill = v == b"true",
-                b"structured" if k.starts_with(b"ro:") => self.structured.push_str(&unescape(v)),
-                b"source" if k.starts_with(b"ro:") => self.source.push_str(&unescape(v)),
+                b"structured" if k.starts_with(b"ro:") => unescape_into(&mut self.structured, v),
+                b"source" if k.starts_with(b"ro:") => unescape_into(&mut self.source, v),
                 _ => {}
             }
         }
@@ -1707,8 +1707,7 @@ impl Ods {
                     let row = st.row;
                     // Style: the cell's, otherwise the row's, otherwise the column's.
                     let own_xf = if !a.style.is_empty() {
-                        let e = a.style.clone();
-                        Some(self.xf(&e))
+                        Some(self.xf(&a.style))
                     } else {
                         row_xf
                     };
@@ -1771,12 +1770,14 @@ impl Ods {
                         }
                         let n = n.min(fit as u32);
                         self.copies += n as u64 - 1;
-                        for j in 0..n {
+                        for j in 0..n - 1 {
                             let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, dynamic: cell.dynamic, ..Default::default() };
                             c.v.push_str(&cell.v);
                             c.f.push_str(&cell.f);
                             Self::set(st, c);
                         }
+                        cell.col = col + n - 1;
+                        Self::set(st, cell);
                         max_col = col + n;
                     } else if xf != Self::column_xf(h, col) {
                         st.gaps.push((col, n, xf));
