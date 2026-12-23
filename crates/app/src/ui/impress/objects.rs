@@ -70,7 +70,7 @@ pub(super) fn cm(pt: f32) -> String {
 pub(super) fn trim(v: f32) -> String {
     let s = format!("{v:.2}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" { "0".into() } else { s.replace('.', ",") }
+    if s == "-0" { "0".into() } else { crate::regional::decimal(s.into()) }
 }
 
 impl App {

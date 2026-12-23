@@ -4,6 +4,7 @@
 //! as damaged a file that animates missing shapes.
 use crate::anim::presets;
 use crate::transition::Direction;
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::{insert, Tree, Elem, Child};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -92,6 +93,8 @@ pub struct Animation {
     pub dur_ms: u32,
     /// Only this paragraph of the shape's text (text built paragraph by paragraph).
     pub para: Option<u32>,
+    /// What becomes of the shape after it.
+    pub after: Option<crate::anim::options::After>,
     /// Tree id of the effect itself, to find what it does (`anim::play::Timeline`).
     pub node: u32,
 }
@@ -304,9 +307,10 @@ fn steps_of(list: &Elem, mapping: &BTreeMap<String, u32>) -> Steps {
                 }
                 let ini_ms = if std::ptr::eq(e, g) { base } else { base.saturating_add(delay(e)) };
                 let dur_ms = duration(e);
+                let after = crate::anim::options::after_of(c).map(|a| a.0);
                 for (s, para) in targets_of(e) {
                     if let Some(id) = mapping.get(&s) {
-                        step.push(Animation { id: *id, effect, output, start, phase, ini_ms, dur_ms, para, node: e.id });
+                        step.push(Animation { id: *id, effect, output, start, phase, ini_ms, dur_ms, para, after, node: e.id });
                     }
                 }
             });
@@ -330,7 +334,7 @@ pub(crate) fn duration(ef: &Elem) -> u32 {
     let mut end = 0u32;
     l.walk(&mut |e| {
         if e.is("cTn") {
-            let d = num(e, "dur") as u64 * if e.attr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
+            let d = num(e, "dur") as u64 * if matches!(e.attr("autoRev").as_deref(), Some("1" | "true")) { 2 } else { 1 };
             let d = d * num(e, "repeatCount").max(1000) as u64 / 1000;
             let r = e.child("stCondLst").and_then(|c| c.child("cond")).map_or(0, |c| num(c, "delay"));
             end = end.max(d.min(3_600_000) as u32 + r);
@@ -396,7 +400,20 @@ pub fn visible(steps: &Steps, id: u32, click: usize) -> bool {
 }
 /// The same for one paragraph of its text (`None`: the shape as a whole).
 pub fn visible_part(steps: &Steps, id: u32, para: Option<u32>, click: usize) -> bool {
-    let mut own = steps.iter().enumerate().flat_map(|(j, p)| p.iter().filter(|a| a.id == id && a.para == para && !a.effect.emphasis()).map(move |a| (j, a.output))).peekable();
+    // Each time it comes or goes: in which step, and whether it goes. What waits for the next
+    // click is the first thing of that one.
+    let mut events: Vec<(usize, bool, bool)> = vec![];
+    for (j, a) in steps.iter().enumerate().flat_map(|(j, p)| p.iter().map(move |a| (j, a))).filter(|(_, a)| a.id == id && a.para == para) {
+        if !a.effect.emphasis() {
+            events.push((j, true, a.output));
+        }
+        // How long a clip plays is not known here.
+        if let Some(x) = a.after.filter(|x| x.dim.is_none() && (x.next || !matches!(a.effect, Effect::Media(_)))) {
+            events.push(if x.next { (j + 1, false, true) } else { (j, true, true) });
+        }
+    }
+    events.light_sort_by_key(|e| (e.0, e.1));
+    let mut own = events.iter().map(|e| (e.0, e.2)).peekable();
     // What comes in first was not there.
     let begins = own.peek().is_none_or(|x| x.1);
     own.take_while(|x| x.0 < click).last().map_or(begins, |x| !x.1)
@@ -779,7 +796,7 @@ mod tests {
         let a = Tree::read(SLIDE.as_bytes()).unwrap();
         let t = a.root.child("cSld").unwrap().child("spTree").unwrap();
         let ids: Vec<u32> = t.elems().filter(|e| e.is("sp")).map(|e| e.id).collect();
-        let a0 = Animation { id: ids[0], effect: Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 0, para: None, node: 0 };
+        let a0 = Animation { id: ids[0], effect: Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 0, para: None, after: None, node: 0 };
         let mut e = effects(&a.root);
         assert!(e.iter().flatten().all(|x| a.root.find(x.node).is_some_and(|n| n.is("par"))));
         e.iter_mut().flatten().for_each(|x| x.node = 0);
@@ -808,9 +825,9 @@ mod tests {
         add(&mut a, &[ids[0]], Effect::Wipe(Direction::Left), true).unwrap();
         let p = effects(&a.root);
         assert_eq!(p.len(), 3, "{p:?}");
-        assert_eq!(p[0], vec![Animation { id: ids[0], effect: Effect::FlyIn(Direction::Down), output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None, node: p[0][0].node }]);
+        assert_eq!(p[0], vec![Animation { id: ids[0], effect: Effect::FlyIn(Direction::Down), output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None, after: None, node: p[0][0].node }]);
         assert_eq!(p[1][0].effect, Effect::Zoom);
-        assert_eq!(p[2], vec![Animation { id: ids[0], effect: Effect::Wipe(Direction::Left), output: true, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None, node: p[2][0].node }]);
+        assert_eq!(p[2], vec![Animation { id: ids[0], effect: Effect::Wipe(Direction::Left), output: true, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None, after: None, node: p[2][0].node }]);
         // Visible between its entrance and its exit.
         assert!(!visible(&p, ids[0], 0) && visible(&p, ids[0], 1) && visible(&p, ids[0], 2) && !visible(&p, ids[0], 3));
         // Replacing an entrance keeps the exit; the cTn ids stay unique.

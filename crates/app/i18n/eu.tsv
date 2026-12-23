@@ -12,6 +12,7 @@ Nuevo texto	Testu berria
 Presentaciones	Aurkezpenak
 Procesador de textos	Testu-prozesadorea
 Textos	Testuak
+contenido::Textos	Testuak
 Abrir…	Ireki…
 Aquí saldrán los documentos que abras	Hemen agertuko dira irekitzen dituzun dokumentuak
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Fitxategi hori jada ez dago bere lekuan: kendu zerrendatik × sakatuta
@@ -2228,6 +2229,10 @@ Opciones de la transición…	Trantsizioaren aukerak…
 Dibujar…	Marraztu…
 Otra	Beste bat
 Repetición, texto y sonido…	Errepikapena, testua eta soinua…
+Después de la animación	Animazioaren ondoren
+No cambia	Ez da aldatzen
+Atenuar con un color	Ilundu kolore batekin
+Ocultar con el siguiente clic	Ezkutatu hurrengo klikean
 Trayectoria	Ibilbidea
 10 veces	10 aldiz
 2 veces	2 aldiz
@@ -4384,7 +4389,10 @@ Título y objetos	Izenburua eta edukia
 Encabezado de sección	Sekzioaren goiburua
 Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
+Este objeto está en un formato antiguo: {}	Objektu hau formatu zahar batean dago: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Aldatu eta gordetzen baduzu, dokumentuak {} gisa gordeko du.
 A pantalla completa	Pantaila osoan
+Transiciones y tiempos de las diapositivas	Diapositiben trantsizioak eta denborak
 Al abrirlo	Irekitzean
 De dos en dos	Binaka
 De dos en dos, con la primera sola	Binaka, lehenengoa bakarrik
@@ -4424,6 +4432,25 @@ Redondos	Biribilak
 Sin punta	Puntarik gabe
 Pasar de diapositiva también con un clic	Aldatu diapositiba klik batekin ere
 Puntero del ratón	Saguaren erakuslea
+Desvío del tramo central del conector (cm)	Konektorearen erdiko zatiaren desbideratzea (cm)
+Separación entre el conector y las formas (cm)	Konektorearen eta formen arteko tartea (cm)
+Arriba en el centro	Goian erdian
+Centro a la izquierda	Erdian ezkerrean
+Centro a la derecha	Erdian eskuinean
+Abajo en el centro	Behean erdian
+Punto de base	Oinarri-puntua
+Alrededor de	Honen inguruan
+Aumento del ancho (cm)	Zabaleraren igoera (cm)
+Aumento del alto (cm)	Altueraren igoera (cm)
+Cambiar el color de una copia a otra	Aldatu kolorea kopia batetik bestera
+Del color	Kolore honetatik
+al color	kolore honetara
+Notas y documentos	Oharrak eta eskuorriak
+Se ven al imprimir las notas y los documentos para el público.	Oharrak eta publikoarentzako eskuorriak inprimatzean ikusten dira.
+Pantalla de la presentación	Aurkezpenaren pantaila
+Consola del presentador en la otra pantalla	Aurkezlearen kontsola beste pantailan
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	Aurkezpena irakurtzeko soilik da: hemen ordenagailu honi dagokiona aukeratzen da.
+{} (no conectada)	{} (konektatu gabe)
 Se ve al moverlo	Mugitzean ikusten da
 Se ve siempre	Beti ikusten da
 No se ve	Ez da ikusten
@@ -4547,4 +4574,62 @@ Comillas y excepciones	Komatxoak eta salbuespenak
 Las del idioma ({} {})	Hizkuntzarenak ({} {})
 Palabras con DOs MAyúsculas	BI LArri dituzten hitzak
 Seguido de	Ondoren
+Anchura (%)	Zabalera (%)
+Relieve	Erliebea
+Realzado	Goratua
+Grabado	Grabatua
+La anchura de las letras va del 1 al 600 %	Letren zabalera %1 eta %600 artekoa da
+Línea de las notas al pie…	Oin-oharren marra…
+Línea de las notas al pie	Oin-oharren marra
+Largo (% del texto)	Luzera (testuaren %)
+El largo de la línea va del 1 al 100 %	Marraren luzera %1 eta %100 artekoa da
+El grosor de la línea va de 0,25 a 12 pt	Marraren lodiera 0,25 eta 12 pt artekoa da
+Signo delante del número	Zenbakiaren aurreko zeinua
+Signo detrás del número	Zenbakiaren ondorengo zeinua
+Los signos se escriben en cada nota: pon antes una	Zeinuak ohar bakoitzean idazten dira: jarri lehenbizi bat
+Línea entre párrafos iguales	Marra paragrafo berdinen artean
+Separación del texto (pt)	Testutik dagoen tartea (pt)
+Parte {}	{}. zatia
+Todo el párrafo	Paragrafo osoa
+Separación entre las partes	Zatien arteko bereizlea
+El primer párrafo es el encabezado	Lehen paragrafoa goiburua da
+Barra vertical	Barra bertikala
+     Línea de las notas al pie…	     Oin-oharren marra…
+está vacía	hutsik dago
+no está vacía	ez dago hutsik
+Cifras enteras como mínimo	Zifra osoak gutxienez
+Contable	Kontabilitatea
+Contable doble	Kontabilitate bikoitza
+Ft	Ft
+Los que ya usa el libro	Liburuak jada erabiltzen dituenak
+Muy fino	Oso mehea
+Raya y dos puntos	Marra eta bi puntu
+Rayas gruesas	Marra lodiak
+Raya y punto gruesos	Marra eta puntu lodiak
+Raya y dos puntos gruesos	Marra eta bi puntu lodiak
+Raya y punto inclinados	Marra eta puntu okertuak
+Celdas enteras	Gelaxka osoak
+En las fórmulas	Formuletan
+Celdas enteras o en las fórmulas	Gelaxka osoak edo formuletan
 relleno::Patrón	Eredua
+no hay celdas ni una tabla en el portapapeles	arbelean ez dago ez gelaxkarik ez taularik
+Pegar como hoja incrustada	Itsatsi kapsulatutako orri gisa
+Ver las filas de este valor	Ikusi balio honen errenkadak
+Fondo de los datos	Datuen atzeko planoa
+Mostrar en la leyenda	Erakutsi legendan
+El archivo está vacío.	Fitxategia hutsik dago.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Irakurtzeko soilik den fitxategia: aldaketak gordetzeko, erabili Gorde honela
+Guardar de todos modos	Gorde hala ere
+LibreOffice tiene abierto este archivo ({})	LibreOfficek irekita dauka fitxategi hau ({})
+No se ha guardado «{}»	«{}» ez da gorde
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Biek gordetzen badute, bietako batean egindako lana galduko da.
+Guardar lo vuelve a crear donde estaba.	Gordetzean berriro sortzen da zegoen lekuan.
+Palabras parecidas (Alt+P)	Antzeko hitzak (Alt+P)
+El orden nuevo no queda en el registro de cambios.	Ordena berria ez da aldaketen erregistroan gordetzen.
+Encabezado y pie	Goiburua eta oina
+Encuadernación	Koadernaketa
+Márgenes	Marjinak
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro pasahitza
+«{}» no guardará todo lo que tiene el documento	«{}» fitxategiak ez du dokumentuak duen guztia gordeko
+Imprimir los comentarios al final	Inprimatu iruzkinak amaieran

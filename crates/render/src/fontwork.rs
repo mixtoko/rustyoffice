@@ -475,7 +475,7 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
             }
             let k = r.shape.glyphs.len().min(MAX_CHARS - chars);
             chars += k;
-            mine.push(if k < r.shape.glyphs.len() { Run { shape: Arc::new(Shape { text: r.shape.text.clone(), faces: r.shape.faces.clone(), glyphs: r.shape.glyphs[..k].to_vec(), width: r.shape.width, rtl: r.shape.rtl }), ..r.clone() } } else { r.clone() });
+            mine.push(if k < r.shape.glyphs.len() { Run { shape: Arc::new(Shape { text: r.shape.text.clone(), faces: r.shape.faces.clone(), glyphs: r.shape.glyphs[..k].to_vec(), width: r.shape.width, rtl: r.shape.rtl, look: r.shape.look }), ..r.clone() } } else { r.clone() });
         }
         flats.push(lay_out(c, &mine));
     }

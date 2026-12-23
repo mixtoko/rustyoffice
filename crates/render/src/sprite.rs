@@ -54,6 +54,9 @@ pub fn bounds(cmds: &[Command]) -> Option<[f32; 4]> {
                 // Corners of a thick outline stick out a little.
                 let g = f.stroke.map_or(0., |s| s.thickness.max(1.) * 2.);
                 f.contours.iter().flat_map(|c| &c.0).for_each(|p| add(p.0 - g, p.1 - g, p.0 + g, p.1 + g));
+                if let Some(s) = &f.stroke {
+                    s.tips(&f.contours, &mut |p| add(p.0, p.1, p.0, p.1));
+                }
             }
             Command::Text { x, y, size, shape, rotation, .. } => {
                 // Room for accents and slanted letters.

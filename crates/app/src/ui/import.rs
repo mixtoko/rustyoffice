@@ -43,6 +43,10 @@ const PREVIEW_ROWS: usize = 12;
 const SEPARATORS: [(u8, &str); 4] = [(b',', "Coma"), (b';', "Punto y coma"), (b'\t', "Tabulador"), (b' ', "Espacio")];
 
 impl PanelCsv {
+    /// A file is being opened, and it is not only the options to save.
+    pub fn imports(&self) -> bool {
+        !self.output
+    }
     pub fn scroll(&mut self, d: f64) {
         let (n, d) = match self.o.cuts {
             Some(_) => (self.lines.iter().map(|l| l.chars().count()).max().unwrap_or(0), d.signum() * 8.),
@@ -240,8 +244,12 @@ impl App {
             // For the save options, the same box means quoting every text.
             DataAction::CsvOption(_) => p.o.point = !p.o.point,
             DataAction::CsvEncoding => {
-                let i = ENCODINGS.iter().position(|c| c.0 == p.o.code).unwrap_or(0);
-                p.o.code = ENCODINGS[(i + 1) % ENCODINGS.len()].0;
+                let now = ENCODINGS.iter().position(|c| c.0 == p.o.code).unwrap_or(0);
+                let v = ENCODINGS.iter().enumerate().map(|(i, c)| op(c.1, "", Action::Data(DataAction::CsvEncodingIs(i as u8)))).collect();
+                return self.open_below(Action::Data(DataAction::CsvEncoding), v, now);
+            }
+            DataAction::CsvEncodingIs(i) => {
+                p.o.code = ENCODINGS[(i as usize).min(ENCODINGS.len() - 1)].0;
                 decode = true;
             }
             _ => {}
@@ -360,58 +368,93 @@ impl App {
         let (cuts, lines) = (p.cuts.clone(), p.lines.clone());
         let (op, output, focus, other, row, view, column, from_col) = (p.o.clone(), p.output, p.focus, p.other.clone(), p.row.clone(), p.view.clone(), p.column, p.from_col);
         let title = if output { "Opciones al guardar como CSV".to_string() } else { trf!("Importar {}", p.path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned())) };
-        let height = if output { 170. } else { HEIGHT };
-        // Wide enough for the longest language.
         let code = ENCODINGS.iter().find(|c| c.0 == op.code).map_or("UTF-8", |c| c.1);
         let q = match op.quotes {
             Some(b'"') => "Dobles \"",
             Some(_) => "Simples '",
             None => "Ninguna",
         };
-        let mut long = |v: &[&str], more: f32| v.iter().map(|s| self.width(s, SIZE, false)).sum::<f32>() + more;
-        let separators = SEPARATORS.iter().map(|s| long(&[s.1], 34.)).sum::<f32>() + long(&["Separador:", "Otro"], 90.) + if output { 0. } else { long(&["Ancho fijo"], 40.) };
-        let second = long(&["Codificación:", code, " ▸"], 68.) + if output { long(&["Comillas en todos los textos"], 46.) } else { long(&["Comillas:", q, " ▸", "Desde la fila:"], 132.) };
-        let width = if output { 560f32 } else { WIDTH }.max(separators).max(second).min(aw - 8.);
-        let (x, y) = self.panel_frame(o, aw, ah, width, height, &title, t);
-        let mut yy = y + 36.;
-        // Separators.
-        let mut xx = x + 12.;
-        xx += self.label(o, "Separador:", xx, yy + 11., SIZE, t.muted, false) + 10.;
         let by_width = op.cuts.is_some();
-        let other_sep = !by_width && !SEPARATORS.iter().any(|s| s.0 == op.sep);
-        for (i, (c, s)) in SEPARATORS.iter().enumerate() {
-            xx += self.panel_option(o, xx, yy, s, !by_width && op.sep == *c, Action::Data(DataAction::CsvSep(i as u8)), t);
-        }
-        xx += self.panel_option(o, xx, yy, "Otro", other_sep, Action::Data(DataAction::CsvSep(9)), t);
-        self.panel_field(o, &other, [xx, yy - 1., 34., 24.], 0, focus == Some(0), t);
+        // What each row has, and what goes together: with less room it takes more lines.
+        let long = |a: &mut App, s: &str, more: f32| a.width(s, SIZE, false) + more;
+        let mut first = vec![long(self, "Separador:", 10.)];
+        first.extend(SEPARATORS.map(|s| long(self, s.1, 38.)));
+        first.push(long(self, "Otro", 38. + 46.));
         if !output {
-            self.panel_option(o, xx + 46., yy, "Ancho fijo", by_width, Action::Data(DataAction::CsvSep(FIXED)), t);
+            first.push(long(self, "Ancho fijo", 38.));
         }
-        yy += 30.;
-        // Encoding and quotes.
-        let mut xx = x + 12.;
-        xx += self.label(o, "Codificación:", xx, yy + 11., SIZE, t.muted, false) + 8.;
-        xx += self.button(o, &format!("{code} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvEncoding), t) + 16.;
+        let mut second = vec![long(self, "Codificación:", 8. + 50.) + long(self, code, 0.)];
+        let mut third = vec![];
         if output {
+            second.push(long(self, "Comillas en todos los textos", 34.));
+        } else {
+            if !by_width {
+                second.push(long(self, "Comillas:", 8. + 36.) + long(self, q, 0.));
+            }
+            second.push(long(self, "Desde la fila:", 8. + 68.));
+            third.push(if by_width { long(self, "Columnas en las letras:", 8. + 196.) } else { long(self, "Juntar separadores", 34.) });
+            third.push(long(self, "Decimales con punto (1.5)", 34.));
+        }
+        // Wide enough for the longest language.
+        let most = [&first, &second, &third].iter().map(|v| v.iter().sum::<f32>()).fold(0., f32::max) + 24.;
+        let width = if output { 560f32 } else { WIDTH }.max(most).min(aw - 4.);
+        let mut from = 44.;
+        let mut place = |v: &[f32]| {
+            let (mut at, mut x) = (vec![], 12.);
+            for w in v {
+                if x > 12. && x + w > width - 8. {
+                    (x, from) = (12., from + 28.);
+                }
+                at.push((x, from));
+                x += w;
+            }
+            from += 30.;
+            at
+        };
+        let (first, second, third) = (place(&first), place(&second), if output { vec![] } else { place(&third) });
+        let more = from - if output { 104. } else { 134. };
+        let height = if output { 164. } else { HEIGHT + 8. } + more;
+        let (x, y) = self.panel_frame(o, aw, ah, width, height, &title, t);
+        // Separators.
+        self.label(o, "Separador:", x + 12., y + first[0].1 + 11., SIZE, t.muted, false);
+        let other_sep = !by_width && !SEPARATORS.iter().any(|s| s.0 == op.sep);
+        for (i, ((c, s), (dx, dy))) in SEPARATORS.iter().zip(&first[1..]).enumerate() {
+            self.panel_option(o, x + dx, y + dy, s, !by_width && op.sep == *c, Action::Data(DataAction::CsvSep(i as u8)), t);
+        }
+        let (dx, dy) = first[SEPARATORS.len() + 1];
+        let xx = x + dx + self.panel_option(o, x + dx, y + dy, "Otro", other_sep, Action::Data(DataAction::CsvSep(9)), t);
+        self.panel_field(o, &other, [xx, y + dy - 1., 34., 24.], 0, focus == Some(0), t);
+        if let Some((dx, dy)) = first.get(SEPARATORS.len() + 2) {
+            self.panel_option(o, x + dx, y + dy, "Ancho fijo", by_width, Action::Data(DataAction::CsvSep(FIXED)), t);
+        }
+        // Encoding and quotes.
+        let mut second = second.into_iter().map(|(dx, dy)| (x + dx, y + dy));
+        let mut next = || second.next().unwrap_or((x, y));
+        let (mut xx, yy) = next();
+        xx += self.label(o, "Codificación:", xx, yy + 11., SIZE, t.muted, false) + 8.;
+        let cw = self.width(code, SIZE, false) + 34.;
+        self.dropdown(o, code, xx, yy - 2., cw, Action::Data(DataAction::CsvEncoding), t);
+        if output {
+            let (xx, yy) = next();
             self.panel_checkbox(o, xx, yy, "Comillas en todos los textos", op.point, Action::Data(DataAction::CsvOption(2)), t);
         } else {
             if !by_width {
+                let (mut xx, yy) = next();
                 xx += self.label(o, "Comillas:", xx, yy + 11., SIZE, t.muted, false) + 8.;
-                xx += self.button(o, &format!("{q} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvOption(1)), t) + 16.;
+                self.framed_button(o, q, xx, yy - 1., 24., Action::Data(DataAction::CsvOption(1)), t);
             }
+            let (mut xx, yy) = next();
             xx += self.label(o, "Desde la fila:", xx, yy + 11., SIZE, t.muted, false) + 8.;
             self.panel_field(o, &row, [xx, yy - 1., 60., 24.], 1, focus == Some(1), t);
-            yy += 30.;
-            let mut xx = x + 12.;
+            let (mut xx, yy) = (x + third[0].0, y + third[0].1);
             if by_width {
                 xx += self.label(o, "Columnas en las letras:", xx, yy + 11., SIZE, t.muted, false) + 8.;
                 self.panel_field(o, &cuts, [xx, yy - 1., 180., 24.], 2, focus == Some(2), t);
-                xx += 196.;
             } else {
-                xx += self.panel_checkbox(o, xx, yy, "Juntar separadores", op.join, Action::Data(DataAction::CsvOption(0)), t);
+                self.panel_checkbox(o, xx, yy, "Juntar separadores", op.join, Action::Data(DataAction::CsvOption(0)), t);
             }
-            self.panel_checkbox(o, xx, yy, "Decimales con punto (1.5)", op.point, Action::Data(DataAction::CsvOption(2)), t);
-            yy += 30.;
+            self.panel_checkbox(o, x + third[1].0, y + third[1].1, "Decimales con punto (1.5)", op.point, Action::Data(DataAction::CsvOption(2)), t);
+            let yy = y + from;
             let help = if by_width {
                 self.width_preview(o, [x + 12., yy, width - 24.], &op, &lines, column, from_col, t);
                 "Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo."
@@ -419,10 +462,12 @@ impl App {
                 self.csv_preview(o, x + 12., yy, width - 24., &op, &view, column, from_col, t);
                 "Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio."
             };
-            self.label(o, help, x + 12., y + height - 52., 12., t.muted, false);
+            let lines = self.lines(crate::lang::tr(help), width - 24., 12., 2);
+            for (i, l) in lines.iter().enumerate() {
+                self.raw_label(o, l, x + 12., y + height - 54. - (lines.len() - 1 - i) as f32 * 14., 12., t.muted, false);
+            }
         }
-        let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
-        self.button(o, "Cancelar", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
+        self.foot_buttons(o, x + width - 12., y + height - 42., &[("Aceptar", Action::Data(DataAction::Accept)), ("Cancelar", Action::Data(DataAction::Cancel))], t);
     }
     /// The first lines with every letter in its place, and where each column starts.
     #[allow(clippy::too_many_arguments)]

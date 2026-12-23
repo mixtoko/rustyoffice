@@ -13,19 +13,40 @@ pub(crate) const WORKBOOK: &[&str] = &[
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
 /// What a sheet copy does not take along: it points to parts that cannot be shared.
-const NOT_COPIED: &[&str] = &["oleObjects", "controls", "tableParts", "webPublishItems"];
+const NOT_COPIED: &[&str] = &["controls", "tableParts", "webPublishItems"];
 const AREA: &str = "_xlnm.Print_Area";
+
+/// The attributes of the first `sheetView`, from the end of its name.
+fn view_tag(head: &[u8]) -> Option<std::ops::Range<usize>> {
+    let at = head.windows(10).position(|w| w.starts_with(b"sheetView") && matches!(w[9], b' ' | b'>' | b'/' | b'\t' | b'\r' | b'\n'))? + 9;
+    Some(at..at + head[at..].iter().position(|c| *c == b'>')?)
+}
+/// Where the attribute is, whatever its value (LibreOffice also writes `"false"`), and whether it is on.
+/// Once, but in the files that versions 0.5.0 and 0.5.1 damaged.
+fn tab_selected(attrs: &[u8]) -> Vec<(std::ops::Range<usize>, bool)> {
+    const NAME: &[u8] = b"tabSelected";
+    let (mut v, mut from) = (vec![], 0);
+    while let Some(at) = attrs[from..].windows(NAME.len()).position(|w| w == NAME).map(|x| x + from) {
+        let start = attrs[..at].iter().rposition(|c| !c.is_ascii_whitespace()).map_or(0, |x| x + 1);
+        let Some(open) = attrs[at..].iter().position(|c| matches!(c, b'"' | b'\'')).map(|x| x + at) else { break };
+        let Some(len) = attrs[open + 1..].iter().position(|c| *c == attrs[open]) else { break };
+        from = open + len + 2;
+        v.push((start..from, matches!(&attrs[open + 1..open + 1 + len], b"1" | b"true")));
+    }
+    v
+}
 
 impl Editor {
     pub(crate) fn workbook_xml<T>(&mut self, f: impl FnOnce(&mut Tree) -> T) -> R<T> {
         let p = self.workbook_part.clone();
         edit(&mut self.package, &p, |a| Ok(f(a))).map_err(err)
     }
-    /// The file opens on the sheet that was in front when it was saved, as in other programs.
-    pub(crate) fn open_on(&mut self, active: usize) -> R<()> {
+    /// The file opens on the sheet that was in front when it was saved, as in other programs. With
+    /// `mend`, the sheets are looked at although it is the same one.
+    pub(crate) fn open_on(&mut self, active: usize, mend: bool) -> R<()> {
         let part = self.workbook_part.clone();
         let old = self.package.xml(&part).map_err(err)?.path(&["bookViews", "workbookView"]).and_then(|v| v.num::<usize>("activeTab")).unwrap_or(0);
-        if old == active || active >= self.parts.len() {
+        if old == active && !mend || active >= self.parts.len() {
             return Ok(());
         }
         self.workbook_xml(|a| {
@@ -44,20 +65,20 @@ impl Editor {
         for (i, p) in self.parts.clone().iter().enumerate() {
             let head = self.package.head(p, 1 << 16).map_err(err)?;
             let end = head.windows(10).position(|w| w == b"<sheetData").unwrap_or(head.len());
-            let found = |s: &[u8]| head[..end].windows(s.len()).position(|w| w == s);
-            let selected = [&b" tabSelected=\"1\""[..], b" tabSelected=\"true\""].iter().find_map(|s| Some((found(s)?, s.len())));
-            let view = [&b"sheetView "[..], b"sheetView>", b"sheetView/"].iter().find_map(|s| found(s)).map(|x| x + 9);
-            let mut change = |at: usize, n: usize, s: &[u8]| -> R<()> {
-                let mut b = self.package.part(p).map_err(err)?;
-                b.splice(at..at + n, s.iter().copied());
-                self.package.set(p, b);
-                Ok(())
-            };
-            match (selected, view) {
-                (Some((at, n)), _) if i != active => change(at, n, b"")?,
-                (None, Some(at)) if i == active => change(at, 0, b" tabSelected=\"1\"")?,
-                _ => {}
+            let Some(tag) = view_tag(&head[..end]) else { continue };
+            let old = tab_selected(&head[tag.clone()]);
+            // Its part, that may be large, is only touched if it says another thing.
+            if old.len() < 2 && old.first().is_some_and(|x| x.1) == (i == active) {
+                continue;
             }
+            let mut b = self.package.part(p).map_err(err)?;
+            for (r, _) in old.into_iter().rev() {
+                b.drain(tag.start + r.start..tag.start + r.end);
+            }
+            if i == active {
+                b.splice(tag.start..tag.start, b" tabSelected=\"1\"".iter().copied());
+            }
+            self.package.set(p, b);
         }
         Ok(())
     }
@@ -217,7 +238,7 @@ impl Editor {
                 },
             )
             .map_err(err)?;
-            let part = (1..).map(|k| format!("xl/worksheets/sheet{k}.xml")).find(|p| !s.package.exists(p)).unwrap_or_default();
+            let part = crate::structure::free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
             let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), lost };
@@ -402,6 +423,29 @@ mod tests {
         l.sheets.iter().map(|h| h.name.clone()).collect()
     }
 
+    /// LibreOffice writes `tabSelected="false"`: adding another one left a file that nothing could read.
+    #[test]
+    fn the_sheet_in_front_is_said_once() {
+        let twice = "tabSelected=\"1\" a=\"1\" tabSelected=\"false\"";
+        for old in [twice, "tabSelected=\"false\" a=\"1\"", "a=\"1\" tabSelected='0'", "a=\"1\"\n tabSelected = \"true\"", "a=\"1\""] {
+            let (_, mut e) = three();
+            for p in e.parts.clone() {
+                let xml = String::from_utf8(e.package.part(&p).unwrap()).unwrap();
+                let at = xml.find("<sheetViews>").unwrap();
+                let end = xml.find("</sheetViews>").unwrap();
+                e.package.set(&p, format!("{}<sheetViews><sheetView {old} workbookViewId=\"0\"/>{}", &xml[..at], &xml[end..]).into_bytes());
+            }
+            for active in [2, 1] {
+                e.open_on(active, false).unwrap();
+                for (i, p) in e.parts.clone().iter().enumerate() {
+                    let xml = String::from_utf8(e.package.part(p).unwrap()).unwrap();
+                    let view = &xml[xml.find("<sheetView ").unwrap()..xml.find("</sheetViews>").unwrap()];
+                    let (n, chosen) = (view.matches("tabSelected").count(), view.contains("tabSelected=\"1\"") || view.contains("\"true\""));
+                    assert!(n <= 1 && chosen == (i == active) && view.contains("a=\"1\"") && view.contains("workbookViewId=\"0\"/>"), "{old} {i}: {view}");
+                }
+            }
+        }
+    }
     #[test]
     fn hide_move_and_copy() {
         let (mut l, mut e) = three();

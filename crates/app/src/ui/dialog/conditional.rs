@@ -654,15 +654,16 @@ impl Content for CfRule {
         }
         if self.kind < 8 {
             let x = &self.format;
+            let letter = |s, a| crate::ui::locale_ui::format_letter(s, a).to_string();
             f.push(vec![rot("Formato"), list(30, 330., STYLES.iter().map(|e| e.0).collect(), self.style)]);
             f.push(vec![
                 rot("Relleno"),
                 Control::Color { id: 31, color: x.fill },
                 rot("Texto"),
                 Control::Color { id: 32, color: x.color },
-                Control::Checkbox { id: 33, text: "N".into(), on: x.bold },
-                Control::Checkbox { id: 34, text: "K".into(), on: x.italic },
-                Control::Checkbox { id: 35, text: "S".into(), on: x.underline },
+                Control::Checkbox { id: 33, text: letter("N", Action::Bold), on: x.bold },
+                Control::Checkbox { id: 34, text: letter("K", Action::Italic), on: x.italic },
+                Control::Checkbox { id: 35, text: letter("S", Action::Underline), on: x.underline },
             ]);
             f.push(vec![Control::Preview(Box::new(Preview {
                 width: 260.,
@@ -692,6 +693,10 @@ impl Content for CfRule {
                     _ => 0,
                 };
                 self.usual_limits(d);
+                // What there is to type, if there is only that.
+                if let Some(f) = [(0, V1), (1, TEXT), (7, FORMULA)].iter().find(|x| x.0 == self.kind && !d.by_key) {
+                    d.focus = f.1;
+                }
             }
             Act::Choose(11, i) => {
                 self.op = i as usize;
@@ -839,6 +844,19 @@ mod tests {
             b.app.dialog_action(a);
             b.paint();
         };
+        // Choosing what there is to type goes to it; going through the list with the keys stays there.
+        for (k, f) in [(7, FORMULA), (1, TEXT), (0, V1), (3, 10)] {
+            act(&mut b, Act::Choose(10, k));
+            assert_eq!(b.app.dialog.as_ref().unwrap().focus, f);
+        }
+        b.app.dialog.as_mut().unwrap().focus = 10;
+        for _ in 0..4 {
+            b.key(Key::Down, false);
+        }
+        assert_eq!(b.app.dialog.as_ref().unwrap().focus, 10);
+        act(&mut b, Act::Choose(10, 7));
+        b.key(Key::Char('z'), false);
+        assert_eq!(b.app.dialog.as_ref().unwrap().fields[&FORMULA].text, "z");
         act(&mut b, Act::Choose(10, 8));
         act(&mut b, Act::Choose(LIMIT_KIND, 2));
         b.app.dialog.as_mut().unwrap().set(LIMIT, "2");

@@ -44,6 +44,7 @@ pub use changes::now;
 pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
+pub(crate) use doc_styles::shown_style;
 mod ranges;
 mod redact_marks;
 pub use redact_marks::MAX_PLACES as MAX_REDACTIONS;
@@ -76,8 +77,9 @@ mod user_fields;
 mod frames;
 mod find_format;
 mod cell_block;
+mod whole_text;
 mod paragraph_tools;
-pub use paragraph_tools::SortParagraphs;
+pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
 mod mend;
 pub use mend::{damaged, DAMAGED};
@@ -144,6 +146,12 @@ pub enum CharFormat {
     Raise(f32),
     /// Points added after each letter.
     Spacing(f32),
+    /// Width of the letters in per cent.
+    Stretch(u16),
+    Outline(bool),
+    Shadow(bool),
+    /// Raised (1), sunken (-1) or neither.
+    Relief(i8),
     /// Language tag; empty, the one of the document; `zxx`, not checked.
     Language(String),
     Clear,
@@ -2154,6 +2162,9 @@ impl Editor {
             self.subst(pa, ia, ib - ia + 1, vec![Child::E(ea)]);
             return Ok(a);
         }
+        if let Some(a) = self.delete_across(a, b)? {
+            return Ok(a);
+        }
         // Between different cells or boxes only the text is emptied.
         for p in self.spans((a, b)) {
             let f = self.fonts(p);
@@ -2241,14 +2252,14 @@ impl Editor {
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
         self.step(sel, typed, |e| {
-            let (a, b) = e.reach(sel);
+            let (mut a, b) = e.reach(sel);
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
                 e.replace_in(&mut x, &f, a.i, b.i, s);
                 e.set_paragraph(pp, i, x);
             } else {
-                e.delete_sel(sel)?;
+                a = e.delete_sel(sel)?;
                 e.reread()?;
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
@@ -2579,6 +2590,13 @@ impl Editor {
                 CharFormat::Position(n) => set(&["vertAlign"], &[("val", ["subscript", "baseline", "superscript"][(n.signum() + 1) as usize])]),
                 CharFormat::Raise(p) => set(&["position"], &[("val", &((p * 2.).round().clamp(-3276., 3276.) as i32).to_string())]),
                 CharFormat::Spacing(p) => set(&["spacing"], &[("val", &((p * 20.).round().clamp(-31680., 31680.) as i32).to_string())]),
+                CharFormat::Stretch(p) => set(&["w"], &[("val", &(*p).clamp(*STRETCHES.start(), *STRETCHES.end()).to_string())]),
+                CharFormat::Outline(b) => set(&["outline"], &[("val", on(*b))]),
+                CharFormat::Shadow(b) => set(&["shadow"], &[("val", on(*b))]),
+                CharFormat::Relief(n) => {
+                    set(&["emboss"], &[("val", on(*n > 0))]);
+                    set(&["imprint"], &[("val", on(*n < 0))]);
+                }
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => set(&["rFonts"], &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]),
                 CharFormat::Color(c) => set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
@@ -3250,6 +3268,19 @@ impl Editor {
 
     // ---------- Save ----------
 
+    /// The file with the parts as they are now, without what has been deleted, which stays here.
+    fn written(&mut self) -> R<Vec<u8>> {
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.q);
+        let had = self.q.changes.clone();
+        self.leave_out_unmarked();
+        self.without_old_charts();
+        self.without_old_objects();
+        let b = self.q.write_linked().map_err(err);
+        self.q.changes = had;
+        b
+    }
+
     /// The whole document, for this program and for what turns it into other formats: its notes and
     /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
     /// It is read again to check that it says the same.
@@ -3271,15 +3302,7 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let had = self.without_old_charts();
-        let had = self.without_old_objects().map(|c| had.clone().unwrap_or(c)).or(had);
-        // If the list cannot be put right, the file is as good as it was.
-        let _ = ooxml::untyped::say_types(&mut self.q);
-        let b = self.q.write().map_err(err);
-        if let Some(c) = had {
-            self.q.changes = c;
-        }
-        let b = std::sync::Arc::new(b?);
+        let b = std::sync::Arc::new(self.written()?);
         let read = (|| {
             let mut q = Package::from_shared(b.clone())?;
             let part = q.primary()?;
@@ -3287,10 +3310,12 @@ impl Editor {
             Document::read(&mut q, &part, &a.root.to_node(), &mut Default::default())
         })()
         .map_err(err)?;
+        let marked = self.marked();
         let texts = |d: &Document| {
             let mut v = vec![];
             all_paragraphs(d, &mut |p| v.push(p.logical()));
-            v.extend(d.comments.iter().map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, c.parent, c.resolved)));
+            let parent = |c: &crate::Comment| c.parent.and_then(|p| d.comments.get(p)).map(|p| p.id.clone());
+            v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, parent(c), c.resolved)));
             v
         };
         if texts(&read) != texts(&self.doc) {

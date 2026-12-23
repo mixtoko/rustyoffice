@@ -2,7 +2,8 @@
 //! and ends, and its sound; and the dialog to choose one among all the effects.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::*;
-use presentation::anim::options::{Options, Repeat, TextBy};
+use presentation::anim::options::{After, Options, Repeat, TextBy};
+use presentation::animation::THEME;
 use presentation::animation_pane::PaneEffect;
 use presentation::edit::sounds::{is_wav, MAX_SOUND};
 
@@ -15,6 +16,12 @@ const START: u8 = 35;
 const END: u8 = 36;
 pub(super) const CHOOSE: u8 = 37;
 pub(super) const REMOVE: u8 = 38;
+const AFTER: u8 = 39;
+const DIM: u8 = 42;
+
+const AFTERS: [&str; 4] = ["No cambia", "Atenuar con un color", "Ocultar", "Ocultar con el siguiente clic"];
+/// The colour a shape is dimmed with until another is chosen.
+const DIMMED: u32 = 0xBFBFBF;
 
 const TEXTS: [(&str, TextBy); 3] = [("Todo a la vez", TextBy::All), ("Por palabras", TextBy::Word), ("Por letras", TextBy::Letter)];
 const REPEATS: [(&str, Repeat); 8] = [
@@ -168,13 +175,23 @@ impl Content for EffectOptions {
         let mut names: Vec<String> = REPEATS.iter().map(|r| r.0.to_string()).collect();
         let k = REPEATS.iter().position(|r| r.1 == self.o.repeat).unwrap_or_else(|| {
             if let Repeat::Times(n) = self.o.repeat {
-                names.push(trf!("{} veces", format!("{}", n as f32 / 1000.).replace('.', ",")));
+                names.push(trf!("{} veces", crate::regional::decimal(format!("{}", n as f32 / 1000.))));
             }
             names.len() - 1
         });
         v.push(vec![Control::Label("Repetir".into()), Control::Dropdown { id: REPEAT, width: 260., options: names, selected: k }]);
         v.push(vec![Control::Checkbox { id: REWIND, text: "Rebobinar al terminar".into(), on: self.o.rewind }, Control::Checkbox { id: REVERSE, text: "Ida y vuelta".into(), on: self.o.auto_reverse }]);
         v.push(vec![Control::Checkbox { id: START, text: "Comienzo suave".into(), on: self.o.smooth_start }, Control::Checkbox { id: END, text: "Final suave".into(), on: self.o.smooth_end }]);
+        let k = match self.o.after {
+            None => 0,
+            Some(After { dim: Some(_), .. }) => 1,
+            Some(After { next, .. }) => 2 + next as usize,
+        };
+        let mut r = vec![Control::Label("Después de la animación".into()), Control::Dropdown { id: AFTER, width: 230., options: AFTERS.iter().map(|a| crate::lang::tr(a).to_string()).collect(), selected: k }];
+        if let Some(After { dim: Some(c), .. }) = self.o.after {
+            r.push(Control::Color { id: DIM, color: (c != THEME).then_some(c) });
+        }
+        v.push(r);
         v.push(self.sound.row());
         v
     }
@@ -186,6 +203,19 @@ impl Content for EffectOptions {
             Act::Toggle(REVERSE) => self.o.auto_reverse = !self.o.auto_reverse,
             Act::Toggle(START) => self.o.smooth_start = !self.o.smooth_start,
             Act::Toggle(END) => self.o.smooth_end = !self.o.smooth_end,
+            Act::Choose(AFTER, c) => {
+                self.o.after = match (c, self.o.after) {
+                    (1, Some(a @ After { dim: Some(_), .. })) => Some(a),
+                    (1, _) => Some(After { dim: Some(DIMMED), next: true }),
+                    (2 | 3, _) => Some(After { dim: None, next: c == 3 }),
+                    _ => None,
+                }
+            }
+            Act::Color(DIM, Some(c)) => {
+                if let Some(a) = &mut self.o.after {
+                    a.dim = Some(c & 0xFF_FFFF);
+                }
+            }
             a => self.sound.touch(app, a),
         }
     }

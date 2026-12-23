@@ -174,7 +174,7 @@ impl App {
         self.accept_autoinput();
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
-        let text = c.field.text.clone();
+        let mut text = c.field.text.clone();
         let letters = super::rich_text::typed(&c);
         if let Some(v) = self.sheet_view() {
             if v.idx != c.sheet {
@@ -182,6 +182,10 @@ impl App {
                 v.restore_group(&c.sheets);
             }
             v.go_to_cell(f, col);
+            // `+A1*2` is a formula too, as in the other programs.
+            if letters.is_none() && Editor::is_signed_formula(&v.workbook, c.sheet, c.pos, &text) {
+                text.insert(0, '=');
+            }
             let same = letters.is_none() && c.sheets.iter().all(|i| v.workbook.sheets.get(*i).is_some_and(|h| super::arrays::edited(&v.workbook, h, f, col) == text));
             self.note_cell(&text);
             if !same && (self.edit_group(|e, l, i| match &letters {
@@ -225,7 +229,7 @@ impl App {
     /// In a formula, is a reference due where the cursor is?
     pub(super) fn señalando(&self) -> bool {
         let Some(c) = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()) else { return false };
-        c.field.text.starts_with('=')
+        c.field.text.starts_with(['=', '+', '-'])
             && (c.arrowhead.is_some() || c.field.text[..c.field.range().0].trim_end().ends_with(['=', '+', '-', '*', '/', '^', '&', '(', ';', ':', '<', '>', ',']))
     }
     /// Writes the pointed-at cell or range into the formula.
@@ -958,6 +962,9 @@ impl App {
         let (Some(de), Some(a)) = (self.query.as_ref().map(|b| b.text.clone()), self.replacement.as_ref().map(|r| r.text.clone())) else { return };
         if self.searching.is_none() && matches!(self.view(), Some(View::Word(_))) {
             return self.word_replace(&a, all);
+        }
+        if self.selection_moved() {
+            return;
         }
         let look = self.shared.new_format.clone();
         if self.searching.is_some() || de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {

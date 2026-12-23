@@ -9,6 +9,8 @@ pub(super) enum DataAction {
     Refresh,
     RemovePivot,
     Collapse,
+    /// The rows a value of a pivot table comes from, in a new sheet.
+    Behind,
     /// Field of the list: select it or grab it.
     DField(u16),
     /// Filters, columns, rows or values box.
@@ -35,14 +37,17 @@ pub(super) enum DataAction {
     GroupButton(bool, u32),
     Subtotals,
     SFunction,
+    SFunctionIs(u8),
     SColumn(u16),
     SBy,
+    SByIs(u16),
     SOption(u8),
     // CSV.
     ImportCsv,
     CsvSep(u8),
     CsvOption(u8),
     CsvEncoding,
+    CsvEncodingIs(u8),
     /// The types a column may have, and the one chosen (its place in `ColumnKind::ALL`).
     CsvKind(u16),
     CsvKindIs(u16, u8),
@@ -98,6 +103,9 @@ impl App {
             DataAction::Refresh => self.refresh_pivot(),
             DataAction::RemovePivot => self.remove_pivot(),
             DataAction::Collapse => self.toggle_pivot_item(),
+            DataAction::Behind => {
+                self.pivot_details(true);
+            }
             DataAction::DField(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
             DataAction::DGroups(on) => self.pivot_groups(on),
             DataAction::DOrder => self.pivot_order(),
@@ -110,9 +118,9 @@ impl App {
             DataAction::Level(f, n) => self.outline_level(f, n),
             DataAction::GroupButton(f, i) => self.group_button(f, i),
             DataAction::Subtotals => self.open_subtotals(),
-            DataAction::SFunction | DataAction::SColumn(_) | DataAction::SBy | DataAction::SOption(_) => self.subtotals_action(a),
+            DataAction::SFunction | DataAction::SFunctionIs(_) | DataAction::SColumn(_) | DataAction::SBy | DataAction::SByIs(_) | DataAction::SOption(_) => self.subtotals_action(a),
             DataAction::ImportCsv => return self.request_csv(),
-            DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
+            DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvEncodingIs(_) | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
             DataAction::CsvOutput => self.output_options(),
             DataAction::CsvChange => self.change_csv(),
             DataAction::CsvReread => self.reread_csv(),
@@ -127,7 +135,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {
@@ -139,7 +147,7 @@ impl App {
         let in_pivot = self.pivot_here().is_some();
         v.push(op(if in_pivot { "Cambiar la tabla dinámica…" } else { "Tabla dinámica…" }, "", Action::Data(DataAction::Pivot)));
         if in_pivot {
-            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
+            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
         }
         v.extend([
             rule(),
@@ -165,7 +173,7 @@ impl App {
         if self.pivot_here().is_none() {
             return vec![];
         }
-        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
+        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
     }
     pub(super) fn close_data(&mut self) {
         self.data.panel = None;
@@ -301,13 +309,12 @@ impl App {
     /// Frame of a centered panel. Returns its corner.
     pub(super) fn panel_frame(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, w: f32, h: f32, title: &str, t: &Theme) -> (f32, f32) {
         let (x, y) = (((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.));
-        self.areas.push(([0., 0., aw, ah], Action::Data(DataAction::Cancel)));
-        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
-        o.push(Command::Rect { x, y, w, h, color: t.bar });
-        o.extend(render::frame(x, y, w, h, 1., t.line));
+        // The file being imported was chosen: only a button or Esc leaves it.
+        let keeps = matches!(&self.data.panel, Some(Panel::Csv(p)) if p.imports());
+        self.areas.push(([0., 0., aw, ah], Action::Data(if keeps { DataAction::Focus(u8::MAX) } else { DataAction::Cancel })));
+        self.dialog_panel(o, [x, y, w, h], [aw, ah], 12., title, t);
         // Clicking inside, outside the controls, does nothing.
         self.areas.push(([x, y, w, h], Action::Data(DataAction::Focus(u8::MAX))));
-        self.label(o, title, x + 12., y + 18., SIZE, t.text, false);
         (x, y)
     }
     /// Text field of a panel, with its click zone.
@@ -334,14 +341,7 @@ impl App {
     }
     /// Radio button. Returns the width.
     pub(super) fn panel_option(&mut self, o: &mut Vec<Command>, x: f32, y: f32, s: &str, on: bool, a: Action, t: &Theme) -> f32 {
-        o.push(Command::Rect { x, y: y + 4., w: 14., h: 14., color: t.field });
-        o.extend(render::frame(x, y + 4., 14., 14., 1., if on { t.accent } else { t.muted }));
-        if on {
-            o.push(Command::Rect { x: x + 4., y: y + 8., w: 6., h: 6., color: t.accent });
-        }
-        let w = self.label(o, s, x + 20., y + 11., SIZE, t.text, false);
-        self.areas.push(([x - 2., y, w + 26., ROW_H], a));
-        w + 30.
+        self.radio(o, s, x - 2., y - 2., on, a, t)
     }
     /// Selection in the sheet, after closing any cell edit.
     pub(super) fn sheet_and_selection(&mut self) -> Option<(usize, ::spreadsheet::Range, (u32, u32))> {

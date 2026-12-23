@@ -445,7 +445,7 @@ pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, 
     fn drawing(d: &mut Drawing, c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
         match d {
             Drawing::Rect { blocks, .. } => replace_blocks(blocks, c),
-            Drawing::Turned(d, _) | Drawing::Grows(d) => drawing(d, c),
+            Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => drawing(d, c),
             Drawing::Group(v) => v.iter_mut().for_each(|x| drawing(&mut x.1, c)),
             _ => {}
         }
@@ -1057,7 +1057,7 @@ impl Template {
         q.set(&self.part, x.into_bytes());
         // The result is no longer a mail merge main document.
         set_source(&mut q, &self.part, None).map_err(e)?;
-        let b = q.write().map_err(e)?;
+        let b = q.write_linked().map_err(e)?;
         advance(rows.len());
         Ok(b)
     }

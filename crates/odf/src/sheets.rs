@@ -18,6 +18,7 @@ pub(crate) mod formulas;
 mod books;
 mod logos;
 mod controls;
+mod objects;
 mod arrays;
 mod outline;
 mod reach;
@@ -60,7 +61,10 @@ pub fn to_xlsx(odf: &[u8]) -> ConvResult {
 
 /// XLSX to ODS, in memory.
 pub fn from_xlsx(ooxml: &[u8]) -> ConvResult {
-    write_ods::convert(ooxml)
+    let work = crate::objects::Work::begin();
+    let mut c = write_ods::convert(ooxml)?;
+    c.warnings = work.with_lost(c.warnings);
+    Ok(c)
 }
 
 /// Zero-based column to letters: 0 gives `A`.

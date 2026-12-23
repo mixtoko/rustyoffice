@@ -12,6 +12,7 @@ Nuevo texto	Nowy tekst
 Presentaciones	Prezentacje
 Procesador de textos	Edytor tekstu
 Textos	Teksty
+contenido::Textos	Teksty
 Abrir…	Otwórz…
 Aquí saldrán los documentos que abras	Tutaj pojawią się otwierane dokumenty
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Tego pliku nie ma już w tym miejscu: usuń go z listy przyciskiem ×
@@ -2228,6 +2229,10 @@ Opciones de la transición…	Opcje przejścia…
 Dibujar…	Rysuj…
 Otra	Inna
 Repetición, texto y sonido…	Powtarzanie, tekst i dźwięk…
+Después de la animación	Po animacji
+No cambia	Bez zmian
+Atenuar con un color	Przyciemnij kolorem
+Ocultar con el siguiente clic	Ukryj przy następnym kliknięciu
 Trayectoria	Ścieżka ruchu
 10 veces	10 razy
 2 veces	2 razy
@@ -4384,7 +4389,10 @@ Título y objetos	Tytuł i zawartość
 Encabezado de sección	Nagłówek sekcji
 Dos objetos	Dwie zawartości
 Solo el título	Tylko tytuł
+Este objeto está en un formato antiguo: {}	Ten obiekt jest w starym formacie: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Jeśli go zmienisz i zapiszesz, dokument zachowa go jako {}.
 A pantalla completa	Na pełnym ekranie
+Transiciones y tiempos de las diapositivas	Przejścia i czasy slajdów
 Al abrirlo	Po otwarciu
 De dos en dos	Po dwie
 De dos en dos, con la primera sola	Po dwie, pierwsza osobno
@@ -4424,6 +4432,25 @@ Redondos	Okrągłe
 Sin punta	Bez grotu
 Pasar de diapositiva también con un clic	Zmieniaj slajdy także kliknięciem
 Puntero del ratón	Wskaźnik myszy
+Desvío del tramo central del conector (cm)	Przesunięcie środkowego odcinka łącznika (cm)
+Separación entre el conector y las formas (cm)	Odstęp między łącznikiem a kształtami (cm)
+Arriba en el centro	U góry pośrodku
+Centro a la izquierda	Pośrodku z lewej
+Centro a la derecha	Pośrodku z prawej
+Abajo en el centro	U dołu pośrodku
+Punto de base	Punkt bazowy
+Alrededor de	Wokół
+Aumento del ancho (cm)	Przyrost szerokości (cm)
+Aumento del alto (cm)	Przyrost wysokości (cm)
+Cambiar el color de una copia a otra	Zmieniaj kolor z kopii na kopię
+Del color	Od koloru
+al color	do koloru
+Notas y documentos	Notatki i materiały
+Se ven al imprimir las notas y los documentos para el público.	Widoczne przy drukowaniu notatek i materiałów dla publiczności.
+Pantalla de la presentación	Ekran prezentacji
+Consola del presentador en la otra pantalla	Konsola prezentera na drugim ekranie
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	Prezentacja jest tylko do odczytu: tutaj wybiera się to, co dotyczy tego komputera.
+{} (no conectada)	{} (niepodłączony)
 Se ve al moverlo	Widoczny podczas ruchu
 Se ve siempre	Zawsze widoczny
 No se ve	Niewidoczny
@@ -4547,4 +4574,62 @@ Comillas y excepciones	Cudzysłowy i wyjątki
 Las del idioma ({} {})	Właściwe dla języka ({} {})
 Palabras con DOs MAyúsculas	Słowa z DWiema WIelkimi literami
 Seguido de	Po nim
+Anchura (%)	Szerokość (%)
+Relieve	Relief
+Realzado	Uwypuklony
+Grabado	Wgłębiony
+La anchura de las letras va del 1 al 600 %	Szerokość liter wynosi od 1 do 600%
+Línea de las notas al pie…	Linia przypisów dolnych…
+Línea de las notas al pie	Linia przypisów dolnych
+Largo (% del texto)	Długość (% tekstu)
+El largo de la línea va del 1 al 100 %	Długość linii wynosi od 1 do 100%
+El grosor de la línea va de 0,25 a 12 pt	Grubość linii wynosi od 0,25 do 12 pt
+Signo delante del número	Znak przed numerem
+Signo detrás del número	Znak po numerze
+Los signos se escriben en cada nota: pon antes una	Znaki są zapisywane w każdym przypisie: najpierw dodaj przypis
+Línea entre párrafos iguales	Linia między takimi samymi akapitami
+Separación del texto (pt)	Odstęp od tekstu (pt)
+Parte {}	Część {}
+Todo el párrafo	Cały akapit
+Separación entre las partes	Separator między częściami
+El primer párrafo es el encabezado	Pierwszy akapit jest nagłówkiem
+Barra vertical	Pionowa kreska
+     Línea de las notas al pie…	     Linia przypisów dolnych…
+está vacía	jest pusta
+no está vacía	nie jest pusta
+Cifras enteras como mínimo	Minimalna liczba cyfr całkowitych
+Contable	Księgowe
+Contable doble	Księgowe podwójne
+Ft	Ft
+Los que ya usa el libro	Już używane w skoroszycie
+Muy fino	Bardzo cienka
+Raya y dos puntos	Kreska i dwie kropki
+Rayas gruesas	Grube kreski
+Raya y punto gruesos	Gruba kreska i kropka
+Raya y dos puntos gruesos	Gruba kreska i dwie kropki
+Raya y punto inclinados	Pochyła kreska i kropka
+Celdas enteras	Całe komórki
+En las fórmulas	W formułach
+Celdas enteras o en las fórmulas	Całe komórki lub w formułach
 relleno::Patrón	Deseń
+no hay celdas ni una tabla en el portapapeles	w schowku nie ma komórek ani tabeli
+Pegar como hoja incrustada	Wklej jako osadzony arkusz
+Ver las filas de este valor	Pokaż wiersze tej wartości
+Fondo de los datos	Tło danych
+Mostrar en la leyenda	Pokaż w legendzie
+El archivo está vacío.	Plik jest pusty.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Plik tylko do odczytu: aby zapisać zmiany, użyj Zapisz jako
+Guardar de todos modos	Zapisz mimo to
+LibreOffice tiene abierto este archivo ({})	LibreOffice ma otwarty ten plik ({})
+No se ha guardado «{}»	Nie zapisano „{}”
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Jeśli zapiszą go oba programy, praca z jednego z nich przepadnie.
+Guardar lo vuelve a crear donde estaba.	Zapisanie utworzy go ponownie tam, gdzie był.
+Palabras parecidas (Alt+P)	Podobne słowa (Alt+P)
+El orden nuevo no queda en el registro de cambios.	Nowa kolejność nie jest rejestrowana jako zmiana.
+Encabezado y pie	Nagłówek i stopka
+Encuadernación	Oprawa
+Márgenes	Marginesy
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
+No se ha guardado: elige otra vez la contraseña	Nie zapisano: wybierz hasło ponownie
+«{}» no guardará todo lo que tiene el documento	„{}” nie zachowa wszystkiego, co zawiera dokument
+Imprimir los comentarios al final	Drukuj komentarze na końcu

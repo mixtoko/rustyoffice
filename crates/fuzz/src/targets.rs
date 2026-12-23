@@ -497,6 +497,10 @@ fn embedded(b: &[u8]) -> bool {
             assert_eq!(ooxml::embedded::format(&b).map(|g| g.kind), Some(f.kind), "an object is not what it was said to be");
             true
         }
+        binary::ole::Inside::Old { document, format, .. } => {
+            assert_eq!(ooxml::embedded::format(&document).map(|g| g.kind), Some(format.kind), "a translated object is not what it was said to be");
+            true
+        }
         binary::ole::Inside::File { name, .. } => {
             assert_eq!(ooxml::embedded::clean_name(&name), name);
             false
@@ -537,6 +541,37 @@ fn embedded(b: &[u8]) -> bool {
         if let Ok(saved) = e.bytes() {
             whole("a PPTX with another object", Some(b), &saved);
         }
+    }
+    if let Ok(q) = Package::from_bytes(b.to_vec()) {
+        let mut r = Package::from_bytes(b.to_vec()).expect("it was read just before");
+        if let (Ok(mut l), Ok(mut e)) = (spreadsheet::Workbook::from_package(&mut r, &mut |_| {}), spreadsheet::edit::Editor::from_package(q)) {
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                let n = l.sheets[i].controls.len().min(20);
+                let all: Vec<usize> = (0..n).filter(|k| e.embedded_data(&l, i, *k).is_some_and(|b| { ok |= inside(b); true })).collect();
+                if let Some(k) = all.first() {
+                    if e.set_embedded(&mut l, i, *k, b"PK-new".to_vec(), new.prog, png.clone(), Some([10., 10., 90., 40.])).is_ok() {
+                        assert_eq!(e.embedded_data(&l, i, *k).as_deref(), Some(&b"PK-new"[..]));
+                    }
+                }
+                let _ = e.insert_embedded(&mut l, i, [5., 5., 60., 30.], b"PK-more".to_vec(), new.prog, png.clone());
+            }
+            if let Ok(saved) = e.bytes(&l) {
+                whole("an XLSX with another object", Some(b), &saved);
+            }
+        }
+    }
+    // From ODF, with its pictures made and for other programs, and back.
+    type Turn = fn(&[u8]) -> odf::ConvResult;
+    let turns: [(Turn, Turn); 4] = [(odf::sheets::to_xlsx, odf::sheets::from_xlsx), (odf::text::to_docx, odf::text::from_docx), (odf::slides::to_pptx, odf::slides::from_pptx), (odf::slides::to_pptx, odf::slides::from_pptx_drawing)];
+    for (to, from) in turns {
+        let Ok(c) = to(b) else { continue };
+        let c = std::sync::Arc::new(c.bytes);
+        ok |= from(&c).is_ok();
+        let c = ooxml::stand_in::painted(&c, &|_, _| Some(png.clone())).bytes.map_or(c, std::sync::Arc::new);
+        if let Some(o) = odf::objects::for_office(&c) {
+            whole("a file for Office with objects from ODF", Some(&c), &o.bytes);
+        }
+        ok |= from(&c).is_ok();
     }
     ok
 }
@@ -1040,7 +1075,11 @@ fn odf(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = from(k, &office) {
-        whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
+        // What it has inside goes back byte by byte, as good as it came: only that is not looked at.
+        if testdir::package::problems(&office).is_empty() {
+            let v: Vec<String> = testdir::package::problems(&c.bytes).into_iter().filter(|p| !p.starts_with("Embedded ")).collect();
+            assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
+        }
         // The macros of the file go on in the new one, byte by byte: as good as they came.
         if let Ok(m) = odf::macros::carry(std::io::Cursor::new(b), &c.bytes) {
             if testdir::package::problems(b).is_empty() {
@@ -1119,12 +1158,12 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
 }
 
 /// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
-/// cell: nobody reads it there, and it stays when the table goes. The same with a timeline that the
-/// workbook names out of its extensions.
+/// cell: nobody reads it there, and it stays when the table goes. The same with a timeline or a slicer
+/// that the workbook names out of its extensions.
 fn stray_table(xlsx: &[u8]) -> bool {
     let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
     testdir::package::parts(xlsx).is_ok_and(|v| {
-        let stray_time = |b: &[u8]| place(b, b"timelineCacheRef ").is_some_and(|i| place(b, b"<extLst").is_none_or(|j| i < j));
+        let stray_time = |b: &[u8]| [&b"timelineCacheRef "[..], b"slicerCache "].iter().any(|w| place(b, w).is_some_and(|i| place(b, b"<extLst").is_none_or(|j| i < j)));
         v.iter().any(|(n, b)| n == "xl/workbook.xml" && stray_time(b)) || v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
             // Nothing among the cells refers to another part.
             let cells = place(b, b"<sheetData").zip(place(b, b"</sheetData>")).and_then(|(i, j)| b.get(i..j)).unwrap_or_default();

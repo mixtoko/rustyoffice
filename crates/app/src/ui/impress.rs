@@ -188,6 +188,22 @@ impl Map {
     }
 }
 
+impl SlidesView {
+    /// The thumbnail of a page, which is made again if it lacks something.
+    fn keep_thumbnail(&mut self, key: u64, p: &Page, (w, h): (usize, usize), painter: &mut Painter) {
+        painter.unfinished = false;
+        self.thumbnails.insert(key, Map::from_page(p, w, h, 0xFFFFFF, painter));
+        if painter.unfinished {
+            self.unfinished.push(key);
+        }
+    }
+    pub(super) fn finish_thumbnails(&mut self) {
+        for k in std::mem::take(&mut self.unfinished) {
+            self.thumbnails.remove(&k);
+        }
+    }
+}
+
 /// The slide being edited, drawn with its shapes recorded.
 pub(super) struct Sheet {
     i: usize,
@@ -269,6 +285,7 @@ pub struct SlidesView {
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
     transitions: Vec<Transition>,
+    advances: Vec<Option<u32>>,
     pub(super) editor: Option<Editor>,
     pub(super) read_only: Option<String>,
     /// Pages of changed slides, by version.
@@ -280,6 +297,8 @@ pub struct SlidesView {
     pub(super) gesture: Gesture,
     pub(super) scroll_off: f32,
     thumbnails: HashMap<u64, Map>,
+    /// Those with an object that is still being painted.
+    unfinished: Vec<u64>,
     thumbs_width: (usize, usize),
     /// Notes being typed.
     pub(super) notes_field: Option<TextField>,
@@ -305,6 +324,7 @@ impl SlidesView {
             read_notes_page: p.notes_page,
             read_comments: p.comments,
             transitions: p.transitions,
+            advances: p.advances,
             editor: None,
             read_only: None,
             finished: HashMap::new(),
@@ -315,6 +335,7 @@ impl SlidesView {
             gesture: Gesture::Nothing,
             scroll_off: 0.,
             thumbnails: HashMap::new(),
+            unfinished: vec![],
             thumbs_width: (0, 0),
             notes_field: None,
             shown_notes: None,
@@ -328,7 +349,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -355,6 +376,13 @@ impl SlidesView {
         match &mut self.editor {
             Some(e) => e.transition(i),
             None => self.transitions.get(i).copied().unwrap_or_default(),
+        }
+    }
+    /// Milliseconds after which a slide goes on by itself, if it does.
+    pub fn advance(&mut self, i: usize) -> Option<u32> {
+        match &mut self.editor {
+            Some(e) => e.advance(i),
+            None => self.advances.get(i).copied().flatten(),
         }
     }
     /// Title of a slide, if it can be read.
@@ -699,13 +727,11 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
-        let before = stamp(&p.path);
         // ODP is edited through its in-memory PPTX translation, as when it was read.
-        let b = crate::formats::read_again(&p.path);
-        if before.is_none() || before != p.stamp || before != stamp(&p.path) {
+        let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
-        }
+        };
         let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::new(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
         match r {
             Ok(e) => {

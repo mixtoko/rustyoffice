@@ -989,6 +989,38 @@ fn paste_html_and_export() {
     assert_eq!(texts(&e), ["Antes después"]);
 }
 
+/// Fields, the marks of the notes and the lists inside of others are also in HTML and in text.
+#[test]
+fn export_what_is_not_plain_letters() {
+    let field = |t: &str, shows: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>{t}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>{shows}</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    let mut e = editor_with(&format!("<w:p><w:r><w:t>By </w:t></w:r>{}{}</w:p>{}", field("AUTHOR", "Ana & Co"), field("DATE \\@ \"yyyy\"", "1999"), p("end")));
+    let year = crate::fields::Field { kind: crate::fields::LiveField::Date { picture: Some("yyyy".into()), time: false }, cached: String::new(), case: None }.value(&Default::default(), "en-US");
+    let at = pos_at(&e, 1, 3);
+    let n = e.insert_note((at, at), false).unwrap();
+    e.write(n, "Said there", &[]).unwrap();
+    let (text, html) = (crate::export::plain_text(&e.doc), crate::export::html(&e.doc, ""));
+    assert!(text.starts_with(&format!("By Ana & Co{year}\nend1\n")), "{text}");
+    assert!(html.contains(&format!("<p>By Ana &amp; Co{year}</p>\n<p>end<sup>1</sup></p>")), "{html}");
+
+    let mut e = editor_with(&p(""));
+    e.paste_html((e.start(), e.start()), "<ol><li>a<ol><li>b</li><li>c</li></ol></li><li>d</li></ol><p>x</p><ul><li>e<ul><li>f</li></ul></li></ul>").unwrap();
+    let html = crate::export::html(&e.doc, "").replace('\n', "");
+    let tags = |t: &str| html.matches(t).count();
+    assert!(html.contains("<li>b</li><li>c</li></ol></li><li>d</li></ol><p>x</p><ul><li>e<ul><li>f</li></ul></li></ul>"), "{html}");
+    assert_eq!((tags("<li"), tags("<ol"), tags("<ul")), (tags("</li>"), tags("</ol>"), tags("</ul>")));
+    // A list that goes on after something else, one that starts again, and one that skips a level.
+    let mut o = String::new();
+    let item = |t: &str, level: usize, mark: &str| {
+        let mut q = Paragraph::default();
+        q.prop.num = Some((1, level));
+        q.mark = Some(Mark { text: mark.into(), number: (0, mark.len() as u16 - 1), prop: Default::default(), align: Align::Left, tab: true, space: false });
+        q.chunks.push(Run { prop: Default::default(), content: RunContent::Text(t.into()) });
+        Block::Paragraph(q)
+    };
+    crate::export::html_blocks(&[item("a", 0, "3."), item("b", 3, "a)"), item("c", 0, "1.")], &mut o);
+    assert_eq!(o.replace('\n', ""), "<ol start=\"3\"><li>a<ol type=\"a\"><li>b</li></ol></li></ol><ol><li>c</li></ol>");
+}
+
 /// Leaves documents with changes, comments, notes and a table of contents in `FOLIO_MUESTRAS` to open them with LibreOffice.
 #[test]
 #[ignore]
@@ -1214,16 +1246,16 @@ fn lists_to_choose() {
     // Made to measure, on top of what there is.
     let (mut l, n) = e.list_levels(pos_at(&e, 1, 0).p).unwrap();
     assert_eq!((n, &l), (1, &number_library()[3]));
-    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30., look: MarkLook { bold: Some(true), italic: None, color: Some(0xC00000), align: 2, follow: 1 } };
+    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30., look: MarkLook { bold: Some(true), color: Some(0xC00000), font: Some("Liberation Mono".into()), align: 2, follow: 1, ..Default::default() } };
     e.set_list(one(&e, 1), &l).unwrap();
     assert_eq!(marks(&e), ["1.", "Art. IV -", "2.", "3."]);
     let q = e.paragraph(pos_at(&e, 1, 0).p).unwrap();
     assert_eq!((q.prop.left, q.prop.first_line), (90., -30.));
     let look = |e: &Editor| {
         let m = e.paragraph(pos_at(e, 1, 0).p).unwrap().mark.clone().unwrap();
-        (m.prop.bold, m.prop.color, m.align, m.tab, m.space)
+        (m.prop.bold, m.prop.color, m.align, m.tab, m.space, m.prop.font.to_string())
     };
-    assert_eq!(look(&e), (true, Some(0xC00000), Align::Right, false, true));
+    assert_eq!(look(&e), (true, Some(0xC00000), Align::Right, false, true, "Liberation Mono".to_string()));
     let mut f = Editor::new(e.bytes().unwrap()).unwrap();
     let at = pos_at(&f, 1, 0).p;
     assert_eq!((look(&f), &f.list_levels(at).unwrap().0), (look(&e), &l));

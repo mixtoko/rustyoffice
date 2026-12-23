@@ -284,12 +284,17 @@ impl App {
     fn saves_itself(&self, p: &Tab) -> bool {
         // Saving closes what is being typed: meanwhile there is a copy.
         let named = !p.path.as_os_str().is_empty() && !is_typing(p) && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
-        // A CSV that would lose formulas or formats is saved when the user says so.
-        let whole = match (&p.view, &p.editor) {
+        // What would lose formulas, formats or pictures is saved when the user says so: a CSV, a text or a page.
+        // An RTF, whoever wrote it, always.
+        let whole = || match (&p.view, &p.editor) {
             (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
+            (View::Word(v), _) => match (crate::formats::plain(&p.path), v.document()) {
+                (Some(f), Some(d)) => document::plain::from_document(d, f, None, "").1.is_empty(),
+                _ => true,
+            },
             _ => true,
         };
-        named && whole && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp
+        named && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && whole()
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];
@@ -297,10 +302,20 @@ impl App {
         if !unsaved(p) {
             return self.forget_copy(id);
         }
-        if self.saves_itself(p) {
+        let own = self.saves_itself(p);
+        if let Some(who) = own.then(|| crate::file_lock::holder(&p.path)).flatten() {
+            // It may be a lock that nobody took away: known, it can be saved by hand.
+            if !self.shared.files.waiting_told.contains(&id) {
+                self.shared.files.waiting_told.push(id);
+                self.tabs[i].note = Some(trf!("LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", who));
+            }
+        } else if own {
             let (before, path) = (self.current, p.path.clone());
             self.current = i;
+            // Nobody asked for it: if it fails, the bar says so and there is a copy. What was being asked stays.
+            let prompt = self.prompt.take();
             self.write_to(path);
+            self.prompt = prompt;
             self.current = before;
             if self.tabs.get(i).is_some_and(|p| p.id == id && !p.is_modified()) {
                 return;
@@ -473,7 +488,13 @@ impl App {
             None => (None, Store::read(h)?),
         };
         let modify = super::modify::State::recovered(&b);
-        let title = if elsewhere || h.info.path.as_os_str().is_empty() {
+        // One that never had a file keeps its name, or takes the next number.
+        let numbered = |t: &str| t.rsplit_once(' ').filter(|x| !x.1.is_empty() && x.1.bytes().all(|b| b.is_ascii_digit())).map(|x| x.0.to_string());
+        let title = if h.info.path.as_os_str().is_empty() && !self.tabs.iter().any(|p| p.title == h.info.title) {
+            h.info.title.clone()
+        } else if let Some(base) = numbered(&h.info.title).filter(|_| h.info.path.as_os_str().is_empty()) {
+            self.free_title(&base)
+        } else if elsewhere || h.info.path.as_os_str().is_empty() {
             self.free_title(h.info.title.rsplit_once('.').map_or(h.info.title.as_str(), |x| x.0))
         } else {
             h.info.title.clone()
@@ -773,6 +794,102 @@ mod tests {
             assert_eq!(text(&mut recovered(&d)), "una frase más");
             std::fs::remove_dir_all(&d).ok();
         }
+    }
+    /// What is only read does not save itself either, whatever its format can hold.
+    #[test]
+    fn an_rtf_that_was_opened_is_not_written_over_by_itself() {
+        let d = folder("auto-rtf");
+        let t = testdir::TempDir::new("auto-rtf");
+        let p = t.join("a.rtf");
+        std::fs::write(&p, r"{\rtf1\ansi hola\par}").unwrap();
+        let before = std::fs::read(&p).unwrap();
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.common.recovery.autosave = Some(true);
+        b.app.open(p.clone());
+        b.wait();
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.paint();
+        tic(&mut b);
+        assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty());
+        assert!(std::fs::read(&p).unwrap() == before);
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// A text saves itself while it is only text: what does not fit in it is not thrown away without a word.
+    #[test]
+    fn a_text_with_more_than_text_does_not_save_itself() {
+        let d = folder("auto-txt");
+        let t = testdir::TempDir::new("auto-txt");
+        let p = t.join("a.txt");
+        std::fs::write(&p, "hola\n").unwrap();
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.common.recovery.autosave = Some(true);
+        b.app.open(p.clone());
+        b.wait();
+        let typed = |b: &mut Bench| {
+            b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+            b.paint();
+            tic(b);
+        };
+        typed(&mut b);
+        assert!(!b.app.tabs[0].is_modified() && std::fs::read_to_string(&p).unwrap() == "xhola\n");
+        b.app.make(Action::Bold);
+        typed(&mut b);
+        assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty() && std::fs::read_to_string(&p).unwrap() == "xhola\n");
+        std::fs::remove_dir_all(&d).ok();
+    }
+    #[cfg(unix)]
+    #[test]
+    fn a_new_workbook_recovered_keeps_its_name() {
+        let d = folder("nombre");
+        let mut former = Store::with_pid(d.clone(), dead(), 1);
+        for (id, title) in [(1, "Libro 3"), (2, "Libro 3")] {
+            let b = crate::formats::blank(odf::Kind::Sheet).unwrap();
+            former.save(id, Info { path: PathBuf::new(), title: title.into(), ext: "xlsx".into(), date: crate::recovery::now(), stamp: None, protected: None }, b);
+        }
+        former.wait(Duration::from_secs(5));
+        drop(former);
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.paint();
+        b.action(Action::Common(Op::RecoverAll));
+        let mut v: Vec<_> = b.app.tabs.iter().map(|p| p.title.clone()).collect();
+        v.sort();
+        assert_eq!(v, ["Libro 1", "Libro 3"]);
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// A file that LibreOffice has open, or had: it does not save itself, and says so once.
+    #[test]
+    fn a_locked_file_that_does_not_save_itself_is_told() {
+        let d = folder("auto-lock");
+        let t = testdir::TempDir::new("auto-lock");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.common.recovery.autosave = Some(true);
+        b.app.new_document();
+        let p = t.join("a.odt");
+        b.app.save_to(b.app.tabs[0].id, p.clone());
+        std::fs::write(t.join(".~lock.a.odt#"), ",ana,pc1,,;").unwrap();
+        let before = std::fs::read(&p).unwrap();
+        for told in [true, false] {
+            b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+            b.paint();
+            b.app.tabs[0].note = None;
+            tic(&mut b);
+            assert_eq!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("no se guarda solo")), told, "{:?}", b.app.tabs[0].note);
+            assert!(b.app.tabs[0].is_modified() && std::fs::read(&p).unwrap() == before);
+        }
+        assert!(!copies(&d).is_empty());
+        std::fs::remove_file(t.join(".~lock.a.odt#")).unwrap();
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.paint();
+        // What was being asked is still there after saving.
+        b.app.ask_save(Action::DontSave(After::Close), Action::SaveThen(After::Close));
+        let i = b.app.current;
+        b.app.copy_tab(i);
+        assert!(!b.app.tabs[0].is_modified() && b.app.prompt.is_some());
+        std::fs::remove_dir_all(&d).ok();
     }
     /// With automatic saving, its file waits for the text box to be closed, and a copy is made.
     #[test]

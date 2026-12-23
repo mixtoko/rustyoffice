@@ -170,7 +170,7 @@ const FEATURES: &[Feature] = &[
             s.rotation = 15. * k as f32;
             s.flip = (k % 2 == 1, false);
             s.heads.1 = s.line;
-            e.insert_shape(l, i, [200., 90. * k as f64, 120., 70.], &s)?;
+            e.insert_shape(l, i, [200., 140. * k as f64, 120., 70.], &s)?;
         }
         Ok(())
     }),
@@ -216,7 +216,7 @@ const FEATURES: &[Feature] = &[
             e.write(l, i, vec![(f, 0, format!("Página {f}"))])?;
         }
         e.headers_and_footers(l, i, p("&LCabecera && <1>&C&A&R&D", "&CPágina &P de &N"), Some(p("&CPar", "")), Some(p("", "&R&F")))?;
-        e.set_pages(l, i, PageSize { fit: None, scale: 0.8, rows: Some((0, 0)), cols: Some((0, 0)) }, PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3) })?;
+        e.set_pages(l, i, PageSize { fit: None, scale: 0.8, rows: Some((0, 0)), cols: Some((0, 0)) }, PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3), comments: true })?;
         e.page(l, i, ooxml::paper::Page::Rotated(true))?;
         e.set_print_area(l, i, Some(r("A1:C30")))?;
         e.page_break(l, i, true, 10, true)
@@ -233,6 +233,56 @@ const FEATURES: &[Feature] = &[
         put(e, l, k, &[("A1", "escondida")])?;
         put(e, l, i, &[("A2", &format!("='L''hoja & <{k}>'!A1"))])?;
         e.hide_sheet(l, k, true)
+    }),
+    ("merged", &[("table:number-rows-spanned=\"3\"", 1), ("table:number-columns-spanned=\"3\"", 1), ("table:visibility=\"collapse\"", 2)], &["Grupo", "Centrado"], |e, l, i| {
+        // Groups down and across, a long text in one of them, and a row and a column that are hidden.
+        use spreadsheet::styles::{HAlign, VAlign};
+        put(e, l, i, &[("A1", "Grupo"), ("B1", "uno"), ("B2", "dos"), ("B3", "tres"), ("A5", "Centrado & largo que no cabe en una sola columna"), ("D1", "tapada"), ("E1", "vista"), ("A8", "oculta"), ("A9", "última")])?;
+        e.merge(l, i, r("A1:A3"))?;
+        e.merge(l, i, r("A5:C6"))?;
+        e.style(l, i, r("A1:C6"), &|_, _| vec![Restyle::HAlign(HAlign::Center), Restyle::VAlign(VAlign::Center), Restyle::Fit(true)])?;
+        e.show_rows(l, i, true, &[(7, 7)], false)?;
+        e.show_rows(l, i, false, &[(3, 3)], false)
+    }),
+    ("budget", &[("office:value-type=\"currency\"|office:value-type=\"float\"", 1)], &["Presupuesto", "Importe"], |e, l, i| {
+        // A sheet as people make them: a merged title, headers with fill, borders, money, dates,
+        // percentages and totals, printed in one page of width.
+        use spreadsheet::styles::{HAlign, Stroke, VAlign};
+        e.width(l, i, 0, 5, 80.)?;
+        e.width(l, i, 1, 1, 160.)?;
+        put(e, l, i, &[("A1", "Presupuesto de la reforma"), ("A2", "Fecha"), ("B2", "Concepto"), ("C2", "Uds"), ("D2", "Precio"), ("E2", "Importe"), ("F2", "Parte")])?;
+        for f in 0..30u32 {
+            let n = f + 3;
+            e.write(l, i, vec![(f + 2, 0, format!("{}/4/2026", f % 28 + 1)), (f + 2, 1, format!("Partida {}", f + 1)), (f + 2, 2, (f % 7 + 1).to_string()), (f + 2, 3, format!("{},25", f * 13 + 4)), (f + 2, 4, format!("=C{n}*D{n}")), (f + 2, 5, format!("=E{n}/E$33"))])?;
+        }
+        put(e, l, i, &[("A33", "Total"), ("C33", "=SUM(C3:C32)"), ("E33", "=SUM(E3:E32)"), ("F33", "=SUM(F3:F32)"), ("B35", "Una explicación larga que ocupa varias líneas dentro de su celda, porque lleva el ajuste de texto puesto."), ("A36", "=IF(E33>1000;\"Hay que pedir permiso\";\"Vale\")"), ("A37", "=TODAY()-TODAY()"), ("B37", "=TEXT(DATE(2026;4;3);\"dd/mm/yyyy\")"), ("C37", "=COUNTIF(C3:C32;\">3\")"), ("D37", "=AVERAGE(D3:D32)")])?;
+        let line = Some((Stroke::Thin, 0x808080));
+        for (a, v) in [
+            ("A1", vec![Restyle::Bold(true), Restyle::Size(16.), Restyle::HAlign(HAlign::Center)]),
+            ("A2:F2", vec![Restyle::Bold(true), Restyle::Color(Some(0xFFFFFF)), Restyle::Fill(Some(0x1F4E79)), Restyle::HAlign(HAlign::Center)]),
+            ("A2:F33", [BorderSide::Left, BorderSide::Right, BorderSide::Up, BorderSide::Down].map(|s| Restyle::Border(s, line)).to_vec()),
+            ("A3:A32", vec![Restyle::Format("dd/mm/yyyy".into())]),
+            ("D3:E33", vec![Restyle::Format("#,##0.00 \"€\"".into())]),
+            ("F3:F33", vec![Restyle::Format("0.0%".into())]),
+            ("A33:F33", vec![Restyle::Bold(true), Restyle::Fill(Some(0xDDEBF7))]),
+            ("B35", vec![Restyle::Fit(true), Restyle::VAlign(VAlign::Top)]),
+        ] {
+            e.style(l, i, r(a), &|_, _| v.clone())?;
+        }
+        e.merge(l, i, r("A1:F1"))?;
+        e.fit_to_pages(l, i, Some((1, 0)), 1.)
+    }),
+    ("number-formats", &[], &["Código"], |e, l, i| {
+        put(e, l, i, &[("A1", "Código"), ("B1", "Positivo"), ("C1", "Negativo"), ("D1", "Cero")])?;
+        for (k, f) in ["0", "0.00", "#,##0", "#,##0.00", "0%", "0.00%", "0.00E+00", "# ?/?", "#,##0.00 \"€\"", "#,##0 \"€\";[Red]-#,##0 \"€\"", "_-* #,##0.00 \"€\"_-;-* #,##0.00 \"€\"_-;_-* \"-\"?? \"€\"_-;_-@_-", "$#,##0.00", "d/m/yy", "dd/mm/yyyy", "d-mmm-yy", "mmmm yyyy", "ddd d mmm", "h:mm", "h:mm:ss", "[h]:mm", "h:mm AM/PM", "dd/mm/yyyy hh:mm", "000000", "0.0,\" mil\"", "+0;-0;\"nada\"", "@"].iter().enumerate() {
+            let f0 = k as u32 + 1;
+            // Dates have no negative ones.
+            let date = f.contains(['d', 'h', 'y']);
+            e.write(l, i, vec![(f0, 0, format!("'{f}")), (f0, 1, "1234.567".replace('.', ",")), (f0, 2, if date { "45000,75".into() } else { "-1234,567".into() }), (f0, 3, "0".into())])?;
+            e.style(l, i, spreadsheet::Range { f0, c0: 1, f1: f0, c1: 3 }, &|_, _| vec![Restyle::Format(f.to_string())])?;
+        }
+        e.width(l, i, 0, 0, 240.)?;
+        e.width(l, i, 1, 3, 110.)
     }),
 ];
 

@@ -335,9 +335,9 @@ fn tables_before_merge_and_split() {
 fn tables_props_sort_and_convert() {
     let mut e = editor_with(&format!("{}{}", table_xml(&[&["Nombre", "Edad"], &["Luis", "30"], &["Ana", "4"], &["Eva", "12"]]), p("fin")));
     let c = pos_at(&e, 1, 0);
-    e.sort_table(c, 1, false, true).unwrap();
+    e.sort_table(c, &SortBy { keys: vec![(Some(1), false)], numeric: true, header: true, ..Default::default() }).unwrap();
     assert_eq!(grid(&e).iter().map(|f| f[0].as_str()).collect::<Vec<_>>(), ["Nombre", "Ana", "Eva", "Luis"]);
-    e.sort_table(c, 0, true, true).unwrap();
+    e.sort_table(c, &SortBy { keys: vec![(Some(0), true)], header: true, ..Default::default() }).unwrap();
     assert_eq!(grid(&e).iter().map(|f| f[0].as_str()).collect::<Vec<_>>(), ["Nombre", "Luis", "Eva", "Ana"]);
     let (a, b) = (pos_at(&e, 0, 0), pos_at(&e, 1, 0));
     let p = CellProps { shading: Some(Some(0xFFE699)), vertical: Some(Vertical::Center), borders: Some(CellBorders::Exterior), header: Some(true), cant_split: Some(true) };

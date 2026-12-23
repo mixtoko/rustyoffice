@@ -133,13 +133,82 @@ fn ascent(r: &Run) -> f64 {
 
 /// Runs to lines, in the order of the content (which is almost always the reading order).
 pub fn lines(runs: Vec<Run>) -> Vec<Line> {
+    let mut out = vec![];
+    for (l, mut runs) in joined(runs) {
+        let mut cuts = columns(&l, &runs);
+        if cuts.is_empty() {
+            out.push(l);
+            continue;
+        }
+        cuts.reverse();
+        let mut cells: Vec<Vec<Run>> = cuts.into_iter().map(|at| runs.split_off(at)).collect();
+        cells.push(runs);
+        out.extend(cells.into_iter().rev().flat_map(joined).map(|x| x.0));
+    }
+    out
+}
+
+/// Runs of a line that begin another column: after a gap that no space between words has, neither
+/// those of its own text nor those that justify it. The cells of a table are not one text.
+fn columns(l: &Line, runs: &[Run]) -> Vec<usize> {
+    // Letters written apart were already told from words, and what was left out is not known here.
+    if l.apart.is_some() || l.joints.is_empty() || l.joints.len() + 1 != runs.len() {
+        return vec![];
+    }
+    // The spaces inside the runs, as wide as they are drawn.
+    let (mut wide, mut spaces) = (0., 0.);
+    for r in runs {
+        let n = r.text.trim().matches(' ').count() as f64;
+        if n > 0. && r.size > 0. {
+            wide += n * r.space + (r.width / r.size - r.ems);
+            spaces += n;
+        }
+    }
+    let gaps = || l.joints.iter().map(|j| j.gap);
+    let (least, most) = (gaps().fold(f64::MAX, f64::min), gaps().fold(f64::MIN, f64::max));
+    let limit = if spaces > 0. {
+        let usual = (wide / spaces).clamp(0.1, 1.);
+        (usual + 0.35).max(1.8 * usual).max(0.8)
+    } else if l.joints.len() == 1 {
+        1.2
+    } else if most - least < 0.05 {
+        // All the same: a justified line, unless they are too far.
+        2.
+    } else {
+        // Word by word nothing says how wide a space is.
+        1.4
+    };
+    let cut = |(i, j): &(usize, &Joint)| j.gap > limit && !(*i == 0 && is_label(&runs[0].text));
+    let cuts: Vec<usize> = l.joints.iter().enumerate().filter(cut).map(|x| x.0 + 1).collect();
+    // A heading with its number and a tab: in a table there would be more, or other numbers.
+    if cuts == [1] && is_number(&runs[0].text) && runs[1].text.trim_start().starts_with(char::is_alphabetic) {
+        return vec![];
+    }
+    cuts
+}
+/// The number of a heading, without a sign at its end: 1, 1.1.
+fn is_number(s: &str) -> bool {
+    let s = s.trim();
+    s.len() <= 8 && s.split('.').all(|n| (1..=3).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()))
+}
+/// The bullet or the number of an item of a list, which goes with its text.
+fn is_label(s: &str) -> bool {
+    let s = s.trim();
+    let sign = s.chars().last().is_some_and(|c| matches!(c, '.' | ')' | '-' | ':'));
+    s.chars().count() <= 6 && (sign || !s.chars().any(char::is_alphanumeric))
+}
+
+/// The lines, each with the runs it was made of.
+fn joined(runs: Vec<Run>) -> Vec<(Line, Vec<Run>)> {
     let mut out: Vec<Line> = vec![];
+    let mut of: Vec<Vec<Run>> = vec![];
     for r in runs {
         // The same text drawn again a hair away (a fake bold): once is enough.
-        let dup = out.iter_mut().rev().take(4).find(|l| (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size && l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()));
-        if let Some(l) = dup {
+        let dup = out.iter_mut().zip(&mut of).rev().take(4).find(|(l, _)| (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size && l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()));
+        if let Some((l, of)) = dup {
             if l.spans.len() == 1 {
                 l.spans[0].strong = true;
+                of.iter_mut().for_each(|r| r.strong = true);
             }
             continue;
         }
@@ -174,6 +243,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
                     l.ascent = ascent(&r) * r.size;
                     l.size = r.size;
                 }
+                of[i].push(r);
             }
             None => {
                 let text = r.text.trim_start();
@@ -181,6 +251,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
                 let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: ascent(&r) * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' '), joints: vec![], apart: None };
                 l.push(text, &r);
                 out.push(l);
+                of.push(vec![r]);
             }
         }
     }
@@ -196,11 +267,9 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
             }
         }
         l.close_up();
-        l.joints = vec![];
         l.spans.retain(|s| !s.text.is_empty());
     }
-    out.retain(|l| !l.spans.is_empty());
-    out
+    out.into_iter().zip(of).filter(|x| !x.0.spans.is_empty()).collect()
 }
 
 fn horizontal(l: &Line) -> bool {
@@ -348,6 +417,33 @@ mod tests {
         // Words are not touched.
         let words: Vec<Run> = ["one", "two", "x", "y", "six"].iter().enumerate().map(|(i, t)| run(10. + 18. * i as f64, 20., t, 10., &f)).collect();
         assert_eq!(lines(words)[0].spans[0].text, "one two x y six");
+    }
+    #[test]
+    fn the_cells_of_a_table_are_not_one_text() {
+        let f = Rc::new(Font::fallback());
+        let texts = |v: &[(f64, &str)]| {
+            let l = lines(v.iter().map(|(x, t)| run(*x, 20., t, 10., &f)).collect());
+            l.iter().map(|l| l.spans.iter().map(|s| s.text.as_str()).collect::<String>()).collect::<Vec<_>>()
+        };
+        // Figures, a text with spaces and an amount, closer than three letters.
+        assert_eq!(texts(&[(10., "10"), (40., "Member number ten"), (150., "15.00")]), ["10", "Member number ten", "15.00"]);
+        assert_eq!(texts(&[(10., "N"), (30., "Member"), (85., "Fee")]), ["N", "Member", "Fee"]);
+        // Two words of a cell and the next one.
+        assert_eq!(texts(&[(10., "one"), (30., "two"), (60., "three")]), ["one two", "three"]);
+        // Word by word, justified: no gap is wider than the others.
+        assert_eq!(texts(&[(10., "one"), (40., "two"), (70., "six")]), ["one two six"]);
+        // The label of an item goes with its text.
+        assert_eq!(texts(&[(10., "\u{2022}"), (30., "Item of a list")]), ["\u{2022} Item of a list"]);
+        assert_eq!(texts(&[(10., "1."), (35., "Item of a list")]), ["1. Item of a list"]);
+        // So does the number of a heading, but not a figure and an amount.
+        for n in ["1", "1.1", "12.3.4"] {
+            assert_eq!(texts(&[(10., n), (30. + 5. * n.len() as f64, "Introduction to it")]), [format!("{n} Introduction to it")]);
+        }
+        assert_eq!(texts(&[(10., "10"), (40., "15.00")]), ["10", "15.00"]);
+        assert_eq!(texts(&[(10., "2024"), (50., "ab cd")]), ["2024", "ab cd"]);
+        // Each cell keeps its place, and its own first word.
+        let l = lines(vec![run(10., 20., "N1", 10., &f), run(40., 20., "ab cd", 10., &f)]);
+        assert_eq!((l[1].x, l[1].width, l[1].first_word), (40., 25., 10.));
     }
     #[test]
     fn fake_bold_and_superscripts() {

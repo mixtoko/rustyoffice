@@ -61,6 +61,8 @@ fn libreoffice_features_reach_word() {
     let doc = part(&x, "word/document.xml");
     assert!(doc.contains("w:dropCap=\"drop\"") && doc.contains("<w:lnNumType w:countBy=\"1\" w:distance=\"283\" w:restart=\"newPage\"/>"), "{doc}");
     assert!(part(&x, "word/settings.xml").contains("<w:autoHyphenation/>"));
+    let numbered = |said: &str| part(&to_docx(&odt(&styles.replace(" text:number-lines=\"true\"", said), autos, body, master_pages)).unwrap().bytes, "word/document.xml").contains("<w:lnNumType ");
+    assert!(numbered("") && !numbered(" text:number-lines=\"false\""));
     let d = open(&x);
     let p = paragraphs(&d);
     assert_eq!(p[0].text(), "Hola");
@@ -157,9 +159,14 @@ fn picture_look_through_odt() {
         let s = e.set_picture_look(s, x, want).unwrap();
         e.crop_object(s, x, crop).unwrap();
         assert_eq!(e.object_info(x).unwrap().look, want);
+        e.describe_object((e.start(), e.start()), x, Some("Logo <1>"), "Un logotipo").unwrap();
+        let said = |e: &Editor| e.object_info(e.object_at(e.start()).unwrap()).map(|i| (i.name, i.alt_text)).unwrap();
+        assert_eq!(said(&e), ("Logo <1>".into(), "Un logotipo".into()));
         let o = from_docx(&e.bytes().unwrap()).unwrap();
         well_formed(&o.bytes);
-        let d = open(&to_docx(&o.bytes).unwrap().bytes);
+        let docx = to_docx(&o.bytes).unwrap().bytes;
+        assert_eq!(said(&Editor::new(docx.clone()).unwrap()), said(&e));
+        let d = open(&docx);
         let v = id(&d);
         let [document::Drawing::Image { clip, look, .. }] = &v[..] else { panic!("{v:?}") };
         assert!((look.bright - want.bright).abs() < 0.003 && Look { bright: want.bright, ..*look } == want, "{look:?}");

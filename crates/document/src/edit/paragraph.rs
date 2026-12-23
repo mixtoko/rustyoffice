@@ -21,6 +21,8 @@ pub struct ParaChange {
     pub no_hyphenation: Option<bool>,
     pub outline: Option<Option<u8>>,
     pub borders: Option<Borders>,
+    pub border_between: Option<Option<Side>>,
+    pub border_shadow: Option<bool>,
     pub background: Option<Option<Color>>,
     pub tabs: Option<Vec<TabStop>>,
     /// Right to left (`w:bidi`).
@@ -49,6 +51,8 @@ impl ParaChange {
             no_hyphenation: d(&a.no_hyphenation, &b.no_hyphenation),
             outline: d(&a.outline, &b.outline),
             borders: d(&a.borders, &b.borders),
+            border_between: d(&a.border_between, &b.border_between),
+            border_shadow: d(&a.border_shadow, &b.border_shadow),
             background: d(&a.background, &b.background),
             tabs: d(&a.tabs, &b.tabs),
             rtl: d(&a.rtl, &b.rtl),
@@ -151,16 +155,19 @@ impl Editor {
             let x = self.e("outlineLvl", &[("val", &v.unwrap_or(9).min(9).to_string())]);
             insert(q, x, PPR_ORDER);
         }
-        if let Some(v) = &d.borders {
+        if d.borders.is_some() || d.border_between.is_some() || d.border_shadow.is_some() {
+            let v = d.borders.unwrap_or(now.borders);
+            let between = d.border_between.unwrap_or(now.border_between);
+            let shadow = d.border_shadow.unwrap_or(now.border_shadow);
             let mut b = self.taken(q, "pBdr");
             let order = ["top", "left", "bottom", "right", "between", "bar"];
-            for (n, i) in [("top", 0), ("left", 3), ("bottom", 2), ("right", 1)] {
+            for (n, new, was) in [("top", v[0], now.borders[0]), ("left", v[3], now.borders[3]), ("bottom", v[2], now.borders[2]), ("right", v[1], now.borders[1]), ("between", between, now.border_between)] {
                 // One that does not change keeps whatever this program does not know of it.
-                if v[i] == now.borders[i] && (b.child(n).is_some() || v[i].is_none()) {
+                if new == was && (b.child(n).is_some() || new.is_none()) && (shadow == now.border_shadow || new.is_none() || n == "between") {
                     continue;
                 }
                 b.remove(n);
-                let x = match v[i] {
+                let mut x = match new {
                     None => self.e(n, &[("val", "nil")]),
                     Some(s) => {
                         let style = match s.style {
@@ -173,6 +180,10 @@ impl Editor {
                         self.e(n, &[("val", style), ("sz", &size), ("space", &(s.space.round() as i32).clamp(0, 31).to_string()), ("color", &format!("{:06X}", s.color))])
                     }
                 };
+                // Without it, said so: the style may have it.
+                if (shadow || now.border_shadow) && new.is_some() && n != "between" {
+                    x.set_attr(&format!("{}:shadow", self.pre), if shadow { "1" } else { "0" });
+                }
                 insert(&mut b, x, &order);
             }
             if !b.children.is_empty() {

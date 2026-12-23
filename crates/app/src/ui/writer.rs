@@ -1,13 +1,14 @@
 //! What RustyWriter adds to text editing: track changes, comments in the margin,
 //! notes, headers in place, table of contents, links, paragraph, special characters,
 //! bookmarks, search options and word count.
+use super::dialog::Control;
+use super::writer_layout::dialog::Frame;
 use super::*;
 use crate::word_view::more::{BalloonView, BALLOON_WIDTH};
 use document::edit::NewField;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Extra {
-    Nothing,
     ReviewMenu,
     FieldsMenu,
     ColumnsMenu,
@@ -63,7 +64,14 @@ pub(super) struct Dialog {
     fields: Vec<(&'static str, TextField)>,
     focus: usize,
     bookmarks: Vec<String>,
+    /// Among the bookmarks.
+    selected: usize,
+    /// How it was painted.
+    shown: Option<Box<dialog::Dialog>>,
 }
+/// The list of bookmarks and its three buttons.
+const MARKS: u8 = 100;
+const GO: u8 = 101;
 
 #[derive(Default)]
 pub(super) struct Writer {
@@ -126,8 +134,7 @@ impl App {
             return None;
         }
         match m {
-            Extra::Nothing => {}
-            Extra::ReviewMenu | Extra::FieldsMenu | Extra::ColumnsMenu => self.writer_drop_down(m),
+                        Extra::ReviewMenu | Extra::FieldsMenu | Extra::ColumnsMenu => self.writer_drop_down(m),
             Extra::Track => {
                 self.in_word(|v, _| {
                     let e = v.editor_mut().ok_or("sin editor")?;
@@ -449,7 +456,7 @@ impl App {
         if s.is_none() && !matches!(what, What::Bookmarks) {
             return self.notify("Pon el cursor en el texto del documento");
         }
-        let mut d = Dialog { tab: id, what, fields: vec![], focus: 0, bookmarks: vec![] };
+        let mut d = Dialog { tab: id, what, fields: vec![], focus: 0, bookmarks: vec![], selected: 0, shown: None };
         match what {
             What::Comment | What::Reply(_) => d.fields.push(("", TextField::default())),
             What::EditComment(i) => {
@@ -482,10 +489,10 @@ impl App {
     pub(super) fn writer_field(&mut self, i: u8) -> Option<&mut TextField> {
         self.writer.dialog.as_mut()?.fields.get_mut(i as usize).map(|c| &mut c.1)
     }
-    pub(super) fn writer_focus(&mut self, c: FieldId) {
-        if let (FieldId::Writer(i), Some(d)) = (c, &mut self.writer.dialog) {
+    pub(super) fn writer_focus(&mut self, i: u8) {
+        if let Some(d) = &mut self.writer.dialog {
             d.focus = i as usize;
-            self.focus = Some(c);
+            self.focus = Some(FieldId::Writer(i));
         }
     }
     fn accept_writer_dialog(&mut self) {
@@ -557,7 +564,19 @@ impl App {
                 return (!s.is_empty()).then_some(WindowCommand::Copy(s));
             }
             _ => {
-                if let Some(c) = d.fields.get_mut(d.focus) {
+                let i = d.focus;
+                // In the rows that are seen.
+                let shown = if multiline { d.shown.take() } else { None };
+                if let (Some(s), Some(c)) = (shown, d.fields.get(i).map(|c| c.1.clone())) {
+                    let (s, moved) = self.lines_key_in(s, i as u8, &c, k, m);
+                    let d = self.writer.dialog.as_mut()?;
+                    d.shown = s;
+                    if let (Some(c), Some(f)) = (d.fields.get_mut(i), moved) {
+                        c.1 = f;
+                        return None;
+                    }
+                }
+                if let Some(c) = self.writer.dialog.as_mut()?.fields.get_mut(i) {
                     c.1.key(k, m, text);
                 }
             }
@@ -575,78 +594,74 @@ impl App {
         true
     }
     pub(super) fn paint_writer_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
-        let Some(d) = &self.writer.dialog else { return };
-        let (what, fields, focus) = (d.what, d.fields.clone(), d.focus);
-        let bookmarks = d.bookmarks.clone();
-        let multiline = matches!(what, What::Comment | What::Reply(_) | What::EditComment(_));
-        let width = 440f32.min(aw - 8.);
-        let title = match what {
-            What::Comment => "Nuevo comentario",
-            What::Reply(_) => "Responder al comentario",
-            What::EditComment(_) => "Editar el comentario",
-            What::Link => "Hipervínculo",
-            What::Bookmarks => "Marcadores y referencias",
+        let Some(mut d) = self.writer.dialog.take() else { return };
+        let (title, on) = match d.what {
+            What::Comment => ("Nuevo comentario", "Aceptar"),
+            What::Reply(_) => ("Responder al comentario", "Responder"),
+            What::EditComment(_) => ("Editar el comentario", "Aceptar"),
+            What::Link => ("Hipervínculo", "Aceptar"),
+            What::Bookmarks => ("Marcadores y referencias", "Añadir marcador"),
         };
-        let height = 44.
-            + fields.len() as f32 * if multiline { 110. } else { 34. }
-            + if what == What::Bookmarks { bookmarks.len().min(8) as f32 * 28. + if bookmarks.is_empty() { 0. } else { 24. } } else { 0. }
-            + 44.;
-        let (x, y) = (((aw - width) / 2.).max(2.), ((ah - height) / 3.).max(2.));
-        self.areas.push(([0., 0., aw, ah], Action::Writer(Extra::Nothing)));
-        o.push(Command::Overlay { x: x + 2., y: y + 3., w: width, h: height, color: 0, alpha: 0.18 });
-        o.push(Command::Rect { x, y, w: width, h: height, color: t.bar });
-        o.extend(render::frame(x, y, width, height, 1., t.line));
-        self.areas.push(([x, y, width, height], Action::Writer(Extra::Nothing)));
-        self.label(o, title, x + 12., y + 20., SIZE + 1., t.text, false);
-        let mut yy = y + 40.;
-        let face = self.fonts.find("Carlito", false, false);
-        let tag = if fields.iter().any(|c| !c.0.is_empty()) { 80. } else { 0. };
-        for (i, (name, c)) in fields.iter().enumerate() {
-            let h = if multiline { 100. } else { 28. };
-            if !name.is_empty() {
-                self.label(o, name, x + 12., yy + 14., SIZE, t.text, false);
-            }
-            let bbox = [x + 12. + tag, yy, width - 24. - tag, h];
-            let which = FieldId::Writer(i as u8);
-            o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
-            o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., if i == focus { t.accent } else { t.line }));
-            let mut v = vec![];
-            let e = self.paint_field(&mut v, c, [bbox[0] + 6., bbox[1] + 3., bbox[2] - 12., bbox[3] - 6.], &face, SIZE, t.text, t);
-            if i != focus {
-                v.remove(v.len() - 2);
-            }
-            o.extend(v);
-            self.drawn_fields.push((which, e));
-            self.areas.push((bbox, Action::TextField(which)));
-            yy += h + 6.;
+        let mut rows = vec![];
+        for (i, (name, _)) in d.fields.iter().enumerate() {
+            let id = i as u8;
+            rows.push(if name.is_empty() {
+                vec![Control::Lines { id, width: 408., rows: 6 }]
+            } else {
+                vec![Control::Column(90., vec![vec![Control::Label(name.to_string())]]), Control::TextField { id, width: 318. }]
+            });
         }
-        if what == What::Bookmarks && !bookmarks.is_empty() {
-            self.label(o, "Marcadores del documento", x + 12., yy + 10., 13., t.muted, false);
-            yy += 24.;
-            for (i, n) in bookmarks.iter().take(8).enumerate() {
-                self.raw_clipped(o, n, x + 12., yy + 13., width - 290., SIZE, t.text);
-                let mut bx = x + width - 272.;
-                bx += self.button(o, "Ir", bx, yy, 26., Action::Writer(Extra::GoToBookmark(i as u16)), t) + 2.;
-                bx += self.button(o, "Su texto", bx, yy, 26., Action::Writer(Extra::Reference(i as u16, false)), t) + 2.;
-                self.button(o, "Su página", bx, yy, 26., Action::Writer(Extra::Reference(i as u16, true)), t);
-                yy += 28.;
+        match d.what {
+            What::Link => rows.push(vec![Control::Muted("Sin dirección se quita el enlace".into())]),
+            What::Bookmarks if d.bookmarks.is_empty() => {}
+            What::Bookmarks => {
+                rows.push(vec![Control::Heading("Marcadores del documento")]);
+                rows.push(vec![Control::List { id: MARKS, width: 408., rows: d.bookmarks.len().clamp(3, 7), options: d.bookmarks.clone(), selected: d.selected }]);
+                rows.push([(GO, "Ir"), (GO + 1, "Su texto"), (GO + 2, "Su página")].map(|(id, s)| Control::Button { id, text: s.into() }).into());
             }
+            _ => rows.push(vec![Control::Muted("Mayús+Intro: otra línea".into())]),
         }
-        let yb = y + height - 38.;
-        let on = match what {
-            What::Bookmarks => "Añadir marcador",
-            What::Link => "Aceptar",
-            What::Reply(_) => "Responder",
-            _ => "Aceptar",
+        let mut shown = d.shown.take().unwrap_or_else(|| Box::new(dialog::Dialog::new(d.tab, Box::new(Frame(String::new(), 0., "")), vec![], 0)));
+        shown.show(Box::new(Frame(title.into(), 440., on)), d.focus as u8, None);
+        for (i, (_, c)) in d.fields.iter().enumerate() {
+            shown.fields.insert(i as u8, c.clone());
+        }
+        self.dialog_box(o, &mut shown, rows, aw, ah, t);
+        d.shown = Some(shown);
+        self.writer.dialog = Some(d);
+    }
+    /// The dialog, as a screen reader is told about it.
+    pub(super) fn shown_writer_dialog(&self) -> Option<&dialog::Dialog> {
+        self.writer.dialog.as_ref()?.shown.as_deref()
+    }
+    /// What its controls do. Says whether there is one.
+    pub(super) fn writer_act(&mut self, a: dialog::Act) -> bool {
+        use dialog::Act;
+        let Some(d) = &mut self.writer.dialog else { return false };
+        let at = d.selected as u16;
+        let order = match a {
+            Act::Accept => Extra::Accept,
+            Act::Cancel => Extra::Close,
+            Act::Button(GO) => Extra::GoToBookmark(at),
+            Act::Button(i) => Extra::Reference(at, i == GO + 2),
+            Act::Choose(MARKS, k) => {
+                d.selected = k as usize;
+                return true;
+            }
+            _ => return true,
         };
-        let w = self.button(o, on, x + 8., yb, 30., Action::Writer(Extra::Accept), t);
-        let w2 = self.button(o, "Cancelar", x + 14. + w, yb, 30., Action::Writer(Extra::Close), t);
-        if multiline {
-            self.label(o, "Mayús+Intro: otra línea", x + 24. + w + w2, yb + 15., 12., t.muted, false);
+        self.writer_op(order);
+        true
+    }
+    pub(super) fn writer_wheel(&mut self, dy: f64) -> bool {
+        let Some(s) = self.writer.dialog.as_mut().and_then(|d| d.shown.take()) else { return self.writer.dialog.is_some() };
+        let other = self.dialog.replace(*s);
+        self.dialog_wheel(dy);
+        let s = std::mem::replace(&mut self.dialog, other);
+        if let Some(d) = &mut self.writer.dialog {
+            d.shown = s.map(Box::new);
         }
-        if what == What::Link {
-            self.label(o, "Sin dirección se quita el enlace", x + 24. + w + w2, yb + 15., 12., t.muted, false);
-        }
+        true
     }
 
     // ---------- Comments in the margin ----------

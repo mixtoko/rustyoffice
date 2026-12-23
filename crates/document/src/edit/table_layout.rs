@@ -416,8 +416,8 @@ impl Editor {
             Ok((cur, cur))
         })
     }
-    /// Sorts the rows by the text of a column (numbers as numbers). Header rows stay on top.
-    pub fn sort_table(&mut self, cur: TextPos, column: usize, descending: bool, header: bool) -> R<Selection> {
+    /// Sorts the rows by the text of some columns. Header rows stay on top.
+    pub fn sort_table(&mut self, cur: TextPos, how: &SortBy) -> R<Selection> {
         let t = self.in_table_of(cur.p)?;
         if t.table.elems().filter(|x| x.is("tr")).any(|f| cells(f).any(|c| vmerge(c).is_some())) {
             return Err("la tabla tiene celdas combinadas en vertical: no se puede ordenar".into());
@@ -427,22 +427,19 @@ impl Editor {
             let ks: Vec<usize> = rows(&table).map(|x| x.0).collect();
             let fixed_layout = |f: &Elem| f.child("trPr").is_some_and(|p| p.child("tblHeader").is_some());
             let mut n = ks.iter().take_while(|k| matches!(&table.children[**k], Child::E(f) if fixed_layout(f))).count();
-            if header {
+            if how.header {
                 n = n.max(1);
             }
-            let key = |f: &Elem| cells(f).nth(column).map(text_of).unwrap_or_default().trim().to_lowercase();
-            let mut v: Vec<(String, Child)> = ks[n.min(ks.len())..].iter().map(|k| match &table.children[*k] {
-                Child::E(f) => (key(f), table.children[*k].clone()),
-                h => (String::new(), h.clone()),
-            }).collect();
-            let num = |s: &str| s.replace('.', "").replace(',', ".").parse::<f64>().ok();
-            v.light_sort_by(|a, b| {
-                let o = match (num(&a.0), num(&b.0)) {
-                    (Some(x), Some(y)) => x.total_cmp(&y),
-                    _ => a.0.cmp(&b.0),
-                };
-                if descending { o.reverse() } else { o }
+            paragraph_tools::can_be_sorted(ks[n.min(ks.len())..].iter().filter_map(|k| if let Child::E(f) = &table.children[*k] { Some(f) } else { None }))?;
+            let key = |f: &Elem| how.keys_of(|c| match c {
+                Some(c) => cells(f).nth(c).map(text_of).unwrap_or_default(),
+                None => text_of(f),
             });
+            let mut v: Vec<_> = ks[n.min(ks.len())..].iter().map(|k| match &table.children[*k] {
+                Child::E(f) => (key(f), table.children[*k].clone()),
+                h => (vec![], h.clone()),
+            }).collect();
+            v.light_sort_by(|a, b| how.compare(&a.0, &b.0));
             for (k, (_, h)) in ks[n.min(ks.len())..].iter().zip(v) {
                 table.children[*k] = h;
             }

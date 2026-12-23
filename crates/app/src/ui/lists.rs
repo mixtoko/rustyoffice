@@ -155,6 +155,7 @@ mod tests {
         let d = b.app.dialog.as_mut().expect("the dialog");
         d.set(dialog::LIST_BEFORE, "Art. ");
         d.set(dialog::LIST_START, "5");
+        d.set(dialog::LIST_FONT, "Liberation Mono");
         b.paint();
         use dialog::Act;
         for x in [Act::Toggle(dialog::LIST_BOLD), Act::Color(dialog::LIST_COLOR, Some(0xC00000)), Act::Choose(dialog::LIST_FOLLOW, 1)] {
@@ -166,7 +167,7 @@ mod tests {
         let Some(View::Word(v)) = b.app.view() else { panic!() };
         let e = v.editor().unwrap();
         let m = e.paragraph(e.start().p).unwrap().mark.clone().unwrap();
-        assert_eq!((m.prop.bold, m.prop.color, m.tab, m.space), (true, Some(0xC00000), false, true));
+        assert_eq!((m.prop.bold, m.prop.color, m.tab, m.space, &*m.prop.font), (true, Some(0xC00000), false, true, "Liberation Mono"));
     }
 
     #[test]

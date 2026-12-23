@@ -2,7 +2,9 @@
 pub mod fast_hash;
 pub mod key;
 pub mod light_sort;
+mod linked;
 pub mod named_section;
+pub mod note_signs;
 pub mod tree;
 pub mod parts;
 pub mod format;
@@ -10,10 +12,12 @@ pub mod format_local;
 pub mod chart;
 pub mod shapes;
 pub mod smartart;
+pub mod stand_in;
 pub mod theme;
 pub mod paper;
 pub mod header_pictures;
 pub mod form_controls;
+pub mod sheet_objects;
 pub mod shared_parts;
 pub mod picture;
 pub mod properties;
@@ -107,6 +111,14 @@ fn believed(says: u64, compressed: u64) -> u64 {
 
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
+
+/// The `w:compatSetting` of a new DOCX: without them Word opens it in compatibility mode, as one of
+/// Word 2007, and the text is laid out by the rules of then.
+pub const WORD_NOW: &str = "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/>\
+<w:compatSetting w:name=\"overrideTableStyleFontSizeAndJustification\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>\
+<w:compatSetting w:name=\"enableOpenTypeFeatures\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>\
+<w:compatSetting w:name=\"doNotFlipMirrorIndents\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>\
+<w:compatSetting w:name=\"differentiateMultirowTableHeaders\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>";
 
 /// In the settings (`w:compatSetting`) of a DOCX that is only for this program, made from a file that
 /// can have notes and comments anywhere: they are where they were. `document::edit::for_word` moves
@@ -445,9 +457,12 @@ fn days_since_1970(a: i64, m: i64, d: i64) -> i64 {
 /// Replaces the file in one go: either the new one is there whole, or the old one stays.
 pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
     let io = |e: std::io::Error| {
-        Error::Io(match e.kind() {
+        Error::Write(match e.kind() {
             std::io::ErrorKind::PermissionDenied => "no tienes permiso para escribir en esa carpeta".into(),
-            std::io::ErrorKind::StorageFull => "no queda espacio en el disco".into(),
+            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => "no queda espacio en el disco".into(),
+            std::io::ErrorKind::ReadOnlyFilesystem => "ese disco es de solo lectura".into(),
+            std::io::ErrorKind::NotFound => "la carpeta ya no está en su sitio".into(),
+            std::io::ErrorKind::InvalidFilename => "el nombre es demasiado largo o tiene algo que ese disco no admite".into(),
             _ => e.to_string(),
         })
     };
@@ -455,7 +470,7 @@ pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
     let target: PathBuf = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
     let previous = std::fs::metadata(&target).ok();
     if previous.as_ref().is_some_and(|m| m.permissions().readonly()) {
-        return Err(Error::Io("el archivo es de solo lectura".into()));
+        return Err(Error::Write("el archivo es de solo lectura".into()));
     }
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // Process and call number: two threads saving the same file must not share the temporary one.

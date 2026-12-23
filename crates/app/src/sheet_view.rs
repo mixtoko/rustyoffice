@@ -43,6 +43,10 @@ pub struct SheetView {
     /// Search results in order: sheet, row and column. All of this sheet, unless `everywhere`.
     pub matches: Vec<(usize, u32, u32)>,
     pub everywhere: bool,
+    /// Searches what the formulas say instead of their results.
+    pub in_formulas: bool,
+    /// Searches only there: a sheet and some of its cells.
+    pub only: Option<Only>,
     /// Texts, numbers and formulas each in a colour of its own.
     pub colors: bool,
     pub which: usize,
@@ -185,7 +189,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -939,7 +943,7 @@ impl SheetView {
             face,
             size: pt(fu.size),
             color,
-            underline: fu.underline || dxf.as_ref().is_some_and(|d| d.underline),
+            underline: fu.underline && !fu.accounting || dxf.as_ref().is_some_and(|d| d.underline),
             strike: fu.strike || dxf.as_ref().is_some_and(|d| d.strike),
             rise: 0.,
         };
@@ -994,8 +998,16 @@ impl SheetView {
                     let r = f.shape_text(&base.face, &ch.to_string().repeat((stub / w).min(400.) as usize));
                     o.push(Command::Text { x: x + fa.width * base.size, y, size: base.size, color, shape: r, rotation: 0. });
                 }
+                let fa_width = fa.width * base.size;
                 o.push(Command::Text { x, y, size: base.size, color, shape: fa, rotation: 0. });
+                let right = xd + fd.width * base.size;
                 o.push(Command::Text { x: xd, y, size: base.size, color, shape: fd, rotation: 0. });
+                if fu.underline || base.underline {
+                    underlines(o, fu, (x, right), y, base.size, color, true);
+                }
+                if base.strike {
+                    o.extend([(x, x + fa_width), (xd, right)].map(|x| strike(x, y, base.size, color)));
+                }
                 return;
             }
         }
@@ -1046,14 +1058,17 @@ impl SheetView {
             o.push(Command::Clip { x: b[0], y: b[1], w: b[2], h: b[3] });
             for ch in s.chars() {
                 let shape = f.shape_text(&base.face, &ch.to_string());
-                o.push(Command::Text { x: b[0] + (b[2] - shape.width * base.size) / 2., y: y + base.face.ascent * base.size, size: base.size, color, shape, rotation: 0. });
+                let w = shape.width * base.size;
+                let (x, line) = (b[0] + (b[2] - w) / 2., y + base.face.ascent * base.size);
+                o.push(Command::Text { x, y: line, size: base.size, color, shape, rotation: 0. });
+                text_lines(o, fu, &base, (x, x + w), line);
                 y += step;
             }
             o.push(Command::EndClip);
             return;
         }
         if est.rotation != 0 {
-            self.rotated(est.rotation as f32, align, est.v, &runs, &base, b, pad, f, o);
+            self.rotated(est.rotation as f32, align, est.v, &runs, &base, fu, b, pad, f, o);
             return;
         }
         let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
@@ -1117,6 +1132,11 @@ impl SheetView {
             };
             let k = o.len();
             n.paint(&runs, x, y + n.asc, o);
+            if fu.underline && (fu.double || fu.accounting) {
+                // Those of accounting are as wide as the cell.
+                let ends = if fu.accounting && !overflows { (b[0] + pad, b[0] + b[2] - pad) } else { (x, x + n.width) };
+                underlines(o, fu, ends, y + n.asc, base.size, color, fu.accounting);
+            }
             if h.rtl {
                 // The whole sheet is mirrored afterwards: the words of the line keep their order.
                 mirror::commands(&mut o[k..], [x, 0., n.width, 0.]);
@@ -1144,7 +1164,7 @@ impl SheetView {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn rotated(&self, rotation: f32, align: HAlign, v: VAlign, runs: &[Run], base: &Run, b: Rect, pad: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+    fn rotated(&self, rotation: f32, align: HAlign, v: VAlign, runs: &[Run], base: &Run, fu: &spreadsheet::styles::Font, b: Rect, pad: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let s: String = runs.iter().map(|t| t.text.as_str()).collect::<String>().replace(['\n', '\r'], " ");
         let shape = f.shape_text(&base.face, &s);
         let (w, asc, desc) = (shape.width * base.size, base.face.ascent * base.size, base.face.descent * base.size);
@@ -1166,7 +1186,17 @@ impl SheetView {
         if upright || bh > b[3] {
             o.push(Command::Clip { x: if upright { b[0] } else { b[0] - bw }, y: b[1], w: if upright { b[2] } else { b[2] + 2. * bw }, h: b[3] });
         }
-        o.push(Command::Text { x: cx + px * cs + py * sn, y: cy - px * sn + py * cs, size: base.size, color: base.color, shape, rotation });
+        let place = |x: f32, y: f32| (cx + x * cs + y * sn, cy - x * sn + y * cs);
+        let (x, y) = place(px, py);
+        o.push(Command::Text { x, y, size: base.size, color: base.color, shape, rotation });
+        // The lines of the text turn with it.
+        let k = o.len();
+        text_lines(o, fu, base, (px, px + w), py);
+        for c in &mut o[k..] {
+            if let Command::Line { x0, y0, x1, y1, .. } = c {
+                ((*x0, *y0), (*x1, *y1)) = (place(*x0, *y0), place(*x1, *y1));
+            }
+        }
         if upright || bh > b[3] {
             o.push(Command::EndClip);
         }
@@ -1485,14 +1515,21 @@ impl SheetView {
 
     /// With the find options (case, whole words, regular expressions).
     pub fn find_pattern(&mut self, p: &search::Pattern) {
-        self.set_matches(found(&self.workbook, &self.searched(), p, &Default::default()));
+        self.set_matches(found(&self.workbook, &self.scope(), p, &Default::default()));
     }
     /// The sheets that are searched: this one, or all those in view.
     pub fn searched(&self) -> Vec<usize> {
+        if let Some(o) = &self.only {
+            return vec![o.sheet];
+        }
         if !self.everywhere {
             return vec![self.idx];
         }
         (0..self.workbook.sheets.len()).filter(|i| *i == self.idx || !self.workbook.sheets[*i].hidden).collect()
+    }
+    /// Where it is searched and in what.
+    pub fn scope(&self) -> Scope {
+        Scope { sheets: self.searched(), only: self.only.as_ref().map(|x| x.ranges.clone()), formulas: self.in_formulas }
     }
     pub fn set_matches(&mut self, v: Vec<(usize, u32, u32)>) {
         self.matches = v;
@@ -1530,18 +1567,58 @@ impl SheetView {
     }
 }
 
+/// The cells that were selected to search only in them.
+pub struct Only {
+    pub sheet: usize,
+    pub ranges: Vec<Range>,
+    /// The `moves` of the editor then: after another one they may be other cells. None if the
+    /// file has been read again.
+    pub moves: Option<u64>,
+}
+/// What a search looks at.
+#[derive(Clone, Default)]
+pub struct Scope {
+    pub sheets: Vec<usize>,
+    pub only: Option<Vec<Range>>,
+    pub formulas: bool,
+}
+
 /// Search results in those sheets; stops as soon as `stop` is true.
-pub fn found(l: &Workbook, sheets: &[usize], p: &search::Pattern, stop: &std::sync::atomic::AtomicBool) -> Vec<(usize, u32, u32)> {
+pub fn found(l: &Workbook, scope: &Scope, p: &search::Pattern, stop: &std::sync::atomic::AtomicBool) -> Vec<(usize, u32, u32)> {
     let mut v = vec![];
-    for i in sheets {
+    for i in &scope.sheets {
         let Some(h) = l.sheets.get(*i) else { continue };
-        v.extend(l.find_pattern(h, p, stop).into_iter().map(|(f, c)| (*i, f, c)));
+        v.extend(l.find_within(h, p, scope.only.as_deref(), scope.formulas, stop).into_iter().map(|(f, c)| (*i, f, c)));
         if v.len() >= search::MAX_MATCHES {
             v.truncate(search::MAX_MATCHES);
             break;
         }
     }
     v
+}
+
+/// The lines under a text that its letters do not draw: the first one, only if asked for, and
+/// the second one of a double.
+fn underlines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, (x0, x1): (f32, f32), base: f32, size: f32, color: u32, first: bool) {
+    let thickness = (size / 15.).max(0.6);
+    let y = base + size * 0.12;
+    for y in first.then_some(y).into_iter().chain(f.double.then_some(y + 2. * thickness)) {
+        o.push(Command::Line { x0, y0: y, x1, y1: y, thickness, color, dash: Dash::Solid });
+    }
+}
+
+fn strike((x0, x1): (f32, f32), base: f32, size: f32, color: u32) -> Command {
+    let y = base - size * 0.27;
+    Command::Line { x0, y0: y, x1, y1: y, thickness: (size / 15.).max(0.6), color, dash: Dash::Solid }
+}
+/// All the lines of a text that is not laid out in pieces, where those of accounting are as wide as it.
+fn text_lines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, t: &Run, ends: (f32, f32), base: f32) {
+    if f.underline || t.underline {
+        underlines(o, f, ends, base, t.size, t.color, true);
+    }
+    if t.strike {
+        o.push(strike(ends, base, t.size, t.color));
+    }
 }
 
 fn range(s: &State) -> Range {
@@ -1555,15 +1632,27 @@ fn ends(a: Anchor, h: &Sheet, vertical: bool) -> (f64, f64) {
     (b[k], b[k] + b[k + 2])
 }
 
-fn stroke(o: &mut Vec<Command>, l: &Side, a: (f32, f32), b: (f32, f32), px: f32) {
-    let Some((t, color)) = l else { return };
-    let (g, dash) = match t {
+/// Thickness and dashes of each kind of border.
+pub fn line_look(t: Stroke) -> (f32, Dash) {
+    match t {
         Stroke::Thin | Stroke::Double => (1., Dash::Solid),
         Stroke::Medium => (2., Dash::Solid),
         Stroke::Thick => (3., Dash::Solid),
-        Stroke::Points => (1., Dash::Points),
+        // Those of a hairline are closer.
+        Stroke::Points => (1., Dash::Pattern(&[2, 2])),
         Stroke::Dashed => (1., Dash::Dashed),
-    };
+        Stroke::Hair => (0.5, Dash::Points),
+        Stroke::DashDot => (1., Dash::Pattern(&[8, 3, 3, 3])),
+        Stroke::DashDotDot => (1., Dash::Pattern(&[8, 3, 3, 3, 3, 3])),
+        Stroke::MediumDashed => (2., Dash::Dashed),
+        Stroke::MediumDashDot | Stroke::SlantDashDot => (2., Dash::Pattern(&[4, 2, 1, 2])),
+        Stroke::MediumDashDotDot => (2., Dash::Pattern(&[4, 2, 1, 2, 1, 2])),
+    }
+}
+
+fn stroke(o: &mut Vec<Command>, l: &Side, a: (f32, f32), b: (f32, f32), px: f32) {
+    let Some((t, color)) = l else { return };
+    let (g, dash) = line_look(*t);
     let thickness = f32::max(g, px);
     let mut put = |d: f32| {
         let (dx, dy) = if a.0 == b.0 { (d, 0.) } else { (0., d) };

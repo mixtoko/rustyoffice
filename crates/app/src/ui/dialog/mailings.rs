@@ -38,9 +38,9 @@ fn remember(f: impl FnOnce(&mut crate::settings::Settings)) {
 pub(in super::super) struct Sketch {
     pub width: f32,
     pub height: f32,
-    paper: (f64, f64),
-    boxes: Vec<[f64; 4]>,
-    lines: Vec<[f64; 3]>,
+    pub paper: (f64, f64),
+    pub boxes: Vec<[f64; 4]>,
+    pub lines: Vec<[f64; 3]>,
 }
 impl Sketch {
     pub(super) fn paint(&self, o: &mut Vec<Command>, x: f32, y: f32, t: &Theme) {

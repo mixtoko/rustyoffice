@@ -50,6 +50,7 @@ mod embedded;
 mod sheet;
 mod rich_text;
 mod csv_band;
+mod object_clip;
 mod shape_clip;
 mod sheet_group;
 mod slicers;
@@ -57,6 +58,7 @@ mod controls;
 mod console;
 mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
+pub(crate) use impress::wrap::wrap as wrap_text;
 mod autocorrect;
 mod writer_layout;
 pub(crate) mod shared;
@@ -119,7 +121,8 @@ pub enum Event {
     Reading(u64, Box<::spreadsheet::csv_reading::Reading>),
     /// A CSV read with the options that were chosen.
     Imported(u64, Result<Box<(Workbook, ::spreadsheet::edit::Editor)>, String>),
-    Word(u64, Vec<Page>),
+    /// Its pages, and where the cursor begins.
+    Word(u64, Vec<Page>, Option<Box<crate::word_view::opening::Opening>>),
     Slides(u64, presentation::Presentation),
     /// Reading finished, with its warnings.
     Ready(u64, Vec<String>),
@@ -161,6 +164,8 @@ pub enum Event {
     Activate(String),
     /// The installed fonts have been read, for the list of fonts.
     Fonts,
+    /// The picture of an embedded object has been painted.
+    Painted,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// Time for the recovery copy (or autosave).
@@ -289,10 +294,12 @@ pub enum View {
 // A tab let go (closed, or its window) stops what is still being read for it.
 impl Drop for Tab {
     fn drop(&mut self) {
-        self.closed.store(true, Relaxed);
+        self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        crate::kept::release(&self.path);
         if let Some(c) = &self.conversion {
             c.store(true, Relaxed);
         }
+        crate::embedded::closed(self.id);
     }
 }
 
@@ -736,15 +743,20 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     if !m.is_file() {
         return Err("No es un archivo.".into());
     }
+    crate::kept::hold(path, closed);
+    let class = class(path);
+    if m.len() == 0 && matches!(class, Class::Foreign | Class::Unknown) {
+        return Err("El archivo está vacío.".into());
+    }
     let e = |e: ooxml::Error| e.to_string();
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
         // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
         let bullets = |n: &str| ["starsymbol", "starbats", "opensymbol"].iter().any(|s| n.eq_ignore_ascii_case(s));
         warnings.extend(f.substituted.iter().filter(|(a, _)| !bullets(a)).map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
     };
-    match class(path) {
+    match class {
         Class::Sheet => {
-            let (mut q, conv) = crate::formats::package(path)?;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut l = Workbook::from_package(&mut q, &mut |l| {
                 if !closed.load(Relaxed) {
                     sender(Event::Workbook(id, l.clone()))
@@ -776,15 +788,21 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             Ok(Some(warnings))
         }
         Class::Word => {
-            let (mut q, conv) = crate::formats::package(path)?;
+            use crate::word_view::opening;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut d = document::Document::from_package(&mut q).map_err(e)?;
             d.field_data.path = Some(path.to_string_lossy().into());
             let mut f = Fonts::default();
-            let p = layout::layout_with(&d, &mut f, &mut |p| sender(Event::Word(id, p)));
+            let look = opening::mark(&mut d);
+            let send = |mut p: Vec<Page>| {
+                let at = opening::find(&mut p, &look);
+                sender(Event::Word(id, p, at))
+            };
+            let p = layout::layout_with(&d, &mut f, &mut |p| send(p));
             let mut warnings = conv;
             warnings.extend(d.warnings.iter().cloned());
             set_fonts(&mut warnings, &f);
-            sender(Event::Word(id, p));
+            send(p);
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
                 warnings.insert(0, document::edit::DAMAGED.into());
             }
@@ -796,8 +814,8 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             if let Some(p) = crate::pdf_open::first_page(path).and_then(|mut q| presentation::read(&mut q, &mut f, &mut |_| {}).ok()) {
                 sender(Event::Slides(id, p));
             }
-            let (mut q, conv) = crate::formats::package(path)?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
+            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -933,6 +951,7 @@ impl App {
                 self.close(i);
             } else {
                 self.choose(i);
+                crate::recent::record(&path);
                 return self.check();
             }
         }
@@ -1005,11 +1024,15 @@ impl App {
         if p.password.is_none() {
             p.props = None;
         }
+        p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         p.closed = Arc::new(AtomicBool::new(false));
+        ooxml::stand_in::renumbered(p.id, id);
+        let before = p.id;
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
+        self.objects_renumbered(before, id);
         self.launch(id, path, closed);
     }
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {
@@ -1055,12 +1078,13 @@ impl App {
             return;
         }
         let p = self.tabs.remove(i);
+        // First of all: whoever is still reading it looks at this before keeping anything.
+        p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         self.password_closed(&p);
         self.objects_closed(&p);
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
-        p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
         }
@@ -1086,6 +1110,9 @@ impl App {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 if std::mem::take(&mut self.tabs[i].reloading) {
                     self.tabs[i].editor = None;
+                    if let View::Sheet(v) = &mut self.tabs[i].view {
+                        v.only.iter_mut().for_each(|o| o.moves = None);
+                    }
                 }
                 match &mut self.tabs[i].view {
                     View::Sheet(v) => v.update(l),
@@ -1095,13 +1122,16 @@ impl App {
             }
             Event::Reading(id, r) => self.csv_read(id, *r),
             Event::Imported(id, r) => self.imported(id, r),
-            Event::Word(id, p) => {
+            Event::Word(id, p, at) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 self.tabs[i].reloading = false;
                 match &mut self.tabs[i].view {
                     View::Word(v) => v.update(p),
                     View::Slides(_) => {}
                     v => *v = View::Word(Box::new(WordView::fresh(p))),
+                }
+                if let View::Word(v) = &mut self.tabs[i].view {
+                    v.opened(at);
                 }
             }
             Event::Slides(id, p) => {
@@ -1121,6 +1151,7 @@ impl App {
                 }
                 self.modify_ready(i);
                 self.offer_form(i);
+                self.say_shared(i);
                 crate::recent::record(&self.tabs[i].path);
                 if self.query.is_some() && i == self.current {
                     self.find_again();
@@ -1167,6 +1198,9 @@ impl App {
             }
             Event::Pdf(id, r, prints) => return self.pdf_done(id, r, prints),
             Event::Save(id, r) => {
+                if self.asks_over(id, SavePurpose::Plain, r.as_deref()) {
+                    return None;
+                }
                 return match r {
                     Some(r) => self.save_to(id, r),
                     None => {
@@ -1206,6 +1240,7 @@ impl App {
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
+            Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
             Event::WriterLayout(id) => self.layout_ready(id),
@@ -1216,6 +1251,12 @@ impl App {
     // ---------- Drawing ----------
 
     pub fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        // A show waits for the objects of its slide; so does whatever is exported.
+        self.painter.later = self.show.is_none() && crate::embedded::later();
+        self.paint_window(px, w, h, e);
+        self.painter.later = false;
+    }
+    fn paint_window(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         self.forget_caret();
         self.e = e;
         self.hook_spelling();
@@ -1254,6 +1295,7 @@ impl App {
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
         let area = self.content;
         // A drawing failure only affects its own tab.
+        self.tell_locked();
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             Some(View::Word(v)) => {
@@ -1493,9 +1535,12 @@ impl App {
         };
         let title = if self.password_button().is_some() { "Protegido con contraseña".into() } else { title };
         self.label(o, &title, cx, cy - 20., 22., t.text, true);
-        for (i, l) in detail.lines().take(5).enumerate() {
-            self.label(o, l, cx, cy + 10. + i as f32 * 20., 15., t.muted, true);
+        let room = (self.content[2] - 24.).max(80.);
+        let detail: Vec<String> = crate::lang::tr(&detail).lines().take(5).flat_map(|l| self.lines(l, room, 15., 4)).collect();
+        for (i, l) in detail.iter().enumerate() {
+            self.raw_label(o, l, cx, cy + 10. + i as f32 * 20., 15., t.muted, true);
         }
+        let below = cy + 34. + detail.len().saturating_sub(1) as f32 * 20.;
         if show {
             v = vec![("Ver con LibreOffice", Action::Libreoffice)];
         }
@@ -1503,8 +1548,8 @@ impl App {
         let widths: Vec<f32> = v.iter().map(|b| self.width(b.0, SIZE, false) + 20.).collect();
         let mut x = cx - (widths.iter().sum::<f32>() + 8. * (v.len().max(1) - 1) as f32) / 2.;
         for ((s, a), w) in v.iter().zip(widths) {
-            o.extend(render::frame(x, cy + 34., w, 30., 1., t.line));
-            self.button(o, s, x, cy + 34., 30., *a, t);
+            o.extend(render::frame(x, below, w, 30., 1., t.line));
+            self.button(o, s, x, below, 30., *a, t);
             x += w + 8.;
         }
     }
@@ -1700,11 +1745,15 @@ impl App {
         let options = self.option_buttons(o, x + w - right_side - 4., y + 6., t);
         let face = self.fonts.find("Carlito", false, false);
         let any = !query.text.is_empty() || !self.shared.format.empty();
+        // The buttons that replace may need more than what is right of the first field.
+        let replacing = self.width("Reemplazar", SIZE, false) + self.width("Todo", SIZE, false) + self.raw_width("A¶", 13., false) + 76.;
+        let bx_replace = x + w - right_side.max(replacing);
         for (i, (k, track, which)) in [(Some(query), "Buscar", FieldId::Search), (changes.clone(), "Reemplazar por", FieldId::ReplaceField)].into_iter().enumerate() {
             let Some(k) = k else { continue };
             let whole = w - right_side - 12.;
             // In a narrow window the second one also takes the room under the options.
             let wide = if i == 1 && whole - options < 130. { whole } else { whole - options };
+            let wide = if i == 1 { wide.min(bx_replace - x - 12.) } else { wide };
             let c = [x + 6., y + 6. + i as f32 * 34., wide.max(20.), 26.];
             let focus = self.focus == Some(which);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
@@ -1752,19 +1801,50 @@ impl App {
             bx2 += 27.;
         }
         if changes.is_some() {
-            let a = self.button(o, "Reemplazar", bx + 4., y + 39., 28., Action::Replace(false), t);
-            let b = self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
-            self.new_format_button(o, bx + 12. + a + b, y + 39., t);
+            let a = self.button(o, "Reemplazar", bx_replace + 4., y + 39., 28., Action::Replace(false), t);
+            let b = self.button(o, "Todo", bx_replace + 8. + a, y + 39., 28., Action::Replace(true), t);
+            self.new_format_button(o, bx_replace + 12. + a + b, y + 39., t);
         }
         self.paint_results(o, x, y + h + 4., w, t);
     }
 
+    /// Where to cut a word that is wider than `w`: after a bar if there is one near the end.
+    fn cut(&mut self, q: &str, size: f32, w: f32) -> Option<usize> {
+        // Beyond these it is cut without measuring the rest.
+        let mut n = q.char_indices().nth(400).map_or(q.len(), |c| c.0);
+        let mut wide = self.raw_width(&q[..n], size, false);
+        if wide <= w {
+            return (n < q.len()).then_some(n);
+        }
+        while wide > w {
+            let to = ((n as f32 * w / wide) as usize).min(n - 1);
+            n = (0..=to).rev().find(|i| q.is_char_boundary(*i)).unwrap_or(0);
+            if n == 0 {
+                return q.char_indices().nth(1).map(|c| c.0);
+            }
+            wide = self.raw_width(&q[..n], size, false);
+        }
+        let bar = q[..n].rfind(['/', '\\']).map(|i| i + 1).filter(|i| *i > n / 2);
+        Some(bar.unwrap_or(n))
+    }
     /// Text in lines no wider than a given width.
     fn lines(&mut self, s: &str, w: f32, size: f32, max: usize) -> Vec<String> {
         let mut v = vec![];
         for p in s.split('\n') {
             let mut l = String::new();
-            for q in p.split(' ') {
+            for mut q in p.split(' ') {
+                // A word wider than the line, as a path can be, is cut.
+                while let Some(n) = self.cut(q, size, w) {
+                    if !l.is_empty() {
+                        v.push(std::mem::take(&mut l));
+                    }
+                    v.push(q[..n].to_string());
+                    q = &q[n..];
+                    if v.len() >= max {
+                        v.push("…".into());
+                        return v;
+                    }
+                }
                 let con = if l.is_empty() { q.to_string() } else { format!("{l} {q}") };
                 if !l.is_empty() && self.raw_width(&con, size, false) > w {
                     v.push(std::mem::replace(&mut l, q.to_string()));
@@ -1815,10 +1895,30 @@ impl App {
 
     // ---------- Input ----------
 
-    fn find_again(&mut self) {
+    /// The results of a search in another thread that has not ended are not waited for.
+    fn stop_searching(&mut self) {
         self.search_seq += 1;
         if let Some(b) = self.searching.take() {
             b.store(true, Relaxed);
+        }
+    }
+    /// If the cells that were selected to search in them may be others now, the search is closed:
+    /// in the rest of the sheet it would change what nobody chose.
+    fn selection_moved(&mut self) -> bool {
+        let Some(p) = self.tabs.get_mut(self.current) else { return false };
+        let moves = p.editor.as_ref().map_or(0, ::spreadsheet::edit::Editor::moves);
+        let View::Sheet(v) = &mut p.view else { return false };
+        let moved = v.only.as_ref().is_some_and(|o| o.moves != Some(moves));
+        if moved {
+            v.only = None;
+            self.close_search();
+        }
+        moved
+    }
+    fn find_again(&mut self) {
+        self.stop_searching();
+        if self.selection_moved() {
+            return;
         }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
         self.cycle_options();
@@ -1829,13 +1929,13 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            let sheets = v.searched();
-            if !master.empty() && many_cells(v, &sheets) {
+            let scope = v.scope();
+            if !master.empty() && many_cells(v, &scope.sheets) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
-                    let r = crate::sheet_view::found(&l, &sheets, &master, &p);
+                    let r = crate::sheet_view::found(&l, &scope, &master, &p);
                     if !p.load(Relaxed) {
                         em(Event::Found(n, r));
                     }
@@ -1855,16 +1955,20 @@ impl App {
     }
     /// After a change, the results are brought up to date without moving the view.
     fn find_again_here(&mut self) {
+        self.stop_searching();
+        if self.selection_moved() {
+            return;
+        }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
         self.cycle_options();
         let master = self.master_of(&s);
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
-                let sheets = v.searched();
-                if many_cells(v, &sheets) {
+                let scope = v.scope();
+                if many_cells(v, &scope.sheets) {
                     self.close_search();
                 } else {
-                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &sheets, &p, &Default::default())).unwrap_or_default();
+                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default())).unwrap_or_default();
                     v.which = v.which.min(v.matches.len().saturating_sub(1));
                 }
             }
@@ -1881,7 +1985,10 @@ impl App {
         self.find_again();
         for p in &mut self.tabs {
             match &mut p.view {
-                View::Sheet(v) => v.matches.clear(),
+                View::Sheet(v) => {
+                    v.matches.clear();
+                    v.only = None;
+                }
                 View::Word(v) => {
                     v.matches.clear();
                     v.search_selection(false);
@@ -2105,11 +2212,17 @@ impl App {
             Action::Impress(o) => return self.impress_op(o),
             Action::All if self.is_presentation() => return self.slides_cmd(a),
             Action::All if self.all_picks() => {}
-            Action::All => match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                Some(View::Sheet(v)) => v.all(),
-                Some(View::Word(v)) => v.all(),
-                _ => {}
-            },
+            Action::All => {
+                if matches!(self.view(), Some(View::Word(_))) {
+                    // Just opened, it is not known what is a header.
+                    let _ = self.load_word();
+                }
+                match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    Some(View::Sheet(v)) => v.all(),
+                    Some(View::Word(v)) => v.all(),
+                    _ => {}
+                }
+            }
             _ => match self.view() {
                 Some(View::Sheet(_)) => return self.sheet_cmd(a),
                 Some(View::Word(_)) => return self.word_cmd(a),
@@ -2134,7 +2247,8 @@ impl App {
             FieldId::Common => self.common_field(),
             FieldId::Writer(i) => self.writer_field(i),
             FieldId::Notes => self.slides()?.notes_field.as_mut(),
-            FieldId::Dialog(i) => self.dialog.as_mut().map(|d| d.fields.entry(i).or_default()),
+            FieldId::Dialog(i) if self.dialog.is_some() => self.dialog.as_mut().map(|d| d.fields.entry(i).or_default()),
+            FieldId::Dialog(i) => self.form_field(i),
             FieldId::Picker => self.picker.open.as_mut().map(|p| &mut p.field),
             FieldId::Rect => self.data.bbox.as_mut(),
         }
@@ -2333,9 +2447,11 @@ impl App {
             if let FieldId::Print(k) = c {
                 self.print_focus(k);
             }
-            self.writer_focus(c);
-            if let (FieldId::Dialog(i), Some(d)) = (c, &mut self.dialog) {
-                d.focus = i;
+            if let FieldId::Dialog(i) = c {
+                match &mut self.dialog {
+                    Some(d) => d.focus = i,
+                    None => self.focus_form(i),
+                }
             }
             self.record(c, x, y, m.shift);
             if times >= 2 {
@@ -2416,6 +2532,9 @@ impl App {
                     return None;
                 }
                 let cell = self.sheet_view().and_then(|v| v.place(x, y)).is_some_and(|d| d.0.is_some() && d.1.is_some());
+                if times == 2 && cell && !m.shift && self.pivot_details(false) {
+                    return None;
+                }
                 if times == 2 && cell && !m.shift {
                     self.start_cell(None);
                     return None;
@@ -2587,7 +2706,7 @@ impl App {
         if self.imp.dialog.is_some() {
             return self.print_wheel(dy);
         }
-        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
+        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer_wheel(dy) || self.common_wheel(dy) {
             return;
         }
         if self.shared_wheel(dy) {
@@ -3019,6 +3138,8 @@ mod calc_tests;
 mod cells_tests;
 #[cfg(test)]
 mod calc_more_tests;
+#[cfg(test)]
+mod file_tests;
 #[cfg(test)]
 mod word_tests;
 #[cfg(test)]

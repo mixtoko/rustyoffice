@@ -70,7 +70,7 @@ pub use locks::{Lock, HELD, SIZED};
 mod paint;
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
-pub use arrange::Look;
+pub use arrange::{Look, Series};
 mod links;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
@@ -80,7 +80,7 @@ pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};
-pub use stroke::{ConnectorKind, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
+pub use stroke::{ConnectorKind, Leg, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {
@@ -322,6 +322,20 @@ fn prefix(root: &mut Elem, uri: &str, proposed: &str) -> String {
     let free = (0..).map(|i| if i == 0 { proposed.to_string() } else { format!("{proposed}{i}") }).find(|p| root.attr(&format!("xmlns:{p}")).is_none()).unwrap_or_default();
     root.set_attr(&format!("xmlns:{free}"), uri);
     free
+}
+/// The prefixes that something inside `e` can name relationships with: `own`, that of the slide,
+/// and those declared on the way.
+fn reference_prefixes(e: &Elem, own: &str) -> Vec<String> {
+    let mut v = vec![own.to_string()];
+    e.walk(&mut |x| v.extend(x.namespace(RNS)));
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+/// The attributes of an element that name a relationship, whatever they are called, and which one.
+fn references(e: &Elem, prefixes: &[String]) -> Vec<(String, String)> {
+    let named = |k: &str| k.split_once(':').is_some_and(|(p, _)| prefixes.iter().any(|q| q == p));
+    e.list().into_iter().filter(|(k, v)| named(k) && !v.is_empty()).map(|(k, v)| (k.to_string(), ooxml::xml::unescape(v.as_bytes()).into_owned())).collect()
 }
 /// Shapes affected by a change of place: the shape itself, or both versions of an alternate content.
 fn sites_mut(e: &mut Elem) -> Vec<&mut Elem> {
@@ -1030,6 +1044,10 @@ impl Editor {
     }
     /// Fill colour (`None`, no fill) or outline colour of the shapes.
     pub fn set_color(&mut self, i: usize, ids: &[u32], shape_outline: bool, c: Option<u32>) -> R<()> {
+        self.color_sites(i, ids, &|_| Some(shape_outline), c)
+    }
+    /// The same, asking of each shape whether it is its outline (`true`), its fill, or neither.
+    fn color_sites(&mut self, i: usize, ids: &[u32], which: &dyn Fn(&Elem) -> Option<bool>, c: Option<u32>) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -1040,6 +1058,7 @@ impl Editor {
                     if !matches!(s.local(), "sp" | "cxnSp" | "pic") {
                         continue;
                     }
+                    let Some(shape_outline) = which(s) else { continue };
                     let pre = s.prefix().to_string();
                     if s.child("spPr").is_none() {
                         let sp = x.0.new(&if pre.is_empty() { "spPr".into() } else { format!("{pre}:spPr") });
@@ -1136,18 +1155,14 @@ impl Editor {
             for f in &r.shapes {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
+                let prefixes = reference_prefixes(&c, &rp);
                 c.walk_mut(&mut |el| {
                     if el.is("cNvPr") {
                         numbers.extend(el.attr("id").map(|old| (old, next.to_string())));
                         el.set_attr("id", &next.to_string());
                         next += 1;
                     }
-                    for k in ["embed", "link", "id", "dm", "lo", "qs", "cs", "pict"] {
-                        let n = format!("{rp}:{k}");
-                        if let Some(v) = el.attr(&n).filter(|_| el.attr(&n).is_some() && (k != "id" || !el.is("cNvPr"))) {
-                            pending_items.push((el.id, n, v));
-                        }
-                    }
+                    pending_items.extend(references(el, &prefixes).into_iter().map(|(n, v)| (el.id, n, v)));
                 });
                 for (eid, n, v) in pending_items {
                     let Some(rel) = r.rels.get(&v) else { continue };
@@ -1536,7 +1551,7 @@ impl Editor {
         }
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
-        let b = self.q.write().map_err(err);
+        let b = self.q.write_linked().map_err(err);
         for (n, before) in aside {
             match before {
                 Some(c) => self.q.changes.insert(n, c),

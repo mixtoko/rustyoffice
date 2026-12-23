@@ -1,8 +1,10 @@
 //! Header and footer dialog (Insert > Header and Footer…): date, slide number and footer text,
-//! on the slide in view or on all, and not on title slides if asked.
+//! on the slide in view or on all, and not on title slides if asked. Another page has those of
+//! the printed notes and handouts, which also have a header.
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::*;
 use presentation::edit::{date_shown, today_date, FooterDate, Footer};
+use presentation::NotesPage;
 
 const DATE: u8 = 10;
 const AUTO: u8 = 11;
@@ -16,6 +18,15 @@ const FORMAT: u8 = 18;
 /// The first button that puts a field in the text.
 pub(super) const INSERT: u8 = 20;
 
+const TABS: u8 = 1;
+const NOTES_DATE: u8 = 30;
+const NOTES_AUTO: u8 = 31;
+const NOTES_FORMAT: u8 = 32;
+const NOTES_FIXED: u8 = 33;
+const NOTES_NUMBER: u8 = 34;
+const NOTES_HEADER: u8 = 35;
+const NOTES_FOOTER: u8 = 36;
+
 /// Slides read to learn how the others are.
 const LOOKED_AT: usize = 40;
 
@@ -27,6 +38,13 @@ struct FooterDialog {
     number: bool,
     footer: bool,
     skip_title_slide: bool,
+    /// What the slides had, to leave them alone if only the notes change.
+    was: Option<(Footer, bool)>,
+    /// The page of the notes in view, if there are notes, and what they have.
+    on_notes: bool,
+    notes: Option<NotesPage>,
+    notes_auto: bool,
+    notes_format: u8,
 }
 
 impl App {
@@ -57,8 +75,17 @@ impl App {
             Some(FooterDate::Fixed(s)) => s.clone(),
             _ => today_date(),
         };
-        let d = FooterDialog { date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), format: if let Some(FooterDate::Auto(k)) = p.date { k } else { 1 }, number: p.number, footer: p.text.is_some(), skip_title_slide };
-        self.open_dialog(Box::new(d), vec![(FIXED, fixed_layout), (TEXT, names::shown(&p.text.unwrap_or_default()))], DATE);
+        let notes = (!v.is_drawing()).then(|| v.notes_page());
+        let notes_format = match notes.as_ref().and_then(|n| n.date.as_ref()) {
+            Some(FooterDate::Auto(k)) => *k,
+            _ => 1,
+        };
+        let (header, foot, notes_date) = notes.as_ref().map_or_else(Default::default, |n| (n.header.clone(), n.footer.clone(), if let Some(FooterDate::Fixed(s)) = &n.date { s.clone() } else { today_date() }));
+        let notes_auto = !notes.as_ref().is_some_and(|n| matches!(n.date, Some(FooterDate::Fixed(_))));
+        let mut d = FooterDialog { was: None, on_notes: false, notes, notes_auto, notes_format, date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), format: if let Some(FooterDate::Auto(k)) = p.date { k } else { 1 }, number: p.number, footer: p.text.is_some(), skip_title_slide };
+        let fields = vec![(FIXED, fixed_layout), (TEXT, names::shown(&p.text.clone().unwrap_or_default())), (NOTES_HEADER, header), (NOTES_FOOTER, foot), (NOTES_FIXED, notes_date)];
+        d.was = Some((p, skip_title_slide));
+        self.open_dialog(Box::new(d), fields, DATE);
     }
 }
 
@@ -68,15 +95,33 @@ impl FooterDialog {
         let text = Some(names::typed(d.text(TEXT).trim())).filter(|s| self.footer && !s.is_empty());
         Footer { date, number: self.number, text }
     }
-    /// Puts it on the slide in view or on every slide.
-    fn set(&self, app: &mut App, d: &Dialog, every: bool) -> Result<(), String> {
+    /// The page of the notes as it is asked for.
+    fn notes(&self, d: &Dialog) -> Option<NotesPage> {
+        let x = self.notes.as_ref()?;
+        let line = |id| d.text(id).trim().chars().take(1000).collect::<String>();
+        let date = x.date.is_some().then(|| if self.notes_auto { FooterDate::Auto(self.notes_format) } else { FooterDate::Fixed(line(NOTES_FIXED)) });
+        Some(NotesPage { header: line(NOTES_HEADER), footer: line(NOTES_FOOTER), date, ..x.clone() })
+    }
+    fn notes_rows(&self, x: &NotesPage) -> Vec<Vec<Control>> {
+        let checkbox = |id, s: &str, on| Control::Checkbox { id, text: s.into(), on };
+        let tag = |s: &str| Control::Column(110., vec![vec![Control::Label(s.into())]]);
+        let mut v = vec![vec![tag("Encabezado"), Control::TextField { id: NOTES_HEADER, width: 300. }], vec![tag("Pie de página"), Control::TextField { id: NOTES_FOOTER, width: 300. }], vec![checkbox(NOTES_DATE, "Fecha", x.date.is_some())]];
+        if x.date.is_some() {
+            v.push(vec![Control::Label("    ".into()), checkbox(NOTES_AUTO, "Se actualiza sola", self.notes_auto)]);
+            v.push(vec![Control::Label("    ".into()), if self.notes_auto {
+                Control::Dropdown { id: NOTES_FORMAT, width: 260., options: (1..=13).map(date_shown).collect(), selected: self.notes_format.max(1) as usize - 1 }
+            } else {
+                Control::TextField { id: NOTES_FIXED, width: 260. }
+            }]);
+        }
+        v.push(vec![checkbox(NOTES_NUMBER, "Número de página", x.number)]);
+        v.push(vec![Control::Muted("Se ven al imprimir las notas y los documentos para el público.".into())]);
+        v
+    }
+    /// Puts it on the slide in view.
+    fn set(&self, app: &mut App, d: &Dialog) -> Result<(), String> {
         let p = self.footer(d);
-        let skip_title_slide = self.skip_title_slide;
-        app.with_slides(|v, _| {
-            let list: Vec<usize> = if every { (0..v.num()).collect() } else { vec![v.current] };
-            v.editor.as_mut().ok_or("no se puede editar")?.set_footer(&list, &p, skip_title_slide && every)
-        })
-        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_footer(&[v.current], &p, false)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }
 
@@ -89,7 +134,15 @@ impl Content for FooterDialog {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let checkbox = |id, s: &str, on| Control::Checkbox { id, text: s.into(), on };
-        let mut v = vec![vec![checkbox(DATE, "Fecha", self.date)]];
+        let mut v = vec![];
+        if let Some(x) = &self.notes {
+            v.push(vec![Control::Tabs { id: TABS, options: vec!["Diapositivas", "Notas y documentos"], selected: self.on_notes as usize }]);
+            if self.on_notes {
+                v.extend(self.notes_rows(x));
+                return v;
+            }
+        }
+        v.push(vec![checkbox(DATE, "Fecha", self.date)]);
         if self.date {
             v.push(vec![Control::Label("    ".into()), checkbox(AUTO, "Se actualiza sola", self.auto)]);
             v.push(vec![Control::Label("    ".into()), if self.auto {
@@ -111,10 +164,23 @@ impl Content for FooterDialog {
         v
     }
     fn button(&self) -> Option<&'static str> {
-        Some("Aplicar a todas")
+        Some(if self.on_notes { "Aceptar" } else { "Aplicar a todas" })
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        if let Some(x) = &mut self.notes {
+            match a {
+                Act::Toggle(NOTES_DATE) => x.date = if x.date.is_some() { None } else { Some(FooterDate::Auto(self.notes_format)) },
+                Act::Toggle(NOTES_NUMBER) => x.number = !x.number,
+                _ => {}
+            }
+        }
         match a {
+            Act::Choose(TABS, k) => {
+                self.on_notes = k == 1;
+                d.focus = if self.on_notes { NOTES_HEADER } else { DATE };
+            }
+            Act::Toggle(NOTES_AUTO) => self.notes_auto = !self.notes_auto,
+            Act::Choose(NOTES_FORMAT, k) => self.notes_format = (k as u8 + 1).min(13),
             Act::Toggle(DATE) => self.date = !self.date,
             Act::Toggle(AUTO) => self.auto = !self.auto,
             Act::Choose(FORMAT, k) => self.format = (k as u8 + 1).min(13),
@@ -130,7 +196,7 @@ impl Content for FooterDialog {
                     d.focus = TEXT;
                 }
             }
-            Act::Button(THIS_ONE) => match self.set(app, d, false) {
+            Act::Button(THIS_ONE) => match self.set(app, d) {
                 Ok(()) => d.close = true,
                 Err(e) => d.note = Some(e),
             },
@@ -138,6 +204,65 @@ impl Content for FooterDialog {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        self.set(app, d, true)
+        // On the page of the notes, the slides only if something was changed in theirs.
+        let mine = (self.footer(d), self.skip_title_slide);
+        let slides = (!self.on_notes || self.was.as_ref() != Some(&mine)).then_some(mine);
+        let notes = self.notes(d);
+        app.with_slides(|v, _| {
+            let every: Vec<usize> = (0..v.num()).collect();
+            v.editor.as_mut().ok_or("no se puede editar")?.all_or_nothing(|e| {
+                if let Some((f, skip)) = &slides {
+                    e.set_footer(&every, f, *skip)?;
+                }
+                notes.as_ref().map_or(Ok(()), |x| e.set_notes_page(x))
+            })
+        })
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::tests::Bench;
+    use super::*;
+
+    #[test]
+    fn the_notes_and_handouts_have_their_own() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.open_footer();
+        b.app.dialog_action(Act::Choose(TABS, 1));
+        b.paint();
+        let d = b.app.dialog.as_mut().unwrap();
+        d.set(NOTES_HEADER, "Course");
+        d.set(NOTES_FOOTER, "Foot");
+        b.app.dialog_action(Act::Toggle(NOTES_DATE));
+        b.app.dialog_action(Act::Toggle(NOTES_AUTO));
+        b.app.dialog_action(Act::Toggle(NOTES_NUMBER));
+        b.paint();
+        b.app.dialog.as_mut().unwrap().set(NOTES_FIXED, "May");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        let v = b.app.slides().unwrap();
+        let x = v.notes_page();
+        assert_eq!((x.header.as_str(), x.footer.as_str(), x.date, x.number), ("Course", "Foot", Some(FooterDate::Fixed("May".into())), true));
+        // The slides stay as they were, and it is one step.
+        assert_eq!(v.editor.as_mut().unwrap().footer(0), Footer::default());
+        b.app.make(Action::Undo);
+        let x = b.app.slides().unwrap().notes_page();
+        assert!(x.header.is_empty() && x.date.is_none() && !x.number);
+        // Both at once are one step too.
+        b.app.open_footer();
+        b.app.dialog_action(Act::Toggle(NUMBER));
+        b.app.dialog_action(Act::Toggle(TITLE_SLIDE));
+        b.app.dialog_action(Act::Choose(TABS, 1));
+        b.app.dialog.as_mut().unwrap().set(NOTES_HEADER, "Course");
+        b.app.dialog_action(Act::Accept);
+        let v = b.app.slides().unwrap();
+        assert!(v.notes_page().header == "Course");
+        let number = v.editor.as_mut().unwrap().footer(0).number;
+        b.app.make(Action::Undo);
+        let v = b.app.slides().unwrap();
+        assert!(v.notes_page().header.is_empty() && !v.editor.as_mut().unwrap().footer(0).number, "{number}");
     }
 }

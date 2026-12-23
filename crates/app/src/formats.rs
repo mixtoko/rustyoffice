@@ -43,12 +43,17 @@ pub fn pdf(p: &Path) -> bool {
 
 /// Plain text, Markdown or a web page: by extension, unless the content is of another format.
 pub fn plain(p: &Path) -> Option<document::plain::Format> {
-    let f = document::plain::Format::from_extension(&extension(p))?;
+    document::plain::Format::from_extension(&extension(p))?;
     let mut begin = vec![];
     if let Err(e) = std::fs::File::open(p).and_then(|x| x.take(8).read_to_end(&mut begin)) {
         // Deleted while it was open: the name still says how to write it.
-        return (e.kind() == std::io::ErrorKind::NotFound).then_some(f);
+        return if e.kind() == std::io::ErrorKind::NotFound { plain_in(p, &[]) } else { None };
     }
+    plain_in(p, &begin)
+}
+/// The same, knowing how the file begins.
+fn plain_in(p: &Path, begin: &[u8]) -> Option<document::plain::Format> {
+    let f = document::plain::Format::from_extension(&extension(p))?;
     let other = [&b"PK\x03\x04"[..], &binary::CFB_MAGIC, b"{\\rtf", b"%PDF-"].iter().any(|m| begin.starts_with(m));
     (!other).then_some(f)
 }
@@ -59,10 +64,14 @@ fn empty(p: &Path) -> Option<odf::Kind> {
     if !std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() == 0) {
         return None;
     }
+    empty_as(p)
+}
+/// What an empty file with this name is.
+fn empty_as(p: &Path) -> Option<odf::Kind> {
     match extension(p).as_str() {
-        "odt" | "ott" | "docx" | "docm" | "dotx" | "dotm" => Some(odf::Kind::Text),
-        "ods" | "ots" | "xlsx" | "xlsm" | "xltx" | "xltm" => Some(odf::Kind::Sheet),
-        "odp" | "otp" | "pptx" | "pptm" | "potx" | "potm" => Some(odf::Kind::Presentation),
+        "odt" | "ott" | "docx" | "docm" | "dotx" | "dotm" | "doc" | "dot" | "rtf" => Some(odf::Kind::Text),
+        "ods" | "ots" | "xlsx" | "xlsm" | "xltx" | "xltm" | "xls" | "xlt" => Some(odf::Kind::Sheet),
+        "odp" | "otp" | "pptx" | "pptm" | "potx" | "potm" | "ppsx" | "ppsm" | "ppt" | "pps" => Some(odf::Kind::Presentation),
         "odg" | "otg" => Some(odf::Kind::Drawing),
         _ => None,
     }
@@ -89,13 +98,17 @@ pub fn odf(p: &Path) -> Option<odf::Kind> {
     let mut begin = vec![0u8; 512];
     let n = f.read(&mut begin).ok()?;
     begin.truncate(n);
-    if let Some(t) = odf::kind(&begin) {
+    odf_in(p, &begin, || Package::open(p).ok())
+}
+/// The same, knowing how the file begins; `whole` opens it, if that is not enough.
+fn odf_in(p: &Path, begin: &[u8], whole: impl FnOnce() -> Option<Package>) -> Option<odf::Kind> {
+    if let Some(t) = odf::kind(begin) {
         return Some(t);
     }
     let ext = extension(p);
     if begin.starts_with(b"PK") && matches!(ext.as_str(), "odt" | "ott" | "odm" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg") {
         // `mimetype` compressed, or not first: the ZIP has to be opened.
-        let m = Package::open(p).ok()?.part("mimetype").ok()?;
+        let m = whole()?.part("mimetype").ok()?;
         let m = String::from_utf8_lossy(&m);
         return [("text", odf::Kind::Text), ("spreadsheet", odf::Kind::Sheet), ("presentation", odf::Kind::Presentation), ("graphics", odf::Kind::Drawing)]
             .into_iter()
@@ -103,7 +116,7 @@ pub fn odf(p: &Path) -> Option<odf::Kind> {
             .map(|x| x.1);
     }
     if FLAT_ODF.contains(&ext.as_str()) {
-        let s = String::from_utf8_lossy(&begin);
+        let s = String::from_utf8_lossy(begin);
         if s.contains("office:document") {
             return Some(match ext.as_str() {
                 "fodt" => odf::Kind::Text,
@@ -168,9 +181,18 @@ fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec
 
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
-    let b = std::fs::read(p).map_err(|e| e.to_string())?;
+    let (b, mut warnings) = read_unpainted(p)?;
+    Ok((if odf(p).is_some() { crate::embedded::painted(b, &mut warnings) } else { b }, warnings))
+}
+/// The same without painting the objects inside whose picture nobody else understands: for who
+/// shows them (`embedded::shown`) or does not look at them.
+fn read_unpainted(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
+    interpret(p, std::fs::read(p).map_err(|e| e.to_string())?)
+}
+/// What the file `p` has, as OOXML. It may not be there any more: only its name and its folder count.
+fn interpret(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     if b.is_empty() {
-        if let Some(k) = empty(p) {
+        if let Some(k) = empty_as(p) {
             return Ok((blank(k)?, vec![]));
         }
     }
@@ -202,8 +224,8 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     if pdf_import::is_pdf(&b, extension(p) == "pdf") {
         return crate::pdf_open::read(p, b);
     }
-    match odf(p) {
-        None => match plain(p) {
+    match odf_in(p, &b[..b.len().min(512)], || Package::from_bytes(b.clone()).ok()) {
+        None => match plain_in(p, &b) {
             Some(f) => document::plain::to_docx(&b, f),
             None => xlsb(p, b, vec![]),
         },
@@ -211,7 +233,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
             let b = crate::encrypted::open_odf(p, b)?;
             crate::modify::note(|| encryption::modify::Modify::from_odf(&b));
             let c = match t {
-                odf::Kind::Text if odf::text::is_master(&b) || extension(p) == "odm" => return crate::master::read(p, &b).map_err(|e| format!("{FOREIGN}{e}")),
+                odf::Kind::Text if is_master(p, &b) => return crate::master::read(p, &b).map_err(|e| format!("{FOREIGN}{e}")),
                 odf::Kind::Text => odf::text::to_docx(&b),
                 odf::Kind::Sheet => odf::sheets::to_xlsx(&b),
                 odf::Kind::Presentation | odf::Kind::Drawing => odf::slides::to_pptx(&b),
@@ -222,14 +244,29 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     }
 }
 
+fn is_master(p: &Path, b: &[u8]) -> bool {
+    extension(p) == "odm" || odf::text::is_master(b)
+}
+
 /// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
+    package_for(p, None)
+}
+/// The same for a tab, which paints the objects it has inside as it shows them, until it is closed
+/// (`embedded::closed`).
+pub fn package_to_show(p: &Path, tab: crate::embedded::Shown) -> Result<(Package, Vec<String>), String> {
+    package_for(p, Some(tab))
+}
+fn package_for(p: &Path, shown: Option<crate::embedded::Shown>) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
         return Package::open(p).map(|q| (noted(q, p), vec![])).map_err(|e| e.to_string());
     }
     let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
-    let (b, warnings) = read(p)?;
+    let (b, warnings) = if shown.is_some() { read_unpainted(p) } else { read(p) }?;
     let b = std::sync::Arc::new(b);
+    if let Some(tab) = shown.filter(|_| odf(p).is_some()) {
+        crate::embedded::shown(tab, &b);
+    }
     // One with a password is not left around.
     if odf(p).is_some() && !crate::encrypted::is_known(p) {
         crate::kept::read(p, before, &warnings, &b, start.elapsed());
@@ -241,7 +278,36 @@ pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
 
 /// The OOXML of a file that is already open, to start editing it.
 pub fn read_again(p: &Path) -> Result<Vec<u8>, String> {
-    crate::kept::take(p).map_or_else(|| read(p).map(|x| x.0), Ok)
+    crate::kept::take(p).map_or_else(|| read_unpainted(p).map(|x| x.0), Ok)
+}
+
+/// The same, if the file is the one that was read, being as `was` says. One that has been moved, renamed or
+/// deleted since then is still read; `None` if there is another one in its place, or there is no way to it.
+pub fn read_unchanged(p: &Path, was: Option<crate::kept::Stamp>) -> Option<Result<Vec<u8>, String>> {
+    let before = crate::kept::stamp(p);
+    let b = match before {
+        None => {
+            let b = crate::kept::held(p, was?)?;
+            // The chapters of a master document may have gone with it: it is not edited without them.
+            let master = is_master(p, &b);
+            interpret(p, b).and_then(|(b, w)| match w.into_iter().find(|w| master && !crate::kept::was_said(p, w)) {
+                Some(w) => Err(w),
+                None => Ok(b),
+            })
+        }
+        Some(_) => {
+            let b = read_again(p);
+            if before != was || before != crate::kept::stamp(p) {
+                return None;
+            }
+            b
+        }
+    };
+    if b.is_ok() {
+        crate::kept::release(p);
+    }
+    // Its marks are for whoever opens the file, not to be read.
+    Some(b.map_err(|e| crate::encrypted::prompt(&e).map(|x| x.0.to_string()).or_else(|| foreign(&e)).unwrap_or(e)))
 }
 
 /// A package about to be read by a tab: what it says about changing it is noted, and where it is.
@@ -295,6 +361,9 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         lost.extend(warnings);
         return Ok((b, lost));
     }
+    // Only ODF keeps the pictures that nobody else understands.
+    let mut lost = vec![];
+    let ooxml = if target_kind(target, own).is_none() { crate::embedded::painted(ooxml, &mut lost) } else { ooxml };
     match target_kind(target, own) {
         Some(t) => {
             let c = match t {
@@ -315,7 +384,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 warnings.retain(|w| !odf::slides::is_shaped_picture(w));
             }
             // Whatever was not translated on opening does not reach the new file either.
-            let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read(own).ok()).map(|x| x.1));
+            let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read_unpainted(own).ok()).map(|x| x.1));
             if let Some(mut before) = known {
                 before.retain(|a| !warnings.contains(a));
                 warnings.splice(0..0, before);
@@ -352,10 +421,24 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
+            let ooxml = inside_for_office(ooxml, &mut lost);
+            lost.retain(|w| !warnings.contains(w));
+            warnings.extend(lost);
             Ok((recompress(&ooxml)?, warnings))
         }
-        None => Ok((document::edit::for_word(ooxml)?.0, vec![])),
+        // It may have come from OpenDocument, and been saved as this since.
+        None => Ok((inside_for_office(document::edit::for_word(ooxml)?.0, &mut lost), lost)),
     }
+}
+
+/// What it has inside goes in the formats of Office too.
+fn inside_for_office(b: Vec<u8>, lost: &mut Vec<String>) -> Vec<u8> {
+    let b = std::sync::Arc::new(b);
+    let new = odf::objects::for_office(&b).map(|c| {
+        lost.extend(c.warnings);
+        c.bytes
+    });
+    new.unwrap_or_else(|| std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
 }
 
 /// The OpenDocument file a tab comes from, without its password, if it has macros.

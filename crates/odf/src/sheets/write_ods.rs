@@ -12,6 +12,7 @@ use ooxml::xml::{Ev, Reader, Node};
 use ooxml::Package;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Write};
+use std::sync::Arc;
 
 mod cell_styles;
 mod pivots;
@@ -27,6 +28,14 @@ const PALETTE: [Color; 64] = [
     0x0000FF, 0x00CCFF, 0xCCFFFF, 0xCCFFCC, 0xFFFF99, 0x99CCFF, 0xFF99CC, 0xCC99FF, 0xFFCC99, 0x3366FF, 0x33CCCC, 0x99CC00, 0xFFCC00,
     0xFF9900, 0xFF6600, 0x666699, 0x969696, 0x003366, 0x339966, 0x003300, 0x333300, 0x993300, 0x993366, 0x333399, 0x333333,
 ];
+
+/// The pictures of the objects of a book, each read once.
+struct Previews(ooxml::shared_parts::SharedParts);
+impl Default for Previews {
+    fn default() -> Self {
+        Previews(ooxml::shared_parts::SharedParts::new(1 << 30))
+    }
+}
 
 pub fn convert(b: &[u8]) -> ConvResult {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
@@ -141,6 +150,15 @@ struct Xlsx {
     logos: (ooxml::header_pictures::Known, super::logos::Copies),
     /// Chart objects: their folder and their `content.xml`.
     charts: Vec<(String, String)>,
+    /// Documents inside of the sheets, and what is left to read of them.
+    inside: crate::objects::Folders,
+    placed_objects: usize,
+    object_pictures: HashMap<u128, String>,
+    /// What tells apart those already looked at, by where they are in memory.
+    looked_at: HashMap<(usize, usize), u128>,
+    /// The pictures of the objects of all the sheets.
+    previews: Previews,
+    found: crate::objects::Objects,
     warnings: Vec<String>,
     used_dxfs: std::collections::BTreeSet<usize>,
     /// How many shapes have been written.
@@ -168,6 +186,21 @@ fn hex(c: Color) -> String {
     format!("#{:06x}", c & 0xFF_FFFF)
 }
 
+/// The cell where something over the cells begins, and the attributes that say its place.
+fn over_cells(c: &ooxml::form_controls::Control, sheet: &str, z: usize, cols: &[(u32, u32, f64, bool, usize)], width: f64, heights: &RowHeights) -> ((u32, u32), String) {
+    let corner = |k: usize| {
+        let (col, row) = (c.anchor[k].min(MAX_COLS - 1), c.anchor[k + 2].min(MAX_ROWS - 1));
+        (row, col, c.anchor[k + 1].min(10_000) as f64 * 0.75, c.anchor[k + 3].min(10_000) as f64 * 0.75)
+    };
+    let (a, e) = (corner(0), corner(4));
+    let place = |p: (u32, u32, f64, f64)| (column_left(cols, width, p.1) + p.2, heights.top(p.0) + p.3);
+    let (p, u) = (place(a), place(e));
+    let x = format!(
+        " table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\" draw:z-index=\"{}\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\"",
+        escaped(&dir(sheet, e.0, e.1)), cm(e.2), cm(e.3), 10_000 + z, cm((u.0 - p.0).max(1.)), cm((u.1 - p.1).max(1.)), cm(a.2), cm(a.3)
+    );
+    ((a.0, a.1), x)
+}
 fn cm(pt: f64) -> String {
     format!("{}cm", short(pt / 72. * 2.54))
 }
@@ -789,7 +822,7 @@ impl Xlsx {
                     "thin" => ("0.74pt", "solid"),
                     "medium" => ("1.75pt", "solid"),
                     "thick" => ("2.5pt", "solid"),
-                    "double" => ("2.5pt", "double"),
+                    "double" => ("1.76pt", "double"),
                     "dotted" => ("0.74pt", "dotted"),
                     "dashed" => ("0.74pt", "dashed"),
                     "dashDot" => ("0.74pt", "dash-dot"),
@@ -805,22 +838,38 @@ impl Xlsx {
             if !slanted.is_empty() {
                 c.push_str(&format!(" ro:slanted=\"{}\"", slanted.join(" ")));
             }
+            // Without the width of its two lines, LibreOffice saves it in an XLSX as a thin one.
+            const DOUBLE: &str = "0.018cm 0.026cm 0.018cm";
+            let double = |v: &str| v.contains(" double ");
             let (l, r, t, bb) = (side("left"), side("right"), side("top"), side("bottom"));
             if l.is_some() && l == r && l == t && l == bb {
-                c.push_str(&format!(" fo:border=\"{}\"", l.unwrap_or_default()));
+                let l = l.unwrap_or_default();
+                c.push_str(&format!(" fo:border=\"{l}\""));
+                if double(&l) {
+                    c.push_str(&format!(" style:border-line-width=\"{DOUBLE}\""));
+                }
             } else {
                 for (k, v) in [("left", l), ("right", r), ("top", t), ("bottom", bb)] {
                     if let Some(v) = v {
                         c.push_str(&format!(" fo:border-{k}=\"{v}\""));
+                        if double(&v) {
+                            c.push_str(&format!(" style:border-line-width-{k}=\"{DOUBLE}\""));
+                        }
                     }
                 }
             }
             if let Some(d) = side("diagonal") {
                 if b.attr("diagonalDown").is_some_and(|v| v == "1" || v == "true") {
                     c.push_str(&format!(" style:diagonal-tl-br=\"{d}\""));
+                    if double(&d) {
+                        c.push_str(&format!(" style:diagonal-tl-br-widths=\"{DOUBLE}\""));
+                    }
                 }
                 if b.attr("diagonalUp").is_some_and(|v| v == "1" || v == "true") {
                     c.push_str(&format!(" style:diagonal-bl-tr=\"{d}\""));
+                    if double(&d) {
+                        c.push_str(&format!(" style:diagonal-bl-tr-widths=\"{DOUBLE}\""));
+                    }
                 }
             }
         }
@@ -1214,24 +1263,34 @@ impl Xlsx {
         if let Some(r) = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external) {
             let mut v = ooxml::form_controls::read(q, &r.target, &rels, w.child("controls").or_else(|| w.all_items("AlternateContent").find(|a| a.find("controls").is_some()))).unwrap_or_default();
             if !v.is_empty() {
-                let heights = row_heights(&b[begin..end], default_height, default_hidden);
                 self.controls += 1;
                 let id = format!("control{}", self.controls);
                 t.push_str(&super::controls::forms(&mut v, name, &id));
+                let heights = row_heights(&b[begin..end], default_height, default_hidden);
                 for (i, c) in v.iter().enumerate() {
-                    let corner = |k: usize| {
-                        let (col, row) = (c.anchor[k].min(MAX_COLS - 1), c.anchor[k + 2].min(MAX_ROWS - 1));
-                        (row, col, c.anchor[k + 1].min(10_000) as f64 * 0.75, c.anchor[k + 3].min(10_000) as f64 * 0.75)
-                    };
-                    let (a, z) = (corner(0), corner(4));
-                    let place = |p: (u32, u32, f64, f64)| (column_left(&cols, default_width_pt, p.1) + p.2, heights.top(p.0) + p.3);
-                    let (p, u) = (place(a), place(z));
-                    d.frames.entry((a.0, a.1)).or_default().push_str(&format!(
-                        "<draw:control table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\" draw:z-index=\"{}\" draw:name=\"{id}_{n}\" draw:control=\"{id}_{n}\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\"/>",
-                        escaped(&dir(name, z.0, z.1)), cm(z.2), cm(z.3), 10_000 + i, cm((u.0 - p.0).max(1.)), cm((u.1 - p.1).max(1.)), cm(a.2), cm(a.3),
-                        n = i + 1
-                    ));
+                    let (cell, place) = over_cells(c, name, i, &cols, default_width_pt, &heights);
+                    let n = i + 1;
+                    d.frames.entry(cell).or_default().push_str(&format!("<draw:control{place} draw:name=\"{id}_{n}\" draw:control=\"{id}_{n}\"/>"));
                 }
+            }
+        }
+        if let Some(list) = w.child("oleObjects").or_else(|| w.all_items("AlternateContent").find(|a| a.find("oleObjects").is_some())) {
+            let old = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
+            let ooxml::sheet_objects::Found { objects: v, missed, unseen } = ooxml::sheet_objects::read(q, old.map(|r| &*r.target), &rels, list, &mut self.previews.0);
+            if missed || unseen {
+                self.warning(crate::objects::UNSEEN);
+            }
+            let heights = row_heights(&b[begin..end], default_height, default_hidden);
+            for (i, c) in v.iter().enumerate() {
+                let (cell, place) = over_cells(c, name, 20_000 + i, &cols, default_width_pt, &heights);
+                if let Some(x) = self.object(q, c) {
+                    d.frames.entry(cell).or_default().push_str(&format!("<draw:frame{place} draw:style-name=\"grFrame\" draw:name=\"{}\">{x}</draw:frame>", escaped(&format!("{} {}", ooxml::word("Objeto"), self.placed_objects))));
+                }
+            }
+            // Those that are left out when it is opened again.
+            let frames = |x: &str| x.matches("<draw:frame").count();
+            if !v.is_empty() && (frames(&shapes) + d.frames.values().map(|x| frames(x)).sum::<usize>() > super::read_ods::MAX_FLOATING || self.charts.len() + self.placed_objects > crate::chart::MAX_CHARTS) {
+                self.warning("Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.");
             }
         }
         if !shapes.is_empty() {
@@ -2264,6 +2323,32 @@ impl Xlsx {
         o
     }
 
+    /// What goes in the frame of an object: what it has inside, and its picture.
+    fn object(&mut self, q: &mut Package, c: &ooxml::form_controls::Control) -> Option<String> {
+        let mut x = String::new();
+        self.placed_objects += 1;
+        if let Some(o) = c.part.as_ref().and_then(|p| self.found.part(p, || q.part(p).ok(), &c.text)) {
+            x.push_str(&self.inside.set(&o));
+        } else {
+            self.warning("Algunos objetos incrustados se guardan solo con su imagen.");
+        }
+        // As it came, and none if there was none.
+        let seen = c.picture.as_ref().map(|p| ooxml::stand_in::split(p).0);
+        if let (Some(whole), Some(p)) = (&c.picture, seen.filter(|p| *p != ooxml::stand_in::NO_PICTURE)) {
+            // Those that are the same one are in the same place, and stay there: `previews` has them.
+            let at = (Arc::as_ptr(whole) as usize, p.len());
+            let k = *self.looked_at.entry(at).or_insert_with(|| ooxml::stand_in::content(p));
+            let known = self.object_pictures.get(&k).cloned();
+            let new = known.is_none();
+            let name = known.unwrap_or_else(|| format!("Pictures/object{}.{}", self.images.len() + 1, super::objects::extension(p).unwrap_or("png")));
+            x.push_str(&format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>"));
+            if new {
+                self.object_pictures.insert(k, name.clone());
+                self.images.push((name, p.to_vec()));
+            }
+        }
+        (!x.is_empty()).then_some(x)
+    }
     /// Pictures and charts of an Excel drawing as ODF frames: those that follow a cell go to
     /// `frames`, and the ones fixed on the sheet are returned.
     #[allow(clippy::too_many_arguments)]
@@ -2554,7 +2639,7 @@ impl Xlsx {
         content.push_str(&format!("<office:document-content {NS} office:version=\"1.3\"><office:scripts/><office:font-face-decls>{decl}</office:font-face-decls><office:automatic-styles>"));
         content.push_str(&self.auto);
         content.push_str(&cells);
-        if !self.images.is_empty() || !self.charts.is_empty() {
+        if !self.images.is_empty() || !self.charts.is_empty() || self.placed_objects > 0 {
             // Without a style of its own a frame gets the outline of a drawing.
             content.push_str("<style:style style:name=\"grFrame\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style>");
         }
@@ -2681,6 +2766,7 @@ impl Xlsx {
                 "bmp" => "image/bmp",
                 "emf" => "image/x-emf",
                 "wmf" => "image/x-wmf",
+                crate::objects::METAFILE_EXT => crate::objects::METAFILE_KIND,
                 _ => "image/png",
             };
             manifest.push_str(&format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", escaped(n)));
@@ -2688,6 +2774,7 @@ impl Xlsx {
         for (n, _) in &self.charts {
             manifest.push_str(&crate::chart::manifest(n));
         }
+        self.inside.all().for_each(|o| manifest.push_str(&o.manifest));
         manifest.push_str("</manifest:manifest>");
         let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice/{}</meta:generator>{}</office:meta></office:document-meta>", env!("CARGO_PKG_VERSION"), self.data.odf());
 
@@ -2709,6 +2796,10 @@ impl Xlsx {
         for (n, x) in &self.charts {
             z.start_file(format!("{n}/content.xml"), compressed).map_err(|e| bad(&e))?;
             z.write_all(x.as_bytes()).map_err(|e| bad(&e))?;
+        }
+        for (n, b) in self.inside.all().flat_map(|o| &o.parts) {
+            z.start_file(n.as_str(), compressed).map_err(|e| bad(&e))?;
+            z.write_all(b).map_err(|e| bad(&e))?;
         }
         for (n, b) in &self.images {
             z.start_file(n.as_str(), saved).map_err(|e| bad(&e))?;
@@ -2914,7 +3005,8 @@ fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u3
         } else if let Some(cf) = c.child("customFilters") {
             let mut v = vec![];
             for x in cf.all_items("customFilter") {
-                let t = x.attr("val").unwrap_or("");
+                // Excel writes "is not blank" as different from a space.
+                let t = x.attr("val").filter(|v| !v.trim().is_empty()).unwrap_or("");
                 let (op, val) = match x.attr("operator").unwrap_or("equal") {
                     "notEqual" if t.is_empty() => ("!empty", String::new()),
                     "equal" if t.is_empty() => ("empty", String::new()),

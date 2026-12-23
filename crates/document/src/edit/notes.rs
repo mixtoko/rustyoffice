@@ -2,7 +2,110 @@
 use super::comments::put_at;
 use super::*;
 
+fn is_mark(x: &Elem) -> bool {
+    x.is("footnoteRef") || x.is("endnoteRef")
+}
+fn is_normal(x: &Elem, kind: &str) -> bool {
+    x.is(kind) && x.attr("type").is_none_or(|t| t == "normal")
+}
+/// The run with the number of a note.
+fn run_of_mark(note: &Elem) -> Option<&Elem> {
+    note.elems().filter(|x| x.is("p")).flat_map(|p| p.elems()).find(|r| r.is("r") && r.elems().any(is_mark))
+}
+fn texts(h: &[Child]) -> Vec<String> {
+    h.iter().filter_map(|c| if let Child::E(x) = c { x.is("t").then(|| x.text()) } else { None }).collect()
+}
+/// What is written in the same run as the number, before it and after it: signs, or text of the note.
+fn beside_mark(note: &Elem) -> Option<[String; 2]> {
+    let r = run_of_mark(note)?;
+    let at = r.children.iter().position(|c| matches!(c, Child::E(x) if is_mark(x)))?;
+    Some([texts(&r.children[..at]).concat(), texts(&r.children[at..]).concat()])
+}
+
+/// What the elements of this part are.
+fn kind_of(root: &Elem) -> Option<&'static str> {
+    Some(match root.local() {
+        "footnotes" => "footnote",
+        "endnotes" => "endnote",
+        "comments" => "comment",
+        _ => return None,
+    })
+}
+/// The marks of notes and comments there are in a part.
+fn marks(root: &Elem, marked: &mut HashSet<(&'static str, String)>) {
+    root.walk(&mut |x| {
+        let what = match x.local() {
+            "footnoteReference" => "footnote",
+            "endnoteReference" => "endnote",
+            "commentReference" | "commentRangeStart" | "commentRangeEnd" => "comment",
+            _ => return,
+        };
+        marked.extend(x.attr("id").map(|i| (what, i)));
+    });
+}
+
 impl Editor {
+    /// The notes and the comments that are marked in some text: what they are, and their number.
+    pub(super) fn marked(&self) -> HashSet<(&'static str, String)> {
+        let mut marked = HashSet::new();
+        for root in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
+            marks(root, &mut marked);
+        }
+        // An answer goes with what it answers to.
+        let comments = &self.doc.comments;
+        for c in comments {
+            if c.parent.and_then(|p| comments.get(p)).is_some_and(|p| marked.contains(&("comment", p.id.clone()))) {
+                marked.insert(("comment", c.id.clone()));
+            }
+        }
+        marked
+    }
+    /// Those that are in the file that was opened without a mark. `None` if it cannot be told.
+    fn unmarked_before(&mut self) -> Option<HashSet<(&'static str, String)>> {
+        let now = std::mem::take(&mut self.q.changes);
+        let mut names: Vec<String> = self.q.relationships(&self.part).into_values().filter(|r| !r.external && matches!(r.kind.as_str(), "footnotes" | "endnotes" | "comments" | "header" | "footer")).map(|r| r.target).collect();
+        names.push(self.part.clone());
+        let trees: Option<Vec<Tree>> = names.iter().filter(|n| self.q.exists(n)).cloned().collect::<Vec<_>>().iter().map(|n| Tree::read(&self.q.part(n).ok()?).ok()).collect();
+        self.q.changes = now;
+        let trees = trees?;
+        let mut marked = HashSet::new();
+        let mut there = HashSet::new();
+        for t in &trees {
+            marks(&t.root, &mut marked);
+            if let Some(kind) = kind_of(&t.root) {
+                there.extend(t.root.elems().filter_map(|x| x.attr("id")).map(|i| (kind, i)));
+            }
+        }
+        there.retain(|x| !marked.contains(x));
+        Some(there)
+    }
+    /// Takes out of the package, to write it, the notes and the comments whose mark has been deleted
+    /// with the text it was in. Here they stay: undoing brings the mark back. Those that already came
+    /// without a mark are not of the ones deleted, and are written.
+    pub(super) fn leave_out_unmarked(&mut self) {
+        let marked = self.marked();
+        let gone = |kind: &'static str, x: &Elem| is_normal(x, kind) && x.attr("id").is_some_and(|i| !marked.contains(&(kind, i)));
+        if !self.others.iter().any(|p| kind_of(&p.tree.root).is_some_and(|k| p.tree.root.elems().any(|x| gone(k, x)))) {
+            return;
+        }
+        let Some(mut stay) = self.unmarked_before() else { return };
+        // An answer may have no mark of its own: it goes with what it answers to.
+        let comments = &self.doc.comments;
+        for c in comments {
+            if c.parent.and_then(|p| comments.get(p)).is_some_and(|p| !stay.contains(&("comment", p.id.clone()))) {
+                stay.remove(&("comment", c.id.clone()));
+            }
+        }
+        for p in &self.others {
+            let Some(kind) = kind_of(&p.tree.root) else { continue };
+            let gone = |x: &Elem| gone(kind, x) && x.attr("id").is_some_and(|i| !stay.contains(&(kind, i)));
+            if p.tree.root.elems().any(gone) {
+                let mut t = p.tree.clone();
+                t.root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
+                self.q.set(&p.name, t.write());
+            }
+        }
+    }
     /// Position of the part with the footnotes or the endnotes, creating it if there is none.
     pub(super) fn notes_part(&mut self, final_: bool) -> R<usize> {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
@@ -13,6 +116,159 @@ impl Editor {
         );
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{plural}+xml");
         self.editable_part(plural, plural, &mime, &is_blank, None)
+    }
+    /// The signs before and after the number of the notes, at the foot or at the end: they are
+    /// written in each note, next to its number. None if there are no notes.
+    pub fn note_signs(&mut self, final_: bool) -> Option<[String; 2]> {
+        let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
+        let p = self.part_of(plural)?;
+        let k = self.load_part(&p)?;
+        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(beside_mark).peekable();
+        v.peek()?;
+        Some(ooxml::note_signs::common(v))
+    }
+    pub fn set_note_signs(&mut self, sel: Selection, final_: bool, signs: &[String; 2]) -> R<Selection> {
+        let kind = if final_ { "endnote" } else { "footnote" };
+        let Some(old) = self.note_signs(final_) else {
+            return Err("todavía no hay notas a las que poner esos signos".into());
+        };
+        let signs = signs.each_ref().map(|s| s.chars().filter(|c| !c.is_control()).collect::<String>());
+        if signs.iter().any(|s| !s.trim().is_empty() && !ooxml::note_signs::is_sign(s)) {
+            return Err("los signos de las notas son hasta diez, sin letras ni cifras".into());
+        }
+        let k = self.notes_part(final_)?;
+        let signs = signs.map(|s| if s.trim().is_empty() { String::new() } else { s });
+        self.step(sel, false, |e| {
+            let root = &e.others[k].tree.root;
+            let (id, notes): (u32, Vec<(usize, Elem)>) = (root.id, root.children.iter().enumerate().filter_map(|(i, c)| if let Child::E(x) = c { is_normal(x, kind).then(|| (i, x.clone())) } else { None }).collect());
+            for (i, mut x) in notes {
+                if e.put_signs(&mut x, &old, &signs) {
+                    e.subst(id, i, 1, vec![Child::E(x)]);
+                }
+            }
+            e.pending.all = true;
+            e.reread()?;
+            Ok(sel)
+        })
+    }
+    /// Puts the signs in place of the old ones. Anything else that is next to the number is text of
+    /// the note, and goes to a run of its own.
+    fn put_signs(&mut self, note: &mut Elem, old: &[String; 2], signs: &[String; 2]) -> bool {
+        let Some(id) = run_of_mark(note).map(|r| r.id) else { return false };
+        let Some(p) = note.elems_mut().find(|p| p.is("p") && p.elems().any(|r| r.id == id)) else { return false };
+        let Some(i) = p.children.iter().position(|c| matches!(c, Child::E(r) if r.id == id)) else { return false };
+        let Child::E(r) = &mut p.children[i] else { return false };
+        let Some(at) = r.children.iter().position(|c| matches!(c, Child::E(x) if is_mark(x))) else { return false };
+        let mut after = r.children.split_off(at + 1);
+        let Some(mark) = r.children.pop() else { return false };
+        let mut before = std::mem::take(&mut r.children);
+        let pr = before.iter().position(|c| matches!(c, Child::E(x) if x.is("rPr"))).map(|k| before.remove(k));
+        r.children.extend(pr.clone());
+        let mut extra = [None, None];
+        for (k, h) in [&mut before, &mut after].into_iter().enumerate() {
+            let mut new = ooxml::note_signs::without(&texts(h), &old[k], k == 1).into_iter();
+            h.retain_mut(|c| match c {
+                Child::E(x) if x.is("t") => {
+                    let t = new.next().unwrap_or_default();
+                    if t != x.text() {
+                        set_t(x, &t);
+                    }
+                    !t.is_empty()
+                }
+                _ => true,
+            });
+            if !texts(h).is_empty() {
+                let mut x = self.e("r", &[]);
+                if let Some(Child::E(q)) = &pr {
+                    x.children.push(Child::E(self.tree.copy(q)));
+                }
+                x.children.append(h);
+                extra[k] = Some(Child::E(x));
+            }
+        }
+        let made = signs.each_ref().map(|s| {
+            (!s.is_empty()).then(|| {
+                let mut t = self.e("t", &[]);
+                set_t(&mut t, s);
+                Child::E(t)
+            })
+        });
+        let [first, last] = made;
+        r.children.extend(before.into_iter().chain(first).chain([mark]).chain(last).chain(after));
+        let [first, last] = extra;
+        p.children.splice(i + 1..i + 1, last);
+        p.children.splice(i..i, first);
+        true
+    }
+    /// The line above the footnotes: none is the usual one of Word. Another one is a border of the
+    /// paragraph it is in, as Word itself makes them.
+    pub fn set_note_line(&mut self, sel: Selection, line: Option<NoteLine>) -> R<Selection> {
+        let k = self.notes_part(false)?;
+        let settings = self.setup_settings_part()?;
+        let text = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(1.);
+        self.step(sel, false, |e| {
+            let root = &e.others[k].tree.root;
+            let at = root.children.iter().position(|c| matches!(c, Child::E(x) if x.attr("type").as_deref() == Some("separator")));
+            let old = at.and_then(|i| if let Child::E(x) = &root.children[i] { Some(x.clone()) } else { None });
+            // The one of the pages where a note goes on, if there is one.
+            let next = root.elems().find(|x| x.attr("type").as_deref() == Some("continuationSeparator")).and_then(|x| x.attr("id"));
+            let least = root.elems().filter_map(|x| x.attr("id")?.parse::<i64>().ok()).min().unwrap_or(0).min(0);
+            let id = old.as_ref().and_then(|x| x.attr("id")).unwrap_or_else(|| least.saturating_sub(1).to_string());
+            let root = root.id;
+            // The room it takes stays as it was.
+            let spacing = old.as_ref().and_then(|x| x.child("p")?.child("pPr")?.child("spacing").cloned());
+            let mut pp = e.e("pPr", &[]);
+            let mut run = None;
+            match line {
+                None => run = Some(e.xml("<w:r><w:separator/></w:r>")),
+                Some(l) if l.thickness > 0. => {
+                    let mut b = e.e("pBdr", &[]);
+                    let sz = ((l.thickness.min(NoteLine::THICKEST) * 8.).round() as u32).max(2).to_string();
+                    let top = e.e("top", &[("val", "single"), ("sz", &sz), ("space", "1"), ("color", &format!("{:06X}", l.color & 0xFFFFFF))]);
+                    b.children.push(Child::E(top));
+                    pp.children.push(Child::E(b));
+                }
+                _ => {}
+            }
+            let spacing = spacing.unwrap_or_else(|| e.e("spacing", &[("after", "0"), ("line", "240"), ("lineRule", "auto")]));
+            pp.children.push(Child::E(spacing));
+            if let Some(l) = line.filter(|l| l.thickness > 0.) {
+                let (a, b) = l.sides();
+                let tw = |v: f32| ((v * text * 20.).round() as i64).to_string();
+                let ind = e.e("ind", &[("left", &tw(a)), ("right", &tw(b))]);
+                pp.children.push(Child::E(ind));
+            }
+            let mut p = e.e("p", &[]);
+            p.children.push(Child::E(pp));
+            p.children.extend(run.map(Child::E));
+            let mut x = e.e("footnote", &[("type", "separator"), ("id", &id)]);
+            x.children.push(Child::E(p));
+            e.subst(root, at.unwrap_or(0), usize::from(at.is_some()), vec![Child::E(x)]);
+            // Word only takes it for the separator if the settings say so.
+            let r = &e.others[settings].tree.root;
+            let sid = r.id;
+            let pr = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is("footnotePr")));
+            let mut x = pr.and_then(|i| if let Child::E(x) = &r.children[i] { Some(x.clone()) } else { None }).unwrap_or_else(|| e.e("footnotePr", &[]));
+            let mut missing: Vec<String> = [Some(id), next].into_iter().flatten().collect();
+            missing.dedup();
+            missing.retain(|id| !x.elems().any(|y| y.is("footnote") && y.attr("id").as_ref() == Some(id)));
+            if !missing.is_empty() {
+                for id in &missing {
+                    let y = e.e("footnote", &[("id", id)]);
+                    x.children.push(Child::E(y));
+                }
+                match pr {
+                    Some(i) => e.subst(sid, i, 1, vec![Child::E(x)]),
+                    None => {
+                        let i = e.after_even_and_odd(settings, "footnotePr");
+                        e.subst(sid, i, 0, vec![Child::E(x)]);
+                    }
+                }
+            }
+            e.pending.all = true;
+            e.reread()?;
+            Ok(sel)
+        })
     }
     /// Inserts a note at the cursor and leaves the cursor in its text.
     pub fn insert_note(&mut self, sel: Selection, final_: bool) -> R<Selection> {
@@ -29,6 +285,7 @@ impl Editor {
         });
         let id = (max + 1).to_string();
         let like = self.look_of_notes(k, kind);
+        let signs = self.note_signs(final_);
         let mut inside = 0;
         let r = self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
@@ -46,6 +303,9 @@ impl Editor {
             ));
             if let Some(p) = like.as_ref().and_then(|_| note.child_mut("p")) {
                 e.dress_note(p, like.as_ref().unwrap());
+            }
+            if let Some(s) = &signs {
+                e.put_signs(&mut note, &Default::default(), s);
             }
             inside = note.elems().find(|p| p.is("p")).map_or(0, |p| p.id);
             let root = &e.others[k].tree.root;

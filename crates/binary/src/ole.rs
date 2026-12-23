@@ -7,8 +7,11 @@ use ooxml::embedded::{by_ext, clean_name, format, Format, MAX_BYTES};
 
 #[derive(Debug)]
 pub enum Inside {
-    /// A document that can be opened, translated if it was in an old format.
+    /// A document that can be opened.
     Document(Vec<u8>, Format),
+    /// One in an old format, translated: `ext` and `bytes` are those of the original, and
+    /// `warnings` what the translation leaves out.
+    Old { ext: &'static str, bytes: Vec<u8>, document: Vec<u8>, format: Format, warnings: Vec<String> },
     /// A file, with the name to save it as.
     File { name: String, bytes: Vec<u8> },
 }
@@ -40,23 +43,19 @@ pub fn inside(b: Vec<u8>) -> Inside {
             }
         }
     }
-    let old = |ext: &str, r: crate::ConvResult| match r {
-        Ok(d) => by_ext(ext).map(|f| Inside::Document(d.bytes, f)),
-        Err(_) => None,
-    };
     let kind = crate::kind(&b);
     let (read, ext) = match kind {
-        Some(crate::Kind::Text) => (old("docx", crate::doc::to_docx(&b)), "doc"),
-        Some(crate::Kind::Sheet) => (old("xlsx", crate::xls::to_xlsx(&b)), "xls"),
-        Some(crate::Kind::Presentation) => (old("pptx", crate::ppt::to_pptx(&b)), "ppt"),
+        Some(crate::Kind::Text) => (crate::doc::to_docx(&b).ok().zip(by_ext("docx")), "doc"),
+        Some(crate::Kind::Sheet) => (crate::xls::to_xlsx(&b).ok().zip(by_ext("xlsx")), "xls"),
+        Some(crate::Kind::Presentation) => (crate::ppt::to_pptx(&b).ok().zip(by_ext("pptx")), "ppt"),
         Some(crate::Kind::Encrypted) => {
             let has = |n: &str| c.find(n).is_some();
             (None, if has("WordDocument") { "doc" } else if has("Workbook") || has("Book") { "xls" } else if has("PowerPoint Document") { "ppt" } else { "bin" })
         }
         None => (None, "bin"),
     };
-    if let Some(d) = read {
-        return d;
+    if let Some((d, format)) = read {
+        return Inside::Old { ext, bytes: b, document: d.bytes, format, warnings: d.warnings };
     }
     if kind.is_none() {
         if let Some((name, d)) = c.stream("\u{1}Ole10Native").and_then(|n| native(&n)) {

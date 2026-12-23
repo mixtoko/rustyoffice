@@ -13,8 +13,10 @@ mod keyboard;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Hr {
     /// Find option: match case (0), whole words (1), regular expression (2), all the sheets (3),
-    /// accents aside (4) or only in what is selected (5).
+    /// accents aside (4), only in what is selected (5), whole cells (6) or in the formulas (7).
     Choice(u8),
+    /// The options that only the sheets have, in a menu.
+    More,
     /// Shows or hides the list of every result.
     FindAll,
     /// Selects everything found.
@@ -41,6 +43,10 @@ pub(super) struct Tools {
     pub options: Options,
     /// Searches all the sheets of a workbook.
     pub everywhere: bool,
+    /// Only the cells that are what is looked for, with nothing else.
+    pub whole: bool,
+    /// In the formulas instead of their results.
+    pub formulas: bool,
     /// Why the regular expression being typed is not valid.
     pub failure: Option<RegexError>,
     pub list: Option<List>,
@@ -79,6 +85,7 @@ impl App {
         match Pattern::new(s, self.herr.options) {
             Ok(p) => {
                 self.herr.failure = None;
+                let p = if self.herr.whole && matches!(self.view(), Some(View::Sheet(_))) { p.whole() } else { p };
                 Some(p.with_format(self.shared.format.clone()))
             }
             Err(f) => {
@@ -97,22 +104,32 @@ impl App {
             v.search = o;
             v.format = f;
         }
-        let everywhere = self.herr.everywhere;
+        let (everywhere, formulas) = (self.herr.everywhere, self.herr.formulas);
         if let Some(v) = self.sheet_view() {
-            v.everywhere = everywhere;
+            (v.everywhere, v.in_formulas) = (everywhere, formulas);
         }
     }
     pub(super) fn tools_op(&mut self, h: Hr) -> Option<WindowCommand> {
         match h {
+            Hr::More => self.open_find_menu(),
             Hr::Choice(i) => {
                 let o = &mut self.herr.options;
                 match i {
                     4 => o.accents = !o.accents,
+                    8 => {
+                        o.similar = !o.similar;
+                        o.regex &= !o.similar;
+                    }
                     5 => self.only_selected(),
                     3 => self.herr.everywhere = !self.herr.everywhere,
                     0 => o.caps = !o.caps,
                     1 => o.word = !o.word,
-                    _ => o.regex = !o.regex,
+                    6 => self.herr.whole = !self.herr.whole,
+                    7 => self.herr.formulas = !self.herr.formulas,
+                    _ => {
+                        o.regex = !o.regex;
+                        o.similar &= !o.regex;
+                    }
                 }
                 self.find_again();
             }
@@ -139,6 +156,14 @@ impl App {
         }
         None
     }
+    /// The find options of a sheet that are used less.
+    fn open_find_menu(&mut self) {
+        let on = [self.herr.whole, self.herr.formulas];
+        let items = [("Celdas enteras", "Alt+L"), ("En las fórmulas", "Alt+M")];
+        let v = items.iter().zip(on).enumerate().map(|(i, ((s, k), on))| bar::op(format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s)), k, Action::Herr(Hr::Choice(6 + i as u8)))).collect();
+        let Some(c) = self.areas.iter().find(|z| z.1 == Action::Herr(Hr::More)).map(|z| z.0) else { return };
+        self.open_menu(c[0], c[1] + c[3] + 1., v);
+    }
     fn several_sheets(&self) -> bool {
         matches!(self.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().filter(|h| !h.hidden).count() > 1)
     }
@@ -146,19 +171,38 @@ impl App {
     fn selection_to_search(&self) -> Option<bool> {
         match self.view() {
             Some(View::Word(v)) if v.slides.is_none() => (v.within().is_some() || v.selects_paragraphs()).then_some(v.within().is_some()),
+            Some(View::Sheet(v)) => {
+                let r = v.selections();
+                // Merged cells are one.
+                let one = |r: &::spreadsheet::Range| (r.f0, r.c0) == (r.f1, r.c1) || v.workbook.sheets.get(v.idx).is_some_and(|h| h.merged.contains(r));
+                let many = r.len() > 1 || r.first().is_some_and(|r| !one(r));
+                (v.only.is_some() || many).then_some(v.only.is_some())
+            }
             _ => None,
         }
     }
-    /// The search opened over several selected paragraphs is only in them.
+    /// The search opened over several selected paragraphs or cells is only in them: going to the
+    /// first result selects another thing.
     pub(super) fn search_what_is_selected(&mut self) {
         if self.selection_to_search() == Some(false) {
             self.only_selected();
         }
     }
     fn only_selected(&mut self) {
-        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            let on = v.within().is_none();
-            v.search_selection(on);
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let moves = Some(p.editor.as_ref().map_or(0, ::spreadsheet::edit::Editor::moves));
+        match &mut p.view {
+            View::Word(v) => {
+                let on = v.within().is_none();
+                v.search_selection(on);
+            }
+            View::Sheet(v) => {
+                v.only = match v.only.take() {
+                    Some(_) => None,
+                    None => Some(crate::sheet_view::Only { sheet: v.idx, ranges: v.selections(), moves }),
+                }
+            }
+            _ => {}
         }
     }
     /// Selects all the results at once and leaves the search, so that a format or a key is for them.
@@ -232,13 +276,17 @@ impl App {
     pub(super) fn tools_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
         self.query.as_ref()?;
         if m.alt && !m.ctrl {
+            let sheet = matches!(self.view(), Some(View::Sheet(_)));
             let a = match k {
                 Key::Char('c') => Hr::Choice(0),
                 Key::Char('w') => Hr::Choice(1),
                 Key::Char('r') => Hr::Choice(2),
                 Key::Char('q') => Hr::Choice(4),
+                Key::Char('p') => Hr::Choice(8),
                 Key::Char('x') if self.selection_to_search().is_some() => Hr::Choice(5),
                 Key::Char('s') if self.several_sheets() => Hr::Choice(3),
+                Key::Char('l') if sheet => Hr::Choice(6),
+                Key::Char('m') if sheet => Hr::Choice(7),
                 Key::Enter => Hr::FindAll,
                 Key::Char('f') => return Some(self.shared_cmd(shared::Cmd::FindFormat)),
                 _ => return None,
@@ -285,6 +333,7 @@ impl App {
             ("Aa", b.caps, "Distinguir mayúsculas (Alt+C)", choice(0)),
             ("á=a", b.accents, "No distinguir los acentos (Alt+Q)", choice(4)),
             ("«ab»", b.word, "Solo palabras completas (Alt+W)", choice(1)),
+            ("a≈o", b.similar, "Palabras parecidas (Alt+P)", choice(8)),
             (".*", b.regex, "Expresiones regulares (Alt+R)", choice(2)),
             ("A¶", format, "Buscar por formato y estilo (Alt+F)", Action::Shared(shared::Cmd::FindFormat)),
         ];
@@ -293,6 +342,9 @@ impl App {
         }
         if let Some(on) = self.selection_to_search() {
             buttons.push((crate::lang::tr("Selección"), on, "Buscar solo en lo elegido (Alt+X)", choice(5)));
+        }
+        if matches!(self.view(), Some(View::Sheet(_))) {
+            buttons.push(("…", self.herr.whole || self.herr.formulas, "Celdas enteras o en las fórmulas", Action::Herr(Hr::More)));
         }
         let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
         let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
@@ -505,6 +557,188 @@ mod tests {
         assert_eq!((text(&b, here, "B3"), text(&b, other, "F1")), ("al norte".into(), "Norte lejano".into()));
     }
 
+    #[test]
+    fn whole_cells_formulas_and_the_selection() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("ab\t1\nabc\t2\nab\t=B1+B2\nx\t3\n");
+        b.paint();
+        find(&mut b, "ab");
+        let got = |b: &Bench| match b.app.view() {
+            Some(View::Sheet(v)) => v.matches.iter().map(|m| (m.1, m.2)).collect::<Vec<_>>(),
+            _ => panic!("not a sheet"),
+        };
+        assert_eq!(got(&b), [(0, 0), (1, 0), (2, 0)]);
+        alt(&mut b, Key::Char('l'));
+        assert_eq!(got(&b), [(0, 0), (2, 0)]);
+        alt(&mut b, Key::Char('l'));
+        find(&mut b, "3");
+        assert_eq!(got(&b), [(2, 1), (3, 1)]);
+        find(&mut b, "b1");
+        assert!(got(&b).is_empty());
+        alt(&mut b, Key::Char('m'));
+        assert_eq!(got(&b), [(2, 1)]);
+        // Replaced in the formula itself.
+        b.action(Action::ReplaceField);
+        write(&mut b, "B4");
+        b.action(Action::Replace(true));
+        let text = |b: &Bench, f, c| match b.app.view() {
+            Some(View::Sheet(v)) => v.workbook.visible(&v.workbook.sheets[0], f, c),
+            _ => String::new(),
+        };
+        assert_eq!(text(&b, 2, 1), "5");
+        b.action(Action::CloseSearch);
+        // One cell alone is no place to search in.
+        b.a("A1");
+        find(&mut b, "ab");
+        alt(&mut b, Key::Char('x'));
+        assert_eq!(got(&b).len(), 3);
+        b.action(Action::CloseSearch);
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        find(&mut b, "ab");
+        assert_eq!(got(&b), [(1, 0), (2, 0)]);
+        alt(&mut b, Key::Char('x'));
+        assert_eq!(got(&b).len(), 3);
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        alt(&mut b, Key::Char('x'));
+        assert_eq!(got(&b), [(1, 0), (2, 0)]);
+        // Going through them does not narrow it, and closing the bar forgets it.
+        b.action(Action::Next(1));
+        b.action(Action::Next(1));
+        assert_eq!(got(&b), [(1, 0), (2, 0)]);
+        b.action(Action::Herr(Hr::More));
+        b.key(Key::Esc, false);
+        b.action(Action::CloseSearch);
+        b.a("A1");
+        find(&mut b, "ab");
+        assert_eq!(got(&b).len(), 3);
+    }
+
+    #[test]
+    fn each_option_has_its_key() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("casa\ncosa\ncasas y cosas\n");
+        b.a("D9");
+        find(&mut b, "casa");
+        let press = |b: &mut Bench, k: char| b.app.key(Key::Char(k), Mods { alt: true, ..Default::default() }, None);
+        let state = |b: &Bench| (b.app.herr.options.similar, b.app.herr.whole, b.app.herr.formulas);
+        assert_eq!((state(&b), b.app.match_count().0), ((false, false, false), 2));
+        press(&mut b, 'p');
+        assert_eq!((state(&b), b.app.match_count().0), ((true, false, false), 3));
+        press(&mut b, 'l');
+        assert_eq!((state(&b), b.app.match_count().0), ((true, true, false), 2));
+        press(&mut b, 'p');
+        assert_eq!((state(&b), b.app.match_count().0), ((false, true, false), 1));
+        press(&mut b, 'm');
+        assert_eq!(state(&b), (false, true, true));
+    }
+    /// What was selected to search in is a place of the workbook as it was: if sheets, rows or
+    /// columns move, «replace all» must not change other cells.
+    #[test]
+    fn the_selection_is_forgotten_when_the_workbook_moves() {
+        use ::spreadsheet::edit::{Axis2, Editor};
+        use ::spreadsheet::Workbook;
+        type Change = fn(&mut Editor, &mut Workbook) -> Result<(), String>;
+        let changes: [(&str, Change); 9] = [
+            ("insert rows", |e, l| e.insert(l, 0, Axis2::Rows, 0, 1)),
+            ("delete rows", |e, l| e.remove_rows(l, 0, 0, 1)),
+            ("insert columns", |e, l| e.insert(l, 0, Axis2::Columns, 0, 1)),
+            ("delete columns", |e, l| e.insert(l, 0, Axis2::Columns, 0, -1)),
+            ("move the sheet", |e, l| e.move_sheet(l, 0, 1)),
+            ("insert a sheet", |e, l| e.add_sheet(l, 0).and_then(|i| e.move_sheet(l, i, 0))),
+            ("delete the sheet", |e, l| e.remove_sheet(l, 0)),
+            ("hide the sheet", |e, l| e.hide_sheet(l, 0, true)),
+            ("move cells", |e, l| e.insert(l, 0, Axis2::Rows, 2, 3)),
+        ];
+        for (name, change) in changes {
+            for undone in [false, true] {
+                let mut b = Bench::new();
+                b.app.make(Action::New);
+                b.action(Action::NewSheet);
+                for i in [1, 0] {
+                    b.app.sheet_view().unwrap().go_to_sheet(i);
+                    b.a("A1");
+                    // Only those of the first sheet with a «yes» are going to be selected.
+                    b.app.paste(if i == 0 { "ab\tab\tno\nab\tab\tyes\nab\tab\tyes\nab\tab\tno\nab\tab\tno\n" } else { "ab\tab\tno\nab\tab\tno\nab\tab\tno\nab\tab\tno\n" });
+                }
+                let run = |b: &mut Bench| b.app.edit(|e, v| change(e, &mut v.workbook)).unwrap_or_else(|| panic!("{name}: {:?}", b.app.tabs[0].note));
+                if undone {
+                    run(&mut b);
+                    b.app.sheet_view().unwrap().go_to_sheet(0);
+                }
+                let place = if undone { "A1:B1" } else { "A2:B3" };
+                b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(place).unwrap());
+                find(&mut b, "ab");
+                assert_eq!(b.app.sheet_view().unwrap().only.as_ref().map(|x| x.ranges.len()), Some(1), "{name}");
+                b.action(Action::ReplaceField);
+                write(&mut b, "zz");
+                let had = |b: &mut Bench| {
+                    let l = &b.app.sheet_view().unwrap().workbook;
+                    l.sheets.iter().map(|h| (0..12).flat_map(|f| (0..5).map(move |c| (f, c))).filter(|(f, c)| l.visible(h, *f, *c) == "zz").count()).sum::<usize>()
+                };
+                if undone { b.app.sheet_undo(false) } else { run(&mut b) }
+                b.paint();
+                b.app.replace(true);
+                // The bar is closed: nothing is replaced until it is asked for again.
+                assert!(b.app.query.is_none(), "{name}, undone: {undone}");
+                assert_eq!(had(&mut b), 0, "{name}, undone: {undone}");
+                assert!(b.app.sheet_view().unwrap().only.is_none(), "{name}, undone: {undone}");
+            }
+        }
+        // Writing in the cells does not move them.
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("ab\nab\nab\n");
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        find(&mut b, "ab");
+        b.action(Action::ReplaceField);
+        write(&mut b, "zz");
+        b.action(Action::Replace(false));
+        b.app.sheet_undo(false);
+        b.action(Action::Replace(true));
+        let l = &b.app.sheet_view().unwrap().workbook;
+        assert_eq!((0..3).map(|f| l.visible(&l.sheets[0], f, 0)).collect::<Vec<_>>(), ["ab", "zz", "zz"]);
+    }
+    /// The results of a search that began before a change are of cells that may be others now.
+    #[test]
+    fn late_results_of_before_a_change_are_not_used() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste(&format!("x\naguja\n{}aguja\n", "x\n".repeat(60_000)));
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::single(0, 0));
+        find(&mut b, "aguja");
+        assert!(b.app.sheet_view().unwrap().only.is_none());
+        assert!(b.app.searching.is_some());
+        // What is left is searched here and now, before the other one ends.
+        b.app.edit(|e, v| e.remove_rows(&mut v.workbook, 0, 2, 59_990)).unwrap();
+        let now = |b: &mut Bench| b.app.sheet_view().unwrap().matches.clone();
+        let right = now(&mut b);
+        assert_eq!(right, [(0, 1, 0), (0, 12, 0)]);
+        assert!(b.app.searching.is_none());
+        while let Ok(e) = b.rx.recv_timeout(std::time::Duration::from_millis(500)) {
+            b.app.handle_event(e);
+        }
+        assert_eq!(now(&mut b), right);
+    }
+    /// A file that changes on disk is another workbook.
+    #[test]
+    fn the_selection_is_forgotten_when_the_file_is_read_again() {
+        let mut b = Bench::new();
+        let tmp = testdir::TempDir::new("only-reload");
+        let p = tmp.join("a.csv");
+        std::fs::write(&p, "ab\nab\nab\n").unwrap();
+        b.app.open(p.clone());
+        b.wait();
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        find(&mut b, "ab");
+        assert_eq!(b.app.match_count().0, 2);
+        std::fs::write(&p, "ab\nab\nab\nab and more\n").unwrap();
+        b.app.open(p);
+        b.wait();
+        assert!(b.app.query.is_none() && b.app.sheet_view().unwrap().only.is_none());
+    }
+
     /// Ten sheets of 100,000 rows. SHEETS=1 looks only in the first one, NONE=1 in none.
     /// `cargo test --release -p app time_all_the_sheets -- --ignored --nocapture`
     #[test]
@@ -526,7 +760,7 @@ mod tests {
         write(&mut b, "Cliente 777");
         println!("eleven keys, painted: {:?}", t.elapsed());
         let (l, sheets, p) = match b.app.view() {
-            Some(View::Sheet(v)) => (v.workbook.clone(), v.searched(), b.app.master_of("Cliente 777").unwrap()),
+            Some(View::Sheet(v)) => (v.workbook.clone(), v.scope(), b.app.master_of("Cliente 777").unwrap()),
             _ => panic!("not a sheet"),
         };
         let t = std::time::Instant::now();
@@ -650,6 +884,10 @@ mod tests {
         assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 2));
         alt(&mut b, Key::Char('q'));
         assert_eq!(b.app.match_count().0, 3, "accents aside");
+        alt(&mut b, Key::Char('r'));
+        alt(&mut b, Key::Char('p'));
+        assert!(b.app.herr.options.similar && !b.app.herr.options.regex && b.app.match_count().0 >= 3, "similar");
+        alt(&mut b, Key::Char('p'));
         alt(&mut b, Key::Char('x'));
         assert_eq!(b.app.match_count().0, 4, "everywhere");
         // All of them chosen, and what is done next is for all.
@@ -697,7 +935,7 @@ mod tests {
     }
 
     #[test]
-    fn text_to_rtf_is_a_copy() {
+    fn a_new_text_is_the_rtf_it_is_saved_as() {
         let d = testdir::TempDir::new("rtf");
         std::fs::create_dir_all(&d).unwrap();
         let mut b = Bench::new();
@@ -709,7 +947,14 @@ mod tests {
         b.app.save_to(id, d.join("a.rtf"));
         let r = std::fs::read_to_string(d.join("a.rtf")).unwrap();
         assert!(r.starts_with("{\\rtf1") && r.contains("A\\u241?o \\{1\\}"), "{r}");
-        assert!(b.app.tabs[b.app.current].is_modified(), "the document is still the unsaved one");
+        let p = &b.app.tabs[b.app.current];
+        assert!(!p.is_modified() && p.path == d.join("a.rtf"));
+        // One that has its own file leaves a copy, and goes on with it.
+        b.app.save_to(id, d.join("b.docx"));
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.app.save_to(id, d.join("c.rtf"));
+        let p = &b.app.tabs[b.app.current];
+        assert!(p.is_modified() && p.path == d.join("b.docx") && d.join("c.rtf").exists());
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

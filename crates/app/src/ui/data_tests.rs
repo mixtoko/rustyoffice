@@ -79,6 +79,23 @@ fn pivot_table_from_menu() {
     // Undo goes back to the old values.
     b.key(Key::Char('z'), true);
     assert_eq!(b.cell("B5"), "42");
+    // A double click on a value shows its rows in a new sheet; on a label there is none.
+    b.a("B3");
+    b.app.press(b.app.mouse.0, b.app.mouse.1, Mods::default(), 2);
+    b.paint();
+    assert_eq!((b.data_workbook().workbook.sheets.len(), b.cell("A1"), b.cell("A2"), b.cell("A4")), (3, "Region".into(), "Norte".into(), "".into()));
+    let p = b.app.tabs.last_mut().unwrap();
+    let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { panic!("not a sheet") };
+    let n = v.idx;
+    let see = |l: &::spreadsheet::Workbook| (0..5).flat_map(|f| (0..5).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[n], f, c)).collect::<Vec<_>>();
+    let ods = odf::sheets::from_xlsx(&e.bytes(&v.workbook).unwrap()).unwrap().bytes;
+    let back = odf::sheets::to_xlsx(&ods).unwrap().bytes;
+    assert_eq!(see(&::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(back).unwrap(), &mut |_| {}).unwrap()), see(&v.workbook));
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.data_workbook().workbook.sheets.len(), 2);
+    b.a("A3");
+    b.action(Action::Data(DataAction::Behind));
+    assert_eq!(b.data_workbook().workbook.sheets.len(), 2);
     // Changing it: Ventas becomes a count.
     b.action(Action::Dialog(super::dialog::Act::DataMenu));
     b.action(Action::Data(DataAction::Pivot));
@@ -351,6 +368,9 @@ fn import_ambiguous_csv() {
     assert!(b.app.data.panel.is_none());
     b.open("dudoso.csv", b"Informe\nfecha|importe\n03/04/2024|1.5\n");
     let Some(Panel::Csv(_)) = &b.app.data.panel else { panic!("no dialog") };
+    // Clicking outside does not throw away what was being opened.
+    b.click(5., 595.);
+    assert!(b.app.data.panel.is_some());
     // Start at line 2, decimal point, first column as month-day-year.
     b.action(Action::Data(DataAction::Focus(1)));
     b.app.key(Key::Char('2'), Mods::default(), Some("2"));

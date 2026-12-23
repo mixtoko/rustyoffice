@@ -5,6 +5,7 @@ mod lang;
 mod activation;
 mod a11y;
 mod settings;
+mod screens;
 mod support;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod dnd;
@@ -16,6 +17,7 @@ mod component;
 mod embedded;
 mod encrypted;
 mod file_link;
+mod file_lock;
 mod formats;
 mod instance;
 mod kept;

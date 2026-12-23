@@ -94,6 +94,8 @@ impl Defs {
 /// What is written to `office:styles` from anywhere: gradients, images, arrowheads, dashes.
 #[derive(Default)]
 struct CommonStyles {
+    /// The element of each embedded object.
+    objects: Vec<String>,
     gradients: Defs,
     /// Transparencies that run like a gradient.
     veils: Defs,
@@ -136,6 +138,10 @@ struct Ctx<'a> {
     para_shape: Option<u32>,
 }
 impl Ctx<'_> {
+    /// The object a picture is of, which goes before it.
+    fn object(&self, f: &Shape) -> &str {
+        f.object.as_ref().and_then(|(i, _)| self.com.objects.get(*i)).map_or("", |x| x)
+    }
     fn id_odf(&self, k: u32) -> String {
         format!("id{}_{k}", self.page_idx)
     }
@@ -159,14 +165,26 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         Kind::Image { middle, clip } if clip.iter().any(|v| *v != 0.) => Some(*middle),
         _ => None,
     }).collect();
+    let of_objects: std::collections::HashSet<usize> = every(p).filter(|f| f.object.is_some()).filter_map(|f| if let Kind::Image { middle, .. } = &f.kind { Some(*middle) } else { None }).collect();
     for (i, m) in p.media.iter().enumerate() {
+        // One that only stood for an object goes as it came, or not at all.
+        let stands = if of_objects.contains(&i) { z.read(&m.origin).filter(|b| ooxml::stand_in::is(b)) } else { None };
+        let stands = stands.map(|b| ooxml::stand_in::split(&b).0.to_vec());
+        if stands.as_deref() == Some(ooxml::stand_in::NO_PICTURE) {
+            media.push(String::new());
+            continue;
+        }
         let n = m.name.as_ref().map_or_else(|| format!("Pictures/imagen{}.{}", i + 1, m.ext), |n| super::media::sound_path(i + 1, n));
         if clipped.contains(&i) || bullets.contains(&i) {
             if let Some(t) = z.natural_size(&m.origin) {
                 sizes.insert(i, t);
             }
         }
-        if z.copy(&m.origin, &n, &mut w) {
+        let written = match stands {
+            Some(b) => w.start_file(n.as_str(), op).is_ok() && w.write_all(&b).is_ok(),
+            None => z.copy(&m.origin, &n, &mut w),
+        };
+        if written {
             let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{}\"/>", xml_escape(&n), super::write_pptx::image_kind(&m.ext));
         }
         media.push(n);
@@ -177,13 +195,23 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
         manifest += &crate::chart::manifest(&folder);
     }
+    let mut objects = vec![];
+    for (i, b) in p.objects.iter().enumerate() {
+        let o = crate::objects::to_folder(b, i);
+        for (n, b) in &o.parts {
+            w.start_file(n.as_str(), op).map_err(bad)?;
+            w.write_all(b).map_err(|e| e.to_string())?;
+        }
+        manifest += &o.manifest;
+        objects.push(crate::objects::reference(&o));
+    }
     for (i, f) in p.fonts.iter().enumerate() {
         let n = super::embedded::path(i);
         w.start_file(n.as_str(), op).map_err(bad)?;
         w.write_all(&f.data).map_err(|e| e.to_string())?;
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"application/x-font-ttf\"/>");
     }
-    let mut com = CommonStyles { scripts: has_scripts(p), ..Default::default() };
+    let mut com = CommonStyles { scripts: has_scripts(p), objects, ..Default::default() };
     let content = content(p, &mut com, &media, &sizes, drawing);
     let styles = styles(p, &mut com, &media, &sizes, drawing);
     w.start_file("content.xml", op).map_err(bad)?;
@@ -215,6 +243,13 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
 }
 
 /// All the shapes, including those inside groups and masters.
+/// The picture of a frame. An object may have none.
+fn picture(path: &str) -> String {
+    if path.is_empty() {
+        return String::new();
+    }
+    format!("<draw:image xlink:href=\"{path}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>")
+}
 fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
     fn collect<'a>(v: &'a [Shape], o: &mut Vec<&'a Shape>) {
         for f in v {
@@ -238,7 +273,9 @@ fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
 fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> [String; 3] {
     let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut body = String::new();
-    let mut footers = String::new();
+    // What the notes and the handouts say, the same in every slide.
+    let (mut footers, notes_quotes, notes_date) = p.notes_master.as_ref().filter(|_| !drawing).map(super::notes_master::declared).unwrap_or_default();
+    ctx.auto.dates.extend(notes_date);
     let used = super::page_sizes::used(p);
     for (i, l) in p.slides.iter().enumerate() {
         ctx.master = l.master.min(p.masters.len().saturating_sub(1));
@@ -368,8 +405,8 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         let nm = p.notes_master.as_ref();
         let usual = Rect { h: (NOTES_SLIDE.w as f64 * p.height as f64 / p.width.max(1) as f64) as Emu, ..NOTES_SLIDE };
         let (np, nb) = super::notes_master::boxes(p, usual, NOTES_BODY);
-        let notes_dp = ctx.auto.set("drawing-page", "dp", format!("><style:drawing-page-properties presentation:display-header=\"false\" presentation:display-footer=\"false\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"/>", nm.is_some_and(|m| m.number), nm.is_some_and(|m| m.date)));
-        let _ = write!(body, "<presentation:notes draw:style-name=\"{notes_dp}\"><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), i + 1);
+        let notes_dp = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(nm));
+        let _ = write!(body, "<presentation:notes draw:style-name=\"{notes_dp}\"{notes_quotes}><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), i + 1);
         let mut n = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
         n.placeholder = Some(Bookmark { class: Class::Notes, idx: None });
         n.bbox = nb;
@@ -479,7 +516,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             continue;
         }
         let (np, nb) = super::notes_master::boxes(p, NOTES_SLIDE, NOTES_BODY);
-        let extra = p.notes_master.as_ref().map(|m| super::notes_master::to_odf(m, &format!("{n}-notes"), cm)).unwrap_or_default();
+        let extra = p.notes_master.as_ref().map(|m| super::notes_master::to_odf(m, &format!("presentation:style-name=\"{n}-notes\""), cm)).unwrap_or_default();
         let _ = write!(master_pages, "<presentation:notes style:page-layout-name=\"PM0\"><draw:page-thumbnail presentation:style-name=\"{n}-title\" draw:layer=\"backgroundobjects\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" presentation:class=\"page\"/><draw:frame presentation:style-name=\"{n}-notes\" draw:layer=\"backgroundobjects\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" presentation:class=\"notes\" presentation:placeholder=\"true\"><draw:text-box/></draw:frame>{extra}</presentation:notes></style:master-page>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), cm(nb.w), cm(nb.h), cm(nb.x), cm(nb.y));
         // Presentation styles of the master.
         let anchor = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).and_then(|f| f.text.as_ref()).and_then(|t| t.anchor);
@@ -510,6 +547,13 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     }
     let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
+    let handouts = match p.notes_master.as_ref().map(|m| (m, super::notes_master::declared(m).1)).filter(|x| !drawing && (!x.1.is_empty() || x.0.number)) {
+        Some((m, quotes)) => {
+            let style = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(Some(m)));
+            format!("<style:handout-master style:page-layout-name=\"PM0\" draw:style-name=\"{style}\"{quotes}>{}</style:handout-master>", super::notes_master::to_odf(m, "draw:style-name=\"standard\"", cm))
+        }
+        None => String::new(),
+    };
     let objects = definitions(ctx.com);
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
@@ -521,7 +565,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 <style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"{lang}/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{standard}</style:style>\
-{common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{master_pages}</office:master-styles></office:document-styles>",
+{common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
@@ -1118,7 +1162,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         match &f.kind {
             Kind::Image { middle, .. } => {
                 let h = ctx.media.get(*middle).cloned().unwrap_or_default();
-                let _ = write!(o, "<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>");
+                let _ = write!(o, "{}{}", ctx.object(f), picture(&h));
             }
             Kind::Table(t) => table(o, t, ctx),
             Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
@@ -1172,7 +1216,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&bbox));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}{}{}{listener}{description}</draw:frame>", position(&bbox), ctx.object(f), picture(&h));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));

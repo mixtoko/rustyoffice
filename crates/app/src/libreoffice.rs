@@ -175,6 +175,30 @@ mod tests {
         assert_eq!(r, Err("LibreOffice ha tardado demasiado".into()));
         std::fs::remove_dir_all(d).unwrap();
     }
+    /// The state and the processor time of each process of a group.
+    fn processes(group: u32) -> Vec<(char, Duration)> {
+        // SAFETY: only asks for a number.
+        let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as f64;
+        let one = |e: std::fs::DirEntry| {
+            let s = std::fs::read_to_string(e.path().join("stat")).ok()?;
+            // After the name, that may have anything: state, parent, group.
+            let v: Vec<&str> = s.rsplit_once(") ")?.1.split(' ').collect();
+            let n = |k: usize| v.get(k)?.parse::<u64>().ok();
+            (n(2)? == group as u64).then_some((v[0].chars().next()?, Duration::from_secs_f64((n(11)? + n(12)?) as f64 / ticks)))
+        };
+        std::fs::read_dir("/proc").unwrap().flatten().filter_map(one).collect()
+    }
+    fn processor(group: u32) -> Duration {
+        processes(group).iter().map(|p| p.1).sum()
+    }
+    /// Whether it has nothing to do: asleep for a while, and not waiting for its turn or the disk.
+    fn resting(group: u32) -> bool {
+        let before = processor(group);
+        (0..20).all(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            processes(group).iter().all(|p| p.0 == 'S')
+        }) && processor(group) <= before + Duration::from_millis(50)
+    }
     #[test]
     fn macros_disabled() {
         use std::os::unix::process::CommandExt;
@@ -188,7 +212,11 @@ mod tests {
         // with a control that proves the macro works if it is allowed.
         let profile = d.join("perfil/user");
         folder(&profile).unwrap();
-        let open = |macros, seconds| {
+        // LibreOffice locks the document while it has it open: that says it got that far.
+        let lock = d.join(".~lock.m.odt#");
+        let open = |macros: bool| {
+            // One that was killed leaves it there, and then the document is not opened again.
+            let _ = std::fs::remove_file(&lock);
             std::fs::write(profile.join("registrymodifications.xcu"), settings(macros)).unwrap();
             let mut h = Command::new(&p)
                 .arg(format!("-env:UserInstallation={}", platform::file_url(&d.join("perfil"))))
@@ -200,18 +228,31 @@ mod tests {
                 .process_group(0)
                 .spawn()
                 .unwrap();
-            let t = Instant::now();
-            while t.elapsed() < Duration::from_secs(seconds) && !token.exists() {
+            // How long it takes to start depends on what else the machine is doing: what is
+            // counted is the processor it has had, and the clock only for one that hangs.
+            let group = h.id();
+            let (t, mut opened) = (Instant::now(), None);
+            while !token.exists() && t.elapsed() < Duration::from_secs(600) {
+                let spent = processor(group);
+                if opened.is_none() && lock.exists() {
+                    opened = Some((spent, Instant::now()));
+                }
+                // With the document open, the macro is among the first things it does.
+                if opened.is_some_and(|(s, t)| t.elapsed() > Duration::from_secs(4) && (spent > s + Duration::from_secs(2) || resting(group))) || spent > Duration::from_secs(60) {
+                    break;
+                }
                 std::thread::sleep(Duration::from_millis(50));
             }
-            unsafe { libc::kill(-(h.id() as i32), libc::SIGKILL) };
+            unsafe { libc::kill(-(group as i32), libc::SIGKILL) };
             h.wait().unwrap();
+            assert!(opened.is_some() || token.exists(), "LibreOffice did not open the document");
             token.exists()
         };
-        assert!(open(true, 30), "la prueba debe ser capaz de detectar la macro");
+        assert!(open(true), "la prueba debe ser capaz de detectar la macro");
         std::fs::remove_file(&token).unwrap();
-        assert!(!open(false, 6));
-        let pdf = convert_with(&p, &d.join("m.odt"), &d, &no, TIMEOUT, false).unwrap();
+        assert!(!open(false));
+        // Not the limit of the program, that is for whoever waits for it.
+        let pdf = convert_with(&p, &d.join("m.odt"), &d, &no, Duration::from_secs(600), false).unwrap();
         assert!(std::fs::read(pdf).unwrap().starts_with(b"%PDF") && !token.exists());
         std::fs::remove_dir_all(d).unwrap();
     }

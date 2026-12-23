@@ -14,6 +14,7 @@ Nuevo texto	Nuovo documento
 Presentaciones	Presentazioni
 Procesador de textos	Elaboratore di testi
 Textos	Documenti di testo
+contenido::Textos	Testi
 Abrir…	Apri…
 Aquí saldrán los documentos que abras	Qui compariranno i documenti che apri
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Quel file non è più al suo posto: toglilo dall'elenco con ×
@@ -2281,6 +2282,10 @@ Opciones de la transición…	Opzioni transizione…
 Dibujar…	Disegna…
 Otra	Altra
 Repetición, texto y sonido…	Ripetizione, testo e suono…
+Después de la animación	Dopo l'animazione
+No cambia	Nessuna modifica
+Atenuar con un color	Attenua con un colore
+Ocultar con el siguiente clic	Nascondi al clic successivo
 Trayectoria	Percorso
 10 veces	10 volte
 2 veces	2 volte
@@ -4448,7 +4453,10 @@ Título y objetos	Titolo e contenuto
 Encabezado de sección	Intestazione sezione
 Dos objetos	Due contenuti
 Solo el título	Solo titolo
+Este objeto está en un formato antiguo: {}	Questo oggetto è in un formato vecchio: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Se lo modifichi e lo salvi, il documento lo terrà come {}.
 A pantalla completa	A schermo intero
+Transiciones y tiempos de las diapositivas	Transizioni e tempi delle diapositive
 Al abrirlo	All'apertura
 De dos en dos	A due a due
 De dos en dos, con la primera sola	A due a due, con la prima da sola
@@ -4488,6 +4496,25 @@ Redondos	Rotonde
 Sin punta	Senza punta
 Pasar de diapositiva también con un clic	Cambia diapositiva anche con un clic
 Puntero del ratón	Puntatore del mouse
+Desvío del tramo central del conector (cm)	Scostamento del tratto centrale del connettore (cm)
+Separación entre el conector y las formas (cm)	Distanza tra il connettore e le forme (cm)
+Arriba en el centro	In alto al centro
+Centro a la izquierda	Al centro a sinistra
+Centro a la derecha	Al centro a destra
+Abajo en el centro	In basso al centro
+Punto de base	Punto base
+Alrededor de	Attorno a
+Aumento del ancho (cm)	Aumento della larghezza (cm)
+Aumento del alto (cm)	Aumento dell’altezza (cm)
+Cambiar el color de una copia a otra	Cambia il colore da una copia all’altra
+Del color	Dal colore
+al color	al colore
+Notas y documentos	Note e stampati
+Se ven al imprimir las notas y los documentos para el público.	Si vedono stampando le note e gli stampati per il pubblico.
+Pantalla de la presentación	Schermo della presentazione
+Consola del presentador en la otra pantalla	Console del relatore sull’altro schermo
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	La presentazione è di sola lettura: qui si sceglie ciò che riguarda questo computer.
+{} (no conectada)	{} (non collegato)
 Se ve al moverlo	Visibile quando si muove
 Se ve siempre	Sempre visibile
 No se ve	Non visibile
@@ -4611,4 +4638,62 @@ Comillas y excepciones	Virgolette ed eccezioni
 Las del idioma ({} {})	Quelle della lingua ({} {})
 Palabras con DOs MAyúsculas	Parole con DUe MAiuscole
 Seguido de	Seguito da
+Anchura (%)	Larghezza (%)
+Relieve	Rilievo
+Realzado	In rilievo
+Grabado	Incavato
+La anchura de las letras va del 1 al 600 %	La larghezza dei caratteri va da 1 a 600 %
+Línea de las notas al pie…	Linea delle note a piè di pagina…
+Línea de las notas al pie	Linea delle note a piè di pagina
+Largo (% del texto)	Lunghezza (% del testo)
+El largo de la línea va del 1 al 100 %	La lunghezza della linea va da 1 a 100 %
+El grosor de la línea va de 0,25 a 12 pt	Lo spessore della linea va da 0,25 a 12 pt
+Signo delante del número	Segno prima del numero
+Signo detrás del número	Segno dopo il numero
+Los signos se escriben en cada nota: pon antes una	I segni si scrivono in ogni nota: aggiungine prima una
+Línea entre párrafos iguales	Linea tra paragrafi uguali
+Separación del texto (pt)	Spaziatura dal testo (pt)
+Parte {}	Parte {}
+Todo el párrafo	Tutto il paragrafo
+Separación entre las partes	Separatore tra le parti
+El primer párrafo es el encabezado	Il primo paragrafo è l'intestazione
+Barra vertical	Barra verticale
+     Línea de las notas al pie…	     Linea delle note a piè di pagina…
+está vacía	è vuota
+no está vacía	non è vuota
+Cifras enteras como mínimo	Cifre intere minime
+Contable	Contabilità
+Contable doble	Contabilità doppio
+Ft	Ft
+Los que ya usa el libro	Già usati nella cartella di lavoro
+Muy fino	Molto sottile
+Raya y dos puntos	Tratto e due punti
+Rayas gruesas	Tratti spessi
+Raya y punto gruesos	Tratto e punto spessi
+Raya y dos puntos gruesos	Tratto e due punti spessi
+Raya y punto inclinados	Tratto e punto inclinati
+Celdas enteras	Celle intere
+En las fórmulas	Nelle formule
+Celdas enteras o en las fórmulas	Celle intere o nelle formule
 relleno::Patrón	Motivo
+no hay celdas ni una tabla en el portapapeles	negli appunti non ci sono celle né una tabella
+Pegar como hoja incrustada	Incolla come foglio incorporato
+Ver las filas de este valor	Mostra le righe di questo valore
+Fondo de los datos	Sfondo dei dati
+Mostrar en la leyenda	Mostra nella legenda
+El archivo está vacío.	Il file è vuoto.
+Archivo de solo lectura: para guardar cambios usa Guardar como	File di sola lettura: per salvare le modifiche usa Salva con nome
+Guardar de todos modos	Salva comunque
+LibreOffice tiene abierto este archivo ({})	LibreOffice ha aperto questo file ({})
+No se ha guardado «{}»	«{}» non è stato salvato
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se lo salvano entrambi, il lavoro fatto in uno dei due va perso.
+Guardar lo vuelve a crear donde estaba.	Salvando viene ricreato dov'era.
+Palabras parecidas (Alt+P)	Parole simili (Alt+P)
+El orden nuevo no queda en el registro de cambios.	Il nuovo ordine non viene registrato come modifica.
+Encabezado y pie	Intestazione e piè di pagina
+Encuadernación	Rilegatura
+Márgenes	Margini
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ha aperto questo file ({}): intanto non viene salvato automaticamente
+No se ha guardado: elige otra vez la contraseña	Non salvato: scegli di nuovo la password
+«{}» no guardará todo lo que tiene el documento	«{}» non conserverà tutto il contenuto del documento
+Imprimir los comentarios al final	Stampa i commenti alla fine

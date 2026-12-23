@@ -17,6 +17,10 @@ fn line(e: &mut Editor, t: &str) -> Result<Selection, String> {
     let s = e.paragraphs_with(s, &ParaFormat::Style("Normal".into()))?;
     e.write(s, t, &[])
 }
+/// Empty lines, so that what floats has its place and is not over the next thing.
+fn room(e: &mut Editor) -> R {
+    (0..6).try_for_each(|_| line(e, "").map(drop))
+}
 /// Makes a heading of the paragraph, with the style the program offers (it is created the first time).
 fn heading(e: &mut Editor, s: Selection, level: usize) -> Result<Selection, String> {
     let k = e.styles().into_iter().filter(|x| x.0.to_lowercase().contains("heading")).nth(level - 1).ok_or("no heading style")?.0;
@@ -157,6 +161,31 @@ const FEATURES: &[Feature] = &[
         e.set_rows_height(s, false, Some((30., true)))?;
         Ok(())
     }),
+    ("tables", &[("<table:table ", 3), ("table:number-rows-spanned=\"3\"", 1), ("table:number-columns-spanned=\"4\"", 1)], &["celda19", "Tabla", "Primera tabla", "dentro3"], |e| {
+        // A title over the whole width, a group down several rows and a table inside of a cell.
+        let s = line(e, "")?;
+        e.insert_caption(s, "Tabla", "Primera tabla")?;
+        let s = table(e, 5, 4)?;
+        let cell = |e: &mut Editor, k: usize| (0..k).try_fold(s.1, |at, _| e.adjacent_cell(at, 1).map(|x| x.0));
+        let (first, last) = (cell(e, 4)?, cell(e, 12)?);
+        let (top, side) = (cell(e, 0)?, cell(e, 3)?);
+        let inside = cell(e, 10)?;
+        e.merge_cells((first, last))?;
+        e.merge_cells((top, side))?;
+        let mut at = e.insert_table((inside, inside), 2, 2)?;
+        for k in 0..4 {
+            at = e.write(at, &format!("dentro{k}"), &[])?;
+            if k < 3 {
+                at = e.adjacent_cell(at.1, 1)?;
+                at = (at.1, at.1);
+            }
+        }
+        let s = table(e, 2, 2)?;
+        e.table(s.1, false, false)?;
+        let s = line(e, "")?;
+        e.insert_caption(s, "Tabla", "Segunda tabla")?;
+        Ok(())
+    }),
     ("table-formula", &[("<table:table ", 1)], &["12"], |e| {
         let s = line(e, "")?;
         let s = e.insert_table(s, 3, 1)?;
@@ -192,6 +221,7 @@ const FEATURES: &[Feature] = &[
             let s = e.object_border(s, id, Some((2., 0x00AA00)))?;
             let s = e.flip_object(s, id, false)?;
             e.crop_object(s, id, [0.1, 0., 0.2, 0.])?;
+            room(e)?;
         }
         Ok(())
     }),
@@ -205,6 +235,7 @@ const FEATURES: &[Feature] = &[
                 _ => "Dentro de la forma",
             };
             e.insert_shape(s, &shape(kind, t, 20. + k as f32))?;
+            room(e)?;
         }
         Ok(())
     }),
@@ -215,6 +246,7 @@ const FEATURES: &[Feature] = &[
             let before = drawings(e);
             let s = e.insert_picture(s, PNG.to_vec(), Some(SVG.to_vec()), "png", 60, 40)?;
             ids.push((s, last_drawing(e, &before)?, k));
+            room(e)?;
         }
         for (s, id, k) in ids {
             let s = e.wrap(s, id, [Wrapper::Narrow, Wrapper::InFront, Wrapper::Square, Wrapper::Inline][k])?;
@@ -440,6 +472,89 @@ const FEATURES: &[Feature] = &[
     ("paste-html", &[("<table:table ", 1), ("<text:list ", 1)], &["pegado", "enlace"], |e| {
         let s = line(e, "")?;
         e.paste_html(s, "<h2>Título pegado</h2><p>Un <a href='https://example.org/?q=\"a\"&b'>enlace</a> y <b>negrita</b></p><ul><li>uno<li>dos</ul><table><tr><td colspan=2>x<tr><td>y<td>z</table>").map(drop)
+    }),
+    ("report", &[("<text:h ", 6), ("<text:list ", 2), ("table:number-columns-spanned=\"2\"", 1), ("<table:table-header-rows", 1)], &["Resumen", "Página", "Total"], |e| {
+        // What a report of a few pages has: a table of contents, headings, long paragraphs, lists
+        // that begin again, a table that goes on in another page and the page number in the footer.
+        const TEXT: &str = "El informe reúne los datos de las cuatro zonas durante el año y los compara con los del anterior, para decidir dónde hace falta más gente y qué se puede dejar de hacer sin que nadie lo note. ";
+        let s = line(e, "")?;
+        // In the document with everything, those of the other samples stay.
+        if e.doc.sections.iter().all(|x| x.headers.iter().flatten().next().is_none()) {
+            e.set_header_text(s, false, &HeaderText { zones: ["Informe anual".into(), String::new(), "2026".into()], more: false })?;
+            e.set_header_text(s, true, &HeaderText { zones: [String::new(), "Página \u{E000} de \u{E001}".into(), String::new()], more: false })?;
+        }
+        for (k, title) in ["Resumen", "Zonas", "Plan"].iter().enumerate() {
+            let s = line(e, title)?;
+            heading(e, s, 1)?;
+            for _ in 0..2 {
+                let s = line(e, &TEXT.repeat(3))?;
+                e.paragraphs_with(s, &ParaFormat::Align(Align::Justified))?;
+            }
+            let s = line(e, &format!("Detalle de {}", title.to_lowercase()))?;
+            heading(e, s, 2)?;
+            let s = line(e, "Primero de su lista")?;
+            let mut s = e.set_list(s, &number_library()[0])?;
+            if k > 0 {
+                s = e.restart_list(s, Some(1))?;
+            }
+            for (t, level) in [("Segundo", 0), ("Dentro del segundo", 1), ("Tercero", -1)] {
+                s = e.split((s.1, s.1))?;
+                s = e.write(s, t, &[])?;
+                if level != 0 {
+                    s = e.paragraphs_with(s, &ParaFormat::Level(level))?;
+                }
+            }
+            let s = line(e, TEXT)?;
+            let plain = ParaChange { background: Some(None), ..Default::default() };
+            let c = ParaChange { before: Some(6.), after: Some(6.), left: Some(18.), right: Some(18.), first_line: Some(12.), line_spacing: Some(LineRule::Multiple(1.5)), background: Some(Some(0xEEEEEE)), ..Default::default() };
+            e.paragraphs_with(s, &ParaFormat::Change(Box::new(c)))?;
+            // What comes after goes on with it, if it is not taken off.
+            let s = line(e, "")?;
+            e.paragraphs_with(s, &ParaFormat::Change(Box::new(plain)))?;
+        }
+        let s = line(e, "")?;
+        let s = e.insert_table(s, 40, 4)?;
+        let first = s.1;
+        let mut at = s;
+        for k in 0..160 {
+            let t = match (k / 4, k % 4) {
+                (0, c) => ["Zona", "Pedidos", "Importe", "Notas"][c].to_string(),
+                (39, 0) => "Total".into(),
+                (39, 1) => String::new(),
+                (f, 0) => format!("Zona {f}"),
+                (f, 1) => (f * 7).to_string(),
+                (f, 2) => format!("{},50 €", f * 31),
+                (f, _) => if f % 5 == 0 { "una nota que no cabe en una sola línea de la celda".into() } else { "bien".into() },
+            };
+            at = e.write(at, &t, &[])?;
+            if k == 39 * 4 + 1 {
+                let a = e.adjacent_cell(at.1, -1)?;
+                let last = a.0;
+                e.merge_cells((last, at.1))?;
+                at = (last, last);
+            }
+            if k < 159 {
+                let n = e.adjacent_cell(at.1, 1)?;
+                at = (n.1, n.1);
+            }
+        }
+        let mut p = e.table_props(first.p).ok_or("no table")?;
+        p.header = 1;
+        e.set_table_props((first, first), &p)?;
+        let s = e.start();
+        let s = e.split((s, s))?;
+        e.insert_toc(s, &|_| Some(1)).map(drop)
+    }),
+    ("letter", &[], &["Muy señores míos"], |e| {
+        for (t, a) in [("Ana Pérez\tValencia, 3 de abril", None), ("Muy señores míos:", None), ("Les escribo por la factura de marzo, que ha llegado dos veces: una el día 2 y otra el 9. ¿Pueden anular la segunda?", Some(Align::Justified)), ("Atentamente,", Some(Align::Right))] {
+            let s = line(e, t)?;
+            let tabs = vec![TabStop { pos: 425., kind: Align::Right, decimal: false, leader: Some('.') }];
+            let s = e.paragraphs_with(s, &ParaFormat::Change(Box::new(ParaChange { align: a, tabs: t.contains('\t').then_some(tabs), ..Default::default() })))?;
+            if t.starts_with("Muy") {
+                e.format_value(back(s, 8), &[CharFormat::Bold(true), CharFormat::Color(Some(0x1F4E79)), CharFormat::Size(14.), CharFormat::Background(Some(0xFFFF00))])?;
+            }
+        }
+        Ok(())
     }),
 ];
 

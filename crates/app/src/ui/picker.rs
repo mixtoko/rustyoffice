@@ -145,7 +145,7 @@ pub(super) fn read_size(s: &str) -> Option<f32> {
     SIZE_RANGE.contains(&v).then(|| (v * 10.).round() / 10.)
 }
 pub(super) fn size_text(v: f32) -> String {
-    format!("{}", (v * 10.).round() / 10.).replace('.', ",")
+    crate::regional::decimal(format!("{}", (v * 10.).round() / 10.))
 }
 /// `#RRGGBB`, `RRGGBB`, `#RGB` or three numbers from 0 to 255.
 pub(super) fn read_color(s: &str) -> Option<u32> {

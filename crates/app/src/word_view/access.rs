@@ -46,8 +46,12 @@ impl WordView {
             let last = lines.len() - 1;
             let l = &mut lines[last];
             starts.push((last, l.text.len()));
-            let text: String = t.shape.text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-            l.text += &text;
+            // The controls of Latin-1 (U+0080 to U+009F) start with this byte, like some signs.
+            if t.shape.text.bytes().any(|b| b < b' ' || b == 0x7f || b == 0xc2) {
+                l.text.extend(t.shape.text.chars().map(|c| if c.is_control() { ' ' } else { c }));
+            } else {
+                l.text += &t.shape.text;
+            }
             let (x0, y0) = (l.rect[0].min(r[0]), l.rect[1].min(r[1]));
             l.rect = [x0, y0, (l.rect[0] + l.rect[2]).max(r[0] + r[2]) - x0, (l.rect[1] + l.rect[3]).max(r[1] + r[3]) - y0];
             if l.para == 0 {
@@ -85,6 +89,7 @@ impl WordView {
             let (ox, oy) = self.origin(b.page_idx);
             Some((ox + (t.x + super::edit::x_of(t, b.byte)) * k, oy + (t.y + t.h * 0.5) * k))
         });
+        let caret = caret.or_else(|| self.waiting_cursor().map(|(i, c)| (self.origin(i).0 + c[0] * k, self.origin(i).1 + (c[1] + c[3] * 0.5) * k)));
         Some(PageText { page, pages: self.pages.len(), lines, sel, editable: self.editing.is_some(), caret })
     }
     /// Outline level (0 is Heading 1) of every heading paragraph. It walks the document once,

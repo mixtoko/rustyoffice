@@ -42,7 +42,7 @@ pub(super) fn label(s: &str) -> Cow<'_, str> {
 pub(super) fn show_in(points: f32, u: Units) -> String {
     let s = format!("{:.2}", points / u.points());
     let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" { "0".into() } else { s.replace('.', ",") }
+    if s == "-0" { "0".into() } else { crate::regional::decimal(s.into()) }
 }
 pub(super) fn show(points: f32) -> String {
     show_in(points, unit())

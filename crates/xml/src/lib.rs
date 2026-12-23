@@ -27,6 +27,8 @@ pub enum Error {
     Protected,
     Large,
     Io(String),
+    /// It could not be written.
+    Write(String),
 }
 
 impl Error {
@@ -49,6 +51,7 @@ impl fmt::Display for Error {
             ),
             Error::Large => write!(f, "El archivo es demasiado grande para abrirlo con seguridad."),
             Error::Io(e) => write!(f, "No se pudo leer el archivo: {e}."),
+            Error::Write(e) => write!(f, "{e}"),
         }
     }
 }
@@ -595,6 +598,10 @@ impl Node {
     pub fn set_attr(&mut self, n: &str, v: &str) {
         self.attributes.retain(|a| &*a.0 != n);
         self.attributes.push((n.into(), v.into()));
+    }
+    /// How many times it is written: more than once, and other programs do not read the file.
+    pub fn times(&self, n: &str) -> usize {
+        self.attributes.iter().filter(|a| &*a.0 == n).count()
     }
     /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
     pub fn plain_attr(&self, n: &str) -> Option<&str> {

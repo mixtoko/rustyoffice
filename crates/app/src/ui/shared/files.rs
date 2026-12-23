@@ -10,6 +10,10 @@ pub(in crate::ui) enum Op {
     SaveLighter,
     SaveAll,
     CloseAll,
+    /// Saves over a file that another program has open, already asked.
+    SaveOver,
+    /// Saves a new document as a text file, already told what that does not keep.
+    SavePlain,
     /// Reads the file again; if there are changes, asks before losing them.
     Reload,
     /// Already asked.
@@ -31,6 +35,19 @@ pub(in crate::ui) struct State {
     /// The next file is written with lighter pictures; and whether it was, once written.
     pub lighter: Option<super::lighter::Ready>,
     pub lightened: Option<bool>,
+    /// Tabs whose file another program has open, and it has been said on saving.
+    pub shared_told: Vec<u64>,
+    /// The same, for not being saved on their own.
+    pub waiting_told: Vec<u64>,
+    /// A file chosen to save to that another program has open, while it is asked; and once answered.
+    pub over: Option<(u64, SavePurpose, PathBuf)>,
+    pub over_told: bool,
+    /// A new document that is to become a text file, while it is told what that does not keep.
+    pub plain: Option<(u64, PathBuf)>,
+    /// Nobody is there to be asked: the command line.
+    pub unasked: bool,
+    /// Tabs whose RTF was written from here, and so can be written again.
+    pub own_rtf: Vec<u64>,
     /// Tab in view when saving all of them began.
     back: Option<u64>,
 }
@@ -73,6 +90,9 @@ impl App {
                 self.shared.files.back = self.tabs.get(self.current).map(|p| p.id);
                 return self.save_all();
             }
+            // Done with the answer (`reply`).
+            Op::SaveOver => {}
+            Op::SavePlain => return self.save_plain(),
             Op::CloseAll => return self.close_all(),
             Op::Reload => self.ask_reload(),
             Op::Revert => self.revert(),

@@ -19,7 +19,15 @@ pub struct Program {
 }
 impl Default for Program {
     fn default() -> Program {
-        Program { numbers: Cell::new(1), list: Default::default(), asks: Default::default(), objects: Default::default() }
+        // The tests run several in one process, and what is painted of the objects is common to all.
+        #[cfg(test)]
+        let first = {
+            static PROGRAMS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            1 + (PROGRAMS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) << 20)
+        };
+        #[cfg(not(test))]
+        let first = 1;
+        Program { numbers: Cell::new(first), list: Default::default(), asks: Default::default(), objects: Default::default() }
     }
 }
 struct Listed {
@@ -83,7 +91,7 @@ impl Event {
     pub fn tab(&self) -> Option<u64> {
         use Event::*;
         match self {
-            Workbook(id, _) | Imported(id, _) | Word(id, _) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Pages(id, ..) | Books((id, ..)) => Some(*id),
+            Workbook(id, _) | Imported(id, _) | Word(id, ..) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Pages(id, ..) | Books((id, ..)) => Some(*id),
             Printer(print::Warning::Printed(id, _)) | Compare(compare::Message::Chosen(id, ..) | compare::Message::Done { tab: id, .. }) => Some(*id),
             _ => None,
         }
