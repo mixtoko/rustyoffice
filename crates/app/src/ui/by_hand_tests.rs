@@ -48,3 +48,20 @@ fn styles_brought_and_undone() {
     b.app.make(Action::Undo);
     assert_eq!(n(&b), before);
 }
+
+/// With a menu or the list of a field open, a shortcut does what it does without it.
+#[test]
+fn a_shortcut_with_a_menu_open() {
+    let mut e = ::document::edit::Editor::blank();
+    e.write((e.start(), e.start()), "Hola", &[]).unwrap();
+    let mut b = Bench::new();
+    b.open("atajos.docx", &e.bytes().unwrap());
+    b.action(Action::StylesMenu);
+    assert!(b.app.menu.is_some());
+    b.key(Key::Char('a'), false);
+    assert!(b.app.menu.is_some());
+    b.key(Key::Char('a'), true);
+    assert!(b.app.menu.is_none());
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    assert_eq!(v.selection_excerpt().is_some_and(|x| x.html().contains("Hola")), true);
+}

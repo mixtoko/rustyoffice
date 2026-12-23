@@ -10,6 +10,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyWriter: updating an index that is in a content control with other paragraphs before it** could take away the text just before the
+  index. Only the last of them may be its title.
+- Fontwork: a circle was an oval; the gallery shows the text being typed, and the arrows choose the style from it.
+- With a menu or the list of a field open, a shortcut with Ctrl did nothing. It closes it and does what it says.
+- **The title of an alphabetical index is before its field**, not inside, where Word takes it away when it updates it; also in the index
+  of an ODT, whose title was not known to be one.
+- RustyCalc: a timeline said "All Periods" when the pivot table was filtered by another program. It says the period, or that there are several.
+- RustyCalc, RustyImpress and RustyDraw: new labels and business cards are with the other new documents of the File menu.
 - **RustyWriter closed when adding a comment with the cursor before a word that begins with an accented letter** (Índice, Ñu), or with a
   letter of another alphabet, and nothing selected.
 - **The recovery copy could be late, and the program woke up every two seconds for as long as the window was open**, if the time to make it
@@ -57,6 +65,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
 
 ### Added
+- **Image maps** (Format > Image Map…, in RustyWriter, RustyImpress and RustyDraw): areas of a picture, drawn over it as rectangles, circles or
+  polygons, that lead to a web page, an email, a bookmark or a slide. They work in the text, in the slide show, in PDF and in HTML, and go to
+  LibreOffice and back; in the formats of Office only this suite sees them.
+- **RustyImpress and RustyDraw: colours of a picture replaced** (Format > Replace Colours…), up to four at once, taken from the picture with a
+  click, each with its tolerance, by another colour or by nothing, seeing how it is left.
+- **Versions of a document** (File > Versions…) in OpenDocument files, as in LibreOffice: one is saved with a comment, opened as a new document
+  or deleted. **Those a file brings are kept when it is saved**; until now they were lost.
+- **RustyCalc: Insert > Fontwork**, as in the other applications. The WordArt of a workbook is seen bent and with the paint of its letters,
+  instead of flat, and it goes to ODS and comes back.
 - **RustyWriter and RustyCalc: signature lines** (Insert > Signature Line…), with the name, the job title, the email and the instructions of who
   has to sign, as Word, Excel and LibreOffice have them. Those of their files are seen, changed (double click) and kept, also between formats.
 - **RustyWriter: master documents are made and changed** (File > Create a Master Document…): the text is cut into chapters at its headings, each in

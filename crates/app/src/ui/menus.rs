@@ -669,7 +669,7 @@ pub(super) fn outline(k: Kind) -> Vec<(&'static str, Vec<Entry>)> {
 }
 
 /// Every order of the menus of an app, with its name in Spanish.
-#[cfg(any(test, feature = "typing"))]
+#[cfg(feature = "typing")]
 pub(super) fn every(k: Kind) -> Vec<(String, Action)> {
     fn of(v: &[Row], o: &mut Vec<(String, Action)>) {
         for r in v {

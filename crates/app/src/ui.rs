@@ -2912,6 +2912,10 @@ impl App {
         if let Some(r) = self.tools_panel_key(k, m, text) {
             return r;
         }
+        // A shortcut goes on without the menu, as it does after Esc.
+        if self.menu.is_some() && m.ctrl && !m.alt && matches!(k, Key::Char(_)) {
+            self.menu = None;
+        }
         if self.menu.is_some() {
             let a = self.menu_key(k)?;
             let from = self.menu.take();

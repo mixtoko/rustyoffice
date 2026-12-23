@@ -166,8 +166,8 @@ pub(super) enum Control {
     Preview(Box<Preview>),
     /// A shape of the library, in a square of that side.
     Figure { prst: &'static str, side: f32 },
-    /// A style of the Fontwork gallery.
-    Fontwork(u8),
+    /// A style of the Fontwork gallery, with a text.
+    Fontwork(u8, String),
     /// Two slides of a design of RustyImpress.
     Design(u8),
     /// A box filled that way, and its size.
@@ -339,6 +339,13 @@ impl Kind {
 const NO_TAB: u64 = u64::MAX;
 
 impl Dialog {
+    /// The list of a dialog with one, and only one text to type.
+    fn only_list(&self) -> Option<(u8, Kind, usize, usize)> {
+        let mut v = self.order.iter().filter(|x| matches!(x.1, Kind::List | Kind::TextField | Kind::Lines | Kind::Grid));
+        let two = [v.next()?, v.next()?];
+        let list = two.iter().find(|x| x.1 == Kind::List)?;
+        (v.next().is_none() && two.iter().any(|x| x.1 == Kind::TextField)).then_some(**list)
+    }
     #[cfg(test)]
     pub fn content(&self) -> &dyn Content {
         &*self.what
@@ -762,6 +769,16 @@ impl App {
                 _ => None,
             },
             Key::Down if combo.is_some() => combo,
+            // From the only text, the only list: what is typed goes on where it was.
+            Key::Up | Key::Down if kind == Some(Kind::TextField) && d.only_list().is_some() => {
+                let ((id, _, e, n), text) = (d.only_list()?, d.focus);
+                let to = (e as i64 + if k == Key::Up { -1 } else { 1 }).clamp(0, n.max(1) as i64 - 1) as u16;
+                self.dialog_action(Act::Choose(id, to));
+                if let Some(d) = &mut self.dialog {
+                    d.focus = text;
+                }
+                return None;
+            }
             Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
@@ -839,7 +856,7 @@ impl App {
             Control::Figure { side, .. } => *side,
             Control::Design(_) => super::impress::designs::SAMPLE.1,
             Control::Area(_, s) => s.1,
-            Control::Fontwork(_) | Control::TableStyle(..) | Control::TableSample(_) | Control::SlicerStyle(..) => 9. * 22. + 4.,
+            Control::Fontwork(..) | Control::TableStyle(..) | Control::TableSample(_) | Control::SlicerStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
@@ -1016,7 +1033,7 @@ impl App {
             Control::Figure { side, .. } => side + 8.,
             Control::Design(_) => super::impress::designs::SAMPLE.0 + 8.,
             Control::Area(_, s) => s.0 + 8.,
-            Control::Fontwork(_) => 308.,
+            Control::Fontwork(..) => 308.,
             Control::TableStyle(..) | Control::TableSample(_) => 268.,
             Control::SlicerStyle(..) => 198.,
             Control::Chart(_, w, ..) => w + 8.,
@@ -1574,8 +1591,8 @@ impl App {
                 o.extend(render::frame(xx, yy, w, h, 1., t.line));
                 w + 8.
             }
-            Control::Fontwork(k) => {
-                self.paint_fontwork_sample(o, k, [xx, yy, 300., 9. * 22. + 4.], t);
+            Control::Fontwork(k, s) => {
+                self.paint_fontwork_sample(o, k, &s, [xx, yy, 300., 9. * 22. + 4.], t);
                 308.
             }
             Control::TableStyle(k, b) => {

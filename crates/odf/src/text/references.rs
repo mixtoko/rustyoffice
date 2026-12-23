@@ -82,12 +82,13 @@ pub fn word_index(instr: &str) -> Option<Index> {
     };
     Some(x)
 }
-/// The instruction of an index and the gallery of its content control (none for the
-/// alphabetical one).
+/// The instruction of an index and the gallery of its content control. The alphabetical one only has
+/// it for its title, that Word would take away inside of the field.
 pub fn index_instruction(x: &Index) -> (String, Option<&'static str>) {
+    let titled = (!x.title.is_empty()).then_some("Index");
     match &x.kind {
-        IndexKind::Alphabetical if x.letters => (" INDEX \\h \"A\" \\e \", \" ".into(), None),
-        IndexKind::Alphabetical => (" INDEX \\e \", \" ".into(), None),
+        IndexKind::Alphabetical if x.letters => (" INDEX \\h \"A\" \\e \", \" ".into(), titled),
+        IndexKind::Alphabetical => (" INDEX \\e \", \" ".into(), titled),
         IndexKind::Bibliography => (" BIBLIOGRAPHY ".into(), Some("Bibliographies")),
         IndexKind::Figures(n) => (format!(" TOC \\h \\z \\c \"{n}\" "), Some("Table of Figures")),
         IndexKind::Contents { levels, links, pages, styles } => {
@@ -107,7 +108,7 @@ pub fn index_instruction(x: &Index) -> (String, Option<&'static str>) {
         }
     }
 }
-pub const GALLERIES: [&str; 3] = ["Table of Contents", "Table of Figures", "Bibliographies"];
+pub const GALLERIES: [&str; 4] = ["Table of Contents", "Table of Figures", "Bibliographies", "Index"];
 
 /// The sequences of the captions, with the level of the heading whose number they carry and the sign
 /// after it.
