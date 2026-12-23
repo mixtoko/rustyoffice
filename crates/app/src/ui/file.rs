@@ -182,7 +182,7 @@ impl App {
     }
     /// Before a new document becomes a file that does not keep all of it: says what. `true`: asked, nothing to do yet.
     fn asks_plain(&mut self, path: &Path) -> bool {
-        if !self.becomes(path) || !self.load_editing() {
+        if self.shared.files.unasked || !self.becomes(path) || !self.load_editing() {
             return false;
         }
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -421,11 +421,13 @@ impl App {
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
         }
         let (id, before) = (p.id, stamp(path));
+        self.shared.files.unasked = true;
         self.save_to(id, path.to_path_buf());
+        self.shared.files.unasked = false;
         let p = &self.tabs[0];
         match stamp(path) {
             after if after.is_some() && (after != before || p.path == path) => Ok(std::mem::take(&mut self.shared.files.lost)),
-            _ => Err(p.note.clone().unwrap_or_default()),
+            _ => Err(p.note.clone().or_else(|| self.prompt.as_ref().map(|q| q.text.clone())).unwrap_or_default()),
         }
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
