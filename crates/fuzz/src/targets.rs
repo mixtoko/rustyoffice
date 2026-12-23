@@ -1098,7 +1098,7 @@ fn sheets(b: &[u8]) -> bool {
                 }
             }
             if let Ok(b) = e.bytes(&l) {
-                let _ = spreadsheet::Workbook::from_bytes(b);
+                let _ = Package::from_bytes(b).ok().map(|mut q| spreadsheet::Workbook::from_package(&mut q, &mut |_| {}));
             }
         }
     }
