@@ -62,8 +62,8 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 
 | Size | RustyOffice 0.5.1-alpha | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 16.7 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 34 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 16.6 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 33.7 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
