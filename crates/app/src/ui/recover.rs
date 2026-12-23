@@ -274,7 +274,7 @@ impl App {
     }
     fn arm(&mut self, wait: Duration) {
         // In the fuzzer the timer goes off when it is told to.
-        if cfg!(feature = "typing") {
+        if cfg!(all(feature = "typing", not(test))) {
             self.common.recovery.armed = true;
             return;
         }
