@@ -137,7 +137,7 @@ fn dimension_lines_are_kept_and_drawn_with_their_length() {
     assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
     assert!(content.contains("svg:x2=\"8cm\""), "{content}");
     // With the fields LibreOffice needs to show it.
-    assert!(content.contains("<text:measure text:kind=\"value\">6.00</text:measure><text:s/><text:measure text:kind=\"unit\">cm</text:measure>"), "{content}");
+    assert!(content.contains("<text:measure text:kind=\"value\">6.00</text:measure><text:measure text:kind=\"unit\">cm</text:measure>"), "{content}");
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn how_a_dimension_line_is_written_survives() {
         assert!(slide.contains(m), "{m}: {slide}");
     }
     let c = part(&back, "content.xml");
-    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\""] {
+    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\"", ">6.00</text:measure><text:s/><text:measure text:kind=\"unit\">cm"] {
         assert!(c.contains(s), "{s}: {c}");
     }
     assert!(!c.contains("draw:line-distance=\"0cm\""), "{c}");
@@ -259,5 +259,22 @@ fn a_skewed_line_leans() {
     near(ends(&format!("skewX ({}) rotate (1.5707963267949) translate (1cm 9cm)", -k)), [(1., 9.), (3., 3.)]);
     for bad in ["skewX (1.5707963267949)", "skewX (NaN)", "skewX (1e300) scale (1e300)", "skewX"] {
         round_trip(&odg("", "", "", &line(bad)));
+    }
+}
+
+/// A style that says no kind of fill nor line has both, as LibreOffice shows it: one without a
+/// parent, with its colours. One of a shape alone, or none at all, has what `standard` says.
+#[test]
+fn a_style_that_says_no_fill_has_one() {
+    let objects = r##"<style:style style:name="Box" style:family="graphic"><style:graphic-properties draw:fill-color="#ffe08a" svg:stroke-color="#b06000" svg:stroke-width="0.08cm"/></style:style>"##;
+    let auto = r#"<style:style style:name="g1" style:family="graphic" style:parent-style-name="Box"/><style:style style:name="g2" style:family="graphic"/>"#;
+    let one = |n: &str, style: &str| format!(r#"<draw:rect draw:name="{n}" {style} svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"/>"#);
+    let page = one("A", r#"draw:style-name="g1""#) + &one("B", r#"draw:style-name="g2""#) + &one("C", "");
+    let c = to_pptx(&odg(objects, "", auto, &page)).unwrap();
+    let x = part(&c.bytes, "ppt/slides/slide1.xml");
+    let shape = |n: &str| x.split("<p:sp>").find(|s| s.contains(&format!("name=\"{n}\""))).unwrap().to_ascii_lowercase();
+    assert!(shape("A").contains("ffe08a") && shape("A").contains("b06000"), "{x}");
+    for n in ["B", "C"] {
+        assert!(!shape(n).contains("<a:solidfill"), "{x}");
     }
 }
