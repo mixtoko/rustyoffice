@@ -1,5 +1,6 @@
 //! Pictures of headers and footers (`&G`): Excel keeps them in a VML drawing of their own,
 //! `legacyDrawingHF`, where the name of each shape says which zone it is of.
+use ooxml::light_sort::LightSort as _;
 use crate::dump::{around, insert, ORDER};
 use crate::edit::{err, Editor, R};
 use crate::header_footer::{join, zones, Pair};
@@ -76,7 +77,7 @@ impl Editor {
         };
         let old = l.sheets.get(i).ok_or("No existe esa hoja")?.print.logos.clone();
         logos.retain(|x| shown(x.0).unwrap_or_else(|| old.get(x.0).is_some()));
-        logos.sort_by_key(|x| x.0);
+        logos.light_sort_by_key(|x| x.0);
         logos.dedup_by_key(|x| x.0);
         if logos == old.list {
             return self.headers_and_footers(l, i, odd, even, first);

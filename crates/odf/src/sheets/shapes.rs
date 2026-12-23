@@ -107,7 +107,13 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
             if f.and_then(|f| f.attr("u")).is_some_and(|u| u != "none") {
                 a += " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"";
             }
-            if let Some(face) = f.and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")).filter(|t| !t.starts_with('+')) {
+            // Without a font, it has that of the theme: LibreOffice would give it one of its own.
+            let face = match f.and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")) {
+                Some(t) if t.starts_with("+mj") => &theme.major,
+                Some(t) if !t.starts_with('+') => t,
+                _ => &*theme.minor,
+            };
+            if !face.is_empty() {
                 let _ = write!(a, " fo:font-family=\"{}\"", escaped(face));
             }
             // Runs that look the same share a style.
@@ -158,6 +164,8 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
 pub struct Read {
     pub at: (f64, f64),
     pub size: (f64, f64),
+    /// In degrees.
+    pub turn: f64,
     pub xml: String,
 }
 /// Finds a property of a style and its parents: family, name, element and attribute.
@@ -253,7 +261,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
     );
     if is_line {
-        return Some(Read { at, size, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
+        return Some(Read { at, size, turn, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
     }
     let inner = m.child("text-box").unwrap_or(m);
     let mut body = String::new();
@@ -311,7 +319,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         _ => "t",
     };
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody><a:bodyPr wrap=\"square\" anchor=\"{anchor}\"/><a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
-    Some(Read { at, size, xml })
+    Some(Read { at, size, turn, xml })
 }
 /// The pieces of a paragraph with the style of their `span`.
 fn runs<'a>(p: &'a Node, span: Option<&'a str>, f: &mut dyn FnMut(Option<&str>, &str)) {

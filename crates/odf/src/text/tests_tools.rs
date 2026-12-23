@@ -120,7 +120,7 @@ fn frame_side_and_position_both_ways() {
     let c = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
     let s = e.insert_shape(s, &c).unwrap();
     let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
-    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 72.), v: (RelativeTo::Text, 10.), side: WrapSide::Right }).unwrap();
+    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 72.), v: (RelativeTo::Text, 10.), side: WrapSide::Right, distance: [9., 18., 0., 27.] }).unwrap();
     let o = from_docx(&e.bytes().unwrap()).unwrap();
     well_formed(&o.bytes);
     let c = part(&o.bytes, "content.xml");
@@ -132,6 +132,30 @@ fn frame_side_and_position_both_ways() {
     let p = f.frame_position(id).unwrap();
     assert_eq!((p.h.0, p.side), (RelativeTo::Page, WrapSide::Right));
     assert!((p.h.1 - 72.).abs() < 0.5, "{p:?}");
+    assert!(p.distance.iter().zip([9., 18., 0., 27.]).all(|(a, b)| (a - b).abs() < 0.1), "{p:?}");
+}
+
+#[test]
+fn links_of_pictures_and_shapes_both_ways() {
+    use document::edit::{NewShape, ShapeKind};
+    let mut e = Editor::blank();
+    let a = e.start();
+    e.write((a, a), "texto", &[]).unwrap();
+    let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
+    let c = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF0000), shape_outline: None, text: String::new(), width: 100., height: 50., x: Some(50.), y: 0. };
+    let s = e.insert_shape(s, &c).unwrap();
+    let at = (0..8).map(|i| TextPos { i, ..a }).find(|p| e.object_at(*p).is_some()).unwrap();
+    let id = e.object_at(at).unwrap();
+    // Inside the link of the text, which goes on around it.
+    e.set_link((a, TextPos { i: 6, ..a }), "https://a.es", "").unwrap();
+    e.set_object_link(s, id, Some("https://b.es/?x=1&y=2")).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("<draw:a xlink:type=\"simple\" xlink:href=\"https://b.es/?x=1&amp;y=2\"><draw:") && c.contains("xlink:href=\"https://a.es\""), "{c}");
+    let f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    let id = (0..8).find_map(|i| f.object_at(TextPos { i, ..f.start() })).unwrap();
+    assert_eq!(f.object_link(id).as_deref(), Some("https://b.es/?x=1&y=2"));
 }
 
 #[test]

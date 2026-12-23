@@ -1,6 +1,7 @@
 //! Formulas that read other workbooks (`[1]Sheet!A1` in the file, `'folder/[book.xlsx]Sheet'!A1`
 //! on screen). What they read is a copy of those cells kept in this file. Nothing here touches
 //! the disk: whoever updates a link reads the other workbook and gives it.
+use ooxml::light_sort::LightSort as _;
 use crate::eval::{cell_value, Value};
 use crate::functions::{self, quote_sheet, tokens, Token};
 use crate::parse::{bbox, read_ref, sheet_name};
@@ -110,7 +111,7 @@ pub(crate) fn split(name: &str) -> Option<(usize, &str)> {
 pub(crate) type Cells = Vec<(u32, u32, Value)>;
 pub(crate) fn sheet_of(name: &str, mut v: Cells) -> Sheet {
     let mut h = Sheet { name: name.into(), loaded: true, ..Default::default() };
-    v.sort_by_key(|x| (x.0, x.1));
+    v.light_sort_by_key(|x| (x.0, x.1));
     v.dedup_by_key(|x| (x.0, x.1));
     let items = v
         .into_iter()

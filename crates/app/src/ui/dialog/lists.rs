@@ -26,6 +26,11 @@ const FORMAT: u8 = 11;
 const SHOWN: u8 = 12;
 const PRESET: u8 = 13;
 pub(in super::super) const ON: u8 = 14;
+pub(in super::super) const BOLD: u8 = 15;
+const ITALIC: u8 = 16;
+pub(in super::super) const COLOR: u8 = 17;
+pub(in super::super) const ALIGN: u8 = 18;
+pub(in super::super) const FOLLOW: u8 = 19;
 
 struct Form {
     levels: ListLevels,
@@ -146,6 +151,10 @@ impl Content for Form {
             right.push(vec![tag("Números"), Control::Dropdown { id: SHOWN, width: 120., options: shown, selected: parts(l, self.level).1 }, tag("Empieza en"), Control::TextField { id: START, width: 60. }]);
         }
         right.push(vec![tag("Texto a (cm)"), Control::TextField { id: LEFT, width: 60. }, tag("Número antes (cm)"), Control::TextField { id: HANGING, width: 60. }]);
+        let k = &l.look;
+        let list = |id: u8, v: [&str; 3], selected: u8| Control::Dropdown { id, width: 110., options: v.iter().map(|s| s.to_string()).collect(), selected: selected as usize };
+        right.push(vec![Control::Checkbox { id: BOLD, text: "Negrita".into(), on: k.bold == Some(true) }, Control::Checkbox { id: ITALIC, text: "Cursiva".into(), on: k.italic == Some(true) }, tag("Color"), Control::Color { id: COLOR, color: k.color }]);
+        right.push(vec![tag("Alineación"), list(ALIGN, ["Izquierda", "Centro", "Derecha"], k.align), tag("Seguido de"), list(FOLLOW, ["Tabulación", "Espacio", "Nada"], k.follow)]);
         right.push(vec![Control::Marks((0..9).map(|i| (now[i].left - now[i].hanging, now[i].left, first_mark(&now, i), i == self.level)).collect())]);
         let names = (1..=9).map(|n| if self.chapters { format!("{} {n}", crate::lang::trc("nivel", "Título")) } else { trf!("Nivel {}", n) }).collect();
         rows.push(vec![Control::List { id: LEVEL, width: 120., rows: 9, options: names, selected: self.level }, Control::Column(450., right)]);
@@ -171,6 +180,15 @@ impl Content for Form {
                 l.format = f.into();
                 self.preset = 0;
             }
+            Act::Toggle(id @ (BOLD | ITALIC)) => {
+                let k = &mut self.levels[self.level].look;
+                let v = if id == BOLD { &mut k.bold } else { &mut k.italic };
+                *v = if *v == Some(true) { None } else { Some(true) };
+                self.preset = 0;
+            }
+            Act::Color(COLOR, c) => (self.levels[self.level].look.color, self.preset) = (c, 0),
+            Act::Choose(ALIGN, i) => (self.levels[self.level].look.align, self.preset) = (i.min(2) as u8, 0),
+            Act::Choose(FOLLOW, i) => (self.levels[self.level].look.follow, self.preset) = (i.min(2) as u8, 0),
             Act::Choose(SHOWN, n) => {
                 let i = self.level;
                 let (a, _, b) = parts(&self.levels[i], i);
@@ -218,7 +236,7 @@ mod tests {
 
     #[test]
     fn text_of_a_level_in_parts() {
-        let l = |t: &str| ListLevel { format: "decimal".into(), text: t.into(), start: 1, left: 0., hanging: 0. };
+        let l = |t: &str| ListLevel { format: "decimal".into(), text: t.into(), start: 1, left: 0., hanging: 0., look: Default::default() };
         assert_eq!(parts(&l("(%1.%2)"), 1), ("(".into(), 2, ")".into()));
         assert_eq!(parts(&l("%2."), 1), (String::new(), 1, ".".into()));
         assert_eq!(parts(&l("Art. %1 -"), 0), ("Art. ".into(), 1, " -".into()));

@@ -245,3 +245,20 @@ fn overlines_round_trip() {
     document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|c| c.prop.overline)));
     assert_eq!(v, lines.map(Some));
 }
+
+#[test]
+fn gutter_and_mirrored_margins_via_odt() {
+    use document::edit::Editor;
+    let mut e = Editor::new(document::blank::template().write().unwrap()).unwrap();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "hola", &[]).unwrap();
+    let was = PageSetup::from_section(&e.doc.sections[0]);
+    let s = e.page_format(s, &PageSetup { margin: [70., 60., 50., 40.], gutter: 30., ..was }).unwrap();
+    e.mirror_margins(s, true).unwrap();
+    let b = crate::text::from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let x = part(&b, "styles.xml");
+    assert!(x.contains("style:page-usage=\"mirrored\"") && x.contains("loext:margin-gutter=\"30pt\""), "{x}");
+    let e = Editor::new(crate::text::to_docx(&b).unwrap().bytes).unwrap();
+    let d = PageSetup::from_section(&e.doc.sections[0]);
+    assert!(e.doc.mirrored && d.gutter == 30. && d.margin == [70., 60., 50., 40.], "{d:?}");
+}

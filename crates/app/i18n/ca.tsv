@@ -2185,7 +2185,6 @@ Margen	Marge
 Solo antes (a la izquierda)	Només abans (a l'esquerra)
 Solo después (a la derecha)	Només després (a la dreta)
 Vertical: desde	Vertical: des de
-Posición…	Posició…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	En fer clic a {}
 Como un objeto	Com un objecte
@@ -4292,6 +4291,46 @@ Otra etiqueta	Una altra etiqueta
 Entre el número y el texto	Entre el número i el text
 Número del capítulo delante, con	Número del capítol davant, amb
 (sin él)	(sense)
+A los dos lados	Als dos costats
+Al final	Al final
+Al principio	Al principi
+Barras de error	Barres d'error
+Con remate en los extremos	Amb remat als extrems
+Corta al otro eje	Talla l'altre eix
+Corte en	Tall a
+Cruzadas	Creuades
+El intervalo secundario tiene que ser menor que el principal	L'interval secundari ha de ser menor que el principal
+En un valor	En un valor
+Error en X	Error en X
+Incluir las filas y columnas ocultas	Inclou les files i columnes ocultes
+Junto al eje	Al costat de l'eix
+Marcas	Marques
+Más opciones…	Més opcions…
+Prolongar atrás	Prolonga enrere
+Raya vertical	Barra vertical
+Secundarias	Secundàries
+Separador	Separador
+Sin marcas	Sense marques
+Sin textos	Sense textos
+Solo hacia menos	Només cap a menys
+Solo hacia más	Només cap a més
+Superposición (%)	Superposició (%)
+Volver	Torna
+Con degradado	Amb degradat
+Escala de	Escala de
+Icono {} si es	Icona {} si és
+Los porcentajes y los percentiles van de 0 a 100	Els percentatges i els percentils van de 0 a 100
+Solo la barra	Només la barra
+a más de 1 desviación típica	a més d'1 desviació típica
+a más de 2 desviaciones típicas	a més de 2 desviacions típiques
+a más de 3 desviaciones típicas	a més de 3 desviacions típiques
+automático	automàtic
+el mayor valor	el valor més gran
+el menor valor	el valor més petit
+en el centro	al centre
+fórmula	fórmula
+número	nombre
+sin contar desviaciones	sense comptar desviacions
 Abajo a la derecha	A baix a la dreta
 Abajo a la izquierda	A baix a l'esquerra
 Arriba a la derecha	A dalt a la dreta
@@ -4399,6 +4438,8 @@ Llamada de nota final	Àncora de nota al final
 Caracteres de nota al pie	Caràcters de nota al peu
 Caracteres de nota final	Caràcters de nota al final
 Texto preformateado	Text preformatat
+Comentario siguiente	Comentari següent
+Comentario anterior	Comentari anterior
 Diapositiva de título	Diapositiva de títol
 Título y objetos	Títol i contingut
 Encabezado de sección	Capçalera de secció
@@ -4482,6 +4523,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Com si fos la de
 Un número, un texto o una fórmula que empiece por =	Un número, un text o una fórmula que comenci per =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escriu els valors separats per punt i coma, o un interval com =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Dates com 31/12/2025, o una fórmula com =AVUI()
+Escribe un número, o una fórmula que empiece por =	Escriu un número, o una fórmula que comenci per =
 Números, o una fórmula que empiece por =	Números, o una fórmula que comenci per =
 no hay escritorio gráfico: {}	no hi ha escriptori gràfic: {}
 no se puede crear la ventana: {}	no es pot crear la finestra: {}
@@ -4542,3 +4584,23 @@ No mover ni cambiar con las celdas	No moguis ni canviïs amb les cel·les
 Posición y tamaño…	Posició i mida…
 Seleccionar objetos	Selecciona objectes
 Nombre, fecha y hora al pie	Nom, data i hora al peu
+Margen interior (cm)	Marge interior (cm)
+Margen exterior (cm)	Marge exterior (cm)
+Margen de encuadernación (cm)	Marge d'enquadernació (cm)
+Márgenes simétricos, para imprimir a dos caras	Marges simètriques, per imprimir a doble cara
+Posición y separación…	Posició i separació…
+Posición y separación	Posició i separació
+Separación por arriba (cm)	Separació per dalt (cm)
+Separación por abajo (cm)	Separació per baix (cm)
+Separación por la izquierda (cm)	Separació per l'esquerra (cm)
+Separación por la derecha (cm)	Separació per la dreta (cm)
+Dirección (vacía: sin enlace)	Adreça (buida: sense enllaç)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Aquesta adreça no val: posa una web (https://…), un correu o #marcador
+Enlace	Enllaç
+Abreviaturas: no empieza frase detrás	Abreviatures: després no comença cap frase
+Comillas dobles	Cometes dobles
+Comillas simples	Cometes simples
+Comillas y excepciones	Cometes i excepcions
+Las del idioma ({} {})	Les de l'idioma ({} {})
+Palabras con DOs MAyúsculas	Paraules amb DUes MAjúscules
+Seguido de	Seguit de

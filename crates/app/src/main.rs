@@ -275,7 +275,8 @@ fn help() -> &'static str {
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
-/// saves the window as it is now, and `V:FILE` the slide show's own window, as with a second screen.
+/// saves the window as it is now, `h:FILE` leaves in the clipboard a web page as a browser would
+/// (its plain text, in the same name with `.txt`), and `V:FILE` the slide show's own window, as with a second screen.
 fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>) -> Option<ui::WindowCommand>) {
     use ui::{Mods, Key, WindowCommand};
     let n = Mods::default();
@@ -341,6 +342,12 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             }
             ("P" | "V", _) => {
                 paint(app, Some((v, k.trim() == "V")));
+                None
+            }
+            ("h", _) => {
+                let text = std::fs::read_to_string(PathBuf::from(v).with_extension("txt")).unwrap_or_default();
+                let page = clip::Ready(clip::HTML, Arc::new(std::fs::read(v).unwrap_or_default()));
+                clipboard = clip::Memory(Some(clip::Offer::new(text, Some(Arc::new(page)))));
                 None
             }
             ("s", Some((x, y))) => {

@@ -1,4 +1,5 @@
 //! Placement on pages: columns, notes, floating objects, headers and footers.
+use ooxml::light_sort::LightSort as _;
 use crate::paragraph::{Atom, Line, Break, Kind};
 use crate::table::side;
 use crate::{Checkpoints, Relaid, DrawList, Page, After};
@@ -354,8 +355,11 @@ impl<'a> Engine<'a> {
         s.column(self.col).1
     }
     fn x_col(&self) -> f32 {
-        let s = self.s();
-        s.margin[3] + s.column(self.col).0
+        self.margins()[3] + self.s().column(self.col).0
+    }
+    /// Those of the page that is being filled.
+    fn margins(&self) -> [f32; 4] {
+        self.s().margins(self.doc.mirrored, self.page_list.last().map_or(1, |p| p.num))
     }
     fn page_idx(&mut self) -> &mut PageState {
         self.page_list.last_mut().expect("siempre hay una página abierta")
@@ -451,7 +455,8 @@ impl<'a> Engine<'a> {
         let s = &self.doc.sections[self.sec];
         if s.column_line && s.columns > 1 {
             let from = p.section_texts.min(p.body.texts.len());
-            column_lines(&mut p.body.cmds, s, &p.body.texts[from..]);
+            let left = s.margins(self.doc.mirrored, p.num)[3];
+            column_lines(&mut p.body.cmds, s, left, &p.body.texts[from..]);
         }
         p.section_texts = p.body.texts.len();
     }
@@ -929,7 +934,7 @@ impl<'a> Engine<'a> {
             let (x_col, w_col) = (self.x_col(), self.col_width());
             let m = Frame {
                 page: [0., 0., s.width, s.height],
-                margin: [s.margin[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
+                margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
                 column: (x_col, w_col),
                 paragraph: y,
             };
@@ -949,6 +954,7 @@ impl<'a> Engine<'a> {
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true });
+            g.in_front.links.extend(a.prop.link.clone().map(|target| crate::PageLink { bbox: [x, y, o.width, o.height], target }));
             if an.fitting != Wrap::Nothing {
                 let k = an.distance;
                 g.exclusions.push(Excluded {
@@ -1772,7 +1778,7 @@ impl<'a> Engine<'a> {
         }
         self.close_columns();
         let mut endnotes: Vec<&Note> = self.doc.notes.iter().filter(|n| self.at_the_end(n)).collect();
-        endnotes.sort_by_key(|n| n.final_);
+        endnotes.light_sort_by_key(|n| n.final_);
         if !endnotes.is_empty() {
             if self.doc.endnotes_apart && !self.is_blank {
                 self.new_page();
@@ -1803,23 +1809,24 @@ impl<'a> Engine<'a> {
         let s = &self.doc.sections[p.sec];
         self.page_num = number(p.num, &s.page_num_format);
         self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
-        let w = s.width - s.margin[1] - s.margin[3];
+        let margin = s.margins(self.doc.mirrored, p.num);
+        let w = s.width - margin[1] - margin[3];
         let mut d = DrawList::default();
         if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
             d.cmds.push(Command::Rect { x: 0., y: 0., w: s.width, h: s.height, color });
         }
         // Like Word and LibreOffice, the border goes round the header and the footer too.
         let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
-        page_borders(&mut d.cmds, s, areas);
+        page_borders(&mut d.cmds, s, margin, areas);
         let (mut overlay, mut texts) = (DrawList::default(), DrawList::default());
         for footer in [false, true] {
             let Some(z) = self.area(footer, &p) else { continue };
             if provisional && z.is_empty() {
                 continue;
             }
-            let (layer, height) = self.painted_area(&z, s, footer, w, &mut d);
+            let (layer, height) = self.painted_area(&z, s, margin[3], footer, w, &mut d);
             let y = if footer { s.height - s.footer_dist - height } else { s.header_dist };
-            texts.put(layer, s.margin[3], y);
+            texts.put(layer, margin[3], y);
         }
         d.put(texts, 0., 0.);
         crate::depth::sort(&p.layers, &mut p.behind, &mut p.in_front);
@@ -1839,7 +1846,7 @@ impl<'a> Engine<'a> {
             let hp = self.area(true, &PageState { sec: p.sec, num: p.num, first_line: p.first_line, ..Default::default() })
                 .map_or(0., |z| self.heights.get(&(Arc::as_ptr(&z) as usize, p.sec, true)).copied().unwrap_or(0.));
             let floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
-            let x = s.margin[3];
+            let x = margin[3];
             let mut y = floor - p.notes_height;
             if self.doc.note_place == NotePlace::Beneath {
                 y = y.min(p.bottom + down + self.note_gap());
@@ -1858,13 +1865,13 @@ impl<'a> Engine<'a> {
         d.texts.shrink_to_fit();
         // One balloon per comment, in the order they appear.
         let mut seen = std::collections::HashSet::new();
-        d.balloons.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
+        d.balloons.light_sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
+        Page { width: s.width, height: s.height, margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
     }
 
     /// Header or footer. Its floating objects are placed relative to the page, in `background`.
-    fn painted_area(&mut self, z: &[Block], s: &Section, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
+    fn painted_area(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
         let (mut clean, floating) = apart(z);
         let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();
@@ -1888,8 +1895,8 @@ impl<'a> Engine<'a> {
             let Some(a) = &o.anchor else { continue };
             let m = Frame {
                 page: [0., 0., s.width, s.height],
-                margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
-                column: (s.margin[3], w),
+                margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
+                column: (left, w),
                 paragraph: base + starts[i],
             };
             let (x, y) = locate(&o, a, &m);
@@ -1898,15 +1905,15 @@ impl<'a> Engine<'a> {
         }
         starts.push(y);
         for (i, f, q, fw, fh) in framed {
-            let (x, y) = frames::in_margin(&f, (fw, fh), s, w, base + starts[i.min(starts.len() - 1)]);
-            d.put(q, x - s.margin[3], y - base);
+            let (x, y) = frames::in_margin(&f, (fw, fh), s, left, w, base + starts[i.min(starts.len() - 1)]);
+            d.put(q, x - left, y - base);
         }
         (d, yy)
     }
 }
 
 /// Page borders, measured from the edge of the paper or from the text.
-fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) {
+fn page_borders(o: &mut Vec<Command>, s: &Section, margin: [f32; 4], [header, footer]: [bool; 2]) {
     if s.borders.iter().all(Option::is_none) {
         return;
     }
@@ -1914,7 +1921,7 @@ fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) 
     let (x0, y0, x1, y1) = if s.text_borders {
         let top = if header { s.margin[0].min(s.header_dist) } else { s.margin[0] };
         let bottom = if footer { s.margin[2].min(s.footer_dist) } else { s.margin[2] };
-        (s.margin[3] - e(3), top - e(0), s.width - s.margin[1] + e(1), s.height - bottom + e(2))
+        (margin[3] - e(3), top - e(0), s.width - margin[1] + e(1), s.height - bottom + e(2))
     } else {
         (e(3), e(0), s.width - e(1), s.height - e(2))
     };
@@ -1927,12 +1934,12 @@ fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) 
 }
 
 /// The line between columns, as tall as the text of the columns after the first one.
-fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
+fn column_lines(o: &mut Vec<Command>, s: &Section, left: f32, texts: &[crate::PageText]) {
     let bbox = |k: usize| s.column(k);
     // Halfway between the end of a column and the start of the next.
     let between = |k: usize| {
         let (a, b) = if s.rtl { (bbox(k), bbox(k - 1)) } else { (bbox(k - 1), bbox(k)) };
-        s.margin[3] + (a.0 + a.1 + b.0) / 2.
+        left + (a.0 + a.1 + b.0) / 2.
     };
     let second = between(1);
     let (mut y0, mut y1) = (f32::MAX, f32::MIN);

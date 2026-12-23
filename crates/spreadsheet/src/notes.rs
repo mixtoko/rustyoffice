@@ -135,7 +135,7 @@ impl Editor {
                     },
                     None => 0,
                 };
-                let new = t.as_ref().map(|t| a.from_text(&format!("<{pre}text xmlns{}=\"{NS}\"><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}text>", if pre.is_empty() { String::new() } else { format!(":{}", &pre[..pre.len() - 1]) }, escape(t))));
+                let new = t.as_ref().map(|t| a.from_text(&format!("<{pre}text xmlns{}=\"{NS}\"><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}text>", if pre.is_empty() { String::new() } else { format!(":{}", &pre[..pre.len() - 1]) }, escape(&ooxml::escape_x(t)))));
                 let l2 = a.root.child_mut("commentList").expect("puesta arriba");
                 let es = |e: &Elem| e.is("comment") && e.attr("ref").and_then(|r| cell_ref(&r)) == Some((f, c));
                 let present = l2.children.iter().position(|h| matches!(h, Child::E(e) if es(e)));
@@ -261,11 +261,11 @@ mod tests {
         let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         let mut e = Editor::from_package(q).unwrap();
         e.set_comment(&mut l, 0, (1, 1), Some("Revisar\ncon & cuidado".into())).unwrap();
-        e.set_comment(&mut l, 0, (0, 3), Some("Otra".into())).unwrap();
+        e.set_comment(&mut l, 0, (0, 3), Some("Otra _x0041_".into())).unwrap();
         e.show_comment(&mut l, 0, (0, 3), true).unwrap();
         let r = reread(&mut e, &l);
         assert_eq!(r.sheets[0].comments.get(&(1, 1)).map(String::as_str), Some("Revisar\ncon & cuidado"));
-        assert_eq!(r.sheets[0].comments.get(&(0, 3)).map(String::as_str), Some("Otra"));
+        assert_eq!(r.sheets[0].comments.get(&(0, 3)).map(String::as_str), Some("Otra _x0041_"));
         assert_eq!(r.sheets[0].visible_notes.iter().copied().collect::<Vec<_>>(), [(0, 3)]);
         // The package stays well formed: sheet with its drawing, and the notes in order.
         let b = e.bytes(&l).unwrap();

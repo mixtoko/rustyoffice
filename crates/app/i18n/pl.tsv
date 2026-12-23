@@ -2135,7 +2135,6 @@ Margen	Margines
 Solo antes (a la izquierda)	Tylko przed (po lewej)
 Solo después (a la derecha)	Tylko po (po prawej)
 Vertical: desde	Pionowo: od
-Posición…	Pozycja…
 Al hacer clic en {}	Po kliknięciu: {}
 Como un objeto	Jako jeden obiekt
 Con la secuencia de clics	W sekwencji kliknięć
@@ -4228,6 +4227,46 @@ Otra etiqueta	Inna etykieta
 Entre el número y el texto	Między numerem a tekstem
 Número del capítulo delante, con	Numer rozdziału przed nim, z
 (sin él)	(brak)
+A los dos lados	Po obu stronach
+Al final	Na końcu
+Al principio	Na początku
+Barras de error	Słupki błędów
+Con remate en los extremos	Z poprzeczkami na końcach
+Corta al otro eje	Przecina drugą oś
+Corte en	Przecięcie
+Cruzadas	Przecinające
+El intervalo secundario tiene que ser menor que el principal	Odstęp pomocniczy musi być mniejszy niż główny
+En un valor	Przy wartości
+Error en X	Błąd w X
+Incluir las filas y columnas ocultas	Uwzględnij ukryte wiersze i kolumny
+Junto al eje	Przy osi
+Marcas	Znaczniki
+Más opciones…	Więcej opcji…
+Prolongar atrás	Przedłuż wstecz
+Raya vertical	Kreska pionowa
+Secundarias	Pomocnicze
+Separador	Separator
+Sin marcas	Bez znaczników
+Sin textos	Bez etykiet
+Solo hacia menos	Tylko minus
+Solo hacia más	Tylko plus
+Superposición (%)	Nakładanie (%)
+Volver	Wstecz
+Con degradado	Z gradientem
+Escala de	Skala
+Icono {} si es	Ikona {}, jeśli jest
+Los porcentajes y los percentiles van de 0 a 100	Procenty i percentyle mieszczą się od 0 do 100
+Solo la barra	Tylko pasek
+a más de 1 desviación típica	o ponad 1 odchylenie standardowe
+a más de 2 desviaciones típicas	o ponad 2 odchylenia standardowe
+a más de 3 desviaciones típicas	o ponad 3 odchylenia standardowe
+automático	automatycznie
+el mayor valor	największa wartość
+el menor valor	najmniejsza wartość
+en el centro	na środku
+fórmula	formuła
+número	liczba
+sin contar desviaciones	bez uwzględniania odchyleń
 Abajo a la derecha	U dołu po prawej
 Abajo a la izquierda	U dołu po lewej
 Arriba a la derecha	U góry po prawej
@@ -4335,6 +4374,8 @@ Llamada de nota final	Kotwica przypisu końcowego
 Caracteres de nota al pie	Znaki przypisu dolnego
 Caracteres de nota final	Znaki przypisu końcowego
 Texto preformateado	Tekst wstępnie sformatowany
+Comentario siguiente	Następny komentarz
+Comentario anterior	Poprzedni komentarz
 Diapositiva de título	Slajd tytułowy
 Título y objetos	Tytuł i zawartość
 Encabezado de sección	Nagłówek sekcji
@@ -4418,6 +4459,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Tak jak dla pier
 Un número, un texto o una fórmula que empiece por =	Liczba, tekst lub formuła zaczynająca się od =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Wpisz wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Daty, np. 31.12.2025, lub formuła, np. =DZIŚ()
+Escribe un número, o una fórmula que empiece por =	Wpisz liczbę lub formułę zaczynającą się od =
 Números, o una fórmula que empiece por =	Liczby lub formuła zaczynająca się od =
 no hay escritorio gráfico: {}	brak pulpitu graficznego: {}
 no se puede crear la ventana: {}	nie można utworzyć okna: {}
@@ -4478,3 +4520,23 @@ No mover ni cambiar con las celdas	Nie przenoś ani nie zmieniaj rozmiaru z kom�
 Posición y tamaño…	Położenie i rozmiar…
 Seleccionar objetos	Zaznacz obiekty
 Nombre, fecha y hora al pie	Nazwa, data i godzina u dołu
+Margen interior (cm)	Margines wewnętrzny (cm)
+Margen exterior (cm)	Margines zewnętrzny (cm)
+Margen de encuadernación (cm)	Margines na oprawę (cm)
+Márgenes simétricos, para imprimir a dos caras	Marginesy lustrzane, do druku dwustronnego
+Posición y separación…	Położenie i odstęp…
+Posición y separación	Położenie i odstęp
+Separación por arriba (cm)	Odstęp u góry (cm)
+Separación por abajo (cm)	Odstęp u dołu (cm)
+Separación por la izquierda (cm)	Odstęp z lewej (cm)
+Separación por la derecha (cm)	Odstęp z prawej (cm)
+Dirección (vacía: sin enlace)	Adres (pusty: bez łącza)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Ten adres jest nieprawidłowy: wpisz stronę (https://…), e-mail lub #zakładkę
+Enlace	Łącze
+Abreviaturas: no empieza frase detrás	Skróty: po nich nie zaczyna się zdanie
+Comillas dobles	Cudzysłów podwójny
+Comillas simples	Cudzysłów pojedynczy
+Comillas y excepciones	Cudzysłowy i wyjątki
+Las del idioma ({} {})	Właściwe dla języka ({} {})
+Palabras con DOs MAyúsculas	Słowa z DWiema WIelkimi literami
+Seguido de	Po nim
