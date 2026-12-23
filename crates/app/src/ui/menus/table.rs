@@ -439,7 +439,7 @@ const FORMAT_CALC: &[Row] = &[
     Always("Configurar página…", "", Action::PageMenu), Do("Impresión de la hoja…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
 const PLACE: Row = Do("Posición, tamaño y efectos…", obj(OpO::Format(0)));
-const PROTECT: Row = Do("Proteger posición y tamaño", obj(OpO::Protect));
+const PROTECT: Row = Always("Proteger posición y tamaño", "", obj(OpO::Protect));
 const ORDER: Row = Sub("Organizar", &[
     Do("Traer al frente", im(Im::ToFront(true))), Do("Adelante un puesto", obj(OpO::Step(true))), Do("Atrás un puesto", obj(OpO::Step(false))), Do("Enviar al fondo", im(Im::ToFront(false))), Line,
     Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))),
