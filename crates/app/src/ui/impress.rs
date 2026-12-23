@@ -62,6 +62,7 @@ pub(super) mod units;
 mod beside;
 mod fontwork;
 mod transform;
+mod protect;
 use objects::obj;
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};

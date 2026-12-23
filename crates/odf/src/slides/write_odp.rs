@@ -1131,7 +1131,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     }
     match &f.kind {
         Kind::Group(v) => {
-            let _ = write!(o, "<draw:g{name}>{description}{listener}");
+            let held = super::look::odf_locks(&f.look);
+            let est = if held.is_empty() { String::new() } else { format!(" draw:style-name=\"{}\"", ctx.auto.set("graphic", "gr", format!("><style:graphic-properties{held}/>"))) };
+            let _ = write!(o, "<draw:g{name}{est}>{description}{listener}");
             for h in v {
                 // LibreOffice only looks at that of each shape.
                 if f.hidden && !h.hidden {
@@ -1155,13 +1157,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&bbox));
         }
         Kind::Table(t) => {
-            let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., h: table_height(t), ..f.bbox }));
             table(o, t, ctx);
             let _ = write!(o, "{listener}{description}</draw:frame>");
         }
         Kind::Chart(i) => {
-            let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }), super::charts::object(*i));
         }
         Kind::Connector(prst) => {
@@ -1229,7 +1231,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let t = f.text.clone().unwrap_or_default();
             if !c.fill {
                 // Path without fill (open line): not even the shape's colour fills it.
-                g = " draw:fill=\"none\"".into();
+                g = super::look::odf_style(&f.look, false) + " draw:fill=\"none\"";
                 if let Some(l) = &f.line {
                     g += &line_attrs(l, ctx);
                 }

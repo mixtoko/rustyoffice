@@ -260,3 +260,32 @@ fn numbers_of_the_slides() {
     e.duplicate(0).unwrap();
     assert!(e.version(1) != before && text(&mut e).contains("83"));
 }
+
+/// The place and the size of every kind of object stay protected, in slides and in drawings.
+#[test]
+fn protected_objects_stay_so() {
+    let mut e = Editor::blank();
+    let boxes = [[100., 100., 80., 60.], [300., 100., 80., 60.], [100., 300., 80., 60.]];
+    let ids: Vec<u32> = boxes.iter().map(|b| e.insert_shape(0, 0, *b).unwrap()).collect();
+    let line = e.insert_line(0, (10., 10.), (90., 50.), ["none", "none"], [None, None]).unwrap();
+    let curve = e.insert_freeform(0, &[(500., 100.), (550., 150.), (600., 90.)], false).unwrap();
+    let text = e.insert_text_box(0, [500., 300., 100., 40.]).unwrap();
+    let picture = e.insert_image(0, crate::text::base64(PNG64).unwrap(), "png", 20, 20).unwrap();
+    let table = e.insert_table(0, 2, 2).unwrap();
+    let group = e.group_shapes(0, &[(ids[0], boxes[0]), (ids[1], boxes[1])]).unwrap();
+    for (k, id) in [ids[2], line, curve, text, picture, table, group].into_iter().enumerate() {
+        e.set_lock(0, &[id], Some(k % 3 != 1), Some(k % 3 != 2)).unwrap();
+    }
+    let locks = |b: Vec<u8>| -> Vec<(bool, bool)> {
+        let v = Editor::new(b).unwrap().draw(0, &mut render::Fonts::default()).unwrap().1;
+        v.iter().filter(|s| s.placeholder.is_none()).map(|s| (s.lock.place, s.lock.size)).collect()
+    };
+    let b = e.bytes().unwrap();
+    let was = locks(b.clone());
+    assert_eq!(was.len(), 7);
+    assert!(was.iter().all(|l| l.0 || l.1));
+    let odp = super::from_pptx(&b).unwrap();
+    assert_eq!(locks(super::to_pptx(&odp.bytes).unwrap().bytes), was);
+    let odg = super::from_pptx_drawing(&b).unwrap();
+    assert_eq!(locks(super::to_pptx(&odg.bytes).unwrap().bytes), was);
+}

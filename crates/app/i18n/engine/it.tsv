@@ -1060,3 +1060,5 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Le icone scelte una per una in una formattazione condizionale vengono salvate in ODS come quelle del loro insieme.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ciò che si può fare in un foglio protetto viene salvato in ODS solo in parte: non l'ordinamento, la formattazione né gli intervalli autorizzati.
 las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posizione è protetta: si toglie in Posizione, dimensione ed effetti (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la dimensione è protetta: si toglie in Posizione, dimensione ed effetti (F4)

@@ -729,7 +729,7 @@ fn table_styles<'a>(shapes: &'a [Shape], o: &mut std::collections::BTreeSet<&'a 
 
 /// Links from a connector to other shapes on the same slide, in `p:cNvCxnSpPr`.
 fn cxn(f: &Shape, ctx: &Ctx) -> String {
-    let Some(e) = &f.link else { return "<p:cNvCxnSpPr/>".into() };
+    let e = f.link.unwrap_or(Link { begin: None, end: None });
     let mut o = String::new();
     for (k, l) in [("a:stCxn", e.begin), ("a:endCxn", e.end)] {
         if let Some((id, idx)) = l {
@@ -738,6 +738,10 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
                 let _ = write!(o, "<{k} id=\"{i}\" idx=\"{idx}\"/>");
             }
         }
+    }
+    let held = super::look::pptx_locks(&f.look);
+    if !held.is_empty() {
+        o.insert_str(0, &format!("<a:cxnSpLocks{held}/>"));
     }
     if o.is_empty() { "<p:cNvCxnSpPr/>".into() } else { format!("<p:cNvCxnSpPr>{o}</p:cNvCxnSpPr>") }
 }
@@ -782,10 +786,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             xfrm(x, &f.bbox, "a:xfrm");
         }
     };
+    let held = super::look::pptx_locks(&f.look);
     match &f.kind {
         Kind::Image { middle, clip } => {
             let r = ctx.image(*middle);
-            let _ = write!(x.0, "<p:pic><p:nvPicPr>{cnv}<p:cNvPicPr><a:picLocks noChangeAspect=\"{}\"/></p:cNvPicPr>{nvpr}</p:nvPicPr><p:blipFill>", (f.look.ratio != Some(false)) as u8);
+            let _ = write!(x.0, "<p:pic><p:nvPicPr>{cnv}<p:cNvPicPr><a:picLocks noChangeAspect=\"{}\"{held}/></p:cNvPicPr>{nvpr}</p:nvPicPr><p:blipFill>", (f.look.ratio != Some(false)) as u8);
             let _ = write!(x.0, "<a:blip r:embed=\"{r}\">{}</a:blip>", f.look.seen.xml());
             if clip.iter().any(|v| *v != 0.) {
                 let v = |i: usize| (clip[i] * 100_000.).round() as i64;
@@ -805,7 +810,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("</p:spPr></p:pic>");
         }
         Kind::Table(t) => {
-            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
+            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
             xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
             x.raw("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">");
             table(x, t, ctx);
@@ -813,13 +818,14 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
         }
         Kind::Chart(i) => {
             let r = ctx.rels.set("chart", &format!("../charts/chart{}.xml", i + 1), false);
-            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
+            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
             xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
             x.raw(&super::charts::graphic(&r));
             x.raw("</p:graphicFrame>");
         }
         Kind::Group(v) => {
-            let _ = write!(x.0, "<p:grpSp><p:nvGrpSpPr>{cnv}<p:cNvGrpSpPr/>{nvpr}</p:nvGrpSpPr><p:grpSpPr>");
+            let locks = if held.is_empty() { "<p:cNvGrpSpPr/>".into() } else { format!("<p:cNvGrpSpPr><a:grpSpLocks{held}/></p:cNvGrpSpPr>") };
+            let _ = write!(x.0, "<p:grpSp><p:nvGrpSpPr>{cnv}{locks}{nvpr}</p:nvGrpSpPr><p:grpSpPr>");
             let c = &f.bbox;
             let _ = write!(x.0, "<a:xfrm><a:off x=\"{0}\" y=\"{1}\"/><a:ext cx=\"{2}\" cy=\"{3}\"/><a:chOff x=\"{0}\" y=\"{1}\"/><a:chExt cx=\"{2}\" cy=\"{3}\"/></a:xfrm></p:grpSpPr>", c.x, c.y, c.w.max(0), c.h.max(0));
             for h in v {
@@ -839,7 +845,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
         }
         _ => {
             let text_box = f.placeholder.is_none() && f.fill == Some(Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect");
-            let _ = write!(x.0, "<p:sp><p:nvSpPr>{cnv}<p:cNvSpPr{}{}{nvpr}</p:nvSpPr><p:spPr>", if text_box && f.text.is_some() { " txBox=\"1\"" } else { "" }, if f.look.ratio == Some(true) { "><a:spLocks noChangeAspect=\"1\"/></p:cNvSpPr>" } else { "/>" });
+            let locks = match (f.look.ratio == Some(true), &*held) {
+                (false, "") => "/>".to_string(),
+                (ratio, _) => format!("><a:spLocks{}{held}/></p:cNvSpPr>", if ratio { " noChangeAspect=\"1\"" } else { "" }),
+            };
+            let _ = write!(x.0, "<p:sp><p:nvSpPr>{cnv}<p:cNvSpPr{}{}{nvpr}</p:nvSpPr><p:spPr>", if text_box && f.text.is_some() { " txBox=\"1\"" } else { "" }, locks);
             if role != Role::Layout || f.bbox.w > 0 {
                 position(x);
                 if f.placeholder.is_none() || role == Role::Master || !matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") {

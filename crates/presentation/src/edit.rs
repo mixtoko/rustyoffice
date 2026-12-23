@@ -60,6 +60,8 @@ pub(crate) mod adjust;
 pub(crate) mod layers;
 mod inside;
 mod lines;
+pub(crate) mod locks;
+pub use locks::{Lock, HELD, SIZED};
 mod paint;
 pub use paint::LineChange;
 mod arrange;
@@ -920,6 +922,11 @@ impl Editor {
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
+        self.free_for(i, bboxes)?;
+        self.put_boxes(i, bboxes)
+    }
+    /// The same, also for what is protected.
+    fn put_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -937,6 +944,11 @@ impl Editor {
         })
     }
     pub fn delete_shapes(&mut self, i: usize, ids: &[u32]) -> R<()> {
+        self.free_to_move(i, ids)?;
+        self.take_out(i, ids)
+    }
+    /// The same, also for what is protected: an empty placeholder that something else replaces.
+    pub fn take_out(&mut self, i: usize, ids: &[u32]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;

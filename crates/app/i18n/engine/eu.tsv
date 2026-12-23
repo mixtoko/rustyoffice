@@ -1040,3 +1040,5 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak beren multzokoak bezala gordetzen dira ODSn.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Babestutako orri batean egin daitekeena zati batean soilik gordetzen da ODSn: ordenatzea, formatua ematea eta baimendutako barrutiak ez.
 las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	posizioa babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	tamaina babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)

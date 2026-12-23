@@ -100,7 +100,7 @@ impl SlidesView {
                 Fit::Fill => [x, y, w, h],
             };
             e.set_boxes(i, &[(id, c)])?;
-            e.delete_shapes(i, &[old])?;
+            e.take_out(i, &[old])?;
             Ok(id)
         })?;
         self.sel = vec![id];

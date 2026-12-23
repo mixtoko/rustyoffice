@@ -794,6 +794,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.id = id_odf(e).map(|i| self.id(i));
                     f.click = super::links::from_listeners(e, &self.pages);
                     labels(e, &mut f);
+                    let style = self.string("graphic", e.attr("draw:style-name"), style_scope, true);
+                    f.look.held = super::look::held_from_odf(prop(&style, "style:graphic-properties", "style:protect"));
                     // LibreOffice only looks at that of each shape.
                     f.hidden = is_hidden(e) || children.iter().all(|c| c.hidden);
                     if f.hidden {

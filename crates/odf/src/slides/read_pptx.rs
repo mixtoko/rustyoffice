@@ -626,6 +626,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
                     labels(s.path(&["nvGrpSpPr", "cNvPr"]), &mut f);
+                    f.look.held = s.child("nvGrpSpPr").map(super::look::locks_of).unwrap_or_default();
                     f.hidden = is_hidden(s.path(&["nvGrpSpPr", "cNvPr"]));
                     f.click = s.path(&["nvGrpSpPr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
                     f.bbox = super::read_odp::box_of(&children);
@@ -849,6 +850,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.click = s.path(&["nvGraphicFramePr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
         f.hidden = is_hidden(s.path(&["nvGraphicFramePr", "cNvPr"]));
         labels(s.path(&["nvGraphicFramePr", "cNvPr"]), &mut f);
+        f.look.held = s.child("nvGraphicFramePr").map(super::look::locks_of).unwrap_or_default();
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
             f.kind = Kind::Table(self.table(t, c, &part.rels));
@@ -858,6 +860,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(p) = d.find("pic") {
             let mut g = self.shape(p, part, c, Step::default(), false)?;
             g.bbox = f.bbox;
+            g.look.held = f.look.held;
             self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
             return Some(g);
         }

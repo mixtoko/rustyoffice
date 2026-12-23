@@ -290,7 +290,7 @@ impl SlidesView {
         if self.sel.len() != 1 || self.text.is_some() {
             return None;
         }
-        let f = self.shape(self.sel[0]).filter(|f| f.line)?;
+        let f = self.shape(self.sel[0]).filter(|f| f.line && !f.lock.any())?;
         let e = self.screen_endpoints(f);
         let k = e.iter().position(|p| (p.0 - x).abs() <= 6. && (p.1 - y).abs() <= 6.)?;
         let end = ends(f);
