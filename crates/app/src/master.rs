@@ -127,7 +127,8 @@ fn list(v: &[String]) -> String {
 
 /// The master document at `p`, whose content is `b`, as DOCX with its chapters, and what to tell.
 pub fn read(p: &Path, b: &[u8]) -> Result<(Vec<u8>, Vec<String>), String> {
-    let folder = p.canonicalize().ok().and_then(|p| p.parent().map(Path::to_path_buf)).ok_or("No se encuentra la carpeta del documento maestro.")?;
+    // The document itself may be gone since it was opened: its chapters are where it was.
+    let folder = p.canonicalize().ok().and_then(|p| p.parent().map(Path::to_path_buf)).or_else(|| p.parent()?.canonicalize().ok()).ok_or("No se encuentra la carpeta del documento maestro.")?;
     let all = odf::text::chapters(b)?;
     let (mut missing, mut outside, mut bad) = (vec![], vec![], vec![]);
     let mut left = [MAX_BYTES; 2];
@@ -220,6 +221,33 @@ mod tests {
         q.set("content.xml", x.replace("</office:text>", &format!("{more}</office:text>")).into_bytes());
         q.set("mimetype", b"application/vnd.oasis.opendocument.text-master".to_vec());
         q.write().unwrap()
+    }
+    #[test]
+    #[cfg(unix)]
+    fn one_that_goes_away_is_edited_with_its_chapters_or_not_at_all() {
+        let d = testdir::TempDir::new("master-gone");
+        std::fs::create_dir_all(&d).unwrap();
+        for chapter_too in [false, true] {
+            let (p, one) = (d.join("book.odm"), d.join("one.odt"));
+            std::fs::write(&one, odt(&["first"])).unwrap();
+            // One is missing from the beginning, and that was said.
+            std::fs::write(&p, master(&["../one.odt", "../gone.odt"])).unwrap();
+            crate::kept::hold(&p, &Default::default());
+            let was = crate::kept::stamp(&p);
+            assert!(crate::formats::package(&p).unwrap().1.iter().any(|w| w.contains("gone.odt")));
+            std::fs::remove_file(&p).unwrap();
+            if chapter_too {
+                std::fs::remove_file(&one).unwrap();
+            }
+            let r = crate::formats::read_unchanged(&p, was).unwrap();
+            if chapter_too {
+                assert!(r.is_err_and(|e| e.contains("one.odt")));
+            } else {
+                let e = Editor::new(r.unwrap()).unwrap();
+                assert!(e.doc.sections.iter().any(|s| format!("{:?}", s.blocks).contains("first")));
+            }
+            crate::kept::forget(&p);
+        }
     }
     #[test]
     fn chapters_joined_and_the_master_untouched() {

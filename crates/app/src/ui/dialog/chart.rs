@@ -138,6 +138,12 @@ const E_CAP: u8 = 112;
 const E_COLOR: u8 = 113;
 const E_ACROSS: u8 = 114;
 const E_ACROSS_SIZE: u8 = 115;
+const LISTED: u8 = 116;
+const AREA_FILL: u8 = 117;
+const AREA_LINE: u8 = 118;
+const WALL_FILL: u8 = 119;
+const WALL_LINE: u8 = 120;
+const G_MORE: u8 = 121;
 const TEXT: u8 = 88;
 const FONT: u8 = 89;
 const SIZE: u8 = 90;
@@ -1055,7 +1061,7 @@ impl ChartDialog {
         let (of, k, axis, point) = (self.of_labels, self.series, self.axis, self.point);
         match a {
             Act::Choose(TAB, i) => (self.tab, self.more) = (i as usize % TABS.len(), false),
-            Act::Button(A_MORE | S_MORE) => self.more = !self.more,
+            Act::Button(A_MORE | S_MORE | G_MORE) => self.more = !self.more,
             Act::Toggle(HIDDEN) => self.g.hidden_cells = !self.g.hidden_cells,
             Act::Choose(L_SEPARATOR, i) => {
                 let s = SEPARATORS[i as usize % SEPARATORS.len()].1;
@@ -1070,6 +1076,15 @@ impl ChartDialog {
                 (a.at_end, a.cross) = (i == 1, (i == 2).then(|| a.cross.unwrap_or(1.)));
             }
             Act::Color(A_LINE, c) => Self::axis(&mut self.g, axis).line = c.map_or(AxisLine::Automatic, AxisLine::Color),
+            Act::Color(id @ (AREA_FILL | AREA_LINE | WALL_FILL | WALL_LINE), c) => {
+                let k = if id <= AREA_LINE { &mut self.g.area } else { &mut self.g.wall };
+                *(if matches!(id, AREA_FILL | WALL_FILL) { &mut k.fill } else { &mut k.line }) = c.map_or(AxisLine::None, AxisLine::Color);
+            }
+            Act::Toggle(LISTED) => {
+                if let Some(s) = self.g.series_mut().nth(k) {
+                    s.unlisted = !s.unlisted;
+                }
+            }
             Act::Color(T_COLOR, c) => {
                 if let Some(t) = self.g.series_mut().nth(k).and_then(|s| s.trends.first_mut()) {
                     t.color = c;
@@ -1446,6 +1461,18 @@ impl ChartDialog {
         let l = self.labels();
         let positions = self.positions();
         let round = self.group().kind.is_round();
+        if self.more {
+            let color = |id, c, usual| Control::Color { id, color: match c { AxisLine::Automatic => usual, AxisLine::None => None, AxisLine::Color(c) => Some(c) } };
+            let (a, w) = (&self.g.area, &self.g.wall);
+            // As they are drawn when nobody has said it.
+            let border = Some(0xD9D9D9).filter(|_| a.fill != AxisLine::None);
+            let mut v = vec![vec![label("Fondo"), color(AREA_FILL, a.fill, Some(0xFFFFFF)), Control::Label("Borde".into()), color(AREA_LINE, a.line, border)]];
+            if !round && !matches!(self.group().kind, ChartKind::Radar { .. }) {
+                v.push(vec![label("Fondo de los datos"), color(WALL_FILL, w.fill, None), Control::Label("Borde".into()), color(WALL_LINE, w.line, None)]);
+            }
+            v.push(vec![label(""), Control::Button { id: G_MORE, text: "Volver".into() }]);
+            return v;
+        }
         let mut v = vec![vec![label("Título"), field(TITLE)], vec![label("Leyenda "), drop(LEGEND, names(&LEGENDS), index(&LEGENDS, &self.g.legend))]];
         if !round {
             v.push(vec![label("Celdas vacías"), drop(BLANKS, names(&BLANKS_NAMES), index(&BLANKS_NAMES, &self.g.blanks))]);
@@ -1475,6 +1502,7 @@ impl ChartDialog {
             });
             v.push(vec![label("Separador"), drop(L_SEPARATOR, options, k)]);
         }
+        v.push(vec![label(""), Control::Button { id: G_MORE, text: "Más opciones…".into() }]);
         v
     }
     fn page_axes(&self) -> Vec<Vec<Control>> {
@@ -1566,6 +1594,9 @@ impl ChartDialog {
             }
             r.push(check(SECOND, "En el eje secundario", q.secondary));
             v.push(r);
+        }
+        if self.g.legend.is_some() && !self.g.lists_points() {
+            v.push(vec![label(""), check(LISTED, "Mostrar en la leyenda", !s.unlisted)]);
         }
         if q.kind.is_line() {
             let mut r = vec![label("Grosor (pt)"), field(WIDTH), check(DASHED, "Discontinua", s.dashed)];

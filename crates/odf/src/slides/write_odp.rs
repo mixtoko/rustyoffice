@@ -273,7 +273,9 @@ fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
 fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> [String; 3] {
     let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut body = String::new();
-    let mut footers = String::new();
+    // What the notes and the handouts say, the same in every slide.
+    let (mut footers, notes_quotes, notes_date) = p.notes_master.as_ref().filter(|_| !drawing).map(super::notes_master::declared).unwrap_or_default();
+    ctx.auto.dates.extend(notes_date);
     let used = super::page_sizes::used(p);
     for (i, l) in p.slides.iter().enumerate() {
         ctx.master = l.master.min(p.masters.len().saturating_sub(1));
@@ -403,8 +405,8 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         let nm = p.notes_master.as_ref();
         let usual = Rect { h: (NOTES_SLIDE.w as f64 * p.height as f64 / p.width.max(1) as f64) as Emu, ..NOTES_SLIDE };
         let (np, nb) = super::notes_master::boxes(p, usual, NOTES_BODY);
-        let notes_dp = ctx.auto.set("drawing-page", "dp", format!("><style:drawing-page-properties presentation:display-header=\"false\" presentation:display-footer=\"false\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"/>", nm.is_some_and(|m| m.number), nm.is_some_and(|m| m.date)));
-        let _ = write!(body, "<presentation:notes draw:style-name=\"{notes_dp}\"><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), i + 1);
+        let notes_dp = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(nm));
+        let _ = write!(body, "<presentation:notes draw:style-name=\"{notes_dp}\"{notes_quotes}><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), i + 1);
         let mut n = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
         n.placeholder = Some(Bookmark { class: Class::Notes, idx: None });
         n.bbox = nb;
@@ -514,7 +516,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             continue;
         }
         let (np, nb) = super::notes_master::boxes(p, NOTES_SLIDE, NOTES_BODY);
-        let extra = p.notes_master.as_ref().map(|m| super::notes_master::to_odf(m, &format!("{n}-notes"), cm)).unwrap_or_default();
+        let extra = p.notes_master.as_ref().map(|m| super::notes_master::to_odf(m, &format!("presentation:style-name=\"{n}-notes\""), cm)).unwrap_or_default();
         let _ = write!(master_pages, "<presentation:notes style:page-layout-name=\"PM0\"><draw:page-thumbnail presentation:style-name=\"{n}-title\" draw:layer=\"backgroundobjects\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" presentation:class=\"page\"/><draw:frame presentation:style-name=\"{n}-notes\" draw:layer=\"backgroundobjects\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" presentation:class=\"notes\" presentation:placeholder=\"true\"><draw:text-box/></draw:frame>{extra}</presentation:notes></style:master-page>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), cm(nb.w), cm(nb.h), cm(nb.x), cm(nb.y));
         // Presentation styles of the master.
         let anchor = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).and_then(|f| f.text.as_ref()).and_then(|t| t.anchor);
@@ -545,6 +547,13 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     }
     let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
+    let handouts = match p.notes_master.as_ref().map(|m| (m, super::notes_master::declared(m).1)).filter(|x| !drawing && (!x.1.is_empty() || x.0.number)) {
+        Some((m, quotes)) => {
+            let style = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(Some(m)));
+            format!("<style:handout-master style:page-layout-name=\"PM0\" draw:style-name=\"{style}\"{quotes}>{}</style:handout-master>", super::notes_master::to_odf(m, "draw:style-name=\"standard\"", cm))
+        }
+        None => String::new(),
+    };
     let objects = definitions(ctx.com);
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
@@ -556,7 +565,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 <style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"{lang}/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{standard}</style:style>\
-{common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{master_pages}</office:master-styles></office:document-styles>",
+{common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )

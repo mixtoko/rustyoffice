@@ -6,7 +6,7 @@ use super::super::measures;
 use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
 use super::*;
 use ooxml::drawing_scale::Scale;
-use presentation::edit::{FrameChange, Lock, MAX_SIDE};
+use presentation::edit::{FrameChange, Leg, Lock, MAX_SIDE};
 use presentation::{Fit, Shadow, Shine, TextFrame, Way};
 
 const TABS: u8 = 1;
@@ -42,6 +42,29 @@ const GLOW_SEE: u8 = 51;
 const SOFT: u8 = 52;
 const SOFT_SIZE: u8 = 53;
 const MIRROR: u8 = 54;
+const BASE: u8 = 55;
+const PIVOT: u8 = 56;
+const LEG: u8 = 57;
+
+/// The points of a box a place or a turn can be counted from, by rows.
+const POINTS: [&str; 9] = ["Arriba a la izquierda", "Arriba en el centro", "Arriba a la derecha", "Centro a la izquierda", "En el centro", "Centro a la derecha", "Abajo a la izquierda", "Abajo en el centro", "Abajo a la derecha"];
+const CENTER: u8 = 4;
+/// Where a point is, as a part of the width and of the height.
+fn part_of(point: u8) -> [f32; 2] {
+    [(point % 3) as f32 / 2., (point / 3 % 3) as f32 / 2.]
+}
+/// The box, turned now by `was` degrees, with its place after turning it to `now` around a point
+/// of it that does not move.
+fn turned_around(b: [f32; 4], was: f32, now: f32, point: u8) -> [f32; 4] {
+    let [px, py] = part_of(point);
+    let (dx, dy) = ((px - 0.5) * b[2], (py - 0.5) * b[3]);
+    let turn = |deg: f32| {
+        let (s, c) = deg.to_radians().sin_cos();
+        (dx * c - dy * s, dx * s + dy * c)
+    };
+    let (p, q) = (turn(was), turn(now));
+    [b[0] + p.0 - q.0, b[1] + p.1 - q.1, b[2], b[3]]
+}
 
 struct ObjectFormat {
     page: u8,
@@ -66,6 +89,13 @@ struct ObjectFormat {
     shine0: (bool, u32, bool, bool),
     /// Of a drawing to scale: the place and the size are what they stand for.
     scale: Option<Scale>,
+    /// The place is that of this point of the box, which stays put if the size changes.
+    base: u8,
+    /// The point the turn goes around.
+    pivot: u8,
+    boxes: Vec<[f32; 4]>,
+    /// The leg across of the connector chosen.
+    leg: Option<Leg>,
 }
 /// What all of them have, if it is the same.
 fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
@@ -125,18 +155,38 @@ impl App {
         let shine = (shine.glow.is_some(), glow.0, shine.soft.is_some(), shine.mirror);
         let keep = shapes.iter().all(|f| f.look.keep_ratio);
         let hold = Lock { place: shapes.iter().all(|f| f.lock.place), size: shapes.iter().all(|f| f.lock.size) };
+        let leg = v.editor.as_mut().filter(|_| shapes.len() == 1).and_then(|e| e.connector_leg(v.current, shapes[0].id));
+        if let Some(Leg::Middle(x) | Leg::Around(x)) = leg {
+            field(LEG, Some(cm(x)));
+        }
         let mut pages = vec![PLACE];
         pages.extend(frame.map(|_| FRAME));
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale };
+        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
 }
 
 impl ObjectFormat {
+    /// The place shown is that of another point now. What was typed stays.
+    fn measure_from(&mut self, d: &mut Dialog, point: u8) {
+        self.base = point % 9;
+        let part = part_of(self.base);
+        for (k, part) in part.into_iter().enumerate() {
+            let at = common(self.boxes.iter().map(|b| b[k] + b[k + 2] * part));
+            let s = at.map(|p| self.scale.map_or_else(|| cm(p), |s| trim(s.value(p) as f32))).unwrap_or_default();
+            let id = X + k as u8;
+            if let Some(w) = self.was.iter_mut().find(|w| w.0 == id) {
+                if d.text(id).trim() == w.1 {
+                    d.set(id, &s);
+                }
+                w.1 = s;
+            }
+        }
+    }
     /// The number written in a field, if it was changed.
     fn changed(&self, d: &Dialog, id: u8, range: std::ops::RangeInclusive<f64>) -> Result<Option<f64>, String> {
         let s = d.text(id).trim();
@@ -234,8 +284,15 @@ impl Content for ObjectFormat {
             _ => {
                 v.push(vec![to_scale("Horizontal (cm)"), field(X), to_scale("Vertical (cm)"), field(X + 1)]);
                 v.push(vec![to_scale("Ancho (cm)"), field(WIDTH), to_scale("Alto (cm)"), field(HEIGHT)]);
+                v.push(vec![tag("Punto de base"), Control::Dropdown { id: BASE, width: 220., options: list(&POINTS), selected: self.base as usize }]);
                 v.push(vec![Control::Checkbox { id: KEEP, text: "Mantener la proporción".into(), on: self.keep }]);
-                v.push(vec![tag("Giro (°)"), field(TURN)]);
+                v.push(vec![tag("Giro (°)"), field(TURN), tag("Alrededor de"), Control::Dropdown { id: PIVOT, width: 180., options: list(&POINTS), selected: self.pivot as usize }]);
+                if let Some(leg) = self.leg {
+                    v.push(vec![Control::Column(330., vec![vec![Control::Label(units::label(match leg {
+                        Leg::Middle(_) => "Desvío del tramo central del conector (cm)",
+                        Leg::Around(_) => "Separación entre el conector y las formas (cm)",
+                    }))]]), field(LEG)]);
+                }
                 v.push(vec![Control::Checkbox { id: HOLD, text: "Proteger la posición".into(), on: self.hold.place }]);
                 v.push(vec![Control::Checkbox { id: HOLD_SIZE, text: "Proteger el tamaño".into(), on: self.hold.size }]);
             }
@@ -245,6 +302,8 @@ impl Content for ObjectFormat {
     fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(TABS, k) => self.page = self.pages.get(k as usize).copied().unwrap_or(PLACE),
+            Act::Choose(BASE, k) => self.measure_from(d, k as u8),
+            Act::Choose(PIVOT, k) => self.pivot = k as u8 % 9,
             Act::Toggle(KEEP) => self.keep = !self.keep,
             // What stays in its place keeps its size too, unless it is asked for.
             Act::Toggle(HOLD) => self.hold = Lock { place: !self.hold.place, size: !self.hold.place || self.hold.size },
@@ -272,6 +331,11 @@ impl Content for ObjectFormat {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let far = MAX_SIDE as f32;
         let place = [self.changed_place(d, X, -far..=far)?, self.changed_place(d, X + 1, -far..=far)?, self.changed_place(d, WIDTH, 0.0..=far)?, self.changed_place(d, HEIGHT, 0.0..=far)?];
+        let leg = match self.leg {
+            Some(Leg::Middle(_)) => self.changed_length(d, LEG, -far..=far)?,
+            Some(Leg::Around(_)) => self.changed_length(d, LEG, 2.0..=1999.)?,
+            None => None,
+        };
         let turn = self.changed(d, TURN, -3600.0..=3600.)?.map(|v| v as f32);
         let frame = match (self.frame0, self.frame) {
             (Some(a), Some(mut b)) => {
@@ -307,6 +371,7 @@ impl Content for ObjectFormat {
         let shine = Shine { glow: now.0.then(|| (now.1, 1. - of(GLOW_SEE) / 100., of(GLOW_SIZE))), soft: now.2.then(|| of(SOFT_SIZE)), mirror: now.3 };
         let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
         let corner = self.changed_length(d, CORNER, 0.0..=far)?;
+        let (base, pivot) = (part_of(self.base), self.pivot);
         let (ids, keep, keep_changed) = (self.ids.clone(), self.keep, self.keep != self.keep0);
         let changed = |a: bool, b: bool| (a != b).then_some(b);
         let hold = [changed(self.hold0.place, self.hold.place), changed(self.hold0.size, self.hold.size)];
@@ -324,26 +389,37 @@ impl Content for ObjectFormat {
                 if place.iter().any(|p| p.is_some()) {
                     for f in &mut shapes {
                         let (w, h) = (f.bbox[2], f.bbox[3]);
-                        for (k, p) in place.iter().enumerate() {
-                            if let Some(p) = p {
-                                f.bbox[k] = *p;
-                            }
+                        let at: [f32; 2] = std::array::from_fn(|k| place[k].unwrap_or(f.bbox[k] + base[k] * f.bbox[k + 2]));
+                        for k in 2..4 {
+                            f.bbox[k] = place[k].unwrap_or(f.bbox[k]);
                         }
                         match (keep, place[2], place[3]) {
                             (true, Some(n), None) if w > 0. => f.bbox[3] = h * n / w,
                             (true, None, Some(n)) if h > 0. => f.bbox[2] = w * n / h,
                             _ => {}
                         }
+                        for k in 0..2 {
+                            f.bbox[k] = at[k] - base[k] * f.bbox[k + 2];
+                        }
                     }
                     e.set_boxes(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>())?;
                 }
                 if let Some(g) = turn {
+                    if pivot != CENTER {
+                        let turning = |f: &&mut ShapeView| f.cells.is_empty();
+                        shapes.iter_mut().filter(turning).for_each(|f| f.bbox = turned_around(f.bbox, f.rotation, g, pivot));
+                        let moved: Vec<_> = shapes.iter().filter(|f| f.cells.is_empty()).map(|f| (f.id, f.bbox)).collect();
+                        e.set_boxes(i, &moved)?;
+                    }
                     let v: Vec<_> = shapes.iter().filter(|f| f.cells.is_empty()).map(|f| (f.id, f.bbox, g)).collect();
                     if v.is_empty() {
                         return Err("las tablas no se pueden girar".into());
                     }
                     e.rotate_shapes(i, &v)?;
                     shapes.iter_mut().for_each(|f| f.rotation = g);
+                }
+                if let Some(x) = leg {
+                    e.set_connector_leg(i, ids[0], x)?;
                 }
                 if keep_changed {
                     e.set_keep_ratio(i, &ids, keep)?;
@@ -447,6 +523,65 @@ mod tests {
         let f = shape(&mut b, id).bbox;
         let cm = 72. / 2.54;
         assert!((f[0] - 100.).abs() < 0.05 && (f[2] - 8. * cm).abs() < 0.05 && (f[3] - 5. * cm).abs() < 0.05, "{f:?}");
+    }
+    #[test]
+    fn placed_from_another_point_and_turned_around_it() {
+        let (mut b, id) = bench();
+        let near = |a: [f32; 4], b: [f32; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.05);
+        b.app.key(Key::F4, Mods::default(), None);
+        b.paint();
+        // What was typed stays when the point changes, and the rest shows where that point is.
+        set(&mut b, X, "2,54");
+        b.app.dialog_action(Act::Choose(BASE, 8));
+        b.paint();
+        assert_eq!([X, X + 1].map(|k| b.app.dialog.as_ref().unwrap().text(k).to_string()), ["2,54", "7,06"]);
+        set(&mut b, X, "10,58");
+        set(&mut b, WIDTH, "5,08");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        // The corner at the bottom right goes to 300 points.
+        let f = shape(&mut b, id).bbox;
+        assert!(near(f, [156., 100., 144., 100.]), "{f:?}");
+        b.app.make(Action::Undo);
+        b.paint();
+        // A quarter turn around the corner at the top left: the box ends up to its left.
+        b.app.key(Key::F4, Mods::default(), None);
+        b.app.dialog_action(Act::Choose(PIVOT, 0));
+        set(&mut b, TURN, "90");
+        b.app.dialog_action(Act::Accept);
+        let f = shape(&mut b, id);
+        assert!(f.rotation == 90. && near(f.bbox, [-50., 150., 200., 100.]), "{f:?}");
+        // And back, around the same corner, which is still at the same point.
+        b.app.key(Key::F4, Mods::default(), None);
+        b.app.dialog_action(Act::Choose(PIVOT, 0));
+        set(&mut b, TURN, "0");
+        b.app.dialog_action(Act::Accept);
+        let f = shape(&mut b, id);
+        assert!(f.rotation == 0. && near(f.bbox, [100., 100., 200., 100.]), "{f:?}");
+    }
+    #[test]
+    fn the_leg_of_a_connector() {
+        use presentation::edit::{ConnectorKind, Union};
+        let (mut b, id) = bench();
+        let v = b.app.slides().unwrap();
+        let e = v.editor.as_mut().unwrap();
+        let other = e.insert_shape(0, 0, [500., 300., 100., 50.]).unwrap();
+        let glue = [Some(Union { shape: id, position: 3 }), Some(Union { shape: other, position: 1 })];
+        let c = e.insertar_conector(0, (0., 0.), (1., 1.), ["none"; 2], glue, ConnectorKind::Standard).unwrap();
+        v.sel = vec![c];
+        b.paint();
+        b.app.make(obj(OpO::Format(PLACE)));
+        b.paint();
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(LEG), "0");
+        set(&mut b, LEG, "-2,54");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        assert!(matches!(e.connector_leg(0, c), Some(Leg::Middle(x)) if (x + 72.).abs() < 0.05));
+        // The one of a shape does not have it.
+        b.app.slides().unwrap().sel = vec![id];
+        b.app.make(obj(OpO::Format(PLACE)));
+        assert!(b.app.dialog.as_ref().unwrap().text(LEG).is_empty());
     }
     #[test]
     fn frame_and_effects() {

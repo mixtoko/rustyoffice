@@ -27,6 +27,8 @@ pub enum Error {
     Protected,
     Large,
     Io(String),
+    /// It could not be written.
+    Write(String),
 }
 
 impl Error {
@@ -49,6 +51,7 @@ impl fmt::Display for Error {
             ),
             Error::Large => write!(f, "El archivo es demasiado grande para abrirlo con seguridad."),
             Error::Io(e) => write!(f, "No se pudo leer el archivo: {e}."),
+            Error::Write(e) => write!(f, "{e}"),
         }
     }
 }

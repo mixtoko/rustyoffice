@@ -356,6 +356,7 @@ no existe esa columna	taka kolumna nie istnieje
 una tabla necesita al menos una columna	tabela musi mieć co najmniej jedną kolumnę
 Imagen no compatible	Nieobsługiwany obraz
 elige antes un conector	najpierw zaznacz łącznik
+los extremos del conector están a la misma altura	końce łącznika są na tej samej wysokości
 elige antes una forma con relleno	najpierw zaznacz kształt z wypełnieniem
 ese tamaño de página no vale	ten rozmiar strony jest nieprawidłowy
 ya hay otra página con ese nombre	istnieje już inna strona o tej nazwie
@@ -1130,6 +1131,10 @@ este grupo no se puede separar	tej grupy nie można rozdzielić
 los comentarios solo se ponen en el texto del documento	komentarze można wstawiać tylko w tekście dokumentu
 hay demasiadas excepciones	jest za dużo wyjątków
 la excepción debe ser una sola palabra, sin espacios	wyjątek musi być jednym słowem, bez spacji
+Elige un valor de la tabla dinámica	Wybierz wartość z tabeli przestawnej
+el nombre es demasiado largo o tiene algo que ese disco no admite	nazwa jest za długa lub zawiera coś, czego ten dysk nie przyjmuje
+ese disco es de solo lectura	ten dysk jest tylko do odczytu
+la carpeta ya no está en su sitio	folderu nie ma już na swoim miejscu
 todavía no hay notas a las que poner esos signos	nie ma jeszcze przypisów, w których można umieścić te znaki
 los signos de las notas son hasta diez, sin letras ni cifras	znaków przypisów może być najwyżej dziesięć, bez liter i cyfr
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	pole, komentarz lub zakładka przechodzi z jednego do drugiego: nie można ich posortować

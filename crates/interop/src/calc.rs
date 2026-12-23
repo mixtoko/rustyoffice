@@ -234,6 +234,16 @@ const FEATURES: &[Feature] = &[
         put(e, l, i, &[("A2", &format!("='L''hoja & <{k}>'!A1"))])?;
         e.hide_sheet(l, k, true)
     }),
+    ("merged", &[("table:number-rows-spanned=\"3\"", 1), ("table:number-columns-spanned=\"3\"", 1), ("table:visibility=\"collapse\"", 2)], &["Grupo", "Centrado"], |e, l, i| {
+        // Groups down and across, a long text in one of them, and a row and a column that are hidden.
+        use spreadsheet::styles::{HAlign, VAlign};
+        put(e, l, i, &[("A1", "Grupo"), ("B1", "uno"), ("B2", "dos"), ("B3", "tres"), ("A5", "Centrado & largo que no cabe en una sola columna"), ("D1", "tapada"), ("E1", "vista"), ("A8", "oculta"), ("A9", "última")])?;
+        e.merge(l, i, r("A1:A3"))?;
+        e.merge(l, i, r("A5:C6"))?;
+        e.style(l, i, r("A1:C6"), &|_, _| vec![Restyle::HAlign(HAlign::Center), Restyle::VAlign(VAlign::Center), Restyle::Fit(true)])?;
+        e.show_rows(l, i, true, &[(7, 7)], false)?;
+        e.show_rows(l, i, false, &[(3, 3)], false)
+    }),
     ("budget", &[("office:value-type=\"currency\"|office:value-type=\"float\"", 1)], &["Presupuesto", "Importe"], |e, l, i| {
         // A sheet as people make them: a merged title, headers with fill, borders, money, dates,
         // percentages and totals, printed in one page of width.

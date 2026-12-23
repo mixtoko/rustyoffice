@@ -242,3 +242,53 @@ fn colours_by_hue() {
     assert_eq!(Recolor::Hsl(0., -1., 0.).apply(0x8040C0), 0x808080);
     assert_eq!(Recolor::Hsl(0., 0., 1.).apply(0x123456), 0xFFFFFF);
 }
+
+#[test]
+fn what_becomes_of_a_shape_after_its_effect() {
+    use super::options::After;
+    use crate::animation::{visible, THEME};
+    let (mut a, ids) = slide();
+    add(&mut a, &[ids[0]], Effect::Fade, false).unwrap();
+    add(&mut a, &[ids[1]], Effect::Pulse, false).unwrap();
+    let none = pane::list(&a.root)[0].options;
+    let set = |a: &mut Tree, k: usize, after: Option<After>| {
+        pane::set_options(a, k, &Options { after, ..none }).unwrap();
+        assert_eq!(pane::list(&a.root)[k].options.after, after);
+    };
+    // Hidden when it ends: the click after it no longer sees it.
+    set(&mut a, 0, Some(After { dim: None, next: false }));
+    let x = String::from_utf8(a.write()).unwrap();
+    assert!(x.contains("masterRel=\"sameClick\" afterEffect=\"1\"><p:stCondLst><p:cond evt=\"end\"") && x.contains("<p:strVal val=\"hidden\"/>"), "{x}");
+    let steps = effects(&a.root);
+    assert!(!visible(&steps, ids[0], 1));
+    let t = timeline(&a, 0);
+    assert!(after(&t, 499.).visible && !after(&t, 501.).visible && !after(&t, f32::INFINITY).visible);
+    // With the next click.
+    set(&mut a, 0, Some(After { dim: None, next: true }));
+    let steps = effects(&a.root);
+    assert_eq!([0, 1, 2].map(|k| visible(&steps, ids[0], k)), [false, true, false]);
+    assert!(after(&timeline(&a, 0), f32::INFINITY).visible);
+    // An emphasis hides what was there from the start.
+    set(&mut a, 1, Some(After { dim: None, next: false }));
+    let steps = effects(&a.root);
+    assert_eq!([0, 1, 2].map(|k| visible(&steps, ids[1], k)), [true, true, false]);
+    // In a colour, which stays with another effect; the length of the effect does not change.
+    set(&mut a, 0, Some(After { dim: Some(0x336699), next: true }));
+    pane::set_effect(&mut a, 0, Effect::Zoom, false).unwrap();
+    let l = pane::list(&a.root);
+    assert_eq!((l[0].options.after, l[0].dur_ms), (Some(After { dim: Some(0x336699), next: true }), 500));
+    assert_eq!(timeline(&a, 0).after, Some((true, Some(0x336699))));
+    // One of the theme is not lost by changing something else.
+    let x = String::from_utf8(a.write()).unwrap().replace("<a:srgbClr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" val=\"336699\"/>", "<a:schemeClr val=\"accent2\"/>");
+    let mut a = Tree::read(x.as_bytes()).unwrap();
+    assert_eq!(pane::list(&a.root)[0].options.after, Some(After { dim: Some(THEME), next: true }));
+    pane::set_effect(&mut a, 0, Effect::Fade, false).unwrap();
+    let now = pane::list(&a.root)[0].options;
+    pane::set_options(&mut a, 0, &Options { rewind: true, ..now }).unwrap();
+    let x = String::from_utf8(a.write()).unwrap();
+    assert_eq!((x.matches("accent2").count(), x.matches("ppt_c").count()), (1, 1), "{x}");
+    // And away with it.
+    set(&mut a, 0, None);
+    set(&mut a, 1, None);
+    assert!(!String::from_utf8(a.write()).unwrap().contains("subTnLst"));
+}
