@@ -112,6 +112,9 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
     if old.blanks != new.blanks {
         m.val(c, "dispBlanksAs", Some(w::blanks(new.blanks)), CHART);
     }
+    if old.hidden_cells != new.hidden_cells {
+        m.val(c, "plotVisOnly", Some(if new.hidden_cells { "0" } else { "1" }), CHART);
+    }
     if c.child("plotArea").is_none() {
         let e = m.make("<c:plotArea/>");
         insert(c, e, CHART);
@@ -360,8 +363,24 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     }
     if old.step != new.step {
         m.val(e, "majorUnit", new.step.map(|v| v.to_string()).as_deref(), AXIS);
-        // Finer than the big one no longer.
-        e.remove("minorUnit");
+    }
+    // One that is not finer than the big one says nothing.
+    let minor = new.minor_step.filter(|m| new.step.is_none_or(|s| *m < s));
+    if (old.step, old.minor_step) != (new.step, new.minor_step) && e.is("valAx") {
+        m.val(e, "minorUnit", minor.map(|v| v.to_string()).as_deref(), AXIS);
+    }
+    for (k, a, b) in [("majorTickMark", old.marks, new.marks), ("minorTickMark", old.minor_marks, new.minor_marks)] {
+        if a != b {
+            m.val(e, k, Some(w::mark(b)), AXIS);
+        }
+    }
+    if old.line != new.line {
+        let sp = have(m, e, "c:spPr", AXIS);
+        sp.remove("ln");
+        if let Some(l) = w::axis_line(new.line) {
+            let l = m.make(&l);
+            insert(sp, l, SHAPE);
+        }
     }
     if old.hidden != new.hidden {
         m.val(e, "delete", Some(if new.hidden { "1" } else { "0" }), AXIS);
@@ -388,9 +407,11 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     if old.ticks != new.ticks {
         m.val(e, "tickLblPos", Some(w::ticks(new.ticks)), AXIS);
     }
-    if old.at_end != new.at_end {
-        e.remove("crossesAt");
-        m.val(e, "crosses", Some(if new.at_end { "max" } else { "autoZero" }), AXIS);
+    if (old.at_end, old.cross) != (new.at_end, new.cross) {
+        e.remove("crosses");
+        m.put(e, "crossesAt", None, AXIS);
+        let x = m.make(&w::crossing(new));
+        insert(e, x, AXIS);
     }
 }
 

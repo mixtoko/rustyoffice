@@ -3,7 +3,7 @@ use ooxml::light_sort::LightSort as _;
 use crate::styles::Dxf;
 use crate::parse::Expr;
 use crate::eval::{compare, compile, today, cell_value, Cache, Ctx, Value};
-use crate::rules::Definition;
+use crate::rules::{AxisPlace, Definition, Limit};
 use crate::{Sheet, Workbook, Range, Kind};
 use ooxml::theme::{mix, Color};
 use ooxml::xml::Node;
@@ -53,6 +53,8 @@ struct Bar {
     gradient: bool,
     /// Shortest and longest, as fractions of the width.
     length: [f64; 2],
+    /// Without the value.
+    only: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Axis {
@@ -160,6 +162,14 @@ pub fn extended(ext: &Node, rules: &mut [CfRule], color: &dyn Fn(&Node) -> Optio
         };
         b.gradient = on("gradient", true);
         b.length = lengths(e);
+        r.def.limits = e.all_items("cfvo").take(2).map(Limit::read).collect();
+        r.def.colors = vec![b.color];
+        let place = match b.place {
+            Axis::None => AxisPlace::None,
+            Axis::Middle => AxisPlace::Middle,
+            Axis::Automatic => AxisPlace::Automatic,
+        };
+        r.def.bar = Some(crate::rules::Bar { negative: b.negative, axis: b.axis, place, gradient: b.gradient, length: b.length.map(|v| (v * 100.).round()) });
     }
 }
 fn lengths(e: &Node) -> [f64; 2] {
@@ -253,7 +263,7 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
                     let mut id = None;
                     r.child("extLst").inspect(|x| x.walk(&mut |x| id = id.take().or(x.is("id").then(|| x.text.trim().to_string()))));
                     let color = color(e.child("color")?)?;
-                    Class::Bar(Box::new(Bar { id, ends: [u.next()??, u.next()??], color, negative: 0xFF0000, axis: 0, place: Axis::None, gradient: true, length: lengths(e) }))
+                    Class::Bar(Box::new(Bar { id, ends: [u.next()??, u.next()??], color, negative: 0xFF0000, axis: 0, place: Axis::None, gradient: true, length: lengths(e), only: e.attr("showValue").is_some_and(|x| x == "0" || x == "false") }))
                 }
                 "iconSet" => {
                 let e = r.child("iconSet")?;
@@ -465,7 +475,11 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
                     let s = r.summary(l, h);
                     let [lo, hi] = [0, 1].map(|k| r.threshold(&b.ends[k], s, &x));
                     if lo.is_finite() && hi.is_finite() {
-                        out.get_or_insert_with(Default::default).bar.get_or_insert(b.draw(y, lo, hi));
+                        let e = out.get_or_insert_with(Default::default);
+                        if e.bar.is_none() {
+                            e.bar = Some(b.draw(y, lo, hi));
+                            e.no_value |= b.only;
+                        }
                     }
                 }
                 continue;
@@ -483,7 +497,7 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
                     let e = out.get_or_insert_with(Default::default);
                     if e.icon.is_none() {
                         e.icon = Some((*icon_set, if *reverse { n - 1 - k } else { k }));
-                        e.no_value = *only;
+                        e.no_value |= *only;
                     }
                 }
                 continue;

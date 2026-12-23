@@ -9,7 +9,7 @@ use ::spreadsheet::objects::CHARTS;
 use ::spreadsheet::{Content as Object, Range};
 use ooxml::chart::data::{self, Column, Table, Value};
 use ooxml::chart::{book, preset};
-use ooxml::chart::{Axis, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Marker, Pos, Series, Symbol, Trend, TrendKind};
+use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Marker, Marks, Pos, Series, Symbol, Ticks, Trend, TrendKind};
 
 const LEGENDS: [(&str, Option<Pos>); 5] = [("Sin leyenda", None), ("Abajo", Some(Pos::Bottom)), ("Arriba", Some(Pos::Top)), ("Izquierda", Some(Pos::Left)), ("Derecha", Some(Pos::Right))];
 const TABS: [&str; 6] = ["Tipo", "Datos", "Elementos", "Ejes", "Series", "Letra"];
@@ -43,6 +43,11 @@ const SYMBOLS: [(&str, Option<Symbol>); 11] = [
 const TRENDS: [&str; 7] = ["Sin tendencia", "Lineal", "Logarítmica", "Exponencial", "Potencial", "Polinómica", "Media móvil"];
 const ERRORS: [&str; 5] = ["Sin barras de error", "Valor fijo", "Porcentaje", "Desviación típica", "Error típico"];
 const DRAWN: [(&str, ChartKind); 3] = [("Columnas", ChartKind::Bars { horizontal: false }), ("Líneas", ChartKind::Lines), ("Áreas", ChartKind::Area)];
+const SEPARATORS: [(&str, &str); 5] = [("Punto y coma", "; "), ("Coma", ", "), ("Espacio", " "), ("Punto", ". "), ("Raya vertical", " | ")];
+const TEXT_PLACES: [(&str, Ticks); 4] = [("Junto al eje", Ticks::Next), ("Al principio", Ticks::Low), ("Al final", Ticks::High), ("Sin textos", Ticks::None)];
+const MARK_NAMES: [(&str, Marks); 4] = [("Sin marcas", Marks::None), ("Hacia dentro", Marks::In), ("Hacia fuera", Marks::Out), ("Cruzadas", Marks::Cross)];
+const CROSSINGS: [&str; 3] = ["Automático", "Al final", "En un valor"];
+const SIDES: [(&str, (bool, bool)); 3] = [("A los dos lados", (true, true)), ("Solo hacia más", (true, false)), ("Solo hacia menos", (false, true))];
 /// Points offered one by one.
 const MAX_POINTS: usize = 60;
 /// Cells that can be typed here; a larger chart is edited in its workbook.
@@ -112,6 +117,27 @@ const S_SMOOTH: u8 = 85;
 const DASHED: u8 = 86;
 const FORWARD: u8 = 87;
 const A_TURN: u8 = 94;
+const HIDDEN: u8 = 95;
+const L_SEPARATOR: u8 = 96;
+const A_MORE: u8 = 97;
+const A_TEXTS: u8 = 98;
+const A_CROSS: u8 = 99;
+const A_AT: u8 = 100;
+const A_MARKS: u8 = 101;
+const A_MINOR_MARKS: u8 = 102;
+const A_MINOR_STEP: u8 = 103;
+const A_LINE: u8 = 104;
+const OVERLAP: u8 = 105;
+const S_MORE: u8 = 106;
+const T_NAME: u8 = 107;
+const T_COLOR: u8 = 108;
+const BACKWARD: u8 = 109;
+const INTERCEPT: u8 = 110;
+const E_SIDES: u8 = 111;
+const E_CAP: u8 = 112;
+const E_COLOR: u8 = 113;
+const E_ACROSS: u8 = 114;
+const E_ACROSS_SIZE: u8 = 115;
 const TEXT: u8 = 88;
 const FONT: u8 = 89;
 const SIZE: u8 = 90;
@@ -184,6 +210,23 @@ fn repeated_slices(g: &Chart) -> bool {
         s.categories.iter().filter(|c| !c.trim().is_empty()).any(|c| !seen.insert(c.trim().to_lowercase()))
     })
 }
+/// Which of `ERRORS` it is, or one past them.
+fn error_index(e: Option<&ErrorSize>) -> usize {
+    match e {
+        None => 0,
+        Some(ErrorSize::Fixed(_)) => 1,
+        Some(ErrorSize::Percent(_)) => 2,
+        Some(ErrorSize::Deviation(_)) => 3,
+        Some(ErrorSize::StandardError) => 4,
+        Some(ErrorSize::Custom(..)) => 5,
+    }
+}
+fn amount(e: &ErrorSize) -> Option<f64> {
+    match e {
+        ErrorSize::Fixed(v) | ErrorSize::Percent(v) | ErrorSize::Deviation(v) => Some(*v),
+        _ => None,
+    }
+}
 impl App {
     /// Says it of a chart just made in the sheet.
     pub(in crate::ui) fn tell_repeated_slices(&mut self, k: usize) {
@@ -206,6 +249,10 @@ struct ChartDialog {
     point: usize,
     /// Series whose labels are changed; 0 is all of them.
     of_labels: usize,
+    /// The page of the axes, or that of the series, shows what is asked for less often.
+    more: bool,
+    /// What the chart leaves out for being hidden in the sheet.
+    gone: ::spreadsheet::chart_visible::Gone,
     by_rows: bool,
     /// Text whose letters are changed, among those there are.
     text: usize,
@@ -499,7 +546,7 @@ impl App {
         };
         // As wide as a new one, more or less.
         let real = real.filter(|w| *w > 1.).unwrap_or(if matches!(place, Place::Slide(..)) { 504. } else { 432. });
-        let d = ChartDialog { place, was: g.clone(), g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, by_rows: rows, text: 0, real, here, loaded: vec![] };
+        let d = ChartDialog { place, was: g.clone(), g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, more: false, gone: vec![], by_rows: rows, text: 0, real, here, loaded: vec![] };
         self.open_dialog(Box::new(d), vec![], KIND);
         self.dialog_action(Act::Choose(TAB, tab as u16));
         if let Some(d) = &mut self.dialog {
@@ -626,7 +673,7 @@ impl ChartDialog {
         let mut v: Vec<(u8, String)> = vec![];
         let q = self.group();
         match self.tab {
-            0 => v.extend([(GAP, q.gap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64)))]),
+            0 => v.extend([(GAP, q.gap.to_string()), (OVERLAP, q.overlap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64)))]),
             1 if self.sheet() => {
                 v.push((RANGE, self.near(data_of(&self.g))));
                 if let Some(s) = self.one() {
@@ -644,7 +691,7 @@ impl ChartDialog {
             }
             3 => {
                 let a = Self::axis(&mut self.g, self.axis).clone();
-                v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, shown(a.min)), (A_MAX, shown(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default()), (A_TURN, shown(a.turn.map(|t| t as f64)))]);
+                v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, shown(a.min)), (A_MAX, shown(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default()), (A_TURN, shown(a.turn.map(|t| t as f64))), (A_AT, shown(a.cross)), (A_MINOR_STEP, shown(a.minor_step))]);
             }
             5 => {
                 let f = self.letters(self.chosen_text());
@@ -658,10 +705,7 @@ impl ChartDialog {
                         Some(TrendKind::Moving(n)) => n,
                         _ => 2,
                     };
-                    let e = vertical(s).map(|e| match e.size {
-                        ErrorSize::Fixed(v) | ErrorSize::Percent(v) | ErrorSize::Deviation(v) => v,
-                        _ => 1.,
-                    });
+                    let e = vertical(s).map(|e| amount(&e.size).unwrap_or(1.));
                     let apart = match self.point.checked_sub(1) {
                         Some(p) => s.point_explosion.iter().find(|x| x.0 == p).map_or(s.explosion, |x| x.1),
                         None => s.explosion,
@@ -671,6 +715,10 @@ impl ChartDialog {
                         (M_SIZE, shown(s.marker.and_then(|m| m.size).map(|w| w as f64))),
                         (DEGREE, n.to_string()),
                         (FORWARD, shown(t.map(|t| t.forward))),
+                        (BACKWARD, shown(t.map(|t| t.backward))),
+                        (INTERCEPT, shown(t.and_then(|t| t.intercept))),
+                        (T_NAME, t.and_then(|t| t.name.clone()).unwrap_or_default()),
+                        (E_ACROSS_SIZE, shown(s.errors.iter().find(|e| e.horizontal).and_then(|e| amount(&e.size)))),
                         (E_SIZE, shown(e)),
                         (APART, apart.to_string()),
                     ]);
@@ -718,10 +766,13 @@ impl ChartDialog {
         };
         match self.tab {
             0 => {
-                let (gap, hole, angle) = (within(GAP, 0., 500.)?, within(HOLE, 1., 90.)?, within(ANGLE, 0., 360.)?);
+                let (gap, overlap, hole, angle) = (within(GAP, 0., 500.)?, within(OVERLAP, -100., 100.)?, within(HOLE, 1., 90.)?, within(ANGLE, 0., 360.)?);
                 for q in &mut g.groups {
                     if let Some(v) = gap.filter(|_| matches!(q.kind, ChartKind::Bars { .. })) {
                         q.gap = v.unwrap_or(150.) as u32;
+                    }
+                    if let Some(v) = overlap.filter(|_| matches!(q.kind, ChartKind::Bars { .. }) && q.grouping == Grouping::No) {
+                        q.overlap = v.unwrap_or(0.) as i32;
                     }
                     if let Some(v) = hole {
                         q.hole = v.unwrap_or(50.) as u32;
@@ -746,6 +797,7 @@ impl ChartDialog {
                 let log = Self::axis(g, self.axis).log.is_some();
                 let turn = within(A_TURN, -90., 90.)?;
                 let (min, max, step) = (within(A_MIN, f64::MIN, f64::MAX)?, within(A_MAX, f64::MIN, f64::MAX)?, within(A_STEP, 0., f64::MAX)?);
+                let (cross, minor) = (within(A_AT, f64::MIN, f64::MAX)?, within(A_MINOR_STEP, 0., f64::MAX)?);
                 let a = Self::axis(g, self.axis);
                 if let Some(t) = self.changed(d, A_TITLE) {
                     a.title = text(t);
@@ -757,6 +809,11 @@ impl ChartDialog {
                 a.min = min.unwrap_or(a.min);
                 a.max = max.unwrap_or(a.max);
                 a.step = step.unwrap_or(a.step).filter(|s| *s > 0.);
+                a.minor_step = minor.unwrap_or(a.minor_step).filter(|s| *s > 0.);
+                if matches!((a.step, a.minor_step), (Some(x), Some(y)) if y >= x) {
+                    return Err("El intervalo secundario tiene que ser menor que el principal".into());
+                }
+                a.cross = cross.unwrap_or(a.cross);
                 if matches!((a.min, a.max), (Some(x), Some(y)) if x >= y) {
                     return Err("El mínimo tiene que ser menor que el máximo".into());
                 }
@@ -767,6 +824,7 @@ impl ChartDialog {
             4 => {
                 let (width, size, degree) = (within(WIDTH, 0., 100.)?, within(M_SIZE, 2., 72.)?, within(DEGREE, 2., 255.)?);
                 let (error, apart, forward) = (within(E_SIZE, 0., f64::MAX)?, within(APART, 0., 400.)?, within(FORWARD, 0., 1e6)?);
+                let (backward, intercept, across) = (within(BACKWARD, 0., 1e6)?, within(INTERCEPT, f64::MIN, f64::MAX)?, within(E_ACROSS_SIZE, 0., f64::MAX)?);
                 let Some(s) = g.series_mut().nth(self.series) else { return Ok(()) };
                 if let Some(w) = width {
                     s.width = w.map(|w| w as f32);
@@ -784,9 +842,17 @@ impl ChartDialog {
                     if let Some(v) = forward {
                         t.forward = v.unwrap_or(0.);
                     }
+                    if let Some(v) = backward {
+                        t.backward = v.unwrap_or(0.);
+                    }
+                    t.intercept = intercept.unwrap_or(t.intercept);
+                    if let Some(n) = self.changed(d, T_NAME) {
+                        t.name = text(n);
+                    }
                 }
-                if let Some(v) = error.flatten() {
-                    for e in s.errors.iter_mut().filter(|e| !e.horizontal) {
+                for (v, horizontal) in [(error, false), (across, true)] {
+                    let Some(v) = v.flatten() else { continue };
+                    for e in s.errors.iter_mut().filter(|e| e.horizontal == horizontal) {
                         if let ErrorSize::Fixed(x) | ErrorSize::Percent(x) | ErrorSize::Deviation(x) = &mut e.size {
                             *x = v;
                         }
@@ -978,7 +1044,33 @@ impl ChartDialog {
     fn change(&mut self, a: Act) -> Result<(), String> {
         let (of, k, axis, point) = (self.of_labels, self.series, self.axis, self.point);
         match a {
-            Act::Choose(TAB, i) => self.tab = i as usize % TABS.len(),
+            Act::Choose(TAB, i) => (self.tab, self.more) = (i as usize % TABS.len(), false),
+            Act::Button(A_MORE | S_MORE) => self.more = !self.more,
+            Act::Toggle(HIDDEN) => self.g.hidden_cells = !self.g.hidden_cells,
+            Act::Choose(L_SEPARATOR, i) => {
+                let s = SEPARATORS[i as usize % SEPARATORS.len()].1;
+                Self::set_labels(&mut self.g, of, |l| l.separator = Some(s.into()));
+            }
+            Act::Choose(A_TEXTS, i) => Self::axis(&mut self.g, axis).ticks = TEXT_PLACES[i as usize % 4].1,
+            Act::Choose(A_MARKS, i) => Self::axis(&mut self.g, axis).marks = MARK_NAMES[i as usize % 4].1,
+            Act::Choose(A_MINOR_MARKS, i) => Self::axis(&mut self.g, axis).minor_marks = MARK_NAMES[i as usize % 4].1,
+            Act::Choose(A_CROSS, i) => {
+                let a = Self::axis(&mut self.g, axis);
+                // The first category is the first one there is.
+                (a.at_end, a.cross) = (i == 1, (i == 2).then(|| a.cross.unwrap_or(1.)));
+            }
+            Act::Color(A_LINE, c) => Self::axis(&mut self.g, axis).line = c.map_or(AxisLine::Automatic, AxisLine::Color),
+            Act::Color(T_COLOR, c) => {
+                if let Some(t) = self.g.series_mut().nth(k).and_then(|s| s.trends.first_mut()) {
+                    t.color = c;
+                }
+            }
+            Act::Choose(E_SIDES, i) => self.each_error(|e| (e.plus, e.minus) = SIDES[i as usize % 3].1),
+            Act::Toggle(E_CAP) => {
+                let on = !self.one().and_then(|s| s.errors.first()).is_some_and(|e| e.cap);
+                self.each_error(|e| e.cap = on);
+            }
+            Act::Color(E_COLOR, c) => self.each_error(|e| e.color = c),
             Act::Choose(KIND, i) => {
                 if self.g.pivot.is_some() && !::spreadsheet::pivot_charts::suits(i as usize) {
                     return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
@@ -1211,7 +1303,8 @@ impl ChartDialog {
                     }
                 }
             }
-            Act::Choose(ERROR, i) => {
+            Act::Choose(id @ (ERROR | E_ACROSS), i) => {
+                let horizontal = id == E_ACROSS;
                 if let Some(s) = self.g.series_mut().nth(k) {
                     let size = match i {
                         1 => Some(ErrorSize::Fixed(1.)),
@@ -1221,13 +1314,13 @@ impl ChartDialog {
                         5 => return Ok(()),
                         _ => None,
                     };
-                    let had = s.errors.iter().position(|e| !e.horizontal);
+                    let had = s.errors.iter().position(|e| e.horizontal == horizontal);
                     match (size, had) {
                         (None, Some(i)) => {
                             s.errors.remove(i);
                         }
                         (Some(size), Some(i)) => s.errors[i].size = size,
-                        (Some(size), None) => s.errors.push(ErrorBars { horizontal: false, plus: true, minus: true, cap: true, size, color: None }),
+                        (Some(size), None) => s.errors.push(ErrorBars { horizontal, plus: true, minus: true, cap: true, size, color: None }),
                         _ => {}
                     }
                 }
@@ -1235,6 +1328,17 @@ impl ChartDialog {
             _ => {}
         }
         Ok(())
+    }
+    fn each_error(&mut self, f: impl Fn(&mut ErrorBars)) {
+        if let Some(s) = self.g.series_mut().nth(self.series) {
+            s.errors.iter_mut().for_each(f);
+        }
+    }
+    /// What the chart leaves out, once it or its place changes.
+    fn look_hidden(&mut self, app: &mut App) {
+        if let (Place::Sheet { sheet, .. }, Some(v)) = (self.place, app.sheet_view()) {
+            self.gone = v.workbook.hidden_points(&self.g, sheet);
+        }
     }
     fn markers(&self) -> bool {
         self.g.groups.iter().filter(|q| q.kind.is_line()).any(|q| q.series.iter().any(|s| s.marker.map_or(q.markers, |m| m.symbol != Symbol::None)))
@@ -1271,7 +1375,12 @@ impl ChartDialog {
             v.push(vec![check(SMOOTH, "Líneas suaves", self.g.series().any(|s| s.smooth))]);
         }
         match q.kind {
-            ChartKind::Bars { .. } => v.push(vec![label("Separación (%)"), field(GAP)]),
+            ChartKind::Bars { .. } => {
+                v.push(vec![label("Separación (%)"), field(GAP)]);
+                if q.grouping == Grouping::No && self.g.series().count() > 1 {
+                    v.push(vec![label("Superposición (%)"), field(OVERLAP)]);
+                }
+            }
             ChartKind::Circular { stub } => {
                 v.push(vec![label("Ángulo inicial"), field(ANGLE)]);
                 if stub {
@@ -1331,6 +1440,9 @@ impl ChartDialog {
         if !round {
             v.push(vec![label("Celdas vacías"), drop(BLANKS, names(&BLANKS_NAMES), index(&BLANKS_NAMES, &self.g.blanks))]);
         }
+        if self.sheet() {
+            v.push(vec![label(""), check(HIDDEN, "Incluir las filas y columnas ocultas", self.g.hidden_cells)]);
+        }
         v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
         let mut what = vec![label(""), check(L_VALUE, "Valor", l.value)];
         if round {
@@ -1343,6 +1455,16 @@ impl ChartDialog {
             v.push(vec![label("Posición"), drop(L_POS, names(&positions), index(&positions, &l.pos))]);
         }
         v.push(vec![label("Formato"), field(L_FORMAT)]);
+        if [l.value, l.percent, l.category, l.series].iter().filter(|x| **x).count() > 1 {
+            // Unless it says another thing, that of the language.
+            let mut options = names(&SEPARATORS);
+            let own = l.separator.as_deref().unwrap_or("; ");
+            let k = SEPARATORS.iter().position(|s| s.1 == own).unwrap_or_else(|| {
+                options.push(own.trim().into());
+                options.len() - 1
+            });
+            v.push(vec![label("Separador"), drop(L_SEPARATOR, options, k)]);
+        }
         v
     }
     fn page_axes(&self) -> Vec<Vec<Control>> {
@@ -1358,6 +1480,28 @@ impl ChartDialog {
             options.push("Eje secundario");
         }
         let mut v = vec![vec![label("Eje"), Control::Dropdown { id: AXIS, width: 300., options: options.into_iter().map(String::from).collect(), selected: self.axis }], vec![label("Título"), field(A_TITLE, 300.)]];
+        let measured = self.axis > 0 || kind.is_xy();
+        if self.more {
+            let drop = |id, options, selected| Control::Dropdown { id, width: 180., options, selected };
+            v.truncate(1);
+            v.push(vec![label("Textos"), drop(A_TEXTS, names(&TEXT_PLACES), index(&TEXT_PLACES, &a.ticks))]);
+            // The second axis is always at the other side.
+            if self.axis < 2 && !matches!(kind, ChartKind::Radar { .. }) {
+                let k = if a.cross.is_some() { 2 } else { a.at_end as usize };
+                let mut r = vec![label("Corta al otro eje"), drop(A_CROSS, names(&CROSSINGS.map(|c| (c, ()))), k)];
+                if k == 2 {
+                    r.push(field(A_AT, 90.));
+                }
+                v.push(r);
+            }
+            v.push(vec![label("Marcas"), drop(A_MARKS, names(&MARK_NAMES), index(&MARK_NAMES, &a.marks))]);
+            if measured {
+                v.push(vec![label("Secundarias"), drop(A_MINOR_MARKS, names(&MARK_NAMES), index(&MARK_NAMES, &a.minor_marks)), Control::Label("Cada".into()), field(A_MINOR_STEP, 70.)]);
+            }
+            v.push(vec![label("Línea"), Control::Color { id: A_LINE, color: if let AxisLine::Color(c) = a.line { Some(c) } else { None } }]);
+            v.push(vec![label(""), Control::Button { id: A_MORE, text: "Volver".into() }]);
+            return v;
+        }
         // Categories are not measured.
         if self.axis > 0 || kind.is_xy() {
             v.push(vec![label("Mínimo"), field(A_MIN, 100.), Control::Column(80., vec![vec![Control::Label("Máximo".into())]]), field(A_MAX, 100.)]);
@@ -1371,7 +1515,7 @@ impl ChartDialog {
         }
         v.push(vec![label("Cuadrícula"), check(A_GRID, "Principal", a.grid), check(A_MINOR, "Secundaria", a.minor_grid)]);
         v.push(vec![label(""), check(A_REVERSED, "En orden inverso", a.reversed)]);
-        v.push(vec![label(""), check(A_HIDDEN, "Ocultar el eje", a.hidden)]);
+        v.push(vec![label(""), check(A_HIDDEN, "Ocultar el eje", a.hidden), Control::Button { id: A_MORE, text: "Más opciones…".into() }]);
         v.push(vec![Control::Muted("Lo que se deje en blanco es automático.".into())]);
         v
     }
@@ -1390,6 +1534,10 @@ impl ChartDialog {
             None => s.color.or(Some(self.g.palette(self.series))),
         };
         let mut v = vec![vec![label("Serie"), drop(SERIES, 300., self.series_names(), self.series)]];
+        if self.more && has_trends(q) {
+            self.more_series(s, q, &mut v);
+            return v;
+        }
         if q.kind != ChartKind::Stock {
             v.push(vec![label("Color de"), drop(POINT, 220., points, self.point), Control::Color { id: COLOR, color }]);
         }
@@ -1432,24 +1580,53 @@ impl ChartDialog {
             }
             let e = vertical(s).map(|e| &e.size);
             let mut options = ERRORS.map(String::from).to_vec();
-            let k = match e {
-                None => 0,
-                Some(ErrorSize::Fixed(_)) => 1,
-                Some(ErrorSize::Percent(_)) => 2,
-                Some(ErrorSize::Deviation(_)) => 3,
-                Some(ErrorSize::StandardError) => 4,
-                Some(ErrorSize::Custom(..)) => {
-                    options.push("Un valor para cada punto".into());
-                    5
-                }
-            };
+            let k = error_index(e);
+            if k == 5 {
+                options.push("Un valor para cada punto".into());
+            }
             let mut r = vec![label("Error"), drop(ERROR, 180., options, k)];
             if matches!(k, 1..=3) {
                 r.push(field(E_SIZE));
             }
             v.push(r);
+            if !s.trends.is_empty() || !s.errors.is_empty() || q.kind.is_xy() {
+                v.push(vec![label(""), Control::Button { id: S_MORE, text: "Más opciones…".into() }]);
+            }
         }
         v
+    }
+    /// The rest of the trend line and of the error bars.
+    fn more_series(&self, s: &Series, q: &Group, v: &mut Vec<Vec<Control>>) {
+        let field = |id| Control::TextField { id, width: 70. };
+        let small = |s: &str| Control::Label(s.into());
+        if let Some(t) = s.trends.first() {
+            v.push(vec![label("Tendencia"), small("Nombre"), Control::TextField { id: T_NAME, width: 180. }, Control::Color { id: T_COLOR, color: t.color }]);
+            if !matches!(t.kind, TrendKind::Moving(_)) {
+                let mut r = vec![label(""), small("Prolongar atrás"), field(BACKWARD)];
+                if matches!(t.kind, TrendKind::Linear | TrendKind::Poly(_) | TrendKind::Exp) {
+                    r.extend([small("Corte en"), field(INTERCEPT)]);
+                }
+                v.push(r);
+            }
+        }
+        if q.kind.is_xy() {
+            let e = s.errors.iter().find(|e| e.horizontal).map(|e| &e.size);
+            let mut options = ERRORS.map(String::from).to_vec();
+            let k = error_index(e);
+            if k == 5 {
+                options.push("Un valor para cada punto".into());
+            }
+            let mut r = vec![label("Error en X"), Control::Dropdown { id: E_ACROSS, width: 180., options, selected: k }];
+            if matches!(k, 1..=3) {
+                r.push(field(E_ACROSS_SIZE));
+            }
+            v.push(r);
+        }
+        if let Some(e) = s.errors.first() {
+            v.push(vec![label("Barras de error"), Control::Dropdown { id: E_SIDES, width: 180., options: names(&SIDES), selected: index(&SIDES, &(e.plus, e.minus)) }, Control::Color { id: E_COLOR, color: e.color }]);
+            v.push(vec![label(""), check(E_CAP, "Con remate en los extremos", e.cap)]);
+        }
+        v.push(vec![label(""), Control::Button { id: S_MORE, text: "Volver".into() }]);
     }
     fn page_letters(&self) -> Vec<Vec<Control>> {
         let f = self.letters(self.chosen_text());
@@ -1488,6 +1665,7 @@ impl Content for ChartDialog {
         // With what is being typed, as far as it makes sense.
         let mut g = self.g.clone();
         let _ = self.take(d, &mut g);
+        ::spreadsheet::chart_visible::without(&mut g, &self.gone);
         vec![vec![Control::Tabs { id: TAB, options: TABS.to_vec(), selected: self.tab }], vec![Control::Column(452., page), Control::Chart(Box::new(g), 358., 316., self.real)]]
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
@@ -1503,6 +1681,7 @@ impl Content for ChartDialog {
             }
             Err(e) => d.note = Some(e),
         }
+        self.look_hidden(app);
     }
     fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
         if let Ok(p) = x.downcast::<Pasted>() {

@@ -32,9 +32,82 @@ pub struct Definition {
     /// Name of the icon set, like `3TrafficLights1`.
     pub icons: String,
     pub reverse: bool,
+    /// Only the icon or the bar, without the value.
     pub icon_only: bool,
     pub stop: bool,
+    /// Where each colour of the scale is, the two ends of the bar, or where each icon starts.
+    /// Without any, the usual ones.
+    pub limits: Vec<Limit>,
+    /// What a bar has besides its colour.
+    pub bar: Option<Bar>,
 }
+
+/// A point of the values of a rule.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Limit {
+    /// `min`, `max`, `autoMin`, `autoMax`, `num`, `percent`, `percentile` or `formula`.
+    pub kind: String,
+    /// A number, or a formula in English.
+    pub value: String,
+    /// The icon starts past that value, not at it.
+    pub past: bool,
+}
+impl Limit {
+    pub fn new(kind: &str, value: &str) -> Limit {
+        Limit { kind: kind.into(), value: value.into(), past: false }
+    }
+    pub(crate) fn read(c: &Node) -> Limit {
+        let kind = c.attr("type").unwrap_or("num");
+        let value = c.attr("val").or(c.child("f").map(|f| f.text.trim())).unwrap_or("");
+        Limit { kind: kind.into(), value: if has_value(kind) { value.into() } else { String::new() }, past: c.attr("gte").is_some_and(|g| g == "0" || g == "false") }
+    }
+    fn xml(&self, pre: &str) -> String {
+        // The automatic ends are only for the extension.
+        let kind = match &*self.kind {
+            "autoMin" => "min",
+            "autoMax" => "max",
+            k => k,
+        };
+        let value = if has_value(kind) { format!(" val=\"{}\"", escape(self.value.trim_start_matches('='))) } else { String::new() };
+        format!("<{pre}cfvo type=\"{}\"{value}{}/>", escape(kind), if self.past { " gte=\"0\"" } else { "" })
+    }
+    fn xml_extended(&self) -> String {
+        if !has_value(&self.kind) {
+            return format!("<x14:cfvo type=\"{}\"/>", escape(&self.kind));
+        }
+        format!("<x14:cfvo type=\"{}\"><xm:f>{}</xm:f></x14:cfvo>", escape(&self.kind), escape(self.value.trim_start_matches('=')))
+    }
+}
+/// Whether a limit of that kind says a number or a formula.
+pub fn has_value(kind: &str) -> bool {
+    !matches!(kind, "min" | "max" | "autoMin" | "autoMax")
+}
+/// Where the axis of a data bar goes.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum AxisPlace {
+    #[default]
+    Automatic,
+    Middle,
+    /// None: the negatives go to the right too.
+    None,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bar {
+    pub negative: Color,
+    pub axis: Color,
+    pub place: AxisPlace,
+    pub gradient: bool,
+    /// Shortest and longest, as a percentage of the cell.
+    pub length: [f64; 2],
+}
+impl Default for Bar {
+    fn default() -> Bar {
+        Bar { negative: 0xFF0000, axis: 0, place: AxisPlace::Automatic, gradient: true, length: [0., 100.] }
+    }
+}
+const X14: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+/// The extension of a sheet with its conditional formats.
+const EXTENSION: &str = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}";
 
 /// Format of a rule: what goes into the `dxf`.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -59,6 +132,8 @@ pub enum RuleSource {
     Equals(u32),
     New(Definition, Option<Format>),
 }
+
+const MAX_LIMITS: usize = 8;
 
 /// Icon sets Excel understands without extensions, with their number of icons.
 pub const ICONS: [(&str, u8); 17] = [
@@ -114,11 +189,14 @@ impl Definition {
             "colorScale" | "dataBar" => {
                 if let Some(e) = r.child(&kind) {
                     d.colors = e.all_items("color").filter_map(color).collect();
+                    d.limits = e.all_items("cfvo").take(MAX_LIMITS).map(Limit::read).collect();
+                    d.icon_only = kind == "dataBar" && e.attr("showValue").is_some_and(|x| x == "0" || x == "false");
                 }
             }
             "iconSet" => {
                 if let Some(e) = r.child("iconSet") {
                     d.icons = e.attr("iconSet").unwrap_or("3TrafficLights1").into();
+                    d.limits = e.all_items("cfvo").take(MAX_LIMITS).map(Limit::read).collect();
                     d.reverse = e.attr("reverse").is_some_and(|x| x == "1" || x == "true");
                     d.icon_only = e.attr("showValue").is_some_and(|x| x == "0" || x == "false");
                 }
@@ -157,8 +235,40 @@ impl Definition {
             _ => return None,
         })
     }
-    /// The rule in XML, with its priority and its format.
-    pub fn xml(&self, pre: &str, dxf: Option<usize>, priority: usize, anchor: (u32, u32)) -> String {
+    /// Its limits, or the usual ones if they are not `n`: from the lowest to the highest value, with
+    /// the middle one in the middle, or icons with the same room.
+    pub fn limits(&self, n: usize) -> Vec<Limit> {
+        if self.limits.len() == n {
+            return self.limits.clone();
+        }
+        match (&*self.kind, n) {
+            ("iconSet", _) => (0..n).map(|i| Limit::new("percent", &(i * 100 / n).to_string())).collect(),
+            ("dataBar", _) if self.bar.is_some() => vec![Limit::new("autoMin", ""), Limit::new("autoMax", "")],
+            (_, 3) => vec![Limit::new("min", ""), Limit::new("percentile", "50"), Limit::new("max", "")],
+            _ => vec![Limit::new("min", ""), Limit::new("max", "")],
+        }
+    }
+    /// The twin rule of a bar, with what Excel 2007 did not have.
+    fn twin_xml(&self, id: &str, ranges: &str) -> Option<String> {
+        let b = self.bar.as_ref().filter(|_| self.kind == "dataBar")?;
+        let place = match b.place {
+            AxisPlace::Automatic => "automatic",
+            AxisPlace::Middle => "middle",
+            AxisPlace::None => "none",
+        };
+        let limits: String = self.limits(2).iter().map(Limit::xml_extended).collect();
+        let shown = if self.icon_only { " showValue=\"0\"" } else { "" };
+        Some(format!(
+            "<x14:conditionalFormatting xmlns:x14=\"{X14}\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar minLength=\"{}\" maxLength=\"{}\"{shown} gradient=\"{}\" axisPosition=\"{place}\">{limits}<x14:negativeFillColor rgb=\"{}\"/><x14:axisColor rgb=\"{}\"/></x14:dataBar></x14:cfRule><xm:sqref>{ranges}</xm:sqref></x14:conditionalFormatting>",
+            b.length[0].clamp(0., 100.) as u32,
+            b.length[1].clamp(0., 100.) as u32,
+            b.gradient as u8,
+            rgb(b.negative),
+            rgb(b.axis)
+        ))
+    }
+    /// The rule in XML, with its priority and its format. `twin`: the one with the rest of a bar.
+    pub fn xml(&self, pre: &str, dxf: Option<usize>, priority: usize, anchor: (u32, u32), twin: Option<&str>) -> String {
         let mut a = format!(" type=\"{}\"", escape(&self.kind));
         let with_format = !matches!(self.kind.as_str(), "colorScale" | "dataBar" | "iconSet");
         if let (Some(d), true) = (dxf, with_format) {
@@ -211,13 +321,18 @@ impl Definition {
             }
             "colorScale" => {
                 let c = &self.colors;
-                let cfvo = if c.len() >= 3 { "<@cfvo type=\"min\"/><@cfvo type=\"percentile\" val=\"50\"/><@cfvo type=\"max\"/>" } else { "<@cfvo type=\"min\"/><@cfvo type=\"max\"/>" };
-                let colors: String = c.iter().take(3).map(|k| format!("<@color rgb=\"{}\"/>", rgb(*k))).collect();
-                inside += &format!("<@colorScale>{cfvo}{colors}</@colorScale>").replace('@', pre);
+                let cfvo: String = self.limits(c.len().clamp(2, 3)).iter().map(|l| l.xml(pre)).collect();
+                let colors: String = c.iter().take(3).map(|k| format!("<{pre}color rgb=\"{}\"/>", rgb(*k))).collect();
+                inside += &format!("<{pre}colorScale>{cfvo}{colors}</{pre}colorScale>");
             }
             "dataBar" => {
                 let k = self.colors.first().copied().unwrap_or(0x638EC6);
-                inside += &format!("<@dataBar><@cfvo type=\"min\"/><@cfvo type=\"max\"/><@color rgb=\"{}\"/></@dataBar>", rgb(k)).replace('@', pre);
+                let cfvo: String = self.limits(2).iter().map(|l| l.xml(pre)).collect();
+                let shown = if self.icon_only { " showValue=\"0\"" } else { "" };
+                inside += &format!("<{pre}dataBar{shown}>{cfvo}<{pre}color rgb=\"{}\"/></{pre}dataBar>", rgb(k));
+                if let Some(id) = twin {
+                    inside += &format!("<{pre}extLst><{pre}ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"{X14}\"><x14:id>{id}</x14:id></{pre}ext></{pre}extLst>");
+                }
             }
             "iconSet" => {
                 let n = icons_of(&self.icons) as u32;
@@ -229,9 +344,7 @@ impl Definition {
                     e += " showValue=\"0\"";
                 }
                 e += ">";
-                for i in 0..n {
-                    e += &format!("<{pre}cfvo type=\"percent\" val=\"{}\"/>", i * 100 / n);
-                }
+                self.limits(n as usize).iter().for_each(|l| e += &l.xml(pre));
                 inside += &format!("{e}</{pre}iconSet>");
             }
             _ => {}
@@ -301,6 +414,9 @@ impl Editor {
                     let mut used = vec![false; old.len()];
                     let mut blocks: Vec<(Vec<Range>, Option<Elem>, Vec<Elem>)> = vec![];
                     let mut changing: Vec<(String, String)> = vec![];
+                    let mut fresh_twins: Vec<String> = vec![];
+                    let taken: std::collections::HashSet<String> = old.iter().filter_map(|x| twin(&x.0)).collect();
+                    let mut number = 0u64;
                     for (k, r) in new_items.iter().enumerate() {
                         let anchor = (r.ranges.iter().map(|g| g.f0).min().unwrap_or(0), r.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
                         let (mut e, attrs) = match &r.source {
@@ -314,7 +430,19 @@ impl Editor {
                                 }
                                 (a.copy(&v.0), (v.2 == r.ranges).then(|| v.1.clone()))
                             }
-                            RuleSource::New(d, _) => (a.from_text(&d.xml(pre, dxf[k], k + 1, anchor)), None),
+                            RuleSource::New(d, _) => {
+                                let id = loop {
+                                    number += 1;
+                                    let id = format!("{{00000000-0000-4000-9000-{number:012X}}}");
+                                    if !taken.contains(&id) {
+                                        break id;
+                                    }
+                                };
+                                let own = d.twin_xml(&id, &sqref(&r.ranges));
+                                let e = a.from_text(&d.xml(pre, dxf[k], k + 1, anchor, own.is_some().then_some(&*id)));
+                                fresh_twins.extend(own);
+                                (e, None)
+                            }
                         };
                         e.set_attr("priority", &(k + 1).to_string());
                         match blocks.last_mut() {
@@ -343,6 +471,9 @@ impl Editor {
                         if let Some(ext) = a.root.child_mut("extLst") {
                             twins(ext, &outside, &changing);
                         }
+                    }
+                    for t in &fresh_twins {
+                        crate::slicers_edit::add_extension(a, EXTENSION, ("x14", X14), "conditionalFormattings", t);
                     }
                     ext_list = a.root.child_mut("extLst").map(|e| e.to_node());
                     Ok(nodes)
@@ -467,6 +598,37 @@ mod tests {
         assert_eq!(l.sheets[0].conditional.len(), 1);
         let r = reread(&mut e, &l);
         assert_eq!(r.sheets[0].conditional.len(), 1);
+    }
+
+    #[test]
+    fn limits_and_bars_write_and_read() {
+        let (mut e, mut l) = workbook("");
+        let def = |kind: &str| Definition { kind: kind.into(), ..Default::default() };
+        let bar = Bar { negative: 0x112233, axis: 0x445566, place: AxisPlace::Middle, gradient: false, length: [5., 80.] };
+        let v = vec![
+            Definition { colors: vec![0xFF0000, 0x00FF00], limits: vec![Limit::new("num", "20"), Limit::new("formula", "$A$4&\"\"<\"x\"")], ..def("colorScale") },
+            Definition { colors: vec![0x638EC6], limits: vec![Limit::new("num", "-10"), Limit::new("percentile", "90")], bar: Some(bar), icon_only: true, ..def("dataBar") },
+            Definition { colors: vec![0x638EC6], limits: vec![Limit::new("autoMin", ""), Limit::new("autoMax", "")], bar: Some(Bar::default()), ..def("dataBar") },
+            Definition { icons: "3Flags".into(), limits: vec![Limit::new("percent", "0"), Limit::new("num", "30"), Limit { past: true, ..Limit::new("num", "50") }], ..def("iconSet") },
+        ];
+        let rules = |v: &[Definition]| v.iter().map(|d| NewRule { ranges: vec![Range::read("A1:A6").unwrap()], source: RuleSource::New(d.clone(), None) }).collect::<Vec<_>>();
+        e.conditional(&mut l, 0, rules(&v)).unwrap();
+        let r = reread(&mut e, &l);
+        for l in [&l, &r] {
+            for (d, c) in v.iter().zip(&l.sheets[0].conditional) {
+                assert_eq!((&c.def.limits, &c.def.bar, c.def.icon_only, &c.def.colors), (&d.limits, &d.bar, d.icon_only, &d.colors));
+            }
+        }
+        // The icons change where they are told: 30 is reached, 50 has to be passed.
+        e.conditional(&mut l, 0, rules(&v[3..])).unwrap();
+        let icons: Vec<u8> = (0..6).map(|f| conditional::effect(&l, &l.sheets[0], f, 0).unwrap().icon.unwrap().1).collect();
+        assert_eq!(icons, [0, 0, 1, 1, 1, 2]);
+        assert!(!String::from_utf8(ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap().contains("x14:dataBar"));
+        // Only the bar, without its number, and undone.
+        e.conditional(&mut l, 0, rules(&v[1..2])).unwrap();
+        assert!(conditional::effect(&l, &l.sheets[0], 2, 0).unwrap().no_value);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[0].conditional[0].def.kind, "iconSet");
     }
 
     #[test]

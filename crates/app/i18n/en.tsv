@@ -4268,3 +4268,43 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+A los dos lados	On both sides
+Al final	At the end
+Al principio	At the start
+Barras de error	Error bars
+Con remate en los extremos	With caps at the ends
+Corta al otro eje	Crosses the other axis
+Corte en	Intercept
+Cruzadas	Crossing
+El intervalo secundario tiene que ser menor que el principal	The minor interval has to be smaller than the major one
+En un valor	At a value
+Error en X	Error in X
+Incluir las filas y columnas ocultas	Include hidden rows and columns
+Junto al eje	Next to the axis
+Marcas	Tick marks
+Más opciones…	More options…
+Prolongar atrás	Extend backward
+Raya vertical	Vertical bar
+Secundarias	Minor
+Separador	Separator
+Sin marcas	No tick marks
+Sin textos	No labels
+Solo hacia menos	Minus only
+Solo hacia más	Plus only
+Superposición (%)	Overlap (%)
+Volver	Back
+Con degradado	Gradient
+Escala de	Scale of
+Icono {} si es	Icon {} if it is
+Los porcentajes y los percentiles van de 0 a 100	Percentages and percentiles go from 0 to 100
+Solo la barra	Bar only
+a más de 1 desviación típica	by more than 1 standard deviation
+a más de 2 desviaciones típicas	by more than 2 standard deviations
+a más de 3 desviaciones típicas	by more than 3 standard deviations
+automático	automatic
+el mayor valor	the highest value
+el menor valor	the lowest value
+en el centro	in the middle
+fórmula	formula
+número	number
+sin contar desviaciones	regardless of deviations

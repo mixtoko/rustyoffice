@@ -1,7 +1,7 @@
 //! Conditional formatting: the sheet's list of rules and the editor for each one.
 use super::*;
 use ::spreadsheet::functions::{to_spanish, to_english};
-use ::spreadsheet::rules::{RuleSource, Definition, Format as RuleFormat, NewRule, ICONS};
+use ::spreadsheet::rules::{has_value, AxisPlace, Bar, Definition, Format as RuleFormat, Limit, NewRule, RuleSource, ICONS};
 use ::spreadsheet::Range;
 
 const KINDS: [&str; 11] = [
@@ -74,7 +74,18 @@ const STYLES: [(&str, Option<u32>, Option<u32>, bool); 7] = [
     ("Personalizado", None, None, false),
 ];
 
+/// What a limit counts as.
+const LIMITS: [(&str, &str); 6] = [("el menor valor", "min"), ("el mayor valor", "max"), ("número", "num"), ("por ciento", "percent"), ("percentil", "percentile"), ("fórmula", "formula")];
+/// For the ends of a bar, also the one with the zero in it.
+const AUTOMATIC: [(&str, &str); 2] = [("automático", "autoMin"), ("automático", "autoMax")];
+const PLACES: [(&str, AxisPlace); 3] = [("automático", AxisPlace::Automatic), ("en el centro", AxisPlace::Middle), ("ninguno", AxisPlace::None)];
+const DEVIATIONS: [&str; 4] = ["sin contar desviaciones", "a más de 1 desviación típica", "a más de 2 desviaciones típicas", "a más de 3 desviaciones típicas"];
+
 // Fields.
+/// The value of each limit, from here on; its kind is in the same place from `LIMIT_KIND`.
+const LIMIT: u8 = 40;
+const LIMIT_KIND: u8 = 50;
+const PAST: u8 = 60;
 const RANGE: u8 = 1;
 const V1: u8 = 2;
 const V2: u8 = 3;
@@ -124,6 +135,35 @@ fn to_formula(s: &str) -> Result<String, String> {
         return Ok(n.to_string());
     }
     Ok(format!("\"{}\"", t.replace('"', "\"\"")))
+}
+/// A limit from what is chosen and typed.
+fn to_limit(l: &Limit, typed: &str) -> Result<Limit, String> {
+    let of = |kind: &str, value: String| Ok(Limit { kind: kind.into(), value, past: l.past });
+    if !has_value(&l.kind) {
+        return of(&l.kind, String::new());
+    }
+    let t = typed.trim();
+    if t.is_empty() {
+        return Err("Falta un valor".into());
+    }
+    // A formula where a number is asked for is one.
+    if l.kind == "formula" || t.starts_with('=') {
+        let f = to_english(t.trim_start_matches('='))?;
+        ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
+        return of("formula", f);
+    }
+    let n = number(t).ok_or("Escribe un número, o una fórmula que empiece por =")?;
+    if l.kind != "num" && !(0. ..=100.).contains(&n) {
+        return Err("Los porcentajes y los percentiles van de 0 a 100".into());
+    }
+    of(&l.kind, n.to_string())
+}
+fn limit_text(l: &Limit) -> String {
+    match l.value.parse::<f64>() {
+        _ if l.value.is_empty() => String::new(),
+        Ok(n) => crate::regional::decimal(n.to_string()),
+        Err(_) => format!("={}", to_spanish(&l.value)),
+    }
 }
 pub(super) fn read_ranges(s: &str) -> Result<Vec<Range>, String> {
     let t = s.replace(['$'], "").replace([';', ','], " ").to_uppercase();
@@ -337,6 +377,11 @@ struct CfRule {
     reverse: bool,
     only: bool,
     stop: bool,
+    /// Of the scale, the bar or the icons; the values, in their fields.
+    limits: Vec<Limit>,
+    /// None in a bar of Excel 2007 nobody has touched.
+    bar: Option<Bar>,
+    deviations: usize,
     style: usize,
     format: RuleFormat,
     /// As it was on opening, so a rule that does not change is not rewritten.
@@ -356,6 +401,9 @@ impl CfRule {
             reverse: false,
             only: false,
             stop: false,
+            limits: vec![],
+            bar: Some(Bar::default()),
+            deviations: 0,
             style: 0,
             format: RuleFormat { fill: STYLES[0].1, color: STYLES[0].2, ..Default::default() },
             initial: None,
@@ -394,10 +442,15 @@ impl CfRule {
         }
         r.icons = ICONS.iter().position(|x| x.0 == d.icons).unwrap_or(0);
         (r.reverse, r.only, r.stop) = (d.reverse, d.icon_only, d.stop);
+        if r.kind == 9 {
+            r.bar = d.bar.clone();
+        }
+        r.deviations = d.deviations as usize;
+        r.limits = d.limits(r.count());
         r.format = x.format.clone().unwrap_or_default();
         r.style = STYLES.iter().position(|e| e.1 == r.format.fill && e.2 == r.format.color && e.3 == r.format.bold && !r.format.italic && !r.format.underline && !r.format.strike).unwrap_or(STYLES.len() - 1);
         let f = |k: usize| d.formulas.get(k).map(|x| from_formula(x)).unwrap_or_default();
-        let fields = vec![
+        let mut fields = vec![
             (RANGE, ranges_text(&x.ranges)),
             (V1, if r.kind == 0 { f(0) } else { String::new() }),
             (V2, if r.kind == 0 { f(1) } else { String::new() }),
@@ -405,6 +458,7 @@ impl CfRule {
             (COUNT, crate::regional::decimal(d.range.to_string())),
             (FORMULA, if r.kind == 7 { f(0) } else { String::new() }),
         ];
+        fields.extend(r.limits.iter().enumerate().map(|(i, l)| (LIMIT + i as u8, limit_text(l))));
         // What would come out without touching anything: if it is the same on accepting, the original is copied.
         let c: HashMap<u8, TextField> = fields.iter().map(|(k, s)| (*k, TextField::new(s))).collect();
         r.initial = r.definition(&c).ok().map(|d| (d, r.with_format()));
@@ -412,6 +466,43 @@ impl CfRule {
             r.initial = None;
         }
         (r, fields)
+    }
+    /// How many limits it has.
+    fn count(&self) -> usize {
+        match self.kind {
+            8 => 2 + self.op % 2,
+            9 => 2,
+            10 => ICONS[self.icons % ICONS.len()].1 as usize,
+            _ => 0,
+        }
+    }
+    /// The usual limits, when what they are of changes.
+    fn usual_limits(&mut self, d: &mut Dialog) {
+        let kind = ["colorScale", "dataBar", "iconSet"].get(self.kind.wrapping_sub(8)).copied().unwrap_or("");
+        self.limits = Definition { kind: kind.into(), bar: self.bar.clone(), ..Default::default() }.limits(self.count());
+        for (i, l) in self.limits.iter().enumerate() {
+            d.fields.insert(LIMIT + i as u8, TextField::new(&limit_text(l)));
+        }
+    }
+    /// The bar with everything it can have. One of Excel 2007 has no axis and never fills the cell.
+    fn whole_bar(&mut self) -> &mut Bar {
+        self.bar.get_or_insert(Bar { place: AxisPlace::None, length: [10., 90.], ..Default::default() })
+    }
+    /// What each limit can be. Only the ends of a bar can be automatic.
+    fn limit_kinds(&self, i: usize) -> Vec<(&'static str, &'static str)> {
+        let bar = (self.kind == 9).then(|| AUTOMATIC[i.min(1)]);
+        bar.into_iter().chain(LIMITS).collect()
+    }
+    /// The kind of a limit and, if it has one, its value.
+    fn limit_controls(&self, i: usize) -> Vec<Control> {
+        let Some(l) = self.limits.get(i) else { return vec![] };
+        let kinds = self.limit_kinds(i);
+        let k = kinds.iter().position(|x| x.1 == l.kind).unwrap_or_else(|| kinds.iter().position(|x| x.1 == "num").unwrap_or(0));
+        let mut v = vec![Control::Dropdown { id: LIMIT_KIND + i as u8, width: 150., options: kinds.iter().map(|x| x.0.into()).collect(), selected: k }];
+        if has_value(&l.kind) {
+            v.push(Control::TextField { id: LIMIT + i as u8, width: 130. });
+        }
+        v
     }
     fn with_format(&self) -> Option<RuleFormat> {
         (self.kind < 8).then(|| self.format.clone())
@@ -449,6 +540,7 @@ impl CfRule {
             5 => {
                 d.kind = "aboveAverage".into();
                 (d.over, d.same) = (self.op % 2 == 0, self.op >= 2);
+                d.deviations = if d.same { 0 } else { self.deviations as u32 };
             }
             6 => d.kind = EMPTY[self.op % 4].1.into(),
             7 => {
@@ -474,6 +566,12 @@ impl CfRule {
                 d.icons = ICONS[self.icons % ICONS.len()].0.into();
                 (d.reverse, d.icon_only) = (self.reverse, self.only);
             }
+        }
+        for (i, l) in self.limits.iter().enumerate().take(self.count()) {
+            d.limits.push(to_limit(l, t(LIMIT + i as u8))?);
+        }
+        if self.kind == 9 {
+            (d.icon_only, d.bar) = (self.only, self.bar.clone());
         }
         Ok(d)
     }
@@ -509,25 +607,49 @@ impl Content for CfRule {
             2 => f.push(vec![rot("Fecha de"), list(11, 210., names(&PERIODS), op % 10)]),
             3 => f.push(vec![rot("Valores"), list(11, 150., names(&DUPLICATES), op % 2)]),
             4 => f.push(vec![list(11, 130., ENDS.to_vec(), op % 2), field(COUNT, 70.), Control::Checkbox { id: 12, text: "en %".into(), on: self.pct }]),
-            5 => f.push(vec![rot("Valores"), list(11, 220., AVERAGES.to_vec(), op % 4)]),
+            5 => {
+                let mut v = vec![rot("Valores"), list(11, 210., AVERAGES.to_vec(), op % 4)];
+                if op < 2 {
+                    v.push(list(20, 230., DEVIATIONS.to_vec(), self.deviations.min(3)));
+                }
+                f.push(v);
+            }
             6 => f.push(vec![rot("Celdas"), list(11, 150., names(&EMPTY), op % 4)]),
             7 => {
                 f.push(vec![rot("Fórmula"), field(FORMULA, 420.)]);
                 f.push(vec![Control::Muted("Como si fuera la de la primera celda del rango, p. ej. =$B2>100".into())]);
             }
             8 => {
-                let mut v = vec![list(11, 120., SCALES.to_vec(), op % 2), rot("Mínimo"), Control::Color { id: 13, color: Some(self.colors[0]) }];
-                if op % 2 == 1 {
-                    v.extend([rot("Medio"), Control::Color { id: 14, color: Some(self.colors[1]) }]);
+                f.push(vec![rot("Escala de"), list(11, 120., SCALES.to_vec(), op % 2)]);
+                let names: &[(&str, usize)] = if op % 2 == 1 { &[("Mínimo", 0), ("Medio", 1), ("Máximo", 2)] } else { &[("Mínimo", 0), ("Máximo", 2)] };
+                for (i, (name, color)) in names.iter().enumerate() {
+                    let mut v = vec![rot(name), Control::Color { id: 13 + *color as u8, color: Some(self.colors[*color]) }];
+                    v.extend(self.limit_controls(i));
+                    f.push(v);
                 }
-                v.extend([rot("Máximo"), Control::Color { id: 15, color: Some(self.colors[2]) }]);
-                f.push(v);
             }
-            9 => f.push(vec![rot("Color de la barra"), Control::Color { id: 13, color: Some(self.colors[0]) }]),
+            9 => {
+                let b = self.bar.clone().unwrap_or(Bar { place: AxisPlace::None, ..Default::default() });
+                f.push(vec![rot("Color de la barra"), Control::Color { id: 13, color: Some(self.colors[0]) }, rot("Negativos"), Control::Color { id: 21, color: Some(b.negative) }]);
+                for (i, name) in ["Mínimo", "Máximo"].into_iter().enumerate() {
+                    let mut v = vec![rot(name)];
+                    v.extend(self.limit_controls(i));
+                    f.push(v);
+                }
+                let place = PLACES.iter().position(|x| x.1 == b.place).unwrap_or(0);
+                f.push(vec![rot("Eje"), list(22, 150., PLACES.iter().map(|x| x.0).collect(), place), Control::Color { id: 23, color: Some(b.axis) }]);
+                f.push(vec![Control::Checkbox { id: 24, text: "Con degradado".into(), on: b.gradient }, Control::Checkbox { id: 18, text: "Solo la barra".into(), on: self.only }]);
+            }
             _ => {
                 f.push(vec![rot("Iconos"), list(16, 220., ICON_NAMES.to_vec(), self.icons)]);
                 f.push(vec![Control::Checkbox { id: 17, text: "Al revés".into(), on: self.reverse }, Control::Checkbox { id: 18, text: "Solo el icono".into(), on: self.only }]);
-                f.push(vec![Control::Muted("Por tramos iguales entre el mínimo y el máximo del rango".into())]);
+                // The first one is for whatever does not reach the second.
+                for i in (1..self.limits.len()).rev() {
+                    let k = if self.reverse { self.limits.len() - i } else { i + 1 };
+                    let mut v = vec![Control::Label(trf!("Icono {} si es", k)), list(PAST + i as u8, 60., vec!["≥", ">"], self.limits[i].past as usize)];
+                    v.extend(self.limit_controls(i));
+                    f.push(v);
+                }
             }
         }
         if self.kind < 8 {
@@ -560,7 +682,7 @@ impl Content for CfRule {
         }
         f
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         let personal = |r: &mut CfRule| r.style = STYLES.len() - 1;
         match a {
             Act::Choose(10, i) => {
@@ -569,11 +691,46 @@ impl Content for CfRule {
                     0 => 4,
                     _ => 0,
                 };
+                self.usual_limits(d);
             }
-            Act::Choose(11, i) => self.op = i as usize,
+            Act::Choose(11, i) => {
+                self.op = i as usize;
+                if self.kind == 8 {
+                    self.usual_limits(d);
+                }
+            }
+            Act::Choose(20, i) => self.deviations = (i as usize).min(3),
+            Act::Color(21, Some(c)) => self.whole_bar().negative = c,
+            Act::Choose(22, i) => self.whole_bar().place = PLACES[i as usize % PLACES.len()].1,
+            Act::Color(23, Some(c)) => self.whole_bar().axis = c,
+            Act::Toggle(24) => {
+                let b = self.whole_bar();
+                b.gradient = !b.gradient;
+            }
+            Act::Choose(k, i) if (LIMIT_KIND..LIMIT_KIND + 5).contains(&k) => {
+                let n = (k - LIMIT_KIND) as usize;
+                let kind = self.limit_kinds(n).get(i as usize).map_or("num", |x| x.1);
+                if let Some(l) = self.limits.get_mut(n) {
+                    l.kind = kind.into();
+                }
+                if kind.starts_with("auto") {
+                    self.whole_bar();
+                }
+            }
+            Act::Choose(k, i) if (PAST..PAST + 5).contains(&k) => {
+                if let Some(l) = self.limits.get_mut((k - PAST) as usize) {
+                    l.past = i == 1;
+                }
+            }
             Act::Toggle(12) => self.pct = !self.pct,
             Act::Color(k @ 13..=15, Some(c)) => self.colors[(k - 13) as usize] = c,
-            Act::Choose(16, i) => self.icons = i as usize % ICONS.len(),
+            Act::Choose(16, i) => {
+                let n = self.count();
+                self.icons = i as usize % ICONS.len();
+                if self.count() != n {
+                    self.usual_limits(d);
+                }
+            }
             Act::Toggle(17) => self.reverse = !self.reverse,
             Act::Toggle(18) => self.only = !self.only,
             Act::Toggle(19) => self.stop = !self.stop,
@@ -632,6 +789,68 @@ mod tests {
         assert_eq!(from_formula("SUM(A1:A3)"), "=SUMA(A1:A3)");
         assert_eq!(read_ranges("a1:b2; $C$3").unwrap().len(), 2);
         assert!(read_ranges("hola").is_err());
+    }
+    fn fields(v: Vec<(u8, String)>) -> HashMap<u8, TextField> {
+        v.into_iter().map(|(k, s)| (k, TextField::new(&s))).collect()
+    }
+    #[test]
+    fn limits_are_kept_and_typed() {
+        let limits = vec![Limit::new("num", "1.5"), Limit::new("formula", "SUM(A1:A3)"), Limit { past: true, ..Limit::new("percentile", "90") }];
+        for def in [
+            Definition { kind: "iconSet".into(), icons: "3Flags".into(), limits: limits.clone(), ..Default::default() },
+            Definition { kind: "colorScale".into(), colors: vec![1, 2, 3], limits: limits.clone(), ..Default::default() },
+            Definition { kind: "dataBar".into(), colors: vec![1], limits: limits[..2].to_vec(), ..Default::default() },
+            Definition { kind: "aboveAverage".into(), over: true, deviations: 2, ..Default::default() },
+        ] {
+            let item = Item { ranges: vec![Range::read("A1:A5").unwrap()], order: Some(0), def: def.clone(), format: None, changed: false };
+            let (r, c) = CfRule::edit(0, item);
+            let c = fields(c);
+            assert_eq!(r.definition(&c).unwrap(), def);
+            if def.kind == "iconSet" {
+                assert_eq!((c[&LIMIT].text.as_str(), c[&(LIMIT + 1)].text.as_str()), ("1,5", "=SUMA(A1:A3)"));
+            }
+        }
+        let l = |kind: &str| Limit::new(kind, "");
+        assert_eq!(to_limit(&l("num"), "=A1*2").unwrap(), Limit::new("formula", "A1*2"));
+        assert_eq!(to_limit(&l("max"), "tonterías").unwrap(), l("max"));
+        for (kind, bad) in [("num", "hola"), ("percent", "101"), ("percentile", "-1"), ("formula", "=)("), ("num", "")] {
+            assert!(to_limit(&l(kind), bad).is_err(), "{kind} {bad}");
+        }
+    }
+    #[test]
+    fn a_scale_and_its_limits_from_the_dialog() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.paint();
+        b.app.paste("1\n2\n3\n40\n");
+        b.app.open_conditional(true);
+        b.paint();
+        let act = |b: &mut crate::ui::tests::Bench, a: Act| {
+            b.app.dialog_action(a);
+            b.paint();
+        };
+        act(&mut b, Act::Choose(10, 8));
+        act(&mut b, Act::Choose(LIMIT_KIND, 2));
+        b.app.dialog.as_mut().unwrap().set(LIMIT, "2");
+        act(&mut b, Act::Choose(LIMIT_KIND + 1, 3));
+        b.app.dialog.as_mut().unwrap().set(LIMIT + 1, "150");
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "150 %");
+        b.app.dialog.as_mut().unwrap().set(LIMIT + 1, "50");
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let v = b.app.sheet_view().unwrap();
+        let d = &v.workbook.sheets[0].conditional[0].def;
+        assert_eq!((d.kind.as_str(), &d.limits[..]), ("colorScale", &[Limit::new("num", "2"), Limit::new("percent", "50")][..]));
+        // Every kind with all its controls, inside the dialog.
+        b.app.open_conditional(true);
+        for k in 0..KINDS.len() as u16 {
+            act(&mut b, Act::Choose(10, k));
+            if k == 10 {
+                act(&mut b, Act::Choose(16, 13));
+                assert!(b.app.dialog.as_ref().unwrap().bboxes.contains_key(&(LIMIT + 4)));
+            }
+        }
     }
     #[test]
     fn unchanged_rule_is_copied() {

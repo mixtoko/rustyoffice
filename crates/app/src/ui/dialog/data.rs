@@ -9,7 +9,7 @@ const KINDS: [&str; 4] = ["Lineal", "Geométrica", "Fecha", "Autorrelleno"];
 const WAYS: [(&str, Side); 4] = [("Hacia abajo", Side::Down), ("Hacia la derecha", Side::Right), ("Hacia arriba", Side::Up), ("Hacia la izquierda", Side::Left)];
 const UNITS: [(&str, Unit); 4] = [("Día", Unit::Day), ("Día laborable", Unit::Workday), ("Mes", Unit::Month), ("Año", Unit::Year)];
 /// At most this many sort keys and duplicate columns in the dialogs.
-const KEYS: usize = 3;
+const KEYS: usize = 8;
 const MAX_COLUMNS: usize = 16;
 
 mod sort_dialog;
@@ -176,7 +176,7 @@ impl App {
                 let header = has_header(&h, r);
                 let col = (cell.1.clamp(r.c0, r.c1) - r.c0) as usize;
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
-                let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: [(col + 1, false), (0, false), (0, false)], options: Default::default(), rows };
+                let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: { let mut k = [(0, false); KEYS]; k[0].0 = col + 1; k }, options: Default::default(), rows };
                 (Box::new(d), vec![], 10)
             }
             Open::DataForm => {
@@ -320,6 +320,9 @@ impl Content for FillSeries {
 
 // ---------- Sort ----------
 
+/// The first of the controls of the keys: column and direction of each one.
+const SORT_KEY: u8 = 100;
+
 struct Sort {
     sheet: usize,
     range: Range,
@@ -344,8 +347,10 @@ impl Content for Sort {
         cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
         let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
         let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
-        for (k, (c, desc)) in self.keys.iter().enumerate() {
-            let rot = ["Ordenar por  ", "Luego por      ", "Y luego por   "][k];
+        // Three, and one more each time the last one is used.
+        let shown = (self.keys.iter().rposition(|k| k.0 > 0).map_or(0, |k| k + 2)).clamp(3, KEYS);
+        for (k, (c, desc)) in self.keys.iter().enumerate().take(shown) {
+            let rot = ["Ordenar por  ", "Luego por      ", "Y luego por   "][k.min(2)];
             let mut options = cols.clone();
             if k == 0 {
                 options.remove(0);
@@ -353,8 +358,8 @@ impl Content for Sort {
             let selected = if k == 0 { c.saturating_sub(1) } else { *c };
             f.push(vec![
                 Control::Label(rot.into()),
-                Control::Dropdown { id: 10 + k as u8 * 2, width: 180., options, selected },
-                Control::Dropdown { id: 11 + k as u8 * 2, width: 130., options: vec!["Ascendente".into(), "Descendente".into()], selected: *desc as usize },
+                Control::Dropdown { id: SORT_KEY + k as u8 * 2, width: 180., options, selected },
+                Control::Dropdown { id: SORT_KEY + 1 + k as u8 * 2, width: 130., options: vec!["Ascendente".into(), "Descendente".into()], selected: *desc as usize },
             ]);
         }
         f.extend(sort_dialog::option_rows(&self.options));
@@ -363,9 +368,9 @@ impl Content for Sort {
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
             Act::Toggle(9) => self.header = !self.header,
-            Act::Choose(id @ 10..=15, i) => {
-                let k = ((id - 10) / 2) as usize;
-                if (id - 10) % 2 == 0 {
+            Act::Choose(id, i) if (SORT_KEY..SORT_KEY + 2 * KEYS as u8).contains(&id) => {
+                let k = ((id - SORT_KEY) / 2) as usize;
+                if (id - SORT_KEY) % 2 == 0 {
                     self.keys[k].0 = if k == 0 { i as usize + 1 } else { i as usize };
                 } else {
                     self.keys[k].1 = i == 1;
@@ -373,7 +378,8 @@ impl Content for Sort {
             }
             a => {
                 if sort_dialog::touch(&mut self.options, a) {
-                    self.keys = [(1, false), (0, false), (0, false)];
+                    self.keys = [(0, false); KEYS];
+                    self.keys[0].0 = 1;
                 }
             }
         }

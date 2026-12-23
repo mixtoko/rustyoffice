@@ -234,6 +234,23 @@ pub enum Pos {
     Top,
     Bottom,
 }
+/// The little lines of an axis at its numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Marks {
+    #[default]
+    None,
+    In,
+    Out,
+    Cross,
+}
+/// How the line of an axis is.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum AxisLine {
+    #[default]
+    Automatic,
+    None,
+    Color(Color),
+}
 /// Where the texts of an axis go.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Ticks {
@@ -268,6 +285,13 @@ pub struct Axis {
     pub ticks: Ticks,
     /// It crosses the other one at its end instead of at the start.
     pub at_end: bool,
+    /// Or at that value: a number or, on categories, which one, from 1.
+    pub cross: Option<f64>,
+    /// Between the finest marks and lines. `None`: a fifth of the step.
+    pub minor_step: Option<f64>,
+    pub marks: Marks,
+    pub minor_marks: Marks,
+    pub line: AxisLine,
 }
 /// What to do where there is no value.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -295,6 +319,8 @@ pub struct Chart {
     /// Second value axis, for the groups that use it.
     pub y2: Axis,
     pub blanks: Blanks,
+    /// Also what is in hidden rows and columns, which is left out if nothing is said.
+    pub hidden_cells: bool,
     pub colors: Vec<Color>,
     pub warnings: Vec<String>,
     /// Does not paint its white background.
@@ -526,6 +552,12 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
     let Some(a) = a else { return Axis::default() };
     let s = a.child("scaling");
     let limit = |k: &str| s.and_then(|s| num(s, k));
+    let marks = |k: &str| match val(a, k) {
+        Some("in") => Marks::In,
+        Some("out") => Marks::Out,
+        Some("cross") => Marks::Cross,
+        _ => Marks::None,
+    };
     Axis {
         title: title(a.child("title")),
         title_font: a.child("title").map(|t| Font::of(t, theme)).unwrap_or_default(),
@@ -549,6 +581,14 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
             _ => Ticks::Next,
         },
         at_end: val(a, "crosses") == Some("max"),
+        cross: num(a, "crossesAt"),
+        minor_step: num(a, "minorUnit").filter(|v| *v > 0.),
+        marks: marks("majorTickMark"),
+        minor_marks: marks("minorTickMark"),
+        line: match a.path(&["spPr", "ln"]) {
+            Some(l) if l.child("noFill").is_some() => AxisLine::None,
+            l => l.and_then(|l| l.child("solidFill")).and_then(|f| theme.color_dml(f)).map_or(AxisLine::Automatic, AxisLine::Color),
+        },
     }
 }
 
@@ -600,6 +640,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         Some("span") => Blanks::Span,
         _ => Blanks::Gap,
     };
+    g.hidden_cells = val(c, "plotVisOnly").is_some_and(|v| v == "0" || v == "false");
     let Some(area) = c.child("plotArea") else { return g };
     let mut main: Option<Option<&Node>> = None;
     let (mut left, mut count) = (MAX_ALL, 0);

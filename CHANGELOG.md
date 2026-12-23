@@ -4,6 +4,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyCalc
+- **Charts leave out hidden rows and columns**, also those a filter hides, as Excel and LibreOffice do. An option of the chart
+  includes them.
+- Conditional formatting: the limits of colour scales, data bars and icon sets can be chosen (lowest or highest value, number,
+  percentage, percentile or formula). Data bars also have the colour of the negatives, the place and colour of the axis, a plain
+  fill and an option to hide the value, and rules by the average can count standard deviations. Editing a rule loses none of it.
+- Sort by up to eight columns.
+
+### Charts in every app
+- Axes: where their texts go, where they cross the other axis, tick marks, minor interval and colour of the line. An axis that
+  crosses in the middle is drawn there, with its texts beside it.
+- Overlap of the bars, separator of the labels; name, colour, backward extension and intercept of trend lines; side, colour and
+  caps of error bars, and those of X in scatter charts.
+
 ## [0.5.0-alpha] - 2026-12-23
 
 Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form

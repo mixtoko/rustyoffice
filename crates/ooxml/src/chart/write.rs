@@ -39,7 +39,7 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     if let Some(p) = g.legend {
         o += &legend(p, &g.legend_font);
     }
-    let _ = write!(o, "<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", blanks(g.blanks));
+    let _ = write!(o, "<c:plotVisOnly val=\"{}\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", !g.hidden_cells as u8, blanks(g.blanks));
     if g.transparent {
         o += "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>";
     }
@@ -548,6 +548,29 @@ pub(super) fn ticks(t: Ticks) -> &'static str {
         Ticks::None => "none",
     }
 }
+pub(super) fn mark(m: Marks) -> &'static str {
+    match m {
+        Marks::None => "none",
+        Marks::In => "in",
+        Marks::Out => "out",
+        Marks::Cross => "cross",
+    }
+}
+/// The line of an axis, as `a:ln`.
+pub(super) fn axis_line(l: AxisLine) -> Option<String> {
+    match l {
+        AxisLine::Automatic => None,
+        AxisLine::None => Some("<a:ln><a:noFill/></a:ln>".into()),
+        AxisLine::Color(c) => Some(format!("<a:ln w=\"9525\">{}</a:ln>", fill(c))),
+    }
+}
+/// Where it crosses the other one.
+pub(super) fn crossing(a: &Axis) -> String {
+    match a.cross {
+        Some(v) => format!("<c:crossesAt val=\"{v}\"/>"),
+        None => format!("<c:crosses val=\"{}\"/>", if a.at_end { "max" } else { "autoZero" }),
+    }
+}
 /// Side of the chart the axis goes on.
 pub(super) fn side(f: Frame, values: bool, second: bool) -> &'static str {
     match (values != f.horizontal, second && values) {
@@ -573,15 +596,21 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
     o += &format(a);
     let _ = write!(
         o,
-        "<c:majorTickMark val=\"none\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"{}\"/>{}<c:crossAx val=\"{other}\"/><c:crosses val=\"{}\"/>",
+        "<c:majorTickMark val=\"{}\"/><c:minorTickMark val=\"{}\"/><c:tickLblPos val=\"{}\"/>{}{}<c:crossAx val=\"{other}\"/>{}",
+        mark(a.marks),
+        mark(a.minor_marks),
         ticks(a.ticks),
+        axis_line(a.line).map(|l| format!("<c:spPr>{l}</c:spPr>")).unwrap_or_default(),
         a.font.turned_format(a.turn),
-        if a.at_end { "max" } else { "autoZero" }
+        crossing(a)
     );
     if tag == "valAx" {
         let _ = write!(o, "<c:crossBetween val=\"{}\"/>", if f.edge { "midCat" } else { "between" });
         if let Some(s) = a.step {
             let _ = write!(o, "<c:majorUnit val=\"{s}\"/>");
+        }
+        if let Some(s) = a.minor_step {
+            let _ = write!(o, "<c:minorUnit val=\"{s}\"/>");
         }
     }
     o + &format!("</c:{tag}>")
