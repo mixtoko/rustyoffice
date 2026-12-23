@@ -385,7 +385,7 @@ impl Walk {
     }
 }
 fn black() -> Drawing {
-    Drawing::Rect { blocks: vec![], background: Some(0), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false }
+    Drawing::Rect { blocks: vec![], background: Some(0), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None }
 }
 /// Without the `\u{ad}` that debugging writes for what cannot be seen.
 fn undebugged(s: &str) -> String {
@@ -551,7 +551,7 @@ mod tests {
             s
         };
         assert_eq!(text(&blocks), "Zoraida y zoraida");
-        let bbox = || Box::new(Drawing::Rect { blocks: blocks.clone(), background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false });
+        let bbox = || Box::new(Drawing::Rect { blocks: blocks.clone(), background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None });
         let figure = Drawing::Figure { geometry: "rect".into(), background: None, border: None, inside: Some(bbox()) };
         for d in [*bbox(), Drawing::Grows(bbox()), Drawing::Turned(bbox(), 1), Drawing::Washout(bbox()), figure, Drawing::Group(vec![([0.; 4], Drawing::Grows(bbox()))])] {
             let mut d = d;
