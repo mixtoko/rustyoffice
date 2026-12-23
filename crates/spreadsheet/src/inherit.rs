@@ -247,6 +247,10 @@ mod tests {
             assert_eq!(l.visible(&l.sheets[0], 1, 1), "01/03/2026", "{f}");
             e.undo(&mut l, false);
         }
+        // Hours to the quarter are hours.
+        e.write(&mut l, 0, vec![(3, 0, "7:40".into())]).unwrap();
+        e.write(&mut l, 0, vec![(3, 1, "=MULTIPLO.INFERIOR(A4;1/96)".into())]).unwrap();
+        assert_eq!(l.visible(&l.sheets[0], 3, 1), "7:30");
         // Days between dates and other figures are still numbers.
         for (f, x) in [("=SI(A1=\"\";\"\";FECHA(2026;3;1)-A1)", "28"), ("=SI(A1=\"\";5;HOY())", ""), ("=DIA(FECHA(2026;3;1))", "1")] {
             e.write(&mut l, 0, vec![(2, 2, f.into())]).unwrap();
