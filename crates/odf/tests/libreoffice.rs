@@ -103,10 +103,15 @@ fn libreoffice_calculates_what_we_write() {
     q.set("word/document.xml", format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}{}{table}<w:p/></w:body></w:document>"#, caption("1"), caption("2")).into_bytes());
     let own = dir.join("propio.odt");
     std::fs::write(&own, odf::text::from_docx(&q.write().unwrap()).unwrap().bytes).unwrap();
-    let txt = lines(&convert(&dir, "txt:Text (encoded):UTF8", &[&own]).remove(0));
-    assert_eq!(txt, ["Tabla 1", "Tabla 2", "12", "9", "21"]);
-    // It gives back one plain style, not its own and another with the name of ours.
+    // As plain text it gives what the file says, without calculating; as PDF it calculates.
+    let pdf = convert(&dir, "pdf", &[&own]).remove(0);
+    if let Ok(t) = Command::new("pdftotext").arg(&pdf).arg("-").output() {
+        let t = String::from_utf8_lossy(&t.stdout);
+        assert_eq!(t.split_whitespace().collect::<Vec<_>>().join(" "), "Tabla 1 Tabla 2 12 9 21");
+    }
+    // It gives back the formulas it understood, and one plain style, not its own and another with the name of ours.
     let back = std::fs::read_to_string(convert(&dir, "fodt:OpenDocument Text Flat XML", &[&own]).remove(0)).unwrap();
+    assert_eq!((back.matches("text:formula=\"ooow:").count(), back.matches("table:formula=\"ooow:sum").count()), (2, 1));
     assert!(back.contains("style:name=\"Standard\"") && !back.contains("Default_20_Paragraph_20_Style"));
     let _ = std::fs::remove_dir_all(&dir);
 }
