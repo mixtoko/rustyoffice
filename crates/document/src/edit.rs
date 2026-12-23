@@ -54,6 +54,7 @@ mod fontwork;
 pub use fontwork::NewFontwork;
 mod charts;
 mod page_layout;
+mod part_columns;
 mod page_setup;
 mod legends;
 pub use legends::sequence_name;
