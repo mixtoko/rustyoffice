@@ -127,7 +127,7 @@ impl SlidesView {
         let x = self.editor.as_ref()?.masters().get(k)?;
         Some(match x.class {
             MasterKind::Master => trf!("Patrón: {}", x.name),
-            _ => trf!("Diseño: {}", x.name),
+            _ => trf!("Diseño: {}", super::layout_name(&x.name)),
         })
     }
     /// Masters and layouts in the panel, with where each thumbnail goes.

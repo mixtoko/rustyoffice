@@ -745,7 +745,6 @@ El documento tiene demasiadas formas: algunas no se ven.	Il documento ha troppe 
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Qualche disegno di LibreOffice non è visibile.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Alcune operazioni multiple non si possono tradurre: resta l’ultimo valore.
-Los grupos de formas se guardan en ODS como formas sueltas.	I gruppi di forme vengono salvati in ODS come forme separate.
 El número de intervalos va de 1 a 1000	Il numero di intervalli va da 1 a 1000
 El periodo va de 2 a la cantidad de números	Il periodo va da 2 alla quantità di numeri
 Hacen falta al menos dos columnas con varios números	Servono almeno due colonne con vari numeri
@@ -1104,3 +1103,11 @@ Ya hay un campo que se llama así	C’è già un campo con questo nome
 tiene un campo calculado en el sitio de una columna	ha un campo calcolato al posto di una colonna
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	le immagini con angoli arrotondati o altra forma appaiono rettangolari in altri programmi
 las imágenes recortadas con una forma libre quedan rectangulares	le immagini ritagliate con una forma libera diventano rettangolari
+esa imagen no se puede leer	quell'immagine non si può leggere
+el objeto es demasiado grande	l'oggetto è troppo grande
+el objeto ya no está en el documento	l'oggetto non è più nel documento
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	I diagrammi SmartArt si salvano in ODS come gruppi di forme.
+Elige antes dos objetos o más	Scegli prima due o più oggetti
+Elige antes un grupo pulsando en él	Scegli prima un gruppo facendo clic su di esso
+Solo se pueden agrupar formas, líneas e imágenes	Si possono raggruppare solo forme, linee e immagini
+este grupo no se puede separar	questo gruppo non si può separare

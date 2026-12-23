@@ -40,6 +40,11 @@ pub(super) struct CalcState {
     pub press_ctrl: bool,
     /// The press was with Ctrl on something already selected: if it is just a click, it no longer is.
     pub drop_place: bool,
+    /// The mouse chooses objects, not cells.
+    pub arrow: bool,
+    /// Several objects copied, and how many times that was done.
+    pub several: Option<super::objects::Several>,
+    pub copies: u32,
 }
 
 impl CalcState {

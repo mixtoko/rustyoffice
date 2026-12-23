@@ -810,11 +810,10 @@ impl ReadState<'_> {
         for o in &h.objects {
             let q = match &o.anchor {
                 Anchor::TwoCell(_, b) => *b,
-                Anchor::OneCell(a, w, al) => Point {
-                    col: h.width.index(h.width.pos(a.col) + a.dx + w, MAX_COLS),
-                    row: h.height.index(h.height.pos(a.row) + a.dy + al, MAX_ROWS),
-                    ..*a
-                },
+                a => {
+                    let [x, y, w, al] = crate::objects::bbox(h, a);
+                    crate::objects::point(h, x + w, y + al)
+                }
             };
             h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
         }
@@ -965,84 +964,100 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
 fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
     if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
 }
-/// A group of a drawing, with its shapes and pictures.
-pub(crate) fn group(g: &ooxml::xml::Node, p: &mut Package, part: &str, theme: &ooxml::theme::Theme) -> Content {
+/// One object of a drawing: `a` is its anchor, and `i` its place in it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &ooxml::Relationships, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, cache: &mut Pictures, h: &mut Sheet) {
+    let point = |k: &str| {
+        let q = a.child(k)?;
+        let v = |k: &str| q.child(k)?.text.trim().parse::<f64>().ok().filter(|x| x.is_finite());
+        Some(Point {
+            col: v("col")?.clamp(0., MAX_COLS as f64 - 1.) as u32,
+            dx: v("colOff").unwrap_or(0.) / EMU,
+            row: v("row")?.clamp(0., MAX_ROWS as f64 - 1.) as u32,
+            dy: v("rowOff").unwrap_or(0.) / EMU,
+        })
+    };
+    let length = |k: &str, x: &str| a.child(k).and_then(|e| e.num::<f64>(x)).unwrap_or(0.).clamp(0., 1e9) / EMU;
+    let anchor = match &*a.name {
+        "twoCellAnchor" => match (point("from"), point("to")) {
+            (Some(x), Some(y)) => {
+                let both = Anchor::TwoCell(x, y);
+                let [left, top, w, al] = crate::objects::bbox(h, &both);
+                match a.attr("editAs") {
+                    Some("oneCell") => Anchor::OneCell(x, w.max(0.), al.max(0.)),
+                    Some("absolute") => Anchor::Absolute(left, top, w.max(0.), al.max(0.)),
+                    _ => both,
+                }
+            }
+            _ => return,
+        },
+        "oneCellAnchor" => match point("from") {
+            Some(x) => Anchor::OneCell(x, length("ext", "cx"), length("ext", "cy")),
+            None => return,
+        },
+        "absoluteAnchor" => Anchor::Absolute(length("pos", "x"), length("pos", "y"), length("ext", "cx"), length("ext", "cy")),
+        _ => return,
+    };
+    // A slicer; its parts say the rest.
+    let frame = a.child("AlternateContent").or(a.child("graphicFrame"));
+    let timeline = frame.and_then(|x| x.find("timeslicer")).and_then(|x| x.attr("name"));
+    let slicer = frame.and_then(|x| x.find("slicer")).and_then(|x| x.attr("name")).or(timeline);
+    if let Some(name) = slicer {
+        let time = timeline.is_some().then(Default::default);
+        let content = Content::Slicer(Arc::new(crate::slicers::Slicer { time, ..crate::slicers::Slicer::named(name) }));
+        // It keeps its size when the rows behind it are hidden.
+        let [x, y, w, al] = crate::objects::bbox(h, &anchor);
+        h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i, art: false });
+        return;
+    }
+    let content = if let Some(x) = a.child("pic") {
+        picture(x, p, rels, cache)
+    } else if let Some(x) = a.child("graphicFrame") {
+        let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
+        match g.and_then(|r| p.xml(&r.target).ok()) {
+            Some(g) => {
+                let g = ooxml::chart::read(&g, theme);
+                h.warnings.extend(g.warnings.iter().cloned());
+                Content::Chart(g.into())
+            }
+            None => {
+                let [_, _, w, al] = crate::objects::bbox(h, &anchor);
+                let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, rels, (w as f32 * 0.75, al as f32 * 0.75)));
+                match art {
+                    Some((v, part)) => {
+                        let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
+                        Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
+                    }
+                    None => Content::Other("Objeto no compatible".into()),
+                }
+            }
+        }
+    } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
+        Content::Shape(crate::shapes::Shape::read(x, theme).into())
+    } else if let Some(g) = a.child("grpSp") {
+        Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect()))
+    } else {
+        Content::Other("Objeto no compatible".into())
+    };
+    if let Content::Other(t) = &content {
+        h.warnings.push(format!("{} no visible", t.to_lowercase()));
+    }
+    let art = matches!(content, Content::Group(_)) && a.child("grpSp").is_none();
+    h.objects.push(Object { anchor, content, n: i, art });
+}
+/// Some of the objects of a drawing, with their place in it.
+pub(crate) fn some_objects(v: &[(usize, &ooxml::xml::Node)], p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) {
     let (rels, mut cache) = (p.relationships(part), Pictures::new(MAX_PICTURES));
-    Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, &mut cache, theme))).collect()))
+    let mut diagrams = Default::default();
+    for (n, a) in v {
+        object(a, *n, p, &rels, theme, &mut diagrams, &mut cache, h);
+    }
 }
 fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, cache: &mut Pictures, h: &mut Sheet) -> Result<(), Error> {
     let n = p.xml(part)?;
     let rels = p.relationships(part);
     for (i, a) in n.children.iter().take(5000).enumerate() {
-        let point = |k: &str| {
-            let q = a.child(k)?;
-            let v = |k: &str| q.child(k)?.text.trim().parse::<f64>().ok().filter(|x| x.is_finite());
-            Some(Point {
-                col: v("col")?.clamp(0., MAX_COLS as f64 - 1.) as u32,
-                dx: v("colOff").unwrap_or(0.) / EMU,
-                row: v("row")?.clamp(0., MAX_ROWS as f64 - 1.) as u32,
-                dy: v("rowOff").unwrap_or(0.) / EMU,
-            })
-        };
-        let length = |k: &str, x: &str| a.child(k).and_then(|e| e.num::<f64>(x)).unwrap_or(0.).clamp(0., 1e9) / EMU;
-        let anchor = match &*a.name {
-            "twoCellAnchor" => match (point("from"), point("to")) {
-                (Some(x), Some(y)) => Anchor::TwoCell(x, y),
-                _ => continue,
-            },
-            "oneCellAnchor" => match point("from") {
-                Some(x) => Anchor::OneCell(x, length("ext", "cx"), length("ext", "cy")),
-                None => continue,
-            },
-            // A position on the sheet: as the cell it falls in, so it is drawn there.
-            "absoluteAnchor" => Anchor::OneCell(crate::objects::point(h, length("pos", "x"), length("pos", "y")), length("ext", "cx"), length("ext", "cy")),
-            _ => continue,
-        };
-        // A slicer; its parts say the rest.
-        let frame = a.child("AlternateContent").or(a.child("graphicFrame"));
-        let timeline = frame.and_then(|x| x.find("timeslicer")).and_then(|x| x.attr("name"));
-        let slicer = frame.and_then(|x| x.find("slicer")).and_then(|x| x.attr("name")).or(timeline);
-        if let Some(name) = slicer {
-            let time = timeline.is_some().then(Default::default);
-            let content = Content::Slicer(Arc::new(crate::slicers::Slicer { time, ..crate::slicers::Slicer::named(name) }));
-            // It keeps its size when the rows behind it are hidden.
-            let [x, y, w, al] = crate::objects::bbox(h, &anchor);
-            h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i });
-            continue;
-        }
-        let content = if let Some(x) = a.child("pic") {
-            picture(x, p, &rels, cache)
-        } else if let Some(x) = a.child("graphicFrame") {
-            let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
-            match g.and_then(|r| p.xml(&r.target).ok()) {
-                Some(g) => {
-                    let g = ooxml::chart::read(&g, theme);
-                    h.warnings.extend(g.warnings.iter().cloned());
-                    Content::Chart(g.into())
-                }
-                None => {
-                    let [_, _, w, al] = crate::objects::bbox(h, &anchor);
-                    let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, &rels, (w as f32 * 0.75, al as f32 * 0.75)));
-                    match art {
-                        Some((v, part)) => {
-                            let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                            Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
-                        }
-                        None => Content::Other("Objeto no compatible".into()),
-                    }
-                }
-            }
-        } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
-            Content::Shape(crate::shapes::Shape::read(x, theme).into())
-        } else if let Some(g) = a.child("grpSp") {
-            Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, cache, theme))).collect()))
-        } else {
-            Content::Other("Objeto no compatible".into())
-        };
-        if let Content::Other(t) = &content {
-            h.warnings.push(format!("{} no visible", t.to_lowercase()));
-        }
-        h.objects.push(Object { anchor, content, n: i });
+        object(a, i, p, &rels, theme, diagrams, cache, h);
     }
     Ok(())
 }

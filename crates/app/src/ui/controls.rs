@@ -7,14 +7,6 @@ use crate::sheet_view::controls::Part;
 use ::spreadsheet::controls::{corners, Control, Kind, KINDS};
 use ::spreadsheet::Range;
 
-/// What is held of a control while the mouse moves.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Hold {
-    /// The thumb of a bar, this far from its beginning.
-    Thumb(f32),
-    Move,
-    Size,
-}
 /// How each kind that can be made is called, and its size.
 const NEW: [(&str, (f64, f64)); 7] = [
     ("Casilla de verificación", (140., 22.)),
@@ -60,35 +52,17 @@ impl App {
 
     // ---------- Using them ----------
 
-    /// A press on a control, or on the one that is being arranged. Anywhere else, they let go.
-    pub(super) fn control_press(&mut self, a: Option<Action>, m: Mods, x: f32, y: f32, times: u32) -> bool {
+    /// A press on a control to use it. Anywhere else, they let go.
+    pub(super) fn control_press(&mut self, a: Option<Action>, x: f32, y: f32) -> bool {
         let over = match a {
             Some(Action::Data(data::DataAction::Tool(Tool::Control(k)))) => Some(k as usize),
             _ => None,
         };
         let sx = self.sheet_x(x, y);
         let held = self.sheet_view().and_then(|v| v.held_control());
-        if over.is_some() || a.is_none() {
-            // A box has cells inside: it only answers to what arranges it.
-            let at = self.sheet_view().and_then(|v| v.held_control().filter(|h| h.1 && v.on_control_corner(h.0, sx, y)).map(|h| h.0).or_else(|| v.control_at(sx, y)));
-            if let Some(k) = at.filter(|k| m.ctrl || held == Some((*k, true))) {
-                self.menu = None;
-                if !self.confirm_cell(0, 0) || !self.can_edit() {
-                    return true;
-                }
-                self.hold_control(Some((k, true)));
-                if times == 2 {
-                    self.edit_control(k);
-                    return true;
-                }
-                let size = self.sheet_view().is_some_and(|v| v.on_control_corner(k, sx, y));
-                self.pressed = (sx, y);
-                self.dnd = Drag::Control { k, how: if size { Hold::Size } else { Hold::Move } };
-                return true;
-            }
-        }
         let Some(k) = over else {
-            if held.is_some() && self.menu.is_none() {
+            // One being arranged is still chosen for the menus and the bars.
+            if held.is_some_and(|h| !h.1 || a.is_none()) && self.menu.is_none() {
                 self.hold_control(None);
             }
             return false;
@@ -110,31 +84,22 @@ impl App {
             }
             Part::Step(d) => self.step_control(k, d.into(), false),
             Part::Page(d) => self.step_control(k, d.into(), true),
-            Part::Thumb(at) => self.dnd = Drag::Control { k, how: Hold::Thumb(at) },
+            Part::Thumb(at) => self.dnd = Drag::Control { k, grab: at },
             Part::Whole => self.press_control(k),
         }
         true
     }
-    pub(super) fn control_drag(&mut self, k: usize, how: Hold, x: f32, y: f32) -> (bool, Cursor) {
-        let d = (x - self.pressed.0, y - self.pressed.1);
-        let Some(v) = self.sheet_view() else { return (true, Cursor::Arrow) };
-        match how {
-            Hold::Thumb(at) => v.slide_control(k, at, x, y),
-            how => v.ghost = v.drag_control(k, how == Hold::Size, d).map(|c| c.0),
+    /// The thumb of a bar is held `grab` from its beginning.
+    pub(super) fn control_drag(&mut self, k: usize, grab: f32, x: f32, y: f32) -> (bool, Cursor) {
+        if let Some(v) = self.sheet_view() {
+            v.slide_control(k, grab, x, y);
         }
-        (true, if how == Hold::Size { Cursor::Crosshair } else { Cursor::Hand })
+        (true, Cursor::Hand)
     }
     /// All that was dragged is one step to undo.
-    pub(super) fn control_release(&mut self, k: usize, how: Hold, x: f32, y: f32) {
-        let d = (x - self.pressed.0, y - self.pressed.1);
-        let Some(v) = self.sheet_view() else { return };
-        v.ghost = None;
-        if let Hold::Thumb(_) = how {
-            if let Some((_, n)) = v.held.sliding.take() {
-                self.choose_control(k, n.into());
-            }
-        } else if d.0.abs() >= 4. || d.1.abs() >= 4. {
-            self.place_control(k, how == Hold::Size, d);
+    pub(super) fn control_release(&mut self) {
+        if let Some((k, n)) = self.sheet_view().and_then(|v| v.held.sliding.take()) {
+            self.choose_control(k, n.into());
         }
     }
     /// What a control does when it is pressed, without saying where.
@@ -209,26 +174,12 @@ impl App {
             return true;
         }
         if arrange {
-            let d = match k {
-                Key::Delete | Key::Backspace => {
-                    self.remove_control(i);
-                    return true;
-                }
-                Key::Enter => {
-                    self.edit_control(i);
-                    return true;
-                }
-                Key::Left => (-8., 0.),
-                Key::Right => (8., 0.),
-                Key::Up => (0., -8.),
-                Key::Down => (0., 8.),
-                _ => {
-                    self.hold_control(None);
-                    return false;
-                }
-            };
-            self.place_control(i, m.shift, d);
-            return true;
+            if k == Key::Enter {
+                self.edit_control(i);
+                return true;
+            }
+            self.hold_control(None);
+            return false;
         }
         if k == Key::Tab {
             self.next_control(Some(i), m.shift);
@@ -318,12 +269,6 @@ impl App {
 
     // ---------- Making and arranging them ----------
 
-    fn place_control(&mut self, k: usize, size: bool, d: (f32, f32)) {
-        let Some((v, mut c)) = self.sheet_view().and_then(|v| v.drag_control(k, size, d)).zip(self.control_of(k)) else { return };
-        c.anchor = v.1;
-        self.edit(|e, v| e.change_control(&mut v.workbook, v.idx, k, &c));
-        self.hold_control(Some((k, true)));
-    }
     pub(super) fn remove_control(&mut self, k: usize) {
         self.hold_control(None);
         self.edit(|e, v| e.remove_control(&mut v.workbook, v.idx, k));
@@ -337,9 +282,16 @@ impl App {
         if c.kind == Kind::Group && !self.sheet_view().is_some_and(|v| v.on_group_edge(k, sx, y)) {
             return false;
         }
-        self.hold_control(Some((k, true)));
-        let k = k as u16;
-        self.open_menu(x, y, vec![op("Editar el control…", "", cmd(Tool::EditControl(k))).only_if(c.kind != Kind::Edit), op("Eliminar", "Supr", cmd(Tool::RemoveControl(k)))]);
+        // One of several stays with them.
+        let item = ::spreadsheet::objects_many::Item::Control(k);
+        let several = self.picks().contains(&item);
+        if !several {
+            self.hold_control(Some((k, true)));
+        }
+        let mut v = vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), rule(), op("Editar el control…", "", cmd(Tool::EditControl(k as u16))).only_if(c.kind != Kind::Edit)];
+        v.extend(self.arrange_entries());
+        v.push(op("Eliminar", "Supr", if several { Action::RemoveObject } else { cmd(Tool::RemoveControl(k as u16)) }));
+        self.open_menu(x, y, v);
         true
     }
     /// Asks for what a new control needs, and puts it on the selected cells.

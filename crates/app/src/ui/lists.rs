@@ -144,7 +144,7 @@ mod tests {
             let Some(View::Word(v)) = b.app.view() else { panic!() };
             v.styles().iter().position(|s| s == "Título 2").unwrap()
         };
-        b.app.make(Action::Style(i as u8));
+        b.app.make(Action::Style(i as u16));
         b.app.make(Action::Lists(Op::Chapters));
         b.paint();
         b.key(Key::Enter, false);

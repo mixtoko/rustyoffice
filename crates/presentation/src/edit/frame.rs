@@ -1,7 +1,7 @@
 //! Place of the shapes with numbers and how the text sits in them: margins, columns, wrapping,
 //! anchor and what happens when it does not fit.
 use super::*;
-use crate::{Fit, TextFrame, text::SCALES};
+use crate::{Fit, TextFrame, Way, text::SCALES};
 
 pub(super) const BODY_ORDER: &[&str] = &["prstTxWarp", "noAutofit", "normAutofit", "spAutoFit", "scene3d", "sp3d", "flatTx", "extLst"];
 const FITS: [&str; 3] = ["noAutofit", "normAutofit", "spAutoFit"];
@@ -15,6 +15,8 @@ pub struct FrameChange {
     pub fit: Option<Fit>,
     pub wrap: Option<bool>,
     pub anchor: Option<u8>,
+    pub centered: Option<bool>,
+    pub way: Option<Way>,
     pub columns: Option<u8>,
     pub gap: Option<f32>,
 }
@@ -27,6 +29,8 @@ impl FrameChange {
             fit: (a.fit != b.fit).then_some(b.fit),
             wrap: (a.wrap != b.wrap).then_some(b.wrap),
             anchor: (a.anchor != b.anchor).then_some(b.anchor),
+            centered: (a.centered != b.centered).then_some(b.centered),
+            way: (a.way != b.way).then_some(b.way),
             columns: (a.columns != b.columns).then_some(b.columns),
             gap: far(a.gap, b.gap).then_some(b.gap),
         }
@@ -95,6 +99,12 @@ impl Editor {
                 }
                 if let Some(k) = c.anchor {
                     b.set_attr("anchor", ["t", "ctr", "b"][k as usize % 3]);
+                }
+                if let Some(on) = c.centered {
+                    b.set_attr("anchorCtr", if on { "1" } else { "0" });
+                }
+                if let Some(k) = c.way {
+                    b.set_attr("vert", ["horz", "vert", "vert270", "wordArtVert"][k as usize]);
                 }
                 if let Some(k) = c.columns {
                     b.set_attr("numCol", &k.clamp(1, 16).to_string());
@@ -205,7 +215,7 @@ mod tests {
         let id = e.insert_text_box(0, [100., 100., 300., 60.]).unwrap();
         let was = text(&mut e, &mut f, id).frame;
         assert_eq!((was.fit, was.wrap, was.columns), (Fit::Grow, true, 1));
-        let want = TextFrame { insets: [10., 20., 30., 40.], fit: Fit::Shrink, wrap: false, anchor: 2, columns: 3, gap: 12. };
+        let want = TextFrame { insets: [10., 20., 30., 40.], fit: Fit::Shrink, wrap: false, anchor: 2, centered: true, way: Way::Up, columns: 3, gap: 12. };
         let steps = e.done.len();
         e.set_text_frame(0, &[id], FrameChange::between(&was, &want)).unwrap();
         assert_eq!(e.done.len(), steps + 1);

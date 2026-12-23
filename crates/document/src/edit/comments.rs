@@ -383,6 +383,6 @@ impl Editor {
             }
             q = end;
         }
-        last
+        last.or_else(|| p.end.comment.as_ref()?.split(' ').next()?.parse().ok())
     }
 }

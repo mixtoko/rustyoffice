@@ -4,7 +4,7 @@ use super::*;
 use crate::styles::Styles;
 use ooxml::xml::Node;
 
-/// Internal Word names with the one they are shown as.
+/// Internal Word names with the one they are shown as, in Spanish: the app translates it.
 const NAMES: &[(&str, &str)] = &[
     ("normal", "Normal"),
     ("title", "Título"),
@@ -13,12 +13,15 @@ const NAMES: &[(&str, &str)] = &[
     ("intense quote", "Cita destacada"),
     ("list paragraph", "Párrafo de lista"),
     ("no spacing", "Sin espaciado"),
-    ("caption", "Descripción"),
+    ("caption", "Leyenda"),
+    ("body text", "Cuerpo del texto"),
     ("header", "Encabezado"),
     ("footer", "Pie de página"),
     ("footnote text", "Texto de nota al pie"),
     ("endnote text", "Texto de nota final"),
     ("comment text", "Texto de comentario"),
+    ("annotation text", "Texto de comentario"),
+    ("annotation reference", "Referencia de comentario"),
     ("toc heading", "Título de índice"),
     ("emphasis", "Énfasis"),
     ("strong", "Texto en negrita"),
@@ -30,7 +33,33 @@ const NAMES: &[(&str, &str)] = &[
     ("hyperlink", "Hipervínculo"),
     ("default paragraph font", "Fuente de párrafo predeterminada"),
     ("footnote reference", "Referencia de nota al pie"),
+    ("endnote reference", "Referencia de nota final"),
+    ("followedhyperlink", "Hipervínculo visitado"),
     ("page number", "Número de página"),
+    ("table of figures", "Índice de ilustraciones"),
+    ("list", "Lista"),
+    ("list bullet", "Lista con viñetas"),
+    ("list number", "Lista numerada"),
+    ("plain text", "Texto sin formato"),
+    ("balloon text", "Texto de globo"),
+];
+/// Those of LibreOffice that Word does not have: a style of the user can be called the same.
+const LIBREOFFICE_NAMES: &[(&str, &str)] = &[
+    ("heading", "Título (base)"),
+    ("index", "Índice"),
+    ("table", "Tabla"),
+    ("figure", "Figura"),
+    ("illustration", "Ilustración"),
+    ("comment", "Comentario"),
+    ("table contents", "Contenido de la tabla"),
+    ("table heading", "Título de la tabla"),
+    ("frame contents", "Contenido del marco"),
+    ("footnote anchor", "Llamada de nota al pie"),
+    ("endnote anchor", "Llamada de nota final"),
+    ("footnote characters", "Caracteres de nota al pie"),
+    ("endnote characters", "Caracteres de nota final"),
+    ("preformatted text", "Texto preformateado"),
+    ("horizontal line", "Línea horizontal"),
 ];
 /// Order of the children of `w:style`.
 pub(super) const STYLE_ORDER: &[&str] = &[
@@ -38,8 +67,25 @@ pub(super) const STYLE_ORDER: &[&str] = &[
     "personalReply", "rsid", "pPr", "rPr", "tblPr", "trPr", "tcPr", "tblStylePr",
 ];
 
-/// Display name of a style from the one Word stores.
-pub fn display_name(n: &str) -> String {
+/// The names that `display_name` gives, for the app to check that it has them in every language.
+pub fn shown_names() -> impl Iterator<Item = &'static str> {
+    NAMES.iter().chain(LIBREOFFICE_NAMES).map(|x| x.1).chain(super::STYLES.iter().map(|x| x.1))
+}
+
+/// A paragraph style of the document, or one of the usual ones, whose identifier starts with `+`
+/// until it is used.
+#[derive(Clone, Debug)]
+pub struct StyleName {
+    pub id: String,
+    pub name: String,
+    /// Made by the user: its name is shown as it is.
+    pub own: bool,
+    /// Offered to choose; the others only have a name to show.
+    pub listed: bool,
+}
+
+/// Display name of a style from the one Word stores. `own`: made by the user.
+pub fn display_name(n: &str, own: bool) -> String {
     let l = n.to_lowercase();
     if let Some(k) = l.strip_prefix("heading ") {
         return format!("Título {k}");
@@ -47,7 +93,11 @@ pub fn display_name(n: &str) -> String {
     if let Some(k) = l.strip_prefix("toc ") {
         return format!("Índice {k}");
     }
-    NAMES.iter().find(|x| x.0 == l).map_or_else(|| n.to_string(), |x| x.1.to_string())
+    NAMES.iter().chain(LIBREOFFICE_NAMES.iter().filter(|_| !own)).find(|x| x.0 == l).map_or_else(|| n.to_string(), |x| x.1.to_string())
+}
+
+pub(super) fn is_own(s: &Node) -> bool {
+    matches!(s.attr("customStyle"), Some("1" | "true"))
 }
 
 /// What is seen and changed of a style. These are the values already resolved with their inheritance.
@@ -215,7 +265,8 @@ impl Editor {
             if character && matches!(s.attr("default"), Some("1" | "true")) || hidden && u == 0 && id != default {
                 continue;
             }
-            let name = display_name(&val(s, "name").unwrap_or_else(|| id.clone()));
+            let own = is_own(s);
+            let name = display_name(&val(s, "name").unwrap_or_else(|| id.clone()), own);
             let (p, c) = if character {
                 let (p, mut c) = e.base();
                 e.character(&mut c, &id);
@@ -225,7 +276,7 @@ impl Editor {
             };
             let next = val(s, "next").filter(|x| *x != id).unwrap_or_default();
             let data = StyleProps::from_props(name, &p, &c, val(s, "basedOn").unwrap_or_default(), next);
-            v.push(StyleInfo { own: matches!(s.attr("customStyle"), Some("1" | "true")), default: id == default, id, character, uses: u, data });
+            v.push(StyleInfo { own, default: id == default, id, character, uses: u, data });
         }
         // The usual ones, even if the document does not have them.
         for (k, to_view, pp, rp) in super::STYLES {
@@ -297,7 +348,7 @@ impl Editor {
             return Err("El estilo necesita un nombre".into());
         }
         let i = self.styles_part()?;
-        let repeated = self.others[i].tree.root.elems().any(|s| s.is("style") && s.child("name").and_then(|n| n.attr("val")).is_some_and(|n| n.eq_ignore_ascii_case(&name) || display_name(&n).eq_ignore_ascii_case(&name)));
+        let repeated = self.others[i].tree.root.elems().any(|s| s.is("style") && s.child("name").and_then(|n| n.attr("val")).is_some_and(|n| n.eq_ignore_ascii_case(&name) || display_name(&n, false).eq_ignore_ascii_case(&name)));
         if repeated {
             return Err("Ya hay un estilo con ese nombre".into());
         }
@@ -608,4 +659,33 @@ pub(super) fn interior_w(e: &Elem) -> String {
         return o;
     }
     o.replace(&format!("<{pre}:"), "<w:").replace(&format!("</{pre}:"), "</w:").replace(&format!(" {pre}:"), " w:")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The styles of LibreOffice have a name to show, and those in use can be chosen.
+    #[test]
+    fn styles_that_come_with_other_programs() {
+        let mut e = Editor::blank();
+        let style = |id: &str, name: &str, own: bool| format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\"{} w:styleId=\"{id}\"><w:name w:val=\"{name}\"/></w:style>", if own { " w:customStyle=\"1\"" } else { "" });
+        let s = e.start();
+        e.step((s, s), false, |e| {
+            for (id, name, own) in [("BodyText", "Body Text", false), ("Listing", "List", false), ("Index", "Index", false), ("Mine", "Index", true)] {
+                e.insert_style(&style(id, name, own))?;
+            }
+            Ok((s, s))
+        })
+        .unwrap();
+        e.paragraphs_with((s, s), &ParaFormat::Style("BodyText".into())).unwrap();
+        let v = e.style_names();
+        let of = |id: &str| v.iter().find(|s| s.id == id).map(|s| (s.name.as_str(), s.own, s.listed)).unwrap();
+        assert_eq!(of("BodyText"), ("Cuerpo del texto", false, true));
+        assert_eq!(of("Listing"), ("Lista", false, false));
+        assert_eq!(of("Index"), ("Índice", false, false));
+        assert_eq!(of("Mine"), ("Index", true, true));
+        assert_eq!(e.styles().iter().filter(|s| s.1 == "Cuerpo del texto").count(), 1);
+        assert_eq!(e.list_styles().iter().find(|s| s.id == "Mine").unwrap().data.name, "Index");
+    }
 }

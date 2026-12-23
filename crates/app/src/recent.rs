@@ -94,6 +94,10 @@ fn set(v: &mut Vec<Recent>, path: &Path, when_text: u64) {
 
 /// Puts the document first. In another thread: it never delays anything.
 pub fn record(path: &Path) {
+    // The object of a document is not a document of its own.
+    if crate::embedded::is_child(path) {
+        return;
+    }
     // A line break would break the list; relative paths do not say where the file is.
     // Only with a real window: not for screenshots, PDF export or tests.
     if !crate::IN_DESKTOP_SESSION.load(Relaxed) || !path.is_absolute() || path.as_os_str().as_encoded_bytes().contains(&b'\n') {

@@ -156,7 +156,7 @@ impl App {
             return false;
         }
         let here = matches!(self.view(), Some(View::Word(_) | View::Sheet(_)));
-        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
+        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
             return true;
         }
         match c.image() {
@@ -199,7 +199,7 @@ impl App {
         if !c.has(clip::HTML) {
             // Copied from a slide, a chart has some text to tell it apart.
             if text.is_some() && !self.values_only && c.has(clip::SHAPES) {
-                return c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b) || self.paste_sheet_drawing(&b));
+                return c.read(clip::SHAPES).is_some_and(|b| self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b));
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
@@ -278,6 +278,9 @@ impl App {
 
     /// Ctrl+C on a chart or picture of a sheet: the picture as it is, or the chart drawn.
     pub(super) fn copy_sheet_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
+        if let Some(r) = self.copy_picks(cut) {
+            return Some(r);
+        }
         if self.chart_in_sheet() {
             self.copy_sheet_chart()?;
             if cut {

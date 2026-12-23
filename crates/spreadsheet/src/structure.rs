@@ -664,6 +664,9 @@ impl Editor {
     /// Applies the operation to the whole workbook.
     fn operate(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
         self.dump(l)?;
+        if op.moves() {
+            self.free_objects(l, i, |_| true)?;
+        }
         let name = l.sheets[i].name.clone();
         let q = &mut self.package;
         // The name may come with other capitalization or with letters like `&#241;`: when in doubt, look.
@@ -724,6 +727,7 @@ impl Editor {
             let object = |a: &crate::Anchor| match a {
                 crate::Anchor::TwoCell(a, b) => point(a) || point(b),
                 crate::Anchor::OneCell(a, ..) => point(a),
+                crate::Anchor::Absolute(..) => false,
             };
             if h.merged.iter().any(|m| moves(*m)) || h.comments.keys().any(|p| moves(Range::single(p.0, p.1))) || h.tables.iter().any(|t| moves(t.range)) || h.filter.as_ref().is_some_and(|g| moves(g.range)) || h.objects.iter().any(|o| object(&o.anchor)) {
                 return Ok(true);
@@ -771,6 +775,7 @@ impl Editor {
     /// Finishes moving some cells: whatever uses them without being a cell. `l` already has the cells in place.
     pub(crate) fn carry(&mut self, l: &mut Workbook, i: usize, op: &Op, dest: Range) -> R<()> {
         self.dump(l)?;
+        self.free_objects(l, i, |_| true)?;
         let name = l.sheets[i].name.clone();
         self.carry_marks(i, &name, op, true)?;
         self.operate_parts(i, &name, op)?;

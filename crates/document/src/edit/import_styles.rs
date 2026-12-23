@@ -21,6 +21,8 @@ pub struct ForeignStyles {
 pub struct ForeignStyle {
     /// As it is shown.
     pub name: String,
+    /// Made by the user: its name is shown as it is.
+    pub own: bool,
     pub character: bool,
     /// The text of that file uses it.
     pub used: bool,
@@ -119,7 +121,8 @@ impl ForeignStyles {
             if character && default {
                 continue;
             }
-            list.push(ForeignStyle { name: display_name(&raw), character, used: used.contains(&id) || default, raw, id });
+            let own = matches!(x.attr("customStyle").as_deref(), Some("1" | "true"));
+            list.push(ForeignStyle { name: display_name(&raw, own), own, character, used: used.contains(&id) || default, raw, id });
             styles.push(clean(x, &pre, &theme));
         }
         if list.is_empty() {

@@ -247,7 +247,7 @@ impl Editor {
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(shape.clone().into()), n });
+            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(shape.clone().into()), n, art: false });
             Ok(h.objects.len() - 1)
         })
     }

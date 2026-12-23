@@ -105,6 +105,10 @@ impl App {
         if std::mem::take(&mut v.extra.link_file) {
             return Some(WindowCommand::Files(p.id, FilesFor::Link));
         }
+        if v.extra.fill_ask == Some(true) {
+            v.extra.fill_ask = Some(false);
+            return Some(WindowCommand::Image(p.id));
+        }
         if let Some(only) = v.extra.design_file.take() {
             v.extra.design_only = only;
             return Some(WindowCommand::Files(p.id, FilesFor::Design));
