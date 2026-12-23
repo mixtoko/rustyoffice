@@ -1,0 +1,99 @@
+//! How a reader shows the document when it opens it, and the text across every page.
+use crate::{n, options};
+use std::fmt::Write;
+
+/// What is seen beside the pages.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Panel {
+    /// The bookmarks, if there are any.
+    #[default]
+    Automatic,
+    Nothing,
+    Bookmarks,
+    Thumbnails,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Zoom {
+    /// As the reader likes.
+    #[default]
+    Reader,
+    Page,
+    Width,
+    Percent(u16),
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Arrangement {
+    #[default]
+    Reader,
+    Single,
+    Continuous,
+    /// Two pages side by side; as in a book, with the first one alone.
+    Facing,
+    Book,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct View {
+    pub panel: Panel,
+    /// The page it opens at, from 0.
+    pub page: usize,
+    pub zoom: Zoom,
+    pub arrangement: Arrangement,
+    pub full_screen: bool,
+}
+
+impl View {
+    /// What goes in the catalogue. `pages`: object and height of each one.
+    pub(crate) fn catalog(&self, bookmarks: bool, pages: &[(usize, f32)]) -> String {
+        let panel = match self.panel {
+            Panel::Automatic | Panel::Bookmarks if bookmarks => Some("UseOutlines"),
+            Panel::Automatic => None,
+            Panel::Nothing | Panel::Bookmarks => Some("UseNone"),
+            Panel::Thumbnails => Some("UseThumbs"),
+        };
+        let mut s = match panel {
+            _ if self.full_screen => "/PageMode/FullScreen".to_string(),
+            Some(p) => format!("/PageMode/{p}"),
+            None => String::new(),
+        };
+        s += match self.arrangement {
+            Arrangement::Reader => "",
+            Arrangement::Single => "/PageLayout/SinglePage",
+            Arrangement::Continuous => "/PageLayout/OneColumn",
+            Arrangement::Facing => "/PageLayout/TwoColumnLeft",
+            Arrangement::Book => "/PageLayout/TwoColumnRight",
+        };
+        if let Some((id, height)) = pages.get(self.page.min(pages.len().saturating_sub(1))).filter(|_| self.page > 0 || self.zoom != Zoom::Reader) {
+            let _ = match self.zoom {
+                Zoom::Reader => write!(s, "/OpenAction[{id} 0 R/XYZ null {} null]", n(*height)),
+                Zoom::Page => write!(s, "/OpenAction[{id} 0 R/Fit]"),
+                Zoom::Width => write!(s, "/OpenAction[{id} 0 R/FitH {}]", n(*height)),
+                Zoom::Percent(k) => write!(s, "/OpenAction[{id} 0 R/XYZ null {} {}]", n(*height), n(k.clamp(5, 6400) as f32 / 100.)),
+            };
+        }
+        // The panel seen on leaving the full screen.
+        let after = panel.filter(|_| self.full_screen).map_or(String::new(), |p| format!("/NonFullScreenPageMode/{p}"));
+        let _ = write!(s, "/ViewerPreferences<</DisplayDocTitle true{after}>>");
+        s
+    }
+}
+
+/// How dark the text across the pages is.
+const DARK: f32 = 0.25;
+impl crate::State<'_> {
+    /// The text across a page, over what it has.
+    pub(crate) fn watermark(&mut self, s: &mut String, letters: &mut std::collections::BTreeMap<String, usize>, overlays: &mut std::collections::BTreeMap<u32, f32>, (w, h): (f32, f32)) {
+        let op: &options::Options = self.op;
+        let Some(shape) = op.watermark.as_deref().filter(|f| f.width > 0. && w > 0. && h > 0.) else { return };
+        let size = (w.hypot(h) * 0.7 / shape.width).min(w.min(h) * 0.25);
+        let angle = h.atan2(w);
+        let (sn, cs) = angle.sin_cos();
+        let (px, py) = (-shape.width * size / 2., size * 0.33);
+        let at = (w / 2. + px * cs + py * sn, h / 2. + px * sn - py * cs);
+        let k = (DARK * 100.) as u32;
+        overlays.insert(k, DARK);
+        let tagged = self.op.tags.is_some();
+        let _ = write!(s, "{}q /V{k} gs .4 g .4 G\n", if tagged { "/Artifact BMC\n" } else { "" });
+        self.text(s, letters, at, size, shape, angle.to_degrees());
+        s.push_str(if tagged { "\nQ\nEMC\n" } else { "\nQ\n" });
+    }
+}

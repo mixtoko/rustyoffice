@@ -23,7 +23,7 @@ mod master;
 mod show;
 mod notes;
 mod notes_master;
-pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, ShowRange, ShowSettings};
+pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, Pointer, ShowRange, ShowSettings};
 mod outline;
 mod media;
 mod media_length;
@@ -80,7 +80,7 @@ pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};
-pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
+pub use stroke::{ConnectorKind, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {

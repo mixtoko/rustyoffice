@@ -1,5 +1,6 @@
 //! The form controls of a sheet with the mouse and the keyboard: using them, which changes their
 //! cell, and making, arranging and removing them.
+use ooxml::light_sort::LightSort as _;
 use super::data_tools::{Group, Tool};
 use super::dialog::form::{range_text, Form, Item, Values};
 use super::*;
@@ -255,7 +256,7 @@ impl App {
     pub(super) fn next_control(&mut self, from: Option<usize>, back: bool) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let mut v: Vec<usize> = (0..h.controls.len()).filter(|k| usable(h.controls[*k].kind)).collect();
-        v.sort_by_key(|k| (h.controls[*k].anchor[2], h.controls[*k].anchor[0]));
+        v.light_sort_by_key(|k| (h.controls[*k].anchor[2], h.controls[*k].anchor[0]));
         let n = v.len();
         let at = from.and_then(|k| v.iter().position(|x| *x == k));
         let to = match at {

@@ -37,7 +37,7 @@ pub mod transition;
 
 use render::figure::GradientStop;
 use render::geometry::{self, GeomPath};
-use render::{Color, Figure, Fonts, Command, Dash, Paint, Stroke};
+use render::{Color, Figure, Fonts, Command, Dash, LineCap, LineJoin, Paint, Stroke};
 use layout::{PageLink, Page, PageText};
 use ooxml::theme::{mix, Theme};
 use ooxml::xml::Node;
@@ -103,6 +103,8 @@ pub struct ShapeView {
     pub fontwork: Option<fontwork::Warp>,
     /// Its outline is a preset with adjust handles: preset and the values the file says.
     pub adjust: Option<Box<fontwork::Warp>>,
+    /// How it says its length, if it is a dimension line.
+    pub measure: Option<ooxml::drawing_scale::MeasureLook>,
     /// The group it is in, when the shapes of all of them were asked for.
     pub within: Option<u32>,
 }
@@ -683,7 +685,18 @@ impl Slide<'_, '_> {
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
         let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
         let dash = all_items().find_map(|n| n.child("prstDash")).and_then(|d| d.attr("val")).map_or(Dash::Solid, Dash::preset);
-        Some(Stroke { thickness, color, alpha: alpha as f32, dash })
+        let cap = match all_items().find_map(|n| n.attr("cap")) {
+            Some("rnd") => LineCap::Round,
+            Some("sq") => LineCap::Square,
+            _ => LineCap::Flat,
+        };
+        let join = all_items().find_map(|n| n.children.iter().find_map(|c| match &*c.name {
+            "round" => Some(LineJoin::Round),
+            "bevel" => Some(LineJoin::Bevel),
+            "miter" => Some(LineJoin::Miter),
+            _ => None,
+        }));
+        Some(Stroke { thickness, color, alpha: alpha as f32, dash, cap, join: join.unwrap_or_default() })
     }
 
     fn tree(&mut self, n: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
@@ -749,7 +762,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), within: None });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -882,6 +895,14 @@ impl Slide<'_, '_> {
         }
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
         let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
+        let measured = stroke.zip(measure::of(s)).map(|(t, look)| {
+            let ends = [(g.fh, g.fv), (!g.fh, !g.fv)].map(|(x, y)| (g.x + if x { g.w } else { 0. }, g.y + if y { g.h } else { 0. }));
+            let (line, around) = measure::lay_out(ends[0], ends[1], t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
+            if let Some(p) = v.first_mut() {
+                (p.contours, p.curves) = (line, vec![]);
+            }
+            around
+        });
         let mut d = Batch::default();
         // Blurred, letters and shapes still show where they were when they are taken out of the page.
         let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
@@ -945,10 +966,7 @@ impl Slide<'_, '_> {
                 hatch::lines(&c, h, &mut d.cmds);
             }
         }
-        if let (Some(tr), true) = (stroke, measure::is_measure(s)) {
-            let (a, b) = ((g.x + if g.fh { g.w } else { 0. }, g.y + if g.fv { g.h } else { 0. }), (g.x + if g.fh { 0. } else { g.w }, g.y + if g.fv { 0. } else { g.h }));
-            measure::decorate(a, b, tr.thickness, tr.color, self.m.layers.scale, self.m.fonts, &mut d.cmds);
-        }
+        d.cmds.extend(measured.into_iter().flatten());
         if effects != effects::Effects::default() && d.cmds.len() > body {
             effects.inner(body, &mut self.m.effects, &mut d.cmds);
             effects.soften(body, &mut self.m.effects, &mut d.cmds);

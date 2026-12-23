@@ -1,6 +1,7 @@
 //! Parts saved without their content type. Up to 0.4.4 the copy of a chart, of a diagram or of
 //! a slide master that was not in the file yet was saved as plain XML, and PowerPoint may not
 //! open that. It is put right when the document is saved again, if there is no doubt.
+use crate::light_sort::LightSort as _;
 use crate::tree::{Child, Tree};
 use crate::{resolve, Error, Package};
 use std::collections::HashMap;
@@ -82,7 +83,7 @@ pub fn say_types(q: &mut Package) -> Result<(), Error> {
         }
     }
     let mut found: Vec<(String, &Kind)> = parts.into_values().filter_map(|(n, k)| Some((n, k?))).collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
+    found.light_sort_by(|a, b| a.0.cmp(&b.0));
     found.retain(|(n, k)| q.part(n).is_ok_and(|b| k.is(&b)));
     if found.is_empty() {
         return Ok(());

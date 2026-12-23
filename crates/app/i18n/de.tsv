@@ -4399,11 +4399,56 @@ Llamada de nota final	Endnotenanker
 Caracteres de nota al pie	Fußnotenzeichen (Text)
 Caracteres de nota final	Endnotenzeichen (Text)
 Texto preformateado	Vorformatierter Text
+Comentario siguiente	Nächster Kommentar
+Comentario anterior	Vorheriger Kommentar
 Diapositiva de título	Titelfolie
 Título y objetos	Titel und Inhalt
 Encabezado de sección	Abschnittsüberschrift
 Dos objetos	Zwei Inhalte
 Solo el título	Nur Titel
+A pantalla completa	Im Vollbild
+Al abrirlo	Beim Öffnen
+De dos en dos	Je zwei nebeneinander
+De dos en dos, con la primera sola	Je zwei nebeneinander, die erste allein
+El ancho de la página	Seitenbreite
+El del lector	Wie im Leseprogramm
+En la página	Auf Seite
+La del lector	Wie im Leseprogramm
+La página entera	Ganze Seite
+Los marcadores, si hay	Lesezeichen, falls vorhanden
+Marcadores y páginas	Lesezeichen und Seiten
+Miniaturas y páginas	Miniaturen und Seiten
+Solo las páginas	Nur die Seiten
+Una tras otra	Fortlaufend
+Ver el PDF al terminar	PDF danach anzeigen
+Vista	Ansicht
+la página en la que se abre tiene que ser una de las que salen	die Seite beim Öffnen muss eine der exportierten sein
+Debajo de la línea	Unter der Linie
+Distancia a lo que mide (cm)	Abstand zum Gemessenen (cm)
+Elige antes una línea de cota	Wählen Sie zuerst eine Maßlinie
+En la línea	Auf der Linie
+Encima de la línea	Über der Linie
+Escribir la unidad	Einheit schreiben
+La del dibujo ({})	Wie die Zeichnung ({})
+Unidad	Einheit
+Esquinas	Ecken
+Extremos	Enden
+Línea de cota…	Maßlinie…
+Biseladas	Abgeschrägt
+Cuadrados	Quadratisch
+En punta	Spitz
+Flecha fina	Schmaler Pfeil
+Planos	Flach
+Raya y punto	Strich und Punkt
+Rayas largas	Lange Striche
+Redondeadas	Abgerundet
+Redondos	Rund
+Sin punta	Ohne Spitze
+Pasar de diapositiva también con un clic	Folien auch mit einem Klick wechseln
+Puntero del ratón	Mauszeiger
+Se ve al moverlo	Beim Bewegen sichtbar
+Se ve siempre	Immer sichtbar
+No se ve	Nicht sichtbar
 Subtítulo	Untertitel
 Cantidad	Anzahl
 Media	Mittelwert
@@ -4428,10 +4473,6 @@ Imagen {} no compatible	Nicht unterstütztes Bild ({})
 Objeto incrustado	Eingebettetes Objekt
 Escenario	Szenario
 Cota	Maßlinie
-Sin punta	Ohne Spitze
-Flecha fina	Schmaler Pfeil
-Raya y punto	Strich und Punkt
-Rayas largas	Lange Striche
 {}–{} de {}	{}–{} von {}
 (texto demasiado largo)	(Text zu lang)
 no se han guardado las preferencias: {}	die Einstellungen wurden nicht gespeichert: {}

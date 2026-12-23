@@ -304,6 +304,7 @@ impl App {
             target: crate::ui::paper::Target::Visor,
             protected,
             sign: None,
+            show_it: false,
             notes_page: Default::default(),
             redacted: Some(Redaction::Made(covered, seen)),
         };

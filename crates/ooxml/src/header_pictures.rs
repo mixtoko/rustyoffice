@@ -1,5 +1,6 @@
 //! Pictures of the headers and footers of a sheet (`&G`): a VML drawing where the name of each
 //! shape says which zone it is of.
+use crate::light_sort::LightSort as _;
 use crate::shared_parts::SharedParts;
 use crate::xml::Node;
 use crate::Package;
@@ -82,7 +83,7 @@ fn places(q: &mut Package, part: &str) -> Vec<(u8, (f32, f32), String)> {
             found.push((p, (w, h), r.target.clone()));
         }
     });
-    found.sort_by_key(|x| x.0);
+    found.light_sort_by_key(|x| x.0);
     found
 }
 

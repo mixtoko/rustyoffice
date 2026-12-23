@@ -20,6 +20,10 @@ pub struct Show {
     /// Shown in a kiosk, where nobody can change the slide: after how many milliseconds without
     /// use it starts again.
     pub kiosk: Option<u32>,
+    /// A click does not change the slide.
+    pub no_click: bool,
+    /// The pointer over the slides: nothing (while it moves), `always` or `never`.
+    pub pointer: Option<&'static str>,
     /// Seconds before it starts again.
     pub pause: u32,
     /// Slides only change on click: their timings are not used.
@@ -30,6 +34,10 @@ pub struct Show {
     pub custom: Vec<(String, Vec<usize>)>,
     /// The custom show that is presented, if any.
     pub current: Option<usize>,
+}
+
+fn pointer(v: &str) -> Option<&'static str> {
+    ["always", "never"].into_iter().find(|p| *p == v)
 }
 
 /// From `presentation.xml` (its slide relationship ids in order) and `presProps.xml`.
@@ -48,6 +56,8 @@ pub fn from_pptx(pres: &Node, rids: &[String], props: Option<&Node>) -> Show {
     s.manual = matches!(pr.attr("useTimings"), Some("0" | "false"));
     let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf"));
     s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);
+    s.no_click = ext.is_some_and(|e| e.attr("click") == Some("0"));
+    s.pointer = ext.and_then(|e| e.attr("pointer")).and_then(pointer);
     if let Some(r) = pr.child("sldRg") {
         s.start = r.num::<usize>("st").filter(|n| *n > 1 && *n <= rids.len()).map(|n| n - 1);
     }
@@ -75,7 +85,7 @@ pub fn pptx_custom_shows(s: &Show, rids: &[String]) -> String {
 
 /// `p:showPr` for `presProps.xml` (empty if everything is as by default).
 pub fn pptx_show_pr(s: &Show, n: usize) -> String {
-    if !s.looping && s.pause == 0 && !s.manual && s.start.is_none() && s.current.is_none() {
+    if !s.looping && s.pause == 0 && !s.manual && !s.no_click && s.pointer.is_none() && s.start.is_none() && s.current.is_none() {
         return String::new();
     }
     let range = match (s.current.filter(|c| *c < s.custom.len()), s.start) {
@@ -83,12 +93,22 @@ pub fn pptx_show_pr(s: &Show, n: usize) -> String {
         (None, Some(k)) => format!("<p:sldRg st=\"{}\" end=\"{}\"/>", k + 1, n.max(k + 1)),
         _ => "<p:sldAll/>".into(),
     };
-    let ext = if s.pause > 0 { format!("<p:extLst><p:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" pause=\"{1}\"/></p:ext></p:extLst>", super::extras::URI, s.pause) } else { String::new() };
+    let mut own = String::new();
+    if s.pause > 0 {
+        let _ = write!(own, " pause=\"{}\"", s.pause);
+    }
+    if s.no_click {
+        own += " click=\"0\"";
+    }
+    if let Some(p) = s.pointer {
+        let _ = write!(own, " pointer=\"{p}\"");
+    }
+    let ext = if own.is_empty() { own } else { super::extras::ext(&own) };
     format!("<p:showPr{}{} showNarration=\"1\">{}{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" }, s.kiosk.map_or("<p:present/>".into(), |ms| format!("<p:kiosk restart=\"{ms}\"/>")))
 }
 
-/// From `office:presentation`, whose pages are named `names` in order.
-pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
+/// From `office:presentation`, whose pages are named `names` in order. `ours`: saved by RustyOffice.
+pub fn from_odp(pres: &El, names: &[Option<&str>], ours: bool) -> Show {
     let mut s = Show::default();
     let Some(c) = pres.child("presentation:settings") else { return s };
     let page = |n: &str| names.iter().position(|x| *x == Some(n));
@@ -96,6 +116,11 @@ pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
     s.kiosk = c.attr("ro:kiosk").and_then(|v| v.parse().ok()).filter(|_| s.looping);
     s.pause = c.attr("presentation:pause").and_then(super::read_odp::duration_ms).map_or(0, |ms| ms.div_ceil(1000).min(MAX_PAUSE));
     s.manual = c.attr("presentation:force-manual") == Some("true");
+    s.no_click = c.attr("presentation:transition-on-click") == Some("disabled");
+    // LibreOffice says `false`, as it does by default, of one that hides when it is still. Ours
+    // said `true` of that same one before there was a choice.
+    let always = c.attr("presentation:mouse-visible") == Some("true") && !ours;
+    s.pointer = c.attr("ro:pointer").and_then(pointer).or(always.then_some("always"));
     s.start = c.attr("presentation:start-page").and_then(page).filter(|k| *k > 0);
     for x in c.all_items("presentation:show").take(MAX_SHOWS) {
         let slides = x.attr("presentation:pages").unwrap_or("").split(',').filter_map(|n| page(n.trim())).take(MAX_SLIDES).collect();
@@ -107,7 +132,13 @@ pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
 
 /// `presentation:settings`, with each page named by `name`.
 pub fn to_odp(s: &Show, name: &dyn Fn(usize) -> Option<String>) -> String {
-    let mut a = String::from(" presentation:mouse-visible=\"true\"");
+    let mut a = format!(" presentation:mouse-visible=\"{}\"", s.pointer == Some("always"));
+    if let Some(p) = s.pointer {
+        let _ = write!(a, " ro:pointer=\"{p}\"");
+    }
+    if s.no_click {
+        a += " presentation:transition-on-click=\"disabled\"";
+    }
     if s.looping {
         a += " presentation:endless=\"true\"";
     }

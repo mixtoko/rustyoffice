@@ -41,7 +41,7 @@ fn thing(d: &mut Dice, r: Area, f: &mut Fonts) -> Vec<Command> {
     let (a, b, c) = (d.point(r), d.point(r), d.point(r));
     let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs());
     let (color, alpha) = (d.color(), d.below(5) as f32 / 4.);
-    let stroke = (d.below(3) == 0).then(|| Stroke { thickness: 0.5, color, alpha: 1., dash: [Dash::Solid, Dash::Points, Dash::Dashed][d.below(3)] });
+    let stroke = (d.below(3) == 0).then(|| Stroke { thickness: 0.5, color, alpha: 1., dash: [Dash::Solid, Dash::Points, Dash::Dashed][d.below(3)], cap: Default::default(), join: Default::default() });
     let figure = |fill, stroke, contours| Command::Figure(Box::new(Figure { contours, fill, stroke }));
     let outline = vec![(vec![a, b, c], true), (vec![a, c, (x, y)], d.below(2) == 0)];
     match d.below(10) {

@@ -815,9 +815,14 @@ impl App {
         };
         let n = v.len() as i32;
         let step = |i: i32, d: i32| (1..=n).map(|k| (i + d * k).rem_euclid(n)).find(|i| v[*i as usize].order.is_some() && !v[*i as usize].off).map(|i| i as usize);
+        // Of a list to choose one from, the arrows start at the one there is.
+        let now = m.which.or_else(|| {
+            let mut on = v.iter().enumerate().filter(|x| x.1.text.starts_with("✓ ")).map(|x| x.0);
+            on.next().filter(|_| on.next().is_none() && v.iter().all(marked))
+        });
         match k {
-            Key::Down => m.which = step(m.which.map_or(-1, |c| c as i32), 1),
-            Key::Up => m.which = step(m.which.map_or(n, |c| c as i32), -1),
+            Key::Down => m.which = step(now.map_or(-1, |c| c as i32), 1),
+            Key::Up => m.which = step(now.map_or(n, |c| c as i32), -1),
             Key::Home => m.which = step(-1, 1),
             Key::End => m.which = step(n, -1),
             Key::Enter => {

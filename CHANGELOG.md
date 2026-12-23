@@ -35,6 +35,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
+- **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
+  shapes in sheets and of new charts; turned shapes in XLSX and ODS; dates, times and vertical text in ODP; and the lines of
+  justified text in ODT. The `_x000D_` of Excel is not seen in ODS, and scenarios are not printed.
+- In RustyWriter: next and previous comment, in Edit > Comments; accepting or rejecting "this change" away from one goes to
+  the next, instead of deciding on it unseen; F9 no longer moves the page numbers of an index made by LibreOffice; a new footnote
+  looks like those the document has; the first header of a document of LibreOffice is not at the edge of the paper; going to the
+  beginning shows the top of the page; and in German, Italian and Polish the text after "Sehr geehrte Frau Müller," stays in lower case.
+- The headings of our ODT files are the "Heading 1" of LibreOffice, also when they come from Word in another language.
+- The sides of a table no longer stick out a pixel below its last line.
+- With several sheets grouped, the one in view stands out; the arrows of a list start at the choice there is.
 
 ### Speed and size
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
@@ -50,6 +60,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Accepting it no longer reduces a gradient to its first and last colours.
 - Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
 - Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
+- The Line dialog also has the size of each arrowhead, the corners (pointed, rounded or bevelled) and the ends (flat, round or
+  square), which are drawn like that on screen, in PDF and in SVG; rounded lines of other programs were drawn with sharp corners.
+- Dimension lines can be away from what they measure, with their text above, on or below the line, in their own unit or without
+  it, and with up to six decimals. Those of LibreOffice drawings are now shown where LibreOffice shows them.
+- Slide Show Settings: whether a click changes the slide, and whether the mouse pointer is seen always, never or while it moves.
+- The names of some dashes and arrowheads were always in Spanish.
+
+### PDF
+- The export dialog has a View tab: what is seen beside the pages, the page and the size it opens at, how the pages are arranged,
+  full screen, and opening the PDF once it is made. A text can be written across every page as a watermark.
+- The comments of slides and drawings can go as PDF notes.
 - What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
 - New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
   Spanish.
@@ -60,7 +81,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
   align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
 - Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
-- **LibreOffice calculates the captions and the table formulas of our ODT files**: it showed every caption with the number 0 and the totals as a wrong expression. The plain text is also its default style, and not one more.
+- **LibreOffice calculates the table formulas of our ODT files, and renumbers their captions**: it showed the totals as a wrong expression, and the captions kept their numbers when one was added or removed. The plain text is also its default style, and not one more.
 - Changing the format of everything in a long document (bold, alignment, spacing, lists), undoing it, replacing a word everywhere
   and cutting it all no longer take longer the longer the document: at 1,000 pages, over ten times less.
 - Inserting and deleting rows and columns in sheets with formulas or tables takes about half as long. Numbers are written faster

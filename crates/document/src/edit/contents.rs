@@ -237,14 +237,18 @@ impl Editor {
         vec![t]
     }
     /// The styles named «toc 1»… (Word) or «Contents 1»… (LibreOffice) of the document.
-    fn toc_styles(&mut self) -> [Option<String>; 9] {
+    /// With them, the tab stops they already have.
+    fn toc_styles(&mut self) -> [Option<(String, Vec<String>)>; 9] {
         let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
         self.q.refresh();
         std::array::from_fn(|i| {
             let names = [format!("toc {}", i + 1), format!("contents {}", i + 1), ["índice", &(i + 1).to_string()].join(" ")];
             let named = |s: &ooxml::xml::Node| s.child("name").and_then(|x| x.attr("val")).is_some_and(|v| names.iter().any(|n| v.eq_ignore_ascii_case(n)));
             let s = n.all_items("style").find(|s| s.attr("type") == Some("paragraph") && named(s))?;
-            s.attr("styleId").map(String::from)
+            let tabs = s.child("pPr").and_then(|p| p.child("tabs")).into_iter().flat_map(|t| t.all_items("tab"));
+            // Word takes 64 of them at most; each entry of the index will carry what is taken here.
+            let tabs = tabs.filter(|t| t.attr("val") != Some("clear")).filter_map(|t| t.attr("pos").map(String::from)).take(64).collect();
+            Some((s.attr("styleId")?.to_string(), tabs))
         })
     }
     /// The paragraphs of a table of contents or of figures: level (from 0), paragraph and text.
@@ -263,7 +267,11 @@ impl Editor {
             // Each target carries its bookmark so the entry leads to it.
             let mark = self.toc_bookmark(*p);
             let look = match &styles[(*level).min(8) as usize] {
-                Some(id) => format!("<w:pStyle w:val=\"{}\"/>{tabs}", ooxml::tree::escape(id)),
+                Some((id, theirs)) => {
+                    // One of the style before the edge of the text, as LibreOffice has them, would catch the page number.
+                    let clear: String = theirs.iter().filter(|x| **x != pos).map(|x| format!("<w:tab w:val=\"clear\" w:pos=\"{}\"/>", ooxml::tree::escape(x))).collect();
+                    format!("<w:pStyle w:val=\"{}\"/>{}", ooxml::tree::escape(id), tabs.replacen("<w:tabs>", &format!("<w:tabs>{clear}"), 1))
+                }
                 None => format!("{tabs}<w:spacing w:after=\"60\"/><w:ind w:left=\"{}\"/>", *level as u32 * 220),
             };
             let mut para = self.xml(&format!("<w:p><w:pPr>{look}</w:pPr></w:p>"));
