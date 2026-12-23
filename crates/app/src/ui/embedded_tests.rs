@@ -313,7 +313,7 @@ fn it_goes_back_to_a_document_read_again() {
     b.app.make(cmd(Op::Open));
     b.wait();
     b.app.choose(0);
-    b.key(Key::F5, false);
+    b.app.reload();
     b.wait();
     let path = b.app.program.objects.borrow()[0].path.clone();
     std::fs::write(&path, &new).unwrap();
