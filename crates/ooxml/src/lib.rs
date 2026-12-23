@@ -339,6 +339,14 @@ impl Package {
         })
     }
 
+    /// The same without a copy, if it has been changed.
+    pub fn shared(&mut self, n: &str) -> Result<Arc<Vec<u8>>, Error> {
+        if let Some((_, Some(b))) = self.changes.get(&normal(n)) {
+            return Ok(b.clone());
+        }
+        self.part(n).map(Arc::new)
+    }
+
     /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
     pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {
         let most = most.min(*left);

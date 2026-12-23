@@ -116,11 +116,20 @@ impl Editor {
             _ => false,
         };
         let kinds = (p.what != Paste::Validation, p.what != Paste::Comments);
-        let any = extras && (kinds.0 && !what.notes.is_empty() || kinds.1 && !what.rules.is_empty() || p.what == Paste::All && !what.merged.is_empty());
+        let any = extras && (kinds.0 && !what.notes.is_empty() || p.what == Paste::Validation && !what.rules.is_empty() || p.what == Paste::All && !what.merged.is_empty());
         if extras && !any && p.what != Paste::All {
             return Err(if p.what == Paste::Comments { "Lo copiado no tiene comentarios" } else { "Lo copiado no tiene validación" }.into());
         }
-        if !any && p.shift.is_none() {
+        // Conditional formats go with the formats, and with all of it what the cells accept too.
+        let ruled = matches!(p.what, Paste::All | Paste::Formats) && !p.link && !what.cut && !l.sheets.is_empty();
+        let rules = |s: &Editor, l: &Workbook| -> R<crate::carried_rules::Carried> {
+            if !ruled {
+                return Ok(Default::default());
+            }
+            let c = s.pasted_rules(l, i, what, Self::target(l, en, what, p.transpose)?.0, p.transpose);
+            Ok(if p.what == Paste::All { c } else { c.only_formats() })
+        };
+        if !any && p.shift.is_none() && rules(self, l)?.is_empty() {
             return self.special_cells(l, i, en, what, p);
         }
         if what.cut {
@@ -142,8 +151,10 @@ impl Editor {
                             s.merge_pasted(l, i, dest, merged)?;
                         }
                     }
-                    s.bring(l, i, dest, what, p.transpose, kinds)?;
+                    s.bring(l, i, dest, what, p.transpose, (kinds.0, p.what == Paste::Validation))?;
                 }
+                let rules = rules(s, l)?;
+                s.put_rules(l, i, rules)?;
                 Ok(dest)
             })
         })
@@ -365,7 +376,14 @@ mod tests {
         // An ordinary paste brings everything, in one step.
         e.paste(&mut l, 0, r("C1"), &c, false).unwrap();
         assert_eq!((e.done.len(), l.sheets[0].comments.get(&(1, 2)).map(String::as_str)), (n + 1, Some("ojo")));
-        assert_eq!(l.sheets[0].validation(0, 2).unwrap().f1, "D1>0");
+        // It is the same rule on more cells, and in C1 it looks at D1.
+        let x = l.sheets[0].validation(0, 2).unwrap().clone();
+        assert_eq!((x.ranges.clone(), x.f1.as_str()), (vec![r("A1:A2"), r("C1:C2")], "B1>0"));
+        for (t, ok) in [("5", true), ("-5", false)] {
+            e.write(&mut l, 0, vec![(0, 3, t.into())]).unwrap();
+            assert_eq!(x.matches(&l, &l.sheets[0], (0, 2), &Value::Num(1.)), ok);
+            e.undo(&mut l, false).unwrap();
+        }
         e.undo(&mut l, false).unwrap();
         assert_eq!((show(&l, "C1"), l.sheets[0].comments.len()), (String::new(), 1));
         e.paste_special(&mut l, 0, r("C1"), &c, Special { what: Paste::Comments, ..Default::default() }).unwrap();

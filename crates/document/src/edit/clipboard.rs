@@ -180,7 +180,7 @@ impl Editor {
             elems.push(p);
         }
         // The links have been written as those of the document.
-        self.paste(sel, &Clip(elems, self.part.clone()))
+        self.paste(sel, &Clip(elems, self.part.clone(), false))
     }
     /// The selection as HTML, to paste it with format in other applications.
     pub fn html_of(&self, sel: Selection) -> String {

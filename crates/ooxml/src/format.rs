@@ -560,6 +560,17 @@ impl Format {
         self.s.first().is_some_and(|s| s.p.iter().any(is_date))
     }
 
+    /// The time of a day, without the day.
+    pub fn is_time(&self) -> bool {
+        let has = |f: fn(&P) -> bool| self.s.first().is_some_and(|s| s.p.iter().any(f));
+        has(|p| matches!(p, P::Hour(_) | P::Min(_) | P::Sec(_) | P::TotH(_) | P::TotM(_) | P::TotS(_))) && !has(|p| matches!(p, P::Year(_) | P::Month(_) | P::Day(_)))
+    }
+    /// A month, with its year or not, without the day.
+    pub fn is_month(&self) -> bool {
+        let has = |f: fn(&P) -> bool| self.s.first().is_some_and(|s| s.p.iter().any(f));
+        has(|p| matches!(p, P::Month(_))) && !has(|p| matches!(p, P::Day(_) | P::Hour(_) | P::Min(_) | P::Sec(_)))
+    }
+
     /// `@`: whatever is typed is always text.
     pub fn is_text(&self) -> bool {
         self.code.trim() == "@"

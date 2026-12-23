@@ -362,6 +362,8 @@ pub struct PastedCell {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pasted {
     pub rows: Vec<Vec<Option<PastedCell>>>,
+    /// It was too much, and some of it is not here.
+    pub cut: bool,
 }
 
 const MAX_HTML: usize = 16 << 20;
@@ -744,7 +746,7 @@ pub fn read_html(html: &str) -> Option<Pasted> {
 /// lines over it, goes whole. Each paragraph is a row.
 pub fn read_html_page(html: &str) -> Option<Pasted> {
     // What comes after may be too much: the first table alone then, as before.
-    read(html, true).or_else(|| read(html, false))
+    read(html, true).or_else(|| read(html, false).map(|p| Pasted { cut: true, ..p }))
 }
 /// What ends a line of loose text.
 fn is_block(name: &str) -> bool {
@@ -754,6 +756,7 @@ fn is_block(name: &str) -> bool {
     )
 }
 fn read(html: &str, page: bool) -> Option<Pasted> {
+    let cut = std::cell::Cell::new(html.len() > MAX_HTML);
     let html = &html[..html.len().min(MAX_HTML)];
     let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
     let lower = html.to_ascii_lowercase();
@@ -797,6 +800,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
             col += 1;
         }
         if col >= MAX_COLS as usize {
+            cut.set(true);
             return true;
         }
         let (rs, cs) = (c.span.0.clamp(1, MAX_SPAN) as usize, (c.span.1.clamp(1, MAX_SPAN) as usize).min(MAX_COLS as usize - col));
@@ -828,6 +832,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                     return None;
                 }
                 if grid.len() as u32 >= MAX_ROWS {
+                    cut.set(true);
                     break;
                 }
                 grid.push(vec![]);
@@ -946,6 +951,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                     }
                 }
                 if grid.len() as u32 >= MAX_ROWS {
+                    cut.set(true);
                     break;
                 }
                 grid.push(vec![]);
@@ -1066,7 +1072,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
         grid.pop();
     }
-    (!grid.is_empty()).then_some(Pasted { rows: grid })
+    (!grid.is_empty()).then_some(Pasted { rows: grid, cut: cut.get() })
 }
 
 impl Pasted {

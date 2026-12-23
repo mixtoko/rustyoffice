@@ -212,6 +212,16 @@ fn a_turned_picture_with_its_line_and_an_old_box() {
     has(&body(old).0, &["#FFCC00", "#003366", "Old"]);
 }
 
+/// With a style that hangs from nothing LibreOffice reads it as a drawing.
+#[test]
+fn a_picture_is_a_picture_for_libreoffice() {
+    let b = r#"<text:p><draw:frame text:anchor-type="as-char" svg:width="4cm" svg:height="2cm"><draw:image xlink:href="Pictures/a.png"/></draw:frame></text:p>"#;
+    let d = to_docx(&super::tests::odt("", "", b, "")).unwrap().bytes;
+    let o = from_docx(&d).unwrap().bytes;
+    has(&part(&o, "content.xml"), &["style:parent-style-name=\"Graphics\"", "<draw:image"]);
+    has(&part(&o, "styles.xml"), &["style:name=\"Graphics\""]);
+}
+
 #[test]
 fn old_form_fields_keep_what_they_ask() {
     let b = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="F"/><w:helpText w:type="text" w:val="Your &quot;name&quot;"/><w:textInput><w:default w:val="Ana"/><w:maxLength w:val="10"/></w:textInput></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Eva</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
@@ -287,6 +297,20 @@ fn tracked_changes_of_format() {
     }
     let (_, _, w) = body(&format!(r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#, r("<w:b/>", "", "1")));
     assert_eq!(w, [super::docx_read::FORMAT_CHANGES]);
+}
+/// LibreOffice loses the changes inside another one: what is deleted would be there again.
+#[test]
+fn a_change_of_format_of_a_paragraph_with_other_changes() {
+    let r = |t: &str| format!(r#"<w:r><w:t xml:space="preserve">{t}</w:t></w:r>"#);
+    let gone = format!(r#"<w:del w:id="3" {ANA}><w:r><w:delText>gone</w:delText></w:r></w:del>"#);
+    let changed = format!(r#"<w:pPr><w:jc w:val="center"/><w:pPrChange w:id="2" {ANA}><w:pPr/></w:pPrChange></w:pPr>"#);
+    for (b, start) in [(format!("<w:p>{changed}{}{gone}{}</w:p>", r("one "), r(" two")), "one <text:change-end"), (format!("<w:p>{changed}{gone}{}</w:p>", r("two")), "<text:change-end")] {
+        let (c, d, w) = body(&b);
+        assert!(w.is_empty(), "{w:?}");
+        let (end, other) = (c.find("<text:change-end").unwrap(), c.find("<text:change text:").unwrap());
+        assert!(end < other && c.contains(start), "{c}");
+        has(&d, &["<w:jc w:val=\"center\"/>", "<w:pPrChange", "<w:delText"]);
+    }
 }
 /// LibreOffice does not always say what the format was, and a change may go over several paragraphs.
 #[test]

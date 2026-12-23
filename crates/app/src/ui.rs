@@ -47,6 +47,7 @@ mod area;
 mod arrays;
 mod equation;
 mod embedded;
+mod save_picture;
 mod sheet;
 mod rich_text;
 mod csv_band;
@@ -3176,6 +3177,8 @@ mod calc_more_tests;
 mod file_tests;
 #[cfg(test)]
 mod word_tests;
+#[cfg(test)]
+mod same_edits_tests;
 #[cfg(test)]
 mod equation_tests;
 #[cfg(test)]

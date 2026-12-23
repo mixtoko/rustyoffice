@@ -2,6 +2,7 @@
 //! once, sizes of rows and columns, and filling by copying.
 use ooxml::light_sort::LightSort as _;
 use crate::areas::{bounds, inside, intersect};
+use crate::carried_rules::{CellRules, Spread};
 use crate::edit::{err, Axis2, Clipboard, Content, Editor, MAX_CELLS, R};
 use crate::functions;
 use crate::outline::{runs_of, Run};
@@ -39,13 +40,15 @@ pub enum Size {
 pub struct Look {
     size: (u32, u32),
     styles: Vec<u16>,
+    from: Range,
+    rules: CellRules,
 }
 impl Look {
     /// Of a range or, if it is very large, of its first cell.
     pub fn of(h: &Sheet, r: Range) -> Look {
         let size = ((r.f1 - r.f0 + 1), (r.c1 - r.c0 + 1));
         let r = if size.0 as u64 * size.1 as u64 > 10_000 { Range::single(r.f0, r.c0) } else { r };
-        Look { size: (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1), styles: (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| h.style(f, c))).collect() }
+        Look { size: (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1), styles: (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| h.style(f, c))).collect(), from: r, rules: CellRules::of(h, r).only_formats() }
     }
 }
 
@@ -295,12 +298,14 @@ impl Editor {
         Ok(to)
     }
     /// Computes again what changes by itself (the time, random numbers), what has no result yet,
-    /// and whatever uses it. It is not an edit: there is nothing to undo.
+    /// and whatever uses it. It is not an edit: there is nothing to undo. But if what was waiting, or
+    /// everything, has another result now, the workbook can be saved with it.
     pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
         const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
         self.wait_graph(l);
         let (mut start, all) = self.take_late();
         start.retain(|p| l.sheets.get(p.0).is_some_and(|h| h.formula_at(p.1, p.2).is_some()));
+        let owed = all || !start.is_empty();
         for (i, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
                 let (f, c) = (*f, *c as u32);
@@ -319,8 +324,12 @@ impl Editor {
         what.light_sort();
         what.dedup();
         let asked = std::mem::replace(&mut self.computing, true);
-        self.recompute(l, &what, &mut vec![]);
+        let mut changed = vec![];
+        self.recompute(l, &what, &mut changed);
         self.computing = asked;
+        if owed && !changed.is_empty() {
+            self.unsaved();
+        }
         Ok(())
     }
 
@@ -372,7 +381,16 @@ impl Editor {
         let (al, an) = block.size;
         let r = if (r.f0, r.c0) == (r.f1, r.c1) { Range { f1: (r.f0 + al - 1).min(MAX_ROWS - 1), c1: (r.c0 + an - 1).min(MAX_COLS - 1), ..r } } else { r };
         self.restyle_runs(l, i, &[r], &|_, _, _| vec![Restyle::Clear]);
-        let done = self.style_with(l, i, r, &mut |_, _, _, f, c| Ok(block.styles[(((f - r.f0) % al) * an + (c - r.c0) % an) as usize]));
+        let rules = self.spread(l, i, &[Spread { from: block.from, to: r, transpose: false }], &block.rules).only_formats();
+        let paint = |s: &mut Editor, l: &mut Workbook| s.style_with(l, i, r, &mut |_, _, _, f, c| Ok(block.styles[(((f - r.f0) % al) * an + (c - r.c0) % an) as usize]));
+        let done = if rules.is_empty() {
+            paint(self, l)
+        } else {
+            self.whole(l, (i, r), |s, l| {
+                s.unrecorded(|s| paint(s, l))?;
+                s.put_rules(l, i, rules)
+            })
+        };
         self.restyled.clear();
         done.map(|_| r)
     }
@@ -402,6 +420,7 @@ impl Editor {
         let (Some(first), Some(mark)) = (v.first().copied(), bounds(&v)) else { return Err("No hay nada que copiar".into()) };
         let mut cells = vec![];
         let mut merged = vec![];
+        let mut pieces = vec![];
         // Rows or columns already put.
         let mut at = 0;
         let last = v.len() - 1;
@@ -411,6 +430,7 @@ impl Editor {
             let c = Self::copy(l, i, r, String::new(), false);
             let (df, dc) = if down { (at, 0) } else { (0, at) };
             let (tf, tc) = ((first.f0 + df) as i64 - c.range.f0 as i64, (first.c0 + dc) as i64 - c.range.c0 as i64);
+            pieces.push(Spread { from: c.range, to: Range { f0: first.f0 + df, c0: first.c0 + dc, f1: first.f0 + df + c.range.f1 - c.range.f0, c1: first.c0 + dc + c.range.c1 - c.range.c0 }, transpose: false });
             cells.extend(c.cells.into_iter().map(|(f, q, e, mut x, value)| {
                 x.formula = x.formula.map(|t| functions::shift(&t, tf, tc));
                 (f + df, q + dc, e, x, value)
@@ -421,9 +441,10 @@ impl Editor {
         if cells.len() as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
+        let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![] })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![], carries })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {
@@ -619,12 +640,20 @@ impl Editor {
         let h = l.sheets[i].clone();
         let vertical = matches!(side, Side::Down | Side::Up);
         let mut o = vec![];
+        let mut spread = vec![];
         for r in v {
             // A whole column (or row) is filled as far as the data goes.
             let r = Range { f1: if is_column(*r) { h.in_use(*r).f1 } else { r.f1 }, c1: if is_row(*r) { h.in_use(*r).c1 } else { r.c1 }, ..*r };
             if o.len() as u64 + (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 > MAX_CELLS {
                 return Err("Son demasiadas celdas de una vez".into());
             }
+            let from = match side {
+                Side::Down => Range { f1: r.f0, ..r },
+                Side::Up => Range { f0: r.f1, ..r },
+                Side::Right => Range { c1: r.c0, ..r },
+                Side::Left => Range { c0: r.c1, ..r },
+            };
+            spread.push(Spread { from, to: r, transpose: false });
             for x in if vertical { r.c0..=r.c1 } else { r.f0..=r.f1 } {
                 let from = match side {
                     Side::Down => (r.f0, x),
@@ -646,7 +675,9 @@ impl Editor {
             }
         }
         let Some(focus) = bounds(v) else { return Ok(()) };
-        self.change(l, i, o, focus)
+        // What the filter hides is not touched.
+        let rules = if v.iter().any(|r| h.has_filtered(r.f0, r.f1)) { Default::default() } else { self.filled_rules(l, i, &spread) };
+        self.change_with_rules(l, i, o, focus, rules)
     }
     /// Continues what the first cells of the range start, as the fill handle does, towards that side.
     pub fn auto_fill(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side) -> R<Range> {
@@ -682,7 +713,7 @@ impl Editor {
         Ok(r)
     }
 }
-type Change = (u32, u32, Option<Content>, Option<u16>);
+pub(crate) type Change = (u32, u32, Option<Content>, Option<u16>);
 
 #[cfg(test)]
 mod tests {

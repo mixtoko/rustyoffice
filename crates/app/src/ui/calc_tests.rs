@@ -258,3 +258,34 @@ fn insert_image() {
     assert!(matches!(o[0].anchor, ::spreadsheet::Anchor::OneCell(p, w, h) if (p.col, p.row) == (1, 2) && w == 8. && h == 4.));
     b.paint();
 }
+
+/// Enter pastes what is marked as copied, once, and then it is an ordinary Enter.
+#[test]
+fn enter_pastes_what_was_copied() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    write(&mut b, "7");
+    b.key(Key::Enter, false);
+    let go = |b: &mut Bench, f: u32, c: u32| b.app.sheet_view().unwrap().go_to_cell(f, c);
+    let seen = |b: &Bench, f: u32, c: u32| workbook(b).visible(sheet(b), f, c);
+    go(&mut b, 0, 0);
+    b.app.copy_sheet(false);
+    go(&mut b, 0, 2);
+    b.key(Key::Enter, false);
+    assert_eq!((seen(&b, 0, 0), seen(&b, 0, 2)), ("7".into(), "7".into()));
+    go(&mut b, 0, 3);
+    b.key(Key::Enter, false);
+    assert_eq!(seen(&b, 0, 3), "");
+    // Escape forgets it, and what is cut goes away.
+    go(&mut b, 0, 0);
+    b.app.copy_sheet(true);
+    b.key(Key::Esc, false);
+    go(&mut b, 0, 3);
+    b.key(Key::Enter, false);
+    assert_eq!((seen(&b, 0, 0), seen(&b, 0, 3)), ("7".into(), "".into()));
+    go(&mut b, 0, 0);
+    b.app.copy_sheet(true);
+    go(&mut b, 0, 3);
+    b.key(Key::Enter, false);
+    assert_eq!((seen(&b, 0, 0), seen(&b, 0, 3)), ("".into(), "7".into()));
+}
