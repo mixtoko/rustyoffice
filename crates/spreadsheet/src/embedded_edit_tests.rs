@@ -211,11 +211,12 @@ fn a_sheet_goes_with_all_it_had() {
     let before = all_parts(&e.bytes(&l).unwrap());
     e.set_comment(&mut l, 1, (1, 1), Some("secreto".into())).unwrap();
     e.insert_embedded(&mut l, 1, [100., 40., 200., 90.], inside("secreto"), PROG, OTHER.to_vec()).unwrap();
-    // A picture that the other sheet has too, and that stays.
+    // A picture that the other sheet has too, and that stays: with a relationship nobody knows, that
+    // the sheet does not have to name.
     let (one, two) = (e.parts[0].clone(), e.parts[1].clone());
     let kept = "xl/media/de las dos.png";
-    add_part(&mut e.package, &one, kept, PNG.to_vec(), "image", "image/png").unwrap();
-    add_relationship(&mut e.package, &two, kept, "image").unwrap();
+    add_part(&mut e.package, &one, kept, PNG.to_vec(), "other", "image/png").unwrap();
+    add_relationship(&mut e.package, &two, kept, "other").unwrap();
     let full = e.bytes(&l).unwrap();
     assert!(all_parts(&full).len() > before.len() + 5);
     e.remove_sheet(&mut l, 1).unwrap();
@@ -318,7 +319,7 @@ fn a_picture_of_another_sheet_stays() {
         e.package.set(&n, t.replace("object1.png", "uno &amp; dos.png").into_bytes());
     }
     let other = e.parts[1].clone();
-    add_relationship(&mut e.package, &other, shared, "image").unwrap();
+    add_relationship(&mut e.package, &other, shared, "other").unwrap();
     let (mut l, mut e) = open(&e.bytes(&l).unwrap());
     e.remove_control(&mut l, 0, 0).unwrap();
     assert!(e.package.exists(shared));

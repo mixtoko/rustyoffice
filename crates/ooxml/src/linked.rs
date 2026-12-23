@@ -81,11 +81,9 @@ impl Package {
         if !linked.contains(&main) {
             return Err(Error::Corrupt(String::new()));
         }
-        // What nothing led to when the file was opened is another matter. Next to the document it can
-        // only be what was deleted by a program that left it there, as this one did up to 0.5.1; in a
-        // folder of its own, somebody put it to find it by its name, and it stays.
-        let own = main.rsplit_once('/').map(|d| format!("{}/", d.0));
-        let apart: Vec<String> = self.names().map(same).filter(|n| !linked.contains(n) && !own.as_ref().is_some_and(|d| n.starts_with(d))).collect();
+        // What nothing led to when the file was opened stays: nobody has deleted it here, and there
+        // may be who finds it by its name.
+        let apart: Vec<String> = self.names().map(same).filter(|n| !linked.contains(n)).collect();
         if !apart.is_empty() {
             let now = std::mem::take(&mut self.changes);
             let mut before = HashSet::new();
@@ -139,7 +137,16 @@ impl Package {
             if !self.exists(&rels_path(&n)) {
                 continue;
             }
-            self.forget_relationships(&n, |id, kind| NAMED.contains(&kind) && !names(&b, id))?;
+            let mut out = self.unnamed(&n, &b);
+            if !out.is_empty() {
+                // Those it did not name when it was opened are not of the ones deleted here.
+                let now = std::mem::take(&mut self.changes);
+                let before = if self.exists(&n) { self.part(&n).map(|b| self.unnamed(&n, &b)) } else { Ok(HashSet::new()) };
+                self.changes = now;
+                let before = before?;
+                out.retain(|x| !before.contains(x));
+                self.forget_relationships(&n, |id, _| out.iter().any(|x| x.0 == id))?;
+            }
             // The drawing that Office keeps of a diagram is named by the data of the diagram.
             let rels = self.relationships(&n);
             if rels.values().any(|r| r.kind == "diagramDrawing") {
@@ -148,6 +155,10 @@ impl Package {
             }
         }
         Ok(())
+    }
+    /// The relationships of the part that it has to name, and does not: identifier and target.
+    fn unnamed(&mut self, part: &str, b: &[u8]) -> HashSet<(String, String)> {
+        self.relationships(part).into_iter().filter(|(id, r)| NAMED.contains(&r.kind.as_str()) && !names(b, id)).map(|(id, r)| (id, r.target)).collect()
     }
     /// The properties of Office repeat the names of the sheets, the titles of the slides and the
     /// addresses of the links as they were when it saved them. It makes them again.
@@ -209,16 +220,16 @@ mod tests {
         let more = [("w/m/1.png", "1"), ("w/m/2.png", "2"), ("w/o.bin", "o"), ("w/c.xml", "<c id='in'/>"), ("w/_rels/c.xml.rels", &*rels(&[("in", "package", "m/book.xlsx")])), ("w/m/book.xlsx", "b"), ("w/h e.xml", "<h/>"), ("w/s.xml", "<s/>"), ("w/loose.png", "l"), ("docProps/thumbnail.jpeg", "t"), ("tool/data.bin", "d")];
         let doc = "<d><i e=\"r1\"/><i e='r2'/><g c=\"r4\"/><h i=\"&#114;5\"/></d>";
         let mut q = package(doc, &r, &more);
-        // Nothing has changed: only what was already astray next to the document goes, and the picture of the page.
-        let all = ["tool/data.bin", "w/_rels/c.xml.rels", "w/c.xml", "w/h e.xml", "w/m/1.png", "w/m/2.png", "w/m/book.xlsx", "w/o.bin", "w/s.xml"];
+        // Nothing has changed: only the picture of the page goes.
+        let all = ["tool/data.bin", "w/_rels/c.xml.rels", "w/c.xml", "w/h e.xml", "w/loose.png", "w/m/1.png", "w/m/2.png", "w/m/book.xlsx", "w/o.bin", "w/s.xml"];
         assert_eq!(left(&mut q).0, all);
         q.set("w/doc.xml", doc.into());
         assert_eq!(left(&mut q).0, all);
         // Without a picture and the chart, that takes its workbook with it. What is not understood stays.
         q.set("w/doc.xml", b"<d><i e=\"r1\"/>r2 r4</d>".to_vec());
         let (v, types) = left(&mut q);
-        assert_eq!(v, ["tool/data.bin", "w/m/1.png", "w/o.bin", "w/s.xml"]);
-        assert!(["1.png", "o.bin", "s.xml", "data.bin"].iter().all(|n| types.contains(n)) && ["2.png", "c.xml", "book", "h e", "loose", "thumb"].iter().all(|n| !types.contains(n)), "{types}");
+        assert_eq!(v, ["tool/data.bin", "w/loose.png", "w/m/1.png", "w/o.bin", "w/s.xml"]);
+        assert!(["1.png", "o.bin", "s.xml", "data.bin", "loose"].iter().all(|n| types.contains(n)) && ["2.png", "c.xml", "book", "h e", "thumb"].iter().all(|n| !types.contains(n)), "{types}");
         // Here everything is as it was, and it can come back.
         assert!(q.exists("w/m/2.png") && q.changes.len() == 1);
         q.set("w/doc.xml", doc.into());
@@ -226,6 +237,16 @@ mod tests {
         // Not a text that can be looked into without reading it.
         q.set("w/doc.xml", [&[0xFF, 0xFE][..], &"<d/>".encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>()].concat());
         assert_eq!(left(&mut q).0, all);
+    }
+    /// A picture whose part never named it stays, whatever is done next to it.
+    #[test]
+    fn what_was_not_named_at_the_start() {
+        let mut q = package("<d e=\"r1\"/>", &rels(&[("r1", "image", "1.png"), ("r2", "image", "2.png")]), &[("w/1.png", "1"), ("w/2.png", "2"), ("w/3.png", "3")]);
+        q.set("w/doc.xml", b"<d/>".to_vec());
+        assert_eq!(left(&mut q).0, ["w/2.png", "w/3.png"]);
+        // The same identifier for another one that has been put here.
+        q.set(RELS, rels(&[("r2", "image", "3.png")]).into_bytes());
+        assert_eq!(left(&mut q).0, ["w/3.png"]);
     }
     #[test]
     fn a_part_that_was_outside_and_is_deleted() {

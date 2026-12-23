@@ -51,8 +51,8 @@ fn sheet_inside() -> (Vec<u8>, ooxml::embedded::Format) {
     (q.write().unwrap(), ooxml::embedded::by_ext("xlsx").unwrap())
 }
 
-/// The same document as Office leaves it, with what it says of it outside, and with what was deleted
-/// in it by a program that did not take it out.
+/// The same document as Office leaves it, with what it says of it outside, and with parts that
+/// nothing leads to.
 fn from_outside(b: &[u8], folder: &str) -> Vec<u8> {
     let mut q = Package::from_bytes(b.to_vec()).unwrap();
     let rels = String::from_utf8(q.part("_rels/.rels").unwrap()).unwrap();
@@ -70,13 +70,14 @@ fn from_outside(b: &[u8], folder: &str) -> Vec<u8> {
     q.set("[Content_Types].xml", types.replace("</Types>", &format!("<Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>{ty}<Override PartName=\"/{folder}/old/part2.xml\" ContentType=\"application/xml\"/></Types>")).into_bytes());
     q.write().unwrap()
 }
-fn clean_of_others<T: Open>(blank: &[u8], folder: &str, touch: fn(&mut T) -> R) {
+fn from_others<T: Open>(blank: &[u8], folder: &str, touch: fn(&mut T) -> R) {
     let b = from_outside(blank, folder);
     assert_eq!(with_word(&b).len(), 4);
     let mut e = T::read(&b);
     touch(&mut e).unwrap();
     let b = e.save().unwrap();
-    assert_eq!((with_word(&b), left_over(&b)), (vec![], vec![]));
+    // The parts nothing led to when it was opened are not of the ones deleted here.
+    assert_eq!(with_word(&b), [format!("{folder}/media/old.png"), format!("{folder}/old/part2.xml")]);
     let app = Package::from_bytes(b).unwrap().part("docProps/app.xml").unwrap();
     assert!(String::from_utf8(app).unwrap().contains("Mine"));
 }
@@ -304,8 +305,27 @@ mod text {
     #[test]
     fn deleted_from_texts() {
         let blank = document::blank::template().write().unwrap();
-        clean_of_others::<Editor>(&blank, "word", |e| e.write(end(e), "x", &[]).map(drop));
+        from_others::<Editor>(&blank, "word", |e| e.write(end(e), "x", &[]).map(drop));
         run(blank, CASES);
+    }
+    /// A note that came without its mark is not of the ones deleted.
+    #[test]
+    fn a_note_nobody_deleted_stays() {
+        let mut e = Editor::read(&document::blank::template().write().unwrap());
+        for t in ["first", "second"] {
+            let n = e.insert_note(end(&e), false).unwrap();
+            e.write(n, t, &[]).unwrap();
+        }
+        let mut q = Package::from_bytes(e.save().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        let i = x.find("<w:footnoteReference").unwrap();
+        let j = i + x[i..].find("/>").unwrap() + 2;
+        q.set("word/document.xml", [&x[..i], &x[j..]].concat().into_bytes());
+        let mut e = Editor::read(&q.write().unwrap());
+        all(&mut e).unwrap();
+        let b = e.save().unwrap();
+        let notes = String::from_utf8(Package::from_bytes(b).unwrap().part("word/footnotes.xml").unwrap()).unwrap();
+        assert!(notes.contains("first") && !notes.contains("second"), "{notes}");
     }
     /// Everything there is in a document.
     #[test]
@@ -399,7 +419,7 @@ mod slides {
         let mut e = Editor::blank();
         e.new_slide(Some(0), 1).unwrap();
         let blank = e.bytes().unwrap();
-        clean_of_others::<Editor>(&blank, "ppt", |e| e.set_notes(0, "x"));
+        from_others::<Editor>(&blank, "ppt", |e| e.set_notes(0, "x"));
         run(blank, CASES);
     }
     #[test]
@@ -517,7 +537,7 @@ mod sheets {
         let mut b = Book::read(&q);
         b.1.add_sheet(&mut b.0, 0).unwrap();
         let blank = b.save().unwrap();
-        clean_of_others::<Book>(&blank, "xl", |b| put(b, &[("A1", "x")]));
+        from_others::<Book>(&blank, "xl", |b| put(b, &[("A1", "x")]));
         run(blank, CASES);
     }
     #[test]
