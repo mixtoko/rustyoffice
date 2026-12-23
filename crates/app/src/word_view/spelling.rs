@@ -490,7 +490,7 @@ impl Misspellings {
 }
 
 /// Red wavy line from `x0` to `x1` on `y`; `px` is one screen pixel in the units drawn.
-pub fn wavy(o: &mut Vec<Command>, x0: f32, x1: f32, y: f32, px: f32) {
+pub fn wavy(x0: f32, x1: f32, y: f32, px: f32) -> Command {
     let (step, height, thickness) = (2. * px, 1.25 * px, px);
     // A long word gets at most a few hundred peaks.
     let step = step.max((x1 - x0) / 400.);
@@ -506,17 +506,18 @@ pub fn wavy(o: &mut Vec<Command>, x0: f32, x1: f32, y: f32, px: f32) {
     top.push((x1, if peak { y - height } else { y }));
     let bottom: Vec<(f32, f32)> = top.iter().rev().map(|&(x, y)| (x, y + thickness)).collect();
     top.extend(bottom);
-    o.push(Command::Polygon { points: top, color: RED });
+    Command::Polygon { points: top, color: RED }
 }
 
 /// Underlines the unknown words of a page with a red wavy line. `cursor` is where typing happens:
 /// the word that ends right there is still being typed and is not marked.
 pub(super) fn paint(er: &mut Misspellings, i: usize, g: &Page, cursor: Option<Pos>, k: f32, o: &mut Vec<Command>) {
     let end = cursor.filter(|c| c.page_idx == i).map(|c| (c.txt, c.byte));
-    paint_in(er, i, g, &|e| Some(e.b) == end, k, o);
+    paint_in(er, i, g, &|e| Some(e.b) == end, k, &mut |_, c| o.push(c));
 }
-/// Same, for any page (slides too); `skip` says which words are still being typed.
-pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspelling) -> bool, k: f32, o: &mut Vec<Command>) {
+/// Same, for any page (slides too); `skip` says which words are still being typed, and `put`
+/// gets each line with the text it goes under.
+pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspelling) -> bool, k: f32, put: &mut dyn FnMut(usize, Command)) {
     let Some(v) = er.from_page(i, g) else { return };
     for x in v {
         if skip(x) {
@@ -525,7 +526,7 @@ pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspe
         for (q, x0, x1) in misspelling_spans(g, x) {
             let t = &g.texts[q];
             // Below the baseline, which sits a quarter of the font size above the bottom edge.
-            wavy(o, x0, x1, t.y + t.h - t.size * 0.1, 1. / k);
+            put(q, wavy(x0, x1, t.y + t.h - t.size * 0.1, 1. / k));
         }
     }
 }

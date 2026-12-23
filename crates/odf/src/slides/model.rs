@@ -641,6 +641,8 @@ pub struct Slide {
     /// Its own size, when it is not that of the document (the pages of a drawing).
     pub size: Option<(Emu, Emu)>,
     pub name: Option<String>,
+    /// The name is that of its title, for the fields that show it (`fields::name_by_title`).
+    pub titled: bool,
     /// The name of the section that starts here.
     pub section: Option<String>,
     pub background: Option<Fill>,

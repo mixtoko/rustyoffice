@@ -4198,3 +4198,8 @@ los capítulos son demasiado grandes	rozdziały są zbyt duże
 no se ha podido traer todo	nie udało się przenieść wszystkiego
 solo se pide una sección de ese archivo	wymagana jest tylko jedna sekcja tego pliku
 tiene contraseña	ma hasło
+Texto emergente	Etykietka ekranowa
+Modo quiosco	Tryb kiosku
+Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
+escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.

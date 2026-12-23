@@ -4262,3 +4262,8 @@ los capítulos son demasiado grandes	les chapitres sont trop volumineux
 no se ha podido traer todo	tout n'a pas pu être repris
 solo se pide una sección de ese archivo	seule une section de ce fichier est demandée
 tiene contraseña	il a un mot de passe
+Texto emergente	Info-bulle
+Modo quiosco	Mode kiosque
+Vuelve al principio sin uso (s)	Recommence sans activité (s)
+escribe un tiempo entre 1 y {} segundos	saisissez une durée entre 1 et {} secondes
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	En mode kiosque, les clics et les touches ne changent pas de diapositive : seuls les minutages et les liens le font. Échap termine.

@@ -3,6 +3,7 @@
 use super::*;
 use crate::word_view::spelling::{paint_in, misspelling_spans, Misspelling};
 use presentation::edit::BodyPos;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 
 /// The texts of a shape: its own, or those of the cells of a table.
 fn bodies(f: &ShapeView) -> impl Iterator<Item = &presentation::TextView> {
@@ -62,17 +63,37 @@ impl SlidesView {
         let v = self.misspellings.from_page(self.current, &page_idx)?;
         v.iter().find(|e| misspelling_spans(&page_idx, e).iter().any(|&(q, x0, x1)| crate::inside([x0, page_idx.texts[q].y, x1 - x0, page_idx.texts[q].h], px, py))).cloned()
     }
-    /// Red wavy lines under the unknown words of the slide, in page units.
-    pub(in crate::ui) fn underline(&mut self, page_idx: &Page, ke: f32) -> Vec<Command> {
-        let mut o = vec![];
+    /// Red wavy lines under the unknown words of the slide, in page units: how many orders of the
+    /// page are painted before each, so that what covers the text covers them.
+    pub(in crate::ui) fn underline(&mut self, page_idx: &Page, ke: f32) -> Vec<(usize, Vec<Command>)> {
         // Masters are not checked (and their index would not fit the per-slide list).
         if self.misspellings.rev.is_none() || self.current >= presentation::edit::MASTER {
-            return o;
+            return vec![];
         }
         // The word that ends at the cursor is still being typed.
         let end = self.text.as_ref().filter(|t| t.cur == t.anchor).and_then(|t| self.in_page(page_idx, t.shape, t.cur));
         let i = self.current;
-        paint_in(&mut self.misspellings, i, page_idx, &|e| Some(e.b) == end, ke, &mut o);
+        let mut by_text: BTreeMap<usize, Vec<Command>> = BTreeMap::new();
+        paint_in(&mut self.misspellings, i, page_idx, &|e| Some(e.b) == end, ke, &mut |q, c| by_text.entry(q).or_default().push(c));
+        if by_text.is_empty() {
+            return vec![];
+        }
+        // Equal texts may share their letters: they are drawn in the same order.
+        let mut of: HashMap<*const render::Shape, VecDeque<Vec<Command>>> = HashMap::new();
+        for (q, v) in by_text {
+            of.entry(Arc::as_ptr(&page_idx.texts[q].shape)).or_default().push_back(v);
+        }
+        let mut o = vec![];
+        for (k, c) in page_idx.commands.iter().enumerate() {
+            if let Command::Text { shape, .. } = c {
+                o.extend(of.get_mut(&Arc::as_ptr(shape)).and_then(|v| v.pop_front()).map(|v| (k + 1, v)));
+            }
+        }
+        // Letters drawn as outlines are not found.
+        let ready: Vec<Command> = of.into_values().flatten().flatten().collect();
+        if !ready.is_empty() {
+            o.push((page_idx.commands.len(), ready));
+        }
         o
     }
     /// Notes of a slide with a word changed; while they are being written, in the field.

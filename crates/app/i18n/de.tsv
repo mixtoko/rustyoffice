@@ -4262,3 +4262,8 @@ los capítulos son demasiado grandes	die Kapitel sind zu groß
 no se ha podido traer todo	nicht alles konnte übernommen werden
 solo se pide una sección de ese archivo	nur ein Abschnitt dieser Datei wird verlangt
 tiene contraseña	es hat ein Kennwort
+Texto emergente	QuickInfo
+Modo quiosco	Kioskmodus
+Vuelve al principio sin uso (s)	Neustart bei Inaktivität (s)
+escribe un tiempo entre 1 y {} segundos	geben Sie eine Zeit zwischen 1 und {} Sekunden ein
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Im Kioskmodus wechseln Klicks und Tasten die Folie nicht: nur die Zeiten und die Links. Esc beendet.

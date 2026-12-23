@@ -659,6 +659,11 @@ impl<'z, 'b> Reader<'z, 'b> {
         if super::look::loses(s) {
             self.p.warnings.insert("algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)".into());
         }
+        if f.look.outline.is_some() {
+            self.p.warnings.insert(super::SHAPED_PICTURE.into());
+        } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
+            self.p.warnings.insert("las imágenes recortadas con una forma libre quedan rectangulares".into());
+        }
         if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
             self.lost_action();
         }

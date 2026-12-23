@@ -1103,3 +1103,5 @@ Otro campo calculado usa este: quita antes el otro	Another calculated field uses
 Un campo calculado no puede usar los grupos de otro	A calculated field cannot use the groups of another one
 Ya hay un campo que se llama así	There is already a field with that name
 tiene un campo calculado en el sitio de una columna	it has a calculated field in the place of a column
+las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	pictures with rounded corners or another shape look rectangular in other programs
+las imágenes recortadas con una forma libre quedan rectangulares	pictures cut with a freehand shape become rectangular

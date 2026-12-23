@@ -470,6 +470,10 @@ impl App {
                 _ => None,
             };
         }
+        if p.extra.kiosk.is_some() {
+            p.extra.used = Some(Instant::now());
+            return if k == Key::Esc { self.end_show() } else { None };
+        }
         if m.ctrl {
             use ink::{PenCmd, Tool};
             match k {
@@ -514,6 +518,7 @@ impl App {
     pub(super) fn show_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         let p = self.show.as_mut()?;
         p.mouse = (x, y);
+        p.extra.used = Some(Instant::now());
         if p.extra.question.is_some() {
             return self.question_click(x, y);
         }
@@ -538,13 +543,16 @@ impl App {
         if let Some(r) = self.link_click(x, y) {
             return r;
         }
+        if self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some()) {
+            return None;
+        }
         self.move_show(1)
     }
     pub(super) fn show_right_click(&mut self, x: f32, y: f32) {
         if let Some(p) = self.show.as_mut() {
             p.mouse = (x, y);
             p.moved_at = Instant::now();
-            if p.extra.question.is_none() {
+            if p.extra.question.is_none() && p.extra.kiosk.is_none() {
                 p.menu = Some(ShowMenu { x, y, sub: None });
             }
         }
@@ -556,10 +564,11 @@ impl App {
         let still = p.moved_at.elapsed() >= CURSOR_IDLE;
         p.mouse = (x, y);
         p.moved_at = Instant::now();
+        p.extra.used = Some(p.moved_at);
         drawn || p.laser || p.menu.is_some() || p.extra.question.is_some() || still
     }
     pub(super) fn show_wheel(&mut self, dy: f64) {
-        if dy == 0. {
+        if dy == 0. || self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some()) {
             return;
         }
         // The wheel does not exit.
@@ -580,7 +589,7 @@ impl App {
         let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
         let clip = p.media.next().into_iter().chain(p.sound.next()).min();
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
-        [clock, cursor, only, clip, p.extra.next_tick()].into_iter().flatten().min()
+        [clock, cursor, only, clip, p.extra.next_tick(), p.abandoned_at()].into_iter().flatten().min()
     }
     /// The screens are to be swapped; asks once.
     pub(super) fn take_show_change(&mut self) -> bool {
@@ -652,6 +661,10 @@ impl App {
             if let Some(p) = self.show.as_mut() {
                 p.arrival = Some((pos, Instant::now(), d));
             }
+            return;
+        }
+        if p.abandoned_at().is_some_and(|t| t <= Instant::now()) {
+            self.go_to_show_slide(0);
             return;
         }
         let still = !p.busy() && p.screen.is_none() && p.menu.is_none();

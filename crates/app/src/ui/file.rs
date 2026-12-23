@@ -246,9 +246,14 @@ impl App {
         let legacy = crate::formats::read_only(Path::new(&format!("x.{custom}")));
         if ext.is_empty() || crate::formats::legacy(&path) || ext != custom && !valid.contains(&ext.as_str()) {
             let e = if custom.is_empty() || legacy { valid[0].to_string() } else { custom.clone() };
-            let mut n = path.into_os_string();
-            n.push(format!(".{e}"));
-            path = n.into();
+            // The extension of another kind of document goes; anything else is part of the name.
+            if [crate::formats::DRAWING_EXTS, crate::formats::SLIDES_EXTS, crate::formats::SHEET_EXTS, crate::formats::TEXT_EXTS].concat().contains(&ext.as_str()) {
+                path.set_extension(e);
+            } else {
+                let mut n = path.into_os_string();
+                n.push(format!(".{e}"));
+                path = n.into();
+            }
             if path.exists() {
                 self.notify(trf!("No se ha guardado: ya existe {}", path.file_name().unwrap_or_default().to_string_lossy()));
                 self.following = After::Nothing;

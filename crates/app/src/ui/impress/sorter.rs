@@ -402,8 +402,15 @@ mod tests {
         click(&mut b, center(2), ctrl);
         b.app.make(Action::Impress(Op::DeleteSlide));
         assert_eq!(b.app.slides().unwrap().num(), 5);
-        // After going to another one with the keys, only that one is.
+        // Back in the normal view, the panel shows the slide in view.
+        for _ in 0..30 {
+            b.app.make(Action::Impress(Op::Duplicate));
+        }
+        b.app.slides().unwrap().current = 0;
         b.app.make(Action::Impress(Op::Mode(0)));
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().scroll_off, 0.);
+        // After going to another one with the keys, only that one is.
         b.app.slides().unwrap().extra.picked = vec![0, 1];
         b.app.slides().unwrap().go_to(0).unwrap();
         b.key(Key::PageDown, false);

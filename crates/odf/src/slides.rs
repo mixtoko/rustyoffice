@@ -70,10 +70,18 @@ pub fn to_pptx(odf: &[u8]) -> ConvResult {
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
 
+/// Said of pictures cut with a shape: kept, but only seen by RustyOffice.
+const SHAPED_PICTURE: &str = "las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas";
+/// Whether a warning is that one, as it comes out of here.
+pub fn is_shaped_picture(w: &str) -> bool {
+    w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
+}
+
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(ooxml)?;
-    let p = read_pptx::read(&mut z)?;
+    let mut p = read_pptx::read(&mut z)?;
+    fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, false)?;
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
@@ -83,6 +91,7 @@ pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     drawing_warnings(&mut p);
+    fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, true)?;
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }

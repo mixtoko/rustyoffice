@@ -8,6 +8,8 @@ const KIND: u8 = 40;
 const SLIDE: u8 = 41;
 const CHOOSE: u8 = 42;
 pub(in crate::ui) const ADDRESS: u8 = 2;
+/// What is read under the pointer.
+pub(in crate::ui) const TIP: u8 = 3;
 /// With more slides than these, their titles are not read to list them.
 const TITLES: usize = 300;
 
@@ -94,6 +96,9 @@ impl Target {
             Kind::Slide => v.push(vec![Control::List { id: SLIDE, width: 440., rows: 8, options: self.slides.clone(), selected: self.slide }]),
             _ => {}
         }
+        if self.kinds[self.kind] != Kind::Nothing {
+            v.push(vec![Control::Label("Texto emergente".into()), Control::TextField { id: TIP, width: 300. }]);
+        }
         v
     }
     pub fn touch(&mut self, app: &mut App, a: Act) {
@@ -162,9 +167,10 @@ impl App {
         let Some(first) = ids.first().copied() else { return self.notify("Elige antes un objeto") };
         let i = v.current;
         let now = v.editor.as_mut().and_then(|e| e.click_action(i, first));
+        let tip = v.editor.as_mut().and_then(|e| e.click_tip(i, first)).unwrap_or_default();
         let (target, address) = Target::new(v, now.as_ref(), true);
         let target = target.beside(self.tabs.get(self.current));
-        self.open_dialog(Box::new(ClickDialog { ids, target }), vec![(ADDRESS, address)], KIND);
+        self.open_dialog(Box::new(ClickDialog { ids, target }), vec![(ADDRESS, address), (TIP, tip)], KIND);
     }
 }
 impl Content for ClickDialog {
@@ -184,8 +190,8 @@ impl Content for ClickDialog {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let c = self.target.value(d)?;
-        let ids = self.ids.clone();
-        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_click_action(v.current, &ids, c.as_ref())).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+        let (ids, tip) = (self.ids.clone(), d.text(TIP).to_string());
+        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_click_action_and_tip(v.current, &ids, c.as_ref(), Some(&tip))).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }
 
@@ -215,11 +221,12 @@ mod tests {
         b.paint();
         b.app.dialog_action(Act::Choose(KIND, 3));
         b.app.dialog_action(Act::Choose(SLIDE, 2));
+        b.app.dialog.as_mut().unwrap().set(TIP, " To the third ");
         b.app.dialog_action(Act::Accept);
         assert!(b.app.dialog.is_none());
         let v = b.app.slides().unwrap();
         let e = v.editor.as_mut().unwrap();
-        assert_eq!(e.click_action(0, a), Some(ClickAction::Slide(2)));
+        assert_eq!((e.click_action(0, a), e.click_tip(0, a).as_deref()), (Some(ClickAction::Slide(2)), Some("To the third")));
         e.set_click_action(2, &[c], Some(&ClickAction::Jump(4))).unwrap();
         b.app.make(Action::Present);
         b.paint();

@@ -933,6 +933,7 @@ impl Slide<'_, '_> {
             measure::decorate(a, b, tr.thickness, tr.color, self.m.layers.scale, self.m.fonts, &mut d.cmds);
         }
         if effects != effects::Effects::default() && d.cmds.len() > body {
+            effects.inner(body, &mut self.m.effects, &mut d.cmds);
             effects.soften(body, &mut self.m.effects, &mut d.cmds);
             effects.glow(body, &mut self.m.effects, &mut d);
         }
@@ -1015,6 +1016,7 @@ impl Slide<'_, '_> {
                 q.of_text(begin, self.background, rotation, &mut d);
             }
             if fill.is_none() && stroke.is_none() && d.cmds.len() > begin {
+                effects.inner(begin, &mut self.m.effects, &mut d.cmds);
                 effects.glow(begin, &mut self.m.effects, &mut d);
             }
             if editable {
@@ -1043,6 +1045,9 @@ impl Slide<'_, '_> {
                 }
             }
             self.rels = before;
+        }
+        if d.cmds.len() > body && !turned {
+            effects.reflect(body, g.rotation, &mut self.m.effects, &mut d.cmds);
         }
         if g.rotation != 0. && !turned {
             d.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
@@ -1592,7 +1597,7 @@ mod tile_tests {
         let mut f = Fonts::default();
         let text = "<a:p><a:r><a:t>El contrato de Ana</a:t></a:r></a:p>";
         let filled = "<a:prstGeom prst=\"ellipse\"/><a:solidFill><a:srgbClr val=\"00AA00\"/></a:solidFill>";
-        for (geo, effect) in [("<a:prstGeom prst=\"rect\"/>", "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:softEdge rad=\"63500\"/>")] {
+        for (geo, effect) in [("<a:prstGeom prst=\"rect\"/>", "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:softEdge rad=\"63500\"/>"), (filled, "<a:innerShdw blurRad=\"63500\" dist=\"50800\" dir=\"2700000\"><a:srgbClr val=\"000000\"/></a:innerShdw>"), (filled, "<a:reflection stA=\"50000\" endPos=\"50000\" dist=\"12700\" dir=\"5400000\" sy=\"-100000\" algn=\"bl\" rotWithShape=\"0\"/>"), ("<a:prstGeom prst=\"rect\"/>", "<a:reflection stA=\"50000\" endPos=\"50000\" dist=\"12700\" dir=\"5400000\" sy=\"-100000\" algn=\"bl\" rotWithShape=\"0\"/>")] {
             let mut e = with(&figure(91, 0, &format!("{geo}<a:effectLst>{effect}</a:effectLst>"), text));
             let pictures = |p: &Page| p.commands.iter().filter(|c| matches!(c, Command::Figure(g) if matches!(g.fill, Some(Paint::Image { .. })))).count();
             assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "{effect}");
@@ -1612,6 +1617,20 @@ mod tile_tests {
         assert_eq!(kinds(&effects("")), [false]);
         assert_eq!(kinds(&effects("<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>")), [true, false]);
         assert_eq!(kinds(&effects("<a:softEdge rad=\"63500\"/>")), [true]);
+        // Over the shape, and under its letters; a reflection is of both, whatever its attributes.
+        let inner = "<a:innerShdw blurRad=\"63500\" dist=\"50800\" dir=\"2700000\"><a:srgbClr val=\"000000\"/></a:innerShdw>";
+        assert_eq!(kinds(&effects(inner)), [false, true]);
+        let c = effects(inner);
+        let picture = |c: &[Command]| c.iter().position(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(Paint::Image { .. }))));
+        let letters = |c: &[Command]| c.iter().position(|c| matches!(c, Command::Text { .. }));
+        assert!(letters(&c) > picture(&c));
+        let mirror = "<a:reflection stA=\"50000\" endPos=\"50000\" dist=\"12700\" dir=\"5400000\" sy=\"-100000\" algn=\"bl\" rotWithShape=\"0\"/>";
+        let c = effects(mirror);
+        assert!(kinds(&c) == [false, true] && letters(&c) < picture(&c));
+        for (a, b) in [("-100000", "NaN"), ("-100000", "100000"), ("-100000", "0"), ("50000", "-9999999999999999")] {
+            assert_eq!(kinds(&effects(&mirror.replace(a, b))), [false], "{b}");
+        }
+        assert_eq!(kinds(&effects(&mirror.replace("-100000", "-99999999999999"))).len(), 2);
         // Of the letters, if there is nothing else.
         let c = drawn(&figure(91, 0, "<a:prstGeom prst=\"rect\"/><a:noFill/><a:effectLst><a:glow rad=\"63500\"><a:srgbClr val=\"FF0000\"/></a:glow></a:effectLst>", "<a:p><a:r><a:t>a</a:t></a:r></a:p>")).0;
         assert_eq!(kinds(&c), [true]);

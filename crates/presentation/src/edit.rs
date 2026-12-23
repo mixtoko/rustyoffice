@@ -23,7 +23,7 @@ mod master;
 mod show;
 mod notes;
 mod notes_master;
-pub use show::{MAX_PAUSE, CustomShow, ShowRange, ShowSettings};
+pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
 mod media_length;

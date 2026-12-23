@@ -9,6 +9,9 @@ use std::fmt::Write;
 const MAX_SHOWS: usize = 200;
 /// The longest pause between repetitions, in seconds.
 pub const MAX_PAUSE: u32 = 3600;
+/// What a kiosk waits if it does not say it, in milliseconds, and the longest wait.
+pub const KIOSK_RESTART: u32 = 300_000;
+pub const MAX_RESTART: u32 = 24 * 3_600_000;
 
 /// Which slides a show presents.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -34,12 +37,15 @@ pub struct ShowSettings {
     pub pause: u32,
     /// Slides go on by themselves after their time, if they have one.
     pub use_timings: bool,
+    /// In a kiosk nobody can change the slide but with its links: after how many milliseconds
+    /// without use it goes back to the first one.
+    pub kiosk: Option<u32>,
     pub range: ShowRange,
     pub custom: Vec<CustomShow>,
 }
 impl Default for ShowSettings {
     fn default() -> Self {
-        ShowSettings { looping: false, pause: 0, use_timings: true, range: ShowRange::All, custom: vec![] }
+        ShowSettings { looping: false, pause: 0, use_timings: true, kiosk: None, range: ShowRange::All, custom: vec![] }
     }
 }
 
@@ -49,6 +55,7 @@ pub(super) struct Stored {
     looping: bool,
     pause: u32,
     use_timings: bool,
+    kiosk: Option<u32>,
     from: Option<u32>,
     current: Option<usize>,
     custom: Vec<(String, Vec<u32>)>,
@@ -74,7 +81,9 @@ impl Editor {
         }
         let Some(x) = self.props_part().and_then(|p| self.q.xml(&p).ok()) else { return s };
         let Some(pr) = x.child("showPr") else { return s };
-        s.looping = matches!(pr.attr("loop"), Some("1" | "true"));
+        s.kiosk = pr.child("kiosk").map(|k| k.num("restart").unwrap_or(KIOSK_RESTART));
+        // A kiosk always begins again.
+        s.looping = matches!(pr.attr("loop"), Some("1" | "true")) || s.kiosk.is_some();
         // PPTX has no place for it: an extension of ours.
         let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(page::ODF_URI))).and_then(|e| e.child("odf"));
         s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);
@@ -110,7 +119,7 @@ impl Editor {
             (None, Some(k)) if k > 0 => ShowRange::From(k),
             _ => ShowRange::All,
         };
-        ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, range, custom }
+        ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, kiosk: s.kiosk, range, custom }
     }
     pub fn set_show_settings(&mut self, x: &ShowSettings) -> R<()> {
         let sid = |k: &usize| self.state.slides.get(*k).map(|d| d.sid);
@@ -123,7 +132,7 @@ impl Editor {
             ShowRange::From(k) => (sid(&k).filter(|_| k > 0), None),
             ShowRange::Custom(c) => (None, Some(c).filter(|c| *c < custom.len())),
         };
-        let s = Stored { looping: x.looping, pause: x.pause.min(MAX_PAUSE), use_timings: x.use_timings, from, current, custom };
+        let s = Stored { looping: x.looping || x.kiosk.is_some(), kiosk: x.kiosk.map(|k| k.min(MAX_RESTART)), pause: x.pause.min(MAX_PAUSE), use_timings: x.use_timings, from, current, custom };
         if s == self.stored() {
             return Ok(());
         }
@@ -201,6 +210,14 @@ impl Editor {
         }
         if let Some(l) = ext.filter(|l| l.elems().next().is_some()) {
             pr.children.push(Child::E(l));
+        }
+        let now = pr.child("kiosk").map(|k| k.attr("restart").and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(KIOSK_RESTART));
+        if now != s.kiosk {
+            for k in ["present", "browse", "kiosk"] {
+                pr.remove(k);
+            }
+            let k = a.from_text(&s.kiosk.map_or(format!("<{p}:present/>"), |ms| format!("<{p}:kiosk restart=\"{ms}\"/>")));
+            insert(&mut pr, k, &["present", "browse", "kiosk", "sldAll", "sldRg", "custShow", "penClr", "extLst"]);
         }
         pr.children.retain(|h| !matches!(h, Child::E(e) if e.is("sldAll") || e.is("sldRg") || e.is("custShow")));
         let pos = |sid: u32| self.state.slides.iter().position(|d| d.sid == sid);

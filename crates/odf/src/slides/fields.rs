@@ -3,12 +3,16 @@
 //! `ro:fields`, that other programs skip: runs apart by U+001F, each with a letter first (`t` a
 //! text, `n` the slide's name, `f` the file's name and its part, `a` the author).
 use super::dom::xml_escape;
-use super::model::{Body, Char, Field, Run, FILE_PARTS};
+use super::model::{Body, Char, Class, Field, Kind, Pres, Run, Shape, FILE_PARTS};
+use std::collections::HashSet;
 
 const APART: char = '\u{1f}';
 /// XML has no U+001F: a private character stands for it.
 const WRITTEN: char = '\u{e01f}';
 const MAX_RUNS: usize = 200;
+/// Letters of a name taken from a title, and pages that may have the same one.
+const MAX_NAME: usize = 200;
+const MAX_SAME: usize = 100;
 
 /// The attribute of a footer, or nothing if it is all text.
 pub fn attr(b: &Body) -> String {
@@ -59,6 +63,41 @@ pub fn read(s: &str, text: &str, c: &Char) -> Vec<Run> {
     } else {
         vec![Run::Text(text.into(), c.clone())]
     }
+}
+
+/// LibreOffice shows in the field of the slide's title the name of its page. The slides without a
+/// name of their own where that field is seen get that of their title; `ro:title` tells it apart.
+pub fn name_by_title(p: &mut Pres) {
+    let masters: Vec<bool> = p.masters.iter().map(|m| shows_name(&m.shapes)).collect();
+    let mut used: HashSet<String> = p.slides.iter().filter_map(|l| l.name.clone()).collect();
+    for l in &mut p.slides {
+        let own = l.name.as_ref().is_some_and(|n| !super::read_odp::is_auto_name(n));
+        if own || !(shows_name(&l.shapes) || l.show_master_shapes && masters.get(l.master) == Some(&true)) {
+            continue;
+        }
+        let title = l.shapes.iter().filter(|f| !f.empty && f.placeholder.is_some_and(|m| matches!(m.class, Class::Title | Class::CenteredTitle))).find_map(|f| f.text.as_ref());
+        let words: Vec<String> = title.into_iter().flat_map(|t| &t.paragraphs).flat_map(|p| p.text().split_whitespace().map(String::from).collect::<Vec<_>>()).collect();
+        let title: String = words.join(" ").chars().take(MAX_NAME).collect();
+        if title.is_empty() || super::read_odp::is_auto_name(&title) {
+            continue;
+        }
+        // Links find a page by its name, so there cannot be two with the same.
+        let Some(name) = std::iter::once(title.clone()).chain((2..MAX_SAME).map(|k| format!("{title} ({k})"))).find(|n| !used.contains(n)) else { continue };
+        used.insert(name.clone());
+        (l.name, l.titled) = (Some(name), true);
+    }
+}
+fn shows_name(v: &[Shape]) -> bool {
+    let has = |b: &Body| b.paragraphs.iter().flat_map(|p| &p.runs).any(|r| matches!(r, Run::Field(Field::PageName, ..)));
+    // A footer is declared as text.
+    v.iter().filter(|f| f.placeholder.is_none_or(|m| m.class != Class::Footer)).any(|f| {
+        f.text.as_ref().is_some_and(|t| has(t))
+            || match &f.kind {
+                Kind::Group(v) => shows_name(v),
+                Kind::Table(t) => t.rows.iter().flat_map(|r| &r.1).any(|c| has(&c.body)),
+                _ => false,
+            }
+    })
 }
 
 #[cfg(test)]
