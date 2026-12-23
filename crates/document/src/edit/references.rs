@@ -530,9 +530,12 @@ impl Editor {
         // What was being typed before is not part of it.
         self.close_step();
         let mark = self.step_mark();
+        self.gathering += 1;
         let r = f(self);
+        self.gathering -= 1;
         if r.is_ok() {
             self.merge_since(mark);
+            self.forget_old_steps(MAX_WEIGHT);
         } else {
             for _ in 0..self.steps_since(mark) {
                 self.undo(false);
@@ -590,4 +593,64 @@ pub(super) fn field_text(p: &Elem, c: &Field, o: &mut String) {
             _ => {}
         }
     });
+}
+
+#[cfg(test)]
+mod undo_tests {
+    use super::super::*;
+
+    /// What can be undone has a limit by its size, the last step is always there, and an operation of
+    /// many steps fails or is undone as one however long the day has been.
+    #[test]
+    fn undo_is_limited_by_size() {
+        let mut e = Editor::blank();
+        let at = e.start();
+        let mut s = e.write((at, at), &"palabra ".repeat(200), &[]).unwrap();
+        for i in 0..30 {
+            e.format_value((at, s.1), &[CharFormat::Size(10. + i as f32)]).unwrap();
+        }
+        assert!(e.done.len() > 30 && e.done[5].weight > 1600);
+        let each = e.done[20].weight;
+        e.forget_old_steps(each * 4);
+        assert!((3..=5).contains(&e.done.len()), "{}", e.done.len());
+        e.forget_old_steps(0);
+        assert_eq!(e.done.len(), 1);
+        let xml = e.tree.write();
+        let many = |e: &mut Editor, s: &mut Selection| (0..MAX_STEPS + 20).try_for_each(|_| e.split(*s).map(|x| *s = x));
+        let before = s;
+        e.as_one(|e| many(e, &mut s)).unwrap();
+        assert_eq!(e.done.len(), 2);
+        s = before;
+        e.undo(false);
+        assert!(e.tree.write() == xml);
+        assert!(e.as_one(|e| many(e, &mut s).and(Err::<(), _>(String::new()))).is_err());
+        assert!(e.tree.write() == xml && e.done.len() == 1);
+    }
+
+    /// With each letter, the styles are not read again until they change, nor the comments of
+    /// other paragraphs.
+    #[test]
+    fn typing_reads_only_what_it_needs() {
+        let mut e = Editor::blank();
+        let at = e.start();
+        let s = e.write((at, at), "una palabra", &[]).unwrap();
+        e.set_comment((at, at), "ojo").unwrap();
+        let s = e.split((s.1, s.1)).unwrap();
+        let s = e.write(s, "ab", &[]).unwrap();
+        let kept = |e: &Editor| e.apart.iter().map(|(k, x)| (k.clone(), x.1.children.as_ptr())).collect::<HashMap<_, _>>();
+        let before = kept(&e);
+        let styles = before.keys().find(|k| k.ends_with("styles.xml")).unwrap().clone();
+        let s = e.write(s, "c", &[]).unwrap();
+        assert!(kept(&e) == before);
+        let (with, without) = (e.tree.root.clone(), e.place(s.1.p).unwrap().2);
+        let comments = |e: &mut Editor, x: &Elem| {
+            let p = e.parts_apart(x).unwrap();
+            p.iter().find(|x| x.0.ends_with("comments.xml")).map(|x| x.1.children.len())
+        };
+        assert_eq!((comments(&mut e, &without), comments(&mut e, &with)), (Some(0), None));
+        let b = e.q.part(&styles).unwrap();
+        e.q.set(&styles, b);
+        e.write(s, "d", &[]).unwrap();
+        assert!(kept(&e)[&styles] != before[&styles]);
+    }
 }

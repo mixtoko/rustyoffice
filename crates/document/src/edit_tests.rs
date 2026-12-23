@@ -1867,3 +1867,30 @@ fn a_change_to_all_the_text_does_not_go_over_it_for_each_paragraph() {
     e.undo(false).unwrap();
     assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
 }
+
+#[test]
+fn a_comment_on_a_word_that_begins_with_an_accent() {
+    let mut e = Editor::blank();
+    let at = e.start();
+    let s = e.write((at, at), "Índice de años", &[]).unwrap();
+    e.set_comment((at, at), "ojo").unwrap();
+    let t = e.doc.sections[0].blocks.iter().find_map(|b| if let crate::Block::Paragraph(p) = b { p.chunks.iter().find(|t| t.prop.comment.is_some()) } else { None }).unwrap();
+    assert_eq!(format!("{:?}", t.content), format!("{:?}", crate::RunContent::Text("Índice".into())));
+    // At the end it is the last one.
+    e.set_comment(s, "otro").unwrap();
+    assert_eq!(e.doc.comments.len(), 2);
+}
+/// Twenty tables one inside another, and there is always a cell for the cursor.
+#[test]
+fn tables_inside_tables_end() {
+    let mut e = Editor::blank();
+    let at = e.start();
+    let mut s = (at, at);
+    let mut n = 0;
+    while let Ok(x) = e.insert_table(s, 1, 1) {
+        (s, n) = (x, n + 1);
+        assert!(n < 100);
+    }
+    assert!(n > 5, "{n}");
+    e.write(s, "dentro", &[]).unwrap();
+}

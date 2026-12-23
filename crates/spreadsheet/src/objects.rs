@@ -244,11 +244,10 @@ impl Editor {
         let k = (480. / w as f64).min(360. / al as f64).min(1.);
         let size = ((w as f64 * k).max(1.), (al as f64 * k).max(1.));
         let p = Point { col: c.min(MAX_COLS - 1), dx: 0., row: f.min(MAX_ROWS - 1), dy: 0. };
-        let data = Arc::new(b);
         self.whole(l, (i, Range::single(f, c)), |s, l| {
             s.package.refresh();
             let drawing = s.drawing_part(i)?;
-            let (rel, svg) = s.picture_parts(&drawing, &data, svg, ext, kind)?;
+            let (rel, svg, data) = s.picture_parts(&drawing, b, svg, ext, kind)?;
             let n = edit(&mut s.package, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
@@ -329,11 +328,10 @@ impl Editor {
             return Err("La hoja está protegida".into());
         }
         let [x, y, bw, _] = bbox(&l.sheets[i], &l.sheets[i].objects[k].anchor);
-        let data = Arc::new(b);
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 let drawing = s.drawing(i).ok_or("no se encuentra el dibujo")?;
-                let (rel, svg) = s.picture_parts(&drawing, &data, svg, ext, kind)?;
+                let (rel, svg, data) = s.picture_parts(&drawing, b, svg, ext, kind)?;
                 s.touch_object(l, i, k, |t, n, h| {
                     let new = (!svg.is_empty()).then(|| t.from_text(&svg.replacen("<a:extLst", &format!("<a:extLst xmlns:a=\"{DML}/main\""), 1)));
                     let f = t.root.elems_mut().nth(n)?.child_mut("pic")?.child_mut("blipFill")?;
@@ -354,12 +352,12 @@ impl Editor {
     }
     /// Puts a picture in the file: its relationship from the drawing, and what goes in its `a:blip`
     /// for the SVG it was made from.
-    fn picture_parts(&mut self, drawing: &str, data: &[u8], svg: Option<Vec<u8>>, ext: &str, kind: &str) -> R<(String, String)> {
+    fn picture_parts(&mut self, drawing: &str, data: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, kind: &str) -> R<(String, String, Arc<Vec<u8>>)> {
         self.package.refresh();
         let q = &mut self.package;
         let free = |q: &ooxml::Package, n: &str, e: &str| (1..).map(|k| format!("xl/{n}{k}.{e}")).find(|p| !q.exists(p)).unwrap_or_default();
         let part = free(q, "media/image", if ext == "jpg" { "jpeg" } else { ext });
-        let rel = add_part(q, drawing, &part, data.to_vec(), "image", kind).map_err(err)?;
+        let rel = add_part(q, drawing, &part, data, "image", kind).map_err(err)?;
         let svg = match svg {
             Some(b) => {
                 let part = free(q, "media/image", "svg");
@@ -367,7 +365,9 @@ impl Editor {
             }
             None => String::new(),
         };
-        Ok((rel, svg))
+        // The one the file keeps, not another copy.
+        let data = q.shared(&part).map_err(err)?;
+        Ok((rel, svg, data))
     }
     pub(crate) fn touch_object(&mut self, l: &mut Workbook, i: usize, k: usize, f: impl FnOnce(&mut Tree, usize, &mut Sheet) -> Option<()>) -> R<()> {
         if l.sheets[i].forbids(crate::protection::Permission::Objects) {

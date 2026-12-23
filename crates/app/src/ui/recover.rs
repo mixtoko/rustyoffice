@@ -37,6 +37,10 @@ pub(crate) struct Recovery {
     /// Copied version of each tab.
     copied: HashMap<u64, u64>,
     armed: bool,
+    /// The timer went off when it was not the time: as soon as it is, without the whole wait again.
+    due: bool,
+    /// The next drawing is because of the timer: nobody is using the application.
+    woke: bool,
     /// Tabs whose key has been worked out for automatic saving.
     derived: HashSet<u64>,
     /// Copies with a password, waiting for it.
@@ -232,8 +236,20 @@ impl App {
         if r.storage.is_none() {
             return;
         }
-        r.activity = Some(Instant::now());
-        if r.armed || !self.tabs.iter().any(|p| self.pending(p)) {
+        if !std::mem::take(&mut r.woke) {
+            r.activity = Some(Instant::now());
+        }
+        if r.armed {
+            return;
+        }
+        if !self.tabs.iter().any(|p| self.pending(p)) {
+            self.common.recovery.due = false;
+            return;
+        }
+        if self.common.recovery.due {
+            if !self.in_the_middle() {
+                self.arm(IDLE);
+            }
             return;
         }
         let a = crate::settings::current();
@@ -257,6 +273,11 @@ impl App {
         }
     }
     fn arm(&mut self, wait: Duration) {
+        // In the fuzzer the timer goes off when it is told to.
+        if cfg!(all(feature = "typing", not(test))) {
+            self.common.recovery.armed = true;
+            return;
+        }
         let em = self.sender.clone();
         let h = std::thread::Builder::new().name("reloj".into()).stack_size(64 << 10).spawn(move || {
             std::thread::sleep(wait);
@@ -270,13 +291,19 @@ impl App {
         if self.common.recovery.storage.is_none() {
             return;
         }
-        // With the user in the middle of something, it waits for them to stop.
-        let busy = self.prompt.is_some() || self.menu.is_some() || self.dnd != Drag::No;
+        // The window draws after every event.
+        (self.common.recovery.woke, self.common.recovery.due) = (true, true);
+        // With the user in the middle of something, it waits for them to stop: that is drawn.
+        if self.in_the_middle() {
+            return;
+        }
         let typing = self.tabs.get(self.current).is_some_and(|p| is_typing(p) || self.unaccepted(p.id).is_some());
         let idle = self.common.recovery.last.filter(|_| typing).map_or(IDLE, |t| (t * PAUSE).clamp(IDLE, MAX_PAUSE));
-        if busy || self.common.recovery.activity.is_some_and(|t| t.elapsed() < idle) {
-            return self.arm(IDLE);
+        let still = self.common.recovery.activity.and_then(|t| idle.checked_sub(t.elapsed())).filter(|d| !d.is_zero());
+        if let Some(d) = still {
+            return self.arm(d);
         }
+        self.common.recovery.due = false;
         let Some(i) = self.tabs.iter().position(|p| self.pending(p)) else { return };
         if self.derive_first(i) {
             return;
@@ -306,6 +333,14 @@ impl App {
         });
         self.common.recovery.armed = h.is_ok();
         h.is_ok()
+    }
+    #[cfg(any(test, feature = "typing"))]
+    pub(super) fn timer_set(&self) -> bool {
+        self.common.recovery.armed
+    }
+    /// Something is half done with the mouse, or waits for an answer.
+    fn in_the_middle(&self) -> bool {
+        self.prompt.is_some() || self.menu.is_some() || self.dnd != Drag::No
     }
     fn autosaves(&self) -> bool {
         #[cfg(test)]
@@ -762,6 +797,42 @@ mod tests {
         b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         let _ = before;
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// As the window does it, drawing after every event: that is nobody using it, so the copy is
+    /// made as soon as whoever was typing stops. With a question open nothing wakes up.
+    #[test]
+    fn copied_as_soon_as_typing_stops() {
+        let d = folder("parar");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.new_document();
+        b.app.key(Key::Char('h'), Mods::default(), Some("hola"));
+        b.paint();
+        let made = |b: &mut Bench| {
+            b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(60));
+            !copies(&d).is_empty()
+        };
+        b.app.request_close(0);
+        assert!(b.app.prompt.is_some());
+        b.app.handle_event(Event::Recover);
+        b.paint();
+        assert!(!b.app.common.recovery.armed && !made(&mut b));
+        // Answered: now it is only a matter of a moment, though the timer goes off before it.
+        b.app.make(Action::Cancelled);
+        b.app.prompt = None;
+        b.paint();
+        assert!(b.app.common.recovery.armed);
+        std::thread::sleep(IDLE / 2);
+        b.app.handle_event(Event::Recover);
+        b.paint();
+        let times = (0..3).position(|_| {
+            b.wait_for(|e| matches!(e, Event::Recover));
+            b.paint();
+            made(&mut b)
+        });
+        assert!(times.is_some() && !b.app.common.recovery.armed, "{times:?}");
         std::fs::remove_dir_all(&d).ok();
     }
 

@@ -191,8 +191,8 @@ def parece_ui(s):
 
 
 # Files with no interface text: package metadata (English already) and OS bindings, whose
-# literals are registry keys, Objective-C selectors and folder names.
-SIN_INTERFAZ = ('crates/app/src/package.rs', 'crates/app/src/platform/')
+# literals are registry keys, Objective-C selectors and folder names. Nor is what the fuzzer types.
+SIN_INTERFAZ = ('crates/app/src/package.rs', 'crates/app/src/platform/', 'crates/app/src/ui/typing/')
 
 
 def rs_de(rutas):

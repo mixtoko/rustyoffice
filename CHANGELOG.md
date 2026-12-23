@@ -10,6 +10,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyWriter closed when adding a comment with the cursor before a word that begins with an accented letter** (Índice, Ñu), or with a
+  letter of another alphabet, and nothing selected.
+- **The recovery copy could be late, and the program woke up every two seconds for as long as the window was open**, if the time to make it
+  came while something was being typed, or a menu or a question was open. The copy is made as soon as the typing stops, and then the
+  program is still.
+- **After 500 changes in RustyImpress and RustyDraw, what was one change was undone in several steps.** In RustyWriter, a change that failed
+  halfway could stay half made if it was made of more than 500.
+- RustyWriter: tables could be put one inside another until the last one was not seen and nothing could be typed. It is said before.
+- **A long day with a document open costs the same at the end as at the beginning**: typing in RustyWriter no longer reads again all the
+  comments, styles and lists with each letter, saving a presentation where hundreds of pictures were put takes much less, a picture put in a
+  document, sheet or slide takes half the memory, and what can be undone has a limit by its size too.
+- **Right to left in slides:** justified text is justified, a line that starts with a bracket or a percentage has it on the right side, and the
+  number of an item has its full stop on the left.
 - **RustyImpress: printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.
 - **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
   numbered one was number 1. They are headings, with their number.

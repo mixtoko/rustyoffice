@@ -120,6 +120,11 @@ fn err(e: Error) -> String {
     e.to_string()
 }
 pub(crate) const MAX_STEPS: usize = 500;
+/// Bytes that what can be undone may take: replacing a word all over a long document, or deleting
+/// it all, keeps a copy of it each time.
+pub(crate) const MAX_WEIGHT: usize = 128 << 20;
+/// Tables inside others that can be made here. The reader goes a little further.
+const MAX_TABLES_INSIDE: usize = 20;
 
 /// Position in a paragraph, in bytes of `Paragraph::logical`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -193,6 +198,11 @@ struct Step {
     opened: bool,
     /// Where it was looked for in what it replaced, before and after.
     within: Vec<find_format::Moved>,
+    /// Bytes that `changes` takes.
+    weight: usize,
+}
+fn weight(v: &[Subst]) -> usize {
+    v.iter().flat_map(|s| &s.new_ones).map(Child::weight).sum()
 }
 /// Paragraphs copied with their format, and the part they come from: pictures and links are named
 /// in its relationships. Last, whether what was copied stops inside its last paragraph: its format is
@@ -234,6 +244,9 @@ pub struct Editor {
     /// Prefix of the Word elements.
     pre: String,
     images: Images,
+    /// Styles, lists, settings and theme as last read, with what the package had: they are looked
+    /// at with every letter typed.
+    apart: HashMap<String, (Option<std::sync::Arc<Vec<u8>>>, ooxml::xml::Node)>,
     pub doc: Document,
     /// Editable paragraphs, in order.
     ids: Vec<u32>,
@@ -258,6 +271,8 @@ pub struct Editor {
     /// It put or took away some linked text box.
     links_touched: bool,
     done: Vec<Step>,
+    /// Inside operations made of several steps, one inside another.
+    gathering: usize,
     undone: Vec<Step>,
     next: u64,
     /// State the document is left in when everything is undone.
@@ -1030,6 +1045,7 @@ impl Editor {
             next_rev: 0,
             pre,
             images: Default::default(),
+            apart: Default::default(),
             doc: Document::default(),
             ids: vec![],
             order: HashMap::new(),
@@ -1044,6 +1060,7 @@ impl Editor {
             links_touched: false,
             moved_marks: false,
             done: vec![],
+            gathering: 0,
             undone: vec![],
             next: 1,
             base: 0,
@@ -1105,7 +1122,7 @@ impl Editor {
         }
         let mut root = self.tree.root.childless();
         root.children.push(Child::E(body));
-        let mut parts = crate::reader::Parts::new();
+        let mut parts = self.parts_apart(&root)?;
         for r in self.q.relationships(&self.part).into_values() {
             let end = r.kind == "endnotes";
             if end || r.kind == "footnotes" {
@@ -1113,7 +1130,11 @@ impl Editor {
                 parts.insert(r.target, ooxml::xml::Node::read(format!("<v>{empty}</v>").as_bytes()).ok()?);
             }
         }
-        let mut d = Document::read_with(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts).ok()?;
+        let d = Document::read_with(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts);
+        for (k, x) in &mut self.apart {
+            x.1 = parts.remove(k).unwrap_or_default();
+        }
+        let mut d = d.ok()?;
         if d.notes.len() != 2 * n {
             return None;
         }
@@ -1128,6 +1149,34 @@ impl Editor {
             }));
         }
         Some((v.into_iter(), d.has_changes))
+    }
+    /// The parts that say how paragraphs look, read only when they are others: `read_alone` puts
+    /// them back in `apart`. The comments, that may be many, only if there is one in `root`.
+    fn parts_apart(&mut self, root: &Elem) -> Option<crate::reader::Parts> {
+        let mut commented = false;
+        root.walk(&mut |x| commented |= x.local().starts_with("comment"));
+        let mut old = std::mem::take(&mut self.apart);
+        let mut parts = crate::reader::Parts::new();
+        for r in self.q.relationships(&self.part).into_values() {
+            if !commented && matches!(r.kind.as_str(), "comments" | "commentsExtended") {
+                parts.insert(r.target, ooxml::xml::Node::read(b"<v/>").ok()?);
+                continue;
+            }
+            if r.external || !matches!(r.kind.as_str(), "styles" | "numbering" | "settings" | "theme") {
+                continue;
+            }
+            let now = self.q.changed(&r.target);
+            let x = match old.remove(&r.target) {
+                Some((b, x)) if b.as_ref().map(std::sync::Arc::as_ptr) == now.as_ref().map(std::sync::Arc::as_ptr) && !x.name.is_empty() => x,
+                _ => match self.q.xml(&r.target) {
+                    Ok(x) => x,
+                    Err(_) => continue,
+                },
+            };
+            self.apart.insert(r.target.clone(), (now, Default::default()));
+            parts.insert(r.target, x);
+        }
+        Some(parts)
     }
     /// Reads a single paragraph again if it does not affect the rest. The normal case when typing.
     fn reread_paragraph(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
@@ -1960,11 +2009,9 @@ impl Editor {
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed, within });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, within });
                 self.next += 1;
-                if self.done.len() > MAX_STEPS {
-                    self.base = self.done.remove(0).id;
-                }
+                self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
             }
             Err(e) => {
@@ -1973,6 +2020,23 @@ impl Editor {
                 self.reread()?;
                 Err(e)
             }
+        }
+    }
+    /// Only so many steps can be undone, and so many bytes of them. In the middle of an operation
+    /// all are kept: it may have to be undone.
+    pub(crate) fn forget_old_steps(&mut self, most: usize) {
+        if self.gathering > 0 {
+            return;
+        }
+        let mut total: usize = self.done.iter().map(|p| p.weight).sum();
+        let old = self.done.iter().enumerate().take_while(|(i, p)| {
+            let more = self.done.len() - i > MAX_STEPS || total > most && i + 1 < self.done.len();
+            total -= p.weight;
+            more
+        });
+        let n = old.count();
+        if let Some(p) = self.done.drain(..n).last() {
+            self.base = p.id;
         }
     }
     pub fn undo(&mut self, redo: bool) -> Option<Selection> {
@@ -1984,7 +2048,7 @@ impl Editor {
         let sel = if redo { p.after } else { p.before };
         // Back to where it was, or to where it was left.
         let moved = if redo { p.within.clone() } else { p.within.iter().rev().map(|(p, a, b)| (*p, b.clone(), a.clone())).collect() };
-        let q = Step { changes: other_ones, opened: false, ..p };
+        let q = Step { weight: weight(&other_ones), changes: other_ones, opened: false, ..p };
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
         self.follow_within(moved);
@@ -3236,6 +3300,12 @@ impl Editor {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
             let (pp, i, now) = e.place(cur.p)?;
+            // Deeper than what is read there would be no cell where the cursor could be.
+            let root = e.root(pp);
+            let path = root.path(pp).unwrap_or_default();
+            if (0..=path.len()).filter(|n| root.at_path(&path[..*n]).is_some_and(|x| x.is("tbl"))).count() >= MAX_TABLES_INSIDE {
+                return Err("contenido demasiado anidado, no visible".into());
+            }
             // In a right-to-left paragraph the first column is on the right, and its cells are written that way.
             let rtl = now.child("pPr").is_some_and(|p| table_tools::is_on(p, "bidi"));
             let (visual, bidi) = if rtl { ("<w:bidiVisual/>", "<w:bidi/>") } else { ("", "") };
