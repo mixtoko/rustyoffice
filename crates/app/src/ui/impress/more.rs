@@ -80,6 +80,8 @@ pub(in crate::ui) struct Extra {
     pub export: Option<super::stroke::draw_image::Job>,
     /// Shapes the next picture chosen will fill.
     pub fill_picture: Vec<u32>,
+    /// The dialog of the area wants that picture: still to be asked for, or waiting.
+    pub fill_ask: Option<bool>,
     /// The shapes that go in front of, or behind, the next one clicked.
     pub beside: Option<(Vec<u32>, bool)>,
     pub last_copy: Option<super::arrange::LastCopy>,

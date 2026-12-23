@@ -30,6 +30,7 @@ mod text_language;
 mod words;
 pub mod dos;
 pub mod drawing_scale;
+pub mod embedded;
 pub mod groups;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
@@ -290,7 +291,7 @@ impl Package {
         let (crc, len) = match self.changes.get(&k) {
             Some((_, b)) => {
                 let b = b.as_ref()?;
-                (crc32(b), b.len() as u64)
+                return Some(fingerprint(b));
             }
             None => {
                 let i = *self.index.get(&k)?;
@@ -378,6 +379,10 @@ impl Package {
     }
 }
 
+/// What `Package::fingerprint` says of a part with these bytes.
+pub fn fingerprint(b: &[u8]) -> u64 {
+    (crc32(b) as u64) << 32 | (b.len() as u64 & 0xFFFF_FFFF)
+}
 /// The checksum ZIP uses.
 fn crc32(b: &[u8]) -> u32 {
     const T: [u32; 256] = {

@@ -343,6 +343,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(circles());
     v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(grouped());
     v.extend(timeline());
     v.extend(links());
     v.extend(controls());
@@ -565,6 +566,23 @@ fn slicers() -> Vec<Vec<u8>> {
         let _ = e.choose_slicer(&mut l, 0, o, 1, false);
     }
     e.bytes(&l).into_iter().collect()
+}
+
+/// Shapes and a picture in a group, and others that follow the cells or not, as XLSX and ODS.
+fn grouped() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, objects_many::Hold, shapes::Shape, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    for (k, kind) in ["rect", "ellipse", "rightArrow", "rect", "ellipse"].iter().enumerate() {
+        let at = k as f64 * 40.;
+        let _ = e.insert_shape(&mut l, 0, [10. + at, 90. - at / 2., 70., 40.], &Shape { text: format!("{k}"), ..Shape::new(kind) });
+    }
+    let _ = e.insert_image(&mut l, 0, (3, 3), pictures().swap_remove(0), "jpg", (40, 24));
+    let _ = (e.hold_items(&mut l, 0, &[3], Hold::Moves), e.hold_items(&mut l, 0, &[4], Hold::Nothing));
+    let _ = e.group_items(&mut l, 0, &[0, 1, 5]);
+    let Ok(x) = e.bytes(&l) else { return vec![] };
+    odf::sheets::from_xlsx(&x).map(|o| o.bytes).into_iter().chain([x]).collect()
 }
 
 /// Pivot tables with dates, numbers and texts in groups, with slicers of them.
@@ -914,6 +932,42 @@ pub fn docx() -> Vec<Vec<u8>> {
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
 /// the same with a password.
+/// Documents with others inside, and the containers of OLE they may come in.
+pub fn embedded() -> Vec<Vec<u8>> {
+    use ooxml::embedded::by_ext;
+    let mut v = vec![];
+    let mut q = spreadsheet::blank::template("Datos");
+    let (Ok(xlsx), Ok(docx)) = (q.write(), document::edit::Editor::blank().bytes()) else { return v };
+    let Ok(odt) = odf::text::from_docx(&docx).map(|c| c.bytes) else { return v };
+    let native = {
+        let mut r = vec![2, 0];
+        r.extend(b"nota.txt\0C:\\nota.txt\0\0\0\x03\0\x03\0\0\0C:\0\x04\0\0\0hola");
+        let mut b = (r.len() as u32).to_le_bytes().to_vec();
+        b.extend(r);
+        b
+    };
+    let ole = [("Package", xlsx.clone()), ("EmbeddedOdf", odt.clone()), ("\u{1}Ole10Native", native), ("CONTENTS", b"%PDF-1.4 nada".to_vec())].map(|(n, b)| crate::cfb::write(&[("\u{1}CompObj".into(), vec![0; 40]), (n.into(), b)]));
+    let png = z(&[("x", String::new())]);
+    let inside = [(xlsx, "xlsx"), (odt, "odt"), (ole[2].clone(), "docx")];
+    let mut e = document::edit::Editor::blank();
+    let mut s = (e.start(), e.start());
+    for (b, ext) in &inside {
+        let Some(f) = by_ext(ext) else { continue };
+        if let Ok(n) = e.insert_embedded(s, b.clone(), &f, png.clone(), (120., 60.)) {
+            s = n;
+        }
+    }
+    v.extend(e.bytes());
+    let mut e = presentation::edit::Editor::blank();
+    for (b, ext) in &inside {
+        let Some(f) = by_ext(ext) else { continue };
+        let _ = e.insert_embedded(0, b.clone(), &f, png.clone(), (120., 60.));
+    }
+    v.extend(e.bytes());
+    v.extend(ole);
+    v
+}
+
 pub fn binary() -> Vec<Vec<u8>> {
     let mut v = vec![
         include_bytes!("../../binary/tests/fixtures/mixed.doc").to_vec(),

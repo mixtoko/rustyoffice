@@ -242,3 +242,17 @@ menú
 sin fecha
 # Text of a document of the tests.
 del grupo
+Adobe Acrobat
+AutoCAD
+ChemDraw
+CorelDRAW
+Foxit
+MathType
+Microsoft Equation
+Microsoft Excel
+Microsoft PowerPoint
+Microsoft Project
+Microsoft Visio
+Microsoft Word
+Origin
+LibreOffice

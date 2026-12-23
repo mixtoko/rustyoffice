@@ -1,6 +1,6 @@
 //! Shadow, transparency and rounded corners of shapes and pictures, and what a picture hides.
 use super::*;
-use crate::shadow::Shadow;
+use crate::shadow::{Shadow, Shine};
 use ooxml::picture::Look;
 
 const EFFECT_ORDER: &[&str] = &["blur", "fillOverlay", "glow", "innerShdw", "outerShdw", "prstShdw", "reflection", "softEdge"];
@@ -62,6 +62,45 @@ impl Editor {
                 insert(l, n, EFFECT_ORDER);
             }
             true
+        })
+    }
+    /// Glow, soft edges and reflection of the shapes; what is `None` stays as it is. `shown` is
+    /// the shadow each one shows: it stays when it was not its own but its style's.
+    pub fn set_shine(&mut self, i: usize, shown: &[(u32, Option<Shadow>)], now: Shine, change: [bool; 3]) -> R<()> {
+        let ids: Vec<u32> = shown.iter().map(|s| s.0).collect();
+        let mut from_style = vec![];
+        self.group(|e| {
+            e.each_shape(i, &ids, |x, s, pa| {
+                if !matches!(s.local(), "sp" | "pic" | "cxnSp") {
+                    return false;
+                }
+                let id = s.id;
+                let Some(sp) = s.child_mut("spPr") else { return false };
+                sp.remove("effectDag");
+                if sp.child("effectLst").is_none() {
+                    let l = x.new(&format!("{pa}:effectLst"));
+                    insert(sp, l, SPPR_ORDER);
+                    from_style.push(id);
+                }
+                let l = sp.child_mut("effectLst").expect("effectLst");
+                let made = [
+                    now.glow.map(|(c, a, r)| format!("<{pa}:glow rad=\"{}\"><{pa}:srgbClr val=\"{:06X}\"><{pa}:alpha val=\"{}\"/></{pa}:srgbClr></{pa}:glow>", emu(r.clamp(0., 500.)), c & 0xFFFFFF, (a.clamp(0., 1.) * 100_000.).round() as i64)),
+                    now.soft.map(|r| format!("<{pa}:softEdge rad=\"{}\"/>", emu(r.clamp(0., 500.)))),
+                    now.mirror.then(|| format!("<{pa}:reflection stA=\"50000\" endA=\"0\" endPos=\"50000\" dir=\"5400000\" sy=\"-100000\" algn=\"bl\"/>")),
+                ];
+                for ((k, n), _) in ["glow", "softEdge", "reflection"].into_iter().zip(made).zip(change).filter(|x| x.1) {
+                    l.remove(k);
+                    if let Some(n) = n {
+                        let n = x.from_text(&n);
+                        insert(l, n, EFFECT_ORDER);
+                    }
+                }
+                true
+            })?;
+            for (id, s) in shown.iter().filter(|s| s.1.is_some() && from_style.contains(&s.0)) {
+                e.set_shadow(i, &[*id], *s)?;
+            }
+            Ok(())
         })
     }
     /// Radius of the corners, in points: a rectangle or picture becomes a rounded one, or back.
@@ -224,6 +263,29 @@ mod tests {
         e.set_corner(0, &[(id, v.bbox)], 0.).unwrap();
         let look = view(&mut e, id).1.look;
         assert_eq!((look.shadow, look.corner), (None, Some(0.)));
+    }
+    #[test]
+    fn glow_soft_edge_and_reflection() {
+        let mut e = Editor::blank();
+        let id = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+        let shadow = Some(Shadow { color: 0x102030, opacity: 0.5, blur: 6., distance: 10., angle: 90. });
+        let steps = e.done.len();
+        let want = Shine { glow: Some((0xFF8800, 0.6, 8.)), soft: Some(5.), mirror: true };
+        e.set_shine(0, &[(id, shadow)], want, [true; 3]).unwrap();
+        assert_eq!(e.done.len(), steps + 1);
+        let look = view(&mut e, id).1.look;
+        assert_eq!((look.shine, look.shadow), (want, shadow));
+        let mut e2 = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!(e2.draw(0, &mut Fonts::default()).unwrap().1.last().unwrap().look.shine, want);
+        // Only what is asked for changes, and the shadow is not made again.
+        e.set_shadow(0, &[id], None).unwrap();
+        e.set_shine(0, &[(id, shadow)], Shine::default(), [false, true, false]).unwrap();
+        let look = view(&mut e, id).1.look;
+        assert_eq!((look.shine, look.shadow), (Shine { soft: None, ..want }, None));
+        for _ in 0..3 {
+            assert!(e.undo(false));
+        }
+        assert_eq!(view(&mut e, id).1.look.shine, Shine::default());
     }
     #[test]
     fn crop_and_transparency_of_a_picture() {

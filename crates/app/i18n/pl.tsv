@@ -4206,6 +4206,74 @@ Modo quiosco	Tryb kiosku
 Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
 escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.
+Abajo a la derecha	U dołu po prawej
+Abajo a la izquierda	U dołu po lewej
+Arriba a la derecha	U góry po prawej
+Arriba a la izquierda	U góry po lewej
+Añadir un color	Dodaj kolor
+Celosía	Krata
+Centro (%)	Środek (%)
+Colocación	Położenie
+Confeti grande	Duże konfetti
+Confeti pequeño	Małe konfetti
+Cuadros grandes	Duża szachownica
+Cuadros pequeños	Mała szachownica
+En mosaico	Sąsiadująco
+Esferas	Kule
+Estirada	Rozciągnięty
+Hierba	Kępki
+Ladrillos	Cegły
+Ladrillos en diagonal	Cegły ukośne
+Llenar sin deformar	Wypełnij bez zniekształcania
+Ondas	Fale
+Posición (%)	Pozycja (%)
+Puntos al {} %	Punkty {}%
+Rectangular	Prostokątny
+Reflejado	Lustrzany
+Rejilla de puntos	Siatka z kropek
+Rombos	Romby
+Rombos de puntos	Romby z kropek
+Rombos rellenos	Pełne romby
+Tamaño (%)	Rozmiar (%)
+Tejas	Dachówki
+Tejido	Splot
+Tela escocesa	Szkocka krata
+Una vez, a su tamaño	Raz, w oryginalnym rozmiarze
+elige antes una imagen	najpierw wybierz obraz
+un degradado necesita colores	gradient potrzebuje kolorów
+Anchura (pt)	Szerokość (pt)
+Bordes suaves	Miękkie krawędzie
+Centrado a lo ancho	Wyśrodkowany na szerokość
+Girado a la derecha	Obrócony w prawo
+Girado a la izquierda	Obrócony w lewo
+Letras apiladas	Litery jedna pod drugą
+Reflejo	Odbicie
+Resplandor	Poświata
+Pasar sola a los segundos:	Przejdź samoczynnie po (sekundach):
+el tiempo tiene que ser un número de segundos	czas musi być liczbą sekund
+Abrir el objeto	Otwórz obiekt
+Desde un archivo…	Z pliku…
+El documento no trae lo que tiene dentro el objeto	Dokument nie zawiera treści obiektu
+el documento que lo contiene ya no está abierto	dokument, który go zawiera, nie jest już otwarty
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Dokument, który go zawiera, nie jest już otwarty: zapisz go w innym pliku
+el objeto es demasiado grande	obiekt jest za duży
+el objeto ya no está en el documento	obiektu nie ma już w dokumencie
+Elige antes un objeto pulsando en él	Najpierw wybierz obiekt, klikając go
+Este objeto es de otro programa: {}	Ten obiekt pochodzi z innego programu: {}
+Este objeto es un enlace a otro archivo: {}	Ten obiekt jest łączem do innego pliku: {}
+Este objeto lleva dentro un archivo: {}	Ten obiekt zawiera plik: {}
+Guardado en el documento que lo contiene	Zapisano w dokumencie, który go zawiera
+Guardar una copia del objeto…	Zapisz kopię obiektu…
+No se ha podido poner en el documento lo que has guardado del objeto	Nie udało się umieścić w dokumencie tego, co zapisano w obiekcie
+No se puede abrir: {}	Nie można otworzyć: {}
+no se puede poner un archivo con contraseña o de otro formato	nie można wstawić pliku z hasłem ani w innym formacie
+Objeto	Obiekt
+objeto::Presentación	Prezentacja
+Objeto actualizado	Zaktualizowano obiekt
+Objeto de {}	Obiekt z {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice nie otwiera ani nie uruchamia jego zawartości. Możesz zapisać kopię i otworzyć ją w odpowiednim programie, jeśli ufasz osobie, która przysłała dokument.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Widoczny jest ostatni zapisany obraz obiektu. RustyOffice nie otwiera tego łącza.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	można wstawiać tylko teksty, arkusze kalkulacyjne, prezentacje i rysunki
 Título 1	Nagłówek 1
 Título 2	Nagłówek 2
 Título 3	Nagłówek 3
@@ -4268,7 +4336,6 @@ Insertar: {}	Wstaw: {}
 Exacto {} pt	Dokładnie {} pt
 Mínimo {} pt	Co najmniej {} pt
 Usuario	Użytkownik
-Objeto	Obiekt
 Campo	Pole
 Imagen externa	Obraz zewnętrzny
 Imagen {} no compatible	Nieobsługiwany obraz {}
@@ -4336,3 +4403,16 @@ rombo	romb
 arroba	małpa at
 almohadilla	krzyżyk kratka
 Entero	Całkowita
+Título y contenido	Tytuł i zawartość
+Organizar los objetos	Rozmieść obiekty
+Ajustar a la celda	Dopasuj do komórki
+Al cambiar las celdas	Gdy komórki się zmieniają
+Algunos objetos no se pueden copiar	Niektórych obiektów nie można skopiować
+Arrastra un recuadro para elegir objetos. Esc para terminar	Przeciągnij ramkę, aby wybrać obiekty. Esc kończy
+Elige antes dos objetos o más	Najpierw wybierz co najmniej dwa obiekty
+Elige antes tres objetos o más	Najpierw wybierz co najmniej trzy obiekty
+Mover con las celdas sin cambiar de tamaño	Przenoś z komórkami bez zmiany rozmiaru
+Mover y cambiar de tamaño con las celdas	Przenoś i zmieniaj rozmiar z komórkami
+No mover ni cambiar con las celdas	Nie przenoś ani nie zmieniaj rozmiaru z komórkami
+Posición y tamaño…	Położenie i rozmiar…
+Seleccionar objetos	Zaznacz obiekty

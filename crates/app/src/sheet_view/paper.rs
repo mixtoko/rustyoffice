@@ -45,11 +45,11 @@ impl SheetView {
             areas = vec![r];
         }
         if areas.is_empty() {
-            areas.push(self.content_range(h, f)?);
+            areas.push(self.content_range(h, f, false)?);
         }
         // Whole columns or rows go as far as there is something, not to the end of the sheet.
         if areas.iter().any(|r| r.f1 >= MAX_ROWS - 1 || r.c1 >= MAX_COLS - 1) {
-            let there = self.content_range(h, f)?;
+            let there = self.content_range(h, f, false)?;
             for r in &mut areas {
                 if r.f1 >= MAX_ROWS - 1 {
                     r.f1 = there.f1.max(r.f0);
@@ -85,19 +85,15 @@ impl SheetView {
         });
         Some(overlay::PageLayout { areas: areas.collect(), scale: k })
     }
-    /// Up to where there is something to show, counting what spills out of its cell.
-    fn content_range(&self, h: &Arc<Sheet>, f: &mut Fonts) -> Option<Range> {
+    /// Up to where there is something to show, counting what spills out of its cell. With `solid`,
+    /// without the cells that only have a background.
+    pub(super) fn content_range(&self, h: &Arc<Sheet>, f: &mut Fonts, solid: bool) -> Option<Range> {
         let (mut fi, mut co): (Option<u32>, Option<u32>) = (None, None);
         let mut until = |a: u32, b: u32| (fi, co) = (fi.max(Some(a)), co.max(Some(b)));
         let all = Range { f0: 0, c0: 0, f1: h.used.0.min(MAX_ROWS - 1), c1: h.used.1.min(MAX_COLS - 1) };
         let est = &self.workbook.styles;
-        for (n, (row, c)) in h.in_range(all).enumerate() {
+        for (n, (row, c)) in h.in_range(all).filter(|(_, c)| c.kind != Kind::Blank).enumerate() {
             let e = est.style(c.style);
-            let b = est.border(e);
-            let painted = e.fill.is_some() || b.left.is_some() || b.right.is_some() || b.up.is_some() || b.bottom.is_some();
-            if c.kind == Kind::Blank && !painted {
-                continue;
-            }
             until(row, c.col as u32);
             if !matches!(c.kind, Kind::Num | Kind::Blank) && !e.wrap_text && n < 20_000 {
                 let fu = est.font(e);
@@ -108,6 +104,10 @@ impl SheetView {
                 let free = (c.col as u32 + 1..=end.min(c.col as u32 + 60)).take_while(|k| h.cell(row, *k).is_none_or(|x| x.kind == Kind::Blank)).last();
                 until(row, free.unwrap_or(0));
             }
+        }
+        let last = h.in_range(all).filter(|(_, c)| c.kind != Kind::Blank).map(|(_, c)| c.col as u32).max();
+        if let Some((a, b)) = h.painted_end(est, last, solid) {
+            until(a, b);
         }
         for m in &h.merged {
             if h.cell(m.f0, m.c0).is_some_and(|c| c.kind != Kind::Blank) {

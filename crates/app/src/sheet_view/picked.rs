@@ -1,0 +1,194 @@
+//! What is chosen of the objects and controls over the cells: one or several, where they can be
+//! held, and where they would go.
+use super::*;
+use spreadsheet::objects_many::{around, Item};
+
+/// The side of the frame that is held, for each axis: -1 the first, 1 the last. With neither, it
+/// is moved.
+pub type Grip = (i8, i8);
+const GRIPS: [Grip; 8] = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
+
+/// What there is besides `SheetView::selected` and the control being arranged.
+#[derive(Default)]
+pub struct Picked {
+    /// They count while one of them is still the chosen one, and there are as many things.
+    several: Vec<Item>,
+    of: (usize, usize),
+    /// The frame around them in each part of the window, and that part.
+    frames: Vec<(Rect, Rect)>,
+    /// Where they would land when released, in pixels of the sheet.
+    pub ghosts: Vec<[f64; 4]>,
+}
+
+impl SheetView {
+    fn things(&self) -> (usize, usize) {
+        (self.idx, self.workbook.sheets.get(self.idx).map_or(0, |h| h.objects.len() * 100_000 + h.controls.len()))
+    }
+    /// The one that was chosen last.
+    pub fn main_pick(&self) -> Option<Item> {
+        match self.selected {
+            Some(k) => (k < self.workbook.sheets.get(self.idx)?.objects.len()).then_some(Item::Object(k)),
+            None => self.held_control().filter(|c| c.1).map(|c| Item::Control(c.0)),
+        }
+    }
+    /// All that are chosen, the last one at the end.
+    pub fn picks(&self) -> Vec<Item> {
+        let Some(m) = self.main_pick() else { return vec![] };
+        if self.picked.several.contains(&m) && self.picked.of == self.things() { self.picked.several.clone() } else { vec![m] }
+    }
+    /// Chooses these, and nothing else.
+    pub fn pick(&mut self, v: Vec<Item>) {
+        self.selected = None;
+        if self.held.focus.is_some_and(|f| f.2) {
+            self.held.focus = None;
+        }
+        match v.last() {
+            Some(Item::Object(k)) => self.selected = Some(*k),
+            Some(Item::Control(k)) => {
+                self.held.focus = Some((self.idx, *k, true));
+                self.held.sliding = None;
+            }
+            None => {}
+        }
+        self.picked.of = self.things();
+        self.picked.several = v;
+    }
+    /// Everything over the cells, from the back to the front.
+    pub fn all_items(&self) -> Vec<Item> {
+        let Some(h) = self.workbook.sheets.get(self.idx) else { return vec![] };
+        (0..h.objects.len()).map(Item::Object).chain((0..h.controls.len()).map(Item::Control)).collect()
+    }
+    /// The box around some, in pixels of the sheet.
+    pub fn box_of(&self, v: &[Item]) -> Option<[f64; 4]> {
+        let h = self.workbook.sheets.get(self.idx)?;
+        around(v.iter().filter_map(|x| h.item_box(*x)))
+    }
+    /// What there is under a point. A box with cells in it, only by its edge.
+    pub fn item_at(&self, x: f32, y: f32) -> Option<Item> {
+        let boxed = |k: usize| self.workbook.sheets[self.idx].controls.get(k).is_some_and(|c| c.kind == spreadsheet::controls::Kind::Group);
+        let control = self.control_at(x, y).filter(|k| !boxed(*k) || self.on_group_edge(*k, x, y));
+        control.map(Item::Control).or_else(|| self.object_at(x, y).map(Item::Object))
+    }
+    /// The handle of what is chosen that is under a point.
+    pub fn grip_at(&self, x: f32, y: f32) -> Option<Grip> {
+        if self.picked.frames.is_empty() || !inside(self.body(), x, y) {
+            return None;
+        }
+        let near = HANDLE_SIZE / 2. + 2.;
+        self.picked.frames.iter().filter(|f| inside(f.1, x, y)).find_map(|(b, _)| handles(*b).rev().find(|(_, (px, py))| (x - px).abs() <= near && (y - py).abs() <= near).map(|h| h.0))
+    }
+    /// Where what is chosen goes when it is dragged by `d`, in pixels of the sheet. With `keep`,
+    /// a corner keeps the proportion.
+    pub fn drag_items(&self, (gx, gy): Grip, d: (f32, f32), keep: bool) -> Vec<(Item, [f64; 4])> {
+        let v = self.picks();
+        let (Some(h), Some([x, y, w, t])) = (self.sheet(), self.box_of(&v)) else { return vec![] };
+        let z = f64::from(self.geo(&h).z);
+        let d = (f64::from(d.0) / z, f64::from(d.1) / z);
+        if (gx, gy) == (0, 0) {
+            let (dx, dy) = (d.0.max(-x), d.1.max(-y));
+            return v.iter().filter_map(|i| h.item_box(*i).map(|b| (*i, [b[0] + dx, b[1] + dy, b[2], b[3]]))).collect();
+        }
+        // Not smaller than can be held, unless it was already.
+        let side = |len: f64, begin: f64, g: i8, d: f64| match g {
+            1 => (len + d).max(len.min(12.)),
+            -1 => (len - d.max(-begin)).max(len.min(12.)),
+            _ => len,
+        };
+        let (mut nw, mut nt) = (side(w, x, gx, d.0), side(t, y, gy, d.1));
+        if keep && gx != 0 && gy != 0 && w > 0. && t > 0. {
+            let k = if (nw / w - 1.).abs() > (nt / t - 1.).abs() { nw / w } else { nt / t };
+            // What grows to the beginning of the sheet stops there.
+            let k = k.min(if gx < 0 { (x + w) / w } else { f64::MAX }).min(if gy < 0 { (y + t) / t } else { f64::MAX });
+            (nw, nt) = (w * k, t * k);
+        }
+        let begin = [if gx < 0 { x + w - nw } else { x }, if gy < 0 { y + t - nt } else { y }];
+        self.fit_items(&v, [begin[0], begin[1], nw, nt])
+    }
+    /// What some would be if the box around them were that one.
+    pub fn fit_items(&self, v: &[Item], to: [f64; 4]) -> Vec<(Item, [f64; 4])> {
+        let (Some(h), Some([x, y, w, t])) = (self.sheet(), self.box_of(v)) else { return vec![] };
+        if v.len() == 1 {
+            return vec![(v[0], to)];
+        }
+        let (sx, sy) = (if w > 0. { to[2] / w } else { 1. }, if t > 0. { to[3] / t } else { 1. });
+        v.iter().filter_map(|i| h.item_box(*i).map(|b| (*i, [to[0] + (b[0] - x) * sx, to[1] + (b[1] - y) * sy, b[2] * sx, b[3] * sy]))).collect()
+    }
+    /// What is whole inside of a box of the screen, from the back to the front.
+    pub fn items_inside(&self, [x, y, w, h]: Rect) -> Vec<Item> {
+        let on = |b: &Rect| b[0] >= x - 0.5 && b[1] >= y - 0.5 && b[0] + b[2] <= x + w + 0.5 && b[1] + b[3] <= y + h + 0.5;
+        let mut v: Vec<Item> = self.bboxes.iter().filter(|b| on(&b.0)).map(|b| Item::Object(b.1)).chain(self.control_boxes.iter().filter(|b| on(&b.0)).map(|b| Item::Control(b.1))).collect();
+        // In a frozen part and beside it there are two of each.
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
+    /// The one that follows with the keyboard, and it is seen.
+    pub fn next_item(&mut self, back: bool) {
+        let v = self.all_items();
+        let Some(at) = self.main_pick().and_then(|m| v.iter().position(|x| *x == m)) else { return };
+        let to = v[(at + if back { v.len() - 1 } else { 1 }) % v.len()];
+        self.pick(vec![to]);
+        self.reveal_picks();
+    }
+    pub fn reveal_picks(&mut self) {
+        if let Some((h, b)) = self.sheet().zip(self.box_of(&self.picks())) {
+            self.reveal_box(&h, b);
+        }
+    }
+    /// They drawn together, with the corner of the box around them at the origin, and its size.
+    pub fn drawn_items(&mut self, items: &[Item], f: &mut Fonts) -> (Vec<Command>, f32, f32) {
+        let mut o = vec![];
+        let (Some(h), Some([x, y, w, t])) = (self.sheet(), self.box_of(items)) else { return (o, 0., 0.) };
+        let mut v = items.to_vec();
+        v.sort_unstable();
+        for i in v {
+            let Some(b) = h.item_box(i) else { continue };
+            let b = [(b[0] - x) as f32, (b[1] - y) as f32, b[2] as f32, b[3] as f32];
+            match i {
+                Item::Object(k) => self.object(k, &h.objects[k].content, b, 1., f, &mut o),
+                Item::Control(k) => self.paint_control(k, &h.controls[k], b, 1., f, &mut o),
+            }
+        }
+        (o, w as f32, t as f32)
+    }
+    pub(super) fn forget_frames(&mut self) {
+        self.picked.frames.clear();
+    }
+    /// The frames of what is chosen and where it would go. `xd` and `yd` say where a pixel of the
+    /// sheet is on the screen.
+    pub(super) fn paint_picks(&mut self, h: &Sheet, xd: &dyn Fn(f64) -> f32, yd: &dyn Fn(f64) -> f32, [x0, y0, x1, y1]: Rect, o: &mut Vec<Command>, t: &Theme) {
+        let on = |b: [f64; 4]| {
+            let (x, y) = (xd(b[0]), yd(b[1]));
+            [x, y, xd(b[0] + b[2]) - x, yd(b[1] + b[3]) - y]
+        };
+        let seen = |b: &Rect| b[0] - HANDLE_SIZE <= x1 && b[1] - HANDLE_SIZE <= y1 && b[0] + b[2] + HANDLE_SIZE >= x0 && b[1] + b[3] + HANDLE_SIZE >= y0;
+        for b in self.picked.ghosts.iter().map(|b| on(*b)).filter(seen) {
+            let [x, y, w, h] = b;
+            o.push(Command::Overlay { x, y, w, h, color: t.accent, alpha: 0.12 });
+            o.extend(frame(x, y, w, h, 1.5, t.accent));
+        }
+        let v = self.picks();
+        let boxes: Vec<[f64; 4]> = v.iter().filter_map(|i| h.item_box(*i)).collect();
+        if boxes.len() > 1 {
+            for [x, y, w, h] in boxes.iter().map(|b| on(*b)).filter(seen) {
+                o.extend(frame(x - 1., y - 1., w + 2., h + 2., 1., t.accent));
+            }
+        }
+        let Some(b) = around(boxes).map(on).filter(seen) else { return };
+        o.extend(frame(b[0] - 1., b[1] - 1., b[2] + 2., b[3] + 2., 2., t.accent));
+        for (_, (x, y)) in handles(b) {
+            let (x, y) = (x - HANDLE_SIZE / 2., y - HANDLE_SIZE / 2.);
+            o.push(Command::Rect { x: x - 1., y: y - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
+            o.push(Command::Rect { x, y, w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
+        }
+        self.picked.frames.push((b, [x0, y0, x1 - x0, y1 - y0]));
+    }
+}
+/// The handles of a frame and where they are. In a small one, only those that fit; the last
+/// corner always is.
+fn handles([x, y, w, h]: Rect) -> impl DoubleEndedIterator<Item = (Grip, (f32, f32))> {
+    let room = 3. * HANDLE_SIZE;
+    let fits = move |(gx, gy): Grip| (gx, gy) == (1, 1) || (gx == 1 || w >= if gx == 0 { 2. * room } else { room }) && (gy == 1 || h >= if gy == 0 { 2. * room } else { room });
+    let at = |g: i8, a: f32, len: f32| a + len * f32::from(g + 1) / 2.;
+    GRIPS.into_iter().filter(move |g| fits(*g)).map(move |g| (g, (at(g.0, x, w), at(g.1, y, h))))
+}

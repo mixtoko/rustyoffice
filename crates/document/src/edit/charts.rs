@@ -107,12 +107,20 @@ impl Editor {
         })
     }
     /// Takes out of the package, to write it, the charts that are no longer in the document.
-    /// Returns what there was, to put it back: undoing may need them.
-    pub(super) fn without_old_charts(&mut self) -> R<Option<ooxml::Changes>> {
+    /// Returns what there was, to put it back: undoing may need them. In a damaged file they
+    /// stay: tidying up never stops it from being saved.
+    pub(super) fn without_old_charts(&mut self) -> Option<ooxml::Changes> {
         if self.charts.is_empty() {
-            return Ok(None);
+            return None;
         }
         let before = self.q.changes.clone();
+        if self.take_charts_out().is_err() {
+            self.q.changes = before;
+            return None;
+        }
+        Some(before)
+    }
+    fn take_charts_out(&mut self) -> R<()> {
         let mut live = HashSet::new();
         let trees = std::iter::once((&self.part, &self.tree)).chain(self.others.iter().map(|p| (&p.name, &p.tree)));
         for (name, tree) in trees {
@@ -138,7 +146,7 @@ impl Editor {
         let gone = parts::prune(&mut self.q, &self.charts, &live);
         let types = self.q.part("[Content_Types].xml").and_then(|b| parts::without_types(&b, &gone)).map_err(err)?;
         self.q.set("[Content_Types].xml", types);
-        Ok(Some(before))
+        Ok(())
     }
 }
 

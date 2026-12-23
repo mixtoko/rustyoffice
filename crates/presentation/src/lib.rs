@@ -18,11 +18,11 @@ mod link;
 use ooxml::light_sort::LightSort as _;
 pub use link::{ClickAction, JUMPS};
 mod look;
-pub use look::{FillLook, LineLook};
+pub use look::{sample, FillLook, Gradient, LineLook, Spread, Stops, MAX_STOPS};
 mod dates;
 mod effects;
 mod shadow;
-pub use shadow::{Look, Shadow};
+pub use shadow::{Look, Shadow, Shine};
 pub use layers::LayerState;
 pub mod template;
 mod table;
@@ -135,6 +135,8 @@ pub struct TextView {
     /// What the text takes with its margins, and the part of its size it is drawn at.
     pub height: f32,
     pub scale: f32,
+    /// What its lines lose with that.
+    pub reduction: f32,
     /// It stays level when its shape turns.
     pub upright: bool,
 }
@@ -191,9 +193,24 @@ pub struct TextFrame {
     pub wrap: bool,
     /// 0 top, 1 middle, 2 bottom.
     pub anchor: u8,
+    /// The text goes to the middle of the width as a block.
+    pub centered: bool,
+    pub way: Way,
     pub columns: u8,
     /// Between columns, in points.
     pub gap: f32,
+}
+/// Which way the text of a shape runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Way {
+    #[default]
+    Level,
+    /// Turned to the right.
+    Down,
+    /// Turned to the left.
+    Up,
+    /// The letters one under another.
+    Stacked,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Fit {
@@ -206,7 +223,7 @@ pub enum Fit {
 }
 impl Default for TextFrame {
     fn default() -> Self {
-        TextFrame { insets: [7.2, 3.6, 7.2, 3.6], fit: Fit::None, wrap: true, anchor: 0, columns: 1, gap: 0. }
+        TextFrame { insets: [7.2, 3.6, 7.2, 3.6], fit: Fit::None, wrap: true, anchor: 0, centered: false, way: Way::Level, columns: 1, gap: 0. }
     }
 }
 #[derive(Clone, Debug)]
@@ -363,7 +380,9 @@ pub(crate) struct Engine<'a> {
     shapes: usize,
     pub letters: usize,
     /// Size of the last text drawn, against the one it asks for.
-    pub text_scale: f32,
+    pub text_scale: (f32, f32),
+    /// The text being set looks for the size at which it fits.
+    pub finds_size: bool,
     warnings: BTreeSet<String>,
     default: Option<Node>,
     tables: Option<Node>,
@@ -390,7 +409,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), finds_size: false, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects) = (self.parts, self.images, self.charts, self.own_fonts, self.effects);
@@ -566,7 +585,6 @@ impl Slide<'_, '_> {
                 if v.is_empty() {
                     return Some(None);
                 }
-                let (cx, cy) = (x + w / 2., y + h / 2.);
                 Some(if let Some(p) = f.child("path") {
                     let r = |k: &str| p.child("fillToRect").and_then(|r| r.num::<f32>(k)).unwrap_or(0.).clamp(0., 100_000.) / 100_000.;
                     let center = (x + w * (r("l") + 1. - r("r")) / 2., y + h * (r("t") + 1. - r("b")) / 2.);
@@ -580,9 +598,7 @@ impl Slide<'_, '_> {
                     Paint::Radial { center, radio: radio.max(1.), stops: v }
                 } else {
                     let a = f.child("lin").and_then(|l| l.num::<f32>("ang")).unwrap_or(0.);
-                    let (s, c) = (a / 60_000.).to_radians().sin_cos();
-                    let m = ((w * c).abs() + (h * s).abs()) / 2.;
-                    Paint::Linear { a: (cx - c * m, cy - s * m), b: (cx + c * m, cy + s * m), stops: v }
+                    look::linear([x, y, w, h], a / 60_000., v)
                 })
             }
             "blipFill" => {
@@ -881,6 +897,7 @@ impl Slide<'_, '_> {
             let picture = s.child("blipFill").or_else(|| sp.first()?.child("blipFill"));
             self.look = Look {
                 shadow,
+                shine: shadow::Shine { glow: effects.glow, soft: effects.soft, mirror: effects.mirror.is_some() },
                 corner: shadow::corner(geo, g.w, g.h).filter(|_| !s.is("cxnSp")),
                 transparency: fill.as_ref().map(|f| 1. - match f {
                     Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
@@ -888,7 +905,7 @@ impl Slide<'_, '_> {
                 }),
                 crop: picture.map(shadow::crop),
                 line: look::line(stroke),
-                fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref()),
+                fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref(), |n| self.theme.color_dml(n)),
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
         }
@@ -1020,7 +1037,7 @@ impl Slide<'_, '_> {
                 effects.glow(begin, &mut self.m.effects, &mut d);
             }
             if editable {
-                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale, upright, ..Default::default() });
+                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale.0, reduction: self.m.text_scale.1, upright, ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();
@@ -1097,11 +1114,19 @@ impl Slide<'_, '_> {
                 return self.tree(&a.tree, &own, Step { x: g.x, y: g.y, ..Step::IDENTITY }, true, depth + 1, o);
             }
         }
-        // Embedded object: its image.
+        // Embedded object: its image, where the object is. The place it says of its own may not be
+        // that: it is not changed by every program that moves the object.
         if let Some(p) = d.find("pic") {
-            return self.shape(p, rels, step, o);
+            let mut p = p.clone();
+            let place = s.child("xfrm").cloned();
+            if let (Some(x), Some(place)) = (p.children.iter_mut().find(|c| c.is("spPr")).and_then(|c| c.children.iter_mut().find(|c| c.is("xfrm"))), place) {
+                x.children = place.children;
+            }
+            return self.shape(&p, rels, step, o);
         }
-        self.m.warnings.insert("objeto incrustado, no visible".into());
+        if d.find("oleObj").is_none() {
+            self.m.warnings.insert("objeto incrustado, no visible".into());
+        }
         render::stub(&mut o.cmds, self.m.fonts, g.x, g.y, g.w, g.h, "Objeto no compatible");
     }
 }

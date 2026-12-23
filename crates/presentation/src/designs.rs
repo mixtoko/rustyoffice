@@ -175,9 +175,9 @@ fn frame([x, y, w, h]: [i32; 4], (cw, ch): (i64, i64)) -> String {
 fn pieces(s: &Sheet, size: (i64, i64)) -> String {
     let one = |(k, Piece(f, c, color, alpha)): (usize, &Piece)| {
         format!(
-            "<p:sp><p:nvSpPr><p:cNvPr id=\"{}\" name=\"Adorno {}\"/><p:cNvSpPr/><p:nvPr userDrawn=\"1\"/></p:nvSpPr><p:spPr>{}<a:prstGeom prst=\"{}\"><a:avLst/></a:prstGeom>{}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr/></a:p></p:txBody></p:sp>",
+            "<p:sp><p:nvSpPr><p:cNvPr id=\"{}\" name=\"{}\"/><p:cNvSpPr/><p:nvPr userDrawn=\"1\"/></p:nvSpPr><p:spPr>{}<a:prstGeom prst=\"{}\"><a:avLst/></a:prstGeom>{}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr/></a:p></p:txBody></p:sp>",
             20 + k,
-            k + 1,
+            ooxml::numbered("Forma", k + 1),
             frame(*c, size),
             f.preset(),
             solid(*color, *alpha)

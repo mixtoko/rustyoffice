@@ -4270,6 +4270,74 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+Abajo a la derecha	Bottom right
+Abajo a la izquierda	Bottom left
+Arriba a la derecha	Top right
+Arriba a la izquierda	Top left
+Añadir un color	Add a color
+Celosía	Trellis
+Centro (%)	Center (%)
+Colocación	Placement
+Confeti grande	Large confetti
+Confeti pequeño	Small confetti
+Cuadros grandes	Large checks
+Cuadros pequeños	Small checks
+En mosaico	Tiled
+Esferas	Spheres
+Estirada	Stretched
+Hierba	Divots
+Ladrillos	Bricks
+Ladrillos en diagonal	Diagonal bricks
+Llenar sin deformar	Fill without distorting
+Ondas	Waves
+Posición (%)	Position (%)
+Puntos al {} %	Dots at {}%
+Rectangular	Rectangular
+Reflejado	Mirrored
+Rejilla de puntos	Dotted grid
+Rombos	Diamonds
+Rombos de puntos	Dotted diamonds
+Rombos rellenos	Solid diamonds
+Tamaño (%)	Size (%)
+Tejas	Shingles
+Tejido	Weave
+Tela escocesa	Plaid
+Una vez, a su tamaño	Once, at its size
+elige antes una imagen	choose a picture first
+un degradado necesita colores	a gradient needs colors
+Anchura (pt)	Width (pt)
+Bordes suaves	Soft edges
+Centrado a lo ancho	Centered across the width
+Girado a la derecha	Turned right
+Girado a la izquierda	Turned left
+Letras apiladas	Stacked letters
+Reflejo	Reflection
+Resplandor	Glow
+Pasar sola a los segundos:	Go on by itself after (seconds):
+el tiempo tiene que ser un número de segundos	the time has to be a number of seconds
+Abrir el objeto	Open object
+Desde un archivo…	From a file…
+El documento no trae lo que tiene dentro el objeto	The document does not include what the object contains
+el documento que lo contiene ya no está abierto	the document that contains it is no longer open
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	The document that contains it is no longer open: save it as another file
+el objeto es demasiado grande	the object is too large
+el objeto ya no está en el documento	the object is no longer in the document
+Elige antes un objeto pulsando en él	Click an object first to select it
+Este objeto es de otro programa: {}	This object belongs to another program: {}
+Este objeto es un enlace a otro archivo: {}	This object is a link to another file: {}
+Este objeto lleva dentro un archivo: {}	This object contains a file: {}
+Guardado en el documento que lo contiene	Saved in the document that contains it
+Guardar una copia del objeto…	Save a copy of the object…
+No se ha podido poner en el documento lo que has guardado del objeto	What you saved in the object could not be put back in the document
+No se puede abrir: {}	Cannot open: {}
+no se puede poner un archivo con contraseña o de otro formato	a file with a password or in another format cannot be put in
+Objeto	Object
+objeto::Presentación	Presentation
+Objeto actualizado	Object updated
+Objeto de {}	Object in {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice does not open or run what it contains. You can save a copy and open it with its program, if you trust whoever sent you the document.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	You are seeing the last picture that was saved of it. RustyOffice does not follow it.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	only text documents, spreadsheets, presentations and drawings can be inserted
 # Names of the styles of a text: only shown, never written in the file
 Título 1	Heading 1
 Título 2	Heading 2
@@ -4333,7 +4401,6 @@ Insertar: {}	Insert: {}
 Exacto {} pt	Exactly {} pt
 Mínimo {} pt	At least {} pt
 Usuario	User
-Objeto	Object
 Campo	Field
 Imagen externa	Linked image
 Imagen {} no compatible	Unsupported {} image
@@ -4401,3 +4468,16 @@ rombo	diamond
 arroba	at sign
 almohadilla	hash number sign
 Entero	Integer
+Título y contenido	Title and Content
+Organizar los objetos	Arrange objects
+Ajustar a la celda	Fit to cell
+Al cambiar las celdas	When cells change
+Algunos objetos no se pueden copiar	Some objects cannot be copied
+Arrastra un recuadro para elegir objetos. Esc para terminar	Drag a box to select objects. Esc to finish
+Elige antes dos objetos o más	Select two or more objects first
+Elige antes tres objetos o más	Select three or more objects first
+Mover con las celdas sin cambiar de tamaño	Move but don’t size with cells
+Mover y cambiar de tamaño con las celdas	Move and size with cells
+No mover ni cambiar con las celdas	Don’t move or size with cells
+Posición y tamaño…	Position and size…
+Seleccionar objetos	Select objects

@@ -25,7 +25,7 @@ impl Dice {
     }
 }
 /// Kinds: 0 plain, 1 with the number of pages in the footer, 2 with two sections and columns,
-/// 3 with the number of pages in the text.
+/// 3 with the number of pages in the text, 4 with a logo in the header that the text goes round.
 fn doc(kind: usize) -> Document {
     let blocks = |a: u32, n: u32| (a..a + n).map(|i| para(i, i as usize * 7 % 45)).collect::<Vec<_>>();
     let mut s = Section { width: 300., height: 200., margin: [20., 20., 40., 20.], blocks: blocks(1, 160), ..Default::default() };
@@ -35,6 +35,13 @@ fn doc(kind: usize) -> Document {
     if kind == 3 {
         let f = footer().unwrap();
         s.blocks.insert(3, f[0].clone());
+    }
+    if kind == 4 {
+        let Block::Paragraph(mut p) = para(0, 1) else { unreachable!() };
+        let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        let o = Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 60., height: 45., anchor: Some(anchor) };
+        p.chunks.push(Run { prop: p.end.clone(), content: RunContent::Object(Arc::new(o)) });
+        (s.header_dist, s.headers[0]) = (5., Some(Arc::new(vec![Block::Paragraph(p)])));
     }
     let mut sections = vec![s];
     if kind == 2 {
@@ -51,7 +58,7 @@ fn shown(p: &[Page]) -> Vec<String> {
 fn stopping_after_some_pages_and_going_on_is_the_same() {
     let stop = AtomicBool::new(false);
     let mut all = [0; 2];
-    for kind in 0..4 {
+    for kind in 0..5 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let (mut p, mut h) = layout_editable(&d, &mut f);
@@ -130,7 +137,7 @@ fn stopping_after_some_pages_and_going_on_is_the_same() {
 
 #[test]
 fn the_first_pages_and_then_the_rest() {
-    for kind in 0..4 {
+    for kind in 0..5 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let whole = shown(&layout(&d, &mut f));
@@ -183,4 +190,19 @@ fn a_change_does_not_reach_the_end() {
     d.sections[0].blocks.remove(31);
     assert_eq!(relayout_upto(&d, &mut f, (0, 30), -1, Some(2), &mut p, &mut h), Relaid::Whole);
     assert!(shown(&p) == shown(&layout(&d, &mut f)));
+}
+
+/// With a letterhead too, what is typed only touches its page.
+#[test]
+fn a_logo_beside_the_text_does_not_lay_out_everything_again() {
+    let mut d = doc(4);
+    let mut f = Fonts::default();
+    let (mut p, mut h) = layout_editable(&d, &mut f);
+    assert!(p[1].texts.iter().any(|t| t.x > 75.) && h.points.len() + 2 > p.len(), "{} of {}", h.points.len(), p.len());
+    d.sections[0].blocks[40] = para(1000, 3);
+    // Either it meets the old pages again, or it stops where it was told to.
+    match relayout_upto(&d, &mut f, (0, 40), 0, Some(1), &mut p, &mut h) {
+        Relaid::Whole => assert!(shown(&p) == shown(&layout(&d, &mut f))),
+        r => assert!(r == Relaid::Cut && h.stale().unwrap() < p.len() / 2, "{:?} of {}", h.stale(), p.len()),
+    }
 }

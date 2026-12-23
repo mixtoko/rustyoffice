@@ -4270,6 +4270,74 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Neustart bei Inaktivität (s)
 escribe un tiempo entre 1 y {} segundos	geben Sie eine Zeit zwischen 1 und {} Sekunden ein
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Im Kioskmodus wechseln Klicks und Tasten die Folie nicht: nur die Zeiten und die Links. Esc beendet.
+Abajo a la derecha	Unten rechts
+Abajo a la izquierda	Unten links
+Arriba a la derecha	Oben rechts
+Arriba a la izquierda	Oben links
+Añadir un color	Farbe hinzufügen
+Celosía	Gitterwerk
+Centro (%)	Mitte (%)
+Colocación	Platzierung
+Confeti grande	Großes Konfetti
+Confeti pequeño	Kleines Konfetti
+Cuadros grandes	Große Karos
+Cuadros pequeños	Kleine Karos
+En mosaico	Gekachelt
+Esferas	Kugeln
+Estirada	Gestreckt
+Hierba	Grasbüschel
+Ladrillos	Ziegel
+Ladrillos en diagonal	Diagonale Ziegel
+Llenar sin deformar	Füllen ohne Verzerren
+Ondas	Wellen
+Posición (%)	Position (%)
+Puntos al {} %	Punkte zu {} %
+Rectangular	Rechteckig
+Reflejado	Gespiegelt
+Rejilla de puntos	Punktraster
+Rombos	Rauten
+Rombos de puntos	Gepunktete Rauten
+Rombos rellenos	Gefüllte Rauten
+Tamaño (%)	Größe (%)
+Tejas	Schindeln
+Tejido	Gewebe
+Tela escocesa	Schottenkaro
+Una vez, a su tamaño	Einmal, in Originalgröße
+elige antes una imagen	wählen Sie zuerst ein Bild
+un degradado necesita colores	ein Farbverlauf braucht Farben
+Anchura (pt)	Breite (pt)
+Bordes suaves	Weiche Kanten
+Centrado a lo ancho	In der Breite zentriert
+Girado a la derecha	Nach rechts gedreht
+Girado a la izquierda	Nach links gedreht
+Letras apiladas	Gestapelte Buchstaben
+Reflejo	Spiegelung
+Resplandor	Leuchten
+Pasar sola a los segundos:	Automatisch weiter nach (Sekunden):
+el tiempo tiene que ser un número de segundos	die Zeit muss eine Anzahl von Sekunden sein
+Abrir el objeto	Objekt öffnen
+Desde un archivo…	Aus einer Datei…
+El documento no trae lo que tiene dentro el objeto	Das Dokument enthält den Inhalt des Objekts nicht
+el documento que lo contiene ya no está abierto	das Dokument, das es enthält, ist nicht mehr geöffnet
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Das Dokument, das es enthält, ist nicht mehr geöffnet: Speichern Sie es als andere Datei
+el objeto es demasiado grande	das Objekt ist zu groß
+el objeto ya no está en el documento	das Objekt ist nicht mehr im Dokument
+Elige antes un objeto pulsando en él	Wählen Sie zuerst ein Objekt durch Anklicken aus
+Este objeto es de otro programa: {}	Dieses Objekt stammt aus einem anderen Programm: {}
+Este objeto es un enlace a otro archivo: {}	Dieses Objekt ist eine Verknüpfung mit einer anderen Datei: {}
+Este objeto lleva dentro un archivo: {}	Dieses Objekt enthält eine Datei: {}
+Guardado en el documento que lo contiene	In dem Dokument gespeichert, das es enthält
+Guardar una copia del objeto…	Kopie des Objekts speichern…
+No se ha podido poner en el documento lo que has guardado del objeto	Was Sie im Objekt gespeichert haben, konnte nicht in das Dokument übernommen werden
+No se puede abrir: {}	Kann nicht geöffnet werden: {}
+no se puede poner un archivo con contraseña o de otro formato	eine Datei mit Passwort oder in einem anderen Format kann nicht eingesetzt werden
+Objeto	Objekt
+objeto::Presentación	Präsentation
+Objeto actualizado	Objekt aktualisiert
+Objeto de {}	Objekt aus {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice öffnet den Inhalt nicht und führt ihn nicht aus. Sie können eine Kopie speichern und mit dem zugehörigen Programm öffnen, wenn Sie dem Absender des Dokuments vertrauen.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Sie sehen das zuletzt gespeicherte Bild davon. RustyOffice folgt der Verknüpfung nicht.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	es können nur Textdokumente, Tabellen, Präsentationen und Zeichnungen eingefügt werden
 Título 1	Überschrift 1
 Título 2	Überschrift 2
 Título 3	Überschrift 3
@@ -4332,7 +4400,6 @@ Insertar: {}	Einfügen: {}
 Exacto {} pt	Genau {} pt
 Mínimo {} pt	Mindestens {} pt
 Usuario	Benutzer
-Objeto	Objekt
 Campo	Feld
 Imagen externa	Verknüpftes Bild
 Imagen {} no compatible	Nicht unterstütztes Bild ({})
@@ -4400,3 +4467,16 @@ rombo	Raute
 arroba	At-Zeichen Klammeraffe
 almohadilla	Raute Rautezeichen
 Entero	Ganzzahl
+Título y contenido	Titel und Inhalt
+Organizar los objetos	Objekte anordnen
+Ajustar a la celda	An Zelle anpassen
+Al cambiar las celdas	Wenn sich Zellen ändern
+Algunos objetos no se pueden copiar	Einige Objekte können nicht kopiert werden
+Arrastra un recuadro para elegir objetos. Esc para terminar	Ziehen Sie einen Rahmen auf, um Objekte auszuwählen. Esc beendet
+Elige antes dos objetos o más	Wählen Sie zuerst zwei oder mehr Objekte aus
+Elige antes tres objetos o más	Wählen Sie zuerst drei oder mehr Objekte aus
+Mover con las celdas sin cambiar de tamaño	Mit Zellen verschieben, Größe beibehalten
+Mover y cambiar de tamaño con las celdas	Mit Zellen verschieben und Größe anpassen
+No mover ni cambiar con las celdas	Nicht mit Zellen verschieben oder anpassen
+Posición y tamaño…	Position und Größe…
+Seleccionar objetos	Objekte auswählen
