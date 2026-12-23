@@ -87,6 +87,14 @@ pub fn local(n: &[u8]) -> &[u8] {
     }
 }
 
+/// The same, added to `o`: what has nothing to change goes straight in.
+pub fn unescape_into(o: &mut String, b: &[u8]) {
+    match std::str::from_utf8(b) {
+        Ok(s) if !b.contains(&b'&') => o.push_str(s),
+        _ => o.push_str(&unescape(b)),
+    }
+}
+
 thread_local! {
     static LOOSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -96,7 +104,8 @@ pub fn loose_amps_seen() -> bool {
     LOOSE.take()
 }
 pub fn unescape(b: &[u8]) -> Cow<'_, str> {
-    let s = String::from_utf8_lossy(b);
+    // Nearly always it is right: finding out where it is not takes longer.
+    let s = std::str::from_utf8(b).map_or_else(|_| String::from_utf8_lossy(b), Cow::Borrowed);
     if memchr(b'&', b).is_none() {
         return s;
     }
@@ -135,6 +144,62 @@ pub fn unescape(b: &[u8]) -> Cow<'_, str> {
     }
     o.push_str(rest);
     Cow::Owned(o)
+}
+
+/// What ends each stretch of a tag, by its byte.
+const SPACE: u8 = 1;
+const QUOTE: u8 = 2;
+const END: u8 = 4;
+const COLON: u8 = 8;
+const KIND: [u8; 256] = {
+    let mut t = [0; 256];
+    // The same as `is_ascii_whitespace`.
+    (t[b' ' as usize], t[b'\t' as usize], t[b'\n' as usize], t[b'\r' as usize], t[0x0C]) = (SPACE, SPACE, SPACE, SPACE, SPACE);
+    (t[b'"' as usize], t[b'\'' as usize]) = (QUOTE, QUOTE);
+    t[b'>' as usize] = END;
+    t[b':' as usize] = COLON;
+    t
+};
+/// Where it is, looking first at the bytes that are near: most values and texts are a few long, and
+/// what searches in long ones takes a while to begin.
+#[inline]
+fn soon(c: u8, b: &[u8]) -> Option<usize> {
+    let near = b.len().min(16);
+    match b[..near].iter().position(|x| *x == c) {
+        Some(i) => Some(i),
+        None => memchr(c, &b[near..]).map(|i| near + i),
+    }
+}
+/// A tag that is here whole: where its name begins and ends, without its prefix, and its `>`.
+/// `None` for the odd ones too, which are read the slow way.
+#[inline]
+fn whole_tag(b: &[u8]) -> Option<(usize, usize, usize)> {
+    let mut i = if b.get(1) == Some(&b'/') { 2 } else { 1 };
+    let begin = i;
+    let mut name = begin;
+    let name_end = loop {
+        match KIND[*b.get(i)? as usize] {
+            0 => {}
+            SPACE => break i,
+            END => return Some((name, i, i)),
+            COLON => {
+                if name == begin {
+                    name = i + 1;
+                }
+            }
+            _ => return None,
+        }
+        i += 1;
+    };
+    loop {
+        let c = *b.get(i)?;
+        i += 1;
+        match KIND[c as usize] {
+            QUOTE => i += soon(c, &b[i..])? + 1,
+            END => return Some((name, name_end, i - 1)),
+            _ => {}
+        }
+    }
 }
 
 impl<'a> Reader<'a> {
@@ -288,7 +353,7 @@ impl<'a> Reader<'a> {
                 let begin = self.pos;
                 let mut d = begin;
                 let end = loop {
-                    if let Some(i) = memchr(b'<', &self.buf[d..]) {
+                    if let Some(i) = soon(b'<', &self.buf[d..]) {
                         break d + i;
                     }
                     if self.eof {
@@ -303,6 +368,19 @@ impl<'a> Reader<'a> {
                 return Ok(Ev::Text);
             }
             let r = &self.buf[self.pos..];
+            if !matches!(r.get(1), Some(b'!' | b'?')) {
+                if let Some((name, name_end, f)) = whole_tag(r) {
+                    let (closes, p) = (r[1] == b'/', self.pos);
+                    let is_blank = !closes && f > 1 && r[f - 1] == b'/';
+                    let end = if is_blank { f - 1 } else { f };
+                    let name_end = name_end.min(end);
+                    self.name = p + name.min(name_end)..p + name_end;
+                    self.data = p + name_end..p + end;
+                    self.pos = p + f + 1;
+                    return self.at_tag(closes, is_blank);
+                }
+                return self.long_tag();
+            }
             if r.starts_with(b"<!--") {
                 self.pos = self.find(self.pos + 4, b"-->")? + 3;
             } else if r.starts_with(b"<![CDATA[") {
@@ -317,39 +395,46 @@ impl<'a> Reader<'a> {
             } else if r.starts_with(b"<!") {
                 // OOXML forbids DOCTYPE: this avoids entity expansion.
                 return Err(Error::Corrupt("XML con DOCTYPE".into()));
-            } else {
-                let f = self.tag_end()?;
-                let mut begin = self.pos + 1;
-                self.pos = f + 1;
-                let closes = self.buf.get(begin) == Some(&b'/');
-                if closes {
-                    begin += 1;
-                }
-                let begin = begin.min(f);
-                let is_blank = !closes && f > begin && self.buf[f - 1] == b'/';
-                let end = if is_blank { f - 1 } else { f };
-                let name_end = self.buf[begin..end]
-                    .iter()
-                    .position(|c| c.is_ascii_whitespace())
-                    .map_or(end, |i| begin + i);
-                let l = local(&self.buf[begin..name_end]).len();
-                self.name = name_end - l..name_end;
-                self.data = name_end..end;
-                if closes {
-                    if self.depth == 0 {
-                        return Err(Error::Corrupt("XML mal cerrado".into()));
-                    }
-                    self.depth -= 1;
-                    return Ok(Ev::Close);
-                }
-                self.depth += 1;
-                if self.depth > MAX_DEPTH {
-                    return Err(Error::Corrupt("XML demasiado profundo".into()));
-                }
-                self.pending_end = is_blank;
-                return Ok(Ev::Open);
             }
+            // Only `<!` and `<?` come this far, and all of them are above.
         }
+    }
+    /// A tag that is not in memory whole, or with something odd.
+    #[inline(never)]
+    fn long_tag(&mut self) -> Result<Ev, Error> {
+        let f = self.tag_end()?;
+        let mut begin = self.pos + 1;
+        self.pos = f + 1;
+        let closes = self.buf.get(begin) == Some(&b'/');
+        if closes {
+            begin += 1;
+        }
+        let begin = begin.min(f);
+        let is_blank = !closes && f > begin && self.buf[f - 1] == b'/';
+        let end = if is_blank { f - 1 } else { f };
+        let name_end = self.buf[begin..end]
+            .iter()
+            .position(|c| c.is_ascii_whitespace())
+            .map_or(end, |i| begin + i);
+        let l = local(&self.buf[begin..name_end]).len();
+        self.name = name_end - l..name_end;
+        self.data = name_end..end;
+        self.at_tag(closes, is_blank)
+    }
+    fn at_tag(&mut self, closes: bool, is_blank: bool) -> Result<Ev, Error> {
+        if closes {
+            if self.depth == 0 {
+                return Err(Error::Corrupt("XML mal cerrado".into()));
+            }
+            self.depth -= 1;
+            return Ok(Ev::Close);
+        }
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(Error::Corrupt("XML demasiado profundo".into()));
+        }
+        self.pending_end = is_blank;
+        Ok(Ev::Open)
     }
 
     /// Whether what follows starts with `b`.
@@ -407,6 +492,16 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// The same, added to `o`. What needs no change, as numbers do not, is only copied.
+    pub fn text_into(&self, o: &mut Vec<u8>) {
+        let b = &self.buf[self.data.clone()];
+        if b.iter().all(|c| c.is_ascii() && *c != b'&') {
+            o.extend_from_slice(b);
+        } else {
+            o.extend_from_slice(self.text().as_bytes());
+        }
+    }
+
     pub fn attributes(&self) -> Attrs<'_> {
         Attrs(&self.buf[self.data.clone()])
     }
@@ -425,7 +520,8 @@ impl<'a> Reader<'a> {
     }
     fn fill_attrs<'b>(&'b self, names: &[&[u8]], o: &mut [Option<&'b [u8]>]) {
         for (k, v) in self.attributes() {
-            if let Some(i) = names.iter().position(|n| *n == k) {
+            // Names are a few bytes long: without a call to compare them.
+            if let Some(i) = names.iter().position(|n| n.len() == k.len() && n.iter().zip(k).all(|(a, b)| a == b)) {
                 o[i].get_or_insert(v);
             }
         }
@@ -521,21 +617,15 @@ impl<'a> Iterator for Attrs<'a> {
     type Item = (&'a [u8], &'a [u8]);
     fn next(&mut self) -> Option<Self::Item> {
         let b = self.0;
-        let begin = b.iter().position(|c| !c.is_ascii_whitespace())?;
+        let begin = b.iter().position(|c| KIND[*c as usize] != SPACE)?;
         let b = &b[begin..];
         // Names and most values are a few bytes long: looking at them one by one is faster than
         // the searches made for long texts.
         let ig = b.iter().position(|c| *c == b'=')?;
-        let q = ig + 1 + b[ig + 1..].iter().position(|c| matches!(c, b'"' | b'\''))?;
-        let quote = b[q];
-        let value = &b[q + 1..];
-        let near = value.len().min(24);
-        let end = q + 1 + match value[..near].iter().position(|c| *c == quote) {
-            Some(i) => i,
-            None => near + memchr(quote, &value[near..])?,
-        };
+        let q = ig + 1 + b[ig + 1..].iter().position(|c| KIND[*c as usize] == QUOTE)?;
+        let end = q + 1 + soon(b[q], &b[q + 1..])?;
         self.0 = &b[end + 1..];
-        Some((b[..ig].trim_ascii(), &b[q + 1..end]))
+        Some((b[..ig].trim_ascii_end(), &b[q + 1..end]))
     }
 }
 
@@ -677,6 +767,45 @@ mod tests {
         assert_eq!(v, [Some(&b"A1"[..]), Some(b"7"), Some(b""), None]);
         assert_eq!(v, [b"r", b"s", b"t", b"cm".as_slice()].map(|n| l.attr_bool(n)));
         assert_eq!((number::<u32>(b" 12 "), number::<u32>(b"x")), (Some(12), None));
+    }
+    /// A tag read at once is what the slow way says, whatever is in it.
+    #[test]
+    fn whole_tags_and_long_ones() {
+        let mut q = 9u32;
+        let mut next = |n: usize| {
+            q = q.wrapping_mul(1664525).wrapping_add(1013904223);
+            (q >> 16) as usize % n
+        };
+        let (mut whole, mut odd) = (0, 0);
+        for _ in 0..60_000 {
+            let mut b = vec![b'<'];
+            for _ in 0..next(14) {
+                b.extend_from_slice([&b"a"[..], b"b", b":", b"/", b" ", b"\n", b"=", b"\"", b"'", b"=\"v\"", b"\x0C", b"='a long value of an attribute'"][next(12)]);
+            }
+            b.extend_from_slice(b">text</a><b c='d'>");
+            let read = |slow: bool| {
+                let mut l = Reader::of(&b).unwrap();
+                l.depth = 3;
+                let e = if slow { l.long_tag() } else { l.next() };
+                let attributes: Vec<_> = l.attributes().map(|(k, v)| (k.to_vec(), v.to_vec())).collect();
+                (format!("{e:?}"), l.name().to_vec(), l.data.clone(), l.pos, l.depth, l.pending_end, attributes)
+            };
+            assert_eq!(read(false), read(true), "{:?}", String::from_utf8_lossy(&b));
+            *(if whole_tag(&b).is_some() { &mut whole } else { &mut odd }) += 1;
+        }
+        assert!(whole > 10_000 && odd > 1000, "{whole} {odd}");
+    }
+    #[test]
+    fn text_as_bytes() {
+        for (x, text) in [("<a>12.5</a>", "12.5"), ("<a>1&lt;2</a>", "1<2"), ("<a>\u{f1}</a>", "\u{f1}"), ("<a><![CDATA[a&amp;]]></a>", "a&amp;")] {
+            let mut l = Reader::of(x.as_bytes()).unwrap();
+            l.next().unwrap();
+            assert_eq!(l.next().unwrap(), Ev::Text);
+            let mut o = b">".to_vec();
+            l.text_into(&mut o);
+            assert_eq!(o, format!(">{text}").as_bytes());
+            assert_eq!(l.text(), text);
+        }
     }
     #[test]
     fn utf16() {
