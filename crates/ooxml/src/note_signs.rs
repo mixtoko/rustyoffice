@@ -17,17 +17,19 @@ pub fn can_be(s: &str, after: bool) -> bool {
     s.chars().count() <= MOST_WORDS && !s.chars().any(char::is_control) && !beside.is_some_and(char::is_numeric)
 }
 /// Whether what each of these notes has around its number are words for all of them.
-fn are_words([before, after]: &[String; 2], notes: usize) -> bool {
+fn are_words([before, after]: &[String; 2], notes: usize, all_have_text: bool) -> bool {
     let words = |s: &str| s.chars().any(char::is_alphanumeric);
     // With only one note, what goes after its number is its text, if it is not like `1st`.
     let short = !after.starts_with(char::is_whitespace) && after.chars().filter(|c| c.is_alphanumeric()).count() <= 2;
-    (words(before) || words(after)) && can_be(before, false) && can_be(after, true) && (notes > 1 || !words(after) || short)
+    // The same with many, if some note has nothing else: `Ibíd.`
+    let after_too = !words(after) || short || notes > 1 && all_have_text;
+    (words(before) || words(after)) && can_be(before, false) && can_be(after, true) && after_too
 }
-/// The signs of the notes, given what each one has before and after its number: those that more of
-/// them have. One with text there does not say which they are.
-pub fn common(notes: impl Iterator<Item = [String; 2]>) -> [String; 2] {
-    let notes: Vec<[String; 2]> = notes.collect();
-    if let Some(v) = notes.first().filter(|v| notes.iter().all(|x| x == *v) && are_words(v, notes.len())) {
+/// The signs of the notes, given what each one has before and after its number, and whether it has
+/// something else: those that more of them have. One with text there does not say which they are.
+pub fn common(notes: impl Iterator<Item = ([String; 2], bool)>) -> [String; 2] {
+    let (notes, text): (Vec<[String; 2]>, Vec<bool>) = notes.unzip();
+    if let Some(v) = notes.first().filter(|v| notes.iter().all(|x| x == *v) && are_words(v, notes.len(), text.iter().all(|t| *t))) {
         return v.clone().map(|s| if s.trim().is_empty() { String::new() } else { s });
     }
     let mut count: BTreeMap<[String; 2], usize> = BTreeMap::new();
@@ -58,7 +60,8 @@ pub fn without(texts: &[String], sign: &str, after: bool) -> Vec<String> {
 fn only_signs_are_signs() {
     assert!([")", ".", " ]", "*", "†", "+&"].iter().all(|s| is_sign(s)));
     assert!(!["", " ", " Ibíd.", "2", "Nota ", "-----------", "\n)"].iter().any(|s| is_sign(s)));
-    let of = |v: &[[&str; 2]]| common(v.iter().map(|x| x.map(String::from))).join("|");
+    let with = |v: &[[&str; 2]], text: bool| common(v.iter().enumerate().map(|(i, x)| (x.map(String::from), text || i > 0))).join("|");
+    let of = |v: &[[&str; 2]]| with(v, true);
     assert_eq!(of(&[["", ")"], ["", " Ibíd."], ["", " "]]), "|)");
     assert_eq!(of(&[["", "*"], ["", ""], ["", ""]]), "|");
     // Words, if all of them have the same.
@@ -70,6 +73,9 @@ fn only_signs_are_signs() {
     for v in [["", " Ibíd."], ["", "Texto"], ["2", ""], ["", "3º"]] {
         assert_eq!(of(&[v]), "|", "{v:?}");
     }
+    // If one would be left with nothing, it is its text.
+    assert_eq!(with(&[["", " Ibíd."], ["", " Ibíd."]], false), "|");
+    assert_eq!((with(&[["Nota ", ":"], ["Nota ", ":"]], false), with(&[["", "º"], ["", "º"]], false)), ("Nota |:".into(), "|º".into()));
     let cut = |v: &[&str], s: &str, after: bool| without(&v.iter().map(|x| x.to_string()).collect::<Vec<_>>(), s, after).join("|");
     assert_eq!((cut(&["]", "- é"], "]-", true), cut(&["é [", "("], "[(", false), cut(&["é"], ")", true)), ("| é".into(), "é |".into(), "é".into()));
 }

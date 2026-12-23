@@ -612,12 +612,20 @@ fn note_mark(n: &mut E) -> Option<(&mut E, usize)> {
     }
     None
 }
+/// Whether a note has something out of the run of its number.
+fn has_more(e: &E) -> bool {
+    let is_mark = |h: &H| matches!(h, H::E(x) if x.is("w:footnoteRef") || x.is("w:endnoteRef"));
+    ["w:drawing", "w:pict", "w:object", "m:oMath", "w:tbl"].iter().any(|n| e.is(n)) || e.is("w:t") && !e.text().trim().is_empty() || !(e.is("w:r") && e.h.iter().any(is_mark)) && e.h.iter().any(|h| matches!(h, H::E(x) if has_more(x)))
+}
 fn texts(h: &[H]) -> Vec<String> {
     h.iter().filter_map(|h| if let H::E(x) = h { x.is("w:t").then(|| x.text()) } else { None }).collect()
 }
 /// The signs of some notes, which ODF says once for all of them.
 pub fn docx_note_signs<'a>(notes: impl Iterator<Item = &'a mut E>) -> [String; 2] {
-    ooxml::note_signs::common(notes.filter_map(note_mark).map(|(r, at)| [texts(&r.h[..at]).concat(), texts(&r.h[at..]).concat()]))
+    ooxml::note_signs::common(notes.filter_map(|n| {
+        let more = has_more(n);
+        note_mark(n).map(|(r, at)| ([texts(&r.h[..at]).concat(), texts(&r.h[at..]).concat()], more))
+    }))
 }
 /// Takes them from a note. What is not one of them is text and stays.
 pub fn take_note_signs(n: &mut E, signs: &[String; 2]) {

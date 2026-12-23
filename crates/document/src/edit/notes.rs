@@ -22,6 +22,14 @@ fn beside_mark(note: &Elem) -> Option<[String; 2]> {
     Some([texts(&r.children[..at]).concat(), texts(&r.children[at..]).concat()])
 }
 
+/// Whether a note has something out of the run of its number.
+fn has_more(note: &Elem) -> bool {
+    fn any(e: &Elem) -> bool {
+        ["drawing", "pict", "object", "oMath", "tbl"].iter().any(|n| e.is(n)) || e.is("t") && !e.text().trim().is_empty() || !(e.is("r") && e.elems().any(is_mark)) && e.elems().any(any)
+    }
+    any(note)
+}
+
 impl Editor {
     /// Position of the part with the footnotes or the endnotes, creating it if there is none.
     pub(super) fn notes_part(&mut self, final_: bool) -> R<usize> {
@@ -40,7 +48,7 @@ impl Editor {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
         let p = self.part_of(plural)?;
         let k = self.load_part(&p)?;
-        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(beside_mark).peekable();
+        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(|n| Some((beside_mark(n)?, has_more(n)))).peekable();
         v.peek()?;
         Some(ooxml::note_signs::common(v))
     }
