@@ -285,6 +285,16 @@ impl<'z, 'b> Reader<'z, 'b> {
         Some(self.p.middle(&r.target))
     }
 
+    /// The picture of an `a:blip`, or that of another relationship of it, as it is without its
+    /// transparent colour.
+    fn blip(&mut self, rels: &HashMap<String, Rel>, blip: &Node, id: &str) -> Option<usize> {
+        let r = rels.get(id).filter(|r| !r.external);
+        match ooxml::picture::Look::of(blip).clear.and_then(|c| self.z.cleared(&r?.target, c)) {
+            Some(n) => Some(self.p.middle(&n)),
+            None => self.middle(rels, id),
+        }
+    }
+
     fn sound(&mut self, rels: &HashMap<String, Rel>, id: &str, name: &str) -> Option<usize> {
         let k = self.middle(rels, id)?;
         self.p.media[k].name.get_or_insert_with(|| name.to_string());
@@ -314,7 +324,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
-                let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;
+                let m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
                 let tile = f.child("tile").map(|t| {
                     let own = self.z.natural_size(&self.p.media[m].origin.clone());
                     super::pictures::from_pptx(t, own)
@@ -714,7 +724,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let bf = s.child("blipFill")?;
                 let blip = bf.child("blip");
                 let svg = blip.and_then(ooxml::parts::svg_blip).filter(|i| part.rels.get(*i).and_then(|r| self.z.read(&r.target)).is_some_and(|b| render::svg::readable(&b)));
-                let Some(m) = svg.or(blip.and_then(|b| b.rel("embed"))).and_then(|i| self.middle(&part.rels, i)) else {
+                let Some(m) = blip.and_then(|b| self.blip(&part.rels, b, svg.or(b.rel("embed"))?)) else {
                     self.p.warnings.insert("alguna imagen enlazada o dañada no se convierte".into());
                     return None;
                 };
@@ -932,7 +942,21 @@ impl<'z, 'b> Reader<'z, 'b> {
         let id = pr.and_then(|p| p.child("tableStyleId")).map(|i| i.text.trim().to_string());
         let style = id.as_ref().and_then(|id| super::table_style::definition(id, self.table_styles.as_ref().map(|p| &p.node)));
         tb.style = id.filter(|_| style.is_some());
+        // Behind the cells: what the table says, or its style by one of the fills of the theme.
+        let back = pr.and_then(|p| self.fill(p, c, rels, None)).or_else(|| {
+            let b = style.as_ref()?.child("tblBg")?;
+            if let Some(f) = b.child("fill").and_then(|f| self.fill(f, c, rels, None)) {
+                return Some(f);
+            }
+            let r = b.child("fillRef")?;
+            let n = self.from_theme(c, "fillStyleLst", r.num::<usize>("idx")?.checked_sub(1)?)?;
+            let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+            self.fill(&wrap(n), c, &HashMap::new(), ph)
+        });
         let size = (t.all_items("tr").count().min(1000), tb.cols.len());
+        // Where the columns and the rows begin, for the part of it behind each cell.
+        let sums = |v: Vec<i64>| -> Vec<i64> { std::iter::once(0).chain(v.iter().scan(0i64, |a, w| { *a = a.saturating_add(*w); Some(*a) })).collect() };
+        let (xs, ys) = (sums(tb.cols.clone()), sums(t.all_items("tr").take(1000).map(|r| r.num::<i64>("h").unwrap_or(370_840).max(1)).collect()));
         for (f, r) in t.all_items("tr").take(1000).enumerate() {
             let mut cells = vec![];
             for (k, tc) in r.all_items("tc").take(200).enumerate() {
@@ -960,6 +984,13 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 if !ce.covered {
                     ce.fill = ce.fill.or(look.fill);
+                    if let Some(b) = &back {
+                        let at = |v: &[i64], k: usize| v[k.min(v.len() - 1)];
+                        let (x, y) = (at(&xs, k), at(&ys, f));
+                        let own = Rect { x, y, w: at(&xs, k + ce.cols as usize) - x, h: at(&ys, f + ce.rows as usize) - y, ..Default::default() };
+                        let all = Rect { w: at(&xs, usize::MAX), h: at(&ys, usize::MAX), ..Default::default() };
+                        ce.fill = super::table_style::over(ce.fill.take(), b, &all, &own);
+                    }
                     for (own, given) in ce.borders.iter_mut().zip(look.borders) {
                         *own = own.take().or(given);
                     }

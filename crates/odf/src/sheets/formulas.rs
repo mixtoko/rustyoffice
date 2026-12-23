@@ -286,6 +286,24 @@ impl Ref {
     }
 }
 
+/// Where `Sheet!#REF!` ends, if that is what there is at `i`.
+fn lost_ref(s: &str, i: usize) -> Option<usize> {
+    let b = s.as_bytes();
+    let name = match b[i] {
+        b'\'' => {
+            // Two quotes are one of the name.
+            let mut j = i + 1;
+            while j < b.len() && (b[j] != b'\'' || b.get(j + 1) == Some(&b'\'')) {
+                j += if b[j] == b'\'' { 2 } else { 1 };
+            }
+            j + 1
+        }
+        c if c.is_ascii_alphabetic() || c == b'_' || c >= 0x80 => name_end(b, i),
+        _ => return None,
+    };
+    s.get(name..)?.starts_with("!#REF!").then_some(name + 6)
+}
+
 /// Splits an OpenFormula reference without brackets: `$'Hoja 1'.A1:.B2`, `.A:.A`, `Sheet1.A1`.
 pub fn read_ref_odf(s: &str) -> Result<Ref, String> {
     if s.contains('#') && (s.contains("#REF") || s.contains("#ref")) {
@@ -577,7 +595,9 @@ pub fn to_odf_with(f: &str, df: i64, dc: i64, far: &dyn Fn(&Ref) -> Option<Strin
             b'#' => {
                 let end = end_error(b, i);
                 o.push_str(&s[i..end]);
-                i = end;
+                // Of a sheet that is gone, `#REF!A1`: the cell says nothing.
+                let gone = if &s[i..end] == "#REF!" { read_ref_excel(s, end).ok().flatten().map(|r| r.1) } else { None };
+                i = gone.unwrap_or(end);
                 operand = false;
             }
             b')' => {
@@ -586,6 +606,13 @@ pub fn to_odf_with(f: &str, df: i64, dc: i64, far: &dyn Fn(&Ref) -> Option<Strin
                 operand = true;
             }
             _ => {
+                // A cell that is gone from a sheet that is not, `Sheet!#REF!`.
+                if let Some(end) = lost_ref(s, i) {
+                    o.push_str("#REF!");
+                    i = end;
+                    operand = true;
+                    continue;
+                }
                 if let Some((r, end)) = read_ref_excel(s, i)? {
                     let r = move_to(r, df, dc);
                     match r {
@@ -839,6 +866,15 @@ mod tests {
         assert_eq!(t("LOG10(A1)+Total+$1:$1"), "of:=LOG10([.A1])+Total+[.$1:.$1]");
         assert_eq!(t("_xlfn.FORMULATEXT(B1)&FORMULATEXT(B1)&_xlfn.SKEW.P(B1:B4)"), "of:=FORMULA([.B1])&FORMULA([.B1])&SKEWP([.B1:.B4])");
         assert_eq!(t("#REF!+1"), "of:=#REF!+1");
+        // Of a sheet that is there, and of one that is not.
+        assert_eq!(t("SUM(Datos!#REF!,A1)*2"), "of:=SUM(#REF!;[.A1])*2");
+        assert_eq!(t("'Año ''26'!#REF!&\"x!#REF!\""), "of:=#REF!&\"x!#REF!\"");
+        assert_eq!(t("SUM(#REF!A1:B2)+#REF!$C$3"), "of:=SUM(#REF!)+#REF!");
+        assert_eq!(t("Datos!A1&\"é\""), "of:=[$Datos.A1]&\"é\"");
+        // Long, and made to be looked at again from every letter.
+        for s in ["'", "a", "é", "a'", "_!", "'!"] {
+            let _ = to_odf(&s.repeat(200_000 / s.len()), 0, 0);
+        }
         assert_eq!(t("'It''s'!A1"), "of:=[$'It''s'.A1]");
         assert!(to_odf("Tabla1[Col]", 0, 0).is_err());
         assert!(to_odf("[1]Hoja1!A1", 0, 0).is_err());

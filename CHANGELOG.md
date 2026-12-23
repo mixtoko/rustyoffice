@@ -20,6 +20,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   totals, filters and stripes. In ODS other programs see it as the format of the cells.
 
 ### Fixed
+- **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
+- **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
+- **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.
+- **RustyImpress: Tab at the start of a paragraph moves it in** also in shapes and in texts without bullets, where nothing was seen.
+- **RustyImpress: tables with one of the styles PowerPoint brings are seen with it.** The file only says which one it is, and all but a
+  few were seen without colours or lines. Also in PDF, and when saved as ODP.
+- **A picture with a transparent colour, set in Office, is seen without that colour**, in the three programs, in PDF and when saved as
+  ODF.
+- The lighter and darker versions of the colours of a theme are those of Office: those of tables and outlines were too pale or too dark.
 - **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
   and what was different without a reason is now the same:
   - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.

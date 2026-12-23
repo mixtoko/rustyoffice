@@ -157,6 +157,14 @@ fn text_with_format_and_bullets() {
     assert!(s.contains("C00000") && s.contains("b=\"1\"") && s.contains("algn=\"r\"") && s.contains("lvl=\"1\"") && s.contains("buChar"), "{s}");
     let p = reread(b);
     assert_eq!(p.pages[0].text(), "Hola mundo\n•\tsegunda\n");
+    // One without bullets that says its own indent moves too, and back.
+    e.paragraphs(0, f, c, 0, 0, ParaFormat::Indent { left: Some(10.), first: Some(0.) }, &[(0, 0)]).unwrap();
+    let mut left = |d: i32, level: u8| {
+        e.paragraphs(0, f, c, 0, 0, ParaFormat::Level(d), &[(level as usize, 0)]).unwrap();
+        let s = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+        s.split("marL=\"").nth(1).and_then(|x| x.split('"').next()).unwrap().to_string()
+    };
+    assert_eq!([left(1, 0), left(1, 1), left(-1, 2), left(-1, 1), left(-1, 0)], ["584200", "1041400", "584200", "127000", "127000"]);
     // Typing in a shape without text creates its body.
     let r = e.insert_shape(0, 2, [0., 0., 100., 100.]).unwrap();
     let (c2, _) = e.write(0, r, 0, P0, P0, "Dentro", &[]).unwrap();

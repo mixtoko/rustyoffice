@@ -3,6 +3,7 @@
 use crate::canvas::MAX_PIXELS;
 use crate::figure::{Figure, Paint};
 use crate::Command;
+use image::DynamicImage;
 use ooxml::picture::{Look, Tone};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -12,14 +13,55 @@ const LARGEST: u32 = 2400;
 
 /// A look to the thousandth, that can be compared and looked for.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
-pub struct Filter([u8; 7]);
+pub struct Filter([u8; 11]);
 impl Filter {
     /// That of a picture; the colours of a drawing (a metafile) stay as they are.
     pub fn of(data: &[u8], l: &Look) -> Filter {
         if l.is_plain() || crate::metafile::is_metafile(data) { Filter::default() } else { (*l).into() }
     }
     pub fn is_plain(&self) -> bool {
-        self.0 == [0; 7]
+        self.0 == [0; 11]
+    }
+    /// What is done to the pixels of the file, before they are scaled: only a transparent colour,
+    /// that has to be exactly that one. And the rest, that is done to those that are seen.
+    pub fn split(&self) -> (Filter, Filter) {
+        let (mut first, mut then) = (Filter::default(), *self);
+        first.0[7..].copy_from_slice(&self.0[7..]);
+        then.0[7..].fill(0);
+        (first, then)
+    }
+    fn clear(&self) -> Option<[u8; 3]> {
+        (self.0[7] == 1).then(|| [self.0[8], self.0[9], self.0[10]])
+    }
+    /// The picture of a file without its transparent colour. In a JPEG a flat colour is not read
+    /// the same to the last level by every program.
+    pub fn cleared(&self, file: &[u8], im: DynamicImage) -> DynamicImage {
+        let Some(c) = self.clear() else { return im };
+        let near = if file.starts_with(&[0xFF, 0xD8]) { 2 } else { 0 };
+        let mut p = im.into_rgba8();
+        for q in p.chunks_exact_mut(4) {
+            if (0..3).all(|k| q[k].abs_diff(c[k]) <= near) {
+                q[3] = 0;
+            }
+        }
+        p.into()
+    }
+    /// At another size. The colour that was made transparent does not tinge the pixels beside it.
+    pub fn resized(&self, im: DynamicImage, w: u32, h: u32) -> DynamicImage {
+        let Some(c) = self.clear() else { return crate::image_write::resized(im, w, h) };
+        let mut p = im.into_rgba8();
+        for q in p.chunks_exact_mut(4).filter(|q| q[3] < 255) {
+            let a = q[3] as u32;
+            q[..3].iter_mut().for_each(|v| *v = ((*v as u32 * a + 127) / 255) as u8);
+        }
+        let mut p = crate::image_write::resized(p.into(), w, h).into_rgba8();
+        for q in p.chunks_exact_mut(4).filter(|q| q[3] < 255) {
+            match q[3] as u32 {
+                0 => q[..3].copy_from_slice(&c),
+                a => q[..3].iter_mut().for_each(|v| *v = ((*v as u32 * 255 + a / 2) / a).min(255) as u8),
+            }
+        }
+        p.into()
     }
     pub fn look(&self) -> Look {
         let v = |i: usize| i16::from_le_bytes([self.0[i], self.0[i + 1]]) as f32 / 1000.;
@@ -28,11 +70,11 @@ impl Filter {
             1 => Tone::Grey,
             _ => Tone::BlackWhite,
         };
-        Look { bright: v(0), contrast: v(2), alpha: 1. - v(4), tone }
+        Look { bright: v(0), contrast: v(2), alpha: 1. - v(4), tone, clear: self.clear() }
     }
-    /// Changes pixels, 0xAARRGGBB.
+    /// Changes pixels, 0xAARRGGBB; all but the transparent colour.
     pub fn apply(&self, px: &mut [u32]) {
-        if self.is_plain() {
+        if self.split().1.is_plain() {
             return;
         }
         let l = self.look();
@@ -65,7 +107,8 @@ impl From<Look> for Filter {
         let l = l.tidy();
         let v = |v: f32| ((v * 1000.).round() as i16).to_le_bytes();
         let (b, c, a) = (v(l.bright), v(l.contrast), v(1. - l.alpha));
-        Filter([b[0], b[1], c[0], c[1], a[0], a[1], l.tone as u8])
+        let [r, g, blue] = l.clear.unwrap_or_default();
+        Filter([b[0], b[1], c[0], c[1], a[0], a[1], l.tone as u8, l.clear.is_some() as u8, r, g, blue])
     }
 }
 
@@ -114,6 +157,23 @@ pub fn adjusted(data: &Arc<Vec<u8>>, f: Filter) -> Arc<Vec<u8>> {
     change(data, f).map_or_else(|| data.clone(), Arc::new)
 }
 
+/// Those written in a format that knows of no transparent colour: the pictures without theirs, as
+/// PNG. Each one is read again, so there is an end to them.
+pub struct Clearing(u64);
+impl Default for Clearing {
+    fn default() -> Clearing {
+        Clearing(512_000_000)
+    }
+}
+impl Clearing {
+    /// Nothing if it cannot be read, or there have been too many.
+    pub fn of(&mut self, data: &[u8], colour: [u8; 3]) -> Option<Vec<u8>> {
+        let (w, h) = crate::image_read::dimensions(data)?;
+        self.0 = self.0.checked_sub((w as u64 * h as u64).max(10_000))?;
+        change(data, Look { clear: Some(colour), ..Look::default() }.into())
+    }
+}
+
 /// What each level becomes with that brightness and contrast, as Office and LibreOffice do.
 fn levels(l: &Look) -> [u8; 256] {
     let slope = ooxml::picture::slope(l.contrast);
@@ -126,16 +186,16 @@ fn change(b: &[u8], f: Filter) -> Option<Vec<u8>> {
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
     }
-    let mut im = crate::image_read::decode(b)?;
+    let mut im = f.cleared(b, crate::image_read::decode(b)?);
     if w.max(h) > LARGEST {
         let k = LARGEST as f64 / w.max(h) as f64;
         let side = |n: u32| ((n as f64 * k).round() as u32).max(1);
-        im = crate::image_write::resized(im, side(w), side(h));
+        im = f.resized(im, side(w), side(h));
     }
-    let photo = b.starts_with(&[0xFF, 0xD8]) && f.look().alpha >= 1.;
+    let photo = b.starts_with(&[0xFF, 0xD8]) && f.look().alpha >= 1. && f.clear().is_none();
     let mut p = im.into_rgba8();
     f.apply_rgba(&mut p);
-    let im = image::DynamicImage::from(p);
+    let im = DynamicImage::from(p);
     if photo { crate::image_write::jpeg_of(im, 92) } else { crate::image_write::png_of(&im) }
 }
 
@@ -165,14 +225,47 @@ mod tests {
         let bad = Arc::new(b"not a picture".to_vec());
         assert!(Arc::ptr_eq(&adjusted(&bad, Look { bright: 0.1, ..l }.into()), &bad));
     }
+    /// Two columns of the colour and two that nearly are, and what they are when seen.
+    #[test]
+    fn a_transparent_colour() {
+        let l = Look { clear: Some([255, 255, 255]), ..Look::default() };
+        let (gone, near, ink) = ([255, 255, 255, 255], [254, 255, 255, 255], [20, 40, 200, 255]);
+        let png = |v: &[[u8; 4]]| Arc::new(crate::image_write::png(v.as_flattened(), v.len() as u32, 1, image::ExtendedColorType::Rgba8).unwrap());
+        let d = png(&[gone, near, ink, gone]);
+        let p = crate::image_read::decode(&adjusted(&d, l.into())).unwrap().into_rgba8();
+        assert_eq!([0, 1, 2, 3].map(|x| p.get_pixel(x, 0).0[3]), [0, 255, 255, 0], "exactly that one");
+        // With other changes, the colour is that of the file.
+        let p = crate::image_read::decode(&adjusted(&d, Look { bright: -0.4, ..l }.into())).unwrap().into_rgba8();
+        assert_eq!((p.get_pixel(0, 0).0[3], p.get_pixel(2, 0).0), (0, [0, 0, 98, 255]));
+        // On screen, over green, at its size and at half of it.
+        let seen = |look: Look, w: usize| {
+            let mut px = vec![0x00FF00u32; w];
+            crate::Painter::default().paint(&mut crate::Canvas::new(&mut px, w, 1), &[command([0., 0., w as f32, 1.], d.clone(), [0.; 4], look.into())], 1., 0., 0.);
+            px.iter().map(|p| p & 0xFFFFFF).collect::<Vec<_>>()
+        };
+        assert_eq!(seen(l, 4), [0x00FF00, 0xFEFFFF, 0x1428C8, 0x00FF00]);
+        assert_eq!(seen(Look::default(), 4)[0], 0xFFFFFF);
+        let half = seen(l, 2)[1];
+        assert!([(16, 10), (8, 148), (0, 100)].iter().all(|(d, v)| (half >> d & 255).abs_diff(*v) <= 2), "half of the ink and none of the white: {half:06X}");
+    }
+    #[test]
+    fn a_flat_colour_of_a_photo() {
+        let im = image::RgbImage::from_fn(64, 64, |x, _| image::Rgb(if x < 32 { [250, 251, 249] } else { [30, 60, 90] }));
+        let d = Arc::new(crate::image_write::jpeg_of(im.into(), 90).unwrap());
+        let p = crate::image_read::decode(&adjusted(&d, Look { clear: Some([251, 250, 249]), ..Look::default() }.into())).unwrap().into_rgba8();
+        assert_eq!((p.get_pixel(4, 4).0[3], p.get_pixel(60, 4).0[3]), (0, 255));
+        let mut c = Clearing(6000);
+        assert!(c.of(b"no picture", [0; 3]).is_none() && c.of(&d, [0; 3]).is_none(), "more than what is left");
+        assert!(Clearing::default().of(&d, [0; 3]).unwrap().starts_with(b"\x89PNG"));
+    }
     #[test]
     fn small_and_exact() {
         for bright in [-1., -0.401, 0., 0.7, 1.] {
             for tone in [Tone::Color, Tone::Grey, Tone::BlackWhite] {
                 for alpha in [0., 0.123, 1.] {
-                    let l = Look { bright, contrast: -bright, tone, alpha };
+                    let l = Look { bright, contrast: -bright, tone, alpha, clear: Some([1, 2, 3]).filter(|_| alpha > 0.) };
                     let b = Filter::from(l).look();
-                    assert!((b.bright - l.bright).abs() < 1e-5 && (b.contrast - l.contrast).abs() < 1e-5 && (b.alpha - l.alpha).abs() < 1e-5 && b.tone == tone, "{l:?} {b:?}");
+                    assert!((b.bright - l.bright).abs() < 1e-5 && (b.contrast - l.contrast).abs() < 1e-5 && (b.alpha - l.alpha).abs() < 1e-5 && b.tone == tone && b.clear == l.clear, "{l:?} {b:?}");
                 }
             }
         }

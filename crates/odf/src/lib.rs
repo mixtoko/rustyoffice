@@ -78,3 +78,17 @@ mod tests {
         assert_eq!(kind(&q.write().unwrap()), Some(Kind::Drawing));
     }
 }
+
+/// A picture of a white pixel and a dark one.
+#[cfg(test)]
+pub(crate) fn two_pixels() -> Vec<u8> {
+    render::image_write::fast_png(&[255, 255, 255, 255, 9, 9, 9, 255], 2, 1).unwrap()
+}
+/// The opacity of the first pixel of each picture of a file, from less to more.
+#[cfg(test)]
+pub(crate) fn first_pixels(file: &[u8]) -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(file.to_vec()).unwrap();
+    let mut v: Vec<u8> = q.names().filter(|n| n.ends_with(".png") && !n.starts_with("Thumbnails")).map(String::from).collect::<Vec<_>>().into_iter().map(|n| render::image_read::decode(&q.part(&n).unwrap()).unwrap().into_rgba8().get_pixel(0, 0).0[3]).collect();
+    v.sort();
+    v
+}

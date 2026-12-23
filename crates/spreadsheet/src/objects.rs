@@ -499,7 +499,7 @@ mod image_tests {
         e.set_picture(&mut l, 0, 0, &p).unwrap();
         assert_eq!(e.can(), before);
         p.crop = [0.25, 0., 0.25, 0.5];
-        p.look = Look { bright: 0.2, contrast: -0.1, tone: Tone::Grey, alpha: 0.6 };
+        p.look = Look { bright: 0.2, contrast: -0.1, tone: Tone::Grey, alpha: 0.6, clear: None };
         p.description = "Una <casa> & \"árbol\"".into();
         e.set_picture(&mut l, 0, 0, &p).unwrap();
         // What is seen stays where it was.
