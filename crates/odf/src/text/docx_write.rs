@@ -735,7 +735,7 @@ impl DocxWriter<'_> {
             }
             match b {
                 Block::P(p) => {
-                    self.followed = matches!(bs.get(k + 1), Some(Block::P(_)));
+                    self.followed = super::deletions::goes_on(bs, k + 1);
                     self.paragraph(p, o, rels, None)
                 }
                 Block::T(t) => self.table(t, super::table_gaps::spaces(bs, k), o, rels),
@@ -780,8 +780,19 @@ impl DocxWriter<'_> {
         if let Some(v) = p.at_deleted_breaks() {
             for (k, x) in v.iter().enumerate() {
                 let last = k + 1 == v.len();
-                self.followed = !last || followed;
-                self.paragraph(x, o, rels, sect.filter(|_| last));
+                match x {
+                    Block::P(x) => {
+                        self.sections.start(o);
+                        self.followed = !last || followed;
+                        self.paragraph(x, o, rels, sect.filter(|_| last));
+                    }
+                    _ => {
+                        // The change that is open goes on after it, where each piece has its own.
+                        let change = self.change.take();
+                        self.blocks(&v[k..=k], o, rels);
+                        self.change = change;
+                    }
+                }
             }
             return;
         }
@@ -1284,7 +1295,7 @@ impl DocxWriter<'_> {
         let mut top: HashMap<usize, &Cell> = HashMap::new();
         for f in &t.rows {
             o.push_str("<w:tr>");
-            if f.cant_split || f.height.is_some() || f.header {
+            if f.cant_split || f.height.is_some() || f.header || f.mark.is_some() {
                 o.push_str("<w:trPr>");
                 if f.cant_split {
                     o.push_str("<w:cantSplit/>");
@@ -1294,6 +1305,10 @@ impl DocxWriter<'_> {
                 }
                 if f.header {
                     o.push_str("<w:tblHeader/>");
+                }
+                if let Some(m) = &f.mark {
+                    let who = self.who(&m.author, &m.date);
+                    let _ = write!(o, "<w:{} {who}/>", if m.kind == ChangeKind::Insertion { "ins" } else { "del" });
                 }
                 o.push_str("</w:trPr>");
             }
