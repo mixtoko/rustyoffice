@@ -1011,7 +1011,6 @@ mod tests {
             }
         }
     }
-    /// The lid of a cylinder is lighter, and a brace is filled without joining its ends.
     #[test]
     fn the_ends_of_a_terminator_are_a_part_of_its_width() {
         for h in [50., 200.] {
@@ -1021,6 +1020,7 @@ mod tests {
             assert!((a - 34.75).abs() < 0.1 && (b - 181.25).abs() < 0.1, "{h}: {a} {b}");
         }
     }
+    /// The lid of a cylinder is lighter, and a brace is filled without joining its ends.
     #[test]
     fn faces_have_their_shade() {
         let shades = |n: &str| preset(n, &|_| None, 200., 100.).unwrap().iter().filter(|g| g.fill && g.shade != 0.).map(|g| g.shade > 0.).collect::<Vec<_>>();
