@@ -1,6 +1,7 @@
 use super::*;
 use crate::objects_copy::Copied;
 use crate::pivot::tests::workbook;
+use crate::controls::Control;
 use crate::shapes::Shape;
 use crate::edit::Axis2;
 
@@ -245,4 +246,76 @@ fn a_protected_sheet_is_left_as_it_is() {
     assert!(e.hold_items(&mut l, 0, &[0], Hold::Moves).is_err());
     assert!(e.duplicate_items(&mut l, 0, &all, (5., 5.)).is_err());
     assert_eq!(names(&l), "A B C");
+}
+
+/// Many big pictures copied at once: each one is looked for among those there are without
+/// reading them all, and it is kept once.
+#[test]
+fn many_pictures_are_copied_quickly() {
+    let (mut l, mut e) = workbook(&["1;2"]);
+    let big = |k: u32| {
+        let mut v = PNG.to_vec();
+        let mut x = k + 1;
+        v.extend((0..400_000).flat_map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            x.to_le_bytes()
+        }));
+        v
+    };
+    for k in 0..40 {
+        e.insert_image(&mut l, 0, (k, 0), big(k), "png", (20, 20)).unwrap();
+    }
+    let items: Vec<Item> = (0..40).map(Item::Object).collect();
+    // As when the file has been opened: the parts are compressed.
+    let b = e.bytes(&l).unwrap();
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let t = testdir::CpuTimer::start();
+    let (new, out) = e.duplicate_items(&mut l, 0, &items, (16., 16.)).unwrap();
+    println!("40 pictures: {:?}", t.elapsed());
+    assert_eq!((new.len(), out, l.sheets[0].objects.len()), (40, 0, 80));
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    assert_eq!(q.names().filter(|n| n.starts_with("xl/media/")).count(), 40);
+    let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    for k in 0..40 {
+        let of = |n: usize| if let Content::Image(p) = &m.sheets[0].objects[n].content { p.data.clone() } else { panic!() };
+        assert_eq!(of(k), of(k + 40));
+    }
+}
+/// Many objects and many controls moved with one key.
+#[test]
+fn many_things_move_at_once() {
+    let (mut l, mut e) = workbook(&["1;2"]);
+    let shapes: Vec<_> = (0..2000).map(|k| named(&k.to_string())).collect();
+    e.insert_shape(&mut l, 0, [0., 0., 40., 20.], &shapes[0]).unwrap();
+    while l.sheets[0].objects.len() < 2000 {
+        let items: Vec<Item> = (0..l.sheets[0].objects.len().min(2000 - l.sheets[0].objects.len())).map(Item::Object).collect();
+        e.duplicate_items(&mut l, 0, &items, (30., 20.)).unwrap();
+    }
+    let items: Vec<(Item, [f64; 4])> = (0..2000).map(|k| (Item::Object(k), l.sheets[0].item_box(Item::Object(k)).map(|b| [b[0] + 8., b[1], b[2], b[3]]).unwrap())).collect();
+    let t = testdir::CpuTimer::start();
+    e.place_items(&mut l, 0, &items).unwrap();
+    println!("2000 shapes move: {:?}", t.elapsed());
+    let all: Vec<usize> = (0..2000).collect();
+    e.order_items(&mut l, 0, &all[..1000], Order::Front).unwrap();
+    println!("and go to the front: {:?}", t.elapsed());
+    let g = e.group_items(&mut l, 0, &all).unwrap();
+    println!("and are a group: {:?}", t.elapsed());
+    e.ungroup_items(&mut l, 0, &[g]).unwrap();
+    println!("and are apart: {:?}", t.elapsed());
+    e.remove_items(&mut l, 0, &all.iter().map(|k| Item::Object(*k)).collect::<Vec<_>>()).unwrap();
+    println!("and go away: {:?}", t.elapsed());
+    for k in 0..300 {
+        let c = Control { anchor: [0, 0, k, 0, 1, 0, k + 1, 0], kind: crate::controls::Kind::Check, ..Control::default() };
+        e.insert_control(&mut l, 0, c).unwrap();
+    }
+    println!("300 controls: {:?}", t.elapsed());
+    let items: Vec<(Item, [f64; 4])> = (0..300).map(|k| (Item::Control(k), l.sheets[0].item_box(Item::Control(k)).map(|b| [b[0] + 64., b[1], b[2], b[3]]).unwrap())).collect();
+    let t = testdir::CpuTimer::start();
+    e.place_items(&mut l, 0, &items).unwrap();
+    println!("300 controls move: {:?}", t.elapsed());
+    assert!(t.elapsed().as_millis() < 700, "{:?}", t.elapsed());
+    let m = reread(&mut e, &l);
+    assert!(m.sheets[0].controls.iter().zip(l.sheets[0].controls.iter()).all(|(a, b)| a.anchor == b.anchor && a.anchor[0] == 1));
 }

@@ -1,6 +1,5 @@
 //! What is done with several objects of a sheet at once: placing, removing and ordering them, and
 //! how they follow the cells. Each is one step to undo.
-use crate::controls::Control;
 use crate::edit::{err, Editor, R};
 use crate::objects::{anchor, bbox, point};
 use crate::{Anchor, Content, Object, Point, Range, Sheet, Workbook};
@@ -230,13 +229,11 @@ impl Editor {
                         Ok(())
                     })?;
                 }
-                for (k, b) in &controls {
-                    let h = &l.sheets[i];
-                    let c = h.controls.get(*k).ok_or("ese control ya no está")?;
-                    let new = Control { anchor: crate::controls::corners(h, *b), ..c.clone() };
-                    s.change_control(l, i, *k, &new)?;
+                if controls.is_empty() {
+                    return Ok(());
                 }
-                Ok(())
+                let to: Vec<_> = controls.iter().map(|(k, b)| (*k, crate::controls::corners(&l.sheets[i], *b))).collect();
+                s.move_controls(l, i, &to)
             })
         })
     }

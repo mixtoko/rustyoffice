@@ -234,3 +234,20 @@ fn groups_and_how_objects_follow_the_cells() {
     }
     assert_eq!(a.len(), b.len());
 }
+
+/// The shapes in groups count for the most there can be in a sheet, however they are put.
+#[test]
+fn groups_without_end() {
+    let one = "<draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"2cm\" svg:height=\"1cm\"/>";
+    let group = |inside: &str| format!("<draw:g>{inside}</draw:g>");
+    let wide = group(&group(&one.repeat(400)).repeat(3)).repeat(60);
+    let deep = (0..60).fold(one.to_string(), |s, _| group(&(s + one)));
+    let sheet = format!("<office:document xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" office:mimetype=\"application/vnd.oasis.opendocument.spreadsheet\"><office:body><office:spreadsheet><table:table table:name=\"H\"><table:shapes>{deep}{wide}</table:shapes><table:table-row><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document>");
+    let t = testdir::CpuTimer::start();
+    let x = to_xlsx(sheet.as_bytes()).unwrap().bytes;
+    let d = String::from_utf8(ooxml::Package::from_bytes(x.clone()).unwrap().part("xl/drawings/drawing1.xml").unwrap()).unwrap();
+    println!("{} shapes, {} bytes, {:?}", d.matches("<xdr:sp>").count() + d.matches("<xdr:sp ").count(), d.len(), t.elapsed());
+    let n = d.matches("<xdr:nvSpPr>").count();
+    assert!((4_900..=5_001).contains(&n), "{n}");
+    assert!(!workbook(&x).sheets[0].objects.is_empty());
+}

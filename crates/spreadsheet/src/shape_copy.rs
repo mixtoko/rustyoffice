@@ -15,6 +15,8 @@ const EMU: f64 = 9525.;
 const MOST_BYTES: usize = 64 << 20;
 /// Pictures and links of a shape: each one rewrites the lists of the file.
 const MOST_REFERENCES: usize = 500;
+/// How many pictures of a drawing are looked at for one that is pasted again.
+const MOST_PICTURES: usize = 2000;
 /// Pictures that a shape may be filled with.
 const PICTURES: [(&str, &str); 6] = [("png", "image/png"), ("jpeg", "image/jpeg"), ("jpg", "image/jpeg"), ("gif", "image/gif"), ("bmp", "image/bmp"), ("svg", "image/svg+xml")];
 
@@ -168,7 +170,12 @@ impl Editor {
             e.package.refresh();
             let drawing = e.drawing_part(i)?;
             // The same picture is kept once.
-            let mut had: Vec<(String, String)> = e.package.relationships(&drawing).into_iter().filter(|r| r.1.kind == "image" && !r.1.external).map(|r| (r.0.to_string(), r.1.target.clone())).take(300).collect();
+            let mut had: Vec<(String, String, Option<u64>)> = vec![];
+            if read.iter().any(|x| x.1.iter().any(|r| matches!(r.1, Reference::Picture(..)))) {
+                let rels = e.package.relationships(&drawing);
+                had.extend(rels.into_iter().filter(|r| r.1.kind == "image" && !r.1.external).take(MOST_PICTURES).map(|r| (r.0.to_string(), r.1.target.clone(), None)));
+                had.iter_mut().for_each(|h| h.2 = e.package.fingerprint(&h.1));
+            }
             for (x, refs, ..) in &mut read {
                 let mut ids: HashMap<&str, String> = HashMap::new();
                 for (id, r) in refs.iter() {
@@ -176,12 +183,13 @@ impl Editor {
                         Reference::Picture(ext, b) => {
                             let p = PICTURES.iter().find(|p| p.0 == ext).ok_or_else(bad)?;
                             let q = &mut e.package;
-                            match had.iter().find(|h| h.1.to_ascii_lowercase().ends_with(p.0) && q.part(&h.1).is_ok_and(|o| o == *b)) {
+                            let print = Some(ooxml::fingerprint(b));
+                            match had.iter().find(|h| h.2 == print && h.1.to_ascii_lowercase().ends_with(p.0) && q.part(&h.1).is_ok_and(|o| o == *b)) {
                                 Some(h) => h.0.clone(),
                                 None => {
                                     let part = (1..).map(|k| format!("xl/media/image{k}.{}", p.0)).find(|p| !q.exists(p)).unwrap_or_default();
                                     let id = add_part(q, &drawing, &part, b.clone(), "image", p.1).map_err(err)?;
-                                    had.push((id.clone(), part));
+                                    had.push((id.clone(), part, print));
                                     id
                                 }
                             }

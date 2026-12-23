@@ -345,6 +345,8 @@ struct Sheet {
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
     conditional: Option<Node>,
     floating: Vec<Floating>,
+    /// How many went into groups: they count for the most there can be.
+    grouped: usize,
     /// The controls of its forms, and those that have been seen over the cells.
     forms: super::controls::Forms,
     controls: Vec<(Floating, ooxml::form_controls::Control)>,
@@ -2084,6 +2086,7 @@ impl Ods {
             // With a chart it stays apart: here they do not go in a group.
             if h.floating.get(from..).is_some_and(|v| !v.is_empty() && v.iter().all(|f| !matches!(f.content, Placed::Chart(_)))) {
                 let v = h.floating.split_off(from);
+                h.grouped += v.len();
                 let ends = v.iter().map(|f| [f.x, f.y, f.x + f.w, f.y + f.h]).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).unwrap_or_default();
                 let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.).max(0.);
                 let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
@@ -2106,7 +2109,7 @@ impl Ods {
             }
             return;
         }
-        if h.floating.len() > 500 {
+        if h.floating.len() + h.grouped > 500 {
             return;
         }
         let href = |k: &str| m.child(k).and_then(|i| i.attr("href")).map(|s| s.trim_start_matches("./").to_string());
@@ -2198,7 +2201,7 @@ impl Ods {
     }
     /// A shape or a text box.
     fn shape(&mut self, h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
-        if h.floating.len() > 5000 {
+        if h.floating.len() + h.grouped > 5000 {
             return;
         }
         let find = |family: &str, name: &str, element: &str, k: &str| {
