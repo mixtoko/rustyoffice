@@ -112,7 +112,7 @@ pub fn prune(q: &mut Package, made: &[String], live: &HashSet<String>) -> Vec<St
     let mut out = vec![];
     for p in go {
         for t in of(q, p) {
-            if !kept.contains(&low(&t)) && q.exists(&t) {
+            if !kept.contains(&low(&t)) && !live.contains(&low(&t)) && q.exists(&t) {
                 q.delete(&t);
                 out.push(t);
             }

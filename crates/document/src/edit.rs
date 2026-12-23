@@ -3163,8 +3163,8 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let had = self.without_old_charts()?;
-        let had = self.without_old_objects()?.map(|c| had.clone().unwrap_or(c)).or(had);
+        let had = self.without_old_charts();
+        let had = self.without_old_objects().map(|c| had.clone().unwrap_or(c)).or(had);
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write().map_err(err);
