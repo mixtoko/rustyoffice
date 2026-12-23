@@ -327,6 +327,58 @@ mod text {
         let notes = String::from_utf8(Package::from_bytes(b).unwrap().part("word/footnotes.xml").unwrap()).unwrap();
         assert!(notes.contains("first") && !notes.contains("second"), "{notes}");
     }
+    /// What Word says of a comment in other parts goes with it, and that of the others stays.
+    #[test]
+    fn what_is_said_of_a_comment() {
+        let mut e = Editor::read(&document::blank::template().write().unwrap());
+        let s = e.write(end(&e), "one", &[]).unwrap();
+        let s = e.set_comment((TextPos { i: 0, ..s.1 }, s.1), "stays").unwrap();
+        let s = e.write((s.1, s.1), " two", &[]).unwrap();
+        e.set_comment((TextPos { i: s.1.i - 3, ..s.1 }, s.1), "goes").unwrap();
+        let mut q = Package::from_bytes(e.save().unwrap()).unwrap();
+        let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+        // Each one with its author, as Word writes them.
+        let x = text(&mut q, "word/comments.xml");
+        let ids: Vec<String> = x.split("w14:paraId=\"").skip(1).map(|s| s[..8].to_string()).collect();
+        assert_eq!(ids.len(), 2);
+        let mut k = 0;
+        let x: String = x
+            .split("w:author=\"")
+            .enumerate()
+            .map(|(i, s)| {
+                k += (i > 0) as usize;
+                if i == 0 { s.to_string() } else { format!("w:author=\"{}{}", ["Ana", "Eva"][k - 1], &s[s.find('"').unwrap()..]) }
+            })
+            .collect();
+        q.set("word/comments.xml", x.into_bytes());
+        let ns = "xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:w16cid=\"http://schemas.microsoft.com/office/word/2016/wordml/cid\" xmlns:w16cex=\"http://schemas.microsoft.com/office/word/2018/wordml/cex\"";
+        let new = [
+            ("commentsIds", format!("<w16cid:commentsIds {ns}><w16cid:commentId w16cid:paraId=\"{}\" w16cid:durableId=\"0A\"/><w16cid:commentId w16cid:paraId=\"{}\" w16cid:durableId=\"0B\"/></w16cid:commentsIds>", ids[0], ids[1])),
+            ("commentsExtensible", format!("<w16cex:commentsExtensible {ns}><w16cex:commentExtensible w16cex:durableId=\"0A\"/><w16cex:commentExtensible w16cex:durableId=\"0B\"/></w16cex:commentsExtensible>")),
+            ("people", format!("<w15:people {ns}><w15:person w15:author=\"Ana\"/><w15:person w15:author=\"Eva\"/><w15:person w15:author=\"Luz\"/></w15:people>")),
+        ];
+        let mut rels = text(&mut q, "word/_rels/document.xml.rels");
+        for (n, x) in new {
+            q.set(&format!("word/{n}.xml"), x.into_bytes());
+            rels = rels.replace("</Relationships>", &format!("<Relationship Id=\"x{n}\" Type=\"http://schemas.microsoft.com/office/2011/relationships/{n}\" Target=\"{n}.xml\"/></Relationships>"));
+        }
+        q.set("word/_rels/document.xml.rels", rels.into_bytes());
+        let mut e = Editor::read(&q.write().unwrap());
+        let k = e.doc.comments.iter().position(|c| c.text == "goes").unwrap();
+        let s = end(&e);
+        let see = |e: &mut Editor| {
+            let mut q = Package::from_bytes(e.save().unwrap()).unwrap();
+            ["commentsExtended", "commentsIds", "commentsExtensible", "people"].map(|n| q.exists(&format!("word/{n}.xml")).then(|| text(&mut q, &format!("word/{n}.xml"))).unwrap_or_default())
+        };
+        let full = see(&mut e);
+        e.delete_comment(s, k).unwrap();
+        let [ex, i, d, p] = see(&mut e);
+        assert!(!ex.contains(&ids[1]) && i.contains(&ids[0]) && !i.contains(&ids[1]), "{ex} {i}");
+        assert!(d.contains("0A") && !d.contains("0B"), "{d}");
+        assert!(p.contains("Ana") && !p.contains("Eva") && p.contains("Luz"), "{p}");
+        Editor::undo(&mut e, false).unwrap();
+        assert_eq!(see(&mut e), full);
+    }
     /// Everything there is in a document.
     #[test]
     fn a_text_with_nothing_left() {

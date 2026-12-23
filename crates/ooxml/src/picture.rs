@@ -176,6 +176,67 @@ pub fn put_crop(x: &mut Tree, fill: &mut Elem, c: [f32; 4]) {
     }
 }
 
+/// Pixels and dots per inch of PNG, JPEG, GIF or BMP.
+pub fn dimensions(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
+    let be32 = |i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));
+    let be16 = |i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
+    let le16 = |i: usize| Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
+    let le32 = |i: usize| Some(i32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?));
+    if b.starts_with(b"\x89PNG") {
+        let (w, h) = (be32(16)?, be32(20)?);
+        let (mut dx, mut dy) = (96., 96.);
+        let mut i = 8;
+        while i + 8 < b.len() {
+            let len = be32(i)? as usize;
+            if &b[i + 4..i + 8] == b"pHYs" && b.get(i + 16) == Some(&1) {
+                let (x, y) = (be32(i + 8)? as f64 * 0.0254, be32(i + 12)? as f64 * 0.0254);
+                if x > 1. && y > 1. {
+                    (dx, dy) = (x, y);
+                }
+            }
+            if &b[i + 4..i + 8] == b"IDAT" {
+                break;
+            }
+            i += 12 + len;
+        }
+        return Some((w, h, dx, dy));
+    }
+    if b.starts_with(&[0xFF, 0xD8]) {
+        let (mut dx, mut dy) = (96., 96.);
+        let mut i = 2;
+        while i + 9 < b.len() {
+            if b[i] != 0xFF {
+                i += 1;
+                continue;
+            }
+            let m = b[i + 1];
+            let len = be16(i + 2)? as usize;
+            if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
+                let (u, x, y) = (*b.get(i + 11)?, be16(i + 12)? as f64, be16(i + 14)? as f64);
+                if x > 1. && y > 1. && (u == 1 || u == 2) {
+                    let f = if u == 2 { 2.54 } else { 1. };
+                    (dx, dy) = (x * f, y * f);
+                }
+            }
+            if matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
+                return Some((be16(i + 7)?, be16(i + 5)?, dx, dy));
+            }
+            i += 2 + len;
+        }
+        return None;
+    }
+    if b.starts_with(b"GIF8") {
+        return Some((le16(6)?, le16(8)?, 96., 96.));
+    }
+    if b.starts_with(b"BM") {
+        let (w, h) = (le32(18)?.unsigned_abs(), le32(22)?.unsigned_abs());
+        let (x, y) = (le32(38)? as f64 * 0.0254, le32(42)? as f64 * 0.0254);
+        let (dx, dy) = if x > 1. && y > 1. { (x, y) } else { (96., 96.) };
+        return Some((w, h, dx, dy));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

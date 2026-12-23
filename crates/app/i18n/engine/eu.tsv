@@ -701,7 +701,6 @@ los controles no se traducen	kontrolak ez dira bihurtzen
 El archivo de texto es demasiado grande para abrirlo aquí.	Testu-fitxategia handiegia da hemen irekitzeko.
 la numeración de las listas pasa a ser de números	zerrenden zenbakitzea zenbaki soil bihurtzen da
 las celdas combinadas y las tablas dentro de otras quedan separadas	gelaxka batuak eta beste taula batzuen barruko taulak bereizita geratzen dira
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	irudiak, marrazkiak eta ekuazioak ez dira formatu honetan gordetzen
 las notas quedan como texto al final y los comentarios no se guardan	oharrak testu gisa geratzen dira amaieran eta iruzkinak ez dira gordetzen
 los colores y otros formatos del texto no se guardan	testuaren koloreak eta beste formatu batzuk ez dira gordetzen
 los encabezados, los pies y los saltos de página no se guardan	goiburuak, oinak eta orri-jauziak ez dira gordetzen
@@ -1138,9 +1137,14 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	izena luzeegia
 ese disco es de solo lectura	disko hori irakurtzeko soilik da
 la carpeta ya no está en su sitio	karpeta ez dago jada bere lekuan
 todavía no hay notas a las que poner esos signos	oraindik ez dago oharrik zeinu horiek jartzeko
-los signos de las notas son hasta diez, sin letras ni cifras	oharren zeinuak hamar dira gehienez, letrarik eta zifrarik gabe
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	eremu, iruzkin edo laster-marka bat batetik bestera doa: ezin dira ordenatu
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Kapsulatutako objektu batzuk dauden bezala gordetzen dira, formatua aldatu gabe: baliteke beste programa batzuek ez irekitzea.
 Las macros de los objetos incrustados no se guardan.	Kapsulatutako objektuen makroak ez dira gordetzen.
+hay imágenes que no se guardan: queda su descripción	irudi batzuk ez dira gordetzen: haien deskribapena geratzen da
+las ecuaciones quedan escritas como texto	ekuazioak testu gisa idatzita geratzen dira
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	formak, testu-koadroak eta diagramak ez dira marrazten: haien testua bakarrik geratzen da
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	moztutako, biratutako edo ukitutako irudiak osorik eta zeuden bezala gordetzen dira
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	oharren zenbakiaren inguruan dagoenak hogeita hamar letra ditu gehienez, ondoan zifrarik gabe
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Oharren zenbakiaren inguruko testua luzeegia da edo zifrak ditu ondoan: ez da irakurtzen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Objektu gehiegi daude gelaxken gainean: batzuk falta dira.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Objektu gehiegi daude gelaxken gainean: ODSa berriro irekitzean batzuk faltako dira.

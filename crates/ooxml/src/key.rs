@@ -166,10 +166,18 @@ pub fn base64(b: &[u8]) -> String {
     o
 }
 pub fn from_base64(s: &str) -> Option<Vec<u8>> {
-    let mut o = vec![];
+    let mut o = Vec::with_capacity(s.len() / 4 * 3);
     let (mut n, mut bits) = (0u32, 0);
     for c in s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
-        n = n << 6 | B64.iter().position(|x| *x == c)? as u32;
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        n = n << 6 | v as u32;
         bits += 6;
         if bits >= 8 {
             bits -= 8;

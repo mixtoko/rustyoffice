@@ -484,7 +484,8 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
             let id = b.app.word_objects()[0];
             b.app.choose_object(id);
         } else {
-            b.key(Key::Char('a'), true);
+            let v = b.app.slides().unwrap();
+            v.sel = v.editor.as_mut().unwrap().embedded_objects(0);
         }
         let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied of {odf}") };
         let copy = b.app.take_extra();
@@ -503,10 +504,6 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
         }
         assert_eq!(marked(&mut b), all);
         for to in [Component::Writer, Component::Impress] {
-            // From a slide to a text it goes as a picture.
-            if odf == "b.odp" && to == Component::Writer {
-                continue;
-            }
             let mut other = Bench::new();
             other.app.suite.component = to;
             other.app.open(NEW_DOC.into());
@@ -672,4 +669,54 @@ fn cells_pasted_as_a_sheet_inside() {
         assert!(note(&b).contains("no hay celdas"), "{}", note(&b));
         assert!(!b.app.shared.as_sheet);
     }
+}
+
+/// Copied in a sheet, an object is one in a text, in a slide and in the sheet of another window.
+#[test]
+fn an_object_of_a_sheet_goes_as_an_object() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.paint();
+    b.app.make(cmd(Op::New(Kind::Sheet)));
+    b.wait();
+    cells(&mut b, &[(0, 0, "Pan")]);
+    b.app.make(Action::Save);
+    b.app.choose(0);
+    b.paint();
+    b.app.sheet_view().unwrap().pick(vec![Item::Control(0)]);
+    let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+    let mut m = crate::clip::Memory(Some(crate::clip::Offer::new(s, b.app.take_extra())));
+    let png = m.0.as_ref().unwrap().get(crate::clip::PNG).unwrap();
+    assert!(image::load_from_memory(&png).is_ok());
+    let size = {
+        let h = b.app.sheet_view().unwrap().sheet().unwrap();
+        ::spreadsheet::controls::place(&h, &h.controls[0])
+    };
+    for to in [Component::Writer, Component::Impress, Component::Calc] {
+        let mut other = Bench::new();
+        other.app.suite.component = to;
+        other.app.open(NEW_DOC.into());
+        other.wait();
+        other.paint();
+        other.app.paste_from(&mut m);
+        other.paint();
+        assert_eq!(cell(&mut other, 0, 0), "Pan", "{to:?}: {}", note(&other));
+        let shown = match other.app.view() {
+            Some(View::Word(v)) => v.pages[0].objects[0].bbox[2],
+            Some(View::Slides(_)) => {
+                let v = other.app.slides().unwrap();
+                v.shape(v.sel[0]).unwrap().bbox[2]
+            }
+            Some(View::Sheet(v)) => {
+                let h = v.sheet().unwrap();
+                ::spreadsheet::controls::place(&h, &h.controls[0])[2] as f32 * 0.75
+            }
+            _ => panic!(),
+        };
+        assert!((shown - size[2] as f32 * 0.75).abs() < 1.5, "{to:?}: {shown} {size:?}");
+    }
+    // In its own window it is copied whole.
+    b.app.paste_from(&mut m);
+    b.paint();
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().controls.len(), 2);
 }

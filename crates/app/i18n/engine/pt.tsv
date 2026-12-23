@@ -717,7 +717,6 @@ los controles no se traducen	os controlos não são convertidos
 El archivo de texto es demasiado grande para abrirlo aquí.	O ficheiro de texto é demasiado grande para o abrir aqui.
 la numeración de las listas pasa a ser de números	a numeração das listas passa a ser de números
 las celdas combinadas y las tablas dentro de otras quedan separadas	as células unidas e as tabelas dentro de outras ficam separadas
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	as imagens, os desenhos e as equações não são guardados neste formato
 las notas quedan como texto al final y los comentarios no se guardan	as notas ficam como texto no fim e os comentários não são guardados
 los colores y otros formatos del texto no se guardan	as cores e outros formatos do texto não são guardados
 los encabezados, los pies y los saltos de página no se guardan	os cabeçalhos, os rodapés e as quebras de página não são guardados
@@ -1158,9 +1157,14 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	o nome é dema
 ese disco es de solo lectura	esse disco é só de leitura
 la carpeta ya no está en su sitio	a pasta já não está no seu lugar
 todavía no hay notas a las que poner esos signos	ainda não há notas onde pôr esses sinais
-los signos de las notas son hasta diez, sin letras ni cifras	os sinais das notas são no máximo dez, sem letras nem algarismos
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	um campo, um comentário ou um marcador vai de um a outro: não podem ser ordenados
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alguns objetos incorporados são guardados tal como estão, sem mudar de formato: outros programas podem não os abrir.
 Las macros de los objetos incrustados no se guardan.	As macros dos objetos incorporados não são guardadas.
+hay imágenes que no se guardan: queda su descripción	há imagens que não são guardadas: fica a sua descrição
+las ecuaciones quedan escritas como texto	as equações ficam escritas como texto
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	as formas, as caixas de texto e os gráficos não são desenhados: só fica o seu texto
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	as imagens recortadas, rodadas ou retocadas são guardadas inteiras e como eram
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	o que rodeia o número das notas tem no máximo trinta letras, sem algarismos ao lado
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodeia o número das notas é demasiado longo ou tem algarismos ao lado: não é lido.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há demasiados objetos sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há demasiados objetos sobre as células: ao voltar a abrir o ODS faltarão alguns.

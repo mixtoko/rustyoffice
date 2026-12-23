@@ -14,6 +14,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   page number. Handouts now show them too, and those of LibreOffice's ODP files are read and saved as it does.
 - **Position and Size sets the middle leg of a connector**, or its distance from the shapes, with a number.
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
+- **RustyWriter turns pictures and shapes with the mouse**, by the handle over them (Shift, in steps of 15 degrees). What is turned is
+  chosen, moved and sized by where it is seen, with a frame that is turned like it.
+- **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
+  (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
+  are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
@@ -42,6 +47,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
 - Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
 - In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
+- `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.
+- A workbook with characters that XML does not allow (U+FFFE and U+FFFF, of a damaged CSV) is saved as an ODS that other programs open.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
@@ -85,6 +92,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Straight lines of dashes and dots are drawn as such, on screen and in the PDF: all of them looked like plain dashes.
 - Turned and stacked text is drawn with its underline and its strike, and accounting formats with their strike. Double borders
   written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
+- **Words around the number of the notes, as in “Note 1:” or “1º”, are seen and kept** in ODT, and can be set where the signs were.
+- HTML pages with a tag of more than a million letters are no longer read as text from there on.
+- An object of a sheet or of a slide (a text, a table…) is pasted in a document, a slide or a sheet as an object, that opens with a
+  double click, and not as a picture.
+- What a shape asks for around it in a line of text, as for its shadow, is kept free, as LibreOffice does, and it is saved in ODT; so is the
+  empty part of the box of a group.
+- The text that LibreOffice writes in the shapes of an RTF is read.
 - Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in

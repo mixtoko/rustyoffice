@@ -1,8 +1,9 @@
-//! Copying an object of a text with what it has inside: it is pasted as an object in another text
-//! or in a slide, and as a picture anywhere else.
+//! Copying an object of a text or of a sheet with what it has inside: it is pasted as an object in a
+//! text, a slide or another sheet, and as a picture anywhere else.
 use super::*;
 use crate::clip::{self, Both, Ready, Render};
 use crate::embedded::Look;
+use ::spreadsheet::objects_many::Item;
 use ooxml::embedded::{format, MAX_BYTES};
 
 const MARK: &[u8] = b"RO-OBJECT\0";
@@ -45,12 +46,38 @@ impl App {
         let object = write(&data, &l);
         Some(Arc::new(Both(Arc::new(Ready(clip::SHAPES, Arc::new(object))), Arc::new(Ready(clip::PNG, Arc::new(l.png))))))
     }
-    /// An object copied in a text. False if that is not what there is.
-    pub(super) fn paste_object(&mut self, b: &[u8]) -> bool {
-        if !matches!(self.view(), Some(View::Word(_) | View::Slides(_))) {
-            return false;
+    /// The object chosen in a sheet, if it is all that is chosen, as `picture` shows it.
+    pub(super) fn sheet_object_out(&mut self, picture: &super::clip_io::Picture) -> Option<Vec<u8>> {
+        let p = self.tabs.get_mut(self.current)?;
+        let View::Sheet(v) = &mut p.view else { return None };
+        let [Item::Control(k)] = v.picks()[..] else { return None };
+        if !v.is_object(k) {
+            return None;
         }
-        let Some((b, l)) = read(b) else { return false };
+        let data = p.editor.as_mut()?.embedded_data(&v.workbook, v.idx, k)?;
+        format(&data)?;
+        // Without the edge left for what sticks out of a drawing.
+        let [_, _, w, h] = ::spreadsheet::controls::place(&*v.sheet()?, v.sheet()?.controls.get(k)?);
+        let (w, h) = (w as f32, h as f32);
+        let png = super::clip_io::paint_png(&picture.commands, [0., 0., w, h], picture.ppi)?;
+        Some(write(&data, &Look { png, size: (w * 0.75, h * 0.75) }))
+    }
+    /// An object copied in a text or a sheet, or alone in a slide to go to a text. False if that is not what
+    /// there is.
+    pub(super) fn paste_object(&mut self, b: &[u8]) -> bool {
+        match self.view() {
+            Some(View::Word(_) | View::Slides(_)) => {}
+            // Copied in this window, it keeps there all it had.
+            Some(View::Sheet(_)) if !self.copied_here(b) => {}
+            _ => return false,
+        }
+        // From slide to slide it is one more shape.
+        let of_slide = || {
+            let (data, picture, size) = clip::guarded(|| presentation::edit::Editor::object_of_clip(b))?;
+            Some((data, Look { png: render::metafile::any_as_png(&picture)?, size }))
+        };
+        let here = matches!(self.view(), Some(View::Word(_)));
+        let Some((b, l)) = read(b).or_else(|| of_slide().filter(|_| here)) else { return false };
         // What it is comes from what it has.
         let Some(f) = format(&b) else { return false };
         if let Err(e) = self.put_look(b, &f, l) {
