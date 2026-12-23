@@ -625,9 +625,11 @@ impl Slide<'_, '_> {
             Some("b") => 1.,
             _ => 0.,
         };
-        let more = ps.iter().flat_map(|p| p.lines.iter().map(|l| l.width + p.left)).fold(0f32, f32::max);
+        // Without wrapping, the margins are left out of what is centred, as LibreOffice does.
+        let extra = |p: &Paragraph, j: usize| if free { if j == 0 && p.bullet.is_none() { -p.indent - p.indent.min(0.) } else { 0. } } else { p.left };
+        let more = ps.iter().flat_map(|p| p.lines.iter().enumerate().map(|(j, l)| l.width + extra(p, j))).fold(0f32, f32::max);
         // Centred in its box even if the text is not: all together, as wide as its longest line.
-        let side = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
+        let side = if is_true(body("anchorCtr")) && (more < w || free) { (w - more) / 2. } else { 0. };
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         // What does not fit goes out by the other side of where it is anchored.

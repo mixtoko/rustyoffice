@@ -30,6 +30,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the apostrophe typed in a cell is no longer changed (`O'Neill`): lookups did not find it in data from elsewhere.
 - **ODG and ODP: slices, segments and arcs of a circle made in LibreOffice had a tenth of their angle**, so almost nothing of them was
   seen.
+- **ODG and ODP: some arrows and other shapes of LibreOffice were painted huge**, out of the page. Crosses, octagons, bevels and scrolls that
+  are not square have their corners as they are there, also after saving, and the values changed by hand in its shapes are kept.
+- **ODG and ODP: the text of a rectangle or an ellipse made in LibreOffice Draw does not wrap**, as there, and they are saved as they were: an
+  ellipse stays an ellipse and not a custom shape.
+- ODG and ODP: cubes, cylinders, bevels and scrolls of LibreOffice have their lighter and darker faces.
+- ODG and ODP: shapes that LibreOffice only prints were shown on the screen, and those that are only for the screen were no longer so when
+  saved.
+- RustyImpress and RustyDraw: the text of many shapes (pentagons, stars, arrows, cylinders, those of flowcharts) goes where PowerPoint and
+  LibreOffice put it. The terminator of a flowchart has its ends as there.
 - RustyImpress and RustyDraw: replacing something found thousands of times in a paragraph took very long, and left it in as many pieces.
 - **RustyImpress and RustyDraw: Find and Replace look inside groups too, and in the speaker notes.** What was there stayed unchanged after
   Replace All, without a word.

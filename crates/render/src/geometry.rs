@@ -212,7 +212,16 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
         "rect" | "flowChartProcess" | "actionButtonBlank" => p.poly(&[(0., 0.), (w, 0.), (w, h), (0., h)]),
         "roundRect" => p.rounded(0., 0., w, h, [s * a1(16667.).clamp(0., 0.5); 4]),
         "flowChartAlternateProcess" => p.rounded(0., 0., w, h, [s / 6.; 4]),
-        "flowChartTerminator" => p.rounded(0., 0., w, h, [s / 2.; 4]),
+        "flowChartTerminator" => {
+            // Its ends are not half a circle: they are always as wide.
+            let r = w * 3475. / 21600.;
+            p.move_to(r, 0.);
+            p.line(w - r, 0.);
+            p.arc(r, cy, -PI / 2., PI);
+            p.line(r, h);
+            p.arc(r, cy, PI / 2., PI);
+            p.close();
+        }
         "plaque" => {
             let r = s * a1(16667.).clamp(0., 0.5);
             for (i, (x, y)) in [(0., r), (w - r, 0.), (w, h - r), (r, h)].into_iter().enumerate() {
