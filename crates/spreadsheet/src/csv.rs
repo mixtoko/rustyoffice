@@ -820,9 +820,10 @@ pub fn export_with(l: &Workbook, i: usize, o: &Output) -> Vec<u8> {
                 s.push(sep);
             }
             let t = l.visible(h, f, c);
-            let t = t.trim();
             let text = h.cell(f, c).is_some_and(|x| x.kind != Kind::Num);
-            if t.contains([sep, '"', '\n', '\r']) || n == 1 && t.contains(SEPARATORS) || o.always_quote && text && !t.is_empty() {
+            // Only the spaces that a format puts around a number go.
+            let t = if text { &*t } else { t.trim() };
+            if t.starts_with(' ') || t.ends_with(' ') || t.contains([sep, '"', '\n', '\r']) || n == 1 && t.contains(SEPARATORS) || o.always_quote && text && !t.is_empty() {
                 s += &format!("\"{}\"", t.replace('"', "\"\""));
             } else {
                 s += t;

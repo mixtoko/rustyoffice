@@ -340,6 +340,7 @@ impl App {
             Action::Theme => (Some(self.dark), true),
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
+            Action::Impress(impress::Op::Extra(impress::OpX::MediaOptions)) => (None, self.clip_chosen()),
             Action::Notes => (Some(matches!(self.view(), Some(View::Slides(v)) if !v.without_notes)), true),
             Action::Data(data::DataAction::Tool(data_tools::Tool::BreakView)) => (Some(self.sheet_view().is_some_and(|v| v.overlay.breaks)), true),
             Action::WriterLayout(writer_layout::Am::Check(writer_layout::check_ui::CheckOp::Toggle)) => (Some(self.check_option().text.starts_with('✓')), true),

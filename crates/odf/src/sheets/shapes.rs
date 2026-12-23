@@ -127,12 +127,18 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
     let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{}", escaped(name), p.end);
+    let rot = xfrm.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
     if line && straight {
         let (xa, xb) = if fh { (x0 + w, x0) } else { (x0, x0 + w) };
         let (ya, yb) = if fv { (y0 + h, y0) } else { (y0, y0 + h) };
+        // Turned around its centre.
+        let (s, c) = rot.to_radians().sin_cos();
+        let (mx, my) = ((xa + xb) / 2., (ya + yb) / 2.);
+        let (dx, dy) = ((xb - xa) / 2. * c - (yb - ya) / 2. * s, (xb - xa) / 2. * s + (yb - ya) / 2. * c);
+        let (xa, ya, xb, yb) = if rot == 0. { (xa, ya, xb, yb) } else { (mx - dx, my - dy, mx + dx, my + dy) };
         return (format!("<draw:line {who} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\"><text:p/></draw:line>", cm(xa), cm(ya), cm(xb), cm(yb)), styles);
     }
-    let turn = xfrm.and_then(|f| f.num::<f64>("rot")).map_or(0., |r| r / 60_000. % 360.);
+    let turn = crate::slides::mirrored_turn(rot, fh != fv);
     let spot = if turn == 0. {
         format!("svg:x=\"{}\" svg:y=\"{}\"", cm(x0), cm(y0))
     } else {
@@ -210,6 +216,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         if !(0.01..359.99).contains(&turn) {
             turn = 0.;
         }
+        turn = crate::slides::mirrored_turn(turn, flip.0 != flip.1);
     }
     let on = |c: Option<String>| c.as_deref().and_then(color_hex);
     // A shape with no style of its own has a fill and an outline; a text box has none.

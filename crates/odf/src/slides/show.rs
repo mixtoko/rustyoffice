@@ -37,7 +37,8 @@ pub fn from_pptx(pres: &Node, rids: &[String], props: Option<&Node>) -> Show {
         ids.push(c.attr("id").map(str::to_string));
     }
     let Some(pr) = props.and_then(|p| p.child("showPr")) else { return s };
-    s.looping = matches!(pr.attr("loop"), Some("1" | "true"));
+    // A kiosk always begins again.
+    s.looping = matches!(pr.attr("loop"), Some("1" | "true")) || pr.child("kiosk").is_some();
     s.manual = matches!(pr.attr("useTimings"), Some("0" | "false"));
     let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf"));
     s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);

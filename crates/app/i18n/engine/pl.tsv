@@ -1034,8 +1034,12 @@ algunas transiciones se cambian por un fundido	niektóre przejścia są zastępo
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	niektóre efekty zostają utracone (odbicia, skosy, cienie wewnętrzne lub obrazy dwutonowe)
 las líneas diagonales de las celdas se pierden	ukośne linie komórek zostają utracone
 hay imágenes que no se muestran: entre todas ocupan demasiado	niektóre obrazy nie są pokazywane: razem zajmują zbyt dużo miejsca
+las animaciones no se leen	animacje nie są odczytywane
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	niektóre działania łączy zostają utracone (po najechaniu myszą, makra, programy lub pokazy niestandardowe)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Desenie i gradienty komórek są zapisywane w ODS jako jednolity kolor.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane w ODS jako ikony z ich zestawu.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Zakresy z uprawnieniami chronionego arkusza nie są zapisywane w ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	To, co wolno robić w chronionym arkuszu, jest zapisywane w ODS tylko częściowo: bez sortowania, formatowania i zakresów z uprawnieniami.
 la selección coge solo una parte de una sección con nombre: selecciónala entera	zaznaczenie obejmuje tylko część nazwanej sekcji: zaznacz ją całą
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolumny nie mogą być wewnątrz tabeli: zaznacz także tekst poza nią
+las formas dibujadas en las páginas de notas se pierden	kształty narysowane na stronach notatek zostają utracone

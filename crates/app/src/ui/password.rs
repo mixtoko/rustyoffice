@@ -457,11 +457,12 @@ impl App {
             return None;
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        self.password.plain = Some((id, path.to_path_buf(), std::mem::take(&mut self.wants_pdf)));
+        let pdf = std::mem::take(&mut self.wants_pdf);
+        self.password.plain = Some((id, path.to_path_buf(), pdf));
         self.prompt = Some(Question {
             de: Some(p.id),
             text: trf!("«{}» se guardará sin contraseña", name),
-            detail: "Ese formato no se puede cifrar: cualquiera podrá leer la copia.".into(),
+            detail: if pdf || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) { "Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo." } else { "Ese formato no se puede cifrar: cualquiera podrá leer la copia." }.into(),
             buttons: vec![("Guardar sin contraseña", Action::Password(Op::SavePlain)), ("Cancelar", Action::Cancelled)],
         });
         Some(None)
@@ -485,7 +486,7 @@ impl App {
         self.prompt = Some(Question {
             de: Some(id),
             text: "Los PDF combinados quedarán sin contraseña".into(),
-            detail: "Ese formato no se puede cifrar: cualquiera podrá leerlos.".into(),
+            detail: "Cualquiera podrá leerlos.".into(),
             buttons: vec![("Hacer los PDF sin contraseña", Action::Password(Op::MergePlain)), ("Cancelar", Action::Cancelled)],
         });
         true

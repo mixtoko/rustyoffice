@@ -62,9 +62,11 @@ struct Base<'a> {
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let content = dom::read(&z.read("content.xml").ok_or("falta content.xml")?)?;
     let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
-    let meta = z.read("meta.xml").and_then(|b| dom::read(&b).ok());
+    let about = z.read("meta.xml");
+    let meta = about.as_ref().and_then(|b| dom::read(b).ok());
     let settings = z.read("settings.xml").and_then(|b| dom::read(&b).ok());
     let mut p = read_trees(&content, &styles, meta.as_ref(), z)?;
+    p.about = about.map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
     if let Some(s) = settings {
         p.guides = super::guides::from_odf(&s);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
@@ -143,10 +145,6 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
     let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
-    if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
-        p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
-        p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
-    }
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -299,6 +297,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         l.shapes.splice(0..0, shapes);
         l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
+            if n.elems().any(|e| (e.n.starts_with("draw:") || e.n.starts_with("dr3d:")) && &*e.n != "draw:page-thumbnail" && e.attr("presentation:class").is_none()) {
+                p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
+            }
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
                 if let Some(tb) = fr.child("draw:text-box") {
                     let b = Base { string: vec![], list: None, scope: Scope::Content, body: false };
@@ -957,6 +958,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if let Some(r) = e.attr("draw:corner-radius").and_then(length).filter(|r| *r > 0) {
                     let ss = f.bbox.w.min(f.bbox.h).max(1);
                     f.kind = Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (r * 100_000 / ss).clamp(0, 50_000))] };
+                }
+                let tip = |k: &str, side: Emu| Some((e.attr(k).and_then(length)? as f64 / side.max(1) as f64).clamp(-20., 20.));
+                if let (true, Some(x), Some(y)) = (e.is("draw:caption"), tip("draw:caption-point-x", f.bbox.w), tip("draw:caption-point-y", f.bbox.h)) {
+                    // The line leaves the middle of the side that is nearest to where it points.
+                    let (dx, dy) = ((x - 0.5) * f.bbox.w as f64, (y - 0.5) * f.bbox.h as f64);
+                    let from = if dx.abs() > dy.abs() { (if dx > 0. { 1. } else { 0. }, 0.5) } else { (0.5, if dy > 0. { 1. } else { 0. }) };
+                    let aj = [from.1, from.0, y, x].iter().enumerate().map(|(i, v)| (format!("adj{}", i + 1), (v * 100_000.).round() as i64)).collect();
+                    f.kind = Kind::Geom { prst: "borderCallout1".into(), aj };
                 }
             }
             "draw:ellipse" | "draw:circle" => {
@@ -1826,6 +1835,14 @@ fn closed(cmds: &[Cmd]) -> bool {
 fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
     let style = g.attr("draw:style").unwrap_or("linear");
     let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
+    let angle = ((90. - degrees(g.attr("draw:angle").unwrap_or("0"))) % 360. + 360.) % 360.;
+    // This one starts in the middle, so its border is outside.
+    if style == "axial" {
+        let at = |p: f32, side: f32| 0.5 + side * p * (1. - border) / 2.;
+        let mut v: Vec<(f32, Color)> = stops.iter().rev().map(|(p, c)| (at(*p, -1.), *c)).collect();
+        v.extend(stops.iter().map(|(p, c)| (at(*p, 1.), *c)));
+        return Gradient { stops: v, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5) };
+    }
     // The border is the unblended part at the start.
     if border > 0. {
         for p in &mut stops {
@@ -1833,20 +1850,14 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
         }
         stops.insert(0, (0., stops[0].1));
     }
-    let angle = ((90. - degrees(g.attr("draw:angle").unwrap_or("0"))) % 360. + 360.) % 360.;
     match style {
-        "axial" => {
-            let mut v: Vec<(f32, Color)> = stops.iter().map(|(p, c)| (p / 2., *c)).collect();
-            v.extend(stops.iter().rev().map(|(p, c)| (1. - p / 2., *c)));
-            Gradient { stops: v, angle: angle as f32, radial: false, center: (0.5, 0.5) }
-        }
         "radial" | "ellipsoid" | "square" | "rectangular" => {
             // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
             let at = |k: &str| g.attr(k).and_then(pct).map_or(0.5, |p| (p / 100.).clamp(0., 1.));
-            Gradient { stops: v, angle: 0., radial: true, center: (at("draw:cx"), at("draw:cy")) }
+            Gradient { stops: v, angle: 0., radial: true, square: matches!(style, "square" | "rectangular"), center: (at("draw:cx"), at("draw:cy")) }
         }
-        _ => Gradient { stops, angle: angle as f32, radial: false, center: (0.5, 0.5) },
+        _ => Gradient { stops, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5) },
     }
 }
 

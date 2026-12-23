@@ -180,6 +180,19 @@ fn a_slide_gets_a_chart_and_changes_it() {
 }
 
 #[test]
+fn enter_opens_the_chart_of_a_slide() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    act(&mut b, Act::Open(Open::NewChart));
+    act(&mut b, Act::Accept);
+    b.paint();
+    assert!(b.app.dialog.is_none() && b.app.chosen_chart());
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_some());
+}
+
+#[test]
 fn the_chart_of_a_sheet() {
     let mut b = Bench::new();
     b.app.make(Action::New);

@@ -1759,7 +1759,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Dieses Format k
 Guardar sin contraseña	Ohne Kennwort speichern
 «{}» se guardará sin contraseña	„{}“ wird ohne Kennwort gespeichert
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Ein kennwortgeschütztes Dokument kann nicht als Dokumentvorlage gespeichert werden: Dokumentvorlagen sind nicht verschlüsselt. Entfernen Sie zuerst das Kennwort.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Dieses Format kann nicht verschlüsselt werden: Jeder kann sie lesen.
 Hacer los PDF sin contraseña	PDFs ohne Kennwort erstellen
 Los PDF combinados quedarán sin contraseña	Die zusammengeführten PDFs haben kein Kennwort
 Conector curvo	Kurvenverbinder
@@ -4138,3 +4137,6 @@ Copiar la dirección del enlace	Linkadresse kopieren
 Insertar leyenda…	Beschriftung einfügen…
 Color de fondo de la celda…	Hintergrundfarbe der Zelle…
 Sombreado: otro color…	Schattierung: andere Farbe…
+1 imagen	1 Bild
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Jeder kann die Kopie lesen. Ein PDF wird beim Exportieren im Reiter Sicherheit mit einem eigenen Passwort geschützt.
+Cualquiera podrá leerlos.	Jeder kann sie lesen.

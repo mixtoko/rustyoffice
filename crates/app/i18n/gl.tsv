@@ -1719,7 +1719,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Ese formato non
 Guardar sin contraseña	Gardar sen contrasinal
 «{}» se guardará sin contraseña	«{}» gardarase sen contrasinal
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un documento con contrasinal non se garda como modelo: os modelos non levan cifrado. Retírelle antes o contrasinal.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Ese formato non se pode cifrar: calquera poderá lelos.
 Hacer los PDF sin contraseña	Facer os PDF sen contrasinal
 Los PDF combinados quedarán sin contraseña	Os PDF combinados quedarán sen contrasinal
 Conector curvo	Conector curvo
@@ -4074,3 +4073,6 @@ Copiar la dirección del enlace	Copiar o enderezo da ligazón
 Insertar leyenda…	Inserir lenda…
 Color de fondo de la celda…	Cor de fondo da cela…
 Sombreado: otro color…	Sombreado: outra cor…
+1 imagen	1 imaxe
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Calquera poderá ler a copia. Un PDF protéxese co seu propio contrasinal na lapela Seguranza, ao exportalo.
+Cualquiera podrá leerlos.	Calquera poderá lelos.
