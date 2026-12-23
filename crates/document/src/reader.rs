@@ -167,7 +167,7 @@ struct DocReader<'a> {
 /// The comments that begin before a paragraph and go on in it: all of them, and those that already
 /// have some text.
 #[derive(Debug, Default, PartialEq)]
-pub(crate) struct Span {
+pub struct Span {
     open: Vec<String>,
     covering: std::collections::HashSet<String>,
 }
@@ -176,7 +176,7 @@ impl Span {
         self.open.is_empty()
     }
 }
-pub(crate) type Spans = HashMap<u32, Arc<Span>>;
+pub type Spans = HashMap<u32, Arc<Span>>;
 /// With more open at once than these, the paragraph is not read alone.
 const MAX_OPEN: usize = 20;
 

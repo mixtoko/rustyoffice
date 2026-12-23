@@ -4,109 +4,109 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### Changed
-- **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
-  the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
-- Pasting many cells that bring conditional formats or validation takes about half as long.
+## [0.6.1-alpha] - 2026-12-23
 
-### Fixed
-- **RustyCalc: a row copied whole and pasted over another came out repeated to the end of the row** if the sheet used 1, 2, 4, 8… columns.
-  It goes once, and nothing is left of what the row had, also when it was longer.
-- RustyCalc: empty cells of a column or a row with a format are pasted with it, as they are seen, and copying the whole sheet no longer
-  writes each of its empty cells.
-- **RustyCalc: saving a big sheet many times while working took more and more memory.** What is kept to undo has a limit that counts the
-  copies of the sheet too.
-- **RustyCalc: giving a height to all the rows of a sheet with something near its last row wrote a million rows**, and saving it took
-  seconds. Only the rows with something say it.
-- **RustyCalc: giving a format to the whole sheet, or to whole rows, made a thousand empty cells for each row** when the rows or the columns
-  already had a format, and the book took hundreds of megabytes. And formatting whole columns many times left thousands of column entries
-  that said the same in the file, which made each change and each saving slower.
-- Typing where a comment spans several paragraphs reads only the paragraph again, not the whole document with each letter.
-- **RustyImpress: cutting a whole paragraph changed the level and the look of the next one**, and pasting it back before another did too.
-- **Changing the chapters of a signed master document took away its signatures without saying so.** It asks first.
-- RustyWriter: a signature line that is pasted has a number of its own, and changing one keeps the signing program it was made for.
-- RustyCalc: with frozen rows or columns, a chart, a shape or a control that the scroll had left under them still took the clicks there.
-- RustyWriter: over a picture, a shape or a chart the mouse is an arrow, and over the handles of the chosen one it says how they stretch.
-- **RustyWriter: updating an index that is in a content control with other paragraphs before it** could take away the text just before the
-  index. Only the last of them may be its title.
-- Fontwork: a circle was an oval; the gallery shows the text being typed, and the arrows choose the style from it.
-- With a menu or the list of a field open, a shortcut with Ctrl did nothing. It closes it and does what it says.
-- **The title of an alphabetical index is before its field**, not inside, where Word takes it away when it updates it; also in the index
-  of an ODT, whose title was not known to be one.
-- RustyCalc: a timeline said "All Periods" when the pivot table was filtered by another program. It says the period, or that there are several.
-- RustyCalc, RustyImpress and RustyDraw: new labels and business cards are with the other new documents of the File menu.
+### Fixed first
 - **RustyWriter closed when adding a comment with the cursor before a word that begins with an accented letter** (Índice, Ñu), or with a
-  letter of another alphabet, and nothing selected.
+  letter of another alphabet, and nothing selected. It happened in every version until now.
+- **RustyWriter: updating an index that is in a content control with other paragraphs before it** could take away the text just before the
+  index. Only the last of them may be its title. And F9 no longer takes away the title of an alphabetical index.
+- **RustyCalc: a row copied whole and pasted over another came out repeated to the end of the row** if the sheet used 1, 2, 4, 8… columns.
+  It happened in every version until now. It goes once, and nothing is left of what the row had, also when it was longer.
+- **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
+  where they were, next to other data.
 - **The recovery copy could be late, and the program woke up every two seconds for as long as the window was open**, if the time to make it
   came while something was being typed, or a menu or a question was open. The copy is made as soon as the typing stops, and then the
   program is still.
-- **After 500 changes in RustyImpress and RustyDraw, what was one change was undone in several steps.** In RustyWriter, a change that failed
-  halfway could stay half made if it was made of more than 500.
-- RustyWriter: tables could be put one inside another until the last one was not seen and nothing could be typed. It is said before.
-- **A long day with a document open costs the same at the end as at the beginning**: typing in RustyWriter no longer reads again all the
-  comments, styles and lists with each letter, saving a presentation where hundreds of pictures were put takes much less, a picture put in a
-  document, sheet or slide takes half the memory, and what can be undone has a limit by its size too.
-- **Right to left in slides:** justified text is justified, a line that starts with a bracket or a percentage has it on the right side, and the
-  number of an item has its full stop on the left.
-- **RustyImpress: printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.
-- **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
-  numbered one was number 1. They are headings, with their number.
-- E-mail drafts: "Surname, Name <address>" is taken without quotes too, as Outlook copies it.
-- **RustyCalc: links go with the cells that are pasted**, also to another sheet, transposed, cut, dragged with Ctrl, and in the
-  copies of the filters and of sorting. A cell pasted over a link takes it away. Only values, formats or formulas bring none.
-- **RustyCalc: a protected sheet follows what it allows**: sorting asks for its permission and for cells that are not locked, as
-  Excel does, and so do pivot tables and scenarios, that did not ask; links, notes, pictures and charts can be changed if it lets them.
-- **RustyCalc: Text to Columns leaves what is in quotes in a single column**, with its commas, as LibreOffice and Excel do.
-- ODS: a group of rows or columns inside a folded one is no longer folded too when saving.
-- Adding a sheet, a list or a number format to a file that already uses the highest number there is gave it a wrong one.
-- **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
-  where they were, next to other data.
-- **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.
-- **RustyCalc: the copy of a filter over merged cells hid a part of it.** Now it asks for another place.
-- RustyCalc: the wheel stopped at the end of the data, and in a new sheet it did nothing. It goes as far as the sheet does.
-- RustyCalc: what is pasted with the cell scrolled out of sight is brought into view, pictures too, and in a sheet seen from afar a double click
-  in the middle of a cell edits it instead of jumping to the end of the data.
-- **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
-  the index already had.
 - **RustyWriter: a text box, a picture, an equation or a note put beside a list or date of a form went inside it** and spoiled it. Now it goes
   next to it, and text can be typed before one that starts its paragraph. Lists and dates say what to do: "Choose an option", "Choose a date".
-- **RustyCalc: in a workbook with manual calculation, F9 did nothing after opening it** if its results were out of date.
-- ODT: an envelope saved as ODT had an empty page after it when it was opened again.
-- **Text from right to left in dialogs, comments and speaker notes** is typed, chosen and clicked where it is seen, as in the page. The arrows
-  and Home and End go by rows in the notes of a slide, and a double click selects a word there. Hebrew is no longer marked as misspelt.
-- RustyWriter: the list of styles was empty in a document just opened until something was typed, and undoing the loading of styles from
-  another file left them in the list.
-- RustyCalc: the actions of a pivot table, its charts and its timelines are in the menus, next to the slicers.
-- A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
-  take its protection away.
-- ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
+- **Changing the chapters of a signed master document took away its signatures without saying so.** It asks first.
+- **RustyImpress: cutting a whole paragraph changed the level and the look of the next one**, and pasting it back before another did too.
+- **After 500 changes in RustyImpress and RustyDraw, what was one change was undone in several steps.** In RustyWriter, a change that failed
+  halfway could stay half made if it was made of more than 500.
 
-### Added
-- **RustyWriter: protected sections with a password** (Insert > Named Sections…), as in LibreOffice: it is asked for before the section is
-  changed. Those of an ODT, that were lost, are asked for and kept. A DOCX has no place for it, and there only this suite asks for it.
-- Saving an ODS as XLSX says it when the password of a sheet or of the workbook is of a kind that Excel does not understand.
-- **RustyImpress: sections fold**, with the triangle of their heading, and a heading dragged takes its slides elsewhere. The slide sorter
-  shows them too.
-- **Image maps** (Format > Image Map…, in RustyWriter, RustyImpress and RustyDraw): areas of a picture, drawn over it as rectangles, circles or
-  polygons, that lead to a web page, an email, a bookmark or a slide. They work in the text, in the slide show, in PDF and in HTML, and go to
-  LibreOffice and back; in the formats of Office only this suite sees them.
-- **RustyImpress and RustyDraw: colours of a picture replaced** (Format > Replace Colours…), up to four at once, taken from the picture with a
-  click, each with its tolerance, by another colour or by nothing, seeing how it is left.
+### In every app
 - **Versions of a document** (File > Versions…) in OpenDocument files, as in LibreOffice: one is saved with a comment, opened as a new document
   or deleted. **Those a file brings are kept when it is saved**; until now they were lost.
-- **RustyCalc: Insert > Fontwork**, as in the other applications. The WordArt of a workbook is seen bent and with the paint of its letters,
-  instead of flat, and it goes to ODS and comes back.
-- **RustyWriter and RustyCalc: signature lines** (Insert > Signature Line…), with the name, the job title, the email and the instructions of who
-  has to sign, as Word, Excel and LibreOffice have them. Those of their files are seen, changed (double click) and kept, also between formats.
-- **RustyWriter: master documents are made and changed** (File > Create a Master Document…): the text is cut into chapters at its headings, each in
-  its own file, and the chapters of a master, also of those from LibreOffice, are put in another order, added, taken out and opened.
 - **The accessibility check is in RustyCalc, RustyImpress and RustyDraw too**, in the Tools menu and before exporting PDF/UA: pictures and charts
   without alternative text, merged cells, low contrast, links that only show their address, slides without a title and texts read in another
   order than they are seen. Each can be gone to and put right. The alternative text of a chart of a sheet is also in its menu.
-- **RustyCalc: sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in
-  another place** that leaves the data as they were.
+- **Image maps** (Format > Image Map…, in RustyWriter, RustyImpress and RustyDraw): areas of a picture, drawn over it as rectangles, circles or
+  polygons, that lead to a web page, an email, a bookmark or a slide. They work in the text, in the slide show, in PDF and in HTML, and go to
+  LibreOffice and back; in the formats of Office only this suite sees them.
+- **Signature lines** in RustyWriter and RustyCalc (Insert > Signature Line…), with the name, the job title, the email and the instructions of
+  who has to sign, as Word, Excel and LibreOffice have them. Those of their files are seen, changed (double click) and kept, also between formats.
+  One that is pasted has a number of its own, and changing one keeps the signing program it was made for.
+- **A long day with a document open costs the same at the end as at the beginning**: typing in RustyWriter no longer reads again all the
+  comments, styles and lists with each letter, saving a presentation where hundreds of pictures were put takes much less, a picture put in a
+  document, sheet or slide takes half the memory, and what can be undone has a limit by its size too.
+- **Text from right to left in dialogs, comments and speaker notes** is typed, chosen and clicked where it is seen, as in the page. The arrows
+  and Home and End go by rows in the notes of a slide, and a double click selects a word there. Hebrew is no longer marked as misspelt.
+- With a menu or the list of a field open, a shortcut with Ctrl did nothing. It closes it and does what it says.
+- Fontwork: a circle was an oval; the gallery shows the text being typed, and the arrows choose the style from it.
+- A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
+  take its protection away.
+- E-mail drafts: "Surname, Name <address>" is taken without quotes too, as Outlook copies it.
+- New labels and business cards are with the other new documents of the File menu, also in RustyCalc, RustyImpress and RustyDraw.
+
+### RustyWriter
+- **Master documents are made and changed** (File > Create a Master Document…): the text is cut into chapters at its headings, each in
+  its own file, and the chapters of a master, also of those from LibreOffice, are put in another order, added, taken out and opened.
+- **Protected sections with a password** (Insert > Named Sections…), as in LibreOffice: it is asked for before the section is changed, and the
+  passwords that an ODT brings, which were lost, are kept. Word has no place for it: in a DOCX only this suite asks for it, and it is said.
+- Over a picture, a shape or a chart the mouse is an arrow, and over the handles of the chosen one it says how they stretch.
+- **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
+  numbered one was number 1. They are headings, with their number.
+- **The title of an alphabetical index is before its field**, not inside, where Word takes it away when it updates it; also in the index
+  of an ODT, whose title was not known to be one. Accepting its dialog again no longer changes the title or the letters it had.
+- Tables could be put one inside another until the last one was not seen and nothing could be typed. It is said before.
+- The list of styles was empty in a document just opened until something was typed, and undoing the loading of styles from another file left
+  them in the list.
+- ODT: an envelope had an empty page after it when it was opened again, and saving says it when a change of format tracked inside deleted text
+  is not kept, for which ODF has no place.
+
+### RustyCalc
+- **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
+  the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
+- **Formatting whole rows or the whole sheet made a thousand empty cells for each row** when the rows or the columns already had a format,
+  and giving a height to all the rows of a sheet with something near its last row wrote a million of them. Only what is needed is written.
+- **Saving a big sheet many times while working took more and more memory**: what is kept to undo has a limit that counts the copies of the
+  sheet too. And formatting whole columns many times no longer makes each change and each saving slower.
+- Empty cells of a column or a row with a format are pasted with it, as they are seen.
+- **Sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in another place**
+  that leaves the data as they were.
+- **Insert > Fontwork**, as in the other applications. The WordArt of a workbook is seen bent and with the paint of its letters, instead of
+  flat, and it goes to ODS and comes back.
+- **Links go with the cells that are pasted**, also to another sheet, transposed, cut, dragged with Ctrl, and in the copies of the filters and
+  of sorting. A cell pasted over a link takes it away. Only values, formats or formulas bring none.
+- **A protected sheet follows what it allows**: sorting asks for its permission and for cells that are not locked, as Excel does, and so do
+  pivot tables and scenarios, that did not ask; links, notes, pictures and charts can be changed if it lets them.
+- **Text to Columns leaves what is in quotes in a single column**, with its commas, as LibreOffice and Excel do.
+- **In a workbook with manual calculation, F9 did nothing after opening it** if its results were out of date.
+- **Copying a filtered list takes the notes of the rows that are seen**, that were left out, and the copy of a filter over merged cells, that
+  hid a part of it, asks for another place.
+- With frozen rows or columns, a chart, a shape or a control that the scroll had left under them still took the clicks there.
+- Saving an ODS as XLSX says it when the password of a sheet or of the workbook is of a kind that Excel does not understand.
+- The wheel stopped at the end of the data, and in a new sheet it did nothing. It goes as far as the sheet does.
+- What is pasted with the cell scrolled out of sight is brought into view, pictures too, and in a sheet seen from afar a double click in the
+  middle of a cell edits it instead of jumping to the end of the data.
+- The actions of a pivot table, its charts and its timelines are in the menus, next to the slicers. A timeline said "All Periods" when the
+  table was filtered by another program: it says the period, or that there are several.
+- Pasting many cells that bring conditional formats or validation takes about half as long.
+- ODS: a group of rows or columns inside a folded one is no longer folded too when saving.
+- Adding a sheet, a list or a number format to a file that already uses the highest number there is gave it a wrong one.
+
+### RustyImpress and RustyDraw
+- **Sections fold**, with the triangle of their heading, and a heading dragged takes its slides elsewhere. The slide sorter shows them too.
+- **Colours of a picture replaced** (Format > Replace Colours…), up to four at once, taken from the picture with a click, each with its
+  tolerance, by another colour or by nothing, seeing how it is left.
+- **Printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.
+- **Right to left in slides:** justified text is justified, a line that starts with a bracket or a percentage has it on the right side, and the
+  number of an item has its full stop on the left.
 
 ## [0.6.0-alpha] - 2026-12-23
+
+Never released: its tag was put on the code of 0.5.2 by mistake. All of this came out in 0.6.1.
 
 ### Fixed first
 - **RustyWriter: in 0.5.2, the first click after scrolling a document just opened went back to its first page**, with the cursor somewhere
@@ -1149,6 +1149,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.6.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.6.1-alpha
 [0.6.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.6.0-alpha
 [0.5.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.2-alpha
 [0.5.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.1-alpha
