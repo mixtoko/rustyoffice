@@ -86,7 +86,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Tables with formulas, sorting and AutoFormat; pictures, shapes, charts and equations with text around them.
 - Track changes with a list to review them, comments, comparing and merging versions.
 - Table of contents, alphabetical index, captions, cross-references, footnotes, citations and a bibliography.
-- Mail merge, envelopes and labels.
+- Table styles, linked text boxes, master documents, mail merge (also to e-mail drafts), envelopes and labels.
 
 [Everything RustyWriter does](docs/features.md#rustywriter)
 
@@ -97,7 +97,8 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 
 523 functions with recalculation, Format Cells, conditional formatting, charts, pivot tables, filters, sorting and frozen panes.
 
-- Dynamic arrays, `LAMBDA`, tables with structured references, slicers and pivot charts.
+- Dynamic arrays, `LAMBDA`, tables with structured references, slicers, timelines and pivot charts.
+- Form controls over the cells, and links to other workbooks that are only updated when you ask.
 - Conditional formatting, sparklines, data validation, 11 kinds of chart, filters and multi-column sort.
 - Goal seek, solver, scenarios, subtotals, consolidation and statistics.
 - Function names, separators, dates and currency as each of 17 locales writes them; the file stays the same.
@@ -128,7 +129,8 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 Diagrams and drawings on the RustyImpress engine, with connectors that stay glued to their shapes.
 
 - Connectors, dimension lines, curves, layers, glue points and rulers.
-- **Opens PDF files to edit them**: text in editable boxes, paths as shapes, images as pictures.
+- **Opens PDF files to edit them**: text in editable boxes, paths as shapes, images as pictures. PDFs can be joined.
+- **Fills in PDF forms**, and **redacts** drawings and PDFs: what was under the marked areas is not in the new file.
 - Exports PDF, PNG, JPG and SVG.
 
 [Everything RustyDraw does](docs/features.md#rustydraw)
@@ -138,6 +140,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **PDF export** with bookmarks, links, PDF/A, PDF/UA for screen readers, forms and passwords.
 - **Password-protected files** and **digital signatures**, in Office and OpenDocument formats.
 - **Printing** with preview, brochures and several pages per sheet.
+- A **menu bar** in the order of LibreOffice, several windows, and shortcuts you can change.
 - **Recovery copies**, autosave, templates, and find and replace with formats and regular expressions.
 - **Right-to-left text**, Fontwork, SVG, EPUB and RTF export, QR codes.
 - **Screen readers**, keyboard access and high contrast themes.
@@ -234,7 +237,7 @@ RustyOffice is an alpha: it handles everyday documents, but expect rough edges. 
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - Windows and macOS builds are new and less tested than Linux.
 - Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. PDF forms are left out of PDF/A files (their fonts are not embedded) and dates are plain text fields. EPUB books have no embedded fonts, equations as MathML or charts (only their alternative text).
-- PDF import draws the text with the fonts embedded in the PDF, which usually carry only the letters the document uses: other letters typed into it are drawn with the installed font of that name, or a similar one. Type 3 fonts and those of right-to-left and Indic scripts are replaced by installed ones. Mesh and function shadings, and patterns repeated hundreds of times, become plain colours; soft masks of whole groups are ignored; JPEG 2000 images are left out; and a drawing has a single page size, so pages of different sizes all get the largest one, with their content at the top left.
+- PDF import draws the text with the fonts embedded in the PDF, which usually carry only the letters the document uses: other letters typed into it are drawn with the installed font of that name, or a similar one. Type 3 fonts that say which letters they draw, and those of right-to-left and Indic scripts, are replaced by installed ones. Mesh and function shadings, and patterns repeated hundreds of times, become plain colours; and soft masks of whole groups are ignored.
 
 ## Contributing
 Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/<lang>.tsv` (`tools/i18n_extract.py` lists what each language lacks).

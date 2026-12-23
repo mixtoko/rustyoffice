@@ -88,7 +88,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Tablas con fórmulas, orden y autoformato; imágenes, formas, gráficos y ecuaciones con el texto alrededor.
 - Control de cambios con una lista para revisarlos, comentarios, comparar y combinar versiones.
 - Índice general y alfabético, leyendas, referencias cruzadas, notas al pie, citas y bibliografía.
-- Combinar correspondencia, sobres y etiquetas.
+- Estilos de tabla, cuadros de texto enlazados, documentos maestros, combinar correspondencia (también en borradores de correo), sobres y etiquetas.
 
 [Todo lo que hace RustyWriter](docs/features.es.md#rustywriter)
 
@@ -99,7 +99,8 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 
 523 funciones con recálculo, formato de celdas, formato condicional, gráficos, tablas dinámicas, filtros, ordenar e inmovilizar paneles.
 
-- Matrices dinámicas, `LAMBDA`, tablas con referencias estructuradas, segmentaciones y gráficos dinámicos.
+- Matrices dinámicas, `LAMBDA`, tablas con referencias estructuradas, segmentaciones, escalas de tiempo y gráficos dinámicos.
+- Controles de formulario sobre las celdas, y vínculos a otros libros que solo se actualizan cuando lo pides.
 - Formato condicional, minigráficos, validación de datos, 11 tipos de gráfico, filtros y orden por varias columnas.
 - Buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
 - Nombres de función, separadores, fechas y moneda como se escriben en cada una de 17 configuraciones regionales; el archivo no cambia.
@@ -130,7 +131,8 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pegados a sus formas.
 
 - Conectores, líneas de cota, curvas, capas, puntos de adhesión y reglas.
-- **Abre archivos PDF para editarlos**: el texto en cuadros editables, los trazados como formas y las imágenes como imágenes.
+- **Abre archivos PDF para editarlos**: el texto en cuadros editables, los trazados como formas y las imágenes como imágenes. Los PDF se pueden unir.
+- **Rellena formularios PDF** y **censura** dibujos y PDF: lo que había bajo las zonas marcadas no está en el archivo nuevo.
 - Exporta a PDF, PNG, JPG y SVG.
 
 [Todo lo que hace RustyDraw](docs/features.es.md#rustydraw)
@@ -140,6 +142,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Exportar a PDF** con marcadores, enlaces, PDF/A, PDF/UA para lectores de pantalla, formularios y contraseñas.
 - **Archivos con contraseña** y **firmas digitales**, en formatos de Office y OpenDocument.
 - **Imprimir** con vista previa, folletos y varias páginas por hoja.
+- Una **barra de menús** en el orden de LibreOffice, varias ventanas y atajos que se pueden cambiar.
 - **Copias de recuperación**, guardado automático, plantillas, y buscar y reemplazar con formatos y expresiones regulares.
 - **Texto de derecha a izquierda**, Fontwork, SVG, exportar a EPUB y RTF, códigos QR.
 - **Lectores de pantalla**, manejo con el teclado y temas de alto contraste.
@@ -236,7 +239,7 @@ RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 - Los PDF etiquetados solo se declaran PDF/UA si todas las imágenes tienen texto alternativo, y no se han pasado por un validador de PDF/UA; las diapositivas se etiquetan como párrafos en el orden en que se dibujan. Los formularios PDF no se crean en los PDF/A (sus fuentes no van incrustadas) y las fechas son campos de texto. Los libros EPUB no llevan fuentes incrustadas, ni ecuaciones en MathML, ni gráficos (solo su texto alternativo).
-- Al importar un PDF, el texto se dibuja con las fuentes que lleva dentro, que casi siempre traen solo las letras usadas en el documento: las demás letras que se escriban salen con la fuente instalada de ese nombre o una parecida. Las fuentes Type 3 y las de escrituras de derecha a izquierda e índicas se sustituyen por instaladas. Los degradados de malla o de función y las tramas repetidas cientos de veces pasan a colores lisos, no se aplican las máscaras de transparencia de grupos enteros, las imágenes JPEG 2000 se quedan fuera y un dibujo tiene un solo tamaño de página, así que las páginas de distinto tamaño se ponen todas en el mayor, con su contenido arriba a la izquierda.
+- Al importar un PDF, el texto se dibuja con las fuentes que lleva dentro, que casi siempre traen solo las letras usadas en el documento: las demás letras que se escriban salen con la fuente instalada de ese nombre o una parecida. Las fuentes Type 3 que dicen qué letras dibujan y las de escrituras de derecha a izquierda e índicas se sustituyen por instaladas. Los degradados de malla o de función y las tramas repetidas cientos de veces pasan a colores lisos, y no se aplican las máscaras de transparencia de grupos enteros.
 
 ## Contribuir
 Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/<idioma>.tsv` (`tools/i18n_extract.py` dice qué le falta a cada idioma).
