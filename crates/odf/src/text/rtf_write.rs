@@ -385,6 +385,17 @@ impl<'a> RtfWriter<'a> {
         if let Some(k) = c.underline_color.as_deref().filter(|_| c.underline.is_some_and(|u| u != Sub::No)) {
             let _ = write!(o, "\\ulc{}", self.color(k));
         }
+        // The words of LibreOffice, like those of the underline: Word leaves them out.
+        match c.overline {
+            Some(u) if u != Sub::No => {
+                o.push_str(&super::looks::underline_rtf(u).replace("ul", "ol"));
+                if let Some(k) = c.overline_color.as_deref().filter(|k| *k != "auto") {
+                    let _ = write!(o, "\\olc{}", self.color(k));
+                }
+            }
+            _ if b.overline.is_some_and(|u| u != Sub::No) => o.push_str("\\olnone"),
+            _ => {}
+        }
         match c.vertical {
             Some(Vert::Super) => o.push_str("\\super"),
             Some(Vert::Sub) => o.push_str("\\sub"),
