@@ -44,6 +44,8 @@ pub(in crate::ui) struct State {
     pub over_told: bool,
     /// A new document that is to become a text file, while it is told what that does not keep.
     pub plain: Option<(u64, PathBuf)>,
+    /// The RTF of a tab, done while looking at what it loses, for the save that follows.
+    pub rtf: Option<(u64, odf::Converted)>,
     /// Nobody is there to be asked: the command line.
     pub unasked: bool,
     /// Tabs whose RTF was written from here, and so can be written again.

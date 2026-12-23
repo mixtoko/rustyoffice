@@ -13,6 +13,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Header and Footer has a page for the printed notes and handouts**: header, footer, date (fixed or today's, in any format) and
   page number. Handouts now show them too, and those of LibreOffice's ODP files are read and saved as it does.
 - **Position and Size sets the middle leg of a connector**, or its distance from the shapes, with a number.
+- **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
+  file beside it that LibreOffice leaves. Only looking at it leaves nothing.
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 - **RustyWriter turns pictures and shapes with the mouse**, by the handle over them (Shift, in steps of 15 degrees). What is turned is
   chosen, moved and sized by where it is seen, with a frame that is turned like it.
@@ -60,7 +62,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it, also when it is
   another one chosen in Save As. It is not saved on its own meanwhile, and says so. A read-only file is told on opening it too.
 - **A new document saved as text, Markdown, web page, RTF or CSV is that file from then on**: it was left as a copy, and each save
-  asked again where. If the format does not keep all of it, it is said before. Numbers go in a CSV with all their
+  asked again where. What the format does not keep is asked about before writing it, also when it is added later, once for each thing. Numbers go in a CSV with all their
   decimals, also those that are not seen.
 - A text or a page with something that its format does not keep, such as a picture, no longer saves itself without it: there is a
   recovery copy, and it is saved when it is asked for.

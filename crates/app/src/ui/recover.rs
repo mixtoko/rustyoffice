@@ -204,6 +204,18 @@ impl App {
         let waits = is_typing(p) && !p.path.as_os_str().is_empty() && self.autosaves();
         Some(if waits { v ^ TYPING } else { v })
     }
+    /// After each drawing: whoever opens a file that is being edited here is to know.
+    pub(super) fn watch_edited(&self) {
+        if crate::IN_DESKTOP_SESSION.load(std::sync::atomic::Ordering::Relaxed) {
+            self.say_edited();
+        }
+    }
+    pub(super) fn say_edited(&self) {
+        let written = |p: &&Tab| p.is_modified() && !p.path.as_os_str().is_empty() && !p.modify.locked && !crate::embedded::is_child(&p.path);
+        for p in self.tabs.iter().filter(written) {
+            crate::file_lock::edited(&p.path);
+        }
+    }
     /// After each drawing: if there are uncopied changes, arms the timer.
     pub(super) fn watch_recovery(&mut self) {
         let r = &mut self.common.recovery;
@@ -307,7 +319,7 @@ impl App {
             // It may be a lock that nobody took away: known, it can be saved by hand.
             if !self.shared.files.waiting_told.contains(&id) {
                 self.shared.files.waiting_told.push(id);
-                self.tabs[i].note = Some(trf!("LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", who));
+                self.tabs[i].note = Some(who.waiting());
             }
         } else if own {
             let (before, path) = (self.current, p.path.clone());
