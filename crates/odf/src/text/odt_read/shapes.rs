@@ -131,10 +131,9 @@ impl<'a> Reader<'a> {
         let find_root = |n: &str| self.roots_s.iter().find(|r| r.is(n)).copied();
         let mut content = root(self.auto_c, None);
         let mut common = root(find_root("office:automatic-styles"), find_root("office:styles"));
-        for m in self.master_pages.clone() {
-            let Some(Node::E(of_pages)) = common.h.last_mut() else { break };
-            if let Some(job) = self.page_fill_job(m, tops.len(), of_pages) {
-                tops.push(m);
+        if let Some(Node::E(of_pages)) = common.h.last_mut() {
+            for (e, job) in self.page_fill_jobs(tops.len(), of_pages) {
+                tops.push(e);
                 jobs.push((job, true));
             }
         }

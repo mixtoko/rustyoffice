@@ -723,6 +723,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Een draaitabel is beschadigd: in ODS wordt deze als gewone gegevens opgeslagen.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Een draaitabel haalt gegevens van buiten de werkmap: in ODS wordt deze als gewone gegevens opgeslagen.
 Alguna forma de dibujo no se guarda en ODT.	Een tekenvorm wordt niet in ODT opgeslagen.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Een verwijderd alinea-einde staat in de ODT niet als verwijderd gemarkeerd.
 Alguna forma de un grupo no se guarda en ODT.	Een vorm uit een groep wordt niet in ODT opgeslagen.
 Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
 El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
@@ -1126,5 +1127,6 @@ Elige antes dos objetos o más	Kies eerst twee of meer objecten
 Elige antes un grupo pulsando en él	Kies eerst een groep door erop te klikken
 Solo se pueden agrupar formas, líneas e imágenes	Alleen vormen, lijnen en afbeeldingen kunnen worden gegroepeerd
 este grupo no se puede separar	deze groep kan niet worden opgeheven
+los comentarios solo se ponen en el texto del documento	opmerkingen kunnen alleen in de documenttekst worden geplaatst
 hay demasiadas excepciones	er zijn te veel uitzonderingen
 la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn

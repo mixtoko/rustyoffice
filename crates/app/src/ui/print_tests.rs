@@ -356,6 +356,49 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     let _ = std::fs::remove_dir_all(d);
 }
 
+#[test]
+fn slides_are_printed_with_their_name_and_the_time() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    e.new_slide(Some(0), 1).unwrap();
+    e.poner_nombre_pagina(0, "Portada del informe").unwrap();
+    b.paint();
+    b.app.make(Action::ExportPdf);
+    assert!(!dialog(&b).rows.contains(&Row::Caption), "only when printing");
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::Print);
+    let before = dialog(&b).font.as_ref().unwrap().size(0).unwrap();
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Caption).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    let pages = dialog(&b).font.clone().unwrap();
+    let after = pages.size(0).unwrap();
+    assert!(after.0 == before.0 && after.1 > before.1 && after.1 < before.1 * 1.1);
+    let under = |i: usize| -> Vec<String> {
+        pages.page(i).unwrap().commands.iter().filter_map(|c| match c {
+            Command::Text { x, y, size, shape, .. } if *y > before.1 => {
+                assert!(*x >= 0. && x + shape.width * size <= after.0 && *y < after.1);
+                Some(shape.text.to_string())
+            }
+            _ => None,
+        }).collect()
+    };
+    let (first, second) = (under(0), under(1));
+    assert!(first.len() == 2 && first[1] == "Portada del informe" && first[0].contains(':'), "{first:?}");
+    assert!(second.len() == 2 && second[1].contains('2'), "{second:?}");
+    // The slides themselves are as they were.
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!(dialog(&b).font.as_ref().unwrap().size(0).unwrap(), before);
+    key(&mut b, Key::Esc, false, None);
+    // A drawing keeps its scale.
+    b.app.new_drawing();
+    b.paint();
+    b.app.make(Action::Print);
+    assert!(!dialog(&b).rows.contains(&Row::Caption));
+    key(&mut b, Key::Esc, false, None);
+}
+
 /// Presses the area of an action, as with the mouse.
 fn press(b: &mut Bench, a: Action) {
     b.app.make(a);

@@ -1005,8 +1005,11 @@ impl<'a> Engine<'a> {
         let (mut before, mut after) = spaces(p, ant, next, self.doc.add_spacing);
         let mut at = self.atoms(p);
         if p.prop.keep_next && !self.is_blank {
-            let h = self.chain_height(p, ant, rest);
-            if self.y + h > self.background() && h < (self.floor - self.ceiling) * 0.9 {
+            let (h, last) = self.chain_height(p, ant, rest);
+            // An object on the way takes the last line down with it.
+            let y = self.y + h;
+            let y = y.max(self.band(y - last, last).0 + last);
+            if y > self.background() && h < (self.floor - self.ceiling) * 0.9 {
                 self.next_column();
             }
         }
@@ -1200,8 +1203,8 @@ impl<'a> Engine<'a> {
         }
     }
 
-    /// Height of a heading and of what must stay with it.
-    fn chain_height(&mut self, p: &Paragraph, ant: Option<&Paragraph>, rest: &[Block]) -> f32 {
+    /// Height of a heading and of what must stay with it, and that of the last line of it all.
+    fn chain_height(&mut self, p: &Paragraph, ant: Option<&Paragraph>, rest: &[Block]) -> (f32, f32) {
         let w = self.col_width();
         let mut h = 0.;
         let (mut ant, mut current) = (ant, p);
@@ -1226,7 +1229,8 @@ impl<'a> Engine<'a> {
                     let heading = if header > 0 { t.rows[..header].iter().map(|f| f.height).sum::<f32>() + t.rows[header].height.min(40.) } else { 0. };
                     let page = (self.floor - self.ceiling) * 0.9;
                     // One too tall for the page is cut, right under this.
-                    return h + above + [group, heading].into_iter().filter(|x| h + above + x < page).fold(first, f32::max);
+                    let least = [group, heading].into_iter().filter(|x| h + above + x < page).fold(first, f32::max);
+                    return (h + above + least, least);
                 }
                 Some(Block::Paragraph(q)) => ant = Some(std::mem::replace(&mut current, q)),
                 None => {}
@@ -1237,14 +1241,18 @@ impl<'a> Engine<'a> {
             if k > 0 && !current.prop.keep_next {
                 // Of three lines, two do not stay without the third; and the space under the last
                 // one is not needed.
-                let all = v.len() < 3 || v.len() == 3 && current.prop.widow_control;
+                // Where loose lines are allowed, the first one is enough; a paragraph that is not to be split needs all.
+                let loose = !current.prop.widow_control;
+                let least = if loose { 1 } else { 2 };
+                let all = v.len() <= least || v.len() == 3 && current.prop.widow_control || current.prop.keep_lines;
                 let under = if all { spaces(current, ant, None, self.doc.add_spacing).1 } else { 0. };
-                let n = if all { 3 } else { 2 }.min(v.len());
-                return h + v[..n].iter().map(|z| z.height).sum::<f32>() - under - v[n - 1].lead;
+                let n = if all { v.len() } else { least };
+                let last = (v[n - 1].height - v[n - 1].lead - under).max(0.);
+                return (h + v[..n - 1].iter().map(|z| z.height).sum::<f32>() + last, last);
             }
             h += v.iter().map(|z| z.height).sum::<f32>();
         }
-        h
+        (h, 0.)
     }
 
     /// The height of the rows that stay together from `i` on, with the start of what follows the
@@ -1815,9 +1823,6 @@ impl<'a> Engine<'a> {
         if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
             d.cmds.push(Command::Rect { x: 0., y: 0., w: s.width, h: s.height, color });
         }
-        // Like Word and LibreOffice, the border goes round the header and the footer too.
-        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
-        page_borders(&mut d.cmds, s, margin, areas);
         let (mut overlay, mut texts) = (DrawList::default(), DrawList::default());
         for footer in [false, true] {
             let Some(z) = self.area(footer, &p) else { continue };
@@ -1828,6 +1833,10 @@ impl<'a> Engine<'a> {
             let y = if footer { s.height - s.footer_dist - height } else { s.header_dist };
             texts.put(layer, margin[3], y);
         }
+        // Like Word and LibreOffice, the border goes round the header and the footer too, and over what
+        // is behind the page.
+        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
+        page_borders(&mut d.cmds, s, margin, areas);
         d.put(texts, 0., 0.);
         crate::depth::sort(&p.layers, &mut p.behind, &mut p.in_front);
         d.put(p.behind, 0., 0.);

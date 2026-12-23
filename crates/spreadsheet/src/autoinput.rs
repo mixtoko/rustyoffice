@@ -49,6 +49,10 @@ impl ColumnIndex {
         let codes = entries.iter().any(|e| e.0.chars().nth(1).is_none());
         ColumnIndex { entries, codes }
     }
+    /// All of them, in alphabetical order.
+    pub fn texts(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().map(|e| e.1.as_str())
+    }
     pub fn len(&self) -> usize {
         self.entries.len()
     }

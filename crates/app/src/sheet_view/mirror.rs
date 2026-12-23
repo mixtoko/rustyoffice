@@ -49,6 +49,9 @@ pub(super) fn commands(o: &mut [Command], area: Rect) {
             Command::Figure(f) => {
                 f.transform(&|(x, y)| (m - x, y));
                 // A picture changes its place, but is not seen in a mirror.
+                if let Some(render::figure::Paint::Tiled(t)) = &mut f.fill {
+                    t.unmirrored();
+                }
                 if let Some(render::figure::Paint::Image { m, .. }) = &mut f.fill {
                     *m = [-m[0], -m[1], m[2], m[3], m[4] + m[0], m[5] + m[1]];
                     if let [(c, true)] = &mut f.contours[..] {

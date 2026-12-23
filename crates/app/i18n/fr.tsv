@@ -787,6 +787,7 @@ Seleccionar todo	Tout sélectionner
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si vous triez uniquement la sélection, ses lignes ne correspondront plus au reste.
 Solo la selección	Sélection active seulement
 Tachado	Barré
+Promedio: {}    Recuento: {}	Moyenne : {}    Nombre : {}
 Promedio: {}    Recuento: {}    Suma: {}	Moyenne : {}    Nombre : {}    Somme : {}
 Recuento: {}	Nombre : {}
 # Printing
@@ -794,6 +795,8 @@ CUPS no contesta	CUPS ne répond pas
 CUPS no está instalado	CUPS n'est pas installé
 Carta	Lettre
 Oficio	Légal
+Sobre DL	Enveloppe DL
+Sobre C5	Enveloppe C5
 error desconocido	erreur inconnue
  (solo las primeras 20000 páginas)	 (seulement les 20000 premières pages)
  (predeterminada)	 (par défaut)
@@ -4583,6 +4586,10 @@ Mover y cambiar de tamaño con las celdas	Déplacer et dimensionner avec les cel
 No mover ni cambiar con las celdas	Ne pas déplacer ni dimensionner avec les cellules
 Posición y tamaño…	Position et taille…
 Seleccionar objetos	Sélectionner des objets
+# Keys of a sheet
+Desplegar la lista de la celda	Dérouler la liste de la cellule
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	un DOCX n’a pas de notes dans les en-têtes, les pieds de page et les zones de texte, ni de commentaires dans les en-têtes et les pieds de page : leur contenu est dans le texte
+Nombre, fecha y hora al pie	Nom, date et heure en dessous
 Margen interior (cm)	Marge intérieure (cm)
 Margen exterior (cm)	Marge extérieure (cm)
 Margen de encuadernación (cm)	Reliure (cm)
@@ -4603,3 +4610,4 @@ Comillas y excepciones	Guillemets et exceptions
 Las del idioma ({} {})	Ceux de la langue ({} {})
 Palabras con DOs MAyúsculas	Mots avec DEux MAjuscules
 Seguido de	Suivi de
+relleno::Patrón	Motif

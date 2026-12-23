@@ -770,12 +770,15 @@ Seleccionar todo	Alles selecteren
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Als u alleen de selectie sorteert, komen de rijen niet meer overeen met de rest.
 Solo la selección	Alleen de selectie
 Tachado	Doorhalen
+Promedio: {}    Recuento: {}	Gemiddelde: {}    Aantal: {}
 Promedio: {}    Recuento: {}    Suma: {}	Gemiddelde: {}    Aantal: {}    Som: {}
 Recuento: {}	Aantal: {}
 CUPS no contesta	CUPS antwoordt niet
 CUPS no está instalado	CUPS is niet geïnstalleerd
 Carta	Letter
 Oficio	Legal
+Sobre DL	Envelop DL
+Sobre C5	Envelop C5
 error desconocido	onbekende fout
  (solo las primeras 20000 páginas)	 (alleen de eerste 20000 pagina's)
  (predeterminada)	 (standaard)
@@ -4519,6 +4522,10 @@ Mover y cambiar de tamaño con las celdas	Met cellen verplaatsen en formaat wijz
 No mover ni cambiar con las celdas	Niet met cellen verplaatsen of wijzigen
 Posición y tamaño…	Positie en grootte…
 Seleccionar objetos	Objecten selecteren
+# Keys of a sheet
+Desplegar la lista de la celda	Lijst van de cel openen
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	een DOCX heeft geen noten in kopteksten, voetteksten en tekstvakken, en geen opmerkingen in kop- en voetteksten: wat erin stond, staat in de tekst
+Nombre, fecha y hora al pie	Naam, datum en tijd eronder
 Margen interior (cm)	Binnenmarge (cm)
 Margen exterior (cm)	Buitenmarge (cm)
 Margen de encuadernación (cm)	Bindmarge (cm)
@@ -4539,3 +4546,4 @@ Comillas y excepciones	Aanhalingstekens en uitzonderingen
 Las del idioma ({} {})	Die van de taal ({} {})
 Palabras con DOs MAyúsculas	Woorden met TWee HOofdletters
 Seguido de	Gevolgd door
+relleno::Patrón	Patroon

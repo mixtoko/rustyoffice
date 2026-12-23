@@ -787,6 +787,7 @@ Seleccionar todo	Selecciona-ho tot
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si ordeneu només la selecció, les seves files deixaran de coincidir amb la resta.
 Solo la selección	Només la selecció actual
 Tachado	Ratllat
+Promedio: {}    Recuento: {}	Mitjana: {}    Recompte: {}
 Promedio: {}    Recuento: {}    Suma: {}	Mitjana: {}    Recompte: {}    Suma: {}
 Recuento: {}	Recompte: {}
 # Printing
@@ -794,6 +795,8 @@ CUPS no contesta	CUPS no respon
 CUPS no está instalado	CUPS no està instal·lat
 Carta	Carta
 Oficio	Legal
+Sobre DL	Sobre DL
+Sobre C5	Sobre C5
 error desconocido	error desconegut
  (solo las primeras 20000 páginas)	 (només les primeres 20000 pàgines)
  (predeterminada)	 (predeterminada)
@@ -4583,6 +4586,10 @@ Mover y cambiar de tamaño con las celdas	Mou i canvia de mida amb les cel·les
 No mover ni cambiar con las celdas	No moguis ni canviïs amb les cel·les
 Posición y tamaño…	Posició i mida…
 Seleccionar objetos	Selecciona objectes
+# Keys of a sheet
+Desplegar la lista de la celda	Desplega la llista de la cel·la
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	un DOCX no té notes en capçaleres, peus i quadres de text, ni comentaris en capçaleres i peus: el que deien és al text
+Nombre, fecha y hora al pie	Nom, data i hora al peu
 Margen interior (cm)	Marge interior (cm)
 Margen exterior (cm)	Marge exterior (cm)
 Margen de encuadernación (cm)	Marge d'enquadernació (cm)
@@ -4603,3 +4610,4 @@ Comillas y excepciones	Cometes i excepcions
 Las del idioma ({} {})	Les de l'idioma ({} {})
 Palabras con DOs MAyúsculas	Paraules amb DUes MAjúscules
 Seguido de	Seguit de
+relleno::Patrón	Patró

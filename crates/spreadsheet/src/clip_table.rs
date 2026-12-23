@@ -738,6 +738,22 @@ fn pieces(v: Vec<(usize, Piece)>, skip: usize, len: usize) -> Vec<(usize, Piece)
 
 /// Reads the first table of some HTML; `None` if it has none (then it is pasted as text).
 pub fn read_html(html: &str) -> Option<Pasted> {
+    read(html, false)
+}
+/// Reads all there is around and after that table too: a report with two of them, or with some
+/// lines over it, goes whole. Each paragraph is a row.
+pub fn read_html_page(html: &str) -> Option<Pasted> {
+    // What comes after may be too much: the first table alone then, as before.
+    read(html, true).or_else(|| read(html, false))
+}
+/// What ends a line of loose text.
+fn is_block(name: &str) -> bool {
+    matches!(
+        name,
+        "p" | "div" | "br" | "hr" | "li" | "ul" | "ol" | "dl" | "dt" | "dd" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "pre" | "blockquote" | "section" | "article" | "header" | "footer" | "main" | "nav" | "aside" | "figure" | "figcaption" | "form" | "body" | "caption"
+    )
+}
+fn read(html: &str, page: bool) -> Option<Pasted> {
     let html = &html[..html.len().min(MAX_HTML)];
     let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
     let lower = html.to_ascii_lowercase();
@@ -757,7 +773,9 @@ pub fn read_html(html: &str) -> Option<Pasted> {
     // Inline formatting open inside the cell: (tag, bold, italic, underline, strike, colour).
     let mut inline: Vec<(String, [bool; 4], Option<u32>, Piece)> = vec![];
     let mut skip = 0usize;
-    let mut i = start;
+    // In the text over, between or under the tables, or in the title of one.
+    let mut caption = false;
+    let mut i = if page { 0 } else { start };
     let b = html.as_bytes();
     let finish = |c: Building, grid: &mut Vec<Vec<Option<PastedCell>>>, busy: &mut Vec<usize>, area: &mut u64, f: usize| -> bool {
         let mut look = c.look;
@@ -804,6 +822,19 @@ pub fn read_html(html: &str) -> Option<Pasted> {
     while i < b.len() {
         if b[i] != b'<' {
             let e = html[i..].find('<').map_or(b.len(), |k| i + k);
+            if page && skip == 0 && cell.is_none() && (depth == 0 || caption) && !unescape(&html[i..e]).trim().is_empty() {
+                cells += 1;
+                if cells > MAX_CELLS {
+                    return None;
+                }
+                if grid.len() as u32 >= MAX_ROWS {
+                    break;
+                }
+                grid.push(vec![]);
+                row = Some(grid.len() - 1);
+                inline.clear();
+                cell = Some(Building { text: String::new(), look: Look::default(), number: None, span: (1, 1), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![] });
+            }
             if let (Some(c), 0) = (cell.as_mut(), skip) {
                 let raw = &html[i..e];
                 // Spaces and line ends of the source are only spaces.
@@ -852,6 +883,28 @@ pub fn read_html(html: &str) -> Option<Pasted> {
         i = e + 1;
         let closing = tag.starts_with('/');
         let name: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_ascii_alphanumeric() || *c == ':').collect::<String>().to_ascii_lowercase();
+        if page && !closing && matches!(name.as_str(), "script" | "style") {
+            // What is inside is not HTML: a «<» there opens nothing.
+            let close = if name == "script" { "</script" } else { "</style" };
+            i = lower[i.min(b.len())..].find(close).map_or(b.len(), |k| i + k);
+            i = html[i..].find('>').map_or(b.len(), |k| i + k + 1);
+            continue;
+        }
+        if name == "body" || name == "table" && !closing && depth == 0 {
+            // A head without its end.
+            skip = 0;
+        }
+        if page && (depth == 0 || caption) && (is_block(&name) || name == "table") {
+            if let (Some(c), Some(f)) = (cell.take(), row) {
+                if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                    return None;
+                }
+            }
+            row = None;
+        }
+        if name == "caption" && depth == 1 {
+            caption = !closing;
+        }
         if matches!(name.as_str(), "script" | "style" | "head" | "title") {
             if closing {
                 skip = skip.saturating_sub(1);
@@ -878,7 +931,12 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                         return None;
                     }
                     }
-                    break;
+                    if !page {
+                        break;
+                    }
+                    row = None;
+                    busy.clear();
+                    caption = false;
                 }
             }
             ("tr", false) if depth == 1 => {
@@ -1011,6 +1069,24 @@ pub fn read_html(html: &str) -> Option<Pasted> {
     (!grid.is_empty()).then_some(Pasted { rows: grid })
 }
 
+impl Pasted {
+    /// Whether it can be pasted there: not too many cells, and within the sheet.
+    pub fn fits(&self, at: (u32, u32)) -> bool {
+        self.misfit(at).is_none()
+    }
+    fn misfit(&self, at: (u32, u32)) -> Option<&'static str> {
+        let rows = self.rows.len() as u64;
+        let cols = self.rows.iter().map(|r| r.len()).max().unwrap_or(0) as u64;
+        if rows * cols.max(1) > MAX_CELLS {
+            Some("Son demasiadas celdas de una vez")
+        } else if at.0 as u64 + rows > MAX_ROWS as u64 || at.1 as u64 + cols > MAX_COLS as u64 {
+            Some("No cabe en la hoja")
+        } else {
+            None
+        }
+    }
+}
+
 impl Editor {
     /// Pastes a table from another program at `at`: values as if typed (numbers, dates and
     /// percentages in the language set), the exact number where the program wrote one, and bold,
@@ -1018,11 +1094,8 @@ impl Editor {
     pub fn paste_table(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), t: &Pasted, formats: bool) -> R<Range> {
         let rows = t.rows.len() as u64;
         let cols = t.rows.iter().map(|r| r.len()).max().unwrap_or(0) as u64;
-        if rows * cols.max(1) > MAX_CELLS {
-            return Err("Son demasiadas celdas de una vez".into());
-        }
-        if at.0 as u64 + rows > MAX_ROWS as u64 || at.1 as u64 + cols > MAX_COLS as u64 {
-            return Err("No cabe en la hoja".into());
+        if let Some(why) = t.misfit(at) {
+            return Err(why.into());
         }
         if formats {
             self.table_styles()?;

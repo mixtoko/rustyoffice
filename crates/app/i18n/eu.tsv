@@ -770,12 +770,15 @@ Seleccionar todo	Hautatu dena
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Hautapena soilik ordenatzen baduzu, haren errenkadak ez dira bat etorriko gainerakoekin.
 Solo la selección	Hautapena soilik
 Tachado	Marratua
+Promedio: {}    Recuento: {}	Batez bestekoa: {}    Zenbaketa: {}
 Promedio: {}    Recuento: {}    Suma: {}	Batez bestekoa: {}    Zenbaketa: {}    Batura: {}
 Recuento: {}	Zenbaketa: {}
 CUPS no contesta	CUPS-ek ez du erantzuten
 CUPS no está instalado	CUPS ez dago instalatuta
 Carta	Letter
 Oficio	Legal
+Sobre DL	DL gutun-azala
+Sobre C5	C5 gutun-azala
 error desconocido	errore ezezaguna
  (solo las primeras 20000 páginas)	 (lehen 20000 orriak soilik)
  (predeterminada)	 (lehenetsia)
@@ -4519,6 +4522,10 @@ Mover y cambiar de tamaño con las celdas	Mugitu eta aldatu tamaina gelaxkekin
 No mover ni cambiar con las celdas	Ez mugitu ez aldatu gelaxkekin
 Posición y tamaño…	Posizioa eta tamaina…
 Seleccionar objetos	Hautatu objektuak
+# Keys of a sheet
+Desplegar la lista de la celda	Ireki gelaxkaren zerrenda
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	DOCX batek ez du oharrik goiburu, oin eta testu-koadroetan, ezta iruzkinik goiburu eta oinetan ere: esaten zutena testuan dago
+Nombre, fecha y hora al pie	Izena, data eta ordua behean
 Margen interior (cm)	Barruko marjina (cm)
 Margen exterior (cm)	Kanpoko marjina (cm)
 Margen de encuadernación (cm)	Koadernaketarako marjina (cm)
@@ -4539,3 +4546,4 @@ Comillas y excepciones	Komatxoak eta salbuespenak
 Las del idioma ({} {})	Hizkuntzarenak ({} {})
 Palabras con DOs MAyúsculas	BI LArri dituzten hitzak
 Seguido de	Ondoren
+relleno::Patrón	Eredua
