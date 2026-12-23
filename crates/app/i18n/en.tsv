@@ -4185,3 +4185,7 @@ Cualquiera podrá leerlos.	Anyone will be able to read them.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} already exists and is another kind of file: it is not overwritten. The document goes first and the result after it.
 Suprarrayado	Overline
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word has no overline and will not show it. In ODT, LibreOffice shows it too.
+Enlazar con…	Link To…
+Quitar enlace	Remove Link
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Click the empty text box where the text will go on. Esc leaves it.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	There is no box there. Click an empty one, or press Esc to leave it.

@@ -113,7 +113,7 @@ impl Editor {
             return false;
         }
         let r = self.root(p);
-        let Some(c) = r.path(p) else { return false };
+        let Some(c) = self.path(p) else { return false };
         // Only the closest box, and not in its tables.
         for k in (0..c.len()).rev() {
             match r.at_path(&c[..k]) {
@@ -123,6 +123,14 @@ impl Editor {
             }
         }
         false
+    }
+
+    /// Whether two paragraphs are in the text of the same box, and not in its tables.
+    pub fn same_box(&self, p: u32, q: u32) -> bool {
+        match (self.root(p).path(p), self.root(q).path(q)) {
+            (Some(a), Some(b)) => a.len() == b.len() && a[..a.len() - 1] == b[..b.len() - 1],
+            _ => false,
+        }
     }
 
     /// The text of the box `from` goes on in the box `to`, which has to be empty.

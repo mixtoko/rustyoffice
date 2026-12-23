@@ -1071,3 +1071,14 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
 la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
+el cuadro donde sigue el texto tiene que estar vacío	la zone où le texte continue doit être vide
+el documento ya tiene demasiados cuadros enlazados	le document a déjà trop de zones liées
+elige otro cuadro, no el mismo	choisissez une autre zone, pas la même
+ese cuadro ya está enlazado con otros	cette zone est déjà liée à d'autres
+ese cuadro ya sigue en otro: quita antes su enlace	cette zone continue déjà dans une autre : supprimez d'abord son lien
+este cuadro no sigue en otro	cette zone ne continue pas dans une autre
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	les deux zones doivent être dans le même texte : toutes deux dans le document, ou dans le même en-tête ou pied de page
+no se encuentra el cuadro	la zone est introuvable
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	seules les zones de texte et les formes avec du texte peuvent être liées, hors d'un groupe
+son demasiados cuadros enlazados para cambiarlos a la vez	il y a trop de zones liées pour les modifier à la fois
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Les liens entre des formes qui ne sont pas des zones de texte ne sont pas enregistrés en ODT.

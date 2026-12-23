@@ -1071,3 +1071,14 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	Spalten gehen nicht innerhalb einer Tabelle: wähle auch Text außerhalb aus
 la tabla es demasiado grande	die Tabelle ist zu groß
 las formas dibujadas en las páginas de notas se pierden	die auf den Notizenseiten gezeichneten Formen gehen verloren
+el cuadro donde sigue el texto tiene que estar vacío	das Textfeld, in dem der Text weitergeht, muss leer sein
+el documento ya tiene demasiados cuadros enlazados	das Dokument hat bereits zu viele verknüpfte Textfelder
+elige otro cuadro, no el mismo	wählen Sie ein anderes Textfeld, nicht dasselbe
+ese cuadro ya está enlazado con otros	dieses Textfeld ist bereits mit anderen verknüpft
+ese cuadro ya sigue en otro: quita antes su enlace	dieses Textfeld geht bereits in einem anderen weiter: entfernen Sie zuerst die Verknüpfung
+este cuadro no sigue en otro	dieses Textfeld geht in keinem anderen weiter
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	beide Textfelder müssen im selben Text sein: beide im Dokument oder beide in derselben Kopf- oder Fußzeile
+no se encuentra el cuadro	das Textfeld wurde nicht gefunden
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	nur Textfelder und Formen mit Text lassen sich verknüpfen, und nicht die in einer Gruppe
+son demasiados cuadros enlazados para cambiarlos a la vez	es sind zu viele verknüpfte Textfelder, um sie auf einmal zu ändern
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Verknüpfungen zwischen Formen, die keine Textfelder sind, werden nicht in ODT gespeichert.

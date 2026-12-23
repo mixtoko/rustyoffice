@@ -1071,3 +1071,14 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
 la tabla es demasiado grande	la taula és massa gran
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
+el cuadro donde sigue el texto tiene que estar vacío	el quadre on continua el text ha d'estar buit
+el documento ya tiene demasiados cuadros enlazados	el document ja té massa quadres enllaçats
+elige otro cuadro, no el mismo	trieu un altre quadre, no el mateix
+ese cuadro ya está enlazado con otros	aquest quadre ja està enllaçat amb altres
+ese cuadro ya sigue en otro: quita antes su enlace	aquest quadre ja continua en un altre: traieu-ne abans l'enllaç
+este cuadro no sigue en otro	aquest quadre no continua en cap altre
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	els dos quadres han d'estar en el mateix text: tots dos al document, o tots dos a la mateixa capçalera o peu
+no se encuentra el cuadro	no es troba el quadre
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	només s'enllacen els quadres de text i les formes amb text que no estiguin en un grup
+son demasiados cuadros enlazados para cambiarlos a la vez	són massa quadres enllaçats per canviar-los alhora
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Els enllaços entre formes que no són quadres de text no es desen en ODT.

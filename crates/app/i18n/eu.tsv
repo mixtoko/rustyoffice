@@ -4121,3 +4121,7 @@ Cualquiera podrá leerlos.	Edonork irakurri ahal izango ditu.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.
 Suprarrayado	Gainmarratua
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word-ek ez du gainmarrarik eta ez du erakutsiko. ODTn LibreOffice-n ere ikusten da.
+Enlazar con…	Lotu honekin…
+Quitar enlace	Kendu lotura
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Egin klik testuak jarraituko duen testu-koadro hutsean. Esc sakatuta uzten da.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Hor ez dago koadrorik. Egin klik huts batean, edo sakatu Esc uzteko.
