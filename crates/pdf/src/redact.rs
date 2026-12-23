@@ -83,8 +83,11 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
     let of = |i: usize| areas.get(i).unwrap_or(&none);
     // Where the links that are covered lead to.
     let mut targets: std::collections::HashSet<Arc<str>> = Default::default();
+    let mut left = render::tiles::MOST_POINTS;
     for (i, p) in pages.iter_mut().enumerate() {
         render::for_paper(&mut p.commands);
+        // Each copy of a picture is cut on its own.
+        render::tiles::apart(&mut p.commands, &mut left);
         if of(i).is_empty() {
             continue;
         }
@@ -312,6 +315,8 @@ fn sane(c: &Command) -> bool {
                     Some(Paint::Radial { center, radio, stops }) => ok(&[center.0, center.1, *radio]) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     Some(Paint::Rectangular { m, focus, stops }) => ok(m) && ok(focus) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     None | Some(Paint::Solid(..)) => true,
+                    // They were set apart before.
+                    Some(Paint::Tiled(_)) => false,
                 }
         }
         Command::EndClip | Command::ScreenOnly(_) => true,
@@ -365,7 +370,7 @@ fn figure(g: &mut Figure, page: Area, areas: &[Area], cut_at: &[Area], fonts: &m
         let opaque = match &fill {
             Paint::Solid(_, a) => *a >= 1.,
             Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
-            Paint::Image { .. } => false,
+            Paint::Image { .. } | Paint::Tiled(_) => false,
         };
         let pieces = if filled { cut::fills(&g.contours, cut_at, if opaque { OVERLAP } else { 0. }) } else { vec![g.contours.clone()] };
         if filled && fill.stops().is_some() {
@@ -416,7 +421,7 @@ fn gradient(fill: &Paint, pieces: &[cut::Contours], page: Area, areas: &[Area]) 
             let way = |d: f32, w: f32| if w > 1e-4 { d / w } else { 0. };
             way(l - u, *l).max(way(t - v, *t)).max(way(u - r, 1. - r)).max(way(v - b, 1. - b))
         }
-        Paint::Solid(..) | Paint::Image { .. } => 0.,
+        Paint::Solid(..) | Paint::Image { .. } | Paint::Tiled(_) => 0.,
     };
     let stops = fill.stops()?;
     if stops.is_empty() || matches!(fill, Paint::Rectangular { m, .. } if m[0] * m[3] == m[1] * m[2]) {

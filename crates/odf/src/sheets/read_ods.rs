@@ -3028,7 +3028,12 @@ impl Ods {
         ));
         o.push_str("<pageSetup");
         // Without a size, A4 is what is shown here; but a sheet of Office that says none is on letter paper.
-        o.push_str(&format!(" paperSize=\"{}\"", p.paper.unwrap_or(9)));
+        let paper = p.paper.unwrap_or((595.3, 841.9));
+        for (k, v) in ooxml::paper::for_sheet(paper.0, paper.1) {
+            if let Some(v) = v {
+                o.push_str(&format!(" {k}=\"{v}\""));
+            }
+        }
         if let Some(e) = p.scale {
             o.push_str(&format!(" scale=\"{e}\""));
         }
@@ -3084,14 +3089,10 @@ impl Ods {
                     }
                 }
                 if let (Some(w), Some(a)) = (pt("page-width"), pt("page-height")) {
-                    let (w, a) = (w.min(a) / 72. * 25.4, w.max(a) / 72. * 25.4);
-                    let near = |x: f64, y: f64| (w - x).abs() < 3. && (a - y).abs() < 3.;
-                    p.paper = [(210., 297., 9), (215.9, 279.4, 1), (215.9, 355.6, 5), (297., 420., 8), (148., 210., 11), (182., 257., 13), (176., 250., 70)]
-                        .iter()
-                        .find(|t| near(t.0, t.1))
-                        .map(|t| t.2);
+                    p.paper = Some((w as f32, a as f32)).filter(|p| [p.0, p.1].iter().all(|v| (10. ..20_000.).contains(v)));
                 }
-                p.landscape = x.attr("print-orientation") == Some("landscape");
+                // The sizes are those of the page as it is held.
+                p.landscape = p.paper.map_or(x.attr("print-orientation") == Some("landscape"), |p| p.0 > p.1);
                 if let Some(e) = x.attr("scale-to").and_then(|s| s.trim_end_matches('%').parse::<f64>().ok()) {
                     p.scale = Some((e.round() as u32).clamp(10, 400));
                 }
@@ -3284,7 +3285,8 @@ impl Ods {
 struct Page {
     /// left, right, top, bottom, header, footer; in points.
     margins: [f64; 6],
-    paper: Option<u32>,
+    /// Width and height in points.
+    paper: Option<(f32, f32)>,
     landscape: bool,
     scale: Option<u32>,
     fit: Option<(u32, u32)>,

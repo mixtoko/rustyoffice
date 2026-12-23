@@ -657,7 +657,7 @@ impl Slide<'_, '_> {
         })
     }
     /// The copies that cover `area` of a picture to repeat, or of a pattern that is drawn as one.
-    fn tiled(&mut self, layers: &[&Node], fill: Option<&Paint>, area: [f32; 4]) -> Option<Vec<Paint>> {
+    fn tiled(&mut self, layers: &[&Node], fill: Option<&Paint>, area: [f32; 4]) -> Option<Paint> {
         if let Some(v) = fill.and_then(|f| tiles(layers.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, area)) {
             return Some(v);
         }
@@ -923,6 +923,7 @@ impl Slide<'_, '_> {
                 corner: shadow::corner(geo, g.w, g.h).filter(|_| !s.is("cxnSp")),
                 transparency: fill.as_ref().map(|f| 1. - match f {
                     Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
+                    Paint::Tiled(t) => t.alpha,
                     Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.first().map_or(1., |s| s.2),
                 }),
                 crop: picture.map(shadow::crop),
@@ -940,10 +941,7 @@ impl Slide<'_, '_> {
             let re = if t.fill { fill.clone().map(|f| t.shaded(f)) } else { None };
             let tr = stroke.filter(|_| t.line);
             let re = match &tiled {
-                Some(v) if t.fill && t.shade == 0. => {
-                    d.cmds.extend(v.iter().map(|p| Command::Figure(Box::new(Figure { contours: t.contours.clone(), fill: Some(p.clone()), stroke: None }))));
-                    None
-                }
+                Some(p) if t.fill && t.shade == 0. => Some(p.clone()),
                 _ => re,
             };
             // The common case takes the fast path.
@@ -1502,7 +1500,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
             hatch::lines(&page, &h, &mut o.cmds);
         } else if let Some(v) = b.child("bgPr").and_then(|b| l.tiled(&[b], painted.as_ref(), bbox)) {
             o.cmds.clear();
-            o.cmds.extend(v.into_iter().map(|p| Command::Figure(Box::new(Figure { contours: page.clone(), fill: Some(p), stroke: None }))));
+            o.cmds.push(Command::Figure(Box::new(Figure { contours: page, fill: Some(v), stroke: None })));
         }
     }
     let background = l.background;
@@ -1545,8 +1543,8 @@ mod tile_tests {
             let mut e = edit::Editor::from_package(q).unwrap();
             e.draw(0, &mut Fonts::default()).unwrap().0.commands
         };
-        let tiles = commands("lgCheck").iter().filter(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(Paint::Image { .. })))).count();
-        assert!(tiles > 100, "{tiles}");
+        let tiles: Vec<usize> = commands("lgCheck").iter().filter_map(|c| if let Command::Figure(f) = c { if let Some(Paint::Tiled(t)) = &f.fill { Some(t.places().count()) } else { None } } else { None }).collect();
+        assert!(tiles.len() == 1 && tiles[0] > 100, "{tiles:?}");
         assert!(commands("ltUpDiag").len() > commands("solid").len());
     }
     fn drawn(shapes: &str) -> (Vec<Command>, Vec<ShapeView>) {
@@ -1685,7 +1683,7 @@ mod tile_tests {
         b.resize(54 + 2400, 0);
         let fill = Paint::Image { data: Arc::new(b), clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Default::default() };
         let read = |x: &str| Node::read(x.as_bytes()).unwrap();
-        let places = |x: &str, area: [f32; 4]| tiles(&read(x), &fill, area).map(|v| v.iter().map(|p| if let Paint::Image { m, .. } = p { [m[4], m[5], m[0], m[3]] } else { panic!() }).collect::<Vec<_>>());
+        let places = |x: &str, area: [f32; 4]| tiles(&read(x), &fill, area).map(|p| if let Paint::Tiled(t) = p { t.places().map(|m| [m[4], m[5], m[0], m[3]]).collect::<Vec<_>>() } else { panic!() });
         let v = places("<tile sx='100000' sy='100000' algn='tl'/>", [10., 10., 60., 20.]).unwrap();
         assert_eq!(v, [[10., 10., 30., 15.], [40., 10., 30., 15.], [10., 25., 30., 15.], [40., 25., 30., 15.]]);
         // From the other corner, the ones cut are on the left.

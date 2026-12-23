@@ -608,7 +608,14 @@ fn the_page_has_its_background() {
     // How the copies are drawn: many times, once in its place, and once all over the page.
     let drawn = |b: &[u8]| -> Vec<[f32; 6]> {
         let p = layout::layout(&open(&to_docx(b).unwrap().bytes), &mut render::Fonts::default());
-        p[0].commands.iter().filter_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Image { m, .. }) = &f.fill { Some(*m) } else { None } } else { None }).collect()
+        p[0].commands.iter().flat_map(|c| match c {
+            render::Command::Figure(f) => match &f.fill {
+                Some(render::Paint::Image { m, .. }) => vec![*m],
+                Some(render::Paint::Tiled(t)) => t.places().collect(),
+                _ => vec![],
+            },
+            _ => vec![],
+        }).collect()
     };
     let one = |more: &str| page(&format!(r#"draw:fill="bitmap" draw:fill-image-name="A" draw:fill-image-width="2cm" draw:fill-image-height="1cm" {more}"#), "", "", "");
     let cm = |m: &[f32; 6]| [m[0], m[3], m[4], m[5]].map(|v| (v / 28.346).round());

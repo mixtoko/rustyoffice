@@ -27,6 +27,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   a page is seen over its background; and a table from margin to margin does not leave the page when its paper changes.
 - Sheets saved as XLSX say that they are on A4 when the ODS says no paper: Office and LibreOffice took them for letter. The borders of
   cells with turned text stay upright in ODS.
+- **A sheet keeps its paper whatever its size**: A6, B5, envelopes or 10 × 15 cm were taken for A4 when exported or saved. A6, B5
+  and the DL and C5 envelopes are also in the list of papers.
+- A shape filled with a repeated picture takes no more memory, nor room in a PDF, than any other.
 - Skewed lines and drawings of a presentation lean as they should, also in PPTX.
 - SVG pictures: strokes with a gradient have its colour, and lines have their round, square or bevelled ends and corners.
 - Sheets print their empty cells with borders or a background, as an empty form has them, not only those beside a value. Pages with

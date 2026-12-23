@@ -213,7 +213,7 @@ impl App {
         for i in 0..e.num() {
             let there = e.marks(i, fonts)?;
             let p = e.unmarked(i, fonts)?;
-            pictures |= p.commands.iter().any(|c| matches!(c, Command::Image { .. }) || matches!(c, Command::Figure(g) if matches!(g.fill, Some(render::Paint::Image { .. }))));
+            pictures |= p.commands.iter().any(|c| matches!(c, Command::Image { .. }) || matches!(c, Command::Figure(g) if matches!(g.fill, Some(render::Paint::Image { .. } | render::Paint::Tiled(_)))));
             let mut found = pdf::redact::find(&p.commands, text);
             // What is marked already stays as it is.
             found.retain(|f| !f.iter().all(|a| there.iter().any(|m| a[0] >= m[0] - 0.1 && a[1] >= m[1] - 0.1 && a[2] <= m[2] + 0.1 && a[3] <= m[3] + 0.1)));

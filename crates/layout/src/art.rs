@@ -25,11 +25,9 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
     let (mut under, mut over) = (vec![], vec![]);
     for t in paths {
         if let Some(f) = a.fill.as_ref().filter(|_| t.fill) {
-            for p in paints(f, w, h) {
-                let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(p)), stroke: None };
-                q.transform(&place);
-                under.push(Command::Figure(q.into()));
-            }
+            let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(repeated(f, w, h))), stroke: None };
+            q.transform(&place);
+            under.push(Command::Figure(q.into()));
         }
         if let Some(l) = a.line.as_ref().filter(|_| t.line) {
             let dash = match l.dash {
@@ -112,14 +110,14 @@ fn paint(f: &Fill, w: f32, h: f32) -> Paint {
         }
     }
 }
-/// As many as copies of a picture that is repeated.
-fn paints(f: &Fill, w: f32, h: f32) -> Vec<Paint> {
+/// The same, with a picture that is to be repeated as many times as it takes.
+fn repeated(f: &Fill, w: f32, h: f32) -> Paint {
     let one = paint(f, w, h);
     match f {
         Fill::Picture(_, Some(how)) => how.child("tile").and_then(|t| render::tiles::tiles(t, &one, [0., 0., w, h])),
         _ => None,
     }
-    .unwrap_or_else(|| vec![one])
+    .unwrap_or(one)
 }
 
 /// An arrowhead on the first point of a line.

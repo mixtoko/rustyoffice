@@ -588,9 +588,17 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
     if let Some(e) = a.root.child_mut("pageSetup") {
         // The printer settings would override the ones here.
         ["id", "fitToWidth", "fitToHeight", "scale"].iter().for_each(|k| e.remove_attr(k));
-        // A paper that is not in the list stays as it came.
-        if let Some(n) = ooxml::paper::paper(p.paper.0, p.paper.1) {
-            e.set_attr("paperSize", &ooxml::paper::PAPERS[n as usize].3.to_string());
+        // A paper that has not changed stays as it came.
+        let before = ooxml::paper::of_sheet(|k| e.attr(k));
+        let same = |a: f32, b: f32| (a - b).abs() < 0.3;
+        let (short, long) = (p.paper.0.min(p.paper.1), p.paper.0.max(p.paper.1));
+        if e.attr("paperSize").is_none() || !same(before.0.min(before.1), short) || !same(before.0.max(before.1), long) {
+            for (k, v) in ooxml::paper::for_sheet(p.paper.0, p.paper.1) {
+                match v {
+                    Some(v) => e.set_attr(k, &v),
+                    None => e.remove_attr(k),
+                }
+            }
         }
         if p.across { e.set_attr("pageOrder", "overThenDown") } else { e.remove_attr("pageOrder") }
         match p.first_page {

@@ -1258,3 +1258,23 @@ fn borders_of_turned_text_stay_upright() {
     let (x, o) = there_and_back("");
     assert!(!x.contains("ro:") && !o.contains("rotation-align"));
 }
+
+/// The paper of a sheet, whatever its size, in ODS and through XLSX.
+#[test]
+fn any_paper_of_a_sheet_is_kept() {
+    let size = |ods: &[u8]| {
+        let x = String::from_utf8(Package::from_bytes(ods.to_vec()).unwrap().part("styles.xml").unwrap().to_vec()).unwrap();
+        let cm = |k: &str| x.split(k).nth(1).unwrap().split('"').nth(1).unwrap().trim_end_matches("cm").parse::<f64>().unwrap();
+        (cm("fo:page-width="), cm("fo:page-height="), x.contains("style:print-orientation=\"landscape\""))
+    };
+    for (w, h, n) in [(10., 15., 9), (17.6, 25., 34), (18.2, 25.7, 13), (10.5, 14.8, 70), (11., 22., 27), (22., 11., 27), (29.7, 21., 9), (15., 10., 9), (21.59, 27.94, 1), (48.3, 32.9, 9)] {
+        let styles = format!(r#"</office:styles><office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="{w}cm" fo:page-height="{h}cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"/></office:master-styles><office:styles>"#);
+        let xlsx = to_xlsx(&ods(AUTO, r#"<table:table table:name="A"><table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#, &styles, "")).unwrap().bytes;
+        let sheet = String::from_utf8(Package::from_bytes(xlsx.clone()).unwrap().part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let paper = workbook(&xlsx).sheets[0].print.paper;
+        assert!((paper.0 as f64 / 72. * 2.54 - w).abs() < 0.02 && (paper.1 as f64 / 72. * 2.54 - h).abs() < 0.02, "{w} x {h}: {paper:?}");
+        assert!(sheet.contains(&format!("paperSize=\"{n}\"")), "{w} x {h}: {sheet}");
+        let (a, b, landscape) = size(&from_xlsx(&xlsx).unwrap().bytes);
+        assert!((a - w).abs() < 0.02 && (b - h).abs() < 0.02 && landscape == (w > h), "{w} x {h}: {a} x {b}");
+    }
+}

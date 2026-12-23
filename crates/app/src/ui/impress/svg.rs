@@ -156,6 +156,23 @@ pub(super) fn from_page(p: &Page) -> String {
                         s.push_str("</g>\n");
                         "none".to_string()
                     }
+                    Some(Paint::Tiled(t)) => {
+                        // Two by two, if every other one is turned over.
+                        let data = &adjusted(&t.data, looks.allows(&t.data, t.look));
+                        let (r, m) = (t.clip, t.m);
+                        let (vw, vh) = ((1. - r[0] - r[2]).max(0.001), (1. - r[1] - r[3]).max(0.001));
+                        let [across, down] = t.flips.map(|f| if f.is_some() { 2 } else { 1 });
+                        let (i, one) = (id(), id());
+                        let _ = write!(s, "<defs><symbol id=\"{one}\" viewBox=\"{} {} {vw} {vh}\" preserveAspectRatio=\"none\"><image width=\"1\" height=\"1\" preserveAspectRatio=\"none\" xlink:href=\"data:{};base64,{}\"/></symbol>", r[0], r[1], mime(data), base64(data));
+                        let _ = write!(s, "<pattern id=\"{i}\" patternUnits=\"userSpaceOnUse\" width=\"{across}\" height=\"{down}\" patternTransform=\"matrix({} {} {} {} {} {})\">", n(m[0]), n(m[1]), n(m[2]), n(m[3]), n(m[4]), n(m[5]));
+                        for (x, y) in (0..down).flat_map(|y| (0..across).map(move |x| (x, y))) {
+                            let side = |way: usize, k: u32| if t.turned(way, k) { (-1, k + 1) } else { (1, k) };
+                            let ((a, x), (b, y)) = (side(0, x), side(1, y));
+                            let _ = write!(s, "<use xlink:href=\"#{one}\" width=\"1\" height=\"1\" transform=\"matrix({a} 0 0 {b} {x} {y})\" opacity=\"{}\"/>", n(t.alpha));
+                        }
+                        s.push_str("</pattern></defs>\n");
+                        format!("url(#{i})")
+                    }
                     Some(Paint::Image { data, clip: r, m, alpha, look }) => {
                         let data = &adjusted(data, looks.allows(data, *look));
                         // The image clipped by the outline; what is cropped lies out of it.
