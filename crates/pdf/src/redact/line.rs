@@ -17,6 +17,9 @@ const STEP: f32 = 0.5;
 const NEAR: f32 = 0.06;
 /// What goes with turned lines is looked at for each turn there is; no more than this in all.
 const MAX_TURNED: usize = 5_000_000;
+/// Things looked at in all the lines of a page: large letters between small ones make thousands of
+/// lines, each with everything of the page near it.
+const MAX_LOOKED: usize = 20_000_000;
 /// Things that begin at the same place of a line, looked at one by one.
 const SAME: usize = 16;
 
@@ -194,11 +197,16 @@ impl Near {
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         Near(v)
     }
-    /// What is near a line, in the order it is drawn.
-    fn of(&self, l: &Line) -> Vec<usize> {
+    /// What is near a line, in the order it is drawn. Nothing when there is no more `left` to look at.
+    fn of(&self, l: &Line, left: &mut Option<usize>) -> Vec<usize> {
         let (a, b) = (l.height - 1.9 * l.size, l.height + 0.6 * l.size);
         let from = self.0.partition_point(|x| x.0 < a);
-        let mut v: Vec<usize> = self.0[from..].iter().take_while(|x| x.0 <= b).map(|x| x.1).collect();
+        let to = self.0.partition_point(|x| x.0 <= b).max(from);
+        *left = left.and_then(|n| n.checked_sub(to - from));
+        if left.is_none() {
+            return vec![];
+        }
+        let mut v: Vec<usize> = self.0[from..to].iter().map(|x| x.1).collect();
         v.sort_unstable();
         v
     }
@@ -220,6 +228,7 @@ pub(super) fn settle(o: &mut Vec<Command>, whole: &[Area], links: &mut [PageLink
         images: Near::new(o.iter().enumerate().filter_map(|(i, c)| if let Command::Image { y, h, .. } = c { Some((y + h, i)) } else { None }).collect()),
         links: Near::new(links.iter().enumerate().map(|(i, l)| (l.bbox[1], i)).collect()),
         whole,
+        left: Some(MAX_LOOKED),
     };
     let drawn = |c: &Command| matches!(c, Command::Line { .. } | Command::Rect { .. } | Command::Overlay { .. } | Command::Polygon { .. } | Command::Figure(_));
     let drawn: Vec<usize> = (0..o.len()).filter(|i| drawn(&o[*i])).collect();
@@ -243,6 +252,9 @@ pub(super) fn settle(o: &mut Vec<Command>, whole: &[Area], links: &mut [PageLink
         });
         s.one(&l, o, links, areas, near);
     }
+    if s.left.is_none() {
+        all = Err(Doubt);
+    }
     let mut gone = s.gone.into_iter();
     o.retain(|_| !gone.next().unwrap_or(false));
     all
@@ -263,6 +275,8 @@ struct Settling<'a> {
     images: Near,
     links: Near,
     whole: &'a [Area],
+    /// How much can still be looked at (`MAX_LOOKED`).
+    left: Option<usize>,
 }
 impl Settling<'_> {
     fn one(&mut self, l: &Line, o: &mut [Command], links: &mut [PageLink], areas: &[Area], drawn: &Near) {
@@ -295,7 +309,7 @@ impl Settling<'_> {
         if l.rotation == 0. {
             let (first, last) = v.iter().fold((f32::MAX, f32::MIN), |r, i| (r.0.min(i.was.0), r.1.max(i.was.1)));
             let space = v[0].space;
-            for i in self.images.of(l) {
+            for i in self.images.of(l, &mut self.left) {
                 let Command::Image { x, y, w, h, .. } = &o[i] else { continue };
                 let was = span(*x, x + w);
                 let on = (y + h - l.height).abs() < 0.35 * l.size && was.1 > first - l.size && was.0 < last + l.size;
@@ -326,7 +340,7 @@ impl Settling<'_> {
         let near = |h: f32, up: f32, down: f32| h > l.height - up * l.size && h < l.height + down * l.size;
         let with = With { v: &v, hidden: &hidden, rtl, way };
         let mut waves: HashSet<(usize, u32)> = HashSet::new();
-        for i in drawn.of(l) {
+        for i in drawn.of(l, &mut self.left) {
             if self.done[i] {
                 continue;
             }
@@ -375,8 +389,15 @@ impl Settling<'_> {
                         (*y, *h) = (p.1.min(q.1), (p.1 - q.1).abs());
                     }
                 }
-                Command::Polygon { points, .. } => self.done[i] |= with.outline(points, t),
+                Command::Polygon { points, .. } => {
+                    self.left = self.left.and_then(|n| n.checked_sub(points.len()));
+                    self.done[i] |= self.left.is_some() && with.outline(points, t);
+                }
                 Command::Figure(g) => {
+                    self.left = self.left.and_then(|n| n.checked_sub(g.contours.iter().map(|c| c.0.len() + 1).sum()));
+                    if self.left.is_none() {
+                        break;
+                    }
                     for c in &mut g.contours {
                         self.done[i] |= with.outline(&mut c.0, t);
                     }
@@ -387,7 +408,7 @@ impl Settling<'_> {
             }
         }
         if l.rotation == 0. {
-            for i in self.links.of(l) {
+            for i in self.links.of(l, &mut self.left) {
                 let [x, y, w, h] = links[i].bbox;
                 if self.linked[i] || !near(y, 1.8, 0.5) || !near(y + h, 1.8, 1.) {
                     continue;

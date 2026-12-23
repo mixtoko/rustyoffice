@@ -570,3 +570,35 @@ fn many_lines_do_not_take_long() {
         assert!(t.as_secs_f32() < 2., "{name}: {t:?}");
     }
 }
+/// Numbers out of any page: the page goes as a picture, and it ends.
+#[test]
+fn letters_without_end() {
+    let mut p = pen();
+    for (size, y) in [(f32::INFINITY, 100.), (1e38, 100.), (f32::NAN, 100.), (1e-38, 100.), (12., f32::NAN)] {
+        let mut v = justified(&mut p, 100., &["El", "contrato", "del", "despacho"], 0, false);
+        for c in &mut v {
+            if let Command::Text { size: s, y: u, .. } = c {
+                (*s, *u) = (size, y);
+            }
+        }
+        let t = testdir::CpuTimer::start();
+        done(v, &[[100., 80., 140., 120.]], false);
+        assert!(t.elapsed().as_secs_f32() < 2., "{size}");
+    }
+}
+/// Large letters set apart by small ones are lines of their own, and each one is near everything.
+#[test]
+fn large_lines_between_small_ones() {
+    let mut p = pen();
+    let one = p.text(0., 0., "a");
+    let Command::Text { size, color, shape, .. } = &one else { unreachable!() };
+    let at = |y: f32, k: f32| Command::Text { x: 20., y, size: size * k, color: *color, shape: shape.clone(), rotation: 0. };
+    let n = 200_000;
+    let mut v: Vec<Command> = (0..n).map(|i| at(100. + i as f32 * 0.0004, if i % 5 == 0 { 8. } else { 0.00001 })).collect();
+    v.extend((0..n).map(|i| Command::Line { x0: 300., y0: 100. + i as f32 * 0.0004, x1: 301., y1: 100. + i as f32 * 0.0004, thickness: 0.1, color: 0, dash: Dash::Solid }));
+    let mut v = vec![Page { width: 400., height: 300., commands: v, ..Default::default() }];
+    let t = testdir::CpuTimer::start();
+    let r = redact(&mut v, &[vec![[100., 0., 140., 300.]]], false, &AtomicBool::new(false)).unwrap();
+    println!("large lines: {:?} {:?}", t.elapsed(), r.doubtful);
+    assert!(t.elapsed().as_secs_f32() < 20. && r.doubtful == [0], "{:?}", t.elapsed());
+}
