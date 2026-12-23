@@ -41,6 +41,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **New documents, sheets and drawings are on Letter paper where the country uses it**: United States, Canada, Mexico, Colombia...
   It is the country of the regional settings, or that of the system if none is chosen. So are sheets that say no paper, notes and
   handouts.
+- The program is 1 MB smaller.
 - Dialogs show decimals with the sign of the regional settings, and take both; lengths are in inches for the United States unless
   another unit is chosen.
 

@@ -73,7 +73,7 @@ pub(super) struct Item {
 impl Item {
     /// Whether a shortcut is one of its own.
     pub fn has(&self, e: &Entry) -> bool {
-        self.order.is_some_and(|a| gives(e, a))
+        self.order.is_some_and(|a| gives(e, a, &|at, keys| SAME.iter().any(|x| x.0 == at && x.1 == keys && x.2 == a)))
             || self.same.is_some_and(|i| e.2 == Action::Keys(Do::Same(i)) || e.2 == ELSEWHERE && COMMON.get(i as usize).is_some_and(|x| (x.0, x.1) == (e.0, e.1)))
     }
     /// The kinds of document it is in.
