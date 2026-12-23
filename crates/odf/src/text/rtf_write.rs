@@ -908,6 +908,8 @@ impl<'a> RtfWriter<'a> {
                     self.run(base, None, &mark, "\\chftn ");
                     let _ = write!(self.o, "{{\\footnote{} {text}}}", if *final_ { "\\ftnalt" } else { "" });
                 }
+                // Its picture comes next, and is what goes.
+                Ins::Object(_) => {}
                 Ins::Image(im) => self.image(im),
                 // Those that could be painted came as pictures.
                 Ins::Chart(_) => self.warn("Algún gráfico no se pudo guardar en RTF."),

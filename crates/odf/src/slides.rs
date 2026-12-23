@@ -226,6 +226,14 @@ impl<'b> Zip<'b> {
         }
         Some(name)
     }
+    /// The picture of an object that comes without one.
+    pub fn no_picture(&mut self) -> String {
+        let name = "\0object.png".to_string();
+        if self.made(&name).is_none() {
+            self.made.push((name.clone(), crate::objects::NO_PICTURE.to_vec()));
+        }
+        name
+    }
     fn made(&self, n: &str) -> Option<&Vec<u8>> {
         self.made.iter().find(|m| m.0 == n).map(|m| &m.1)
     }

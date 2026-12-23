@@ -64,6 +64,7 @@ struct L<'b, 'p> {
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
     charts: crate::chart::Budget,
+    objects: crate::objects::Objects,
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
@@ -123,6 +124,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         marks: HashMap::new(),
         media: HashMap::new(),
         charts: Default::default(),
+        objects: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
         theme: None,
@@ -1135,6 +1137,8 @@ impl L<'_, '_> {
                 }
                 "w:pict" | "w:object" => {
                     if let Some(i) = self.vml(x) {
+                        let object = if x.n == "w:object" && super::objects::picture(&i).is_some() { self.object(x) } else { None };
+                        o.extend(object.map(|b| Ins::Object(Box::new(b))));
                         o.push(i);
                     }
                 }
@@ -1380,6 +1384,13 @@ impl L<'_, '_> {
         }
     }
 
+    /// What an object of OLE has inside.
+    fn object(&mut self, x: &E) -> Option<crate::objects::Object> {
+        let o = x.find("o:OLEObject").or_else(|| x.find("w:objectEmbed"))?;
+        let r = self.rels.get(o.attr("r:id")?).filter(|r| !r.external)?;
+        let b = self.q.part(&r.target.clone()).ok();
+        self.objects.file(b, o.attr("ProgID").or(o.attr("w:progId")).unwrap_or(""))
+    }
     fn vml(&mut self, p: &E) -> Option<Ins> {
         // The shape, not the type it is made from (`v:shapetype` goes before it).
         let shape = p.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype")?;
@@ -1401,7 +1412,7 @@ impl L<'_, '_> {
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false, look: Default::default() })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" { vml_anchor(shape, style) } else { None }, description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default() })))
     }
 
     // ---------- Tables ----------

@@ -185,6 +185,9 @@ struct Reader<'a> {
     next_inst: u32,
     media: HashMap<String, usize>,
     charts: crate::chart::Budget,
+    objects: crate::objects::Objects,
+    /// What the frame just read has inside, besides its picture.
+    object: Option<crate::objects::Object>,
     comments: HashMap<String, usize>,
     /// The names of the comments that say where they end, and the ones of the comments answered.
     ended: Option<HashSet<&'a str>>,
@@ -301,6 +304,8 @@ impl<'a> Reader<'a> {
             next_inst: 1,
             media: HashMap::new(),
             charts: Default::default(),
+            objects: Default::default(),
+            object: None,
             comments: HashMap::new(),
             ended: None,
             answered: vec![],
@@ -1468,6 +1473,7 @@ impl<'a> Reader<'a> {
                     self.loose = outside;
                     self.floating.push(t);
                 } else if let Some(i) = self.frame(x) {
+                    o.extend(self.object.take().map(|b| Ins::Object(Box::new(b))));
                     o.push(i);
                 }
             }
@@ -1841,11 +1847,19 @@ impl<'a> Reader<'a> {
         let svg = imgs.iter().find(|i| path(i).to_ascii_lowercase().ends_with(".svg"));
         let svg = svg.filter(|i| imgs.len() == 1 || self.q.as_mut().and_then(|q| q.part(&path(i)).ok()).is_some_and(|b| render::svg::readable(&b)));
         let img = svg.or(imgs.iter().find(|i| !is_svg(&path(i)))).or(imgs.first()).copied();
-        if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
+        self.object = None;
+        let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));
+        if let Some((q, h)) = object.and_then(|o| Some((self.q.as_mut()?, o.attr("xlink:href")?))) {
+            self.object = self.objects.at(h, &mut |p| q.part(p).ok());
+        }
+        if object.is_some() && self.object.is_none() {
             super::charts::warn(&mut self.doc, img.is_some());
         }
-        let img = img?;
-        let middle = self.middle(img)?;
+        let middle = match img.and_then(|i| self.middle(i)) {
+            Some(m) => m,
+            None if self.object.is_some() => self.add_media(crate::objects::NO_PICTURE.to_vec(), None),
+            None => return None,
+        };
         let washout = ga("draw:color-mode") == Some("watermark");
         let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };
         // Turned, flipped or with a line around, it is more than a picture.
@@ -1893,7 +1907,7 @@ impl<'a> Reader<'a> {
         Some(i)
     }
     fn add_media(&mut self, data: Vec<u8>, path: Option<&str>) -> usize {
-        let ext = extension(&data).map(String::from).or_else(|| path.and_then(|r| r.rsplit_once('.')).map(|x| x.1.to_ascii_lowercase())).unwrap_or_else(|| "png".into());
+        let ext = extension(&data).or(crate::objects::is_metafile(&data).then_some(crate::objects::METAFILE_EXT)).map(String::from).or_else(|| path.and_then(|r| r.rsplit_once('.')).map(|x| x.1.to_ascii_lowercase())).unwrap_or_else(|| "png".into());
         let n = self.doc.media.len() + 1;
         self.doc.media.push((format!("imagen{n}.{ext}"), data));
         n - 1

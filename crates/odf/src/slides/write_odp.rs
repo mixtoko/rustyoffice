@@ -93,6 +93,8 @@ impl Defs {
 /// What is written to `office:styles` from anywhere: gradients, images, arrowheads, dashes.
 #[derive(Default)]
 struct CommonStyles {
+    /// The element of each embedded object.
+    objects: Vec<String>,
     gradients: Defs,
     /// Transparencies that run like a gradient.
     veils: Defs,
@@ -135,6 +137,10 @@ struct Ctx<'a> {
     para_shape: Option<u32>,
 }
 impl Ctx<'_> {
+    /// The object a picture is of, which goes before it.
+    fn object(&self, f: &Shape) -> &str {
+        f.object.as_ref().and_then(|(i, _)| self.com.objects.get(*i)).map_or("", |x| x)
+    }
     fn id_odf(&self, k: u32) -> String {
         format!("id{}_{k}", self.page_idx)
     }
@@ -176,13 +182,23 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
         manifest += &crate::chart::manifest(&folder);
     }
+    let mut objects = vec![];
+    for (i, b) in p.objects.iter().enumerate() {
+        let o = crate::objects::to_folder(b, i);
+        for (n, b) in &o.parts {
+            w.start_file(n.as_str(), op).map_err(bad)?;
+            w.write_all(b).map_err(|e| e.to_string())?;
+        }
+        manifest += &o.manifest;
+        objects.push(crate::objects::reference(&o));
+    }
     for (i, f) in p.fonts.iter().enumerate() {
         let n = super::embedded::path(i);
         w.start_file(n.as_str(), op).map_err(bad)?;
         w.write_all(&f.data).map_err(|e| e.to_string())?;
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"application/x-font-ttf\"/>");
     }
-    let mut com = CommonStyles { scripts: has_scripts(p), ..Default::default() };
+    let mut com = CommonStyles { scripts: has_scripts(p), objects, ..Default::default() };
     let content = content(p, &mut com, &media, &sizes, drawing);
     let styles = styles(p, &mut com, &media, &sizes, drawing);
     w.start_file("content.xml", op).map_err(bad)?;
@@ -1106,7 +1122,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         match &f.kind {
             Kind::Image { middle, .. } => {
                 let h = ctx.media.get(*middle).cloned().unwrap_or_default();
-                let _ = write!(o, "<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>");
+                let _ = write!(o, "{}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>", ctx.object(f));
             }
             Kind::Table(t) => table(o, t, ctx),
             Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
@@ -1160,7 +1176,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&bbox));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}{}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&bbox), ctx.object(f));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));

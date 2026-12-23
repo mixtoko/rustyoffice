@@ -17,6 +17,7 @@ mod master;
 pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
 pub(crate) mod properties;
 mod model;
+mod objects;
 mod named_sections;
 pub(crate) mod odt_write;
 mod references;
@@ -109,7 +110,7 @@ pub fn same_text(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// Packs the parts. `mimetype` always goes first and uncompressed, as ODF requires.
-fn zip(parts: Vec<(String, Vec<u8>)>, compress: bool) -> Result<Vec<u8>, String> {
+pub(crate) fn zip(parts: Vec<(String, Vec<u8>)>, compress: bool) -> Result<Vec<u8>, String> {
     use std::io::Write;
     use zip::write::SimpleFileOptions;
     let bad = |e: &dyn std::fmt::Display| format!("No se pudo empaquetar: {e}");

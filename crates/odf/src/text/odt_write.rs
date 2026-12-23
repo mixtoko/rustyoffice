@@ -147,6 +147,9 @@ struct OdtWriter<'a> {
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
     charts: Vec<String>,
+    objects: Vec<crate::objects::Written>,
+    /// The one of the next picture.
+    object: Option<crate::objects::Object>,
     drawings: shapes::Drawings,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
@@ -235,6 +238,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
+        objects: vec![],
+        object: None,
         drawings: Default::default(),
         frame_style: false,
         next_table: 1,
@@ -391,12 +396,17 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             Some("wmf") => "image/x-wmf",
             Some("emf") => "image/x-emf",
             Some("webp") => "image/webp",
+            Some(crate::objects::METAFILE_EXT) => crate::objects::METAFILE_KIND,
             _ => "image/png",
         };
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", xml_escape(path));
         parts.push((path.clone(), d.media[*i].1.clone()));
     }
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
+    for w in std::mem::take(&mut e.objects) {
+        manifest.push_str(&w.manifest);
+        parts.extend(w.parts);
+    }
     super::charts::odt_parts(std::mem::take(&mut e.charts), &mut manifest, &mut parts);
     manifest.push_str("</manifest:manifest>");
     parts.push(("content.xml".into(), content.into_bytes()));
@@ -1458,6 +1468,17 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                     spacing = false;
+                }
+                Ins::Object(b) => self.object = Some((**b).clone()),
+                x if self.object.is_some() && super::objects::picture(x).is_some() => {
+                    let (Some(b), Some(im)) = (self.object.take(), super::objects::picture(x)) else { continue };
+                    let from = o.len();
+                    self.image(&im, o);
+                    if let Some(k) = o[from..].find("<draw:image") {
+                        let w = crate::objects::to_folder(&b, self.objects.len());
+                        o.insert_str(from + k, &crate::objects::reference(&w));
+                        self.objects.push(w);
+                    }
                 }
                 Ins::Image(im) => self.image(im, o),
                 Ins::Chart(c) => {

@@ -112,6 +112,9 @@ struct DocxWriter<'a> {
     notes_rels: Rels,
     endnotes_rels: Rels,
     charts: Vec<Chart>,
+    objects: Vec<crate::objects::Object>,
+    /// The one of the next picture.
+    object: Option<crate::objects::Object>,
     sections: super::named_sections::Controls,
     tabs: HashMap<String, std::rc::Rc<Vec<Tab>>>,
     by_id: HashMap<&'a str, &'a Style>,
@@ -143,6 +146,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         notes_rels: Rels::default(),
         endnotes_rels: Rels::default(),
         charts: vec![],
+        objects: vec![],
+        object: None,
         sections: Default::default(),
         tabs: HashMap::new(),
         by_id: d.by_id(),
@@ -284,6 +289,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(kinds, "<Override PartName=\"/customXml/itemProps1.xml\" ContentType=\"{}\"/>", bib::PROPERTIES_TYPE);
     }
     let books = super::charts::docx_parts(std::mem::take(&mut e.charts), &mut kinds, &mut parts);
+    for (i, b) in std::mem::take(&mut e.objects).into_iter().enumerate() {
+        let n = format!("word/embeddings/{}", b.part(i));
+        let _ = write!(kinds, "<Override PartName=\"/{n}\" ContentType=\"{}\"/>", b.content_type());
+        parts.push((n, b.data.to_vec()));
+    }
     let mut exts = std::collections::BTreeSet::new();
     for (i, (n, b)) in d.media.iter().enumerate() {
         if e.used.contains(&i) {
@@ -918,6 +928,17 @@ impl DocxWriter<'_> {
                     self.change = saved;
                     let target = if *final_ { &mut self.endnotes } else { &mut self.notes };
                     let _ = write!(target, "<w:{tag} w:id=\"{n}\">{b}</w:{tag}>");
+                }
+                Ins::Object(b) => self.object = Some((**b).clone()),
+                x if self.object.is_some() && super::objects::picture(x).is_some() => {
+                    let (Some(b), Some(im)) = (self.object.take(), super::objects::picture(x)) else { continue };
+                    let Some(picture) = self.middle(im.middle, rels) else { continue };
+                    let data = rels.set(b.relationship(), &format!("embeddings/{}", b.part(self.objects.len())), false);
+                    let n = self.docpr;
+                    self.docpr += 1;
+                    let x = super::objects::word(&b, n, &im, &picture, &data);
+                    self.objects.push(b);
+                    self.run(o, "", &x);
                 }
                 Ins::Image(im) => {
                     let x = self.image(im, rels);

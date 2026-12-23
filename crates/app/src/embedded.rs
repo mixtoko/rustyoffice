@@ -159,7 +159,38 @@ fn as_ooxml(b: &[u8], f: &Format) -> Result<Vec<u8>, String> {
     }?
     .bytes)
 }
+/// A document just translated, with the objects whose picture only other programs understand drawn
+/// from what they have inside.
+pub fn painted(b: Vec<u8>) -> Vec<u8> {
+    let mut fonts = None;
+    let new = odf::objects::painted(&b, &mut |b, size| {
+        let f = ooxml::embedded::format(b)?;
+        let fonts = fonts.get_or_insert_with(Fonts::default);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fitted(b, &f, size, fonts))).ok()?.ok()
+    });
+    new.unwrap_or(b)
+}
+/// The PNG of a content for a frame of that size: as big as it is, and smaller if it does not fit.
+fn fitted(b: &[u8], f: &Format, (w, h): (f32, f32), fonts: &mut Fonts) -> Result<Vec<u8>, String> {
+    let (commands, mut a) = drawn(b, f, None, fonts)?;
+    if f.kind == Kind::Text {
+        // Its lines are as wide as they are, not as the page.
+        let seen: Vec<_> = commands.iter().filter(|c| within(c, a[1], a[1] + a[3])).cloned().collect();
+        a[2] = render::sprite::bounds(&seen).map_or(a[2], |b| (b[2] - a[0]).clamp(1., a[2]));
+    }
+    if !matches!(f.kind, Kind::Slides | Kind::Drawing) {
+        let k = (a[2] / w).max(a[3] / h).max(1.);
+        (a[2], a[3]) = (w * k, h * k);
+    }
+    Ok(crate::ui::clip_io::paint_png(&commands, a, 72.).ok_or("no se ha podido leer")?)
+}
 fn paint(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Result<Look, String> {
+    let (commands, area) = drawn(b, f, before, fonts)?;
+    let png = crate::ui::clip_io::paint_png(&commands, area, 72.).ok_or("no se ha podido leer")?;
+    Ok(Look { png, size: (area[2], area[3]) })
+}
+/// What a content has to paint, and the part of it that is seen.
+fn drawn(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Result<(Vec<render::Command>, [f32; 4]), String> {
     let x = as_ooxml(b, f)?;
     let e = |e: ooxml::Error| e.to_string();
     let (mut commands, area) = match f.kind {
@@ -201,8 +232,7 @@ fn paint(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Resu
         }
     };
     render::for_paper(&mut commands);
-    let png = crate::ui::clip_io::paint_png(&commands, area, 72.).ok_or("no se ha podido leer")?;
-    Ok(Look { png, size: (area[2], area[3]) })
+    Ok((commands, area))
 }
 /// Whether something is in the body of the page, and not in its header or footer.
 fn within(c: &render::Command, top: f32, bottom: f32) -> bool {

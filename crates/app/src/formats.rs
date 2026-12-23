@@ -217,7 +217,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
                 odf::Kind::Presentation | odf::Kind::Drawing => odf::slides::to_pptx(&b),
             }
             .map_err(|e| format!("{FOREIGN}{e}"))?;
-            Ok((c.bytes, c.warnings))
+            Ok((if t == odf::Kind::Sheet { c.bytes } else { crate::embedded::painted(c.bytes) }, c.warnings))
         }
     }
 }
@@ -348,6 +348,8 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
+            // What it has inside goes in the formats of Office too.
+            let ooxml = odf(own).and_then(|_| odf::objects::for_office(&ooxml)).unwrap_or(ooxml);
             Ok((recompress(&ooxml)?, warnings))
         }
         None => Ok((ooxml, vec![])),
