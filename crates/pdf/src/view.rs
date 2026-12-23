@@ -41,6 +41,56 @@ pub struct View {
     pub full_screen: bool,
 }
 
+/// How a page comes in when the document is shown in full screen. The angles are the way it moves:
+/// 0 to the right, 90 up, 180 to the left and 270 down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entry {
+    Split { vertical: bool, inwards: bool },
+    Blinds { vertical: bool },
+    Box { inwards: bool },
+    Wipe(u16),
+    Dissolve,
+    Glitter(u16),
+    Push(u16),
+    Cover(u16),
+    Uncover(u16),
+    Fade,
+}
+/// What a page does in full screen: how it comes in and in how many seconds, and after how many it
+/// leaves by itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PageShow {
+    pub entry: Option<(Entry, f32)>,
+    pub after: Option<f32>,
+}
+impl PageShow {
+    /// For the dictionary of the page.
+    pub(crate) fn text(&self) -> String {
+        let mut s = String::new();
+        if let Some((e, secs)) = self.entry {
+            let across = |v: bool| if v { "V" } else { "H" };
+            let way = |i: bool| if i { "I" } else { "O" };
+            let how = match e {
+                Entry::Split { vertical, inwards } => format!("Split/Dm/{}/M/{}", across(vertical), way(inwards)),
+                Entry::Blinds { vertical } => format!("Blinds/Dm/{}", across(vertical)),
+                Entry::Box { inwards } => format!("Box/M/{}", way(inwards)),
+                Entry::Wipe(d) => format!("Wipe/Di {d}"),
+                Entry::Dissolve => "Dissolve".into(),
+                Entry::Glitter(d) => format!("Glitter/Di {d}"),
+                Entry::Push(d) => format!("Push/Di {d}"),
+                Entry::Cover(d) => format!("Cover/Di {d}"),
+                Entry::Uncover(d) => format!("Uncover/Di {d}"),
+                Entry::Fade => "Fade".into(),
+            };
+            let _ = write!(s, "/Trans<</Type/Trans/D {}/S/{how}>>", n(secs.clamp(0., 60.)));
+        }
+        if let Some(t) = self.after {
+            let _ = write!(s, "/Dur {}", n(t.clamp(0., 86_400.)));
+        }
+        s
+    }
+}
+
 impl View {
     /// What goes in the catalogue. `pages`: object and height of each one.
     pub(crate) fn catalog(&self, bookmarks: bool, pages: &[(usize, f32)]) -> String {

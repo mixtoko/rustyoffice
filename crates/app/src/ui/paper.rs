@@ -101,9 +101,14 @@ impl App {
         let p = self.tabs.get_mut(self.current)?;
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
         let prints = !matches!(target, Target::File(_));
+        let mut op = pdf::Options::with_title(&base);
         let (origin, notes) = match &mut p.view {
             View::Word(v) => (Origin::Pages(Arc::new(v.pages.clone()), vec![]), Arc::default()),
-            View::Slides(v) => (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new(v.shown().into_iter().map(|i| v.rich_notes_of(i)).collect())),
+            View::Slides(v) => {
+                let shown = v.shown();
+                op.show = super::print::extras::shows(v, &shown);
+                (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new(shown.into_iter().map(|i| v.rich_notes_of(i)).collect()))
+            }
             View::Sheet(v) => {
                 let visible = (0..v.workbook.sheets.len()).filter(|i| !v.workbook.sheets[*i].hidden).collect();
                 // When printing, only the sheet in view.
@@ -112,7 +117,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some(), sign: None, show_it: false })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op, sheets: None, target, protected: p.password.is_some(), sign: None, show_it: false })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -280,6 +285,11 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     }
     let direct = t.content == Content::Pages && t.comments != Comments::Margin;
     let mut op = t.op;
+    // What the slides do, by the pages that come out.
+    op.show = match t.content {
+        Content::Pages => selected.iter().map(|i| op.show.get(*i).copied().unwrap_or_default()).collect(),
+        _ => vec![],
+    };
     match t.marks {
         Marks::Nothing => {}
         Marks::Text(ready, file, edited) => {

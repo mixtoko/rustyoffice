@@ -76,12 +76,14 @@ pub struct Options {
     pub only_seen: bool,
     /// How it is shown when it is opened.
     pub view: crate::View,
+    /// What each page does in full screen; those that are not there, nothing.
+    pub show: Vec<crate::PageShow>,
     /// A text across every page.
     pub watermark: Option<Arc<render::Shape>>,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None, tags: None, forms: Arc::default(), only_seen: false, view: Default::default(), watermark: None }
+        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None, tags: None, forms: Arc::default(), only_seen: false, view: Default::default(), show: vec![], watermark: None }
     }
 }
 impl Options {

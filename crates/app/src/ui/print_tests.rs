@@ -264,6 +264,47 @@ fn slides_with_notes_and_handouts() {
     let _ = std::fs::remove_dir_all(cups);
 }
 
+/// What the slides do in full screen follows them, also when some are left out.
+#[test]
+fn slides_come_in_as_in_the_show() {
+    use presentation::transition::{Direction, Kind, Transition};
+    let d = dir("pdf-transitions");
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    for k in 0..3 {
+        e.new_slide(Some(k), 1).unwrap();
+    }
+    e.set_transition(2, Transition { kind: Kind::Push, dir: Direction::Up, ms: 700 }).unwrap();
+    e.set_advance(&[3], Some(4000)).unwrap();
+    e.hide(1, true).unwrap();
+    b.paint();
+    let export = |b: &mut Bench, name: &str| {
+        let Some(WindowCommand::SaveAs { id, .. }) = key(b, Key::Enter, false, None) else { panic!("asks for the file") };
+        let out = d.join(name);
+        b.app.handle_event(Event::Save(id, Some(out.clone())));
+        until(b, |a| a.tabs[0].conversion.is_none());
+        String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned()
+    };
+    b.app.make(Action::ExportPdf);
+    let t = export(&mut b, "a.pdf");
+    let pages: Vec<&str> = t.split("<</Type/Page/").skip(1).collect();
+    assert_eq!(pages.len(), 3);
+    assert!(!pages[0].contains("/Trans<<"));
+    assert!(pages[1].starts_with("Trans<</Type/Trans/D 0.7/S/Push/Di 90>>") || pages[1].starts_with("Trans<</Type/Trans/D .7/S/Push/Di 90>>"), "{}", &pages[1][..80]);
+    assert!(pages[2].starts_with("Dur 4/"), "{}", &pages[2][..80]);
+    // Left out if that is chosen, and remembered.
+    b.app.make(Action::ExportPdf);
+    go_to(&mut b, Row::Transitions);
+    key(&mut b, Key::Char(' '), false, Some(" "));
+    let t = export(&mut b, "b.pdf");
+    assert!(!t.contains("/Trans<<") && !t.contains("/Dur"));
+    b.app.make(Action::ExportPdf);
+    assert!(!dialog(&b).transitions);
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// The comments of the slides as notes, a watermark, and how the PDF opens.
 #[test]
 fn slides_with_comments_and_a_first_view() {
@@ -498,7 +539,7 @@ fn passwords_and_archive() {
 }
 #[test]
 fn what_is_remembered_survives_anything() {
-    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true, view: [3, 8, 4], full_screen: true, show_it: true };
+    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true, view: [3, 8, 4], full_screen: true, show_it: true, transitions: false };
     assert_eq!(Kept::read(&k.text()), k);
     for s in ["", "9 9 9 9 9 9 9 9 9 9 9", "x -1 99999999999999", "é"] {
         assert_eq!(Kept::read(s), Kept::default(), "{s}");
