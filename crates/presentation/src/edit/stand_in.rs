@@ -32,6 +32,11 @@ pub struct Swapped {
 /// A font of the PDF as a text asks for it.
 type Asked = (String, bool, bool);
 
+/// Texts that changed (slide, shape and body), each as it was before.
+type Changed = BTreeMap<(usize, u32, u32), Option<Elem>>;
+/// Where the lines of a body are: paragraph and line, and the bytes of each.
+type Lines = BTreeMap<(usize, usize), (usize, usize)>;
+
 #[derive(Default)]
 pub(super) struct StandIns {
     /// To look for fonts: made when the first letter is missing.
@@ -41,7 +46,7 @@ pub(super) struct StandIns {
     /// Advances of the letters of a font, in ems.
     widths: HashMap<(u64, char), f32>,
     /// While many texts change, those that did: they are looked at together at the end.
-    waiting: Option<BTreeSet<(usize, u32, u32)>>,
+    waiting: Option<Changed>,
     swapped: Option<Swapped>,
 }
 
@@ -109,6 +114,15 @@ fn word(t: &str, at: usize) -> (usize, usize) {
     (from, t[at..].find(char::is_whitespace).map_or(t.len(), |i| at + i))
 }
 
+/// Where the line of a paragraph that changed would be now, had it not been laid out again.
+fn grown(old: &str, rows: impl Iterator<Item = (usize, usize)>, new: &str) -> Option<(usize, usize)> {
+    let from: usize = old.chars().zip(new.chars()).take_while(|(a, b)| a == b).map(|x| x.0.len_utf8()).sum();
+    let tail: usize = old[from..].chars().rev().zip(new[from..].chars().rev()).take_while(|(a, b)| a == b).map(|x| x.0.len_utf8()).sum();
+    // Only if all that changed was in one; between two, it is of the one that starts there.
+    let row = rows.filter(|r| r.0 <= from && old.len() - tail <= r.1).last()?;
+    Some((row.0, (row.1 + new.len()).saturating_sub(old.len())))
+}
+
 /// What changes in a paragraph: where, which fonts and what takes their place.
 struct Change {
     ranges: Vec<(usize, usize)>,
@@ -136,14 +150,19 @@ impl Editor {
         })
     }
     /// After a text changes: the lines with letters their font lacks go to one like it.
-    pub(super) fn complete_fonts(&mut self, i: usize, shape: u32, body: u32) {
+    pub(super) fn complete_fonts(&mut self, i: usize, shape: u32, body: u32, before: Option<Elem>) {
         if !self.reader.cache.own_fonts.from_pdf {
             return;
         }
         match &mut self.stand_in.waiting {
-            Some(w) => drop(w.insert((i, shape, body))),
-            None => self.complete([(i, shape, body)].into()),
+            Some(w) => drop(w.entry((i, shape, body)).or_insert(before)),
+            None => self.complete([((i, shape, body), before)].into()),
         }
+    }
+
+    /// A text about to change, if its fonts may have to be looked at then.
+    pub(super) fn body_of_pdf(&mut self, i: usize, body: u32) -> Option<Elem> {
+        self.reader.cache.own_fonts.from_pdf.then(|| self.xml(i).ok()?.0.root.find(body).cloned())?
     }
 
     fn own_face(&mut self, a: &Asked) -> Option<Arc<Face>> {
@@ -195,25 +214,47 @@ impl Editor {
         out
     }
 
-    fn complete(&mut self, all: BTreeSet<(usize, u32, u32)>) {
-        let mut slides: BTreeMap<usize, Vec<(u32, u32, Vec<(usize, usize, Asked, char)>)>> = BTreeMap::new();
-        for (i, shape, body) in all {
+    fn complete(&mut self, all: Changed) {
+        let mut slides: BTreeMap<usize, Vec<(u32, u32, Vec<(usize, usize, Asked, char)>, Option<Elem>)>> = BTreeMap::new();
+        for ((i, shape, body), before) in all {
             let l = self.lacking(i, body);
             if !l.is_empty() {
-                slides.entry(i).or_default().push((shape, body, l));
+                slides.entry(i).or_default().push((shape, body, l, before));
             }
         }
         for (i, bodies) in slides {
-            let mut lines = self.lines(i, &bodies.iter().map(|b| (b.0, b.1)).collect::<Vec<_>>());
-            for (_, body, l) in bodies {
-                self.swap(i, body, l, lines.remove(&body).unwrap_or_default());
+            let ids: Vec<_> = bodies.iter().map(|b| (b.0, b.1)).collect();
+            let mut lines = self.lines(i, &ids);
+            // The words that no longer fit in a line that grew went to the next one, and are of it too.
+            let (mut parts, mut old) = (vec![], vec![]);
+            for (_, body, l, before) in bodies {
+                parts.push((body, l));
+                old.extend(before.map(|b| (body, b)));
+            }
+            self.exchange(i, &mut old);
+            let mut lines_before = self.lines(i, &ids);
+            self.exchange(i, &mut old);
+            let old: HashMap<u32, Elem> = old.into_iter().collect();
+            for (body, l) in parts {
+                let before = old.get(&body).map(|b| (b.elems().filter(|e| e.is("p")).map(text_edit::logical).collect(), lines_before.remove(&body).unwrap_or_default()));
+                self.swap(i, body, l, lines.remove(&body).unwrap_or_default(), before);
+            }
+        }
+    }
+
+    /// Puts those bodies in the slide, and leaves in their place the ones it had.
+    fn exchange(&mut self, i: usize, bodies: &mut [(u32, Elem)]) {
+        let Ok(x) = self.touch(i) else { return };
+        for (id, b) in bodies {
+            if let Some(e) = x.0.root.find_mut(*id) {
+                std::mem::swap(e, b);
             }
         }
     }
 
     /// Where the lines of some texts of a slide are, by body: paragraph, and the bytes of each.
-    fn lines(&mut self, i: usize, bodies: &[(u32, u32)]) -> HashMap<u32, BTreeMap<(usize, usize), (usize, usize)>> {
-        let mut out: HashMap<u32, BTreeMap<_, (usize, usize)>> = HashMap::new();
+    fn lines(&mut self, i: usize, bodies: &[(u32, u32)]) -> HashMap<u32, Lines> {
+        let mut out: HashMap<u32, Lines> = HashMap::new();
         let mut fonts = self.stand_in.fonts.take().unwrap_or_default();
         // One alone, or the slide once for all of them.
         let views = match bodies {
@@ -234,21 +275,28 @@ impl Editor {
         out
     }
 
-    fn swap(&mut self, i: usize, body: u32, lacking: Vec<(usize, usize, Asked, char)>, lines: BTreeMap<(usize, usize), (usize, usize)>) {
+    fn swap(&mut self, i: usize, body: u32, lacking: Vec<(usize, usize, Asked, char)>, lines: Lines, before: Option<(Vec<String>, Lines)>) {
         let mut by_para: BTreeMap<usize, Vec<(usize, Asked, char)>> = BTreeMap::new();
         for (p, at, a, c) in lacking {
             by_para.entry(p).or_default().push((at, a, c));
         }
+        // With other paragraphs, which one each was is not known.
+        let before = before.filter(|b| self.xml(i).ok().and_then(|x| x.0.root.find(body)).is_some_and(|t| t.elems().filter(|e| e.is("p")).count() == b.0.len()));
         let mut changes: BTreeMap<usize, Change> = BTreeMap::new();
         for (p, v) in by_para {
             let rows: Vec<(usize, usize)> = lines.range((p, 0)..=(p, usize::MAX)).map(|x| *x.1).collect();
             let text = self.logical(i, body, p);
+            let grown = before.as_ref().and_then(|(t, l)| grown(t.get(p)?, l.range((p, 0)..=(p, usize::MAX)).map(|x| *x.1), &text));
             let mut c = Change { ranges: vec![], fonts: vec![] };
             let mut letters: Vec<(Asked, BTreeSet<char>)> = vec![];
             for (at, a, ch) in v {
                 if c.ranges.last().is_none_or(|r| r.1 <= at) {
                     let k = rows.partition_point(|r| r.1 <= at);
-                    c.ranges.push(rows.get(k).copied().filter(|r| r.0 <= at).unwrap_or_else(|| word(&text, whole(&text, at))));
+                    let row = rows.get(k).copied().filter(|r| r.0 <= at).unwrap_or_else(|| word(&text, whole(&text, at)));
+                    c.ranges.push(match grown {
+                        Some(g) if g.0 <= at && at < g.1 => (row.0, row.1.max(g.1)),
+                        _ => row,
+                    });
                 }
                 match letters.iter_mut().find(|x| x.0 == a) {
                     Some(x) => drop(x.1.insert(ch)),
