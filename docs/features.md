@@ -138,6 +138,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder, and any of them can be what new documents start with; File > Save as template.
 - **View:** zoom to the page width, the whole page or an exact percentage (the last one is remembered), two, three or four pages side by side in RustyWriter, Ctrl+wheel, and full screen editing with Ctrl+Shift+J.
 - **Files:** save a copy, or a lighter one to send (pictures with fewer dots per inch and without what is cropped, with their size before and after), save all, close all, reload or go back to the saved version, and recent documents with preview and pinned ones first.
+- **User guide** (F1): short topics on what people do, found also by the names LibreOffice and Word use, with buttons that carry out their steps. It works without internet and [can be read here](guide.md).
 - **Command palette** (Shift+Esc): find any menu command by its name. Ctrl+Shift+Y repeats the last command.
 - **Form fields** in DOCX and ODT: fill in check boxes, lists, dates and text (content controls and the old form fields), going from one to the next with Tab, also in documents protected as forms; Insert > Form Fields makes them.
 - **Links to files** ask before opening, and never open programs or network paths.

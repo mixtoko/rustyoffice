@@ -54,6 +54,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
+- F1 opens a user guide, in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word use, with buttons that carry out their steps.
 - The macros of an OpenDocument file, and the buttons and events that call them, are kept when it is saved in the same format. They never run. Their signature is not kept, and saving in another format tells that they stay behind.
 - `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the document was lost.
 - Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
