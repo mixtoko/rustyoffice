@@ -15,7 +15,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
   PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
-
 - **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file.
 - **The coloured tables of new DOCX documents keep their colours when LibreOffice saves them**: they carry their theme.
 - In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
