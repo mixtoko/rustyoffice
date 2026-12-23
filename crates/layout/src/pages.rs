@@ -223,15 +223,22 @@ pub(crate) struct Engine<'a> {
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
 type ColumnStart = (usize, Option<PageState>, f32, f32, f32, bool, usize);
 
-/// The blocks of a header or footer without their floating objects, and these with their paragraph.
-fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>)>) {
+/// What an object draws, with the link of the whole of it.
+fn linked(mut d: DrawList, o: &Object, link: &Option<Arc<str>>) -> DrawList {
+    d.links.extend(link.clone().map(|target| crate::PageLink { bbox: [0., 0., o.width, o.height], target }));
+    d
+}
+/// The blocks of a header or footer without their floating objects, and these with their paragraph
+/// and their link.
+#[allow(clippy::type_complexity)]
+fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>, Option<Arc<str>>)>) {
     let mut clean = z.to_vec();
     let mut floating = vec![];
     for (i, b) in clean.iter_mut().enumerate() {
         let Block::Paragraph(p) = b else { continue };
         p.chunks.retain(|t| match &t.content {
             RunContent::Object(o) if o.anchor.is_some() => {
-                floating.push((i, o.clone()));
+                floating.push((i, o.clone(), t.prop.link.clone()));
                 false
             }
             _ => true,
@@ -411,7 +418,7 @@ impl<'a> Engine<'a> {
                 self.room = s.height - y;
                 starts.push(y + self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>());
             }
-            let boxes = floating.into_iter().map(|(i, o)| (starts[i], o)).collect();
+            let boxes = floating.into_iter().map(|(i, o, _)| (starts[i], o)).collect();
             self.story_objects(boxes, footer, &mut h, k);
         }
         self.heights.insert(k, h);
@@ -684,7 +691,7 @@ impl<'a> Engine<'a> {
             let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
             let d = a.distance;
             boxes.push(Excluded { bbox: [x - d[3], top - d[0], o.width + d[1] + d[3], o.height + d[0] + d[2]], whole: false, side: a.side });
-            r.push((self.object(&o.drawing, o.width, o.height), x, top - start));
+            r.push((linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link), x, top - start));
         }
         r
     }
@@ -696,13 +703,13 @@ impl<'a> Engine<'a> {
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
         decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last));
         z.d.put(l.d, 0., a);
-        for o in &l.floats {
+        for (o, link) in &l.floats {
             let Some(an) = &o.anchor else { continue };
             if *done > 0 && goes_beside(an) {
                 *done -= 1;
                 continue;
             }
-            let drawing = self.object(&o.drawing, o.width, o.height);
+            let drawing = linked(self.object(&o.drawing, o.width, o.height), o, link);
             if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
@@ -1909,7 +1916,7 @@ impl<'a> Engine<'a> {
             yy += p.height;
         }
         let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
-        for (i, o) in floating {
+        for (i, o, link) in floating {
             let Some(a) = &o.anchor else { continue };
             let m = Frame {
                 page: [0., 0., s.width, s.height],
@@ -1919,7 +1926,7 @@ impl<'a> Engine<'a> {
             };
             let (x, y) = locate(&o, a, &m);
             let q = self.object(&o.drawing, o.width, o.height);
-            background.put(q, x, y);
+            background.put(linked(q, &o, &link), x, y);
         }
         starts.push(y);
         for (i, f, q, fw, fh) in framed {

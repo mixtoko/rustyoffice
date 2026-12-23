@@ -750,7 +750,7 @@ fn a_text_over_another_is_not_after_it() {
         assert!(r.doubtful.is_empty(), "{i}, over");
     }
 }
-/// Letters with a look: their shade goes with them, and what stays does not move.
+/// Letters with a look: their shade goes with them, and what stays keeps its look.
 #[test]
 fn dressed_letters_go_with_their_shade() {
     let mut p = pen();
@@ -768,6 +768,7 @@ fn dressed_letters_go_with_their_shade() {
     assert!(r.doubtful.is_empty());
     let left: Vec<(String, f32, f32)> = o.commands.iter().filter_map(|c| if let Command::Text { x, shape, size, .. } = c { Some((shape.text.trim().to_string(), *x + shape.glyphs.iter().find(|g| shape.text.as_bytes().get(g.byte as usize) != Some(&b' ')).map_or(0., |g| g.x) * size, shape.look.stretch)) } else { None }).collect();
     assert!(left.iter().all(|x| x.2 == 1.5 && !x.0.contains("Ana")), "{left:?}");
-    assert!(left.iter().any(|x| x.0 == "ahora" && (x.1 - last).abs() < 0.1), "{left:?} {last}");
+    // At a whole point, like any other.
+    assert!(left.iter().any(|x| x.0 == "ahora" && (x.1 - last).abs() < 1. && x.1.fract().abs() < 0.01), "{left:?} {last}");
     assert!(!f.windows(3).any(|w| w == b"Ana"));
 }

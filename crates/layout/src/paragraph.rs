@@ -49,7 +49,8 @@ pub(crate) struct Line {
     pub d: DrawList,
     pub notes: Vec<usize>,
     pub brk: Option<Break>,
-    pub floats: Vec<Arc<Object>>,
+    /// With their link.
+    pub floats: Vec<(Arc<Object>, Option<Arc<str>>)>,
     /// Baseline, from the top of the line.
     pub base: f32,
     /// What a line spacing of more than one adds under the text: the last line of a page does not
@@ -686,7 +687,7 @@ impl Engine<'_> {
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Object(o) => {
-                    l.floats.push(o.clone());
+                    l.floats.push((o.clone(), a.prop.link.clone()));
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),

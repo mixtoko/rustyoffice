@@ -37,6 +37,7 @@ pub struct ObjectInfo {
     /// Brightness, colours and transparency of a picture.
     pub look: ooxml::picture::Look,
     pub alt_text: String,
+    pub name: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeKind {
@@ -174,6 +175,7 @@ impl Editor {
             fill: color_of(sp),
             clip,
             look: f.and_then(|f| f.child("blipFill")).and_then(|b| b.child("blip")).map(ooxml::picture::Look::of_elem).unwrap_or_default(),
+            name: m.child("docPr").and_then(|d| d.attr("name")).unwrap_or_default(),
             alt_text: m.child("docPr").and_then(|d| d.attr("descr")).unwrap_or_default(),
         })
     }
@@ -371,9 +373,17 @@ impl Editor {
         n.min(u32::MAX / 4)
     }
     pub fn set_alt_text(&mut self, sel: Selection, id: u32, text: &str) -> R<Selection> {
-        let t: String = text.chars().filter(|c| !c.is_control()).take(2000).collect();
+        self.describe_object(sel, id, None, text)
+    }
+    /// The name of an object, if it is given, and what it shows.
+    pub fn describe_object(&mut self, sel: Selection, id: u32, name: Option<&str>, text: &str) -> R<Selection> {
+        let clean = |t: &str, most: usize| t.chars().filter(|c| !c.is_control()).take(most).collect::<String>();
+        let t = clean(text, 2000);
         self.with_drawing(sel, id, |_, d| {
             let x = frame_mut(d).and_then(|m| m.child_mut("docPr")).ok_or("dibujo no válido")?;
+            if let Some(n) = name {
+                x.set_attr("name", clean(n, 200).trim());
+            }
             if t.trim().is_empty() {
                 x.remove_attr("descr");
             } else {

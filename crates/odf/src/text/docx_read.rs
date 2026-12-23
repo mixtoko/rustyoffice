@@ -1341,7 +1341,8 @@ impl L<'_, '_> {
                     return Some(f);
                 }
             }
-            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }));
+            let name = if washout { String::new() } else { super::model::picture_name(&name) };
+            return Some(Ins::Image(Image { middle, width, height, anchor, name, description, washout, look }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             let text = w.path(&["wps:txbx", "w:txbxContent"]);
@@ -1375,7 +1376,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false, look: Default::default() }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, name: super::model::picture_name(name), description, washout: false, look: Default::default() }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1460,7 +1461,7 @@ impl L<'_, '_> {
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false, look: Default::default() })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, name: String::new(), description: String::new(), washout: false, look: Default::default() })))
     }
 
     // ---------- Tables ----------

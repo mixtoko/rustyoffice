@@ -440,10 +440,16 @@ pub struct Image {
     pub height: f32,
     /// `None` sits inline with the text.
     pub anchor: Option<Anchor>,
+    /// Empty if it has none.
+    pub name: String,
     pub description: String,
     /// Washed out, as a picture watermark.
     pub washout: bool,
     pub look: ooxml::picture::Look,
+}
+/// The name of a picture; that of a watermark says that it is one, and is not kept.
+pub fn picture_name(n: &str) -> String {
+    if n.starts_with("PowerPlusWaterMarkObject") { String::new() } else { n.chars().filter(|c| !c.is_control()).take(200).collect() }
 }
 /// A chart, already translated for the format it goes to.
 #[derive(Clone, Debug, Default, PartialEq)]

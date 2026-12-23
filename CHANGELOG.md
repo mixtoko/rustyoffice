@@ -13,6 +13,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
 - Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
 - Sort by up to eight columns, or parts of the paragraphs separated by tabs, semicolons, commas or spaces, with a heading.
+- Find similar words (Alt+P in the find bar), with a letter or two that are not the same.
+- The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
 - Table properties: several heading rows, width as a percentage, whole table on one page and table with the next paragraph. Tables
   that Word or LibreOffice keep together are now also laid out together.
 - Captions with a label of one's own, 1, a, A, i or I, any separator, and the number of the chapter («Figure 2-1»), starting again in
