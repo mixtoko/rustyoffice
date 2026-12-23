@@ -207,7 +207,10 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     );
     w.start_file("META-INF/manifest.xml", op).map_err(bad)?;
     w.write_all(man.as_bytes()).map_err(|e| e.to_string())?;
-    Ok(w.finish().map_err(bad)?.into_inner())
+    let b = w.finish().map_err(bad)?.into_inner();
+    #[cfg(test)]
+    testdir::package::check("the presentation", &b);
+    Ok(b)
 }
 
 /// All the shapes, including those inside groups and masters.

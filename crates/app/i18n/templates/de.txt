@@ -1,0 +1,142 @@
+=letter
+R {name}
+R [Straße und Hausnummer]
+R [PLZ und Ort]
+R [Telefon] · [E-Mail]
+P
+L [Unternehmen oder Einrichtung]
+L [Name des Empfängers]
+L [Funktion]
+L [Straße und Hausnummer]
+L [PLZ und Ort]
+P
+D [Ort], den {date}
+P
+B [Betreff: Anlass des Schreibens]
+P Sehr geehrte Frau/Sehr geehrter Herr [Nachname],
+J [Erster Absatz: Stellen Sie sich vor und nennen Sie in wenigen Zeilen den Grund Ihres Schreibens.]
+J [Zweiter Absatz: Führen Sie Ihre Information, Ihre Bitte oder Ihr Angebot mit den nötigen Angaben aus.]
+J [Letzter Absatz: Bedanken Sie sich und schreiben Sie, wie Sie zu erreichen sind.]
+P Mit freundlichen Grüßen
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Beruf oder angestrebte Stelle]
+P [Telefon] · [E-Mail] · [Ort] · [Website oder berufliches Profil]
+1 Profil
+J [Zwei oder drei Zeilen dazu, wer Sie sind, was Sie gut können und was Sie suchen.]
+1 Berufserfahrung
+2 [Position], [Unternehmen]
+I [Monat und Jahr des Beginns] – [Monat und Jahr des Endes oder „heute“] · [Ort]
+* [Erfolg oder Aufgabe, am besten mit Zahlen]
+* [Weiterer Erfolg oder weitere Aufgabe]
+2 [Frühere Position], [Unternehmen]
+I [Zeitraum] · [Ort]
+* [Erfolg oder Aufgabe]
+1 Ausbildung
+2 [Abschluss]
+I [Schule oder Hochschule] · [Jahr]
+1 Sprachen
+* Deutsch: Muttersprache
+* [Sprache]: [Niveau, zum Beispiel B2]
+1 Kenntnisse
+* [Werkzeuge, Programme oder Fachkenntnisse]
+* [Persönliche Stärken]
+=report
+T [Titel des Berichts]
+S [Untertitel, Abteilung oder Projekt]
+P {name} · {date}
+1 1. Zusammenfassung
+J [Fassen Sie Ziel, Ergebnisse und Empfehlungen in einem Absatz zusammen.]
+1 2. Einleitung
+J [Hintergrund: Warum dieser Bericht entstanden ist und was er umfasst.]
+1 3. Hauptteil
+2 3.1. [Abschnitt]
+J [Daten, Auswertung und Erläuterungen.]
+H Posten|Wert|Anmerkung
+W [Posten]|[Wert]|[Anmerkung]
+W [Posten]|[Wert]|[Anmerkung]
+W [Posten]|[Wert]|[Anmerkung]
+P
+2 3.2. [Abschnitt]
+J [Daten, Auswertung und Erläuterungen.]
+1 4. Fazit
+J [Was sich aus der Auswertung ergibt.]
+1 5. Empfehlungen
+* [Erste Empfehlung]
+* [Zweite Empfehlung]
+=fax
+F Fax oder Notiz
+W An:|[Name und Unternehmen]
+W Von:|{name}
+W Fax oder Telefon:|[Nummer]
+W Datum:|{date}
+W Betreff:|[Betreff]
+W Seiten:|[Anzahl, einschließlich dieser]
+P
+P ☐ Dringend     ☐ Zur Prüfung     ☐ Um Antwort wird gebeten     ☐ Zur Information
+1 Nachricht
+J [Schreiben Sie hier Ihre Nachricht.]
+=bill
+[Steuernummer oder USt-IdNr.]
+[Straße und Hausnummer]
+[PLZ und Ort]
+[Telefon] · [E-Mail]
+Kunde
+[Name oder Firma]
+Datum
+Beschreibung
+Menge
+Einzelpreis
+Betrag
+Nettobetrag
+MwSt.
+GESAMT
+=invoice
+Rechnung
+RECHNUNG
+Rechnungsnr.
+[{year}-001]
+Zahlung: [Überweisung auf das Konto DE00 0000 0000 0000 0000 00]
+Fällig: [30 Tage nach Rechnungsdatum]
+=quote
+Angebot
+ANGEBOT
+Angebotsnr.
+[A-{year}-001]
+Gültig bis
+Rabatt
+Bedingungen: [Lieferzeit, Zahlungsweise, Garantie …]
+Vom Kunden angenommen (Unterschrift und Datum):
+=expenses
+Budget
+Monatsbudget {year}
+Tragen Sie Einnahmen und Ausgaben jedes Monats ein: Summen, Durchschnitt und Ersparnis werden berechnet.
+Kategorie
+Gesamt
+Durchschn.
+Einnahmen
+Ausgaben
+Wohnen (Miete oder Kredit)
+Strom
+Wasser
+Gas
+Internet und Telefon
+Lebensmittel
+Verkehr
+Versicherungen
+Gesundheit
+Bildung
+Freizeit
+Sonstiges
+Ausgaben gesamt
+Ersparnis
+% gespart
+=timetable
+Wochenplan
+Wochenplan
+Woche vom [Datum]
+Uhrzeit
+Belegt

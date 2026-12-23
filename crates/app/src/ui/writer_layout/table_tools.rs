@@ -10,7 +10,7 @@ const PICTURES: [(&str, &str); 6] = [("General", ""), ("0", "0"), ("0,00", "0.00
 
 /// The width of a table as a share of the text, with a decimal if it has one.
 fn share_text(k: f32) -> String {
-    format!("{} %", (k * 1000.).round() / 10.).replace('.', ",")
+    crate::regional::decimal(format!("{} %", (k * 1000.).round() / 10.))
 }
 
 impl App {

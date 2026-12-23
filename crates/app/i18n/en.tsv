@@ -4406,9 +4406,39 @@ Encabezado de sección	Section Header
 Dos objetos	Two Content
 Solo el título	Title Only
 Subtítulo	Subtitle
+Cantidad	Quantity
+Media	Mean
+Error típico	Standard error
+Imagen de la diapositiva	Slide Image
+Software libre ({})	Free software ({})
+Combinado {}	Merged {}
+No se ha podido combinar: {}	The merge could not be done: {}
+No se ha podido hacer el PDF: {}	The PDF could not be made: {}
+no se ha guardado {}: {}	{} was not saved: {}
+La hoja {}	The sheet {}
+Registro {}	Record {}
+No se ha recuperado {}	{} was not recovered
+copia {}	copy {}
+Insertar: {}	Insert: {}
+Exacto {} pt	Exactly {} pt
+Mínimo {} pt	At least {} pt
+Usuario	User
+Campo	Field
+Imagen externa	Linked image
+Imagen {} no compatible	Unsupported {} image
+Objeto incrustado	Embedded object
+Escenario	Scenario
+Cota	Dimension Line
+Sin punta	No arrowhead
+Flecha fina	Thin arrow
+Raya y punto	Dash and dot
+Rayas largas	Long dashes
+{}–{} de {}	{}–{} of {}
+(texto demasiado largo)	(text too long)
+no se han guardado las preferencias: {}	the preferences were not saved: {}
+no se puede leer la plantilla: {}	the template cannot be read: {}
 Contenido izquierdo	Left content
 Contenido derecho	Right content
-Imagen de la diapositiva	Slide image
 Título y contenido	Title and Content
 Organizar los objetos	Arrange objects
 Ajustar a la celda	Fit to cell

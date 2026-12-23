@@ -1,0 +1,144 @@
+=letter
+R {name}
+R [Helbidea]
+R [Posta-kodea eta hiria]
+R [Telefonoa] · [Posta elektronikoa]
+P
+L [Hartzailearen izena]
+L [Kargua]
+L [Enpresa edo erakundea]
+L [Helbidea]
+L [Posta-kodea eta hiria]
+P
+D [Hiria], {date}
+P
+B Gaia: [gutunaren arrazoia]
+P [Abizena] jaun/andre agurgarria:
+J [Lehen paragrafoa: aurkeztu zure burua eta azaldu lerro gutxitan zergatik idazten duzun.]
+J [Bigarren paragrafoa: garatu informazioa, eskaera edo proposamena, behar diren datuekin.]
+J [Azken paragrafoa: eskertu arreta eta adierazi nola jar daitezkeen zurekin harremanetan.]
+P Adeitasunez,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Lanbidea edo lortu nahi duzun lanpostua]
+P [Telefonoa] · [Posta elektronikoa] · [Hiria] · [Webgunea edo profil profesionala]
+1 Profila
+J [Bizpahiru lerro: nor zaren, zer egiten dakizun ondo eta zeren bila zabiltzan.]
+1 Esperientzia
+2 [Lanpostua], [Enpresa]
+I [Hasierako hila eta urtea] - [Amaierako hila eta urtea edo «gaur egun»] · [Hiria]
+* [Lorpena edo ardura, hobe zifrekin]
+* [Beste lorpen edo ardura bat]
+2 [Aurreko lanpostua], [Enpresa]
+I [Datak] · [Hiria]
+* [Lorpena edo ardura]
+1 Prestakuntza
+2 [Titulua]
+I [Ikastetxea] · [Urtea]
+1 Hizkuntzak
+* Euskara: ama-hizkuntza
+* [Hizkuntza]: [maila, adibidez B2]
+1 Trebetasunak
+* [Tresnak, programak edo ezagutza teknikoak]
+* [Trebetasun pertsonalak]
+=report
+T [Txostenaren izenburua]
+S [Azpititulua, saila edo proiektua]
+P {name} · {date}
+1 1. Laburpena
+J [Laburbildu paragrafo batean helburua, aurkitutakoa eta gomendatzen dena.]
+1 2. Sarrera
+J [Testuingurua: zergatik egin den txosten hau eta zer hartzen duen.]
+1 3. Garapena
+2 3.1. [Atala]
+J [Datuak, analisia eta azalpenak.]
+H Kontzeptua|Balioa|Iruzkina
+W [Kontzeptua]|[Balioa]|[Iruzkina]
+W [Kontzeptua]|[Balioa]|[Iruzkina]
+W [Kontzeptua]|[Balioa]|[Iruzkina]
+P
+2 3.2. [Atala]
+J [Datuak, analisia eta azalpenak.]
+1 4. Ondorioak
+J [Analisitik ondorioztatzen dena.]
+1 5. Gomendioak
+* [Lehen gomendioa]
+* [Bigarren gomendioa]
+=fax
+F Faxa edo oharra
+W Nori:|[Izena eta enpresa]
+W Nork:|{name}
+W Faxa edo telefonoa:|[Zenbakia]
+W Data:|{date}
+W Gaia:|[Gaia]
+W Orriak:|[Kopurua, hau barne]
+P
+P ☐ Presazkoa     ☐ Berrikusteko     ☐ Erantzun     ☐ Zure jakinerako
+1 Mezua
+J [Idatzi hemen mezua.]
+=bill
+[IFZ]
+[Helbidea]
+[Posta-kodea eta hiria]
+[Telefonoa] · [Posta elektronikoa]
+Bezeroa
+[Izena edo sozietate-izena]
+Data
+Kontzeptua
+Kopurua
+Prezio unitarioa
+Zenbatekoa
+Zerga-oinarria
+BEZ
+GUZTIRA
+=invoice
+Faktura
+FAKTURA
+Faktura-zk.
+[{year}-001]
+Ordainketa: [transferentzia ES00 0000 0000 0000 0000 0000 kontura]
+Epemuga: [30 egun fakturaren datatik]
+=quote
+Aurrekontua
+AURREKONTUA
+Zenbakia
+[A-{year}-001]
+Noiz arte
+Desk.
+Baldintzak: [entrega-epea, ordainketa, bermea…]
+Bezeroak onartua (sinadura eta data):
+=withholding
+PFEZ atxikipena
+=expenses
+Gastuak
+Hileko gastuak {year}
+Idatzi hilabete bakoitzeko diru-sarrerak eta gastuak: guztizkoak, batezbestekoa eta aurrezkia bakarrik kalkulatzen dira.
+Kategoria
+Guztira
+Batez beste
+Diru-sarrerak
+Gastuak
+Etxebizitza (alokairua edo hipoteka)
+Argia
+Ura
+Gasa
+Internet eta telefonoa
+Janaria
+Garraioa
+Aseguruak
+Osasuna
+Hezkuntza
+Aisia
+Besteak
+Gastuak guztira
+Aurrezkia
+Aurrezkiaren %
+=timetable
+Ordutegia
+Asteko ordutegia
+Astea: [data]
+Ordua
+Beteta

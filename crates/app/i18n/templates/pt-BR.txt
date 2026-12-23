@@ -1,0 +1,142 @@
+=letter
+L {name}
+L [Endereço]
+L [CEP e cidade]
+L [Telefone] · [E-mail]
+P
+R [Nome do destinatário]
+R [Cargo]
+R [Empresa ou instituição]
+R [Endereço]
+R [CEP e cidade]
+P
+D [Cidade], {date}
+P
+B Assunto: [motivo da carta]
+P Prezado(a) Sr.(a) [sobrenome],
+J [Primeiro parágrafo: apresente-se e explique em poucas linhas o motivo do seu contato.]
+J [Segundo parágrafo: desenvolva a informação, o pedido ou a proposta com os dados necessários.]
+J [Parágrafo final: agradeça a atenção e indique como entrar em contato com você.]
+P Atenciosamente,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Profissão ou cargo pretendido]
+P [Telefone] · [E-mail] · [Cidade] · [Site ou perfil profissional]
+1 Perfil
+J [Duas ou três linhas sobre quem você é, o que faz bem e o que procura.]
+1 Experiência
+2 [Cargo], [Empresa]
+I [Mês e ano de início] – [Mês e ano de fim ou “atual”] · [Cidade]
+* [Resultado ou responsabilidade, de preferência com números]
+* [Outro resultado ou responsabilidade]
+2 [Cargo anterior], [Empresa]
+I [Datas] · [Cidade]
+* [Resultado ou responsabilidade]
+1 Formação
+2 [Curso ou diploma]
+I [Instituição de ensino] · [Ano]
+1 Idiomas
+* Português: nativo
+* [Idioma]: [nível, por exemplo avançado]
+1 Competências
+* [Ferramentas, programas ou conhecimentos técnicos]
+* [Competências pessoais]
+=report
+T [Título do relatório]
+S [Subtítulo, departamento ou projeto]
+P {name} · {date}
+1 1. Resumo
+J [Resuma em um parágrafo o objetivo, o que se encontrou e o que se recomenda.]
+1 2. Introdução
+J [Contexto: por que se faz este relatório e o que abrange.]
+1 3. Desenvolvimento
+2 3.1. [Seção]
+J [Dados, análise e explicações.]
+H Item|Valor|Comentário
+W [Item]|[Valor]|[Comentário]
+W [Item]|[Valor]|[Comentário]
+W [Item]|[Valor]|[Comentário]
+P
+2 3.2. [Seção]
+J [Dados, análise e explicações.]
+1 4. Conclusões
+J [O que se conclui da análise.]
+1 5. Recomendações
+* [Primeira recomendação]
+* [Segunda recomendação]
+=fax
+F Fax ou memorando
+W Para:|[Nome e empresa]
+W De:|{name}
+W Fax ou telefone:|[Número]
+W Data:|{date}
+W Assunto:|[Assunto]
+W Páginas:|[Número, incluindo esta]
+P
+P ☐ Urgente     ☐ Para revisão     ☐ Responder     ☐ Para sua informação
+1 Mensagem
+J [Escreva aqui a mensagem.]
+=bill
+[CNPJ ou CPF]
+[Endereço]
+[CEP e cidade]
+[Telefone] · [E-mail]
+Cliente
+[Nome ou razão social]
+Data
+Descrição
+Quantidade
+Preço unitário
+Valor
+Subtotal
+Impostos
+TOTAL
+=invoice
+Fatura
+FATURA
+Fatura nº
+[{year}-001]
+Pagamento: [Pix, boleto ou transferência]
+Vencimento: [30 dias a contar da data da fatura]
+=quote
+Orçamento
+ORÇAMENTO
+Número
+[O-{year}-001]
+Válido até
+Desc.
+Condições: [prazo de entrega, forma de pagamento, garantia…]
+Aceito pelo cliente (assinatura e data):
+=expenses
+Orçamento
+Orçamento mensal {year}
+Escreva as receitas e as despesas de cada mês: os totais, a média e a economia são calculados sozinhos.
+Categoria
+Total
+Média
+Receitas
+Despesas
+Habitação (aluguel ou financiamento)
+Luz
+Água
+Gás
+Internet e telefone
+Alimentação
+Transporte
+Seguros
+Saúde
+Educação
+Lazer
+Outros
+Total de despesas
+Economia
+% de economia
+=timetable
+Horário
+Horário semanal
+Semana de [data]
+Hora
+Ocupadas

@@ -1085,6 +1085,31 @@ las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otro
 las imágenes recortadas con una forma libre quedan rectangulares	obrazy przycięte dowolnym kształtem stają się prostokątne
 falta lo que separa las celdas	brakuje separatora komórek
 los títulos de nivel 1 no están numerados	nagłówki poziomu 1 nie są numerowane
+no se pudieron leer los estilos	nie udało się odczytać stylów
+esa cadena ya tiene demasiados cuadros	ten łańcuch ma już za dużo ramek
+Al documento le falta su contenido (content.xml).	W dokumencie brakuje treści (content.xml).
+falta {}	brakuje {}
+XML sin cierre	niezamknięty XML
+al paquete le falta su manifiesto	w pakiecie brakuje manifestu
+diapositiva sin formas	slajd bez kształtów
+Son demasiados datos: elige como mucho 200 columnas	Za dużo danych: wybierz najwyżej 200 kolumn
+Son demasiados resultados: caben 20.000	Za dużo wyników: mieści się 20 000
+falta cerrar unas comillas	brakuje zamykającego cudzysłowu
+{} tiene {} argumentos	{} ma argumentów: {}
+tiene elementos calculados	ma elementy obliczane
+tiene filtros por etiqueta o por valor	ma filtry według etykiet lub wartości
+No existe ese escenario	Nie ma takiego scenariusza
+El libro ya tiene demasiadas segmentaciones	Skoroszyt ma już za dużo fragmentatorów
+Son demasiadas celdas: caben {}	Za dużo komórek: mieści się {}
+Son demasiadas condiciones: caben {}	Za dużo warunków: mieści się {}
+La hoja tiene controles u objetos incrustados	Arkusz ma formanty lub obiekty osadzone
+El libro ya tiene demasiadas tablas	Skoroszyt ma już za dużo tabel
+nombre desconocido: {}	nieznana nazwa: {}
+XML mal cerrado	źle zamknięty XML
+fila incompleta	niepełny wiersz
+celda incompleta	niepełna komórka
+hoja incompleta	niepełny arkusz
+Escribe la fórmula, como =Ventas*0,21	Wpisz formułę, np. =Sprzedaż*0,21
 esa imagen no se puede leer	nie można odczytać tego obrazu
 el objeto es demasiado grande	obiekt jest za duży
 el objeto ya no está en el documento	obiektu nie ma już w dokumencie

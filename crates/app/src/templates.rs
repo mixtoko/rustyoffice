@@ -1,5 +1,5 @@
 //! Templates: the built-in ones, made here in code (no binaries in the repository), and the user's,
-//! in their templates folder (`xdg-user-dir TEMPLATES`, or `~/Plantillas`).
+//! in their templates folder (`xdg-user-dir TEMPLATES`, or `~/Templates`, `~/Plantillas`).
 //!
 //! Opening a template (`.dotx`, `.xltx`, `.potx`, `.ott`, `.ots`, `.otp`…) creates a new untitled
 //! document based on it: saving never overwrites it.
@@ -9,6 +9,12 @@ use ooxml::tree::escape as xml_escape;
 use ooxml::Package;
 use presentation::designs::DESIGNS;
 use std::path::{Path, PathBuf};
+pub use texts::language;
+use texts::Texts;
+
+mod texts;
+#[cfg(test)]
+mod tests_languages;
 
 /// Anything larger than this is not a template.
 pub const MAX_TEMPLATE: u64 = 64 << 20;
@@ -87,19 +93,21 @@ pub const BUILTIN: [Builtin; 8 + DESIGNS.len()] = [
     design(7),
 ];
 
-/// The document of a built-in template, with the font and the name from the preferences.
+/// The document of a built-in template, in the language of the interface and with the font and
+/// the name from the preferences.
 pub fn builtin(b: Sketch, a: &Settings) -> Vec<u8> {
-    let (f, t, n) = (a.font(), a.size(), a.name());
+    let (f, size, t) = (a.font(), a.size(), Texts::new(a.name()));
+    let written = |section: &str| docx(&written(&t, section), &f, size, &t.language);
     let mut q = match b {
-        Sketch::Letter => docx(&letter_doc(&n), &f, t),
-        Sketch::Curriculum => docx(&curriculum(&n), &f, t),
-        Sketch::Report => docx(&report(&n), &f, t),
-        Sketch::Fax => docx(&fax(&n), &f, t),
-        Sketch::Invoice => xlsx("Factura", &invoice(&n, false), &f, t),
-        Sketch::Quote => xlsx("Presupuesto", &invoice(&n, true), &f, t),
-        Sketch::Expenses => xlsx("Gastos", &expenses(), &f, t),
-        Sketch::Timetable => xlsx("Horario", &timetable(), &f, t),
-        Sketch::Slides(k) => slides(k as usize, &f, &n),
+        Sketch::Letter => written("letter"),
+        Sketch::Curriculum => written("curriculum"),
+        Sketch::Report => written("report"),
+        Sketch::Fax => written("fax"),
+        Sketch::Invoice => xlsx(&invoice(&t, false), &f, size),
+        Sketch::Quote => xlsx(&invoice(&t, true), &f, size),
+        Sketch::Expenses => xlsx(&expenses(&t), &f, size),
+        Sketch::Timetable => xlsx(&timetable(&t), &f, size),
+        Sketch::Slides(k) => slides(k as usize, &f, &t),
     };
     q.write().unwrap_or_default()
 }
@@ -144,7 +152,14 @@ pub fn folder() -> Option<PathBuf> {
         v.is_absolute().then_some(v)
     });
     // Pointing it at the home folder is the way to disable it: then, the usual one.
-    Some(d.filter(|d| d != &home).unwrap_or_else(|| home.join("Plantillas")))
+    Some(d.filter(|d| d != &home).unwrap_or_else(|| {
+        let mut names = ["Templates", "Plantillas"];
+        if !crate::lang::english() {
+            names.reverse();
+        }
+        // The one there is, also when the language is another one now.
+        home.join(names.into_iter().find(|n| home.join(n).is_dir()).unwrap_or(names[0]))
+    }))
 }
 pub fn is_template(p: &Path) -> bool {
     let e = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
@@ -304,11 +319,6 @@ pub fn civil(z: i64) -> (i64, u32, u32) {
     let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
-const MONTHS_ES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-pub fn long_date() -> String {
-    let (a, m, d) = today();
-    format!("{d} de {} de {a}", MONTHS_ES[(m - 1) as usize % 12])
-}
 /// Today's serial number in a spreadsheet (days since 30-12-1899).
 fn today_serial() -> f64 {
     let s = crate::recovery::now() as i64;
@@ -322,9 +332,11 @@ const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relations
 const P: &str = "http://schemas.openxmlformats.org/package/2006";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
-fn docx(body: &str, font: &str, size: f32) -> Package {
+fn docx(body: &str, font: &str, size: f32, language: &str) -> Package {
     let t = "application/vnd.openxmlformats-officedocument.wordprocessingml";
     let f = xml_escape(font);
+    let language = xml_escape(language);
+    let (page_w, page_h) = page();
     let sz = (size * 2.).round().clamp(2., 800.) as u32;
     // Heading sizes are proportional to the normal font size.
     let x = |k: f32| ((sz as f32 * k).round() as u32).max(2);
@@ -344,10 +356,15 @@ fn docx(body: &str, font: &str, size: f32) -> Package {
         ("[Content_Types].xml", &format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{t}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{t}.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{t}.numbering+xml\"/></Types>")),
         ("_rels/.rels", &format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"word/document.xml\"/></Relationships>")),
         ("word/_rels/document.xml.rels", &format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"{R}/numbering\" Target=\"numbering.xml\"/></Relationships>")),
-        ("word/document.xml", &format!("{X}<w:document xmlns:w=\"{W}\" xmlns:r=\"{R}\"><w:body>{body}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1417\" w:bottom=\"1417\" w:left=\"1417\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>")),
-        ("word/styles.xml", &ooxml::in_text_language(format!("{X}<w:styles xmlns:w=\"{W}\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\" w:eastAsia=\"{f}\" w:cs=\"{f}\"/><w:sz w:val=\"{sz}\"/><w:szCs w:val=\"{sz}\"/><w:lang w:val=\"es-ES\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>{styles}</w:styles>"))),
+        ("word/document.xml", &format!("{X}<w:document xmlns:w=\"{W}\" xmlns:r=\"{R}\"><w:body>{body}<w:sectPr><w:pgSz w:w=\"{page_w}\" w:h=\"{page_h}\"/><w:pgMar w:top=\"1417\" w:right=\"1417\" w:bottom=\"1417\" w:left=\"1417\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>")),
+        ("word/styles.xml", &format!("{X}<w:styles xmlns:w=\"{W}\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\" w:eastAsia=\"{f}\" w:cs=\"{f}\"/><w:sz w:val=\"{sz}\"/><w:szCs w:val=\"{sz}\"/><w:lang w:val=\"{language}\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>{styles}</w:styles>")),
         ("word/numbering.xml", &numbering),
     ])
+}
+
+/// Width and height of the paper of the country, in twentieths of a point.
+fn page() -> (u32, u32) {
+    if texts::letter_paper() { (12240, 15840) } else { (11906, 16838) }
 }
 
 /// Paragraph with a style (or without one), properties and a text with its run properties.
@@ -360,31 +377,16 @@ fn para(style: &str, ppr: &str, rpr: &str, t: &str) -> String {
     let rpr = if rpr.is_empty() { String::new() } else { format!("<w:rPr>{rpr}</w:rPr>") };
     format!("<w:p>{ppr}<w:r>{rpr}<w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>", xml_escape(t))
 }
-fn p(t: &str) -> String {
-    para("", "", "", t)
-}
-fn right_side(t: &str) -> String {
-    para("", "<w:spacing w:after=\"0\"/><w:jc w:val=\"right\"/>", "", t)
-}
-fn together(t: &str) -> String {
-    para("", "<w:spacing w:after=\"0\"/>", "", t)
-}
-fn just(t: &str) -> String {
-    para("", "<w:jc w:val=\"both\"/>", "", t)
-}
-fn bullet(t: &str) -> String {
-    bullet_at(0, t)
-}
 fn bullet_at(level: u8, t: &str) -> String {
     para("", &format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"1\"/></w:numPr><w:spacing w:after=\"60\"/>", level.min(8)), "", t)
 }
 /// A document with an outline: titles, and bullets with their level.
 pub fn outline_document(v: &[(String, Vec<(u8, String)>)], a: &Settings) -> Package {
     let body: String = v.iter().flat_map(|(t, l)| std::iter::once(para("Heading1", "", "", t)).chain(l.iter().map(|(n, s)| bullet_at(*n, s)))).collect();
-    docx(&body, &a.font(), a.size())
+    docx(&body, &a.font(), a.size(), &ooxml::text_language())
 }
 /// Table with thin borders; the first row bold and shaded if `with_header`.
-fn table(widths: &[u32], rows: &[&[&str]], with_header: bool) -> String {
+fn table(widths: &[u32], rows: &[Vec<String>], with_header: bool) -> String {
     let b = |n: &str| format!("<w:{n} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
     let borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map(b).concat();
     let total: u32 = widths.iter().sum();
@@ -405,93 +407,46 @@ fn table(widths: &[u32], rows: &[&[&str]], with_header: bool) -> String {
     s + "</w:tbl>"
 }
 
-fn letter_doc(name: &str) -> String {
-    [
-        right_side(name),
-        right_side("[Dirección]"),
-        right_side("[Código postal y ciudad]"),
-        right_side("[Teléfono] · [Correo electrónico]"),
-        p(""),
-        together("[Nombre del destinatario]"),
-        together("[Cargo]"),
-        together("[Empresa o institución]"),
-        together("[Dirección]"),
-        together("[Código postal y ciudad]"),
-        p(""),
-        para("", "<w:jc w:val=\"right\"/>", "", &format!("[Ciudad], a {}", long_date())),
-        p(""),
-        para("", "", "<w:b/><w:bCs/>", "Asunto: [motivo de la carta]"),
-        p("Estimado/a Sr./Sra. [apellido]:"),
-        just("[Primer párrafo: preséntese y explique en pocas líneas el motivo por el que escribe.]"),
-        just("[Segundo párrafo: desarrolle la información, la petición o la propuesta con los datos necesarios.]"),
-        just("[Párrafo final: agradezca la atención e indique cómo puede ponerse en contacto con usted.]"),
-        p("Atentamente,"),
-        p(""),
-        p(""),
-        p(name),
-    ]
-    .concat()
-}
-fn curriculum(name: &str) -> String {
-    let placed = |a: &str, b: &str| [para("Heading2", "", "", a), para("", "<w:spacing w:after=\"60\"/>", "<w:i/><w:iCs/><w:color w:val=\"595959\"/>", b)].concat();
-    [
-        para("Title", "", "", name),
-        para("Subtitle", "<w:spacing w:after=\"60\"/>", "", "[Profesión o puesto al que optas]"),
-        p("[Teléfono] · [Correo electrónico] · [Ciudad] · [Web o perfil profesional]"),
-        para("Heading1", "", "", "Perfil"),
-        just("[Dos o tres líneas sobre quién eres, qué sabes hacer bien y qué buscas.]"),
-        para("Heading1", "", "", "Experiencia"),
-        placed("[Puesto], [Empresa]", "[Mes y año de inicio] - [Mes y año de fin o «actualidad»] · [Ciudad]"),
-        bullet("[Logro o responsabilidad, mejor con cifras]"),
-        bullet("[Otro logro o responsabilidad]"),
-        placed("[Puesto anterior], [Empresa]", "[Fechas] · [Ciudad]"),
-        bullet("[Logro o responsabilidad]"),
-        para("Heading1", "", "", "Formación"),
-        placed("[Título]", "[Centro] · [Año]"),
-        para("Heading1", "", "", "Idiomas"),
-        bullet("Castellano: nativo"),
-        bullet("[Idioma]: [nivel, por ejemplo B2]"),
-        para("Heading1", "", "", "Habilidades"),
-        bullet("[Herramientas, programas o conocimientos técnicos]"),
-        bullet("[Habilidades personales]"),
-    ]
-    .concat()
-}
-fn report(name: &str) -> String {
-    [
-        para("Title", "", "", "[Título del informe]"),
-        para("Subtitle", "", "", "[Subtítulo, departamento o proyecto]"),
-        p(&format!("{name} · {}", long_date())),
-        para("Heading1", "", "", "1. Resumen"),
-        just("[Resume en un párrafo el objetivo, lo encontrado y lo que se recomienda.]"),
-        para("Heading1", "", "", "2. Introducción"),
-        just("[Contexto: por qué se hace este informe y qué abarca.]"),
-        para("Heading1", "", "", "3. Desarrollo"),
-        para("Heading2", "", "", "3.1. [Apartado]"),
-        just("[Datos, análisis y explicaciones.]"),
-        table(&[3000, 2000, 4072], &[&["Concepto", "Valor", "Comentario"], &["[Concepto]", "[Valor]", "[Comentario]"], &["[Concepto]", "[Valor]", "[Comentario]"], &["[Concepto]", "[Valor]", "[Comentario]"]], true),
-        p(""),
-        para("Heading2", "", "", "3.2. [Apartado]"),
-        just("[Datos, análisis y explicaciones.]"),
-        para("Heading1", "", "", "4. Conclusiones"),
-        just("[Lo que se concluye del análisis.]"),
-        para("Heading1", "", "", "5. Recomendaciones"),
-        bullet("[Primera recomendación]"),
-        bullet("[Segunda recomendación]"),
-    ]
-    .concat()
-}
-fn fax(name: &str) -> String {
-    let date = long_date();
-    [
-        para("Title", "<w:pBdr><w:bottom w:val=\"single\" w:sz=\"12\" w:space=\"4\" w:color=\"1F3864\"/></w:pBdr><w:spacing w:after=\"240\"/>", "<w:b/><w:bCs/>", "Fax o nota"),
-        table(&[2200, 6872], &[&["Para:", "[Nombre y empresa]"], &["De:", name], &["Fax o teléfono:", "[Número]"], &["Fecha:", &date], &["Asunto:", "[Asunto]"], &["Páginas:", "[Número, incluida esta]"]], false),
-        p(""),
-        p("☐ Urgente     ☐ Para revisar     ☐ Responder     ☐ Para su información"),
-        para("Heading1", "", "", "Mensaje"),
-        just("[Escriba aquí el mensaje.]"),
-    ]
-    .concat()
+/// A document from the lines of its section, each with the letter of what it is (`es.txt` says them).
+fn written(t: &Texts, section: &str) -> String {
+    const GREY: &str = "<w:i/><w:iCs/><w:color w:val=\"595959\"/>";
+    const BOLD: &str = "<w:b/><w:bCs/>";
+    const RULE: &str = "<w:pBdr><w:bottom w:val=\"single\" w:sz=\"12\" w:space=\"4\" w:color=\"1F3864\"/></w:pBdr><w:spacing w:after=\"240\"/>";
+    let lines = t.section(section).unwrap_or_default();
+    let mut lines = lines.iter().map(|l| (l.as_bytes().first().copied().unwrap_or(b'P'), l.get(2..).unwrap_or_default())).peekable();
+    let mut o = String::new();
+    while let Some((kind, text)) = lines.next() {
+        if matches!(kind, b'H' | b'W') {
+            let cells = |s: &str| s.split('|').map(|c| t.fill(c)).collect::<Vec<_>>();
+            let mut rows = vec![cells(text)];
+            while let Some((_, s)) = lines.next_if(|l| l.0 == b'W') {
+                rows.push(cells(s));
+            }
+            // Across the text, whose margins are always the same.
+            let across = page().0 - 2 * 1417;
+            let widths = if rows[0].len() == 3 { vec![3000, 2000, across - 5000] } else { vec![2200, across - 2200] };
+            o += &table(&widths, &rows, kind == b'H');
+            continue;
+        }
+        let text = &t.fill(text);
+        o += &match kind {
+            b'T' => para("Title", "", "", text),
+            b'S' => para("Subtitle", "", "", text),
+            b'C' => para("Subtitle", "<w:spacing w:after=\"60\"/>", "", text),
+            b'F' => para("Title", RULE, BOLD, text),
+            b'1' => para("Heading1", "", "", text),
+            b'2' => para("Heading2", "", "", text),
+            b'R' => para("", "<w:spacing w:after=\"0\"/><w:jc w:val=\"right\"/>", "", text),
+            b'D' => para("", "<w:jc w:val=\"right\"/>", "", text),
+            b'L' => para("", "<w:spacing w:after=\"0\"/>", "", text),
+            b'J' => para("", "<w:jc w:val=\"both\"/>", "", text),
+            b'B' => para("", "", BOLD, text),
+            b'I' => para("", "<w:spacing w:after=\"60\"/>", GREY, text),
+            b'*' => bullet_at(0, text),
+            _ => para("", "", "", text),
+        };
+    }
+    o
 }
 
 // ---------- RustyCalc ----------
@@ -509,6 +464,7 @@ enum CachedValue {
 }
 #[derive(Default)]
 struct Sheet {
+    name: String,
     cells: Vec<(u32, u32, V, u32)>,
     widths: Vec<(u32, f32)>,
     merged: Vec<&'static str>,
@@ -574,7 +530,7 @@ impl Sheet {
             }
             None => String::new(),
         };
-        let page = if self.horizontal { "<pageSetup paperSize=\"9\" orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"/>" } else { "<pageSetup paperSize=\"9\" orientation=\"portrait\"/>" };
+        let page = format!("<pageSetup paperSize=\"{}\" {}/>", if texts::letter_paper() { 1 } else { 9 }, if self.horizontal { "orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"" } else { "orientation=\"portrait\"" });
         let fitting = if self.horizontal { "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>" } else { "" };
         format!("{X}<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\">{fitting}<sheetViews><sheetView{grid_attr} workbookViewId=\"0\">{panel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>{cols}{s}{comb}<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>{page}</worksheet>")
     }
@@ -585,7 +541,7 @@ const BOLD: u32 = 1;
 const TITLE: u32 = 2;
 const HEADER: u32 = 3;
 const BOXED: u32 = 4;
-const EURO_FORMATS: u32 = 5;
+const MONEY: u32 = 5;
 const TOTAL: u32 = 6;
 const DATE: u32 = 7;
 const TIME: u32 = 8;
@@ -593,8 +549,10 @@ const PERCENT: u32 = 9;
 const LABEL_W: u32 = 10;
 const NOTE: u32 = 11;
 const SOFT: u32 = 12;
+/// As `PERCENT`, but the rates of some countries have decimals.
+const RATE: u32 = 13;
 
-fn xlsx(name: &str, h: &Sheet, font: &str, size: f32) -> Package {
+fn xlsx(h: &Sheet, font: &str, size: f32) -> Package {
     let f = xml_escape(font);
     let size = (size * 2.).round() / 2.;
     let letter = |extra: &str, k: f32| format!("<font>{extra}<sz val=\"{}\"/><name val=\"{f}\"/><family val=\"2\"/></font>", (size * k).round().max(1.));
@@ -626,13 +584,16 @@ fn xlsx(name: &str, h: &Sheet, font: &str, size: f32) -> Package {
         xf(0, 1, 0, 0, "horizontal=\"right\""),
         xf(0, 4, 0, 0, ""),
         xf(0, 1, 3, 1, ""),
+        xf(if texts::letter_paper() { 10 } else { 9 }, 0, 0, 1, ""),
     ];
+    let code = |n: u32, c: &str| format!("<numFmt numFmtId=\"{n}\" formatCode=\"{}\"/>", xml_escape(c));
+    let formats = [code(164, texts::currency()), code(165, ooxml::regional::current().short_date), code(166, texts::time())].concat();
     let styles = format!(
-        "{X}<styleSheet xmlns=\"{M}\"><numFmts count=\"3\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00\\ &quot;€&quot;\"/><numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy\"/><numFmt numFmtId=\"166\" formatCode=\"hh:mm\"/></numFmts><fonts count=\"5\">{fonts}</fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF1F3864\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDDEBF7\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{thin}</border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"{}\">{}</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>",
+        "{X}<styleSheet xmlns=\"{M}\"><numFmts count=\"3\">{formats}</numFmts><fonts count=\"5\">{fonts}</fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF1F3864\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDDEBF7\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{thin}</border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"{}\">{}</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>",
         xfs.len(),
         xfs.concat()
     );
-    let mut q = spreadsheet::blank::template(name);
+    let mut q = spreadsheet::blank::template(&h.name);
     q.set("xl/styles.xml", styles.into_bytes());
     q.set("xl/worksheets/sheet1.xml", h.xml().into_bytes());
     // Make Excel and LibreOffice recalculate on opening, just in case.
@@ -646,35 +607,43 @@ fn cell(f: u32, c: u32) -> String {
 }
 
 /// Invoice, or quote with a per-line discount.
-fn invoice(name: &str, quote: bool) -> Sheet {
-    let mut h = Sheet { hide_gridlines: true, ..Default::default() };
+fn invoice(t: &Texts, quote: bool) -> Sheet {
+    let [tax_id, address, city, phone, client, client_name, date, item, quantity, price, amount, net, tax, total] = &t.sheet("bill");
+    // The quote has two more: until when it is valid, and the discount.
+    let ([sheet, title, number, sample, note, note_2], [valid, discount]) = if quote {
+        let [sheet, title, number, sample, valid, discount, terms, accepted] = t.sheet("quote");
+        ([sheet, title, number, sample, terms, accepted], [valid, discount])
+    } else {
+        (t.sheet("invoice"), Default::default())
+    };
+    let mut h = Sheet { name: sheet, hide_gridlines: true, ..Default::default() };
     // Columns: item, quantity, price, [discount], amount.
     let imp = if quote { 4 } else { 3 };
     h.widths = if quote { vec![(0, 40.), (1, 10.), (2, 15.), (3, 11.), (4, 16.)] } else { vec![(0, 46.), (1, 10.), (2, 16.), (3, 17.)] };
-    h.t(0, 0, if quote { "PRESUPUESTO" } else { "FACTURA" }, TITLE);
-    h.t(0, imp - 1, if quote { "Número" } else { "Nº de factura" }, LABEL_W);
-    h.t(0, imp, if quote { "[P-2026-001]" } else { "[2026-001]" }, BOXED);
-    h.t(1, imp - 1, "Fecha", LABEL_W);
+    h.t(0, 0, &title, TITLE);
+    h.t(0, imp - 1, &number, LABEL_W);
+    h.t(0, imp, &sample, BOXED);
+    h.t(1, imp - 1, date, LABEL_W);
     let today = today_serial();
     h.n(1, imp, today, DATE);
     if quote {
-        h.t(2, imp - 1, "Válido hasta", LABEL_W);
+        h.t(2, imp - 1, &valid, LABEL_W);
         h.f(2, imp, format!("{}+30", cell(1, imp)), CachedValue::N(today + 30.), DATE);
     }
-    h.t(3, 0, name, BOLD);
-    for (i, s) in ["[NIF]", "[Dirección]", "[Código postal y ciudad]", "[Teléfono] · [Correo electrónico]"].iter().enumerate() {
+    h.t(3, 0, &t.name, BOLD);
+    for (i, s) in [tax_id, address, city, phone].iter().enumerate() {
         h.t(4 + i as u32, 0, s, 0);
     }
-    h.t(9, 0, "Cliente", BOLD);
-    for (i, s) in ["[Nombre o razón social]", "[NIF]", "[Dirección]", "[Código postal y ciudad]"].iter().enumerate() {
+    h.t(9, 0, client, BOLD);
+    for (i, s) in [client_name, tax_id, address, city].iter().enumerate() {
         h.t(10 + i as u32, 0, s, 0);
     }
     let header = 15;
-    let mut titles = vec!["Concepto", "Cantidad", "Precio unitario"];
+    let mut titles = vec![item, quantity, price];
     if quote {
-        titles.push("Dto.");
+        titles.push(&discount);
     }
-    titles.push("Importe");
+    titles.push(amount);
     for (k, s) in titles.iter().enumerate() {
         h.t(header, k as u32, s, HEADER);
     }
@@ -682,7 +651,7 @@ fn invoice(name: &str, quote: bool) -> Sheet {
     for f in a..=z {
         h.v(f, 0, BOXED);
         h.v(f, 1, BOXED);
-        h.v(f, 2, EURO_FORMATS);
+        h.v(f, 2, MONEY);
         let (b, c) = (cell(f, 1), cell(f, 2));
         let formula = if quote {
             h.v(f, 3, PERCENT);
@@ -690,83 +659,85 @@ fn invoice(name: &str, quote: bool) -> Sheet {
         } else {
             format!("IF({b}=\"\",\"\",{b}*{c})")
         };
-        h.f(f, imp, formula, CachedValue::Empty, EURO_FORMATS);
+        h.f(f, imp, formula, CachedValue::Empty, MONEY);
     }
     let base = z + 2;
     let col = |f| cell(f, imp);
-    h.t(base, imp - 1, "Base imponible", LABEL_W);
-    h.f(base, imp, format!("SUM({}:{})", col(a), col(z)), CachedValue::N(0.), EURO_FORMATS);
-    h.t(base + 1, imp - 2, "IVA", LABEL_W);
-    h.n(base + 1, imp - 1, 0.21, PERCENT);
-    h.f(base + 1, imp, format!("{}*{}", col(base), cell(base + 1, imp - 1)), CachedValue::N(0.), EURO_FORMATS);
+    h.t(base, imp - 1, net, LABEL_W);
+    h.f(base, imp, format!("SUM({}:{})", col(a), col(z)), CachedValue::N(0.), MONEY);
+    let (rate, name) = texts::sales_tax();
+    h.t(base + 1, imp - 2, name.unwrap_or(tax), LABEL_W);
+    h.n(base + 1, imp - 1, rate, RATE);
+    h.f(base + 1, imp, format!("{}*{}", col(base), cell(base + 1, imp - 1)), CachedValue::N(0.), MONEY);
     let mut end = base + 2;
-    if !quote {
-        h.t(end, imp - 2, "Retención IRPF", LABEL_W);
+    if let Some(l) = t.section("withholding").filter(|_| !quote && texts::withholding()) {
+        h.t(end, imp - 2, &l.concat(), LABEL_W);
         h.n(end, imp - 1, 0., PERCENT);
-        h.f(end, imp, format!("-{}*{}", col(base), cell(end, imp - 1)), CachedValue::N(0.), EURO_FORMATS);
+        h.f(end, imp, format!("-{}*{}", col(base), cell(end, imp - 1)), CachedValue::N(0.), MONEY);
         end += 1;
     }
-    h.t(end, imp - 1, "TOTAL", LABEL_W);
+    h.t(end, imp - 1, total, LABEL_W);
     h.f(end, imp, format!("SUM({}:{})", col(base), col(end - 1)), CachedValue::N(0.), TOTAL);
-    let notes: &[&str] = if quote {
-        &["Condiciones: [plazo de entrega, forma de pago, garantía…]", "Aceptado por el cliente (firma y fecha):"]
-    } else {
-        &["Forma de pago: [transferencia a la cuenta ES00 0000 0000 0000 0000 0000]", "Vencimiento: [30 días desde la fecha de la factura]"]
-    };
-    for (i, s) in notes.iter().enumerate() {
+    for (i, s) in [note, note_2].iter().enumerate() {
         h.t(end + 2 + i as u32, 0, s, NOTE);
     }
     h
 }
-fn expenses() -> Sheet {
-    let mut h = Sheet { frozen: Some((3, 1)), horizontal: true, ..Default::default() };
-    const MONTH: [&str; 12] = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-    h.t(0, 0, &format!("Gastos mensuales {}", today().0), TITLE);
-    h.t(1, 0, "Escribe ingresos y gastos de cada mes: los totales, la media y el ahorro se calculan solos.", NOTE);
+fn expenses(t: &Texts) -> Sheet {
+    let all: [String; 23] = t.sheet("expenses");
+    let ([sheet, title, help, category, total, average, income, spent], cats, [all_spent, saved, saved_percent]) = (all.first_chunk::<8>().unwrap(), &all[8..20], all.last_chunk::<3>().unwrap());
+    let mut h = Sheet { name: sheet.clone(), frozen: Some((3, 1)), horizontal: true, ..Default::default() };
+    h.t(0, 0, title, TITLE);
+    h.t(1, 0, help, NOTE);
     h.widths = vec![(0, 28.)];
     h.widths.extend((1..=12).map(|c| (c, 10.5)));
     h.widths.extend([(13, 12.), (14, 11.)]);
-    h.t(2, 0, "Categoría", HEADER);
-    for (i, m) in MONTH.iter().enumerate() {
-        h.t(2, 1 + i as u32, m, HEADER);
+    h.t(2, 0, category, HEADER);
+    for (i, m) in t.words().months_short.iter().enumerate() {
+        h.t(2, 1 + i as u32, &capital(m), HEADER);
     }
-    h.t(2, 13, "Total", HEADER);
-    h.t(2, 14, "Media", HEADER);
+    h.t(2, 13, total, HEADER);
+    h.t(2, 14, average, HEADER);
     let row = |h: &mut Sheet, f: u32, name: &str, e: u32| {
         h.t(f, 0, name, e);
-        (1..=12).for_each(|c| h.v(f, c, EURO_FORMATS));
+        (1..=12).for_each(|c| h.v(f, c, MONEY));
         h.f(f, 13, format!("SUM({}:{})", cell(f, 1), cell(f, 12)), CachedValue::N(0.), TOTAL);
-        h.f(f, 14, format!("{}/12", cell(f, 13)), CachedValue::N(0.), EURO_FORMATS);
+        h.f(f, 14, format!("{}/12", cell(f, 13)), CachedValue::N(0.), MONEY);
     };
-    row(&mut h, 3, "Ingresos", SOFT);
-    h.t(5, 0, "Gastos", BOLD);
-    let cats = ["Vivienda (alquiler o hipoteca)", "Luz", "Agua", "Gas", "Internet y teléfono", "Comida", "Transporte", "Seguros", "Salud", "Educación", "Ocio", "Otros"];
+    row(&mut h, 3, income, SOFT);
+    h.t(5, 0, spent, BOLD);
     let (a, z) = (6, 6 + cats.len() as u32 - 1);
     for (i, c) in cats.iter().enumerate() {
         row(&mut h, a + i as u32, c, BOXED);
     }
     let (tg, ah, pc) = (z + 1, z + 2, z + 3);
-    h.t(tg, 0, "Total gastos", SOFT);
-    h.t(ah, 0, "Ahorro", SOFT);
-    h.t(pc, 0, "% de ahorro", SOFT);
+    h.t(tg, 0, all_spent, SOFT);
+    h.t(ah, 0, saved, SOFT);
+    h.t(pc, 0, saved_percent, SOFT);
     for c in 1..=13 {
         h.f(tg, c, format!("SUM({}:{})", cell(a, c), cell(z, c)), CachedValue::N(0.), TOTAL);
         h.f(ah, c, format!("{}-{}", cell(3, c), cell(tg, c)), CachedValue::N(0.), TOTAL);
         h.f(pc, c, format!("IF({0}=0,\"\",{1}/{0})", cell(3, c), cell(ah, c)), CachedValue::Empty, PERCENT);
     }
-    h.f(tg, 14, format!("{}/12", cell(tg, 13)), CachedValue::N(0.), EURO_FORMATS);
-    h.f(ah, 14, format!("{}/12", cell(ah, 13)), CachedValue::N(0.), EURO_FORMATS);
+    h.f(tg, 14, format!("{}/12", cell(tg, 13)), CachedValue::N(0.), MONEY);
+    h.f(ah, 14, format!("{}/12", cell(ah, 13)), CachedValue::N(0.), MONEY);
     h
 }
-fn timetable() -> Sheet {
-    let mut h = Sheet { frozen: Some((3, 1)), horizontal: true, ..Default::default() };
-    h.t(0, 0, "Horario semanal", TITLE);
-    h.t(1, 0, "Semana del [fecha]", NOTE);
+/// The first letter as a capital one: days and months are headings here.
+fn capital(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+fn timetable(t: &Texts) -> Sheet {
+    let [sheet, title, week, time, busy] = t.sheet("timetable");
+    let mut h = Sheet { name: sheet, frozen: Some((3, 1)), horizontal: true, ..Default::default() };
+    h.t(0, 0, &title, TITLE);
+    h.t(1, 0, &week, NOTE);
     h.widths = vec![(0, 9.)];
     h.widths.extend((1..=7).map(|c| (c, 17.)));
-    h.t(2, 0, "Hora", HEADER);
-    for (i, d) in ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"].iter().enumerate() {
-        h.t(2, 1 + i as u32, d, HEADER);
+    h.t(2, 0, &time, HEADER);
+    for (i, d) in t.words().days.iter().cycle().skip(1).take(7).enumerate() {
+        h.t(2, 1 + i as u32, &capital(d), HEADER);
     }
     // Changing the first time moves all the others.
     let (a, n) = (3, 14);
@@ -778,7 +749,7 @@ fn timetable() -> Sheet {
         (1..=7).for_each(|c| h.v(f, c, BOXED));
     }
     let tot = a + n + 1;
-    h.t(tot, 0, "Ocupadas", LABEL_W);
+    h.t(tot, 0, &busy, LABEL_W);
     for c in 1..=7 {
         h.f(tot, c, format!("COUNTA({}:{})", cell(a, c), cell(a + n - 1, c)), CachedValue::N(0.), SOFT);
     }
@@ -788,13 +759,13 @@ fn timetable() -> Sheet {
 // ---------- RustyImpress ----------
 
 /// A design with its cover ready: the title to be written, and who and when.
-fn slides(k: usize, font: &str, name: &str) -> Package {
+fn slides(k: usize, font: &str, t: &Texts) -> Package {
     const COVER: &str = "ppt/slides/slide1.xml";
     let mut q = presentation::designs::designed(k, font);
     if let Some(mut s) = q.part(COVER).ok().and_then(|b| String::from_utf8(b).ok()) {
         if let Some(at) = s.rfind("<a:endParaRPr") {
-            let who = if name.trim().is_empty() { long_date() } else { format!("{name} · {}", long_date()) };
-            s.insert_str(at, &format!("<a:r><a:rPr lang=\"{}\"/><a:t>{}</a:t></a:r>", ooxml::text_language(), xml_escape(&who)));
+            let who = if t.name.trim().is_empty() { t.date.clone() } else { format!("{} · {}", t.name, t.date) };
+            s.insert_str(at, &format!("<a:r><a:rPr lang=\"{}\"/><a:t>{}</a:t></a:r>", xml_escape(&t.language), xml_escape(&who)));
             q.set(COVER, s.into_bytes());
         }
     }
@@ -839,7 +810,7 @@ mod tests {
         }
         let x = String::from_utf8_lossy(&Package::from_bytes(builtin(Sketch::Letter, &a)).unwrap().part("word/document.xml").unwrap()).into_owned();
         assert!(x.contains("Ana &lt;Pérez&gt; &amp; Cía"));
-        assert!(x.contains(&long_date()));
+        assert!(x.contains(&texts::long_date("es-ES")));
         let s = String::from_utf8_lossy(&Package::from_bytes(builtin(Sketch::Letter, &a)).unwrap().part("word/styles.xml").unwrap()).into_owned();
         assert!(s.contains("w:ascii=\"Carlito\"") && s.contains("<w:sz w:val=\"24\"/>"));
     }

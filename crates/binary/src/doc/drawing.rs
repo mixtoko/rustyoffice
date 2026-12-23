@@ -396,7 +396,8 @@ pub(crate) fn picture_of(o: &mut String, n: usize, name: &str, id: &str, s: &Sha
 pub(crate) fn graphic(o: &mut String, n: usize, s: &Shape, xfrm: &str, (w, h): (i64, i64), top: bool, text: &mut dyn FnMut() -> Option<String>) {
     let p = &s.props;
     let ns = if top { " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"" } else { "" };
-    let _ = write!(o, "<wps:wsp{ns}><wps:cNvPr id=\"{n}\" name=\"Forma {n}\"/><wps:cNvSpPr{}/><wps:spPr>{xfrm}", if s.kind == 202 { " txBox=\"1\"" } else { "" });
+    let called = ooxml::word("Forma");
+    let _ = write!(o, "<wps:wsp{ns}><wps:cNvPr id=\"{n}\" name=\"{called} {n}\"/><wps:cNvSpPr{}/><wps:spPr>{xfrm}", if s.kind == 202 { " txBox=\"1\"" } else { "" });
     // The letters of a WordArt are the shape: here, its text without fill or outline.
     let letters = utf16(p.data(0xC0));
     let letters = letters.trim_end_matches('\0');
@@ -499,7 +500,7 @@ fn named(x: &mut String, p: &Props, id: usize) {
     let _ = write!(x, "<wp:docPr id=\"{id}\" name=\"");
     let name = utf16(p.data(0x380));
     let name = name.trim_end_matches('\0');
-    xml_escape(x, if name.is_empty() { "Forma" } else { name });
+    xml_escape(x, if name.is_empty() { ooxml::word("Forma") } else { name });
     let alt = utf16(p.data(0x381));
     let alt = alt.trim_end_matches('\0');
     if !alt.is_empty() {

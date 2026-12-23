@@ -71,9 +71,9 @@ impl Editor {
             let rel = e.make(None, |e| Ok(add_rel(&mut e.touch(i)?.1, dir_of(&slide), "chart", &part, false)))?;
             let chart = parts::reference(&rel);
             e.put(i, |p, a, _, n| {
+                let called = ooxml::word("Gráfico");
                 format!(
-                    "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"{} {n}\"/><{p}:cNvGraphicFramePr/><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{chart}</{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
-                    crate::own_name("Gráfico"),
+                    "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{p}:cNvGraphicFramePr/><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{chart}</{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
                     emu(c[0]),
                     emu(c[1]),
                     emu(c[2]),

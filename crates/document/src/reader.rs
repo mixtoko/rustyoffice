@@ -656,7 +656,7 @@ impl DocReader<'_> {
         let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub("Imagen no encontrada".into()) };
         if r.external {
             self.warn("imagen externa no descargada");
-            return Drawing::Stub("Imagen externa".into());
+            return Drawing::Stub(ooxml::word("Imagen externa").into());
         }
         if !self.images.contains_key(&r.target) {
             let b = self.q.part(&r.target).ok().filter(|b| compatible(b)).map(Arc::new);
@@ -668,7 +668,7 @@ impl DocReader<'_> {
                 // A target without a short extension names no format (and may be long).
                 let ext = r.target.rsplit_once('.').map(|x| x.1).filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or("").to_uppercase();
                 self.warn(&format!("imagen {ext} no compatible"));
-                Drawing::Stub(format!("Imagen {ext} no compatible"))
+                Drawing::Stub(ooxml::word("Imagen {} no compatible").replace("{}", &ext))
             }
         }
     }
@@ -678,7 +678,7 @@ impl DocReader<'_> {
         let blip = f.and_then(|f| f.child("blip"));
         let svg = blip.and_then(ooxml::parts::svg_blip);
         let Some(id) = blip.and_then(|b| b.rel("embed").or(b.rel("link"))).or(svg) else {
-            return Drawing::Stub("Imagen".into());
+            return Drawing::Stub(ooxml::word("Imagen").into());
         };
         let mut d = self.image(id);
         // Without its PNG, or with one that cannot be shown, the SVG it was made from.
@@ -991,7 +991,7 @@ impl DocReader<'_> {
             return Some(Drawing::Label(Arc::new(vml_label(s, t))));
         }
         if embedded {
-            return Some(Drawing::Stub("Objeto incrustado".into()));
+            return Some(Drawing::Stub(ooxml::word("Objeto incrustado").into()));
         }
         self.warn("forma antigua no visible");
         None

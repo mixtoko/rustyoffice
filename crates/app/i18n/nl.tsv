@@ -4341,9 +4341,39 @@ Encabezado de sección	Sectiekop
 Dos objetos	Twee inhouden
 Solo el título	Alleen titel
 Subtítulo	Ondertitel
+Cantidad	Aantal
+Media	Gemiddelde
+Error típico	Standaardfout
+Imagen de la diapositiva	Dia-afbeelding
+Software libre ({})	Vrije software ({})
+Combinado {}	Samengevoegd {}
+No se ha podido combinar: {}	Samenvoegen is niet gelukt: {}
+No se ha podido hacer el PDF: {}	De pdf kon niet worden gemaakt: {}
+no se ha guardado {}: {}	{} is niet opgeslagen: {}
+La hoja {}	Het blad {}
+Registro {}	Record {}
+No se ha recuperado {}	{} is niet hersteld
+copia {}	kopie {}
+Insertar: {}	Invoegen: {}
+Exacto {} pt	Exact {} pt
+Mínimo {} pt	Minstens {} pt
+Usuario	Gebruiker
+Campo	Veld
+Imagen externa	Gekoppelde afbeelding
+Imagen {} no compatible	Niet-ondersteunde afbeelding ({})
+Objeto incrustado	Ingesloten object
+Escenario	Scenario
+Cota	Maatlijn
+Sin punta	Geen pijlpunt
+Flecha fina	Dunne pijl
+Raya y punto	Streep en punt
+Rayas largas	Lange strepen
+{}–{} de {}	{}–{} van {}
+(texto demasiado largo)	(te lange tekst)
+no se han guardado las preferencias: {}	de voorkeuren zijn niet opgeslagen: {}
+no se puede leer la plantilla: {}	het sjabloon kan niet worden gelezen: {}
 Contenido izquierdo	Inhoud links
 Contenido derecho	Inhoud rechts
-Imagen de la diapositiva	Afbeelding van de dia
 Título y contenido	Titel en inhoud
 Organizar los objetos	Objecten schikken
 Ajustar a la celda	Aan cel aanpassen

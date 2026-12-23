@@ -148,7 +148,7 @@ fn decide() -> Lang {
 }
 
 /// A language the interface has, from `es`, `es_ES.UTF-8`, `pt-BR`, `ca_ES@valencia`...
-fn supported(s: &str) -> Option<Lang> {
+pub(crate) fn supported(s: &str) -> Option<Lang> {
     let s = s.trim();
     let mut p = s.split(['-', '_', '.', '@']);
     let language = p.next()?.to_ascii_lowercase();
