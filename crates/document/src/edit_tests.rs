@@ -670,6 +670,8 @@ fn notes_and_comments_of_a_header_go_to_their_place() {
     let mut e = Editor::new(q.write().unwrap()).unwrap();
     assert!(e.mend() && !e.is_modified());
     let b = e.bytes().unwrap();
+    // Once saved there is nothing else to say.
+    assert!(!e.mend());
     testdir::package::check("mended", &b);
     let mut q = Package::from_bytes(b).unwrap();
     let (body, head) = (text(&mut q, "word/document.xml"), text(&mut q, &name));
@@ -681,6 +683,37 @@ fn notes_and_comments_of_a_header_go_to_their_place() {
     let mut o = Editor::from_package(q).unwrap();
     assert!(!o.mend() && o.doc.comments[0].text == "del encabezado");
     assert_eq!(o.comment_at(o.start()), e.comment_at(e.start()));
+}
+/// A small file cannot ask for more memory than there is, nor for minutes.
+#[test]
+fn thousands_of_marks_in_a_header() {
+    const N: usize = 100_000;
+    let mut e = editor_with(&p("Cuerpo"));
+    let at = |e: &Editor| (e.start(), e.start());
+    let s = e.insert_note(at(&e), false).unwrap();
+    e.write(s, &"larga ".repeat(20_000), &[]).unwrap();
+    e.set_header_text(at(&e), false, &header("Arriba", "")).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let name = q.names().find(|n| ["word/header", "word/encabezado"].iter().any(|k| n.starts_with(k))).unwrap().to_string();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let body = text(&mut q, "word/document.xml");
+    let i = body.find("<w:footnoteReference").unwrap();
+    let mark = &body[i..i + body[i..].find("/>").unwrap() + 2];
+    let marks: String = (0..N).map(|k| format!("<w:r>{mark}</w:r><w:r><w:commentReference w:id=\"{k}\"/></w:r>")).collect();
+    let head = text(&mut q, &name).replacen("</w:p>", &format!("{marks}</w:p>"), 1);
+    let half: String = (0..N / 2).map(|k| format!("<w:r><w:commentReference w:id=\"{k}\"/></w:r>")).collect();
+    q.set("word/document.xml", body.replace(mark, "").replacen("</w:p>", &format!("{half}</w:p>"), 1).into_bytes());
+    q.set(&name, head.into_bytes());
+    let b = q.write().unwrap();
+    let t = testdir::CpuTimer::start();
+    let mut e = Editor::new(b).unwrap();
+    let d = t.elapsed();
+    assert!(d.as_secs_f32() < 6., "{d:?}");
+    e.q.refresh();
+    let i = e.others.iter().position(|p| p.name == name).unwrap();
+    let head = String::from_utf8(e.others[i].tree.write()).unwrap();
+    assert_eq!((head.matches("larga larga").count() > 0, head.matches(" (larga").count(), head.matches("Reference").count()), (true, 1, 0));
+    assert_eq!(xml(&mut e).matches("<w:commentReference").count(), N);
 }
 /// A picture, after a shape and in a document opened again.
 #[test]

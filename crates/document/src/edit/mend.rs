@@ -86,7 +86,7 @@ impl Editor {
     /// Makes valid the text, headers, footers, notes and comments as they will be written. `true` if
     /// there was something to mend, and so a reason to save although nothing has been edited.
     pub fn mend(&mut self) -> bool {
-        let mut any = self.tree.mend(KNOWN) | self.moved_marks;
+        let mut any = self.tree.mend(KNOWN) | std::mem::take(&mut self.moved_marks);
         for p in &mut self.others {
             let mended = p.tree.mend(KNOWN);
             p.dirty |= mended;

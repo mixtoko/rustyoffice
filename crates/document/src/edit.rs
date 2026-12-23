@@ -81,6 +81,7 @@ pub use paragraph_tools::SortParagraphs;
 mod object_tools;
 mod mend;
 pub use mend::{damaged, DAMAGED};
+pub use own_copies::for_word;
 #[cfg(test)]
 pub(crate) mod mend_tests;
 pub use object_tools::Depth;
@@ -995,6 +996,10 @@ impl Editor {
     /// that the document has as the numbers in `notes`; their text is not read. It also says
     /// whether there are changes in them.
     fn read_alone(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize]) -> Option<(std::vec::IntoIter<Block>, bool)> {
+        // `notes` does not count those of a text box, as in what comes from an ODT.
+        if before.iter().chain(after).any(|x| own_copies::notes_in_text(x).1) {
+            return None;
+        }
         let mut refs = vec![];
         let mut body = self.tree.root.child("body")?.childless();
         for x in before.iter().chain(after) {
@@ -3238,8 +3243,10 @@ impl Editor {
 
     // ---------- Save ----------
 
-    /// The whole document. It is read again to check that it says the same.
-    pub fn bytes(&mut self) -> R<Vec<u8>> {
+    /// The whole document, for this program and for what turns it into other formats: its notes and
+    /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
+    /// It is read again to check that it says the same.
+    pub fn held_bytes(&mut self) -> R<Vec<u8>> {
         self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;

@@ -202,7 +202,9 @@ impl Editor {
             let (parent, i, mut table, row) = (t.parent, t.i, t.table, t.row);
             let mut target = None;
             let mut k = row;
-            for (_, source) in rows(clip) {
+            let mut own = e.tree.copy(clip);
+            e.make_own(std::slice::from_mut(&mut own), at.p)?;
+            for (_, source) in rows(&own) {
                 // Past the last row, new ones like it.
                 while !matches!(table.children.get(k), Some(Child::E(f)) if f.is("tr")) {
                     if k < table.children.len() {
@@ -227,10 +229,8 @@ impl Editor {
                 for (p, c) in places(source).into_iter().zip(cells(source)) {
                     let Some(j) = here.iter().position(|q| q.0 <= from + p.0 && from + p.0 < q.1) else { continue };
                     let Some(x) = f.elems_mut().filter(|x| x.is("tc")).nth(j) else { continue };
-                    let mut n = e.tree.copy(c);
-                    e.make_own(std::slice::from_mut(&mut n), at.p)?;
                     x.children.retain(|h| matches!(h, Child::E(y) if y.is("tcPr")));
-                    x.children.extend(n.children.into_iter().filter(|h| !matches!(h, Child::E(y) if y.is("tcPr"))));
+                    x.children.extend(c.children.iter().filter(|h| !matches!(h, Child::E(y) if y.is("tcPr"))).cloned());
                     target = target.or(x.child("p").map(|p| p.id));
                 }
                 k += 1;

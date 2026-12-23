@@ -83,41 +83,20 @@ fn page_color(d: &Doc) -> Option<&String> {
     d.sections.iter().find_map(|s| s.page.background.as_ref())
 }
 
-/// Where the text being written is. Notes can only be marked in the text of a DOCX, and comments not
-/// in its headers and notes: other programs do not open one that has them there.
+/// Where the text being written is: a DOCX for other programs has notes only in the text, and no
+/// comments in its headers and notes.
 #[derive(Clone, Copy, PartialEq)]
 enum Inside {
     Text,
     Box,
     Apart,
 }
-/// What some blocks say, in a line.
-fn words(b: &[Block]) -> String {
-    let mut o = String::new();
-    for x in b {
-        match x {
-            Block::P(p) => {
-                for i in &p.ins {
-                    match i {
-                        Ins::Text { t, .. } => o.push_str(t),
-                        Ins::Field { text, .. } => o.push_str(text),
-                        Ins::Tab { .. } | Ins::Break(_) => o.push(' '),
-                        _ => {}
-                    }
-                }
-            }
-            Block::T(t) => t.rows.iter().flat_map(|r| &r.cells).for_each(|c| o += &words(&c.blocks)),
-            _ => {}
-        }
-        o.push(' ');
-    }
-    o.trim().to_string()
-}
 struct DocxWriter<'a> {
     d: &'a Doc,
     inside: Inside,
-    /// Comments of a header or a note, that go to the text.
-    stray: Vec<usize>,
+    /// There are notes or comments where other programs do not have them: it is said in the settings,
+    /// for whoever writes the DOCX to a file.
+    anywhere: bool,
     /// The styles that give a list.
     in_lists: std::collections::HashSet<String>,
     ids: HashMap<String, String>,
@@ -154,7 +133,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = DocxWriter {
         d,
         inside: Inside::Text,
-        stray: vec![],
+        anywhere: false,
         in_lists: d.styles_in_lists(),
         ids: HashMap::new(),
         nums: String::new(),
@@ -212,13 +191,6 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             }
             if !super::named_sections::any_visible(d.sections.iter().flat_map(|s| &s.blocks)) {
                 body.push_str("<w:p/>");
-            }
-            if !e.stray.is_empty() {
-                let marks: String = e.stray.iter().map(|i| format!("<w:r><w:commentReference w:id=\"{i}\"/></w:r>")).collect();
-                match body.rfind("</w:p>") {
-                    Some(k) => body.insert_str(k, &marks),
-                    None => body += &format!("<w:p>{marks}</w:p>"),
-                }
             }
             body.push_str(&sect);
         }
@@ -486,6 +458,9 @@ impl DocxWriter<'_> {
         }
         if self.d.endnotes_apart {
             o.push_str("<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>");
+        }
+        if self.anywhere {
+            let _ = write!(o, "<w:compatSetting w:name=\"{}\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>", ooxml::NOTES_ANYWHERE);
         }
         // To be there if it is saved as an ODT again.
         for (k, v) in &self.d.rules {
@@ -938,13 +913,8 @@ impl DocxWriter<'_> {
                         let _ = write!(o, "<w:bookmarkEnd w:id=\"{id}\"/>");
                     }
                 }
-                Ins::Note { body, pc, .. } if self.inside != Inside::Text => {
-                    let t = words(body);
-                    if !t.is_empty() {
-                        self.run(o, &rpr(pc, None), &format!("<w:t xml:space=\"preserve\"> ({})</w:t>", xml_escape(&t)));
-                    }
-                }
                 Ins::Note { final_, body, pc } => {
+                    self.anywhere |= self.inside != Inside::Text;
                     let (n, tag) = if *final_ {
                         self.n_endnotes += 1;
                         (self.n_endnotes, "endnote")
@@ -997,13 +967,8 @@ impl DocxWriter<'_> {
                     self.run(o, "", &x);
                 }
                 Ins::Formula(e) => o.push_str(&super::formulas::to_omml(e)),
-                Ins::CommentStart(_) if self.inside == Inside::Apart => {}
-                Ins::CommentEnd(i) if self.inside == Inside::Apart => {
-                    if !self.stray.contains(i) {
-                        self.stray.push(*i);
-                    }
-                }
                 Ins::CommentStart(i) => {
+                    self.anywhere |= self.inside == Inside::Apart;
                     let _ = write!(o, "<w:commentRangeStart w:id=\"{i}\"/>");
                 }
                 Ins::CommentEnd(i) => {
