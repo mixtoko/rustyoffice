@@ -81,9 +81,10 @@ impl App {
         if e.version() != version || r.is_ok() {
             v.after_edit(&before);
         }
+        let left = std::mem::take(&mut e.rules_left);
         let r = match r {
             Ok(r) => {
-                p.note = None;
+                p.note = left.then(|| "Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.".into());
                 Some(r)
             }
             Err(e) => {
@@ -747,6 +748,13 @@ impl App {
         }
         match k {
             _ if self.sheet_shortcut(k, m) || self.cells_key(k, m) => {}
+            // Enter puts what is marked as copied, and that is all of it.
+            Key::Enter if !m.ctrl && !m.alt && !m.shift && self.internal.as_ref().is_some_and(|c| c.0 == self.tabs[self.current].id) => {
+                let t = self.internal.as_ref().map(|c| c.1.text.clone()).unwrap_or_default();
+                self.paste_sheet(&t, false);
+                self.internal = None;
+                self.mark();
+            }
             Key::F2 => {
                 self.start_cell(None);
             }

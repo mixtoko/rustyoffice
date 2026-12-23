@@ -132,6 +132,7 @@ fn a_page_with_two_tables_goes_whole() {
         <table><thead><tr><th>b</th></tr></thead><tr><td class=r>2</td><td><table><tr><td>in</td></tr></table></td></tr></table><ul><li>end &lt;1&gt;</li><li>=1+1</li></ul></body></html>";
     let rows = |p: Pasted| p.rows.iter().map(|r| r.iter().map(|c| c.as_ref().map_or("", |c| c.text.as_str())).collect::<Vec<_>>().join("|")).collect::<Vec<_>>();
     let p = read_html_page(h).unwrap();
+    assert!(!p.cut);
     assert_eq!(p.rows[6][0].as_ref().unwrap().look.color, Some(0xFF0000));
     assert_eq!(rows(p), ["Sales 2026", "From January on", "all shops", "North", "a|1", "b", "2|in", "end <1>", "=1+1"]);
     assert_eq!(rows(read_html(h).unwrap()), ["a|1"]);
@@ -140,7 +141,9 @@ fn a_page_with_two_tables_goes_whole() {
     assert_eq!(rows(read_html_page("<html><head><meta charset=utf-8><!--[if gte mso 9]><xml>x</xml><![endif]--><table><tr><td>a</td></tr></table>").unwrap()), ["a"]);
     // A second table beyond the limits does not take the first one with it.
     let h = format!("<table><tr><td>a</td></tr></table><table>{}</table>", "<tr><td rowspan=1000 colspan=1000>x</td></tr>".repeat(100));
-    assert_eq!(rows(read_html_page(&h).unwrap()), ["a"]);
+    let p = read_html_page(&h).unwrap();
+    assert!(p.cut, "and it is said");
+    assert_eq!(rows(p), ["a"]);
     // What is too much for a sheet, once its rows and its columns are multiplied, is not a reason to paste nothing.
     let h = format!("<table><tr><td>a</td></tr></table>{}<table><tr>{}</tr></table>", "<p>x</p>".repeat(1_000), "<td>y</td>".repeat(1_500));
     let p = read_html_page(&h).unwrap();
@@ -197,9 +200,9 @@ fn pasting_a_table_writes_values_and_formats_in_one_step() {
 #[test]
 fn pasting_too_much_is_refused() {
     let (mut l, mut e) = empty();
-    let p = Pasted { rows: vec![vec![Some(PastedCell { text: "x".into(), ..Default::default() })]] };
+    let p = Pasted { rows: vec![vec![Some(PastedCell { text: "x".into(), ..Default::default() })]], cut: false };
     assert!(e.paste_table(&mut l, 0, (MAX_ROWS - 1, MAX_COLS - 1), &p, true).is_ok());
-    let wide = Pasted { rows: vec![vec![None; 3]] };
+    let wide = Pasted { rows: vec![vec![None; 3]], cut: false };
     assert!(e.paste_table(&mut l, 0, (0, MAX_COLS - 2), &wide, true).is_err());
 }
 

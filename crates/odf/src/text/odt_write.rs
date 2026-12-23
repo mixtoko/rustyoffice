@@ -153,6 +153,8 @@ struct OdtWriter<'a> {
     drawings: shapes::Drawings,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
+    /// The same with `Graphics`, that of the pictures.
+    picture_style: bool,
     next_table: u32,
     next_section: u32,
     section_names: HashSet<String>,
@@ -180,6 +182,9 @@ struct OdtWriter<'a> {
     floating: String,
     /// What goes right inside the next paragraph, at its start and at its end.
     around: (String, String),
+    /// The end of the change of format of the paragraph being written: before the first of the other
+    /// changes in it, since LibreOffice loses those inside another one, and what was deleted is back.
+    format_end: String,
     /// Width and height of the text area of the page whose headers are being written.
     area: (f32, f32),
     indents: Indents,
@@ -251,6 +256,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         object: None,
         drawings: Default::default(),
         frame_style: false,
+        picture_style: false,
         next_table: 1,
         next_section: 1,
         section_names: HashSet::new(),
@@ -269,6 +275,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         followed: false,
         floating: String::new(),
         around: Default::default(),
+        format_end: String::new(),
         area: (481.9, 728.5),
         indents: Indents::new(d, To::Odf),
         standard: None,
@@ -847,6 +854,9 @@ impl OdtWriter<'_> {
         if self.frame_style {
             o.push_str("<style:style style:name=\"Frame\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/></style:style>");
         }
+        if self.picture_style {
+            o.push_str("<style:style style:name=\"Graphics\" style:family=\"graphic\"><style:graphic-properties fo:margin=\"0pt\" fo:border=\"none\" fo:padding=\"0pt\"/></style:style>");
+        }
         o.push_str(&super::typography::odt_line_numbering_xml(d));
         let usual = NoteNumbers::usual();
         for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
@@ -1240,8 +1250,9 @@ impl OdtWriter<'_> {
             (l.pp.page_break_before, l.pp.drop_cap) = (None, None);
             self.here = Some((l, p.list.clone()));
         }
+        let outer = std::mem::replace(&mut self.format_end, end);
         self.inline(ins, o);
-        o.push_str(&end);
+        o.push_str(&std::mem::replace(&mut self.format_end, outer));
         if let Some(m) = &p.mark.as_ref().filter(|m| m.kind == ChangeKind::Insertion && ends_followed) {
             let n = self.next_change;
             self.next_change += 1;
@@ -1675,6 +1686,7 @@ impl OdtWriter<'_> {
                     }
                 }
                 Ins::ChangeStart { id: _, kind, author, date } => {
+                    o.push_str(&std::mem::take(&mut self.format_end));
                     let n = self.next_change;
                     self.next_change += 1;
                     let info = change_info(author, date);
@@ -1695,6 +1707,7 @@ impl OdtWriter<'_> {
                 Ins::DeletedBreak(_) => {}
                 // What is deleted has no format.
                 Ins::FormatStart(f) if deleted.is_none() => {
+                    o.push_str(&std::mem::take(&mut self.format_end));
                     let before = match &f.before {
                         Some((s, pc)) => {
                             let name = self.text_style_name(s.as_deref(), pc).unwrap_or_else(|| self.pool().set("text", "T", None, "", "<style:text-properties/>"));
@@ -1866,7 +1879,10 @@ impl OdtWriter<'_> {
         let Some(path) = self.media_path(im.middle) else { return };
         let (props, attrs) = Self::lifted(im.anchor.as_ref(), im.rise, im.height);
         let extra = if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() };
-        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
+        // Without `Graphics` behind it LibreOffice takes it for a drawing: it has no caption, no crop
+        // and no text around it as a picture has.
+        self.picture_style = true;
+        let st = self.pool().set("graphic", "fr", Some("Graphics"), "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);

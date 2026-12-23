@@ -180,6 +180,29 @@ mod tests {
         write(&mut l, &mut e, 3, "E1", "=SUMA(Jan:Dec!A1)");
         assert_ne!(see(&l, 3, "E1"), "0");
     }
+    /// What wants one table is an error, as in LibreOffice, and not a formula without a result.
+    #[test]
+    fn functions_of_one_table() {
+        let (mut l, mut e) = year();
+        for (f, r) in [
+            ("SUMAPRODUCTO(Jan:Mar!A1:A2)", "#¡VALOR!"),
+            ("SUMAPRODUCTO(Jan:Mar!A1:A2;Jan:Mar!B1:B2)", "#¡VALOR!"),
+            ("SUMAPRODUCTO(Jan:Mar!A1:A2*2)", "#¡VALOR!"),
+            ("1+COINCIDIR(10;Jan:Mar!A1:A2;0)", "#¡VALOR!"),
+            ("BUSCARV(10;Jan:Mar!A1:B2;2;0)", "#¡VALOR!"),
+            ("CONTAR.SI(Jan:Mar!A1:A2;10)", "#¡VALOR!"),
+            ("SUMAR.SI(Jan:Mar!A1:A2;10)", "#¡VALOR!"),
+            ("INDICE(Jan:Mar!A1:B2;1;1)", "#¡REF!"),
+            ("SUMA(INDICE(Jan:Mar!A1:B2;1;1))", "#¡REF!"),
+            ("SI.ERROR(INDICE(Jan:Mar!A1:B2;1;1);7)", "7"),
+        ] {
+            write(&mut l, &mut e, 3, "C1", &format!("={f}"));
+            assert_eq!(see(&l, 3, "C1"), r, "{f}");
+        }
+        // With a sheet that is not there it is not known, and what the file says stays.
+        write(&mut l, &mut e, 3, "C1", "=SUMAPRODUCTO(Jan:Dec!A1:A2)");
+        assert!(l.sheets[3].no_value.contains(&(0, 2)));
+    }
     #[test]
     fn sheets_renamed_moved_copied_and_removed() {
         let (mut l, mut e) = year();

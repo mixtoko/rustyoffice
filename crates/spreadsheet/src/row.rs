@@ -24,6 +24,14 @@ impl Row {
     pub fn at(self, begin: u32) -> Row {
         Row { begin, ..self }
     }
+    /// The same, with cells that are only its own and are still to come.
+    pub fn alone(self, begin: u32) -> Row {
+        Row { begin, size: 0, ..self }
+    }
+    /// This one with the number and the style of another.
+    pub fn like(self, o: &Row) -> Row {
+        Row { num: o.num, style: o.style, ..self }
+    }
     pub fn style(&self) -> Option<u16> {
         (self.style != NO_STYLE).then_some(self.style)
     }
@@ -64,6 +72,12 @@ impl Sheet {
             a.size |= SHARED;
             (b.begin, b.size) = (a.begin, a.size);
         }
+    }
+    /// Lets other rows have the cells of the last one, and returns it.
+    pub(crate) fn share_last(&mut self) -> Option<Row> {
+        let r = self.rows.last_mut()?;
+        r.size |= if r.len() > 0 { SHARED } else { 0 };
+        Some(*r)
     }
     /// One more row with the same cells as the last one.
     pub(crate) fn repeat_row(&mut self, num: u32, style: Option<u16>) {

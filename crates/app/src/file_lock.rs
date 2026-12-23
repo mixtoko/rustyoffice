@@ -34,7 +34,7 @@ impl Holder {
 pub fn holder(path: &Path) -> Option<Holder> {
     let lock = beside(path)?;
     let v = fields(&content(&lock)?);
-    if mine(&v) || matches!(owner(&lock, &v, false), Owner::Nobody(_)) {
+    if mine(&v) || matches!(owner(&lock, &v, SHORT), Owner::Nobody(_)) {
         return None;
     }
     said(&v).map(|who| Holder { who, ours: v.get(4).is_some_and(|p| p.contains(OURS)) })
@@ -131,12 +131,15 @@ enum Owner {
 fn hold(f: &std::fs::File) {
     // Whoever is looking at it lets go at once. Where it cannot be held it stays as it is.
     if cfg!(unix) {
-        let _ = patient(true, || f.try_lock_shared());
+        let _ = patient(LONG, || f.try_lock_shared());
     }
 }
+/// Times to try again, 5 ms each: in the thread that writes them, and where the window waits.
+const LONG: u32 = 50;
+const SHORT: u32 = 4;
 /// Tries again for a moment while somebody else has it.
-fn patient(wait: bool, take: impl Fn() -> Result<(), std::fs::TryLockError>) -> Result<(), std::fs::TryLockError> {
-    for _ in 0..if wait { 50 } else { 0 } {
+fn patient(times: u32, take: impl Fn() -> Result<(), std::fs::TryLockError>) -> Result<(), std::fs::TryLockError> {
+    for _ in 0..times {
         match take() {
             Err(std::fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(5)),
             r => return r,
@@ -144,8 +147,8 @@ fn patient(wait: bool, take: impl Fn() -> Result<(), std::fs::TryLockError>) -> 
     }
     take()
 }
-/// `wait`: somebody may be only looking at it.
-fn owner(lock: &Path, v: &[String], wait: bool) -> Owner {
+/// `times`: to wait for somebody that is only looking at it. Not for those of another computer or user.
+fn owner(lock: &Path, v: &[String], times: u32) -> Owner {
     let (Some(who), Some(at), Some(p)) = (v.get(1), v.get(2), v.get(4)) else { return Owner::Somebody };
     if *who != login() || *at != crate::platform::host_name() || at.is_empty() {
         return Owner::Somebody;
@@ -159,7 +162,7 @@ fn owner(lock: &Path, v: &[String], wait: bool) -> Owner {
     // Some folders only let hold what can be written.
     let Ok(f) = std::fs::OpenOptions::new().read(true).write(true).open(lock).or_else(|_| std::fs::File::open(lock)) else { return Owner::Somebody };
     if cfg!(unix) {
-        match patient(wait, || f.try_lock()) {
+        match patient(times, || f.try_lock()) {
             Ok(()) => return Owner::Nobody(f),
             Err(std::fs::TryLockError::WouldBlock) => return Owner::Somebody,
             // Nothing can be held there: by the process, if its number means the same here.
@@ -206,7 +209,7 @@ fn create(lock: &Path) -> std::io::Result<std::fs::File> {
 /// Deletes the one that says `text`, if it was left behind. What was open is closed when it is over: in some
 /// folders of the network, until then nobody can make another one with its name.
 fn clear(lock: &Path, text: &str) -> bool {
-    matches!(owner(lock, &fields(text), true), Owner::Nobody(old) if remove_if(lock, &old, text))
+    matches!(owner(lock, &fields(text), LONG), Owner::Nobody(old) if remove_if(lock, &old, text))
 }
 /// Puts ours beside a document, unless somebody else has theirs.
 fn put(path: &Path) -> Option<Put> {
@@ -515,6 +518,31 @@ mod tests {
                 assert!(!lock.exists());
             }
         });
+    }
+    /// Several that look at one left behind at once: none says that it is open.
+    #[test]
+    #[cfg(unix)]
+    fn looking_at_the_same_time_is_not_having_it_open() {
+        let d = testdir::TempDir::new("file-lock-both-look");
+        let (p, lock) = (d.join("a.odt"), d.join(".~lock.a.odt#"));
+        std::fs::write(&p, "x").unwrap();
+        std::fs::write(&lock, of(3)).unwrap();
+        let other = std::fs::File::open(&lock).unwrap();
+        other.try_lock().unwrap();
+        // Somebody that does not let go has it, and that is said soon: the window is waiting.
+        let start = std::time::Instant::now();
+        assert!(holder(&p).is_some_and(|h| h.ours) && start.elapsed() >= Duration::from_millis(20));
+        std::thread::scope(|s| {
+            let h = s.spawn(|| owner(&lock, &fields(&of(3)), LONG));
+            std::thread::sleep(Duration::from_millis(10));
+            drop(other);
+            assert!(matches!(h.join().unwrap(), Owner::Nobody(_)));
+        });
+        // Those of others are not waited for.
+        std::fs::write(&lock, ",ana,pc1,,file:///home/ana/x;").unwrap();
+        let other = std::fs::File::open(&lock).unwrap();
+        other.try_lock().unwrap();
+        assert!(holder(&p).is_some_and(|h| !h.ours));
     }
     /// Somebody looking at it holds it whole for an instant.
     #[test]

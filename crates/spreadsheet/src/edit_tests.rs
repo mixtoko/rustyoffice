@@ -715,6 +715,121 @@ fn lookups_after_inserting_inside_of_what_they_read() {
     assert_eq!(all(&g), all(&l));
 }
 
+/// The same with a table, also when the formula names its own row of this one or of another one.
+#[test]
+fn lookups_in_a_table_after_inserting_inside_of_it() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "Id"), ("B1", "Precio"), ("C1", "Uds"), ("D1", "Fila"), ("E1", "Dos"), ("A2", "1"), ("B2", "10"), ("C2", "5"), ("A3", "2"), ("B3", "20"), ("C3", "6"), ("A4", "3"), ("B4", "30"), ("C4", "7")]);
+    let t = e.create_table(&mut l, 0, Range::read("A1:E4").unwrap(), true, None).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    e.write(&mut l, 1, vec![(0, 0, "Id".into()), (0, 1, "Busca".into()), (1, 0, "2".into()), (2, 0, "3".into())]).unwrap();
+    let u = e.create_table(&mut l, 1, Range::read("A1:B3").unwrap(), true, None).unwrap();
+    e.write(&mut l, 1, vec![(1, 1, format!("=BUSCARV({u}[@Id];{t};2;0)")), (0, 6, format!("=BUSCARV(2;{t};2;0)")), (1, 6, format!("=INDICE({t};2;2)"))]).unwrap();
+    put(&mut e, &mut l, &[("D3", &format!("=INDICE({t}[@[Id]:[Uds]];1;3)")), ("E3", &format!("=INDICE({t}[Precio];{t}[@Id]+1)")), ("H1", &format!("=INDICE({t}[Precio];2)"))]);
+    let seen = |l: &Workbook, v: [&str; 3]| (v.map(|c| ve(l, 0, c)), ["B2", "G1", "G2"].map(|c| ve(l, 1, c)));
+    assert_eq!(seen(&l, ["D3", "E3", "H1"]), (["6".into(), "30".into(), "20".into()], ["20", "20", "20"].map(String::from)));
+    e.insert(&mut l, 0, Axis2::Rows, 2, 1).unwrap();
+    assert_eq!(seen(&l, ["D4", "E4", "H1"]), (["6".into(), "20".into(), "0".into()], ["20", "20", "0"].map(String::from)));
+    e.undo(&mut l, false);
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    assert_eq!(seen(&l, ["E3", "F3", "I1"]), (["20".into(), "30".into(), "20".into()], ["0", "0", "0"].map(String::from)));
+}
+
+/// A table with nothing but data, named whole: nothing in it is computed again.
+#[test]
+fn a_table_of_data_after_inserting_inside_of_it() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "Id"), ("B1", "Precio"), ("A2", "1"), ("B2", "10"), ("A3", "2"), ("B3", "20"), ("A4", "3"), ("B4", "30")]);
+    let t = e.create_table(&mut l, 0, Range::read("A1:B4").unwrap(), true, None).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    // A name of the table, and one of that name.
+    e.define_name(&mut l, None, "Todo", None, &t).unwrap();
+    e.define_name(&mut l, None, "Otro", None, "Todo").unwrap();
+    e.write(&mut l, 1, vec![(0, 0, format!("=INDICE({t};2;2)")), (1, 0, format!("=BUSCARV(2;{t};2;0)")), (2, 0, format!("=INDICE({t}[Precio];2)")), (3, 0, "=INDICE(Otro;2;2)".into())]).unwrap();
+    let seen = |l: &Workbook| ["A1", "A2", "A3", "A4"].map(|c| ve(l, 1, c));
+    assert_eq!(seen(&l), ["20", "20", "20", "20"]);
+    e.insert(&mut l, 0, Axis2::Rows, 2, 1).unwrap();
+    assert_eq!(seen(&l), ["0", "20", "0", "0"]);
+    e.undo(&mut l, false);
+    e.insert(&mut l, 0, Axis2::Rows, 2, -1).unwrap();
+    assert_eq!(seen(&l), ["30", "#N/D", "30", "30"]);
+    e.undo(&mut l, false);
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    assert_eq!(seen(&l), ["0", "0", "20", "0"]);
+}
+
+/// A name may be of cells, of a table, of one of its columns, of another name or of a list of values.
+#[test]
+fn names_of_tables_and_of_other_names() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "Id"), ("B1", "Precio"), ("A2", "1"), ("B2", "10"), ("A3", "2"), ("B3", "20"), ("A4", "3"), ("B4", "30")]);
+    let t = e.create_table(&mut l, 0, Range::read("A1:B4").unwrap(), true, None).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    let sheet = l.sheets[0].name.clone();
+    for (n, is) in [("Todo", &*t), ("Col", &format!("{t}[Precio]")), ("Otro", "Todo"), ("Rango", &format!("{sheet}!$A$2:$B$4")), ("Rango2", "Rango"), ("Doble", &format!("{t}[Precio]*2")), ("Lista", "{1;2;3}"), ("Vuelta", "Vuelta2"), ("Vuelta2", "Vuelta")] {
+        e.define_name(&mut l, None, n, None, is).unwrap();
+    }
+    let v = [
+        ("SUMA(Col)", "60"), ("SUMA(Todo)", "66"), ("SUMA(Otro)", "66"), ("SUMA(Rango)", "66"), ("SUMA(Rango2)", "66"), ("SUMA(Doble)", "120"), ("SUMA(Lista)", "6"),
+        ("INDICE(Col;2)", "20"), ("INDICE(Otro;2;2)", "20"), ("BUSCARV(3;Rango2;2;0)", "30"), ("COINCIDIR(20;Col;0)", "2"), ("CONTAR.SI(Col;\">15\")", "2"), ("SUMAPRODUCTO(Col;Col)", "1400"), ("MAX(Col)-1", "29"),
+        ("FILAS(Todo)", "3"), ("INDICE(Lista;2)", "2"), ("SUMAPRODUCTO(Col*2)", "120"),
+    ];
+    for (k, (f, r)) in v.iter().enumerate() {
+        e.write(&mut l, 1, vec![(k as u32, 9, format!("={f}"))]).unwrap();
+        assert_eq!(ve(&l, 1, &format!("J{}", k + 1)), *r, "{f}");
+    }
+    e.write(&mut l, 1, vec![(40, 9, "=SUMA(Vuelta)".into())]).unwrap();
+    // What they read changes, and they do too.
+    put(&mut e, &mut l, &[("B2", "110")]);
+    assert_eq!(["J1", "J3", "J5", "J6"].map(|c| ve(&l, 1, c)), ["160", "166", "166", "320"]);
+    let g = saved(&mut e, &l);
+    assert_eq!(all(&g), all(&l));
+}
+
+/// Only what reads other cells is computed again: a book with many lookups takes no longer for a row above them.
+#[test]
+fn what_is_computed_again_after_inserting() {
+    use crate::structure::Op;
+    let (mut l, mut e) = empty();
+    e.add_sheet(&mut l, 0).unwrap();
+    put(&mut e, &mut l, &[("A1", "1"), ("A2", "2"), ("A3", "4"), ("A4", "8")]);
+    let name = l.sheets[0].name.clone();
+    let texts = [format!("=SUMA({name}!A2:A3)"), format!("=SUMA({name}!A2:INDICE({name}!A1:A4;3))"), format!("=SUMA('{name}'!$A$1:$A$4;B9)"), format!("={name}!A3*2"), "=SUMA(B7:B8)".into(), "=SUMA(B7:INDICE(B8;1))".into()];
+    e.write(&mut l, 1, texts.iter().enumerate().map(|(k, t)| (k as u32, 0, t.clone())).collect()).unwrap();
+    let rows = |l: &Workbook, op: Op, i: usize| crate::structure::looks_at_places(l, i, &op).into_iter().map(|p| p.1).collect::<Vec<_>>();
+    let shift = |en, n| Op::Shift { axis: Axis2::Rows, en, n };
+    assert_eq!(rows(&l, shift(8, 1), 0), [0u32; 0]);
+    // The second is a range that only computing it says.
+    assert_eq!(rows(&l, shift(0, 1), 0), [1]);
+    assert_eq!(rows(&l, shift(2, 1), 0), [0, 1, 2]);
+    assert_eq!(rows(&l, shift(2, -1), 0), [0, 1, 2, 3]);
+    assert_eq!(rows(&l, shift(6, 1), 1), [5]);
+    assert_eq!(rows(&l, shift(7, 1), 1), [4, 5]);
+    e.insert(&mut l, 0, Axis2::Rows, 2, 1).unwrap();
+    let g = saved(&mut e, &l);
+    assert_eq!(all(&g), all(&l));
+}
+
+/// `Hoja1:Hoja2!A1:A2` stays when the rows of one of them move, and there are other cells there.
+#[test]
+fn the_same_cells_of_several_sheets_after_inserting() {
+    let (mut l, mut e) = empty();
+    e.add_sheet(&mut l, 0).unwrap();
+    e.add_sheet(&mut l, 1).unwrap();
+    for i in 0..2 {
+        e.write(&mut l, i, vec![(0, 0, "1".into()), (1, 0, "2".into()), (2, 0, "4".into())]).unwrap();
+    }
+    let (a, b) = (l.sheets[0].name.clone(), l.sheets[1].name.clone());
+    e.write(&mut l, 2, vec![(0, 0, format!("=SUMA({a}:{b}!A1:A2)")), (1, 0, "=A1*10".into())]).unwrap();
+    assert_eq!((ve(&l, 2, "A1"), ve(&l, 2, "A2")), ("6".into(), "60".into()));
+    e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+    assert_eq!((ve(&l, 2, "A1"), ve(&l, 2, "A2")), ("4".into(), "40".into()));
+    e.insert(&mut l, 1, Axis2::Rows, 0, -1).unwrap();
+    assert_eq!((ve(&l, 2, "A1"), ve(&l, 2, "A2")), ("7".into(), "70".into()));
+    let g = saved(&mut e, &l);
+    assert_eq!(all(&g), all(&l));
+}
+
 /// Cut cells go to another sheet with everything that names them, from any sheet.
 #[test]
 fn cells_cut_to_another_sheet() {
@@ -783,4 +898,29 @@ fn what_a_csv_loses_of_a_new_workbook() {
     assert!(e.csv_losses(&l).is_empty());
     e.package.set("xl/charts/chart1.xml", b"<c/>".to_vec());
     assert_eq!(e.csv_losses(&l).len(), 1);
+}
+
+/// A wrong result that came in the file, computed again, is saved right though nothing was edited.
+#[test]
+fn computed_again_it_can_be_saved() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "20"), ("A2", "40"), ("A3", "=A1+A2"), ("A4", "=A3*2")]);
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let part = "xl/worksheets/sheet1.xml";
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    assert!(x.contains("<v>60</v>"));
+    q.set(part, x.replace("<v>60</v>", "<v>10</v>").into_bytes());
+    let mut q = Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    assert_eq!((ve(&l, 0, "A3").as_str(), e.is_modified()), ("10", false));
+    e.recalculate_all(&mut l).unwrap();
+    assert_eq!((ve(&l, 0, "A3").as_str(), ve(&l, 0, "A4").as_str(), e.is_modified()), ("60", "120", true));
+    assert_eq!(e.can(), (false, false));
+    let g = saved(&mut e, &l);
+    assert_eq!((ve(&g, 0, "A3").as_str(), ve(&g, 0, "A4").as_str()), ("60", "120"));
+    // Right already: there is nothing to save.
+    e.mark_saved();
+    e.recalculate_all(&mut l).unwrap();
+    assert!(!e.is_modified());
 }

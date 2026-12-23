@@ -435,6 +435,8 @@ impl DocReader<'_> {
                     let i = x.attr("instr").unwrap_or("").to_string();
                     match field_kind(&i) {
                         FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
+                        // Struck out whole, as the ones with marks.
+                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => {}
                         t => {
                             let mut c = base.clone();
                             if let Some(r) = x.find("rPr") {
@@ -445,7 +447,8 @@ impl DocReader<'_> {
                                 FieldKind::Live => live_field(&i, x.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
-                            self.put(v, &c.into(), k, 0, false);
+                            let id = x.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
+                            self.put(v, &c.into(), k, id, false);
                         }
                     }
                 }
@@ -518,9 +521,10 @@ impl DocReader<'_> {
                             let inside = self.fields.iter().all(|k| k.result && k.kind == FieldKind::Other);
                             match field_kind(&k.instr) {
                                 _ if self.deleted || c.hidden => {}
-                                FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, 0, false),
-                                FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, 0, false),
-                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), 0, false),
+                                // Its end stands for all of it (`shown_field`).
+                                FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, x.id, false),
+                                FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, x.id, false),
+                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), x.id, false),
                                 FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
                                         let outer = std::mem::replace(&mut self.form, k.form);
