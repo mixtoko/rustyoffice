@@ -194,7 +194,7 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         v.sort_unstable();
         v
     };
-    let k = d.roll(17);
+    let k = d.roll(20);
     println!("== {k} in {i}, {f} {c} {n} {r:?}");
     // Some cannot be done, and then nothing changes.
     let _ = match k {
@@ -224,7 +224,18 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         13 => e.sort(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, c, n > 0),
         14 => e.show_rows(l, i, true, &[(f, f + 1)], n > 0),
         15 => e.write(l, i, vec![(f, c, d.one(&["5", "", "hola", "=A1*2", "=SUMA(Uno!A1:B4)", "texto largo que no cabe"]).to_string())]),
-        _ => e.whole(l, (i, r), |e, l| e.unrecorded(|e| e.merge(l, i, r))),
+        16 => e.whole(l, (i, r), |e, l| e.unrecorded(|e| e.merge(l, i, r))),
+        17 => {
+            let clip = Editor::copy(l, d.roll(l.sheets.len()), r, String::new(), false);
+            e.paste(l, i, Range::single(d.roll(12) as u32, d.roll(7) as u32), &clip, false).map(|_| ())
+        }
+        18 => {
+            let def = crate::rules::Definition { kind: "expression".into(), formulas: vec![format!("A{}>1", f + 1)], ..Default::default() };
+            let mut v: Vec<_> = (0..l.sheets[i].conditional.len()).map(|k| crate::rules::NewRule { ranges: l.sheets[i].conditional[k].ranges.clone(), source: crate::rules::RuleSource::Equals(k as u32) }).collect();
+            v.push(crate::rules::NewRule { ranges: vec![r], source: crate::rules::RuleSource::New(def, None) });
+            e.conditional(l, i, v)
+        }
+        _ => e.validate(l, i, r, Some(crate::validation::Validation { class: crate::validation::Class::Own, f1: format!("B{}>0", f + 1), ..Default::default() })),
     };
     format!("{k} in {i}, {f} {c} {n}")
 }
@@ -279,6 +290,97 @@ fn as_reading_it_again() {
     }
 }
 
+/// The parts of a file, with an element in each line. The results of the formulas are apart: saving
+/// has compared the ones there are with the workbook, and the ones that are not there are computed
+/// when it is opened.
+fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, String> {
+    let mut q = Package::from_bytes(saved(e, l)).unwrap();
+    let mut v = std::collections::BTreeMap::new();
+    for n in q.names().map(String::from).collect::<Vec<_>>() {
+        let b = q.part(&n).unwrap();
+        // An empty row may be written in two ways.
+        let mut s = String::from_utf8_lossy(&b).replace("\"></row>", "\"/>").replace("><", ">\n<");
+        // Nor does the order of what a row or a cell says matter, and `spans` is
+        // only a hint that goes when the row is written again.
+        let sorted = |x: &str| {
+            let name = ["<row ", "<c "].into_iter().find(|n| x.starts_with(n))?;
+            let mut v: Vec<String> = crate::chunks::attributes(&x[name.len()..]).filter(|a| a.0 != "spans").map(|a| format!("{}=\"{}\"", a.0, a.1)).collect();
+            v.sort();
+            Some(format!("{name}{}{}", v.join(" "), if x.ends_with("/>") { "/>" } else { ">" }))
+        };
+        // A row that says nothing may not be there.
+        let nothing = |x: &str| x.strip_prefix("<row r=\"").and_then(|x| x.strip_suffix("\"/>")).is_some_and(|x| !x.contains('"'));
+        s = s.lines().filter(|x| !nothing(x)).map(|x| sorted(x).unwrap_or_else(|| x.into()) + "\n").collect();
+        if let Some(i) = e.parts.iter().position(|p| p.eq_ignore_ascii_case(&n)) {
+            let mut formula = false;
+            let place = |x: &str| crate::chunks::attributes(x.strip_prefix("<c ")?.trim_end_matches('>')).find(|a| a.0 == "r").and_then(|a| crate::cell_ref(a.1));
+            s = s.lines().filter_map(|x| {
+                let at = place(x);
+                if let Some((f, c)) = at {
+                    formula = l.sheets[i].formula(f, c).is_some() || l.sheets[i].arrays.covering(f, c).is_some();
+                }
+                match at {
+                    Some(_) if formula => Some(format!("{}\n", ["/", " t=\"e\"", " t=\"str\"", " t=\"b\""].iter().fold(x.to_string(), |x, t| x.replace(t, "")))),
+                    _ => (!formula || !x.starts_with("<v>") && x != "</c>").then(|| format!("{x}\n")),
+                }
+            }).collect();
+        }
+        v.insert(n, s);
+    }
+    v
+}
+/// The same changes writing the rows of the parts each time and only when saving give the same
+/// workbook and the same file, part by part.
+#[test]
+fn as_writing_the_rows_each_time() {
+    use crate::later::{AT_ONCE, LATER};
+    let of = |n: &str, usual: u64| std::env::var(n).map_or(usual, |n| n.parse().unwrap());
+    let before = LATER.get();
+    for seed in of("FROM", 0)..of("UNTIL", 120) {
+        let mut d = Dice(seed.wrapping_mul(104_729) + 11);
+        let b = book(&mut d, seed as usize);
+        let state = d.0;
+        let [slow, fast] = [true, false].map(|slow| {
+            AT_ONCE.set(slow);
+            let mut d = Dice(state);
+            let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+            let mut e = Editor::new(b.clone(), false).unwrap();
+            let mut v = vec![];
+            // Read without its result, a formula is as tall as its text: rows are compared until one may be.
+            let mut heights = true;
+            for _ in 0..9 {
+                change(&mut d, &mut l, &mut e);
+                if d.roll(8) == 0 {
+                    e.undo(&mut l, false);
+                }
+                if d.roll(12) == 0 {
+                    e.undo(&mut l, true);
+                }
+                heights &= !l.sheets.iter().any(|h| h.formulas.iter().any(|x| h.cell(x.0, x.1 as u32).is_some_and(|c| l.styles.style(c.style).wrap_text)));
+                // The file does not say that a hidden row had its height fixed.
+                let mut read = l.clone();
+                for h in read.sheets.iter_mut().map(std::sync::Arc::make_mut) {
+                    let height = h.height.clone();
+                    h.fixed_heights.retain(|f| height.size(*f) > 0.);
+                }
+                let (cells, rows) = seen(&read);
+                v.push(((cells, if heights { rows } else { String::new() }), (d.roll(4) == 0).then(|| parts_of(&mut e, &l))));
+            }
+            v.push((Default::default(), Some(parts_of(&mut e, &l))));
+            AT_ONCE.set(false);
+            v
+        });
+        for (n, (a, b)) in slow.iter().zip(&fast).enumerate() {
+            same(&a.0, &b.0, &format!("seed {seed}, change {n}"));
+            let (Some(a), Some(b)) = (&a.1, &b.1) else { continue };
+            assert!(a.keys().eq(b.keys()));
+            for (part, x) in a {
+                same(&(x.clone(), String::new()), &(b[part].clone(), String::new()), &format!("seed {seed}, change {n}, {part}"));
+            }
+        }
+    }
+    assert!(LATER.get() > before);
+}
 /// The rows laid again at once are those put cell by cell: what is seen, what is saved and what is undone.
 #[test]
 fn laid_rows_are_the_same() {

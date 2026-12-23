@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **Inserting and removing rows and columns in a big sheet takes half as long again**, and renaming one a third less, with a third less
+  memory: the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
+- Pasting many cells that bring conditional formats or validation takes about half as long.
+
 ### Fixed
 - **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
   the index already had.

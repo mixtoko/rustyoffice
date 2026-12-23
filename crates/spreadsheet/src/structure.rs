@@ -726,33 +726,59 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
     Ok(())
 }
 
+/// How the rows of a part are written again.
+pub(crate) struct Walk<'a> {
+    pub h: &'a crate::Sheet,
+    /// What has moved its rows and columns, in order.
+    pub ops: &'a [Op],
+    /// What its formulas lack: the name of the sheet that changes, whether it is this one, and what
+    /// is done to it. `None`: `h` is already as it has to be.
+    pub fixing: Option<(&'a str, bool, &'a Op)>,
+}
+impl Walk<'_> {
+    fn range(&self, r: Range) -> Option<Range> {
+        self.ops.iter().try_fold(r, |r, op| move_range(r, op))
+    }
+    fn row(&self, f: u32) -> Option<u32> {
+        self.range(Range { f0: f, c0: 0, f1: f, c1: MAX_COLS - 1 }).map(|r| r.f0)
+    }
+    fn column(&self, c: u32) -> Option<u32> {
+        self.range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).map(|r| r.c0)
+    }
+    /// The formula to be written for a cell of the part.
+    fn formula(&self, f: u32, c: u32) -> Option<String> {
+        match self.fixing {
+            Some((sheet, own, op)) => self.h.formula(f, c).map(|t| fix(&t, own, sheet, op).unwrap_or(t)),
+            None => self.range(Range::single(f, c)).and_then(|r| self.h.formula(r.f0, r.c0)),
+        }
+    }
+}
+
 /// Rows of the sheet with the cells in their new place and the formulas fixed. It goes over every
 /// cell of the sheet: a big one is shared out among several threads.
-fn fix_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet: &str, op: &Op) -> Result<String, Error> {
+pub(crate) fn fix_rows(s: &str, pre: &str, w: &Walk) -> Result<String, Error> {
     const BIG: usize = 1 << 20;
     let starts = if s.len() < BIG { None } else { share_out(s, pre, threads()) };
-    let Some(starts) = starts.filter(|v| v.len() > 1) else { return fix_some_rows(s, pre, l, i, custom, sheet, op) };
+    let Some(starts) = starts.filter(|v| v.len() > 1) else { return fix_some_rows(s, pre, w) };
     let parts: Vec<Result<String, Error>> = std::thread::scope(|scope| {
         let ends = starts[1..].iter().map(|x| x.0).chain([s.len()]);
-        let hs: Vec<_> = starts.iter().zip(ends).map(|(a, b)| scope.spawn(move || fix_some_rows(&s[a.0..b], pre, l, i, custom, sheet, op))).collect();
+        let hs: Vec<_> = starts.iter().zip(ends).map(|(a, b)| scope.spawn(move || fix_some_rows(&s[a.0..b], pre, w))).collect();
         hs.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(Error::Corrupt("fila incompleta".into())))).collect()
     });
     Ok(parts.into_iter().collect::<Result<Vec<_>, _>>()?.concat())
 }
-fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet: &str, op: &Op) -> Result<String, Error> {
-    let h = &l.sheets[i];
+fn fix_some_rows(s: &str, pre: &str, w: &Walk) -> Result<String, Error> {
     let mut o = String::with_capacity(s.len() + s.len() / 8);
-    let moves = custom && op.moves();
+    let moves = !w.ops.is_empty();
     // Where each column goes: the same for all the rows.
-    let columns = moves && !matches!(op, Op::Shift { axis: Axis2::Rows, .. } | Op::Rows(_) | Op::Gone(_));
+    let columns = w.ops.iter().any(|op| matches!(op, Op::Shift { axis: Axis2::Columns, .. }));
     let mut f_ant: Option<u32> = None;
     let mut at = 0;
     while let Some(row) = open(s, at)? {
         at = row.end;
         let f = attributes(row.attrs).find(|a| a.0 == "r").map(|a| a.1).and_then(|r| r.parse::<u32>().ok()).map_or(f_ant.map_or(0, |f| f + 1), |r| r.saturating_sub(1));
         f_ant = Some(f);
-        let fresh = if moves { move_range(Range { f0: f, c0: 0, f1: f, c1: MAX_COLS - 1 }, op).map(|r| r.f0) } else { Some(f) };
-        let Some(g) = fresh else {
+        let Some(g) = w.row(f) else {
             if !row.blank {
                 at = end_of_parent(s, at)?;
             }
@@ -768,7 +794,7 @@ fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet
         o.push('>');
         if !row.blank && pre.is_empty() {
             let begin = o.len();
-            if let Some(end) = fix_plain_row(&mut o, s, at, h, (f, g), columns, custom, sheet, op) {
+            if let Some(end) = fix_plain_row(&mut o, s, at, w, (f, g), columns) {
                 at = end;
                 o.push_str("</row>");
                 continue;
@@ -786,7 +812,7 @@ fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet
             let own = attributes(c.attrs).find(|a| a.0 == "r").map(|a| a.1);
             let x = own.and_then(cell_ref).map_or(col, |r| r.1);
             col = x + 1;
-            let position = if columns { move_range(Range { f0: f, c0: x, f1: f, c1: x }, op).map(|r| r.c0) } else { Some(x) };
+            let position = if columns { w.column(x) } else { Some(x) };
             let Some(y) = position else {
                 at = past(c.end)?;
                 continue;
@@ -810,7 +836,7 @@ fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet
                 }
             }
             if !c.blank {
-                fix_inside(&mut o, s, &mut at, c.end, |o, e| fix_f(o, s, e, pre, h, (f, x), custom, sheet, op))?;
+                fix_inside(&mut o, s, &mut at, c.end, |o, e| fix_f(o, s, e, pre, w, (f, x)))?;
             } else {
                 o.push_str(&s[at..c.end]);
                 at = c.end;
@@ -825,10 +851,9 @@ fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet
 }
 /// Writes the cells of a row, from `at`, with their new places, and returns where the row ends. Only a
 /// row as programs write them; `None` for any other.
-#[allow(clippy::too_many_arguments)]
-fn fix_plain_row(o: &mut String, s: &str, mut at: usize, h: &crate::Sheet, (f, g): (u32, u32), columns: bool, custom: bool, sheet: &str, op: &Op) -> Option<usize> {
+fn fix_plain_row(o: &mut String, s: &str, mut at: usize, w: &Walk, (f, g): (u32, u32), columns: bool) -> Option<usize> {
     let b = s.as_bytes();
-    let moves = custom && op.moves();
+    let moves = !w.ops.is_empty();
     // From where on it has not been written yet, unless it belongs to a cell that goes.
     let mut done = Some(at);
     let mut x = 0;
@@ -848,7 +873,7 @@ fn fix_plain_row(o: &mut String, s: &str, mut at: usize, h: &crate::Sheet, (f, g
                 if !moves {
                     continue;
                 }
-                let to = if columns { move_range(Range::single(f, x), op).map(|r| r.c0) } else { Some(x) };
+                let to = if columns { w.column(x) } else { Some(x) };
                 done = to.map(|y| {
                     o.push_str("<c r=\"");
                     push_cell(o, g, y);
@@ -859,7 +884,7 @@ fn fix_plain_row(o: &mut String, s: &str, mut at: usize, h: &crate::Sheet, (f, g
                 let e = next(s, i).ok()??;
                 if let Some(d) = done {
                     o.push_str(&s[d..i]);
-                    fix_f(o, s, &e, "", h, (f, x), custom, sheet, op);
+                    fix_f(o, s, &e, "", w, (f, x));
                     done = Some(e.end);
                 }
                 at = e.end;
@@ -913,25 +938,24 @@ fn fix_inside(o: &mut String, s: &str, at: &mut usize, mut i: usize, mut formula
     *at = end;
     Ok(())
 }
-#[allow(clippy::too_many_arguments)]
-fn fix_f(o: &mut String, s: &str, e: &Chunk, pre: &str, h: &crate::Sheet, p: (u32, u32), custom: bool, sheet: &str, op: &Op) {
+fn fix_f(o: &mut String, s: &str, e: &Chunk, pre: &str, w: &Walk, p: (u32, u32)) {
     // Shared ones are written out whole: once moved they are no longer equal to each other.
     let kind = e.attr("t");
     let shared = kind == Some("shared");
-    let Some(t) = h.formula(p.0, p.1) else {
-        if custom && op.moves() && kind == Some("dataTable") {
-            let moved = |k: &str| e.attr(k).and_then(Range::read).and_then(|r| move_range(r, op)).map(|r| r.a1());
+    let moves = !w.ops.is_empty();
+    let Some(fresh) = w.formula(p.0, p.1) else {
+        if moves && kind == Some("dataTable") {
+            let moved = |k: &str| e.attr(k).and_then(Range::read).and_then(|r| w.range(r)).map(|r| r.a1());
             let v: Vec<(&str, Option<String>)> = ["ref", "r1", "r2"].into_iter().filter_map(|k| Some((k, Some(moved(k)?)))).collect();
             let _ = write!(o, "<{pre}f{}/>", with_attrs(e.attrs, &v));
             return;
         }
         return o.push_str(e.all(s));
     };
-    let fresh = fix(&t, custom, sheet, op).unwrap_or(t);
     o.push('<');
     o.push_str(pre);
     o.push('f');
-    let area = if custom && op.moves() && !shared { e.attr("ref").and_then(Range::read).and_then(|r| move_range(r, op)) } else { None };
+    let area = if moves && !shared { e.attr("ref").and_then(Range::read).and_then(|r| w.range(r)) } else { None };
     match area {
         _ if shared => push_attrs(o, e.attrs, &["t", "si", "ref"]),
         Some(r) => {
@@ -987,6 +1011,9 @@ impl Editor {
     }
     /// Applies the operation to the whole workbook.
     fn operate(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
+        if self.operate_later(l, i, op)? {
+            return Ok(());
+        }
         self.dump(l)?;
         if op.moves() && self.write_results(l)? {
             self.dump(l)?;
@@ -1020,7 +1047,8 @@ impl Editor {
                 },
                 |f, pre, o| {
                     if touches_rows {
-                        o.push_str(&fix_rows(f, pre, l, j, custom, &name, op)?);
+                        let ops = if custom && op.moves() { std::slice::from_ref(op) } else { &[] };
+                        o.push_str(&fix_rows(f, pre, &Walk { h: &l.sheets[j], ops, fixing: Some((&name, custom, op)) })?);
                     } else {
                         o.push_str(f);
                     }
@@ -1031,7 +1059,7 @@ impl Editor {
             r?;
             q.set(part, n.into_bytes());
             if touches_rows {
-                touched.push((j, crate::in_place::can(l, j, custom, op, &s)));
+                touched.push((j, crate::in_place::can(l, j, custom, op, &|f| crate::in_place::says_height(&s, f))));
             }
         }
         for (j, known) in touched {
@@ -1042,6 +1070,31 @@ impl Editor {
             }
         }
         self.operate_parts(i, &name, op)
+    }
+    /// The same for what is around the cells, when they are not in the parts.
+    pub(crate) fn fix_around(&mut self, i: usize, name: &str, op: &Op) -> R<()> {
+        for (j, part) in self.parts.iter().enumerate() {
+            let s = text(&self.package.part(part).map_err(err)?).map_err(err)?;
+            let custom = j == i;
+            if !custom && !(s.contains('!') || s.contains("&#") || s.contains(&*escape(name)) || s.contains(name)) {
+                continue;
+            }
+            let (n, r) = around(
+                &s,
+                |a, pre| {
+                    let r = fix_tree(&mut a.root, custom, name, op);
+                    if let (true, Op::Shift { axis: Axis2::Columns, en, n }) = (custom, op) {
+                        move_cols(a, pre, *en, *n);
+                    }
+                    Ok(r)
+                },
+                |_, _, _| Ok(()),
+            )
+            .map_err(err)?;
+            r?;
+            self.package.set(part, n.into_bytes());
+        }
+        Ok(())
     }
     /// Is there anything apart from the cells that uses what is going to be moved? Names, charts, validations and conditional formatting.
     pub(crate) fn is_used(&mut self, l: &Workbook, i: usize, op: &Op) -> R<bool> {
@@ -1132,7 +1185,7 @@ impl Editor {
         self.recompute(l, &what.into_iter().collect::<Vec<_>>(), &mut vec![]);
         Ok(())
     }
-    fn operate_parts(&mut self, i: usize, name: &str, op: &Op) -> R<()> {
+    pub(crate) fn operate_parts(&mut self, i: usize, name: &str, op: &Op) -> R<()> {
         let q = &mut self.package;
         let mentions = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escape(name)) || s.contains(name);
         // Defined names, charts, tables and pivot table sources.
@@ -1234,13 +1287,23 @@ impl Editor {
         self.package.refresh();
         let warnings = std::mem::take(&mut l.warnings);
         let kept = self.kept(l);
+        let unknown: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
         let mut n = Workbook::read_again(&mut self.package, &mut |_| {}, kept).map_err(err)?;
-        #[cfg(test)]
-        crate::in_place::check(&n, &Workbook::from_package(&mut self.package, &mut |_| {}).unwrap(), false);
+        let mut waiting: HashMap<String, Changes> = self.parts.drain(..).zip(self.k.drain(..)).filter(|x| x.1.moved.is_some()).collect();
         n.warnings = warnings;
         n.active = l.active;
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
-        self.k = vec![Changes::default(); self.parts.len()];
+        self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
+        // The part of these does not have their cells: they can only be the ones there were.
+        if !waiting.is_empty() || self.k.iter().enumerate().any(|(j, k)| k.moved.as_ref().is_some_and(|m| n.sheets.get(j).is_none_or(|h| h.truncated || h.rows.len() != m.count))) {
+            return Err(err(Error::Corrupt("hoja no válida".into())));
+        }
+        // Some that had no result may have it since it was read.
+        for ((k, h), was) in self.k.iter_mut().zip(&n.sheets).zip(unknown) {
+            k.results &= h.no_value.len() == was;
+        }
+        #[cfg(test)]
+        self.check_waiting(&n);
         self.forget_graph();
         self.late.moved();
         self.stale.all = true;
@@ -1703,7 +1766,7 @@ mod tests {
     fn rows_are_moved_whole() {
         let s = rows_of(6);
         let l = crate::reader::tests::workbook(&format!("<sheetData>{s}</sheetData>"), &[], "");
-        let moved = |axis, en, n| fix_rows(&s, "", &l, 0, true, "Uno", &Op::Shift { axis, en, n }).unwrap();
+        let moved = |axis, en, n| fix_rows(&s, "", &Walk { h: &l.sheets[0], ops: &[Op::Shift { axis, en, n }], fixing: Some(("Uno", true, &Op::Shift { axis, en, n })) }).unwrap();
         let down = moved(Axis2::Rows, 2, 1);
         assert!(down.starts_with("<row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c><c r=\"AB1\"><f>SUM(A1:A4)</f><v>1</v></c></row><row r=\"2\">"), "{down}");
         for x in ["<row x=\"a > b\" r=\"4\"><c r=\"B4\"><f>A4&amp;&quot;x&quot;</f><v>3</v></c></row>", "<row r=\"5\"><c r=\"A5\" t=\"inlineStr\"><is><t>f &lt; g</t></is></c><c r=\"B5\"><v>4</v></c></row>", "ref=\"A6:B6\">C6*2</f>", "<row ht=\"20\" customHeight=\"1\" r=\"7\"></row>"] {
@@ -1721,8 +1784,9 @@ mod tests {
         let l = crate::reader::tests::workbook(&format!("<sheetData>{s}</sheetData>"), &[], "");
         for (axis, en, n) in [(Axis2::Rows, 3, 2), (Axis2::Rows, 5000, -9000), (Axis2::Columns, 1, 1), (Axis2::Columns, 0, -1)] {
             let op = Op::Shift { axis, en, n };
-            let one = fix_some_rows(&s, "", &l, 0, true, "Uno", &op).unwrap();
-            assert!(fix_rows(&s, "", &l, 0, true, "Uno", &op).unwrap() == one, "{en} {n}");
+            let w = Walk { h: &l.sheets[0], ops: std::slice::from_ref(&op), fixing: Some(("Uno", true, &op)) };
+            let one = fix_some_rows(&s, "", &w).unwrap();
+            assert!(fix_rows(&s, "", &w).unwrap() == one, "{en} {n}");
         }
     }
 }
