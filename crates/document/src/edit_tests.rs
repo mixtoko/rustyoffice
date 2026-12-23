@@ -557,6 +557,46 @@ fn part(e: &mut Editor, n: &str) -> String {
     Package::from_bytes(b).unwrap().part(n).map(|x| String::from_utf8(x.to_vec()).unwrap()).unwrap_or_default()
 }
 
+/// The comments on no text of LibreOffice: only the reference, sometimes several together.
+#[test]
+fn comments_at_a_point_reply_resolve_and_delete() {
+    let mut e = editor_with(&format!("{}<w:p/>", p("Hola mundo cruel")));
+    let at = |e: &Editor, i| (pos_at(e, 0, i), pos_at(e, 0, i));
+    for (i, t) in [(7, "uno"), (8, "dos")] {
+        e.set_comment(at(&e, i), t).unwrap();
+    }
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let mut x = xml(&mut e);
+    while let Some(i) = x.find("<w:commentRange") {
+        let end = i + x[i..].find("/>").unwrap() + 2;
+        x.replace_range(i..end, "");
+    }
+    q.set("word/document.xml", x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let shown = |e: &Editor| -> Vec<(String, String)> {
+        let q = e.paragraph(e.start().p).unwrap();
+        q.chunks.iter().filter_map(|t| if let RunContent::Text(s) = &t.content { Some((s.clone(), t.prop.comment.as_deref()?.to_string())) } else { None }).collect()
+    };
+    assert_eq!(shown(&e), [("mundo".to_string(), "1 0".to_string())]);
+    assert_eq!((texts(&e), e.comment_at(pos_at(&e, 0, 7))), (vec!["Hola mundo cruel".to_string(), String::new()], Some(1)));
+    let s = at(&e, 0);
+    e.reply(s, 0, "respuesta").unwrap();
+    let r = e.doc.comments.iter().position(|c| c.text == "respuesta").unwrap();
+    assert_eq!(e.doc.comments[r].parent, Some(0));
+    assert_eq!(shown(&e)[0].1.split(' ').count(), 3);
+    e.resolve_comment(s, 1, true).unwrap();
+    assert!(e.doc.comments[1].resolved);
+    // Typing next to it leaves it in its place.
+    e.write(at(&e, 0), "Ay ", &[]).unwrap();
+    assert_eq!(shown(&e)[0].0, "mundo");
+    e.delete_comment(s, 0).unwrap();
+    assert_eq!((shown(&e), e.doc.comments[0].text.as_str()), (vec![("mundo".to_string(), "0".to_string())], "dos"));
+    e.undo(false).unwrap();
+    assert_eq!(e.doc.comments.len(), 3);
+    while e.undo(false).is_some() {}
+    assert_eq!(shown(&e), [("mundo".to_string(), "1 0".to_string())]);
+}
+
 #[test]
 fn comments_reply_resolve_and_delete() {
     let mut e = editor_with(&p("Hola mundo cruel"));

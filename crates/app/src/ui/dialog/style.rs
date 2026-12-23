@@ -4,7 +4,7 @@ use super::letters::{Character, FONT};
 use super::paragraph::{Form, LEFT, PAGES, STOP};
 use super::super::letters::{for_document, of_document};
 use super::*;
-use document::edit::{display_name, CharFormat, ParaChange, StyleInfo};
+use document::edit::{CharFormat, ParaChange, StyleInfo};
 
 const TABS: u8 = 100;
 pub(in super::super) const NAME: u8 = 101;
@@ -17,6 +17,8 @@ struct Style {
     id: String,
     /// Name, base and next style as they were.
     was: [String; 3],
+    /// The name as it is shown, in the language of the interface.
+    shown: String,
     based: usize,
     next: usize,
     /// The others of the same kind: their identifier and their name.
@@ -33,13 +35,15 @@ impl App {
             fields.extend(v);
             f
         });
-        fields.push((NAME, display_name(&s.data.name)));
+        let shown = super::super::writer_layout::styles::shown(s);
+        fields.push((NAME, shown.clone()));
         let place = |id: &str| others.iter().position(|o| o.0 == id).map_or(0, |i| i + 1);
         let f = Style {
             id: s.id.clone(),
             based: place(&s.data.based),
             next: place(&s.data.next),
             was: [s.data.name.clone(), s.data.based.clone(), s.data.next.clone()],
+            shown,
             others,
             letters,
             para,
@@ -64,7 +68,7 @@ impl Style {
 
 impl Content for Style {
     fn title(&self) -> String {
-        trf!("Modificar el estilo «{}»", display_name(&self.was[0]))
+        trf!("Modificar el estilo «{}»", self.shown)
     }
     fn width(&self) -> f32 {
         640.
@@ -121,7 +125,7 @@ impl Content for Style {
             return Err("El estilo necesita un nombre".into());
         }
         // The visible name stays as it was if it was only translated here.
-        let name = if name == display_name(&self.was[0]) { self.was[0].clone() } else { name };
+        let name = if name == self.shown { self.was[0].clone() } else { name };
         let letters = self.letters.changes(d).inspect_err(|_| {
             (self.page, d.focus) = (1, FONT);
         })?;

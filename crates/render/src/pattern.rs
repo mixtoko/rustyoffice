@@ -43,10 +43,22 @@ fn shaded(n: u32) -> [u8; 8] {
     })
 }
 
+/// Every pattern drawn here.
+pub const PATTERNS: [&str; 30] = [
+    "pct5", "pct10", "pct20", "pct25", "pct30", "pct40", "pct50", "pct60", "pct70", "pct75", "pct80", "pct90", "smCheck", "lgCheck", "dotGrid", "dotDmnd", "openDmnd", "solidDmnd", "smConfetti", "lgConfetti", "horzBrick", "diagBrick", "plaid", "sphere", "weave", "divot", "shingle",
+    "wave", "trellis", "zigZag",
+];
+/// The same name, if it is one of them.
+pub fn known(prst: &str) -> Option<&'static str> {
+    PATTERNS.into_iter().find(|p| *p == prst)
+}
+
 /// Repetitions of the pattern in the picture, and pixels of each point, so that it stays sharp.
 const TIMES: u32 = 8;
 const SCALE: u32 = 2;
 
+/// Side of the picture as it is repeated, in points.
+pub const SIDE: f32 = (8 * TIMES) as f32 * 0.75;
 /// How the picture is repeated: each point is a pixel of 96 per inch.
 pub const TILE: &str = "<tile sx='50000' sy='50000' algn='tl'/>";
 
@@ -83,6 +95,7 @@ mod tests {
     fn a_pattern_is_a_picture_with_both_colours() {
         let b = picture("lgCheck", 0xFF0000, Some(0x0000FF)).unwrap();
         assert_eq!(crate::canvas::image_size(&b).map(|s| (s.0, s.1)), Some((128, 128)));
+        assert!(PATTERNS.into_iter().all(|p| points(p).is_some()));
         assert!(picture("lgCheck", 0, None).is_some() && picture("none", 0, None).is_none());
     }
 }

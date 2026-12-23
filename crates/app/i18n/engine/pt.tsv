@@ -745,7 +745,6 @@ El documento tiene demasiadas formas: algunas no se ven.	O documento tem demasia
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Algum desenho do LibreOffice não se vê.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Há operações múltiplas que não se podem traduzir: fica o último valor.
-Los grupos de formas se guardan en ODS como formas sueltas.	Os grupos de formas são guardados em ODS como formas soltas.
 El número de intervalos va de 1 a 1000	O número de intervalos vai de 1 a 1000
 El periodo va de 2 a la cantidad de números	O período vai de 2 à quantidade de números
 Hacen falta al menos dos columnas con varios números	São precisas pelo menos duas colunas com vários números
@@ -1106,3 +1105,11 @@ las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otro
 las imágenes recortadas con una forma libre quedan rectangulares	as imagens recortadas com uma forma livre ficam retangulares
 falta lo que separa las celdas	falta o que separa as células
 los títulos de nivel 1 no están numerados	os títulos de nível 1 não estão numerados
+esa imagen no se puede leer	não é possível ler essa imagem
+el objeto es demasiado grande	o objeto é demasiado grande
+el objeto ya no está en el documento	o objeto já não está no documento
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt são guardados em ODS como grupos de formas.
+Elige antes dos objetos o más	Escolha primeiro dois ou mais objetos
+Elige antes un grupo pulsando en él	Escolha primeiro um grupo clicando nele
+Solo se pueden agrupar formas, líneas e imágenes	Só é possível agrupar formas, linhas e imagens
+este grupo no se puede separar	este grupo não pode ser separado

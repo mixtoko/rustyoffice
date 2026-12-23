@@ -280,7 +280,7 @@ impl SheetView {
     }
     /// The slicer under the mouse, if there is more of it than fits, or the timeline.
     pub fn slicer_under(&mut self, x: f32, y: f32) -> Option<usize> {
-        let i = self.object_at(x, y)?.0;
+        let i = self.object_at(x, y)?;
         let s = self.workbook.slicer(self.idx, i)?.clone();
         let (b, h) = (self.object_box(i)?, self.sheet()?);
         let z = self.geo(&h).z;

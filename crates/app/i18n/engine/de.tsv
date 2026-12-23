@@ -745,7 +745,6 @@ El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält z
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Eine LibreOffice-Zeichnung wird nicht angezeigt.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Einige Mehrfachoperationen sind nicht übertragbar: Ihr letzter Wert bleibt.
-Los grupos de formas se guardan en ODS como formas sueltas.	Formgruppen werden in ODS als einzelne Formen gespeichert.
 El número de intervalos va de 1 a 1000	Die Anzahl der Intervalle reicht von 1 bis 1000
 El periodo va de 2 a la cantidad de números	Der Zeitraum reicht von 2 bis zur Anzahl der Zahlen
 Hacen falta al menos dos columnas con varios números	Mindestens zwei Spalten mit mehreren Zahlen sind nötig
@@ -1106,3 +1105,11 @@ las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otro
 las imágenes recortadas con una forma libre quedan rectangulares	mit einer freien Form zugeschnittene Bilder werden rechteckig
 falta lo que separa las celdas	das Trennzeichen zwischen den Zellen fehlt
 los títulos de nivel 1 no están numerados	die Überschriften der Ebene 1 sind nicht nummeriert
+esa imagen no se puede leer	dieses Bild kann nicht gelesen werden
+el objeto es demasiado grande	das Objekt ist zu groß
+el objeto ya no está en el documento	das Objekt ist nicht mehr im Dokument
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt-Diagramme werden in ODS als Formengruppen gespeichert.
+Elige antes dos objetos o más	Wählen Sie zuerst zwei oder mehr Objekte aus
+Elige antes un grupo pulsando en él	Wählen Sie zuerst eine Gruppe durch Anklicken aus
+Solo se pueden agrupar formas, líneas e imágenes	Nur Formen, Linien und Bilder lassen sich gruppieren
+este grupo no se puede separar	diese Gruppe kann nicht aufgelöst werden

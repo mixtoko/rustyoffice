@@ -2,7 +2,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::dialog::{Dialog, Target, Value};
 use super::*;
-use document::edit::{display_name, CharFormat, ParaChange, ParaFormat, StyleInfo};
+use document::edit::{CharFormat, ParaChange, ParaFormat, StyleInfo};
 
 pub(super) struct Panel {
     pub from: usize,
@@ -15,6 +15,11 @@ enum Row {
     Title(&'static str),
     Collapse(usize),
     Style(usize),
+}
+
+/// Its name in the language of the interface.
+pub(in crate::ui) fn shown(e: &StyleInfo) -> String {
+    crate::lang::style_name(&e.data.name, e.own)
 }
 
 impl App {
@@ -33,7 +38,7 @@ impl App {
         let id = self.layout_tab();
         let mut l = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.list_styles())).unwrap_or_default();
         // In use first; paragraphs before characters, and then by name.
-        l.light_sort_by_key(|x| (x.uses == 0 && !x.default, x.character, x.data.name.to_lowercase()));
+        l.light_sort_by_key(|x| (x.uses == 0 && !x.default, x.character, shown(x).to_lowercase()));
         if let Some(p) = &mut self.writer_layout.styles {
             (p.list, p.tab) = (l, id);
         }
@@ -100,10 +105,10 @@ impl App {
                     }
                     self.label(o, if e.character { "a" } else { "¶" }, c[0] + 12., y + ROW_H / 2., 12., t.muted, false);
                     let buttons = if over { if e.own { 48. } else { 26. } } else { 0. };
-                    let name = display_name(&e.data.name);
+                    let name = shown(e);
                     let count = if e.uses > 0 { format!("{}", e.uses) } else { String::new() };
                     let wc = if count.is_empty() { 0. } else { self.width(&count, 12., false) + 8. };
-                    self.clipped(o, &name, c[0] + 28., y + ROW_H / 2., c[2] - 36. - buttons - wc, SIZE, t.text);
+                    self.raw_clipped(o, &name, c[0] + 28., y + ROW_H / 2., c[2] - 36. - buttons - wc, SIZE, t.text);
                     if !count.is_empty() {
                         self.label(o, &count, c[0] + c[2] - 8. - buttons - wc + 4., y + ROW_H / 2., 12., t.muted, false);
                     }
@@ -171,7 +176,7 @@ impl App {
     }
     /// Its base and its next style are chosen among the others of the same kind.
     fn style_dialog(&mut self, e: &StyleInfo) {
-        let others = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == e.character && o.id != e.id && !o.id.starts_with('+')).map(|o| (o.id.clone(), display_name(&o.data.name))).collect();
+        let others = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == e.character && o.id != e.id && !o.id.starts_with('+')).map(|o| (o.id.clone(), shown(o))).collect();
         self.open_style_form(e, others);
     }
     /// What the dialog of a style says, all over the document.
@@ -194,7 +199,7 @@ impl App {
                     return Err("Pon un nombre al estilo".into());
                 }
                 let character = d.selected(1) == 1;
-                if self.writer_layout.styles.iter().flat_map(|p| &p.list).any(|x| display_name(&x.data.name).eq_ignore_ascii_case(&n)) {
+                if self.writer_layout.styles.iter().flat_map(|p| &p.list).any(|x| shown(x).eq_ignore_ascii_case(&n)) {
                     return Err("Ya hay un estilo con ese nombre".into());
                 }
                 self.edit_word(|e, s| e.new_style(s, &n, character).map(|r| r.0));
@@ -212,7 +217,7 @@ impl App {
 #[cfg(test)]
 impl App {
     pub(super) fn style_names(&self) -> Vec<(String, usize)> {
-        self.writer_layout.styles.iter().flat_map(|p| &p.list).map(|x| (display_name(&x.data.name), x.uses)).collect()
+        self.writer_layout.styles.iter().flat_map(|p| &p.list).map(|x| (shown(x), x.uses)).collect()
     }
 }
 

@@ -7,7 +7,7 @@ use document::edit::{Editor, Selection};
 
 mod ruler;
 mod dialog;
-mod styles;
+pub(super) mod styles;
 mod navigator;
 mod objects;
 mod page;
@@ -59,6 +59,8 @@ mod tests_typography;
 mod tools_tests;
 #[cfg(test)]
 mod references_tests;
+#[cfg(test)]
+mod style_names_tests;
 
 /// Width of the side panels.
 const PANEL_WIDTH: f32 = 260.;

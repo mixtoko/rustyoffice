@@ -728,7 +728,6 @@ Alguna forma de dibujo no se ve.	Algunha forma de debuxo non se ve.
 El documento tiene demasiadas formas: algunas no se ven.	O documento ten demasiadas formas: algunhas non se ven.
 Algún dibujo de LibreOffice no se ve.	Algún debuxo de LibreOffice non se ve.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hai operacións múltiplas que non se poden traducir: queda o seu último valor.
-Los grupos de formas se guardan en ODS como formas sueltas.	Os grupos de formas gárdanse en ODS como formas soltas.
 El número de intervalos va de 1 a 1000	O número de intervalos vai de 1 a 1000
 El periodo va de 2 a la cantidad de números	O período vai de 2 á cantidade de números
 Hacen falta al menos dos columnas con varios números	Cómpren polo menos dúas columnas con varios números
@@ -1086,3 +1085,11 @@ las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otro
 las imágenes recortadas con una forma libre quedan rectangulares	as imaxes recortadas cunha forma libre quedan rectangulares
 falta lo que separa las celdas	falta o que separa as celas
 los títulos de nivel 1 no están numerados	os títulos de nivel 1 non están numerados
+esa imagen no se puede leer	esa imaxe non se pode ler
+el objeto es demasiado grande	o obxecto é demasiado grande
+el objeto ya no está en el documento	o obxecto xa non está no documento
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt gárdanse en ODS como grupos de formas.
+Elige antes dos objetos o más	Escolle antes dous obxectos ou máis
+Elige antes un grupo pulsando en él	Escolle antes un grupo premendo nel
+Solo se pueden agrupar formas, líneas e imágenes	Só se poden agrupar formas, liñas e imaxes
+este grupo no se puede separar	este grupo non se pode separar

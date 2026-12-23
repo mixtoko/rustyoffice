@@ -745,7 +745,6 @@ El documento tiene demasiadas formas: algunas no se ven.	El document té massa f
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Algun dibuix del LibreOffice no es veu.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hi ha operacions múltiples que no es poden traduir: en queda l’últim valor.
-Los grupos de formas se guardan en ODS como formas sueltas.	Els grups de formes es desen en ODS com a formes separades.
 El número de intervalos va de 1 a 1000	El nombre d’intervals va d’1 a 1000
 El periodo va de 2 a la cantidad de números	El període va de 2 a la quantitat de nombres
 Hacen falta al menos dos columnas con varios números	Calen almenys dues columnes amb diversos nombres
@@ -1106,3 +1105,11 @@ las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otro
 las imágenes recortadas con una forma libre quedan rectangulares	les imatges retallades amb una forma lliure queden rectangulars
 falta lo que separa las celdas	falta el que separa les cel·les
 los títulos de nivel 1 no están numerados	els títols de nivell 1 no estan numerats
+esa imagen no se puede leer	aquesta imatge no es pot llegir
+el objeto es demasiado grande	l'objecte és massa gran
+el objeto ya no está en el documento	l'objecte ja no és al document
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	Els diagrames SmartArt es desen en ODS com a grups de formes.
+Elige antes dos objetos o más	Tria abans dos objectes o més
+Elige antes un grupo pulsando en él	Tria abans un grup fent-hi clic
+Solo se pueden agrupar formas, líneas e imágenes	Només es poden agrupar formes, línies i imatges
+este grupo no se puede separar	aquest grup no es pot separar

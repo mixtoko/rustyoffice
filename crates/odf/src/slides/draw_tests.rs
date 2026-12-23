@@ -148,6 +148,19 @@ fn a_connector_with_a_label_stays_glued() {
     for s in ["draw:start-shape=", "draw:start-glue-point=\"1\"", "draw:end-shape=", "draw:end-glue-point=\"3\"", "draw:line-skew=\"1cm\"", "ro:sides=\",1\"", "Yes"] {
         assert!(c.contains(s), "{s}: {c}");
     }
+    // Without our note, an end with its point keeps the side and one without it does not.
+    let sides = |start: &str, end: &str| {
+        let p = page.replace("ro:sides=\",1\"", "").replace("draw:start-glue-point=\"1\"", start).replace("draw:end-glue-point=\"3\"", end);
+        let (pptx, back) = round_trip(&odg("", "", "", &p));
+        let (slide, c) = (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"));
+        let of = |t: &str| t.split_once("sides=\"").map(|x| x.1.split('"').next().unwrap().to_string());
+        assert_eq!(of(&slide), of(&c));
+        of(&slide)
+    };
+    let (one, three) = ("draw:start-glue-point=\"1\"", "draw:end-glue-point=\"3\"");
+    assert_eq!(sides(one, three), None);
+    assert_eq!(sides(one, "").as_deref(), Some("1,"));
+    assert_eq!(sides("", "").as_deref(), Some(","));
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! Text of shapes: paragraphs with bullets, autofit and alignment.
-use crate::{emu, is_true, Checkpoint, Fit, Slide, GlyphInfo, Batch, ParaInfo, Spacing, TextFrame};
+use crate::{emu, is_true, Checkpoint, Fit, Slide, GlyphInfo, Batch, ParaInfo, Spacing, TextFrame, Way};
 use render::{Face, Color, Shape, Fonts, Command, Dash};
 use layout::{letter_space, wave, PageLink, PageText, After};
 use document::Underline;
@@ -158,6 +158,13 @@ pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
             Some("ctr") => 1,
             Some("b") => 2,
             _ => 0,
+        },
+        centered: is_true(attr("anchorCtr")),
+        way: match attr("vert") {
+            Some("vert" | "eaVert" | "mongolianVert") => Way::Down,
+            Some("vert270") => Way::Up,
+            Some("wordArtVert" | "wordArtVertRtl") => Way::Stacked,
+            _ => Way::Level,
         },
         columns: attr("numCol").and_then(|c| c.parse::<u8>().ok()).unwrap_or(1).clamp(1, 16),
         gap: length("spcCol", 0.).max(0.),

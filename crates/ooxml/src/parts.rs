@@ -38,11 +38,13 @@ pub fn add_type(q: &mut Package, part: &str, content: &str) -> Result<(), Error>
         Ok(())
     })
 }
-/// New part, with its content type and its relationship. Returns the relationship id.
+/// New part, with its content type and its relationship. Returns the relationship id. If a damaged
+/// file has no room for it, nothing is changed.
 pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str, content: &str) -> Result<String, Error> {
+    let types = q.part("[Content_Types].xml")?;
+    let id = add_type(q, part, content).and_then(|_| add_relationship(q, from, part, kind)).inspect_err(|_| q.set("[Content_Types].xml", types))?;
     q.set(part, b);
-    add_type(q, part, content)?;
-    add_relationship(q, from, part, kind)
+    Ok(id)
 }
 /// Relationship from a part to another one that is there. Returns its id. The kind is the last
 /// piece of its type, or all of it for those that are not of the standard.

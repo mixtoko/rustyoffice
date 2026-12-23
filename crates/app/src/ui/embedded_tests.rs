@@ -1,0 +1,198 @@
+use super::super::tests::Bench;
+use super::*;
+use crate::dispatch::{FORWARDED, NEW_DOC};
+use crate::ui::impress::Op as Im;
+
+fn cmd(o: Op) -> Action {
+    Action::Shared(shared::Cmd::Object(o))
+}
+fn note(b: &Bench) -> String {
+    b.app.tabs[b.app.current].note.clone().unwrap_or_default()
+}
+fn cells(b: &mut Bench, rows: &[(u32, u32, &str)]) {
+    let v = rows.iter().map(|r| (r.0, r.1, r.2.to_string())).collect();
+    b.app.edit(|e, s| e.write(&mut s.workbook, 0, v)).unwrap();
+}
+/// The text of the only object of the tab in view, a workbook.
+fn cell(b: &mut Bench, r: u32, c: u32) -> String {
+    let place = match b.app.tabs[b.app.current].view {
+        View::Word(_) => Place::Word(b.app.word_objects()[0]),
+        _ => {
+            let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+            Place::Slide(0, e.embedded_objects(0)[0])
+        }
+    };
+    let data = b.app.object_at(b.app.current, place).unwrap().1.unwrap();
+    let Inside::Document(x, _) = content(data) else { panic!() };
+    let mut q = ooxml::Package::from_bytes(x).unwrap();
+    let l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let h = l.sheets[0].clone();
+    h.cell(r, c).map(|x| l.text(&h, x).formatted.text.to_string()).unwrap_or_default()
+}
+
+#[test]
+fn a_new_sheet_in_a_text_comes_back_when_it_is_saved() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    b.app.make(cmd(Op::New(Kind::Sheet)));
+    b.wait();
+    assert_eq!(b.app.tabs.len(), 2, "{}", note(&b));
+    let child = b.app.tabs[1].path.clone();
+    assert!(embedded::is_child(&child) && b.app.current == 1);
+    cells(&mut b, &[(0, 0, "Pan"), (0, 1, "12"), (1, 0, "Total"), (1, 1, "=B1*2")]);
+    b.app.make(Action::Save);
+    assert_eq!((b.app.current, note(&b).as_str()), (1, "Guardado en el documento que lo contiene"));
+    b.app.choose(0);
+    b.paint();
+    assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 1, 1)), ("Pan".into(), "24".into()));
+    assert!(b.app.tabs[0].is_modified());
+    // One step back brings the blank one, and it is known again when the other saves.
+    b.key(Key::Char('z'), true);
+    assert_eq!(cell(&mut b, 0, 0), "");
+    b.app.choose(1);
+    cells(&mut b, &[(0, 0, "Vino")]);
+    b.app.make(Action::Save);
+    b.app.choose(0);
+    b.paint();
+    assert_eq!(cell(&mut b, 0, 0), "Vino");
+    // Opened again: it is the same tab.
+    let id = b.app.word_objects()[0];
+    b.app.choose_object(id);
+    b.app.make(cmd(Op::Open));
+    assert_eq!((b.app.current, b.app.tabs.len()), (1, 2));
+    // Without the document there is nowhere to save it but in another file.
+    b.app.close(0);
+    cells(&mut b, &[(0, 0, "Agua")]);
+    let r = b.app.save(After::Nothing);
+    let Some(WindowCommand::SaveAs { folder: None, name, .. }) = r else { panic!("{}", note(&b)) };
+    assert!(name.ends_with(".xlsx"), "{name}");
+    b.app.close(0);
+    assert!(!child.exists());
+}
+
+#[test]
+fn an_object_deleted_meanwhile_is_not_lost() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    b.app.make(cmd(Op::New(Kind::Sheet)));
+    b.wait();
+    b.app.choose(0);
+    b.paint();
+    let id = b.app.word_objects()[0];
+    b.app.edit_word(|e, s| e.delete_object(s, id));
+    b.app.choose(1);
+    cells(&mut b, &[(0, 0, "Pan")]);
+    b.app.make(Action::Save);
+    let p = b.app.prompt.as_ref().unwrap();
+    assert_eq!(p.buttons[0].1, Action::Shared(shared::Cmd::ObjectLost));
+    let Some(WindowCommand::SaveAs { id, purpose: SavePurpose::Object, .. }) = b.app.reply(Action::Shared(shared::Cmd::ObjectLost)) else { panic!() };
+    let t = testdir::TempDir::new("object-lost");
+    // The name typed without its ending gets it.
+    b.app.handle_event(Event::SaveFor(id, SavePurpose::Object, Some(t.join("salvado"))));
+    let b2 = std::fs::read(t.join("salvado.xlsx")).unwrap();
+    assert_eq!(ooxml::embedded::format(&b2).unwrap().kind, Kind::Sheet);
+}
+
+#[test]
+fn a_text_in_a_slide_goes_to_its_own_program() {
+    let mut b = Bench::new();
+    b.app.suite.component = Component::Impress;
+    b.app.open(NEW_DOC.into());
+    b.paint();
+    b.app.make(cmd(Op::New(Kind::Text)));
+    b.paint();
+    let path = b.app.program.objects.borrow()[0].path.clone();
+    let sent = |path: &PathBuf| FORWARDED.lock().unwrap().iter().any(|f| f.0 == Component::Writer && f.1 == [path.clone()]);
+    while !sent(&path) {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(embedded::holder(&path), Some(Component::Impress));
+    let id = b.app.slides().unwrap().sel[0];
+    assert!(b.app.object_choices().len() == 3);
+    let shown = |b: &mut Bench| b.app.slides().unwrap().shape(id).unwrap().bbox;
+    let before = shown(&mut b);
+    // What the other program does: write it and say so.
+    let docx = {
+        let mut e = document::edit::Editor::new(std::fs::read(&path).unwrap()).unwrap();
+        let mut s = (e.start(), e.start());
+        for _ in 0..6 {
+            s = e.write(s, "Una línea más larga del texto de dentro", &[]).unwrap();
+            s = e.split(s).unwrap();
+        }
+        e.bytes().unwrap()
+    };
+    std::fs::write(&path, &docx).unwrap();
+    b.app.open(embedded::message(&path));
+    b.paint();
+    assert_eq!(b.app.slides().unwrap().editor.as_mut().unwrap().embedded_data(0, id).unwrap(), docx);
+    let after = shown(&mut b);
+    assert!(after[3] > before[3] * 2. && (after[2] - before[2]).abs() < 1., "{before:?} {after:?}");
+    // The same again changes nothing.
+    let steps = b.app.slides().unwrap().editor.as_ref().unwrap().version(0);
+    b.app.open(embedded::message(&path));
+    assert_eq!(b.app.slides().unwrap().editor.as_ref().unwrap().version(0), steps);
+    // Something that is not a document does not go in.
+    std::fs::write(&path, b"nada").unwrap();
+    b.app.open(embedded::message(&path));
+    assert!(b.app.prompt.is_some());
+    assert_eq!(b.app.slides().unwrap().editor.as_mut().unwrap().embedded_data(0, id).unwrap(), docx);
+    b.app.prompt = None;
+    // Gone with its slide, and found where it is now.
+    b.app.make(Action::Impress(Im::New(1)));
+    let i = b.app.slides().unwrap().current;
+    b.app.with_slides(|v, _| v.editor.as_mut().unwrap().move_slides(&[i], 0)).unwrap();
+    std::fs::write(&path, &docx).unwrap();
+    assert_eq!(b.app.find_object(0, Place::Slide(0, id), &[super::print(&docx)]), Some(Place::Slide(1, id)));
+}
+
+#[test]
+fn what_is_not_a_document_is_only_told_and_saved() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    let png = crate::clip::encode_png(&image::RgbaImage::new(4, 4)).unwrap();
+    let odd = Format { prog: "Visio.Drawing.15", ..ooxml::embedded::by_ext("docx").unwrap() };
+    b.app.edit_word(|e, s| e.insert_embedded(s, binary::CFB_MAGIC.repeat(100), &odd, png, (200., 100.)));
+    b.paint();
+    let id = b.app.word_objects()[0];
+    b.app.choose_object(id);
+    b.app.make(cmd(Op::Open));
+    let p = b.app.prompt.as_ref().unwrap();
+    assert!(p.text.contains("Microsoft Visio"), "{}", p.text);
+    assert_eq!(b.app.tabs.len(), 1);
+    let r = b.app.reply(cmd(Op::Copy));
+    let Some(WindowCommand::SaveAs { id, name, purpose: SavePurpose::Object, .. }) = r else { panic!() };
+    assert_eq!(name, "objeto.bin");
+    let t = testdir::TempDir::new("object-copy");
+    b.app.handle_event(Event::SaveFor(id, SavePurpose::Object, Some(t.join(&name))));
+    assert_eq!(std::fs::read(t.join(&name)).unwrap(), binary::CFB_MAGIC.repeat(100));
+}
+
+#[test]
+fn a_file_becomes_an_object() {
+    let t = testdir::TempDir::new("object-file");
+    std::fs::write(t.join("a.csv"), "uno;dos\n1;2\n").unwrap();
+    std::fs::write(t.join("b.bin"), b"\x7fELF").unwrap();
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    let Some(WindowCommand::Files(id, what @ FilesFor::Object)) = b.app.make(cmd(Op::File)) else { panic!() };
+    b.app.handle_event(Event::Files(id, what, vec![t.join("b.bin")]));
+    assert!(note(&b).starts_with("No se ha insertado"), "{}", note(&b));
+    b.app.handle_event(Event::Files(id, what, vec![t.join("a.csv")]));
+    b.paint();
+    assert_eq!(b.app.word_objects().len(), 1, "{}", note(&b));
+}
+
+#[test]
+fn an_object_keeps_the_scale_it_was_seen_at() {
+    assert_eq!(new_size((100., 50.), (200., 100.), (200., 100.), 470.), None);
+    assert_eq!(new_size((100., 50.), (200., 100.), (300., 100.), 470.), Some((150., 50.)));
+    // Too wide: made to fit, in proportion.
+    assert_eq!(new_size((200., 100.), (200., 100.), (940., 100.), 470.), Some((470., 50.)));
+    // It showed something else.
+    assert_eq!(new_size((100., 100.), (200., 100.), (300., 100.), 470.), Some((300., 100.)));
+    assert_eq!(new_size((100., 100.), (0., 0.), (300., 100.), 470.), Some((300., 100.)));
+}

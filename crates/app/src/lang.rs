@@ -422,6 +422,21 @@ pub fn trc<'a>(context: &str, s: &'a str) -> &'a str {
     table(l).get(&[context, "::", s]).unwrap_or_else(|| translate(l, s))
 }
 
+/// A style of a text, from the name `document` gives it: those of Word and LibreOffice have one in
+/// each language and those of the user (`own`) stay as they are. Only what is shown: the file
+/// keeps the name it had.
+pub fn style_name(name: &str, own: bool) -> String {
+    if own {
+        return name.into();
+    }
+    for t in ["Título {}", "Índice {}"] {
+        if let Some(n) = name.strip_prefix(&t[..t.len() - 2]).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+            return tr(t).replace("{}", n);
+        }
+    }
+    trc("estilo", name).into()
+}
+
 /// Fills `{}` in order (or `{0}`, `{1}`... to reorder) with `args`; `{{` and `}}` are braces.
 pub fn format_value(template: &str, args: &[&dyn Display]) -> String {
     use std::fmt::Write;

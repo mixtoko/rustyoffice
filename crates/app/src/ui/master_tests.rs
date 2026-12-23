@@ -225,7 +225,7 @@ fn header_and_footer() {
     assert_eq!(e.footer(1), expected);
     assert_eq!(e.footer(0), Footer::default());
     // An automatic date stays automatic.
-    let auto = Footer { date: Some(FooterDate::Auto), ..expected.clone() };
+    let auto = Footer { date: Some(FooterDate::Auto(3)), ..expected.clone() };
     e.set_footer(&[1], &auto, false).unwrap();
     let odp = odf::slides::from_pptx(&e.bytes().unwrap()).unwrap();
     let mut e = Editor::new(odf::slides::to_pptx(&odp.bytes).unwrap().bytes).unwrap();

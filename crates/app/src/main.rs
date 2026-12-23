@@ -13,6 +13,7 @@ mod clipboard;
 mod clip;
 mod text_field;
 mod component;
+mod embedded;
 mod encrypted;
 mod file_link;
 mod formats;
@@ -623,6 +624,8 @@ fn screenshot(a: &[String]) -> Result<(), String> {
             while let Ok(ev) = rx.try_recv() {
                 asked = a.handle_event(ev).or(asked);
             }
+            // What a dialog asks of the window: a file, or where to leave one.
+            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_))));
             // Waits for background work (e.g. reading mail merge data) between steps.
             while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };
@@ -717,10 +720,11 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
     if matches!(paper, instance::Paper::Client) {
         return Ok(());
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         if let Some(d) = libreoffice::cache() {
             libreoffice::clear(&d)
         }
+        embedded::clear(c);
     });
     window::component(c, v, saved_theme(), start, socket, |em| listen(paper, em))
 }
