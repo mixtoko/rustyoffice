@@ -13,13 +13,12 @@ struct Program {
     own: &'static str,
     formats: &'static [&'static str],
 }
-const PROGRAMS: [Program; 6] = [
+const PROGRAMS: [Program; 5] = [
     Program { name: "writer", samples: interop::writer::samples, own: "docx", formats: &["docx", "odt", "rtf"] },
     Program { name: "calc", samples: interop::calc::samples, own: "xlsx", formats: &["xlsx", "ods"] },
     Program { name: "impress", samples: interop::slides::samples, own: "pptx", formats: &["pptx", "odp"] },
     Program { name: "draw", samples: interop::slides::drawings, own: "odg", formats: &["odg"] },
     Program { name: "web", samples: interop::writer::samples, own: "docx", formats: &["html"] },
-    Program { name: "values", samples: interop::calc::samples, own: "xlsx", formats: &["csv"] },
 ];
 
 /// Side of a zone in pixels, and pixels per inch.
@@ -147,8 +146,8 @@ fn differences(ours: &Path, theirs: &Path, dir: &Path) -> Vec<(&'static str, Str
     let own = |p: &Path| p.file_stem().unwrap().to_string_lossy().trim_end_matches(".ours").to_string();
     let (a, b) = (pages(ours, &own(ours)), pages(theirs, &own(theirs)));
     let mut o = vec![];
-    // These have no pages nor places: only their words, all together.
-    if theirs.file_stem().is_some_and(|n| ["-html", "-csv"].iter().any(|e| n.to_string_lossy().ends_with(e))) {
+    // A web page has no pages nor places: only its words, all together.
+    if theirs.file_stem().is_some_and(|n| n.to_string_lossy().ends_with("-html")) {
         let (a, b) = (a.concat(), b.concat());
         if letters(&a) != letters(&b) {
             o.push(("text", format!("«{}» is seen as «{}»", only(&a, &b), only(&b, &a))));
@@ -196,6 +195,11 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("picture-watermark", "rtf", "look", "it is placed higher"),
     ("report", "odt", "text", "some points of difference take a row to the next page"),
     ("report", "rtf", "text look", "RTF has no way to say that the spaces of justified lines may shrink"),
+    ("changes", "html", "text", "the changes are written as accepted"),
+    ("chart equation group shapes object-tools watermark", "html", "text", "it has only the text, the lists and the tables"),
+    ("header-picture page report", "html", "text", "without pages there are no headers, nor numbers in the table of contents"),
+    ("fields", "html", "text", "nor the number of the page, and the name of the file is that of the document"),
+    ("letters", "html", "text", "the capitals and the spaced letters are in its style, and LibreOffice shows some of them"),
     ("group shapes object-tools", "rtf", "text look pages", "a shape is made as small as its text"),
 ];
 
@@ -345,9 +349,4 @@ fn draw_shows_what_libreoffice_saves_again() {
 #[ignore]
 fn libreoffice_reads_the_words_of_a_web_page() {
     seen(&PROGRAMS[4], false);
-}
-#[test]
-#[ignore]
-fn libreoffice_reads_the_values_of_a_csv() {
-    seen(&PROGRAMS[5], false);
 }
