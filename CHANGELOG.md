@@ -108,6 +108,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Dimension lines can be away from what they measure, with their text above, on or below the line, in their own unit or without
   it, and with up to six decimals. Those of LibreOffice drawings are now shown where LibreOffice shows them.
 - Slide Show Settings: whether a click changes the slide, and whether the mouse pointer is seen always, never or while it moves.
+- Slides can be printed with the name of each one, the date and the time in a strip below, without covering anything.
 - The names of some dashes and arrowheads were always in Spanish.
 
 ### PDF

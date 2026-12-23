@@ -67,6 +67,8 @@ enum Row {
     Forms,
     /// The hidden slides too. Only there when there are some.
     Hidden,
+    /// Printing: the name of each slide and when it was printed, under it.
+    Caption,
     OpenKey,
     OpenAgain,
     OwnerKey,
@@ -204,6 +206,7 @@ pub(super) struct Dialog {
     tagged: bool,
     forms: bool,
     hidden: bool,
+    caption: bool,
     /// Printing allowed to whoever only has the password to open: 0 no, 1 as a draft, 2 yes.
     may_print: u8,
     may_modify: bool,
@@ -629,6 +632,7 @@ impl Dialog {
             Row::Tagged => Some(&mut self.tagged),
             Row::Forms => Some(&mut self.forms),
             Row::Hidden => Some(&mut self.hidden),
+            Row::Caption => Some(&mut self.caption),
             Row::FullScreen => Some(&mut self.full_screen),
             Row::ShowIt => Some(&mut self.show_it),
             Row::MayModify => Some(&mut self.may_modify),
@@ -816,7 +820,7 @@ fn tag(d: &Dialog, f: Row) -> &'static str {
         Row::Resolution => "Resolución",
         Row::Subset => "Incluir",
         Row::Comments => "Comentarios",
-        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => "",
+        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => "",
         Row::Watermark => "Marca de agua",
         Row::Panel => "Al abrirlo",
         Row::OpenAt => "En la página",
@@ -851,7 +855,7 @@ impl App {
             View::Slides(v) => {
                 drawing = v.is_drawing();
                 has_hidden = v.shown().len() < v.num();
-                let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, &mut self.fonts);
+                let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, false, &mut self.fonts);
                 has_comments = (0..v.num()).any(|i| !v.comments_of(i).is_empty());
                 topics = s.topics;
                 numbers = s.numbers;
@@ -900,6 +904,10 @@ impl App {
             // The cells of a sheet are shared out by themselves.
             if class != Class::Sheet {
                 rows.push(Row::Poster);
+            }
+            // Not in a drawing: the strip would change its scale on paper.
+            if class == Class::Slides && !drawing {
+                rows.push(Row::Caption);
             }
             rows.extend([Row::Grey, Row::Reverse]);
             vec![("", rows)]
@@ -981,6 +989,7 @@ impl App {
             // Like LibreOffice: on when the document has fields.
             forms: has_forms,
             hidden: mode == Mode::Pdf && kept.hidden,
+            caption: false,
             may_print: kept.may[0],
             may_modify: kept.may[1] == 1,
             may_annotate: kept.may[2] == 1,
@@ -1221,7 +1230,7 @@ impl App {
                 if let Some(m) = d.mark(row) {
                     *m = !*m;
                 }
-                if row == Row::Hidden {
+                if matches!(row, Row::Hidden | Row::Caption) {
                     self.reread_slides();
                     return None;
                 }
@@ -1648,7 +1657,7 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => {
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => {
                     let s = match (f, d.class) {
                         (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
@@ -1661,6 +1670,7 @@ impl App {
                         (Row::Tagged, _) => "Accesibilidad universal (PDF/UA)",
                         (Row::Forms, _) => "Crear formulario PDF",
                         (Row::Hidden, _) => "Diapositivas ocultas",
+                        (Row::Caption, _) => "Nombre, fecha y hora al pie",
                         (Row::FullScreen, _) => "A pantalla completa",
                         (Row::ShowIt, _) => "Ver el PDF al terminar",
                         (Row::MayModify, _) => "Permitir cambiar el documento",
