@@ -85,6 +85,15 @@ pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilde
     use winit::platform::macos::EventLoopBuilderExtMacOS;
     b.with_default_menu(false)
 }
+/// Its place on the screen, while it is still hidden, and the text that comes without a key.
+pub fn before_showing(w: &Window) {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    super::typed_mac::listen();
+    if let Ok(RawWindowHandle::AppKit(h)) = w.window_handle().map(|h| h.as_raw()) {
+        // SAFETY: the view of a live window, on the thread of the event loop.
+        unsafe { super::app_mac::keep_inside(h.ns_view.as_ptr()) };
+    }
+}
 /// winit says itself on which window files are dropped.
 pub fn listen_drops(_: &ActiveEventLoop, _: impl Fn(usize, crate::ui::Event) + Send + 'static) {}
 pub fn surface(_: &Window) -> Option<usize> {

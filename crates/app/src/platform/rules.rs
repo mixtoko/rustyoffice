@@ -116,9 +116,35 @@ pub fn windows_url(p: &str) -> String {
     s
 }
 
+/// A window (left, top, width and height) moved, and made smaller if need be, so that all of it is
+/// in what the screen leaves free of bars.
+pub fn inside(w: [f64; 4], free: [f64; 4]) -> [f64; 4] {
+    if free[2] < 1. || free[3] < 1. {
+        return w;
+    }
+    let along = |at: f64, size: f64, from: f64, room: f64| {
+        let size = size.min(room);
+        (at.min(from + room - size).max(from), size)
+    };
+    let ((x, w1), (y, h1)) = (along(w[0], w[2], free[0], free[2]), along(w[1], w[3], free[1], free[3]));
+    [x, y, w1, h1]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_whole_window_is_seen() {
+        // 1920x1080 at 150 %, with the taskbar: the usual laptop.
+        let laptop = [0., 0., 1920., 1008.];
+        assert_eq!(inside([78., 78., 1794., 1256.], laptop), [78., 0., 1794., 1008.]);
+        assert_eq!(inside([900., 500., 1194., 839.], laptop), [726., 169., 1194., 839.], "only moved");
+        assert_eq!(inside([100., 50., 700., 500.], laptop), [100., 50., 700., 500.]);
+        // A screen on the left, and one that says nothing.
+        assert_eq!(inside([-3000., 10., 700., 500.], [-1920., 0., 1920., 1080.]), [-1920., 10., 700., 500.]);
+        assert_eq!(inside([1., 2., 3., 4.], [0.; 4]), [1., 2., 3., 4.]);
+    }
 
     const CMD: Held = Held { shift: false, control: false, option: false, command: true };
     const OPTION: Held = Held { shift: false, control: false, option: true, command: false };

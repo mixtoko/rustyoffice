@@ -23,6 +23,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **Windows: windows have the icon of their application** in the title bar, the taskbar and Alt+Tab.
+- **Windows and macOS: a new window fits on the screen**: on a laptop at 150 %, its bottom was under the taskbar.
+- **The emoji panel, dictation, the touch keyboard and programs that expand abbreviations write in the document** on Windows and macOS.
+  They wrote nothing. On Windows, neither did the same accent pressed twice (`´´`, `^^`).
+- **Shortcuts work with Greek, Cyrillic, Arabic and Hebrew keyboards**: Ctrl+S did nothing with them.
 - **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
   its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
 - **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges
