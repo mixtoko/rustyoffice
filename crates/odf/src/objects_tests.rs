@@ -71,6 +71,37 @@ fn an_object_of_odf_comes_back_as_it_was() {
     }
 }
 
+/// An object inside another one goes with it, whether the manifest says it or not.
+#[test]
+fn an_object_inside_an_object_is_not_lost() {
+    let deep = |to: &str| content(&format!("<office:spreadsheet><table:table table:name=\"H\"><table:shapes><draw:frame><draw:object xlink:href=\"./{to}\"/><draw:image xlink:href=\"Pictures/a &amp; b.png\"/></draw:frame></table:shapes></table:table></office:spreadsheet>"));
+    let (one, two) = (deep("Object 1"), deep("Object 7").replace("<draw:image xlink:href=\"Pictures/a &amp; b.png\"/>", ""));
+    for said in [true, false] {
+        for (kind, office, back, _) in PAIRS {
+            let b = outer(kind, &[]);
+            let mut q = package(&b);
+            q.set("Object 1/content.xml", one.clone().into_bytes());
+            let extra = [("Object 1/Pictures/a & b.png", "png"), ("Object 1/Object 1/content.xml", two.as_str()), ("Object 1/Object 1/styles.xml", "<x/>"), ("Object 1/Object 1/Object 7/content.xml", "<nested/>")];
+            let mut entries = String::new();
+            for (n, t) in extra {
+                q.set(n, t.into());
+                entries += &format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"text/xml\"/>", n.replace('&', "&amp;"));
+            }
+            if said {
+                let m = String::from_utf8(q.part("META-INF/manifest.xml").unwrap()).unwrap();
+                q.set("META-INF/manifest.xml", m.replace("</manifest:manifest>", &(entries + "</manifest:manifest>")).into_bytes());
+            }
+            let c = office(&q.write().unwrap()).unwrap();
+            let r = back(&c.bytes).unwrap().bytes;
+            testdir::package::check("an object inside an object", &r);
+            let mut r = package(&r);
+            for (n, t) in extra {
+                assert_eq!(r.part(&n.replacen("Object 1/", "Embedded 1/", 1)).ok().as_deref(), Some(t.as_bytes()), "{kind} {said}: {n}");
+            }
+        }
+    }
+}
+
 #[test]
 fn for_office_everything_is_of_office() {
     for (kind, office, back, dir) in PAIRS {
@@ -347,4 +378,72 @@ fn the_uses_of_one_are_one() {
         let x = String::from_utf8(package(&r.bytes).part("content.xml").unwrap()).unwrap();
         assert_eq!(x.matches("<draw:object xlink:href=\"./Embedded 1\"").count(), 1500, "{kind}");
     }
+}
+
+/// An ODS with a text inside, and something of nobody.
+fn ods() -> Vec<u8> {
+    let frame = |n: u32, what: &str| format!("<draw:frame draw:z-index=\"{n}\" table:end-cell-address=\"Uno.D6\" table:end-x=\"1cm\" table:end-y=\"0.2cm\" svg:x=\"1cm\" svg:y=\"0.1cm\" svg:width=\"6cm\" svg:height=\"3cm\">{what}</draw:frame>");
+    let one = frame(1, "<draw:object xlink:href=\"./Object 1\"/><draw:image xlink:href=\"./ObjectReplacements/Object 1\"/>");
+    let two = frame(2, "<draw:object-ole xlink:href=\"./Object 2\"/>");
+    let body = format!("<office:spreadsheet><table:table table:name=\"Uno\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>fuera</text:p>{one}</table:table-cell><table:table-cell>{two}</table:table-cell></table:table-row></table:table></office:spreadsheet>");
+    let (own, inside) = (content(&body), content("<office:text><text:p>dentro</text:p></office:text>"));
+    let manifest = format!("<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"><manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"{TYPE}.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"Object 1/\" manifest:media-type=\"{TYPE}.text\"/><manifest:file-entry manifest:full-path=\"Object 1/content.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>");
+    let mime = format!("{TYPE}.spreadsheet");
+    Package::new(&[("mimetype", mime.as_str()), ("content.xml", &own), ("Object 1/content.xml", &inside), ("Object 2", "cosas raras"), ("ObjectReplacements/Object 1", "VCLMTF-lo-que-sea"), ("META-INF/manifest.xml", &manifest)]).write().unwrap()
+}
+#[test]
+fn a_sheet_has_them_too() {
+    let c = crate::sheets::to_xlsx(&ods()).unwrap();
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    testdir::package::check("ODS with objects to Office", &c.bytes);
+    let mut q = package(&c.bytes);
+    assert_eq!(q.part("xl/embeddings/oleObject2.bin").unwrap(), b"cosas raras");
+    let sheet = q.xml("xl/worksheets/sheet1.xml").unwrap();
+    let rels = q.relationships("xl/worksheets/sheet1.xml");
+    let ooxml::sheet_objects::Found { objects: v, missed, unseen } = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet, &mut ooxml::shared_parts::SharedParts::new(1 << 30));
+    assert!(!missed && !unseen && v.len() == 2, "{v:?}");
+    assert_eq!((v[0].text.as_str(), v[1].text.as_str(), v[0].anchor[2], v[0].anchor[6], v[0].anchor[4]), ("Word.OpenDocumentText.12", "Package", 0, 5, 3));
+    // Painted, in the two places where its picture is said.
+    let sizes = std::sync::Mutex::new(vec![]);
+    let p = stand_in::painted(&Arc::new(c.bytes.clone()), &|b, s| {
+        sizes.lock().unwrap().push((b.len(), s));
+        Some(b"\x89PNG pintado".to_vec())
+    });
+    let (p, mut sizes) = (p.bytes.unwrap(), sizes.into_inner().unwrap());
+    sizes.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0));
+    testdir::package::check("painted sheet", &p);
+    assert!(sizes.len() == 2 && (sizes[0].1 .0 - 170.).abs() < 2. && (sizes[0].1 .1 - 85.).abs() < 2., "{sizes:?}");
+    let mut q = package(&p);
+    let rels = q.relationships("xl/worksheets/sheet1.xml");
+    let w = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet, &mut ooxml::shared_parts::SharedParts::new(1 << 30)).objects;
+    assert_eq!(w[0].picture.as_ref().unwrap().as_slice(), b"\x89PNG pintado");
+    let vml = q.names().find(|n| n.ends_with(".vml")).unwrap().to_string();
+    for r in q.relationships(&vml).into_values() {
+        assert_eq!(q.part(&r.target).unwrap(), b"\x89PNG pintado");
+    }
+    // And back.
+    let o = crate::sheets::from_xlsx(&p).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let mut q = package(&o.bytes);
+    assert_eq!(q.part("Embedded 1/content.xml").unwrap(), package(&ods()).part("Object 1/content.xml").unwrap());
+    assert_eq!(q.part("Embedded 2").unwrap(), b"cosas raras");
+    let again = crate::sheets::to_xlsx(&o.bytes).unwrap();
+    let mut q = package(&again.bytes);
+    let rels = q.relationships("xl/worksheets/sheet1.xml");
+    let sheet = q.xml("xl/worksheets/sheet1.xml").unwrap();
+    let w = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet, &mut ooxml::shared_parts::SharedParts::new(1 << 30)).objects;
+    for (a, b) in v.iter().zip(&w) {
+        assert!(a.text == b.text && a.anchor.iter().zip(b.anchor).all(|(a, b)| a.abs_diff(b) <= 1), "{a:?} {b:?}");
+    }
+    // Not touched, the picture of LibreOffice is still there, and none for the one without.
+    let mut q = package(&crate::sheets::from_xlsx(&c.bytes).unwrap().bytes);
+    let pictures: Vec<String> = q.names().filter(|n| n.starts_with("pictures/")).map(String::from).collect();
+    assert_eq!(pictures.len(), 1, "{pictures:?}");
+    assert_eq!(q.part(&pictures[0]).unwrap(), b"VCLMTF-lo-que-sea");
+    // Office gets a text of its own.
+    let q = for_office(&Arc::new(c.bytes.clone())).unwrap().bytes;
+    testdir::package::check("sheet for Office", &q);
+    let mut q = package(&q);
+    assert!(q.exists("xl/embeddings/oleObject1.docx"));
+    assert!(String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap().contains("progId=\"Word.Document.12\""));
 }

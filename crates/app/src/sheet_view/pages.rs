@@ -28,7 +28,17 @@ struct Planned {
     first: bool,
     /// The only page of a workbook with nothing in it: just its header and footer.
     blank: bool,
+    /// Instead of cells, this part of the comments.
+    comments: Vec<CommentLine>,
 }
+/// A line of a page of comments: which cell it is of, in its first one, and how far down it goes.
+struct CommentLine {
+    cell: Option<(u32, u32)>,
+    y: f32,
+    text: String,
+}
+/// Size of the letters of the comments, height of their lines, and room for the names of the cells.
+const COMMENT: (f32, f32, f32) = (10., 13., 60.);
 /// What draws, one page at a time.
 struct Artist {
     view: SheetView,
@@ -81,10 +91,13 @@ impl SheetPages {
             artist.view.go_to_sheet(*i);
             first.push((*i, plan.len()));
             artist.plan(*i, &mut plan, cancel, only.take());
+            if !selection {
+                artist.plan_comments(*i, &mut plan, cancel);
+            }
         }
         // A workbook with nothing in it still prints one page, with the header of its first sheet.
         if let (true, false, Some((sheet, _))) = (plan.is_empty(), selection || cancel.load(Relaxed), first.first().copied()) {
-            plan.push(Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, number: 0, first: false, blank: true });
+            plan.push(Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, number: 0, first: false, blank: true, comments: vec![] });
             first.iter_mut().skip(1).for_each(|x| x.1 = 1);
         }
         // Numbered one sheet after another.
@@ -166,7 +179,9 @@ impl Inner {
             a.view.go_to_sheet(p.sheet);
         }
         let h = a.view.sheet()?;
-        let mut page = if p.blank {
+        let mut page = if !p.comments.is_empty() {
+            comments_page(&h, &p.comments, &mut a.fonts)
+        } else if p.blank {
             Page { width: h.print.paper.0, height: h.print.paper.1, ..Default::default() }
         } else {
             a.view.on_paper(&h, p.range, p.titles, p.z, &mut a.fonts)
@@ -249,7 +264,58 @@ impl Inner {
     }
 }
 
+fn comments_page(h: &Sheet, lines: &[CommentLine], f: &mut Fonts) -> Page {
+    let im = &h.print;
+    let mut p = Page { width: im.paper.0, height: im.paper.1, ..Default::default() };
+    let (usual, bold) = (f.find("Carlito", false, false), f.find("Carlito", true, false));
+    for l in lines {
+        let mut put = |x: f32, face, t: &str| {
+            let shape = f.shape_text(face, t);
+            p.commands.push(Command::Text { x: im.margin[0] + x, y: im.margin[2] + l.y, size: COMMENT.0, color: 0, shape, rotation: 0. });
+        };
+        if let Some((row, col)) = l.cell {
+            put(0., &bold, &format!("{}{}", letters(col), row + 1));
+        }
+        put(COMMENT.2, &usual, &l.text);
+    }
+    if h.rtl {
+        super::mirror::page(&mut p, (im.margin[0], im.margin[1]));
+    }
+    p
+}
+
 impl Artist {
+    /// Those of the cells that are printed, one below another, if the sheet asks for them.
+    fn plan_comments(&mut self, sheet: usize, plan: &mut Vec<Planned>, cancel: &AtomicBool) {
+        let Some(h) = self.view.sheet().filter(|h| h.print.comments) else { return };
+        let areas = self.view.workbook.print_area(sheet).0;
+        let printed = |f: u32, c: u32| h.height.size(f) > 0. && h.width.size(c) > 0. && (areas.is_empty() || areas.iter().any(|r| r.contains(f, c)));
+        let im = &h.print;
+        let (wide, tall) = ((im.paper.0 - im.margin[0] - im.margin[1] - COMMENT.2).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
+        let face = self.fonts.find("Carlito", false, false);
+        let new = |comments| Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, number: 0, first: false, blank: false, comments };
+        let (mut lines, mut y) = (vec![], 0.);
+        for (cell, text) in h.comments.iter().filter(|c| printed(c.0 .0, c.0 .1)) {
+            let text = text.trim_end().replace('\r', "").replace('\t', "    ");
+            let starts = crate::ui::wrap_text(&mut self.fonts, &face, &text, wide, COMMENT.0);
+            for (n, a) in starts.iter().enumerate() {
+                if y + COMMENT.1 > tall && !lines.is_empty() {
+                    if plan.len() + 1 >= MAX_PAGES || cancel.load(Relaxed) {
+                        return;
+                    }
+                    plan.push(new(std::mem::take(&mut lines)));
+                    y = 0.;
+                }
+                y += COMMENT.1;
+                let line = text[*a..starts.get(n + 1).map_or(text.len(), |b| *b)].trim_end().to_string();
+                lines.push(CommentLine { cell: (n == 0).then_some(*cell), y, text: line });
+            }
+            y += COMMENT.1 / 2.;
+        }
+        if !lines.is_empty() && plan.len() < MAX_PAGES {
+            plan.push(new(lines));
+        }
+    }
     /// The pages of the sheet in view.
     fn plan(&mut self, sheet: usize, plan: &mut Vec<Planned>, cancel: &AtomicBool, only: Option<Range>) {
         let Some(h) = self.view.sheet() else { return };
@@ -279,7 +345,7 @@ impl Artist {
                         let p = self.view.on_paper(&h, range, titles, z, &mut self.fonts);
                         p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
                     } {
-                        plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false });
+                        plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false, comments: vec![] });
                     }
                 }
             }
@@ -330,6 +396,39 @@ mod tests {
     }
     fn draw(p: &SheetPages, i: usize) -> String {
         format!("{:?}", p.page(i).unwrap().commands)
+    }
+
+    /// The comments go after their sheet, only if it asks for them, those of the cells that are printed.
+    #[test]
+    fn comments_after_the_sheet() {
+        let (mut l, mut e) = workbook(vec![(0, 0, "1".into()), (1, 0, "2".into())]);
+        e.set_comment(&mut l, 0, (0, 0), Some("uno\ndos".into())).unwrap();
+        e.set_comment(&mut l, 0, (5, 27), Some("palabra ".repeat(2000))).unwrap();
+        assert_eq!(pages(&l, &[0]).len(), 1);
+        use spreadsheet::pages::{PageLook, PageSize};
+        e.set_pages(&mut l, 0, PageSize { fit: None, scale: 1., rows: None, cols: None }, PageLook { comments: true, ..Default::default() }).unwrap();
+        let texts = |p: &SheetPages, i: usize| p.page(i).unwrap().commands.iter().filter_map(|c| if let Command::Text { x, y, shape, size, .. } = c { Some((*x, *y, x + shape.width * size, shape.text.to_string())) } else { None }).collect::<Vec<_>>();
+        let p = pages(&l, &[0]);
+        assert!(p.len() > 2, "{}", p.len());
+        let v = texts(&p, 1);
+        assert_eq!(v.iter().map(|t| &*t.3).take(4).collect::<Vec<_>>(), ["A1", "uno", "dos", "AB6"]);
+        let im = l.sheets[0].print.clone();
+        let mut words = 0;
+        for t in (1..p.len()).flat_map(|i| texts(&p, i)) {
+            assert!(t.2 <= im.paper.0 - im.margin[1] + 1. && t.1 <= im.paper.1 - im.margin[3], "{t:?}");
+            words += t.3.matches("palabra").count();
+        }
+        assert_eq!(words, 2000);
+        // A selection is printed alone, and the print area leaves the rest out.
+        assert_eq!(SheetPages::new(l.clone(), true, &[0], "x", &AtomicBool::new(false), Some(Range { f0: 0, c0: 0, f1: 1, c1: 0 })).len(), 1);
+        e.set_print_area(&mut l, 0, Some(Range { f0: 0, c0: 0, f1: 1, c1: 0 })).unwrap();
+        assert_eq!(pages(&l, &[0]).len(), 2);
+        // Saved in both formats.
+        let x = e.bytes(&l).unwrap();
+        let ods = odf::sheets::to_xlsx(&odf::sheets::from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+        for x in [x, ods] {
+            assert!(Workbook::from_package(&mut ooxml::Package::from_bytes(x).unwrap(), &mut |_| {}).unwrap().sheets[0].print.comments);
+        }
     }
 
     /// Pages with only a background do not count, wherever they are; those with borders do.

@@ -588,6 +588,12 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
                 }
             }
         }
+        // Where they are seen is another way to print them, that is kept.
+        if p.comments {
+            e.set_attr("cellComments", "atEnd");
+        } else if e.attr("cellComments").as_deref() == Some("atEnd") {
+            e.remove_attr("cellComments");
+        }
         if p.across { e.set_attr("pageOrder", "overThenDown") } else { e.remove_attr("pageOrder") }
         match p.first_page {
             Some(n) => {

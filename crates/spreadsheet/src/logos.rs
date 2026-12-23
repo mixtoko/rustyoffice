@@ -51,7 +51,7 @@ pub(crate) fn read(q: &mut Package, known: &mut header_pictures::Known, sheet: &
     Logos { list: known.read(q, &part).into_iter().map(|(p, size, data)| (p, Logo { data, size })).collect(), part }
 }
 
-fn kind_of(b: &[u8]) -> Option<(&'static str, &'static str)> {
+pub(crate) fn kind_of(b: &[u8]) -> Option<(&'static str, &'static str)> {
     Some(match b {
         [0x89, b'P', b'N', b'G', ..] => ("png", "image/png"),
         [0xFF, 0xD8, ..] => ("jpeg", "image/jpeg"),

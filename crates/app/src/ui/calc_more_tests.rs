@@ -106,15 +106,15 @@ fn a_name_in_the_formula() {
 fn page_look_and_order() {
     let mut b = book(&[("A1", "1")]);
     dialog(&mut b, Act::Open(Open::SheetPrint));
-    for a in [Act::Toggle(7), Act::Toggle(8), Act::Toggle(9), Act::Choose(11, 1)] {
+    for a in [Act::Toggle(7), Act::Toggle(8), Act::Toggle(9), Act::Toggle(13), Act::Choose(11, 1)] {
         dialog(&mut b, a);
     }
     b.app.dialog.as_mut().unwrap().set(12, "3");
     dialog(&mut b, Act::Accept);
     let p = sheet(&mut b).print.clone();
-    assert_eq!((p.gridlines, p.headings, p.centered, p.across, p.first_page), (true, true, (true, false), true, Some(3)));
+    assert_eq!((p.gridlines, p.headings, p.centered, p.across, p.first_page, p.comments), (true, true, (true, false), true, Some(3), true));
     b.key(Key::Char('z'), true);
-    assert!(!sheet(&mut b).print.headings);
+    assert!(!sheet(&mut b).print.headings && !sheet(&mut b).print.comments);
 }
 #[test]
 fn sheets_from_a_file() {

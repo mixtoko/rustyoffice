@@ -4676,6 +4676,8 @@ Celdas enteras	Células inteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Células inteiras ou nas fórmulas
 relleno::Patrón	Padrão
+no hay celdas ni una tabla en el portapapeles	não há células nem uma tabela na área de transferência
+Pegar como hoja incrustada	Colar como folha incorporada
 Ver las filas de este valor	Ver as linhas deste valor
 Fondo de los datos	Fundo dos dados
 Mostrar en la leyenda	Mostrar na legenda
@@ -4693,3 +4695,5 @@ Encuadernación	Encadernação
 Márgenes	Margens
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O LibreOffice tem este ficheiro aberto ({}): entretanto não é guardado automaticamente
 No se ha guardado: elige otra vez la contraseña	Não foi guardado: escolha novamente a palavra-passe
+«{}» no guardará todo lo que tiene el documento	«{}» não vai guardar tudo o que o documento tem
+Imprimir los comentarios al final	Imprimir os comentários no fim
