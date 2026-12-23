@@ -212,9 +212,9 @@ pub fn designed(k: usize, font: &str) -> Package {
             q.set(part, f(s).into_bytes());
         }
     };
-    let name = ooxml::tree::escape(d.name);
+    let name = ooxml::word(d.name);
     let letter = |f: &str| ooxml::tree::escape(if f.is_empty() { font } else { f });
-    change("ppt/theme/theme1.xml", &|_| crate::template::theme_with(&name, &d.colors, &letter(d.heading), &letter(d.body)));
+    change("ppt/theme/theme1.xml", &|_| crate::template::theme_with(name, &d.colors, &letter(d.heading), &letter(d.body)));
     let first = "</p:grpSpPr>";
     change("ppt/slideMasters/slideMaster1.xml", &|mut s| {
         place(&mut s, 0, &frame(d.slide.title_box, size), None);

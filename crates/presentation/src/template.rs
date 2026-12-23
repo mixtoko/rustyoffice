@@ -22,7 +22,8 @@ fn theme(name: &str) -> String {
 pub(crate) use ooxml::theme::xml as theme_with;
 
 /// Placeholder; with no place, it inherits it.
-fn ph(id: u32, name: &str, kind: &str, idx: Option<u32>, position: Option<(i64, i64, i64, i64)>, more: &str, text: &str) -> String {
+fn ph(id: u32, name: &'static str, kind: &str, idx: Option<u32>, position: Option<(i64, i64, i64, i64)>, more: &str, text: &str) -> String {
+    let name = ooxml::word(name);
     let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
     let kind = if kind == "obj" { String::new() } else { format!(" type=\"{kind}\"") };
     let xfrm = position.map_or(String::new(), |(x, y, w, h)| format!("<a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm>"));
@@ -90,7 +91,7 @@ fn layout(i: usize, drawing: bool) -> String {
     };
     let footers = if drawing { String::new() } else { footers() };
     let footers = footers.replace("id=\"4\"", "id=\"7\"").replace("id=\"5\"", "id=\"8\"").replace("id=\"6\"", "id=\"9\"");
-    format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", tree(name, &(shapes + &footers)))
+    format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", tree(ooxml::word(name), &(shapes + &footers)))
 }
 
 /// Speaker notes master, needed to be able to write them.
@@ -101,7 +102,7 @@ pub(crate) fn notes_master() -> String {
     crate::in_text_language(format!("{HEADER}<p:notesMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle>{level}</p:notesStyle></p:notesMaster>", tree("", &shapes)))
 }
 pub(crate) fn notes_theme() -> String {
-    theme("Notas")
+    theme(ooxml::word("Notas"))
 }
 
 /// Empty slide with the placeholders of a layout. `bookmarks`: type and index.
@@ -115,6 +116,7 @@ pub(crate) fn slide(bookmarks: &[(String, Option<String>)]) -> String {
             "pic" => "Imagen",
             _ => "Contenido",
         };
+        let name = ooxml::word(name);
         let idx = idx.as_ref().map_or(String::new(), |i| format!(" idx=\"{i}\""));
         let kind = if t == "obj" { String::new() } else { format!(" type=\"{t}\"") };
         let body = if matches!(t.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { "<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>".into() };
@@ -162,7 +164,7 @@ fn build(width: i64, height: i64, drawing: bool) -> Package {
     let master_rels = rels(&master_rels.iter().map(|(a, b, c)| (a.as_str(), *b, c.as_str())).collect::<Vec<_>>());
     let layout_rels = rels(&[("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")]);
     let first_line = if drawing { slide(&[]) } else { slide(&[("ctrTitle".into(), None), ("subTitle".into(), Some("1".into()))]) };
-    let app = format!("{HEADER}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>Proyector</Application><Slides>1</Slides></Properties>");
+    let app = format!("{HEADER}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>RustyOffice</Application><Slides>1</Slides></Properties>");
     let core = format!("{HEADER}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title></dc:title></cp:coreProperties>");
     let mut v: Vec<(String, String)> = vec![
         ("[Content_Types].xml".into(), kinds),
@@ -177,7 +179,7 @@ fn build(width: i64, height: i64, drawing: bool) -> Package {
         ("ppt/slides/_rels/slide1.xml.rels".into(), rels(&[("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")])),
         ("ppt/notesMasters/notesMaster1.xml".into(), notes_master()),
         ("ppt/notesMasters/_rels/notesMaster1.xml.rels".into(), rels(&[("rId1", "theme", "../theme/theme2.xml")])),
-        ("ppt/theme/theme1.xml".into(), theme("Proyector")),
+        ("ppt/theme/theme1.xml".into(), theme("RustyOffice")),
         ("ppt/theme/theme2.xml".into(), notes_theme()),
         ("ppt/presProps.xml".into(), format!("{HEADER}<p:presentationPr {NS}/>")),
         ("ppt/viewProps.xml".into(), format!("{HEADER}<p:viewPr {NS}><p:normalViewPr><p:restoredLeft sz=\"15620\"/><p:restoredTop sz=\"94660\"/></p:normalViewPr><p:gridSpacing cx=\"72008\" cy=\"72008\"/></p:viewPr>")),

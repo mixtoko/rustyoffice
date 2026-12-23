@@ -189,3 +189,25 @@ fn new_objects_are_named_in_the_language() {
         assert!(x.contains(&format!("name=\"{shape}")) && x.contains(&format!("name=\"{text}")), "{l:?}: {x}");
     }
 }
+
+/// `ooxml::word` goes into attributes as it is: what a text has in Spanish without marks of XML
+/// has none in any language. Whatever word it is given, also from a table, is one of these.
+#[test]
+fn words_fit_in_an_attribute() {
+    let marks = |s: &str| s.contains(['<', '&', '"']);
+    // Of the interface, never the name of anything in a document.
+    const OTHERS: [&str; 4] = ["Reemplazar guiones (-- y « - » por –)", "Crecer y girar", "Bordes y fondo", "Sangrías y espaciado"];
+    let mut n = 0;
+    for l in include_str!("../../i18n/en.tsv").lines().filter(|l| !l.starts_with('#')) {
+        let Some((es, _)) = l.split_once('\t') else { continue };
+        if marks(es) || OTHERS.contains(&es) {
+            continue;
+        }
+        for l in Lang::ALL {
+            let s = crate::lang::in_language(l, es);
+            assert!(!marks(s), "{l:?} {es:?}: {s:?}");
+            n += 1;
+        }
+    }
+    assert!(n > 40_000, "{n}");
+}

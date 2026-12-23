@@ -9,6 +9,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
+- What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
+- New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
+  Spanish.
 
 ## [0.5.0-alpha] - 2026-12-23
 

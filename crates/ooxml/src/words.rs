@@ -9,7 +9,8 @@ static TRANSLATE: OnceLock<Translate> = OnceLock::new();
 pub fn set_words(f: Translate) {
     let _ = TRANSLATE.set(f);
 }
-/// A Spanish word of the program as it goes into a document.
+/// A Spanish word of the program as it goes into a document, also in an attribute: no language
+/// has marks of XML in them.
 pub fn word(es: &'static str) -> &'static str {
     TRANSLATE.get().map_or(es, |f| f(es))
 }

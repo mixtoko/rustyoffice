@@ -392,8 +392,8 @@ fn new_placeholder(c: Class, bbox: Rect) -> Shape {
     f
 }
 
-fn layout(master_def: &Master, kind: &str, name: &str, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{name}\">"), p.lang);
+fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> String {
+    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{}\">", ooxml::word(name)), p.lang);
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
     let from_master = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).map(|f| f.bbox);

@@ -204,6 +204,11 @@ def rs_de(rutas):
                     yield ruta
 
 
+# Names that go through a function or a table before `word`.
+NOMBRES = [('crates/presentation/src/template.rs', r'\b(?:ph|foot)\(\d, "([^"]+)"|=> "([^"]+)"|\("([A-ZÁ][^"]+)", "\w+"\)'),
+           ('crates/odf/src/slides/write_pptx.rs', r'\("\w+", "([A-ZÁ][^"]+)"\)')]
+
+
 def extraer():
     """Returns (ui strings → first place, format templates → first place)."""
     ui, plantillas = {}, {}
@@ -223,6 +228,9 @@ def extraer():
                 continue
             if nombre == 'tr' or parece_ui(s):
                 ui.setdefault(s, rel)
+    for rel, patron in NOMBRES:
+        for grupos in re.findall(patron, open(os.path.join(RAIZ, rel), encoding='utf-8').read()):
+            ui.setdefault(''.join(grupos) if isinstance(grupos, tuple) else grupos, rel)
     for ruta in rs_de(['crates']):
         rel = os.path.relpath(ruta, RAIZ)
         if not rel.startswith(('crates/app/', 'crates/fuzz/')):
