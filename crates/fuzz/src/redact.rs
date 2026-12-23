@@ -105,35 +105,42 @@ fn photo(d: &mut Dice, areas: &[Area], hidden: &mut Rng) -> Command {
 }
 
 /// A justified line, a word for each text: the same words, with the spaces and the letters as far
-/// apart as the word that is covered at its end asks. Turned or not, and underlined or not.
+/// apart as the word that is covered at its end asks. In any turn, and underlined or not.
 fn justified(d: &mut Dice, hidden: &mut Rng, fonts: &mut Fonts) -> (Vec<Command>, Area) {
     let words: Vec<&str> = (0..2 + d.below(6)).map(|_| WORDS[d.below(WORDS.len())]).collect();
-    let (upright, under, own_space, size) = (d.below(3) == 0, d.below(2) == 0, d.below(2) == 0, 6. + d.below(6) as f32);
+    let (rotation, under, own_space, size) = ([0f32, 0., 90., 180., 270., 30.][d.below(6)], d.below(2) == 0, d.below(2) == 0, 6. + d.below(6) as f32);
     let (space, apart) = (hidden.below(300) as f32 / 100., (hidden.below(40) as f32 - 20.) / 100. / size);
     let f = fonts.find("Carlito", false, false);
+    let ((sin, cos), start) = match rotation as i32 {
+        0 => ((0., 1.), (10., 60.)),
+        90 => ((1., 0.), (60., 290.)),
+        180 => ((0., -1.), (390., 60.)),
+        270 => ((-1., 0.), (60., 10.)),
+        _ => (rotation.to_radians().sin_cos(), (20., 290.)),
+    };
     // With any space, what is seen ends before the area.
-    let mut most = 10.;
+    let (limit, last) = if rotation == 30. { (240., 300.) } else { (270., 275.) };
+    let mut most = 0.;
     let words: Vec<&str> = words.into_iter().take_while(|w| {
         let shape = fonts.shape_text(&f, w);
         most += shape.width * size + 0.2 * shape.glyphs.len() as f32 + 0.25 * size + 3.;
-        most < 280.
+        most < limit
     }).collect();
     let mut o = vec![];
-    let mut u = 10.;
-    let at = |u: f32| if upright { (60., 290. - u) } else { (u, 60.) };
+    let mut u = 0.;
+    let at = |u: f32, down: f32| (start.0 + u * cos + down * sin, start.1 - u * sin + down * cos);
     let mut put = |u: &mut f32, w: &str| {
         let shape = layout::letter_space(&fonts.shape_text(&f, w), apart);
         let (from, end) = (*u, *u + shape.width * size);
-        let (x, y) = at(from);
+        let (x, y) = at(from, 0.);
         // That of a word read from the right would be on its left.
         let text = if own_space && w != "שלום" { layout::letter_space(&fonts.shape_text(&f, &format!("{w} ")), apart) } else { shape };
-        o.push(Command::Text { x, y, size, color: 7, shape: text, rotation: if upright { 90. } else { 0. } });
+        o.push(Command::Text { x, y, size, color: 7, shape: text, rotation });
         *u = end + 0.25 * size + space;
         if under {
             let line = |a: f32, b: f32| {
-                let down = if upright { (1., 0.) } else { (0., 1.) };
-                let (a, b) = (at(a), at(b));
-                Command::Line { x0: a.0 + down.0, y0: a.1 + down.1, x1: b.0 + down.0, y1: b.1 + down.1, thickness: 0.5, color: 7, dash: Dash::Solid }
+                let (a, b) = (at(a, 1.), at(b, 1.));
+                Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 0.5, color: 7, dash: Dash::Solid }
             };
             o.extend([line(from, end), line(end, *u)]);
         }
@@ -142,10 +149,12 @@ fn justified(d: &mut Dice, hidden: &mut Rng, fonts: &mut Fonts) -> (Vec<Command>
         put(&mut u, w);
     }
     // Further than the line gets with any space.
-    u = 285.;
+    u = last;
     put(&mut u, ["ill", "Zoraida", "W@j ñ"][hidden.below(3)]);
-    let (from, until) = (284., 395.);
-    (o, if upright { [30., 290. - until, 90., 290. - from] } else { [from, 30., until, 90.] })
+    let high = if rotation == 30. { 12. } else { 30. };
+    let corners = [at(last - 1., -high), at(last - 1., high), at(last + 60., -high), at(last + 60., high)];
+    let area = corners.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+    (o, area)
 }
 
 pub fn run(b: &[u8], fonts: &mut Fonts) -> bool {

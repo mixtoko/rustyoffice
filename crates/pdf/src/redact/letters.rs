@@ -44,6 +44,18 @@ impl Ink {
     }
 }
 
+/// The sine and the cosine of a turn. Those of a right angle are the exact ones: with others, where
+/// something is along its line would show in the last digits of how high it is.
+pub(super) fn turn(rotation: f32) -> (f32, f32) {
+    match rotation.rem_euclid(360.) {
+        0. => (0., 1.),
+        90. => (1., 0.),
+        180. => (0., -1.),
+        270. => (-1., 0.),
+        _ => rotation.to_radians().sin_cos(),
+    }
+}
+
 /// Where a glyph is painted: in its line, and that line on the page.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Place {
@@ -64,7 +76,7 @@ impl Place {
     }
     /// An area as a line that goes by `at` sees it: along it, from the corner of the page.
     pub fn seen_from(a: Area, at: (f32, f32), rotation: f32) -> Area {
-        let (sin, cos) = if rotation == 0. { (0., 1.) } else { rotation.to_radians().sin_cos() };
+        let (sin, cos) = turn(rotation);
         let b = on(&Place { own: a, at, sin, cos, size: 1. }, a);
         let zero = at.0 * cos - at.1 * sin;
         [b[0] + zero, b[1], b[2] + zero, b[3]]
@@ -91,14 +103,20 @@ fn on(l: &Place, a: Area) -> Area {
         (x * l.cos - y * l.sin, -x * l.sin - y * l.cos)
     }))
 }
+/// From where to where an area is along a line of text, from where the text begins.
+pub(super) fn along(a: Area, at: (f32, f32), rotation: f32) -> (f32, f32) {
+    let (sin, cos) = turn(rotation);
+    let b = on(&Place { own: a, at, sin, cos, size: 1. }, a);
+    (b[0], b[2])
+}
 /// Whether a line of text that begins at `at` goes by an area, before or after it.
 pub(super) fn on_line(a: Area, at: (f32, f32), size: f32, rotation: f32) -> bool {
-    let (sin, cos) = rotation.to_radians().sin_cos();
+    let (sin, cos) = turn(rotation);
     let b = on(&Place { own: a, at, sin, cos, size }, a);
     b[1] < 0.9 * size && b[3] > -0.3 * size
 }
 pub(super) fn box_of(s: &Shape, g: &Glyph, at: (f32, f32), size: f32, rotation: f32, ink: &mut Ink) -> Place {
-    let (sin, cos) = if rotation == 0. { (0., 1.) } else { rotation.to_radians().sin_cos() };
+    let (sin, cos) = turn(rotation);
     // A space is as wide as it is, and as high as a small letter. A font of pictures says no more.
     let color = || [b"COLR", b"CBDT", b"sbix", b"SVG "].iter().any(|t| s.faces[g.face as usize].font().table(swash::tag_from_bytes(t)).is_some());
     let i = ink.of(s, g).unwrap_or_else(|| if color() { [0., -0.2, g.advance.max(0.05), 0.9] } else { [0., 0., g.advance.max(0.01), 0.5] });

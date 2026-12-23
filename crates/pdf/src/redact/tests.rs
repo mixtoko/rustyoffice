@@ -602,3 +602,64 @@ fn large_lines_between_small_ones() {
     println!("large lines: {:?} {:?}", t.elapsed(), r.doubtful);
     assert!(t.elapsed().as_secs_f32() < 20. && r.doubtful == [0], "{:?}", t.elapsed());
 }
+/// Along a line that is turned, how high its words are does not say how far they were, not even in
+/// the last digits, which the pixels of a page as a picture may show.
+#[test]
+fn a_turned_line_says_nothing_in_its_last_digits() {
+    let mut p = pen();
+    for rotation in [90f32, 180., 270., 30.] {
+        // The cosines as they are, for the document to have what it would have.
+        let (sin, cos) = match rotation { 90. => (1., 0.), 180. => (0., -1.), 270. => (-1., 0.), r => r.to_radians().sin_cos() };
+        let start = match rotation { 90. => (120.3, 390.), 180. => (390., 120.3), 270. => (120.3, 10.), _ => (20., 390.) };
+        let mut line = |space: f32| {
+            let mut u = 0.;
+            let mut v = vec![];
+            for w in ["El", "contrato", "del", "despacho", "lo", "firmó"] {
+                let Command::Text { size, color, shape, .. } = p.text(0., 0., w) else { unreachable!() };
+                let at = |u: f32, down: f32| (start.0 + u * cos + down * sin, start.1 - u * sin + down * cos);
+                let ((x, y), a, b) = (at(u, 0.), at(u, 1.5), at(u + shape.width * size, 1.5));
+                u += shape.width * size + space;
+                v.push(Command::Text { x, y, size, color, shape, rotation });
+                v.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 0.7, color: 0, dash: Dash::Solid });
+            }
+            let (x, y) = (start.0 + 290. * cos, start.1 - 290. * sin);
+            let mut pages = vec![Page { width: 400., height: 400., commands: v, ..Default::default() }];
+            let r = redact(&mut pages, &[vec![[x - 15., y - 15., x + 15., y + 15.]]], false, &AtomicBool::new(false)).unwrap();
+            assert!(r.doubtful.is_empty());
+            pages[0].commands.iter().map(|c| match c {
+                Command::Text { x, y, .. } => format!("{x:?} {y:?}"),
+                Command::Line { x0, y0, x1, y1, .. } => format!("{x0:?} {y0:?} {x1:?} {y1:?}"),
+                _ => String::new(),
+            }).collect::<Vec<_>>()
+        };
+        let first = line(3.);
+        for i in 1..20 {
+            assert_eq!(first, line(3. + i as f32 * 0.137), "{rotation}");
+        }
+    }
+}
+/// A mark that only grazes a line takes its tall letters, and leaves what is lower. What is beside
+/// it does not end up under it when the line is laid out again.
+#[test]
+fn letters_do_not_go_under_a_mark_that_grazes_them() {
+    let mut p = pen();
+    for i in 0..160 {
+        for low in [0.5, 0.55, 0.6] {
+            let Command::Text { y, color, shape, rotation, .. } = p.text(0., 151.8, "12.345,67 €") else { unreachable!() };
+            let v = vec![Command::Text { x: 120. + i as f32 * 0.6, y, size: 6., color, shape, rotation }];
+            let r = done(v, &[[135.75, 136.75, 198.75, y - low * 6.]], false).1;
+            assert!(r.doubtful.is_empty(), "{i} {low}");
+        }
+    }
+}
+/// A picture under the words is not pushed out of the way as if it were a letter too long.
+#[test]
+fn a_picture_that_is_over_the_words_stays() {
+    let mut p = pen();
+    let mut o = vec![];
+    image::RgbImage::from_pixel(69, 50, image::Rgb([200, 9, 9])).write_to(&mut Cursor::new(&mut o), image::ImageFormat::Png).unwrap();
+    let v = vec![Command::Image { x: 189.5, y: 53.25, w: 138., h: 100., data: Arc::new(o), clip: [0.; 4] }, p.text(189.9, 153., "W@j")];
+    let (o, r, _) = done(v, &[[44.25, 69.25, 70.5, 91.25], [340., 145., 380., 160.]], false);
+    assert!(r.doubtful.is_empty());
+    assert!(o.commands.iter().any(|c| matches!(c, Command::Image { x, .. } if (x - 189.5).abs() < 1.)));
+}

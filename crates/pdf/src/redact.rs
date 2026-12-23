@@ -441,8 +441,17 @@ fn text(c: &Command, clip: Area, areas: &[Area], ink: &mut Ink, o: &mut Vec<Comm
     starts.sort_unstable();
     starts.dedup();
     let end = |b: u32| starts.get(starts.partition_point(|s| *s <= b)).map_or(shape.text.len(), |s| *s as usize);
-    let (sn, cs) = rotation.to_radians().sin_cos();
-    for run in shape.glyphs.split(|g| gone.contains(&g.byte)).filter(|r| !r.is_empty()) {
+    let (sn, cs) = letters::turn(*rotation);
+    // Also apart what an area is over or under and does not reach, as `.` or `a`: what is laid out
+    // again beside it could be taller.
+    let hidden = same_line.then(|| {
+        line::Hidden::new(areas.iter().filter(|a| letters::on_line(**a, (*x, *y), *size, *rotation)).map(|a| {
+            let b = letters::along(*a, (*x, *y), *rotation);
+            (b.0, b.1)
+        }).collect())
+    });
+    let zone = |g: &Glyph| hidden.as_ref().and_then(|h| h.zone(g.x * size, (g.x + g.advance) * size));
+    for run in shape.glyphs.chunk_by(|a, b| a.byte == b.byte || !gone.contains(&a.byte) && !gone.contains(&b.byte) && zone(a) == zone(b)).filter(|r| !gone.contains(&r[0].byte)) {
         let bytes: BTreeSet<u32> = run.iter().map(|g| g.byte).collect();
         let (mut text, mut at) = (String::new(), std::collections::HashMap::new());
         for b in bytes {

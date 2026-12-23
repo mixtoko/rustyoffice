@@ -2,7 +2,7 @@
 //! letters set apart or closer, add up to its width: with them anybody could work out how wide
 //! what was covered is. So every stretch of what is left starts at a whole point, and goes on with
 //! the spaces and the letters as the font has them.
-use super::letters::Place;
+use super::letters::{turn, Place};
 use super::{letters, Area, Doubt};
 use layout::PageLink;
 use render::fonts::Glyph;
@@ -66,6 +66,8 @@ struct Item {
     joined: bool,
     /// An area comes before it.
     after: bool,
+    /// The area that is over or under it, if it is seen because it does not reach it.
+    zone: Option<usize>,
 }
 
 /// The letters with the widths of their font, and where the first one starts and the last one ends,
@@ -130,7 +132,7 @@ fn lines(o: &[Command], areas: &[Area], cancel: &AtomicBool) -> Vec<Line> {
         }
         if let Command::Text { x, y, size, rotation, .. } = c {
             if *size > 0. && areas.iter().any(|a| letters::on_line(*a, (*x, *y), *size, *rotation)) {
-                let t = rotation.to_radians().sin_cos();
+                let t = turn(*rotation);
                 v.push((*rotation, turned(*x, *y, t).1, *size, i));
             }
         }
@@ -157,9 +159,15 @@ fn lines(o: &[Command], areas: &[Area], cancel: &AtomicBool) -> Vec<Line> {
 }
 
 /// The areas as a line sees them, one after another and apart.
-struct Hidden(Vec<(f32, f32)>);
+pub(super) struct Hidden(Vec<(f32, f32)>);
 impl Hidden {
-    fn new(mut v: Vec<(f32, f32)>) -> Self {
+    /// The one that has the middle of something, or its own middle in it.
+    pub fn zone(&self, a: f32, b: f32) -> Option<usize> {
+        let m = (a + b) / 2.;
+        let k = self.0.partition_point(|h| h.1 < m);
+        [k.checked_sub(1), Some(k)].into_iter().flatten().find(|k| self.0.get(*k).is_some_and(|h| h.0 <= m && m <= h.1 || a < middle(h) && middle(h) < b))
+    }
+    pub fn new(mut v: Vec<(f32, f32)>) -> Self {
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut o: Vec<(f32, f32)> = vec![];
         for h in v {
@@ -221,6 +229,7 @@ pub(super) fn settle(o: &mut Vec<Command>, whole: &[Area], links: &mut [PageLink
     if lines.is_empty() {
         return Ok(());
     }
+    let biggest = lines.iter().fold(0f32, |m, l| m.max(l.size));
     let mut s = Settling {
         gone: vec![false; o.len()],
         done: vec![false; o.len()],
@@ -248,24 +257,42 @@ pub(super) fn settle(o: &mut Vec<Command>, whole: &[Area], links: &mut [PageLink
                 left -= drawn.len();
             }
             let t = turn(l.rotation);
-            Near::new(drawn.iter().map(|i| (whole.get(*i).map_or(0., |b| seen(*b, t)[1]), *i)).collect())
+            Near::new(drawn.iter().map(|i| (extent(&o[*i], whole.get(*i), l.rotation, t)[1], *i)).collect())
         });
         s.one(&l, o, links, areas, near);
     }
     if s.left.is_none() {
         all = Err(Doubt);
     }
+    if all.is_err() {
+        // Some of what goes with the words is where it was, and would measure them in the picture.
+        for i in drawn {
+            let b = whole.get(i).copied().unwrap_or_default();
+            s.gone[i] |= !s.done[i] && (b[2] - b[0]).min(b[3] - b[1]) < 2.5 * biggest;
+        }
+    }
     let mut gone = s.gone.into_iter();
     o.retain(|_| !gone.next().unwrap_or(false));
     all
-}
-fn turn(rotation: f32) -> (f32, f32) {
-    if rotation == 0. { (0., 1.) } else { rotation.to_radians().sin_cos() }
 }
 /// A box as a line sees it.
 fn seen(b: Area, t: (f32, f32)) -> Area {
     let p = [(b[0], b[1]), (b[2], b[1]), (b[0], b[3]), (b[2], b[3])].map(|p| turned(p.0, p.1, t));
     p.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)])
+}
+/// The box of a drawing as a line sees it: before it was cut, but at an angle that box is of
+/// another shape, and its own points are looked at.
+fn extent(c: &Command, whole: Option<&Area>, rotation: f32, t: (f32, f32)) -> Area {
+    if rotation % 90. == 0. {
+        return seen(whole.copied().unwrap_or_default(), t);
+    }
+    let around = |p: &mut dyn Iterator<Item = (f32, f32)>| p.map(|p| turned(p.0, p.1, t)).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+    match c {
+        Command::Line { x0, y0, x1, y1, .. } => around(&mut [(*x0, *y0), (*x1, *y1)].into_iter()),
+        Command::Polygon { points, .. } => around(&mut points.iter().copied()),
+        Command::Figure(g) => around(&mut g.contours.iter().flat_map(|c| c.0.iter().copied())),
+        _ => seen(whole.copied().unwrap_or_default(), t),
+    }
 }
 struct Settling<'a> {
     gone: Vec<bool>,
@@ -296,7 +323,7 @@ impl Settling<'_> {
             };
             let u = turned(*x, *y, t).0;
             let space = s.glyphs.first().and_then(|g| s.faces.get(g.face as usize)).map_or(0.25, |f| Widths::new(f).space()) * size;
-            v.push(Item { at: i, was: span(u + was.0 * size, u + was.1 * size), goes: (0., 0.), size: *size, space, lead: now.0 * size, shape: Some(Arc::new(s)), wide: (now.1 - now.0) * size, letters, old: Some((u, shape.clone())), joined: false, after: false });
+            v.push(Item { at: i, was: span(u + was.0 * size, u + was.1 * size), goes: (0., 0.), size: *size, space, lead: now.0 * size, shape: Some(Arc::new(s)), wide: (now.1 - now.0) * size, letters, old: Some((u, shape.clone())), joined: false, after: false, zone: None });
         }
         if v.is_empty() {
             return;
@@ -316,18 +343,28 @@ impl Settling<'_> {
                 // One that is partly covered was painted black where it is.
                 if on && !self.done[i] && !areas.iter().any(|a| super::meets([*x, *y, x + w, y + h], *a)) {
                     self.done[i] = true;
-                    v.push(Item { at: i, was, goes: (0., 0.), size: l.size, space, lead: 0., shape: None, wide: *w, letters: (0, 0), old: None, joined: false, after: false });
+                    v.push(Item { at: i, was, goes: (0., 0.), size: l.size, space, lead: 0., shape: None, wide: *w, letters: (0, 0), old: None, joined: false, after: false, zone: None });
                 }
             }
         }
         v.sort_by(|a, b| a.was.0.total_cmp(&b.was.0).then(a.at.cmp(&b.at)));
+        for i in &mut v {
+            i.zone = hidden.zone(i.was.0, i.was.1);
+        }
         place(&mut v, &hidden);
+        // How high things are depends on where they are along a line at an angle, by a hair: from the
+        // first one, in steps.
+        let base = match &o[v[0].at] {
+            Command::Text { x, y, .. } => (turned(*x, *y, t).1 * 10.).round() / 10.,
+            _ => l.height,
+        };
+        let level = |h: f32| if l.rotation % 90. == 0. { h } else { base + ((h - base) * 10.).round() / 10. };
 
         for i in &v {
             let from = i.from(rtl);
             match (&mut o[i.at], &i.shape) {
                 (Command::Text { x, y, shape, .. }, Some(s)) => {
-                    let h = turned(*x, *y, t).1;
+                    let h = level(turned(*x, *y, t).1);
                     (*x, *y) = back(from, h, t);
                     *shape = s.clone();
                 }
@@ -344,7 +381,7 @@ impl Settling<'_> {
             if self.done[i] {
                 continue;
             }
-            let b = seen(self.whole.get(i).copied().unwrap_or_default(), t);
+            let b = extent(&o[i], self.whole.get(i), l.rotation, t);
             let under = near(b[1], 1.05, 0.45) && near(b[3], 1.05, 0.5) && b[3] - b[1] < 0.35 * l.size;
             let behind = near(b[1], 1.8, 0.5) && near(b[3], 1.8, 1.);
             if !under && !behind {
@@ -374,8 +411,8 @@ impl Settling<'_> {
                     };
                     self.done[i] = true;
                     self.gone[i] |= (a.0 - b.0).abs() < 0.01;
-                    (*x0, *y0) = back(a.0, a.1, t);
-                    (*x1, *y1) = back(b.0, b.1, t);
+                    (*x0, *y0) = back(a.0, level(a.1), t);
+                    (*x1, *y1) = back(b.0, level(b.1), t);
                 }
                 Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } if l.rotation % 90. == 0. => {
                     let b = seen([*x, *y, *x + *w, *y + *h], t);
@@ -391,7 +428,7 @@ impl Settling<'_> {
                 }
                 Command::Polygon { points, .. } => {
                     self.left = self.left.and_then(|n| n.checked_sub(points.len()));
-                    self.done[i] |= self.left.is_some() && with.outline(points, t);
+                    self.done[i] |= self.left.is_some() && with.outline(points, t, level);
                 }
                 Command::Figure(g) => {
                     self.left = self.left.and_then(|n| n.checked_sub(g.contours.iter().map(|c| c.0.len() + 1).sum()));
@@ -399,7 +436,7 @@ impl Settling<'_> {
                         break;
                     }
                     for c in &mut g.contours {
-                        self.done[i] |= with.outline(&mut c.0, t);
+                        self.done[i] |= with.outline(&mut c.0, t, level);
                     }
                     g.contours.retain(|c| !c.0.is_empty());
                     self.gone[i] |= g.contours.is_empty();
@@ -481,7 +518,7 @@ impl With<'_> {
         Some((m(a), m(b)))
     }
     /// An outline whose ends go with some words, and what there is between them.
-    fn outline(&self, p: &mut Vec<(f32, f32)>, t: (f32, f32)) -> bool {
+    fn outline(&self, p: &mut Vec<(f32, f32)>, t: (f32, f32), level: impl Fn(f32) -> f32) -> bool {
         let at: Vec<(f32, f32)> = p.iter().map(|p| turned(p.0, p.1, t)).collect();
         let r = at.iter().fold((f32::MAX, f32::MIN), |r, p| (r.0.min(p.0), r.1.max(p.0)));
         let Some(m) = self.both(r.0, r.1) else { return false };
@@ -491,7 +528,7 @@ impl With<'_> {
         }
         for (p, q) in p.iter_mut().zip(at) {
             let u = if q.0 - r.0 < NEAR { m.0 } else if r.1 - q.0 < NEAR { m.1 } else { self.map(q.0 * self.way) * self.way };
-            *p = back(u, q.1, t);
+            *p = back(u, level(q.1), t);
         }
         true
     }
@@ -547,16 +584,17 @@ fn place(v: &mut [Item], hidden: &Hidden) {
         // The start of a stretch.
         let was = v[from].was.0;
         let mut at = was.round();
-        if let Some(h) = hidden.last(|h| h.1 <= was + STEP).filter(|h| at < h.1) {
+        let zone = v[from].zone;
+        // What was out of the areas stays out of them, whole.
+        if let Some(h) = hidden.last(|h| h.0 <= was).filter(|h| zone.is_none() && at < h.1) {
             at = h.1.ceil();
         }
-        if from > 0 {
-            at = at.max(v[from - 1].goes.1);
-        }
+        let before = if from > 0 { v[from - 1].goes.1 } else { f32::MIN };
+        at = at.max(before);
         let mut n = from + 1;
         while n < v.len() {
             let gap = v[n].was.0 - v[n - 1].was.1;
-            v[n].after = hidden.between(v[n - 1].was, v[n].was);
+            v[n].after = v[n].zone != zone || hidden.between(v[n - 1].was, v[n].was);
             if v[n].after || wide(gap, &v[n]) {
                 break;
             }
@@ -566,7 +604,11 @@ fn place(v: &mut [Item], hidden: &Hidden) {
         // It does not reach what comes next.
         let end = v[n - 1].was;
         let next = v.get(n).map_or(f32::MAX, |i| i.was.0.round());
-        let limit = hidden.first(|h| middle(h) > end.0).map_or(next, |h| h.0.min(next));
+        let area = match zone {
+            Some(k) => hidden.0.get(k + 1).copied(),
+            None => hidden.first(|h| middle(h) > middle(&end)),
+        };
+        let limit = area.map_or(next, |h| h.0.min(next));
         let c = &mut v[from..n];
         // Not in many steps, for letters as big as a wall.
         let step = STEP * (c.iter().fold(0f32, |m, i| m.max(i.space)) / 50. / STEP).ceil().max(1.);
@@ -583,6 +625,13 @@ fn place(v: &mut [Item], hidden: &Hidden) {
             for i in c.iter_mut() {
                 i.lead -= closer * i.letters.1 as f32;
                 i.shape = i.shape.as_ref().map(|s| layout::letter_space(s, -closer / i.size));
+            }
+        }
+        // A letter alone, or one too long: a little before, if there is room.
+        let over = area.map_or(0., |h| (c[c.len() - 1].goes.1 - h.0).min(at - before));
+        if over > 0. && over < c[0].size {
+            for i in c.iter_mut() {
+                i.goes = (i.goes.0 - over, i.goes.1 - over);
             }
         }
         from = n;
