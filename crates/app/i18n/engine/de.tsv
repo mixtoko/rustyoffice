@@ -1186,5 +1186,6 @@ los cambios de formato registrados se dan por aceptados	aufgezeichnete Formatän
 los párrafos dentro de un marco quedan en su sitio del texto	Absätze in einem Rahmen bleiben an ihrer Stelle im Text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Eine Schriftart im Dokument ist beschädigt oder zu groß: Sie wird nicht mitgespeichert.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Eine Schriftart im Dokument darf nicht eingebettet werden: Sie wird nicht mitgespeichert.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Zu viele Links auf einmal: Füge nur die Formeln oder die Werte ein
 Elige una opción	Option wählen
 Elige una fecha	Datum wählen

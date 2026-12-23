@@ -243,7 +243,10 @@ fn libreoffice_opens_odp() {
 #[test]
 #[ignore]
 fn measure() {
-    let d = PathBuf::from(std::env::var("RUSTYOFFICE_ODF_MEASURE").unwrap());
+    let Ok(folder) = std::env::var("RUSTYOFFICE_ODF_MEASURE") else {
+        return eprintln!("not measured: RUSTYOFFICE_ODF_MEASURE has to be a folder with large.odp and large.pptx");
+    };
+    let d = PathBuf::from(folder);
     let odp = std::fs::read(d.join("large.odp")).unwrap();
     let pptx = std::fs::read(d.join("large.pptx")).unwrap();
     let t = std::time::Instant::now();

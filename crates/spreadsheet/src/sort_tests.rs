@@ -230,11 +230,13 @@ fn a_protected_sheet_is_not_sorted() {
         e.protect(l, 0, true).unwrap();
     };
     each_way(&LIST, "A1:B6", prepare, |way, _, done| assert!(done.unwrap_err().contains("protegida"), "{way}"));
-    // What is not locked is.
+    // What is not locked is, if the sheet lets sort.
     let open = |l: &mut Workbook, e: &mut Editor| {
         dressed(l, e);
         e.style(l, 0, r("A1:G30"), &|_, _| vec![Restyle::Locked(false)]).unwrap();
-        e.protect(l, 0, true).unwrap();
+        let mut p = crate::protection::Permissions::default();
+        p.set(crate::protection::Permission::Sort, true);
+        e.protect_sheet(l, 0, "", p).unwrap();
     };
     each_way(&LIST, "A1:B6", open, |way, l, done| {
         // Notes are not pasted in a protected sheet.

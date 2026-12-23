@@ -397,6 +397,7 @@ impl Editor {
         let (Some(first), Some(mark)) = (v.first().copied(), bounds(&v)) else { return Err("No hay nada que copiar".into()) };
         let mut cells = vec![];
         let mut merged = vec![];
+        let mut links = vec![];
         let mut pieces = vec![];
         let mut apart: Option<(Vec<u32>, Vec<u32>)> = None;
         // Rows or columns already put.
@@ -422,6 +423,7 @@ impl Editor {
             }
             pieces.push(Spread { from: c.range, to: Range { f0: first.f0 + df, c0: first.c0 + dc, f1: first.f0 + df + c.range.f1 - c.range.f0, c1: first.c0 + dc + c.range.c1 - c.range.c0 }, transpose: false });
             cells.extend(c.cells.into_iter().map(|(f, q, e, x, value)| (f + df, q + dc, e, x, value)));
+            links.extend(c.links.into_iter().map(|x| crate::Link { range: Range { f0: x.range.f0 + df, f1: x.range.f1 + df, c0: x.range.c0 + dc, c1: x.range.c1 + dc }, ..x }));
             merged.extend(c.merged.into_iter().map(|m| Range { f0: m.f0 + df, f1: m.f1 + df, c0: m.c0 + dc, c1: m.c1 + dc }));
             at += if down { rows } else { cols };
         }
@@ -431,7 +433,7 @@ impl Editor {
         let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![], carries, apart })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, links, notes: vec![], rules: vec![], carries, apart })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {

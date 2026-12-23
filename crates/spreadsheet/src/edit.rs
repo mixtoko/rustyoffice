@@ -176,6 +176,8 @@ pub struct Clipboard {
     pub(crate) merged: Vec<Range>,
     /// Notes, counted from the corner, and validations with the cell their formulas are seen from.
     pub(crate) notes: Vec<(u32, u32, String)>,
+    /// Links, counted from the corner.
+    pub(crate) links: Vec<crate::Link>,
     pub(crate) rules: Vec<(Range, (u32, u32), crate::validation::Validation)>,
     /// The conditional formats and validations, as the sheet has them.
     pub(crate) carries: crate::carried_rules::CellRules,
@@ -901,10 +903,16 @@ impl Editor {
                     _ => runs.push((f, f, k)),
                 }
             }
-            let runs: Vec<_> = runs.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
+            let spans = runs;
+            let runs: Vec<_> = spans.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
             let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|(p, t)| Some((*view.get(&p.0)?, p.1 - r.c0, t.clone()))).collect();
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes, rules: vec![], carries, apart };
+            let links = spans.iter().flat_map(|&(a, b, k)| {
+                let part = crate::links::copied(h, Range { f0: a, f1: b, ..r });
+                part.into_iter().map(move |x| crate::Link { range: Range { f0: x.range.f0 + k, f1: x.range.f1 + k, ..x.range }, ..x })
+            });
+            let links = links.collect();
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], links, notes, rules: vec![], carries, apart };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
@@ -914,7 +922,7 @@ impl Editor {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
             rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
         }
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, links: crate::links::copied(h, r), notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
@@ -966,7 +974,8 @@ impl Editor {
         if !what.cut {
             let notes = !values && !self.is_csv() && !what.notes.is_empty();
             let rules = if values { Default::default() } else { self.pasted_rules(l, i, what, dest, false) };
-            if brings.is_empty() && !notes && rules.is_empty() {
+            let linked = !values && self.links_change(l, i, dest, !what.links.is_empty());
+            if brings.is_empty() && !notes && !linked && rules.is_empty() {
                 self.change(l, i, v, dest)?;
             } else {
                 self.whole(l, (i, dest), |s, l| {
@@ -974,6 +983,9 @@ impl Editor {
                     s.merge_pasted(l, i, dest, brings)?;
                     if notes {
                         s.bring(l, i, dest, what, false, (true, false))?;
+                    }
+                    if linked {
+                        s.bring_links(l, i, dest, what, false, false)?;
                     }
                     s.put_rules(l, i, rules)
                 })?;
@@ -1032,7 +1044,8 @@ impl Editor {
         }
         let used = self.is_used(l, what.sheet, &op)?;
         let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
-        if !used && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() {
+        let linked = self.links_change(l, i, dest, !what.links.is_empty());
+        if !used && !linked && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
             return Ok(dest);
@@ -1048,6 +1061,10 @@ impl Editor {
             s.bring(l, i, dest, what, false, (true, false))?;
             s.put_rules(l, i, arrive)?;
             s.put_rules(l, what.sheet, leave)?;
+            if linked {
+                s.put_links(l, what.sheet, &[o], vec![])?;
+                s.bring_links(l, i, dest, what, false, false)?;
+            }
             s.unrecorded(|s| {
                 what.notes.iter().try_for_each(|(f, c, _)| s.set_comment(l, what.sheet, (o.f0 + f, o.c0 + c), None))
             })?;

@@ -1125,7 +1125,7 @@ impl Editor {
                 crate::Anchor::OneCell(a, ..) => point(a),
                 crate::Anchor::Absolute(..) => false,
             };
-            if h.merged.iter().any(|m| moves(*m)) || h.comments.keys().any(|p| moves(Range::single(p.0, p.1))) || h.tables.iter().any(|t| moves(t.range)) || h.filter.as_ref().is_some_and(|g| moves(g.range)) || h.objects.iter().any(|o| object(&o.anchor)) {
+            if h.merged.iter().any(|m| moves(*m)) || h.links.iter().any(|x| moves(x.range)) || h.comments.keys().any(|p| moves(Range::single(p.0, p.1))) || h.tables.iter().any(|t| moves(t.range)) || h.filter.as_ref().is_some_and(|g| moves(g.range)) || h.objects.iter().any(|o| object(&o.anchor)) {
                 return Ok(true);
             }
         }

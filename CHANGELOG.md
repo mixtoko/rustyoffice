@@ -10,6 +10,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyCalc: links go with the cells that are pasted**, also to another sheet, transposed, cut, dragged with Ctrl, and in the
+  copies of the filters and of sorting. A cell pasted over a link takes it away. Only values, formats or formulas bring none.
+- **RustyCalc: a protected sheet follows what it allows**: sorting asks for its permission and for cells that are not locked, as
+  Excel does, and so do pivot tables and scenarios, that did not ask; links, notes, pictures and charts can be changed if it lets them.
+- **RustyCalc: Text to Columns leaves what is in quotes in a single column**, with its commas, as LibreOffice and Excel do.
+- ODS: a group of rows or columns inside a folded one is no longer folded too when saving.
 - Adding a sheet, a list or a number format to a file that already uses the highest number there is gave it a wrong one.
 - **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
   where they were, next to other data.
