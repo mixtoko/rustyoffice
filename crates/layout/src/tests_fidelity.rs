@@ -712,3 +712,15 @@ fn a_heading_does_not_stay_over_an_object_without_its_text() {
     };
     assert_eq!([page(10.), page(75.)], [[0, 0], [1, 1]]);
 }
+
+/// What is cut of a header taller than the paper is of the header: the first table of the text is whole.
+#[test]
+fn a_header_too_tall_leaves_the_text_whole() {
+    let blocks = (0..6).map(|i| Block::Paragraph(para(&format!("celda{i}")))).collect();
+    let p = cell_page(blocks, |d| {
+        let mut head = story(20., 20., (20., 20.), WrapSide::Both).unwrap().to_vec();
+        head.extend((0..200).map(|i| Block::Paragraph(para(&format!("alto{i}")))));
+        d.sections[0].headers[0] = Some(Arc::new(head));
+    });
+    assert!((0..6).all(|i| p.texts.iter().any(|t| *t.shape.text == format!("celda{i}"))));
+}
