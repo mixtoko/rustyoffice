@@ -1,6 +1,7 @@
 //! The password of a protected section: asked for before the section is changed, and typed twice for a new one.
 use super::*;
 use crate::ui::dialog::{Content, Control, Dialog};
+use crate::ui::password::take;
 use document::{NamedSection, SectionKey};
 
 const KEY: u8 = 1;
@@ -18,9 +19,8 @@ impl Content for Ask {
         vec![vec![Control::Label("Contraseña".into()), Control::Key { id: KEY, width: 260. }]]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let typed = d.text(KEY).to_string();
-        d.set(KEY, "");
-        match self.0.key.as_ref().map(|k| k.opens(&typed)) {
+        let typed = take(d, KEY);
+        match self.0.key.as_ref().map(|k| k.opens(typed.as_str())) {
             Some(Some(false)) => Err("La contraseña no es correcta".into()),
             Some(None) => Err("Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso".into()),
             _ => {
@@ -50,16 +50,15 @@ impl Content for New {
         ]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let typed = d.text(KEY).to_string();
-        if typed.is_empty() {
+        let [typed, again] = [KEY, REPEAT].map(|k| take(d, k));
+        d.focus = KEY;
+        if typed.as_str().is_empty() {
             return Err("Escribe la contraseña".into());
         }
-        if typed != d.text(REPEAT) {
-            d.set(REPEAT, "");
-            d.focus = REPEAT;
+        if typed.as_str() != again.as_str() {
             return Err("Las contraseñas no coinciden".into());
         }
-        self.1.key = Some(SectionKey::new(&typed));
+        self.1.key = Some(SectionKey::new(typed.as_str()));
         app.put_section(self.0.take(), &self.1);
         Ok(())
     }

@@ -696,15 +696,15 @@ mod password_tests {
         assert_eq!(said(save("a.odt", odt.clone(), "b.docx")), 1);
         assert_eq!(said(save("a.odt", odt, "b.odt")), 0);
         let sheet = |key: &str| {
-            let mut q = Package::from_bytes(blank(odf::Kind::Sheet).unwrap()).unwrap();
+            let mut q = Package::from_bytes(odf::sheets::from_xlsx(&blank(odf::Kind::Sheet).unwrap()).unwrap().bytes).unwrap();
             let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
             assert!(x.contains("<table:table "));
-            q.set("content.xml", x.replacen("<table:table ", &format!("<table:table table:protected="true" {key} "), 1).into_bytes());
+            q.set("content.xml", x.replacen("<table:table ", &format!("<table:table table:protected=\"true\" {key} "), 1).into_bytes());
             q.write().unwrap()
         };
-        let excel = "table:protection-key="85XPMNCnG9oA3Tx2bJ/vK2cM0Bc=" table:protection-key-digest-algorithm="http://docs.oasis-open.org/office/ns/table/legacy-hash-excel" loext:protection-key-digest-algorithm-2="http://www.w3.org/2000/09/xmldsig#sha1"";
+        let excel = r#"table:protection-key="85XPMNCnG9oA3Tx2bJ/vK2cM0Bc=" table:protection-key-digest-algorithm="http://docs.oasis-open.org/office/ns/table/legacy-hash-excel" loext:protection-key-digest-algorithm-2="http://www.w3.org/2000/09/xmldsig#sha1""#;
         assert_eq!(said(save("a.ods", sheet(excel), "b.xlsx")), 0);
-        let own = format!("table:protection-key="{}" table:protection-key-digest-algorithm="{}"", ooxml::key::odf("a"), ooxml::key::ODF_SHA256);
+        let own = format!(r#"table:protection-key="{}" table:protection-key-digest-algorithm="{}""#, ooxml::key::odf("a"), ooxml::key::ODF_SHA256);
         assert_eq!(said(save("a.ods", sheet(&own), "b.xlsx")), 1);
     }
 }

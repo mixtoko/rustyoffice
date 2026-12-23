@@ -237,7 +237,7 @@ fn named_sections_from_their_dialog() {
 fn password_of_a_named_section() {
     let mut b = bench("Uno");
     let section = |b: &mut Bench| vw(b).with_editor(|e| e.named_sections()).unwrap().remove(0);
-    let title = |b: &Bench| b.app.dialog.as_ref();
+    let title = |b: &Bench| b.app.dialog.as_ref().map(|_| ());
     b.app.writer_layout_cmd(Am::NamedSections);
     b.paint();
     set(&mut b, 0, "Resumen");
