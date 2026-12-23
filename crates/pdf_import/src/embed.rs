@@ -91,6 +91,9 @@ impl std::ops::Deref for Shared {
 
 type Block = Box<[Option<Entry>; 256]>;
 
+/// What fonts share to be one: the name, the units, bold and italic.
+type Group = (String, u16, bool, bool);
+
 /// A font of the PDF with its program read.
 pub struct Own {
     font: Rc<Font>,
@@ -124,13 +127,15 @@ struct Variant {
 pub struct Embed {
     variants: Vec<Variant>,
     /// By the PostScript name and the units of the outlines.
-    groups: HashMap<(String, u16), Vec<u16>>,
+    groups: HashMap<Group, Vec<u16>>,
     programs: HashMap<usize, (Rc<Stream>, Option<Rc<Shared>>)>,
     own: ooxml::fast_hash::FastMap<usize, (Rc<Font>, Option<Rc<Own>>)>,
     pub points: usize,
     blocks: usize,
     /// Segments of paths that came out of clips, for all the pages (`content::MAX_MADE`).
     pub clipped: usize,
+    /// Letters of Type 3 fonts drawn as shapes.
+    pub drawn: usize,
     /// Some letters did not fit: they are shown with an installed font.
     pub full: bool,
 }
@@ -198,25 +203,26 @@ impl Embed {
         self.variants.get(v as usize).map(|v| (&*v.family, v.bold, v.italic))
     }
 
-    fn variant(&mut self, o: &Own, group: &(String, u16)) -> Option<u16> {
+    fn variant(&mut self, o: &Own, group: &Group) -> Option<u16> {
         let n = self.groups.get(group).map_or(0, |g| g.len());
         if self.variants.len() >= MAX_VARIANTS || n >= MAX_GROUP {
             return None;
         }
         let st = &o.font.style;
+        let (bold, italic) = (group.2, group.3);
         let mut name: String = st.name.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.')).take(64).collect();
         name = name.trim().to_string();
         if name.is_empty() {
             name = "Font".into();
         }
-        let taken = |k: usize| self.variants.iter().any(|v| v.number == k && (v.bold, v.italic) == (st.bold, st.italic) && v.name.eq_ignore_ascii_case(&name));
+        let taken = |k: usize| self.variants.iter().any(|v| v.number == k && (v.bold, v.italic) == (bold, italic) && v.name.eq_ignore_ascii_case(&name));
         let number = (1..).find(|k| !taken(*k))?;
         let family = if number == 1 { format!("{name} (PDF)") } else { format!("{name} (PDF {number})") };
         let i = self.variants.len() as u16;
         // Glyph 0 is for what the font lacks; the space is always there.
         let glyphs = vec![(Outline::default(), 0.5), (Outline::default(), o.space)];
         let chars = [(0x20, 1), (0xA0, 1)].into();
-        self.variants.push(Variant { family, name, number, bold: st.bold, italic: st.italic, serif: st.serif, fixed: st.fixed, units: group.1, glyphs, chars, ligatures: HashMap::new(), private: 0xE000 });
+        self.variants.push(Variant { family, name, number, bold, italic, serif: st.serif, fixed: st.fixed, units: group.1, glyphs, chars, ligatures: HashMap::new(), private: 0xE000 });
         self.groups.entry(group.clone()).or_default().push(i);
         Some(i)
     }
@@ -228,7 +234,9 @@ impl Embed {
             self.full = true;
             return None;
         }
-        let group = (o.font.source.as_ref()?.name.clone(), o.program.units());
+        // Some programs give the bold and the italic of a family the same name.
+        let (st, own) = (&o.font.style, o.program.program.style());
+        let group = (o.font.source.as_ref()?.name.clone(), o.program.units(), st.bold || own.0, st.italic || own.1);
         let home = o.home.get();
         let mut order: Vec<u16> = (home != NONE).then_some(home).into_iter().collect();
         order.extend(self.groups.get(&group).into_iter().flatten().filter(|v| **v != home));

@@ -137,6 +137,42 @@ fn pivot_values_from_the_panel_and_the_menu() {
     assert_eq!((column(&b, "A"), column(&b, "B")), two);
 }
 
+/// A calculated field: made in the panel, changed there, and made from the table itself.
+#[test]
+fn calculated_field_from_the_panel_and_the_menu() {
+    let mut b = Bench::table();
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.key(Key::Char('3'), false);
+    let fill = |b: &mut Bench, name: &str, formula: &str| {
+        let d = b.app.dialog.as_mut().expect("the dialog");
+        d.set(1, name);
+        d.set(2, formula);
+        b.key(Key::Enter, false);
+        b.paint();
+    };
+    b.action(Action::Data(DataAction::DFormula(true)));
+    fill(&mut b, "Doble", "=Nada*2");
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    fill(&mut b, "Doble", "=Ventas*2");
+    assert!(b.app.dialog.is_none());
+    // It is chosen: the same button changes it.
+    b.action(Action::Data(DataAction::DFormula(true)));
+    fill(&mut b, "Triple", "=Ventas*3");
+    b.action(Action::Data(DataAction::Accept));
+    let total = |b: &Bench, c: &str| (1..9).map(|f| b.cell(&format!("{c}{f}"))).filter(|t| !t.is_empty()).last().unwrap();
+    let three = total(&b, "B").replace(',', ".").parse::<f64>().unwrap();
+    assert!(b.cell("B1").contains("Triple") && three > 0., "{}", b.cell("B1"));
+    b.a("A2");
+    b.action(Action::Data(DataAction::DFormula(true)));
+    fill(&mut b, "Nueve", "=Triple*3");
+    let nine = total(&b, "C").replace(',', ".").parse::<f64>().unwrap();
+    assert_eq!(nine, three * 3.);
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.cell("C2"), "");
+}
+
 /// Dates in groups from the panel, and changed later from the table itself.
 #[test]
 fn pivot_groups_from_the_panel_and_the_menu() {

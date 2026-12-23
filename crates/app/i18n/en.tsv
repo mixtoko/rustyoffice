@@ -4097,6 +4097,21 @@ Fecha (MDA)	Date (MDY)
 ese archivo está abierto en otra ventana	that file is open in another window
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Drag over what has to be redacted; Esc to finish
+El texto de las imágenes no se busca: márcalo arrastrando	Text inside pictures is not searched: mark it by dragging
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	There are redaction marks on a master: remove them there and put them on the pages
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	The areas marked for redaction hide nothing: what is under them can be seen and copied
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	What was covered can still be read in other lines or links: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pages that go as a picture, because something could not be removed for certain: {}
+Zona marcada para censurar: no tapa nada	Area marked for redaction: it hides nothing
+no se puede censurar	it cannot be redacted
+Censurar	Redact
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Export a Redacted PDF, with the Marked Pages as Pictures…
+Marcar zonas arrastrando	Mark Areas by Dragging
+Ese archivo está abierto: elige otro para el PDF censurado	That file is open: choose another one for the redacted PDF
+En el archivo se ve y se puede copiar.	In the file it can be seen and copied.
+Enviar igualmente	Send Anyway
+Hay zonas marcadas para censurar	There are areas marked for redaction
 Cambiar…	Change…
 Asignar	Assign
 Cambiar los atajos de teclado	Change Keyboard Shortcuts
@@ -4127,6 +4142,11 @@ tecla::Espacio	Space
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	the font {} of the PDF does not have “{}”: that line is written with {}, which looks like it
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	The original is not changed. A new PDF has what you corrected; an ODG drawing can also be edited later.
+Guardar como ODG…	Save as ODG…
+{} corregido	{} corrected
+¿Cómo quieres guardar este PDF?	How do you want to save this PDF?
 Apellidos	Surname
 Código postal	Postal code
 Elegir archivo…	Choose File…
@@ -4188,6 +4208,15 @@ Posición y tamaño protegidos	Position and size protected
 Posición y tamaño sin proteger	Position and size no longer protected
 Quitar la protección de posición y tamaño	Unprotect Position and Size
 Proteger posición y tamaño	Protect Position and Size
+Campo calculado…	Calculated field…
+Campo calculado	Calculated field
+Cambiar la fórmula…	Change the formula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	It is worked out from the sums of the other fields in each cell of the table. A name with spaces can go between single quotes.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} already exists and is another kind of file: it is not overwritten. The document goes first and the result after it.
+Guía de uso	User guide
+No hay ningún tema con esas palabras	No topic has those words
+Cierra antes el cuadro que hay debajo	Close the dialog underneath first
+Abre antes un documento de {}	Open a {} document first
+Ahora no se puede: haz antes lo que dicen los pasos	Not possible now: do what the steps say first
 Suprarrayado	Overline
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word has no overline and will not show it. In ODT, LibreOffice shows it too.

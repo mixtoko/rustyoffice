@@ -31,7 +31,7 @@ mod write;
 #[doc(hidden)]
 pub use write::check_kept;
 
-use content::{Interp, Item, M};
+use content::{Interp, Item, Letters, M};
 use object::{Dict, Obj};
 use std::rc::Rc;
 
@@ -39,6 +39,8 @@ pub use file::MAX_FILE;
 
 /// Most pages read.
 const MAX_PAGES: usize = 20_000;
+/// Bytes of the content of a page that are the same stream once more.
+const MAX_AGAIN: usize = 16 << 20;
 /// Longest side of a page of a drawing, in points (56 inches, what the slide engine takes).
 const MAX_SIDE: f64 = 4032.;
 
@@ -206,7 +208,7 @@ impl Document {
 
     /// The items of page `i`, in points from its top left corner, the notes on it and what was
     /// left out.
-    fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<annots::Note>, Vec<&'static str>) {
+    fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<annots::Note>, Vec<&'static str>, Letters) {
         let Some(p) = self.pages.get(i) else { return Default::default() };
         let [x0, y0, x1, y1] = p.bbox;
         let (w, h) = (x1 - x0, y1 - y0);
@@ -234,9 +236,15 @@ impl Document {
                 it.run(&b, p.resources.as_ref(), 0);
             }
         } else {
+            let mut seen = std::collections::HashSet::new();
+            let mut again = 0;
             for c in contents.iter().take(10_000) {
                 if let Some(b) = f.decode_shared(c) {
-                    if data.len() + b.len() > filters::MAX_OUTPUT {
+                    if matches!(c, Obj::Ref(n, _) if !seen.insert(*n)) {
+                        again += b.len();
+                    }
+                    if data.len() + b.len() > filters::MAX_OUTPUT || again > MAX_AGAIN {
+                        it.warnings.push("too much work");
                         break;
                     }
                     data.extend_from_slice(&b);
@@ -246,7 +254,7 @@ impl Document {
             it.run(&data, p.resources.as_ref(), 0);
         }
         let notes = p.annots.as_ref().map(|a| annots::draw(f, &mut it, a, &m, p.rotate)).unwrap_or_default();
-        (std::mem::take(&mut it.items), notes, it.warnings)
+        (std::mem::take(&mut it.items), notes, it.warnings, it.letters)
     }
 }
 
@@ -297,6 +305,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
     if doc.pages_cut {
         warn(TOO_MUCH);
     }
+    let mut letters = Letters::default();
     for i in pages.start..end {
         if doc.file.cancelled() {
             break;
@@ -310,7 +319,11 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         if size.0 > MAX_SIDE || size.1 > MAX_SIDE {
             warn("alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera");
         }
-        let (items, notes, left_out) = doc.items(i, &embed);
+        let (items, notes, left_out, l) = doc.items(i, &embed);
+        letters.all += l.all;
+        letters.unknown += l.unknown;
+        letters.lost += l.lost;
+        letters.replaced += l.replaced;
         for n in left_out {
             warn(match n {
                 "gradients become plain colours" => "algunos degradados y tramas del PDF se convierten en colores lisos",
@@ -325,7 +338,14 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
             warn(n);
         }
     }
-    if embed.borrow().full {
+    // Told before anybody tries to correct them. A bullet here and there is not worth it.
+    if letters.unknown > 20 || letters.unknown * 20 > letters.all {
+        warn("algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir");
+    }
+    if letters.lost > 0 {
+        warn("faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son");
+    }
+    if embed.borrow().full || letters.replaced > 0 {
         warn("algunas letras del PDF se ven con una fuente instalada en lugar de la suya");
     }
     if doc.file.exhausted.get() {

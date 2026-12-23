@@ -4097,6 +4097,21 @@ Fecha (MDA)	Data (MGA)
 ese archivo está abierto en otra ventana	il file è aperto in un'altra finestra
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Trascina su ciò che va oscurato; Esc per finire
+El texto de las imágenes no se busca: márcalo arrastrando	Il testo nelle immagini non viene cercato: segnalo trascinando
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Ci sono segni di oscuramento in uno schema: toglili da lì e mettili nelle pagine
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Le zone segnate da oscurare non coprono nulla: ciò che c’è sotto si vede e si può copiare
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Ciò che è stato coperto si legge ancora in altre righe o collegamenti: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pagine esportate come immagine, perché qualcosa non si poteva togliere con certezza: {}
+Zona marcada para censurar: no tapa nada	Zona segnata da oscurare: non copre nulla
+no se puede censurar	non si può oscurare
+Censurar	Oscura
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Esporta un PDF oscurato, con le pagine segnate come immagine…
+Marcar zonas arrastrando	Segna zone trascinando
+Ese archivo está abierto: elige otro para el PDF censurado	Quel file è aperto: scegline un altro per il PDF oscurato
+En el archivo se ve y se puede copiar.	Nel file si vede e si può copiare.
+Enviar igualmente	Invia comunque
+Hay zonas marcadas para censurar	Ci sono zone segnate da oscurare
 Cambiar…	Cambia…
 Asignar	Assegna
 Cambiar los atajos de teclado	Cambia le scorciatoie da tastiera
@@ -4127,6 +4142,11 @@ tecla::Espacio	Spazio
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Trascina sulla pagina per disegnarla. Un clic la inserisce con le dimensioni consuete; Invio permette di scriverle; Esc annulla.
 Aquí no se puede dibujar: empieza dentro de la página	Qui non si può disegnare: inizia dentro la pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per un grafico, scegli colonne con le stesse righe o righe con le stesse colonne
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	il carattere {} del PDF non ha «{}»: quella riga è scritta con {}, che gli somiglia
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	L’originale non viene modificato. Un nuovo PDF contiene le correzioni; un disegno ODG, inoltre, si può continuare a modificare.
+Guardar como ODG…	Salva come ODG…
+{} corregido	{} corretto
+¿Cómo quieres guardar este PDF?	Come vuoi salvare questo PDF?
 Apellidos	Cognome
 Código postal	CAP
 Elegir archivo…	Scegli file…
@@ -4188,6 +4208,15 @@ Posición y tamaño protegidos	Posizione e dimensione protette
 Posición y tamaño sin proteger	Posizione e dimensione non più protette
 Quitar la protección de posición y tamaño	Rimuovi protezione di posizione e dimensione
 Proteger posición y tamaño	Proteggi posizione e dimensione
+Campo calculado…	Campo calcolato…
+Campo calculado	Campo calcolato
+Cambiar la fórmula…	Modifica la formula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Si calcola con le somme degli altri campi in ogni cella della tabella. Un nome con spazi può stare tra apici singoli.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} esiste già ed è un altro tipo di file: non viene sovrascritto. Prima va il documento e poi il risultato.
+Guía de uso	Guida all'uso
+No hay ningún tema con esas palabras	Nessun argomento con queste parole
+Cierra antes el cuadro que hay debajo	Chiudi prima la finestra che c'è sotto
+Abre antes un documento de {}	Apri prima un documento di {}
+Ahora no se puede: haz antes lo que dicen los pasos	Ora non si può: fai prima quello che dicono i passi
 Suprarrayado	Sopralineato
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word non ha la sopralineatura e non la mostrerà. In ODT si vede anche in LibreOffice.

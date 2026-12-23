@@ -46,8 +46,8 @@ pub(super) struct Job {
     /// Notes of each slide.
     pub notes: Arc<Vec<presentation::Notes>>,
     pub notes_page: presentation::NotesPage,
-    /// Of a redacted document: places covered, and pictures left.
-    pub redacted: Option<(usize, usize)>,
+    /// Of a redacted document.
+    pub redacted: Option<super::impress::redact::Redaction>,
     /// Text of each slide, for the outline.
     pub topics: Arc<Vec<Topic>>,
     pub marks: Marks,
@@ -74,6 +74,7 @@ impl App {
     /// Opens the PDF export options; the file is chosen afterwards.
     pub(super) fn request_pdf(&mut self) -> Option<WindowCommand> {
         self.signing.plain_export();
+        self.pdf_saves = None;
         self.confirm_cell(0, 0);
         self.open_print(super::print::Mode::Pdf);
         None
@@ -126,7 +127,7 @@ impl App {
         let c = Arc::new(AtomicBool::new(false));
         (p.conversion, p.note, p.pdf) = (Some(c.clone()), None, true);
         p.printing = matches!(t.target, Target::Printer(..));
-        let (id, file, redacted) = (p.id, p.title.clone(), t.redacted);
+        let (id, file, redacted) = (p.id, p.title.clone(), t.redacted.clone());
         let thread = move || {
             let prints = matches!(t.target, Target::Visor);
             let to_lp = matches!(t.target, Target::Printer(..));
@@ -146,6 +147,7 @@ impl App {
     pub(super) fn export_pdf(&mut self, path: PathBuf) -> Option<WindowCommand> {
         if let Some(t) = self.pdf_job(path) {
             self.run_job(t);
+            self.pdf_begins();
         }
         None
     }
@@ -160,6 +162,11 @@ impl App {
             }
             _ => self.basic_job(Target::File(path.clone()))?,
         };
+        // The original stays as it is, also when it is a PDF.
+        if t.redacted.is_some() && self.tabs.iter().any(|p| same_file(&p.path, &path)) {
+            self.notify("Ese archivo está abierto: elige otro para el PDF censurado");
+            return None;
+        }
         self.with_marks_known(path, t)
     }
     /// For the command line.
@@ -210,10 +217,14 @@ impl App {
             }
             Err(e) => format!("PDF: {e}"),
         });
-        self.print_ended(id, done)
+        let following = self.pdf_saved(id, done);
+        self.print_ended(id, done).or(following)
     }
 }
 
+fn same_file(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
 /// First text of a page, to name its bookmark.
 fn first_text(p: &Page) -> Option<String> {
     let t = p.texts.iter().map(|t| t.shape.text.trim()).find(|t| !t.is_empty())?;
@@ -232,6 +243,7 @@ pub enum Sent {
 pub(super) type Done = (PathBuf, bool, Sent);
 
 pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String> {
+    let t = super::impress::redact::applied(t, c)?;
     let (font, sheets, cut) = match t.origin {
         Origin::Pages(p, h) => (p, h, false),
         Origin::Workbook { workbook, edited, sheets, only } => {

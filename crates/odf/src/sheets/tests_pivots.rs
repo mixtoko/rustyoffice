@@ -297,3 +297,27 @@ fn damaged_ones_only_warn() {
         assert!(workbook(&x.bytes).sheets[1].pivots().is_empty(), "{b}");
     }
 }
+
+/// ODS has no calculated fields: it is said, and the rest of the table stays.
+#[test]
+fn calculated_fields_are_not_lost_in_silence() {
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"]];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:B3").unwrap());
+    d.rows = vec![0];
+    let k = d.set_calculated(&l, None, "Doble", "=Ventas*2", ooxml::regional::current()).unwrap();
+    d.values = vec![Data::new(1, Function::Sum), Data::new(k, Function::Sum)];
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.warnings.iter().any(|w| w.contains("campos calculados")), "{:?}", o.warnings);
+    let back = to_xlsx(&o.bytes).unwrap();
+    let l = workbook(&back.bytes);
+    let mut e = Editor::new(back.bytes, false).unwrap();
+    let r = e.read_pivot(&l, 0, 0).unwrap();
+    assert_eq!(r.values.iter().map(|v| v.field).collect::<Vec<_>>(), [1]);
+    // The cells keep what they said.
+    assert_eq!(l.visible(&l.sheets[0], 4, 6), "60");
+}

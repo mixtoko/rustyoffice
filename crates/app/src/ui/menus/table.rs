@@ -154,7 +154,7 @@ const DRAW: &[Top] = &[
     Top(INSERT, INSERT_DRAW, &[]),
     Top(FORMAT, FORMAT_DRAW, &[Menu(im(Im::ArrangeMenu))]),
     Top(PAGE, PAGE_DRAW, &[]),
-    Top(TOOLS, TOOLS_SLIDES, &[Menu(spell(Oo::Tools))]),
+    Top(TOOLS, TOOLS_DRAW, &[Menu(spell(Oo::Tools))]),
     Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
@@ -560,9 +560,18 @@ const TOOLS_SLIDES: &[Row] = &[
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Rest, Line,
     KEYS, PREFERENCES,
 ];
+const TOOLS_DRAW: &[Row] = &[
+    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Line,
+    AUTOCORRECT, AUTOCORRECT_OPTIONS, Line,
+    Sub("Censurar", &[
+        Always("Marcar zonas arrastrando", "", wl(Am::Redact(RedactOp::Drag))), Always("Marcar o desmarcar la selección", "", wl(Am::Redact(RedactOp::Toggle))), Always("Marcar un texto en todo el documento…", "", wl(Am::Redact(RedactOp::All))), Always("Ir a la marca siguiente", "", wl(Am::Redact(RedactOp::Next))), Always("Quitar todas las marcas", "", wl(Am::Redact(RedactOp::Clear))), Line,
+        Always("Exportar un PDF censurado…", "", wl(Am::Redact(RedactOp::Export))), Always("Exportar un PDF censurado, con las páginas marcadas como imagen…", "", wl(Am::Redact(RedactOp::ExportWhole))),
+    ], &[]), Rest, Line,
+    KEYS, PREFERENCES,
+];
 const TOOLS_EMPTY: &[Row] = &[Rest, Line, KEYS, PREFERENCES];
 const HELP_ROWS: &[Row] = &[
-    Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
+    Always("Guía de uso", "F1", Action::Help(help::Ay::Guide)), Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
     Own("", Action::Help(help::Ay::Donate)), Line,
     Do("Acerca de RustyOffice…", Action::Help(help::Ay::About)),
 ];

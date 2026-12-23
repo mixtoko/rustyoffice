@@ -326,6 +326,9 @@ impl Editor {
                 }
                 Of::Pivot { pivot, fields: which, .. } => {
                     let d = s.read_pivot(l, i, *pivot)?;
+                    if which.iter().any(|c| d.calculated(*c).is_some()) {
+                        return Err("Un campo calculado solo puede ir en los valores".into());
+                    }
                     if time && which.iter().any(|c| !l.date_fields(&d).contains(c)) {
                         return Err("Una escala de tiempo necesita un campo que solo tenga fechas".into());
                     }
@@ -833,6 +836,13 @@ impl Editor {
                 let Some(e) = list.elems_mut().filter(|e| e.is("cacheField")).nth(f) else { continue };
                 if f >= d.width() {
                     e.set_attr("name", &names[f]);
+                    match d.calculated(f) {
+                        Some(x) => {
+                            e.set_attr("formula", x);
+                            e.remove("sharedItems");
+                        }
+                        None => e.remove_attr("formula"),
+                    }
                 }
                 e.remove("fieldGroup");
                 if let Some(g) = group {

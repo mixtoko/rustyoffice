@@ -17,6 +17,7 @@ mod sorter;
 pub(super) mod deck;
 pub(super) mod pdf_form;
 mod shape_search;
+pub(super) mod redact;
 mod slide_page;
 pub(super) mod rich;
 mod notes_text;
@@ -711,6 +712,14 @@ impl App {
         match r {
             Ok(x) => {
                 p.note = None;
+                if let Some(s) = v.editor.as_mut().and_then(|e| e.swapped_fonts()) {
+                    let told = trf!("la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece", s.from, s.lacking, s.to);
+                    // The note goes with the next key: it also stays in the list.
+                    if !p.warnings.contains(&told) {
+                        p.warnings.push(told.clone());
+                    }
+                    p.note = Some(told);
+                }
                 Some(x)
             }
             Err(e) => {
@@ -1177,6 +1186,14 @@ impl App {
         None
     }
     fn copy_slides(&mut self, cut: bool) -> Option<WindowCommand> {
+        let marked = self.copies_marks();
+        let r = self.copy_what_is_chosen(cut);
+        if marked && r.is_some() {
+            self.copied_marks();
+        }
+        r
+    }
+    fn copy_what_is_chosen(&mut self, cut: bool) -> Option<WindowCommand> {
         let f = &mut self.fonts;
         let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Slides(v)) => v,
@@ -1375,6 +1392,9 @@ fn kind_of(k: u8) -> Kind {
 #[cfg(test)]
 #[path = "impress_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "impress/pdf_text_tests.rs"]
+mod pdf_text_tests;
 #[cfg(test)]
 #[path = "drawing_tests.rs"]
 mod drawing_tests;

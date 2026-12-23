@@ -1020,6 +1020,7 @@ pub(in crate::ui) fn simplify(v: &[(f32, f32)], tol: f32) -> Vec<(f32, f32)> {
 
 #[path = "draw_export.rs"]
 mod draw_export;
+pub(super) use draw_export::extent;
 #[path = "draw_layers.rs"]
 mod draw_layers;
 #[path = "draw_page.rs"]

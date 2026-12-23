@@ -16,6 +16,8 @@ use std::sync::Arc;
 mod animations;
 mod access;
 mod carry_fonts;
+mod stand_in;
+pub use stand_in::Swapped;
 mod page;
 mod master;
 mod show;
@@ -36,6 +38,7 @@ mod stroke;
 mod curves;
 mod designs;
 mod glue;
+mod redact;
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
@@ -217,6 +220,8 @@ pub struct Editor {
     show_file: Option<show::Stored>,
     /// Comments of each slide as the file had them, once read.
     comments_read: std::collections::HashMap<String, Arc<Vec<Comment>>>,
+    /// Letters the fonts of a PDF lack (`stand_in`).
+    stand_in: stand_in::StandIns,
 }
 
 fn key(n: &str) -> String {
@@ -387,6 +392,7 @@ impl Editor {
             previous: Default::default(),
             show_file: None,
             comments_read: Default::default(),
+            stand_in: Default::default(),
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
@@ -1250,6 +1256,7 @@ impl Editor {
                     label::place(f);
                 }
             }
+            e.complete_fonts(i, shape, c);
             Ok((c, r))
         })
     }

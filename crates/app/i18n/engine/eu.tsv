@@ -1024,6 +1024,8 @@ tiene un valor de un campo que no existe	existitzen ez den eremu bateko balioa d
 usa una función que no se conoce aquí	hemen ezagutzen ez den funtzio bat erabiltzen du
 Una tabla dinámica admite 256 valores como mucho	Taula dinamiko batek gehienez 256 balio onartzen ditu
 tiene más de 256 valores	256 balio baino gehiago ditu
+ahí no se puede marcar	hor ezin da markatu
+hay una marca de censura cuyo sitio no se sabe	zentsura-marka baten lekua ez da ezagutzen
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Goiburuetako irudiren bat ez da gorde: denen artean gehiegi hartzen dute.
 El espacio entre las celdas de una tabla no se guarda en ODT.	Taula bateko gelaxken arteko tartea ez da ODTn gordetzen.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Testua inguruan duten taulak testuko beren lekuan gordetzen dira, inguruko testurik gabe.
@@ -1047,6 +1049,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak beren multzokoak bezala gordetzen dira ODSn.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Babestutako orri bateko baimendutako barrutiak ez dira ODSn gordetzen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Babestutako orri batean egin daitekeena zati batean soilik gordetzen da ODSn: ordenatzea, formatua ematea eta baimendutako barrutiak ez.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	PDFaren letra batzuk ikusten dira, baina fitxategiak ez du esaten zein diren: ezin dira bilatu, ezta zuzendu ere
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	PDFaren letrak falta dira: fitxategiak ez dakar haien marrazkia, ez eta zein diren ere
 la selección coge solo una parte de una sección con nombre: selecciónala entera	hautapenak izendun sekzio baten zati bat baino ez du hartzen: hautatu osorik
 las columnas no van dentro de una tabla: selecciona también texto de fuera	zutabeak ez doaz taula baten barruan: hautatu kanpoko testua ere
 la tabla es demasiado grande	taula handiegia da
@@ -1054,3 +1058,14 @@ las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraz
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Liburuaren taula-estilo propioak ez dira ODSn gordetzen: taula estilorik gabe itzultzen da.
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	posizioa babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	tamaina babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
+Un campo calculado solo puede ir en los valores	Eremu kalkulatu bat balioetan bakarrik joan daiteke
+Escribe el nombre del campo	Idatzi eremuaren izena
+Ese campo no es calculado	Eremu hori ez da kalkulatua
+La fórmula de un campo calculado no está bien escrita	Eremu kalkulatu baten formula ez dago ondo idatzita
+La fórmula de un campo calculado se usa a sí misma	Eremu kalkulatu baten formulak bere burua erabiltzen du
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Eremu kalkulatu baten formulak taulako eremua ez den zerbait erabiltzen du
+La tabla dinámica tiene demasiados campos	Taula dinamikoak eremu gehiegi ditu
+Otro campo calculado usa este: quita antes el otro	Beste eremu kalkulatu batek hau erabiltzen du: kendu lehenago bestea
+Un campo calculado no puede usar los grupos de otro	Eremu kalkulatu batek ezin ditu beste baten taldeak erabili
+Ya hay un campo que se llama así	Badago izen hori duen eremu bat
+tiene un campo calculado en el sitio de una columna	eremu kalkulatu bat du zutabe baten lekuan

@@ -4097,6 +4097,21 @@ Fecha (MDA)	Data (MDA)
 ese archivo está abierto en otra ventana	aquest fitxer està obert en una altra finestra
 Láser	Làser
 ✓ Láser	✓ Làser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arrossega sobre el que cal censurar; Esc per acabar
+El texto de las imágenes no se busca: márcalo arrastrando	El text de les imatges no se cerca: marca’l arrossegant
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Hi ha marques de censura en un patró: treu-les d’allà i posa-les a les pàgines
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Les zones marcades per censurar no tapen res: el que hi ha a sota es veu i es pot copiar
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	El que s’ha tapat encara es llegeix en altres línies o enllaços: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pàgines que van com a imatge, perquè alguna cosa no es podia treure amb seguretat: {}
+Zona marcada para censurar: no tapa nada	Zona marcada per censurar: no tapa res
+no se puede censurar	no es pot censurar
+Censurar	Censurar
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Exporta un PDF censurat, amb les pàgines marcades com a imatge…
+Marcar zonas arrastrando	Marca zones arrossegant
+Ese archivo está abierto: elige otro para el PDF censurado	Aquest fitxer està obert: tria’n un altre per al PDF censurat
+En el archivo se ve y se puede copiar.	Al fitxer es veu i es pot copiar.
+Enviar igualmente	Envia igualment
+Hay zonas marcadas para censurar	Hi ha zones marcades per censurar
 Cambiar…	Canvia…
 Asignar	Assigna
 Cambiar los atajos de teclado	Canvia les dreceres de teclat
@@ -4127,6 +4142,11 @@ tecla::Espacio	Espai
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, amb la que escriguis; Esc ho deixa.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí no es pot dibuixar: comença dins de la pàgina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per a un gràfic, trieu columnes amb les mateixes files, o files amb les mateixes columnes
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	el tipus de lletra {} del PDF no té «{}»: aquesta línia s’escriu amb {}, que s’hi assembla
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	L’original no es canvia. Un PDF nou porta el que has corregit; un dibuix ODG, a més, es pot continuar editant.
+Guardar como ODG…	Desa com a ODG…
+{} corregido	{} corregit
+¿Cómo quieres guardar este PDF?	Com vols desar aquest PDF?
 Apellidos	Cognoms
 Código postal	Codi postal
 Elegir archivo…	Tria un fitxer…
@@ -4188,6 +4208,15 @@ Posición y tamaño protegidos	Posició i mida protegides
 Posición y tamaño sin proteger	Posició i mida sense protegir
 Quitar la protección de posición y tamaño	Treu la protecció de posició i mida
 Proteger posición y tamaño	Protegeix la posició i la mida
+Campo calculado…	Camp calculat…
+Campo calculado	Camp calculat
+Cambiar la fórmula…	Canvia la fórmula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Es calcula amb el que sumen els altres camps a cada cel·la de la taula. Un nom amb espais pot anar entre cometes simples.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} ja existeix i és una altra classe de fitxer: no se sobreescriu. El document va primer i el resultat després.
+Guía de uso	Guia d'ús
+No hay ningún tema con esas palabras	No hi ha cap tema amb aquestes paraules
+Cierra antes el cuadro que hay debajo	Tanca abans el quadre que hi ha a sota
+Abre antes un documento de {}	Obre abans un document de {}
+Ahora no se puede: haz antes lo que dicen los pasos	Ara no es pot: fes abans el que diuen els passos
 Suprarrayado	Sobreratllat
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	El Word no té sobreratllat i no el mostrarà. En ODT també es veu al LibreOffice.

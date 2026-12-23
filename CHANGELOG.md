@@ -10,6 +10,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Glow, soft edges, gradients towards the sides of a rectangle, letters one under another and tiles turned over are drawn as in PowerPoint, also in PDF and SVG. Automatic dates are shown in their own format and in the language of their text, with the local day.
 - Between PPTX and ODP these are kept too: the text of a link under the pointer, the size of bullets in points, the colour and size of numbers, tiles turned over, resolved comments and the kiosk mode.
 - A button of a master that goes to a slide no longer leaves the file with a link to nothing when that slide is deleted, or when the design is taken to another presentation: PowerPoint could call it damaged.
+- RustyDraw redacts drawings and PDFs (Tools > Redact): areas marked by dragging or by looking for a text, and a new PDF where what was under them is not there, neither as text nor in the pixels of the pictures, the outlines, the fonts, the links or the metadata. A page where that is not certain goes as a picture, and it is told.
+- Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged.
 - The table styles that a presentation brings can be chosen for its other tables.
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
 - Large presentations and drawings take less memory to open and to save as ODP and ODG.
@@ -24,6 +26,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
 - Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
+- Correcting the text of a PDF with a letter that its embedded font lacks changes that line to a similar font, fitted to the same width, instead of mixing two fonts in a word. It is told in the status bar.
+- Letters of a PDF that are only drawings (Type 3 fonts) and do not say which they are no longer disappear. The known ones have their right size. Opening a PDF tells whether it has letters that cannot be searched or corrected, or that are missing from the file.
+- PDFs name the bold and the italic of a family apart, and those saved before open with each word in its own font: a corrected one mixed bold and italic letters.
+- Saving a PDF that was corrected asks whether to export another PDF or to save an ODG drawing, and either counts as saved.
+- A damaged or malicious PDF of a few kilobytes can no longer take hundreds of megabytes by growing when it is decompressed.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Encrypted PDFs too, if their permissions let it: what is added is encrypted as the rest. Scripts of the PDF are not run.
 - RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window, and away with them when it is undone.
@@ -59,6 +66,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
+- F1 opens a user guide, in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word use, with buttons that carry out their steps.
 - Insert Table takes any number of rows and columns: More… under the grid or, in RustyWriter, Table > Insert Table of Any Size… (Ctrl+F12), with its style and the heading row repeated on every page. The grid works with the arrow keys.
 - The macros of an OpenDocument file, and the buttons and events that call them, are kept when it is saved in the same format. They never run. Their signature is not kept, and saving in another format tells that they stay behind.
 - `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the document was lost.
@@ -177,6 +185,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Values hidden with the format `;;;` stay hidden in ODS instead of showing, and formats in thousands of the exponent, minutes over the hour, and dates in another language come back as they were.
 - ODS and XLSX also keep between them the messages of cells without a rule, hidden names and their comments, the text under the pointer of a link, links on cells with several formats, what a protected sheet lets do, groups with their total above or to the left, rows and columns to repeat among groups, and the hole of a ring chart. Shapes both mirrored and turned lean the right way in LibreOffice.
 - Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
+- Pivot tables have calculated fields: Calculated Field… in the panel of the table or in its menu makes one with a formula over the other fields (`=Sales*21%`), and it can be changed and removed. Those of Excel are read and worked out again when the table is refreshed. ODS has none, and it is told when saving.
+- A formula that ODF cannot say, such as one still half written, comes back from an ODS as it was typed instead of as a text in the names of the file.
+- Alt+= over a selection with a blank column at the end adds the rows too, and the grand total.
+- Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter.
 
 ### RustyWriter
 - Tracked changes of format, tables with text around them and the space between cells are kept in ODT. In ODT, the columns at the end of a document are filled one by one, as in Word.

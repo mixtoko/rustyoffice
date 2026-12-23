@@ -1974,6 +1974,11 @@ impl Ods {
                 Err(e) => self.warning(&format!("Hay fórmulas que no se pueden traducir ({e}): se queda su último valor.")),
             }
         }
+        // One that ODF cannot say, if the cell still has what was written for others.
+        if let Some(f) = a.source.strip_prefix("msoxl:=").filter(|f| a.formula.is_empty() && !f.trim().is_empty() && c.text.strip_prefix('=') == Some(*f)) {
+            x.f = f.into();
+            return true;
+        }
         let formula = !x.f.is_empty();
         if a.calc == "error" {
             x.kind = Kind::Error;

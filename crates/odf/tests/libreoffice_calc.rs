@@ -297,3 +297,23 @@ fn controls_made_here() {
         assert_eq!((v[6].step[1], v[1].anchor[2]), (5, 5), "{how}");
     }
 }
+
+/// LibreOffice has no calculated fields: it opens the workbook with the values that were there,
+/// and the other tables and values are kept.
+#[test]
+#[ignore]
+fn calculated_field() {
+    use spreadsheet::pivot::{Data, Definition, Function};
+    let x = edited(|e, l| {
+        let mut d = Definition::fresh(0, Range::read("A1:B6").unwrap());
+        d.rows = vec![0];
+        let k = d.set_calculated(l, None, "Con IVA", "=Ventas*2+1", ooxml::regional::current()).unwrap();
+        d.values = vec![Data::new(1, Function::Sum), Data::new(k, Function::Sum)];
+        e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+    });
+    for (how, l) in Lo::new("calculated").trips(&x) {
+        // Each total from the sums, not adding its cells.
+        let totals: Vec<String> = [4, 5, 6].map(|c| l.visible(&l.sheets[0], 6, c)).into();
+        assert_eq!(totals[1..], ["75", "151"], "{how}: {totals:?}");
+    }
+}

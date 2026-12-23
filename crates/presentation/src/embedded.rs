@@ -1,7 +1,7 @@
 //! Fonts the presentation carries: opened when a text first uses them, and only for it.
 use super::Engine;
 use ooxml::xml::Node;
-use ooxml::Relationships;
+use ooxml::{Package, Relationships};
 use render::fonts::{Face, Fonts};
 use std::sync::Arc;
 
@@ -29,6 +29,8 @@ struct Slot {
 #[derive(Default)]
 pub(crate) struct Table {
     families: Vec<Family>,
+    /// Some of them were taken from a PDF (`fonts::without_mark`).
+    pub from_pdf: bool,
     read: usize,
     /// Left to spend on writing them again.
     work: usize,
@@ -36,8 +38,10 @@ pub(crate) struct Table {
 
 impl Table {
     pub fn new(pres: &Node, rels: &Relationships) -> Table {
+        let mut from_pdf = false;
         let read = |e: &Node| {
             let f = e.child("font")?;
+            from_pdf |= f.attr("typeface").is_some_and(|n| render::fonts::without_mark(n) != n);
             let generic = match f.num::<u8>("pitchFamily").unwrap_or(0) {
                 p if p & 0xF0 == 0x30 || p & 3 == 1 => Some("monospace"),
                 p if p & 0xF0 == 0x10 => Some("serif"),
@@ -50,7 +54,7 @@ impl Table {
             Some(Family { name: f.attr("typeface")?.to_lowercase(), generic, slots, installed: None })
         };
         let families = pres.child("embeddedFontLst").into_iter().flat_map(|l| l.all_items("embeddedFont")).take(MAX_FAMILIES).filter_map(read).collect();
-        Table { families, read: 0, work: fontfile::MAX_WORK }
+        Table { families, from_pdf, read: 0, work: fontfile::MAX_WORK }
     }
 }
 
@@ -64,8 +68,20 @@ impl Engine<'_> {
     }
 
     fn own_face(&mut self, name: &str, bold: bool, italic: bool) -> Option<Arc<Face>> {
+        self.own_fonts.face(self.fonts, self.q, name, bold, italic)
+    }
+}
+
+impl Table {
+    /// The kind of a family: `serif`, `monospace` or neither.
+    pub fn kind(&self, name: &str) -> Option<&'static str> {
         let low = name.to_lowercase();
-        let Engine { own_fonts: t, fonts, q, .. } = self;
+        self.families.iter().find(|f| f.name == low)?.generic
+    }
+    /// The font the file carries under that name, unless the installed one is used.
+    pub fn face(&mut self, fonts: &mut Fonts, q: &mut Package, name: &str, bold: bool, italic: bool) -> Option<Arc<Face>> {
+        let low = name.to_lowercase();
+        let t = self;
         let f = t.families.iter_mut().find(|f| f.name == low)?;
         // An installed font is whole; that of the file may have only the letters it uses.
         // Those taken from a PDF have a name of their own and are never installed.
