@@ -285,3 +285,16 @@ fn words_of_the_shapes_of_libreoffice() {
     let x = xml(&format!(r"{{\rtf1\ansi {}{}a\par}}", shape(&(words("no") + r"{\shptxt\pard bien\par}")), shape(&words(""))));
     assert!(x.contains("bien") && !x.contains(">no<") && x.matches("<w:txbxContent>").count() == 1, "{x}");
 }
+
+/// What is written for each line does not grow with the font, nor without end with the lines.
+#[test]
+fn the_words_of_the_shapes_have_a_limit() {
+    let shape = |font: usize, lines: usize| format!(r"{{\shp{{\*\shpinst\shpleft919\shptop1048\shpright2480\shpbottom1785{{\sp{{\sn shapeType}}{{\sv 3}}}}{{\sp{{\sn gtextUNICODE}}{{\sv {}z}}}}{{\sp{{\sn gtextFont}}{{\sv {}}}}}}}}}", r"a\'0b".repeat(lines), "F".repeat(font));
+    let x = xml(&format!(r"{{\rtf1\ansi {}a\par}}", shape(20_000, 2_000)));
+    assert!(x.len() < 1 << 20 && !x.contains(&"F".repeat(65)) && x.matches(">a</w:t>").count() == 2_001, "{}", x.len());
+    // All the shapes together: the text is all there, and the last ones have it in one line.
+    let x = xml(&format!(r"{{\rtf1\ansi {}a\par}}", shape(60, 2_000).repeat(30)));
+    let (lines, letters) = (x.matches(">a</w:t>").count(), x.matches('z').count());
+    assert!(x.len() < 6 << 20 && (5_000..=10_001).contains(&lines), "{} {lines}", x.len());
+    assert!(x.contains("a a a a z<") && letters >= 30, "{letters}");
+}

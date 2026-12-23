@@ -10,6 +10,11 @@ const MAX_LEVEL: usize = 16;
 const MAX_SHAPES: usize = 20_000;
 const MAX_PROPS: usize = 256;
 const MAX_VALUE: usize = 1 << 20;
+/// The longest name of a font: it is written in every line.
+const MAX_FONT: usize = 64;
+/// Lines of the words of all the shapes with their own paragraph and format, and the letters these take.
+const MAX_LINES: usize = 10_000;
+const MAX_WORDS: usize = 4 << 20;
 
 /// Properties with a number, and theirs in OfficeArt.
 const NUMBERS: [(&str, u16); 61] = [
@@ -55,15 +60,16 @@ impl Shp {
         t.truncate(t.trim_end_matches('\0').len());
         t
     }
-    /// `gtextUNICODE` as the text of a shape that is not fontwork.
-    fn plain_words(&self) -> Option<String> {
+    /// `gtextUNICODE` as the text of a shape that is not fontwork. `used` is what those before took:
+    /// past the most there may be, the text goes on in one line and without format.
+    fn plain_words(&self, used: &mut (usize, usize)) -> Option<String> {
         let text = self.words(0xC0);
         if text.trim().is_empty() {
             return None;
         }
         let mut format = String::new();
         let font = self.words(0xC5);
-        if !font.is_empty() {
+        if !font.is_empty() && font.chars().count() <= MAX_FONT {
             format.push_str("<w:rFonts");
             for k in ["ascii", "hAnsi", "cs"] {
                 let _ = write!(format, " w:{k}=\"");
@@ -77,9 +83,20 @@ impl Shp {
             let _ = write!(format, "<w:sz w:val=\"{v}\"/>");
         }
         let mut o = String::new();
-        for line in text.split(['\n', '\r', '\u{b}']) {
+        let breaks = ['\n', '\r', '\u{b}'];
+        let mut rest = Some(text.as_str());
+        while let Some(t) = rest.filter(|_| used.0 < MAX_LINES && used.1 < MAX_WORDS) {
+            let (line, after) = t.split_once(breaks).map_or((t, None), |(a, b)| (a, Some(b)));
+            let from = o.len();
             let _ = write!(o, "<w:p><w:r><w:rPr>{format}</w:rPr><w:t xml:space=\"preserve\">");
             xml_escape(&mut o, line);
+            o.push_str("</w:t></w:r></w:p>");
+            *used = (used.0 + 1, used.1 + o.len() - from);
+            rest = after;
+        }
+        if let Some(t) = rest {
+            o.push_str("<w:p><w:r><w:t xml:space=\"preserve\">");
+            xml_escape(&mut o, &t.replace(breaks, " "));
             o.push_str("</w:t></w:r></w:p>");
         }
         Some(o)
@@ -203,7 +220,7 @@ impl Reader<'_> {
         }
         // LibreOffice writes so what is in its shapes: words only, and one format for them all.
         if s.text.is_none() && s.picture.is_none() && !s.group && !matches!(s.number(KIND), Some(75 | 136)) {
-            s.text = s.plain_words();
+            s.text = s.plain_words(&mut self.shape_words);
         }
         // Inside a group, in the units of the group.
         if let Some(g) = self.shapes.last().filter(|g| g.group) {
