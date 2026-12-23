@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Windows and macOS: a damaged font installed in the system no longer keeps documents from opening.** Only that font is missed.
 - **RustyCalc: the table and pivot table styles a workbook has of its own are painted**, also in the PDF and saved as ODS. They were seen
   without any look.
 - **A presentation without any slide did not open.** It opens with a blank one, of its own design.

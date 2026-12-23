@@ -5,6 +5,7 @@
 // On Linux it is only compiled for its tests: not everything is used there.
 #![cfg_attr(all(test, unix, not(target_os = "macos")), allow(dead_code))]
 use std::ffi::CStr;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use swash::{FontDataRef, StringId};
 
@@ -50,14 +51,17 @@ impl Fontconfig {
     }
     /// `files`: loose ones, besides those in the folders.
     fn from_dirs(c: &[PathBuf], mut files: Vec<PathBuf>, preferred: &'static [&'static str]) -> Self {
-        let mut list = vec![];
         for d in c {
             walk(d, 0, &mut files);
         }
         files.sort_unstable();
         files.dedup();
+        // One after another: with several threads the first reading, the slow one, hardly improves
+        // on Windows, and the later ones get slower on macOS.
+        let mut list = vec![];
         for a in files {
-            read(&a, &mut list);
+            // A broken font can make the font engine panic: only that one is missed.
+            let _ = catch_unwind(AssertUnwindSafe(|| read(&a, &mut list)));
         }
         Fontconfig { list, preferred }
     }
@@ -295,6 +299,36 @@ mod tests {
         assert_eq!(v.len(), fc.list.len());
         assert_eq!(v[0], "Caladea-Regular.ttf");
         assert!(v[..4].iter().all(|f| f.starts_with("Caladea")));
+    }
+    /// Carlito with its first name for the Macintosh outside of the table: swash panics with it.
+    fn broken_name() -> Vec<u8> {
+        let mut b = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts/Carlito-Regular.ttf")).unwrap();
+        let at = |b: &[u8], i: usize| u16::from_be_bytes([b[i], b[i + 1]]) as usize;
+        let table = (0..at(&b, 4)).map(|i| 12 + 16 * i).find(|i| &b[*i..i + 4] == b"name").unwrap();
+        let name = u32::from_be_bytes(b[table + 8..table + 12].try_into().unwrap()) as usize;
+        for i in 0..at(&b, name + 2) {
+            let r = name + 6 + 12 * i;
+            // Family and typographic family, as MacRoman in English, and out of place.
+            if matches!(at(&b, r + 6), 1 | 16) {
+                b[r..r + 6].fill(0);
+                b[r + 1] = 1;
+                b[r + 8..r + 12].fill(0xFF);
+            }
+        }
+        b
+    }
+    #[test]
+    fn a_broken_font_does_not_hide_the_rest() {
+        let tmp = testdir::TempDir::new("font-broken");
+        let _ = std::fs::remove_dir_all(&*tmp);
+        std::fs::create_dir_all(&*tmp).unwrap();
+        let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts");
+        std::fs::copy(fonts.join("Caladea-Regular.ttf"), tmp.join("a.ttf")).unwrap();
+        std::fs::write(tmp.join("b.ttf"), broken_name()).unwrap();
+        std::fs::copy(fonts.join("Carlito-Regular.ttf"), tmp.join("c.ttf")).unwrap();
+        assert!(catch_unwind(|| read(&tmp.join("b.ttf"), &mut vec![])).is_err(), "no longer breaks it: another one is needed here");
+        let f = Fontconfig::from_dirs(&[tmp.to_path_buf()], vec![], PREFERRED);
+        assert_eq!(f.families(), ["Caladea", "Carlito"]);
     }
     #[test]
     fn odd_folders() {
