@@ -7,6 +7,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [0.6.0-alpha] - 2026-12-23
 
 ### Fixed first
+- **RustyWriter: in 0.5.2, the first click after scrolling a document just opened went back to its first page**, with the cursor somewhere
+  else. The click is where it was made now.
 - **ODT: opening a file from LibreOffice lost, without a word, the tables, lists and sections deleted with tracked changes.** They are read,
   and saved back as they were. A note, a comment, a bookmark and the formatting of deleted text are deleted with it and come back with it.
 - **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
