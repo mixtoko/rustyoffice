@@ -849,6 +849,8 @@ pub struct Document {
     pub default_tab: f32,
     pub warnings: Vec<String>,
     pub comments: Vec<Comment>,
+    /// What each paragraph has open of those that span several.
+    pub(crate) spans: reader::Spans,
     /// There are tracked changes.
     pub has_changes: bool,
     /// There are form fields to fill in.

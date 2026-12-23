@@ -27,6 +27,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: giving a format to the whole sheet, or to whole rows, made a thousand empty cells for each row** when the rows or the columns
   already had a format, and the book took hundreds of megabytes. And formatting whole columns many times left thousands of column entries
   that said the same in the file, which made each change and each saving slower.
+- Typing where a comment spans several paragraphs reads only the paragraph again, not the whole document with each letter.
 - **A long day with a document open costs the same at the end as at the beginning**: typing in RustyWriter no longer reads again all the
   comments, styles and lists with each letter, saving a presentation where hundreds of pictures were put takes much less, a picture put in a
   document, sheet or slide takes half the memory, and what can be undone has a limit by its size too.
