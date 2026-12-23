@@ -1236,19 +1236,25 @@ impl L<'_, '_> {
             return Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }));
         }
         if let Some(w) = gd.child("wps:wsp") {
-            if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]).filter(|_| shapes::is_text_box(w)) {
+            let text = w.path(&["wps:txbx", "w:txbxContent"]);
+            let link = super::linked::of_word(w);
+            if (text.is_some() || link.is_some_and(|l| l.seq > 0)) && shapes::is_text_box(w) {
                 let fields = std::mem::take(&mut self.fields);
-                let blocks = self.blocks(t);
+                let blocks = text.map(|t| self.blocks(t)).unwrap_or_default();
                 self.fields = fields;
                 let sp = w.child("wps:spPr");
-                let background = sp.and_then(|s| s.child("a:solidFill")).and_then(|f| f.child("a:srgbClr")).and_then(|c| c.attr("val")).map(|v| v.to_ascii_uppercase());
+                let fill = sp.and_then(|s| s.child("a:solidFill"));
+                let background = fill.and_then(|f| f.child("a:srgbClr")).and_then(|c| c.attr("val")).map(|v| v.to_ascii_uppercase()).or_else(|| self.theme_color(fill?));
                 let border = sp.and_then(|s| s.child("a:ln")).filter(|l| l.child("a:noFill").is_none() && l.child("a:solidFill").is_some()).map(|l| Border {
                     width: l.attr("w").and_then(emu).unwrap_or(0.75),
                     style: BorderStyle::Simple,
-                    color: l.find("a:srgbClr").and_then(|c| c.attr("val")).unwrap_or("000000").to_ascii_uppercase(),
+                    color: l.find("a:srgbClr").and_then(|c| c.attr("val")).map(|c| c.to_ascii_uppercase()).or_else(|| self.theme_color(l.child("a:solidFill")?)).unwrap_or_else(|| "000000".into()),
                     space: 0.,
                 });
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some() })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
+            }
+            if w.child("wps:linkedTxbx").is_some() {
+                self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
             }
             return self.figure(w, (width, height), anchor, name, description);
         }
@@ -1306,6 +1312,12 @@ impl L<'_, '_> {
         self.read_theme();
         super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
     }
+    /// A colour of the theme (`a:solidFill`), as it is seen.
+    fn theme_color(&mut self, fill: &E) -> Option<String> {
+        fill.child("a:schemeClr")?;
+        self.read_theme();
+        self.theme.as_ref()?.color_dml(&super::formulas::node(fill)?).map(|c| format!("{c:06X}"))
+    }
     fn read_theme(&mut self) {
         if self.theme.is_none() {
             let t = self.theme_path.clone().and_then(|p| self.q.xml(&p).ok());
@@ -1330,7 +1342,7 @@ impl L<'_, '_> {
             let on = |k: &str| !matches!(shape.attr(k), Some("f" | "false"));
             let background = on("filled").then(|| shape.attr("fillcolor").map_or("FFFFFF".into(), |c| vml_color(c).unwrap_or_else(|| "FFFFFF".into())));
             let border = on("stroked").then(|| Border { width: shape.attr("strokeweight").and_then(length).unwrap_or(0.75).clamp(0., 100.), style: BorderStyle::Simple, color: shape.attr("strokecolor").and_then(vml_color).unwrap_or_else(|| "000000".into()), space: 0. });
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, blocks, grows: false })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, blocks, grows: false, link: None })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
