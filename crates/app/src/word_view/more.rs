@@ -44,9 +44,25 @@ pub struct Statistics {
     pub pages: u32,
     pub paragraphs: u32,
 }
-/// Words and characters of a text.
+/// Words and characters of a text. The whole document goes through it when editing starts: in one
+/// pass, and nearly always byte by byte.
 pub fn tally(t: &str) -> Count {
-    Count { words: t.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| w.chars().any(char::is_alphanumeric)).count() as u32, letters: t.chars().filter(|c| !c.is_control()).count() as u32 }
+    let mut n = Count::default();
+    let (b, mut i, mut word) = (t.as_bytes(), 0, false);
+    while let Some(&x) = b.get(i) {
+        let (space, control, letter) = if x < 0x80 {
+            i += 1;
+            (x == b' ', x < b' ' || x == 0x7f, x.is_ascii_alphanumeric())
+        } else {
+            let Some(c) = t.get(i..).and_then(|t| t.chars().next()) else { break };
+            i += c.len_utf8();
+            (c.is_whitespace(), c.is_control(), c.is_alphanumeric())
+        };
+        n.letters += !control as u32;
+        n.words += (letter && !word) as u32;
+        word = !(space || control) && (word || letter);
+    }
+    n
 }
 /// Text of a paragraph that counts between two positions: without what was deleted.
 fn live_text(p: &Paragraph, from: u32, until: u32) -> String {
@@ -461,6 +477,17 @@ mod tests {
         assert_eq!(tally("Hola, mundo  bonito"), Count { words: 3, letters: 19 });
         assert_eq!(tally(" — ¿y? "), Count { words: 1, letters: 7 });
         assert_eq!(tally(""), Count::default());
+        // Like the plain way of saying it.
+        let plain = |t: &str| Count { words: t.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| w.chars().any(char::is_alphanumeric)).count() as u32, letters: t.chars().filter(|c| !c.is_control()).count() as u32 };
+        let some = ['a', ' ', '-', '\t', '\n', '\u{7f}', '\u{85}', '\u{a0}', '\u{ad}', 'ñ', '—', '٣', '漢', '\u{2003}', '\u{1c}', '😀', '9', '\u{301}'];
+        let mut k = 5usize;
+        for len in 0..3000 {
+            let t: String = (0..len % 12).map(|_| {
+                k = k * 48271 % 2147483647;
+                some[k % some.len()]
+            }).collect();
+            assert_eq!(tally(&t), plain(&t), "{t:?}");
+        }
         assert_eq!(thousands(1234567), "1.234.567");
     }
     #[test]

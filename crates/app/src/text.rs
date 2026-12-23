@@ -120,9 +120,16 @@ pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Li
     let mut x = 0.;
     for (k, r) in t.iter().enumerate() {
         let Some(w) = width else {
-            let s: String = r.text.chars().filter(|c| *c != '\n' && *c != '\r').take(4000).collect();
+            // Nearly every cell of a sheet comes this way: short and without breaks, as it is.
+            let clean: String;
+            let s = if r.text.len() <= 4000 && !r.text.bytes().any(|b| b == b'\n' || b == b'\r') {
+                &r.text
+            } else {
+                clean = r.text.chars().filter(|c| *c != '\n' && *c != '\r').take(4000).collect();
+                &clean
+            };
             if !s.is_empty() {
-                let shape = shaped(f, &r.face, &s);
+                let shape = shaped(f, &r.face, s);
                 let a = shape.width * r.size;
                 v[0].pieces.push(Piece { x, width: a, run: k, at: 0, shape });
                 x += a;
