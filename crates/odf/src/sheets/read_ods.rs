@@ -849,6 +849,9 @@ fn border(s: &str) -> Option<(&'static str, Option<String>)> {
             style = match p {
                 "none" | "hidden" => return None,
                 "dashed" | "dotted" | "double" | "solid" | "dash-dot" | "dash-dot-dot" | "fine-dashed" => p,
+                // Those LibreOffice adds: two lines of several widths.
+                "double-thin" => "double",
+                p if p.starts_with("thinthick-") || p.starts_with("thickthin-") => "double",
                 _ => style,
             };
         }

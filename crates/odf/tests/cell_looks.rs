@@ -74,6 +74,37 @@ fn borders_underlines_and_digits() {
     check(&read(&odf::sheets::to_xlsx(&ods).unwrap().bytes), "ods");
 }
 
+/// The two lines have their widths, and those that only LibreOffice writes are double too.
+#[test]
+fn double_lines_as_libreoffice_has_them() {
+    let mut q = spreadsheet::blank::template("S");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let double = Some((Stroke::Double, 0));
+    e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: 0, c1: 2 }, &|_, c| match c {
+        0 => [BorderSide::Left, BorderSide::Right, BorderSide::Up, BorderSide::Down].map(|s| Restyle::Border(s, double)).to_vec(),
+        2 => vec![Restyle::Border(BorderSide::DiagDown, double)],
+        _ => vec![],
+    })
+    .unwrap();
+    let ods = odf::sheets::from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes;
+    let mut p = Package::from_bytes(ods.clone()).unwrap();
+    let x = String::from_utf8(p.part("content.xml").unwrap()).unwrap();
+    for a in ["style:border-line-width=\"0.018cm", "style:diagonal-tl-br-widths=\"0.018cm"] {
+        assert!(x.contains(a), "{x}");
+    }
+    let sides = |b: &[u8]| {
+        let l = read(&odf::sheets::to_xlsx(b).unwrap().bytes);
+        let b = l.styles.border(l.styles.style(l.sheets[0].style(0, 0)));
+        [b.left, b.right, b.up, b.bottom]
+    };
+    assert_eq!(sides(&ods), [double; 4]);
+    for kind in ["double-thin", "thinthick-smallgap", "thickthin-largegap"] {
+        p.set("content.xml", x.replace("pt double ", &format!("pt {kind} ")).into_bytes());
+        assert_eq!(sides(&p.write().unwrap()), [double; 4], "{kind}");
+    }
+}
+
 /// Excel writes "is not blank" as different from a space, and LibreOffice has a condition for it.
 #[test]
 fn filters_by_blank_cells() {

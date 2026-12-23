@@ -34,6 +34,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Format Cells: more currencies, the least digits of the whole part (`00123`), the codes the workbook already uses, all the line
   styles of Excel for the borders (hairline, dash and dot, slanted…), and double and accounting underlines. Before, those lines
   were drawn as the nearest one, and an accounting format lost its underline.
+- Turned and stacked text is drawn with its underline and its strike, and accounting formats with their strike. Double borders
+  written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
 - Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their results (the `…` button of the bar).
 - Standard filter: "is empty" and "is not empty".
 

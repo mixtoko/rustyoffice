@@ -789,7 +789,7 @@ impl Xlsx {
                     "thin" => ("0.74pt", "solid"),
                     "medium" => ("1.75pt", "solid"),
                     "thick" => ("2.5pt", "solid"),
-                    "double" => ("2.5pt", "double"),
+                    "double" => ("1.76pt", "double"),
                     "dotted" => ("0.74pt", "dotted"),
                     "dashed" => ("0.74pt", "dashed"),
                     "dashDot" => ("0.74pt", "dash-dot"),
@@ -805,22 +805,38 @@ impl Xlsx {
             if !slanted.is_empty() {
                 c.push_str(&format!(" ro:slanted=\"{}\"", slanted.join(" ")));
             }
+            // Without the width of its two lines, LibreOffice saves it in an XLSX as a thin one.
+            const DOUBLE: &str = "0.018cm 0.026cm 0.018cm";
+            let double = |v: &str| v.contains(" double ");
             let (l, r, t, bb) = (side("left"), side("right"), side("top"), side("bottom"));
             if l.is_some() && l == r && l == t && l == bb {
-                c.push_str(&format!(" fo:border=\"{}\"", l.unwrap_or_default()));
+                let l = l.unwrap_or_default();
+                c.push_str(&format!(" fo:border=\"{l}\""));
+                if double(&l) {
+                    c.push_str(&format!(" style:border-line-width=\"{DOUBLE}\""));
+                }
             } else {
                 for (k, v) in [("left", l), ("right", r), ("top", t), ("bottom", bb)] {
                     if let Some(v) = v {
                         c.push_str(&format!(" fo:border-{k}=\"{v}\""));
+                        if double(&v) {
+                            c.push_str(&format!(" style:border-line-width-{k}=\"{DOUBLE}\""));
+                        }
                     }
                 }
             }
             if let Some(d) = side("diagonal") {
                 if b.attr("diagonalDown").is_some_and(|v| v == "1" || v == "true") {
                     c.push_str(&format!(" style:diagonal-tl-br=\"{d}\""));
+                    if double(&d) {
+                        c.push_str(&format!(" style:diagonal-tl-br-widths=\"{DOUBLE}\""));
+                    }
                 }
                 if b.attr("diagonalUp").is_some_and(|v| v == "1" || v == "true") {
                     c.push_str(&format!(" style:diagonal-bl-tr=\"{d}\""));
+                    if double(&d) {
+                        c.push_str(&format!(" style:diagonal-bl-tr-widths=\"{DOUBLE}\""));
+                    }
                 }
             }
         }

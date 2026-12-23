@@ -182,15 +182,17 @@ impl App {
         }
     }
     fn only_selected(&mut self) {
-        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Word(v)) => {
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let moves = Some(p.editor.as_ref().map_or(0, ::spreadsheet::edit::Editor::moves));
+        match &mut p.view {
+            View::Word(v) => {
                 let on = v.within().is_none();
                 v.search_selection(on);
             }
-            Some(View::Sheet(v)) => {
+            View::Sheet(v) => {
                 v.only = match v.only.take() {
                     Some(_) => None,
-                    None => Some((v.idx, v.selections())),
+                    None => Some(crate::sheet_view::Only { sheet: v.idx, ranges: v.selections(), moves }),
                 }
             }
             _ => {}
@@ -601,6 +603,112 @@ mod tests {
         b.a("A1");
         find(&mut b, "ab");
         assert_eq!(got(&b).len(), 3);
+    }
+
+    /// What was selected to search in is a place of the workbook as it was: if sheets, rows or
+    /// columns move, «replace all» must not change other cells.
+    #[test]
+    fn the_selection_is_forgotten_when_the_workbook_moves() {
+        use ::spreadsheet::edit::{Axis2, Editor};
+        use ::spreadsheet::Workbook;
+        type Change = fn(&mut Editor, &mut Workbook) -> Result<(), String>;
+        let changes: [(&str, Change); 9] = [
+            ("insert rows", |e, l| e.insert(l, 0, Axis2::Rows, 0, 1)),
+            ("delete rows", |e, l| e.remove_rows(l, 0, 0, 1)),
+            ("insert columns", |e, l| e.insert(l, 0, Axis2::Columns, 0, 1)),
+            ("delete columns", |e, l| e.insert(l, 0, Axis2::Columns, 0, -1)),
+            ("move the sheet", |e, l| e.move_sheet(l, 0, 1)),
+            ("insert a sheet", |e, l| e.add_sheet(l, 0).and_then(|i| e.move_sheet(l, i, 0))),
+            ("delete the sheet", |e, l| e.remove_sheet(l, 0)),
+            ("hide the sheet", |e, l| e.hide_sheet(l, 0, true)),
+            ("move cells", |e, l| e.insert(l, 0, Axis2::Rows, 2, 3)),
+        ];
+        for (name, change) in changes {
+            for undone in [false, true] {
+                let mut b = Bench::new();
+                b.app.make(Action::New);
+                b.action(Action::NewSheet);
+                for i in [1, 0] {
+                    b.app.sheet_view().unwrap().go_to_sheet(i);
+                    b.a("A1");
+                    // Only those of the first sheet with a «yes» are going to be selected.
+                    b.app.paste(if i == 0 { "ab\tab\tno\nab\tab\tyes\nab\tab\tyes\nab\tab\tno\nab\tab\tno\n" } else { "ab\tab\tno\nab\tab\tno\nab\tab\tno\nab\tab\tno\n" });
+                }
+                let run = |b: &mut Bench| b.app.edit(|e, v| change(e, &mut v.workbook)).unwrap_or_else(|| panic!("{name}: {:?}", b.app.tabs[0].note));
+                if undone {
+                    run(&mut b);
+                    b.app.sheet_view().unwrap().go_to_sheet(0);
+                }
+                let place = if undone { "A1:B1" } else { "A2:B3" };
+                b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(place).unwrap());
+                find(&mut b, "ab");
+                assert_eq!(b.app.sheet_view().unwrap().only.as_ref().map(|x| x.ranges.len()), Some(1), "{name}");
+                b.action(Action::ReplaceField);
+                write(&mut b, "zz");
+                let had = |b: &mut Bench| {
+                    let l = &b.app.sheet_view().unwrap().workbook;
+                    l.sheets.iter().map(|h| (0..12).flat_map(|f| (0..5).map(move |c| (f, c))).filter(|(f, c)| l.visible(h, *f, *c) == "zz").count()).sum::<usize>()
+                };
+                if undone { b.app.sheet_undo(false) } else { run(&mut b) }
+                b.paint();
+                b.app.replace(true);
+                // The bar is closed: nothing is replaced until it is asked for again.
+                assert!(b.app.query.is_none(), "{name}, undone: {undone}");
+                assert_eq!(had(&mut b), 0, "{name}, undone: {undone}");
+                assert!(b.app.sheet_view().unwrap().only.is_none(), "{name}, undone: {undone}");
+            }
+        }
+        // Writing in the cells does not move them.
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("ab\nab\nab\n");
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        find(&mut b, "ab");
+        b.action(Action::ReplaceField);
+        write(&mut b, "zz");
+        b.action(Action::Replace(false));
+        b.app.sheet_undo(false);
+        b.action(Action::Replace(true));
+        let l = &b.app.sheet_view().unwrap().workbook;
+        assert_eq!((0..3).map(|f| l.visible(&l.sheets[0], f, 0)).collect::<Vec<_>>(), ["ab", "zz", "zz"]);
+    }
+    /// The results of a search that began before a change are of cells that may be others now.
+    #[test]
+    fn late_results_of_before_a_change_are_not_used() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste(&format!("x\naguja\n{}aguja\n", "x\n".repeat(60_000)));
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::single(0, 0));
+        find(&mut b, "aguja");
+        assert!(b.app.sheet_view().unwrap().only.is_none());
+        assert!(b.app.searching.is_some());
+        // What is left is searched here and now, before the other one ends.
+        b.app.edit(|e, v| e.remove_rows(&mut v.workbook, 0, 2, 59_990)).unwrap();
+        let now = |b: &mut Bench| b.app.sheet_view().unwrap().matches.clone();
+        let right = now(&mut b);
+        assert_eq!(right, [(0, 1, 0), (0, 12, 0)]);
+        assert!(b.app.searching.is_none());
+        while let Ok(e) = b.rx.recv_timeout(std::time::Duration::from_millis(500)) {
+            b.app.handle_event(e);
+        }
+        assert_eq!(now(&mut b), right);
+    }
+    /// A file that changes on disk is another workbook.
+    #[test]
+    fn the_selection_is_forgotten_when_the_file_is_read_again() {
+        let mut b = Bench::new();
+        let tmp = testdir::TempDir::new("only-reload");
+        let p = tmp.join("a.csv");
+        std::fs::write(&p, "ab\nab\nab\n").unwrap();
+        b.app.open(p.clone());
+        b.wait();
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        find(&mut b, "ab");
+        assert_eq!(b.app.match_count().0, 2);
+        std::fs::write(&p, "ab\nab\nab\nab and more\n").unwrap();
+        b.app.open(p);
+        b.wait();
+        assert!(b.app.query.is_none() && b.app.sheet_view().unwrap().only.is_none());
     }
 
     /// Ten sheets of 100,000 rows. SHEETS=1 looks only in the first one, NONE=1 in none.
