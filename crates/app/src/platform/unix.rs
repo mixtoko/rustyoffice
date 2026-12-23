@@ -45,6 +45,10 @@ pub fn file_url(p: &Path) -> String {
 pub fn own_process_group(c: &mut Command) -> &mut Command {
     c.process_group(0)
 }
+/// When a process began, in the units of the system.
+pub fn process_start(pid: u32) -> Option<u64> {
+    crate::recovery::start_time(pid)
+}
 /// Name of the computer, as LibreOffice writes it.
 pub fn host_name() -> String {
     let mut b = [0u8; 256];

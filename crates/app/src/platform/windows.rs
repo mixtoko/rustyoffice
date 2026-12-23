@@ -22,6 +22,7 @@ extern "system" {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
     fn GetExitCodeProcess(h: Handle, code: *mut u32) -> i32;
     fn CloseHandle(h: Handle) -> i32;
+    fn GetProcessTimes(h: Handle, start: *mut [u32; 2], end: *mut [u32; 2], kernel: *mut [u32; 2], user: *mut [u32; 2]) -> i32;
     fn GetDriveTypeW(root: *const u16) -> u32;
 }
 #[link(name = "shell32")]
@@ -106,6 +107,22 @@ pub fn host_name() -> String {
 }
 pub fn user_name() -> Option<String> {
     std::env::var("USERNAME").ok()
+}
+/// When a process began, in the units of the system.
+pub fn process_start(pid: u32) -> Option<u64> {
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    // SAFETY: the handle is checked and closed; the times (two halves, the low one first) are written to locals.
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut t = [[0u32; 2]; 4];
+        let [start, end, kernel, user] = &mut t;
+        let done = GetProcessTimes(h, start, end, kernel, user) != 0;
+        CloseHandle(h);
+        done.then(|| u64::from(t[0][1]) << 32 | u64::from(t[0][0]))
+    }
 }
 /// Whether a process with this number is running (for the recovery copies of other windows).
 pub fn process_alive(pid: u32) -> bool {

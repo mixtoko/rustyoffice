@@ -292,6 +292,37 @@ pub enum View {
 }
 
 // A tab let go (closed, or its window) stops what is still being read for it.
+/// What has been said that a format does not keep. In another one it is all to be said again.
+#[derive(Default)]
+struct Told {
+    format: String,
+    lost: Vec<String>,
+}
+impl Told {
+    fn format(path: &Path) -> String {
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        match ext.as_str() {
+            "htm" => "html".into(),
+            "tab" => "tsv".into(),
+            _ => ext,
+        }
+    }
+    fn has(&self, path: &Path, lost: &str) -> bool {
+        self.lost.iter().any(|t| t == lost) && self.format == Self::format(path)
+    }
+    fn add(&mut self, path: &Path, lost: impl IntoIterator<Item = String>) {
+        self.saved(path);
+        self.lost.extend(lost);
+    }
+    /// The document is in the format of `path` now.
+    fn saved(&mut self, path: &Path) {
+        let format = Self::format(path);
+        if format != self.format {
+            *self = Told { format, lost: vec![] };
+        }
+    }
+}
+
 impl Drop for Tab {
     fn drop(&mut self) {
         self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -339,7 +370,7 @@ pub struct Tab {
     /// Password to modify and read-only recommendation, and whether it is locked for them.
     modify: modify::State,
     /// What the format of its file, a CSV, a text or an RTF, does not keep, already told.
-    told: Vec<String>,
+    told: Told,
     /// How the CSV it comes from was read, until its band is closed.
     csv: Option<Box<csv_band::Band>>,
 }
@@ -980,7 +1011,7 @@ impl App {
             props: None,
             password: None,
             modify: Default::default(),
-            told: vec![],
+            told: Told::default(),
             csv: None,
         });
         self.choose(self.tabs.len() - 1);

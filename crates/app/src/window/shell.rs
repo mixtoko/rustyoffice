@@ -359,6 +359,7 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
         end(self.frames.iter_mut().map(|f| &mut f.app), self.agreed);
+        crate::file_lock::finish();
         if let Some(r) = &self.socket {
             let _ = std::fs::remove_file(r);
         }
@@ -394,5 +395,4 @@ pub(crate) fn end<'a, P: Screen + 'a>(windows: impl Iterator<Item = &'a mut P>, 
     let all = agreed || !v.iter().any(|p| p.unsaved());
     v.iter_mut().for_each(|p| p.finish(all));
     v.iter_mut().for_each(|p| p.flush());
-    crate::file_lock::finish();
 }
