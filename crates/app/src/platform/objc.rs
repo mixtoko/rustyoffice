@@ -12,7 +12,33 @@ extern "C" {
     pub fn objc_allocateClassPair(superclass: Id, name: *const c_char, extra: usize) -> Id;
     pub fn objc_registerClassPair(class: Id);
     pub fn class_addMethod(class: Id, sel: Sel, imp: *const c_void, kinds: *const c_char) -> i8;
+    pub fn class_getInstanceMethod(class: Id, sel: Sel) -> Id;
+    pub fn method_getImplementation(method: Id) -> *const c_void;
+    pub fn method_setImplementation(method: Id, imp: *const c_void) -> *const c_void;
     pub fn objc_msgSend();
+    /// For what is returned in memory, which on Intel goes another way.
+    #[cfg(target_arch = "x86_64")]
+    fn objc_msgSend_stret();
+}
+/// NSRect: from the bottom left corner of the main screen.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+/// A message without arguments that answers with a rectangle.
+///
+/// # Safety
+/// `o` is an object, not null, with that method.
+pub unsafe fn rect(o: Id, s: &CStr) -> Rect {
+    #[cfg(target_arch = "x86_64")]
+    let send = objc_msgSend_stret as unsafe extern "C" fn();
+    #[cfg(not(target_arch = "x86_64"))]
+    let send = objc_msgSend as unsafe extern "C" fn();
+    std::mem::transmute::<unsafe extern "C" fn(), unsafe extern "C" fn(Id, Sel) -> Rect>(send)(o, sel(s))
 }
 pub fn sel(n: &CStr) -> Sel {
     // SAFETY: the name is a valid C string.

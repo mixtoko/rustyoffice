@@ -35,12 +35,18 @@ mod print_win;
 #[cfg(any(windows, clip_check))]
 #[path = "platform/shell_win.rs"]
 mod shell_win;
+#[cfg(any(windows, clip_check))]
+#[path = "platform/typed_win.rs"]
+mod typed_win;
 #[cfg(any(windows, clip_check, test))]
 #[path = "platform/sound_win.rs"]
 pub mod sound_win;
 #[cfg(any(target_os = "macos", clip_check))]
 #[path = "platform/app_mac.rs"]
 mod app_mac;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/typed_mac.rs"]
+mod typed_mac;
 #[cfg(any(target_os = "macos", clip_check))]
 #[path = "platform/objc.rs"]
 mod objc;

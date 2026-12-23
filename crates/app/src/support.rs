@@ -1,5 +1,6 @@
 //! Supporting the project: the donation link, the start banner and what About shows.
 //! Emptying `DONATE_URL` removes every donate entry and the banner.
+use crate::lang::tr;
 use crate::{inside, Rect, Theme};
 use render::{Fonts, Command};
 use std::path::Path;
@@ -90,8 +91,8 @@ const MARGIN: f32 = 16.;
 /// Text on one line, on two, or two with the buttons underneath, depending on `w`.
 fn rows(f: &mut Fonts, w: f32) -> u8 {
     let c = f.find("Carlito", false, false);
-    let single = f.width(&c, BANNER_LINE_1) + f.width(&c, " ") + f.width(&c, BANNER_LINE_2);
-    let two = f.width(&c, BANNER_LINE_1).max(f.width(&c, BANNER_LINE_2));
+    let single = f.width(&c, tr(BANNER_LINE_1)) + f.width(&c, " ") + f.width(&c, tr(BANNER_LINE_2));
+    let two = f.width(&c, tr(BANNER_LINE_1)).max(f.width(&c, tr(BANNER_LINE_2)));
     let b = buttons(f) + 2. * MARGIN + 16.;
     if single * SIZE + b <= w {
         1
@@ -104,7 +105,7 @@ fn rows(f: &mut Fonts, w: f32) -> u8 {
 /// Donate button, link and ✕, with their gaps.
 fn buttons(f: &mut Fonts) -> f32 {
     let c = f.find("Carlito", false, false);
-    f.width(&c, LABEL) * SIZE + 24. + 14. + f.width(&c, DONT_SHOW_AGAIN) * LINK_SIZE + 10. + 24.
+    f.width(&c, tr(LABEL)) * SIZE + 24. + 14. + f.width(&c, tr(DONT_SHOW_AGAIN)) * LINK_SIZE + 10. + 24.
 }
 /// Height of the banner for a width.
 pub fn height(f: &mut Fonts, w: f32) -> f32 {
@@ -150,30 +151,30 @@ pub fn paint(o: &mut Vec<Command>, f: &mut Fonts, x: f32, y: f32, w: f32, mouse:
     let x0 = x + MARGIN;
     match n {
         1 => {
-            label(o, f, &format!("{BANNER_LINE_1} {BANNER_LINE_2}"), x0, y + h / 2., SIZE, t.text, max_text_width);
+            label(o, f, &format!("{} {}", tr(BANNER_LINE_1), tr(BANNER_LINE_2)), x0, y + h / 2., SIZE, t.text, max_text_width);
         }
         _ => {
-            label(o, f, BANNER_LINE_1, x0, y + 16., SIZE, t.text, max_text_width);
-            label(o, f, BANNER_LINE_2, x0, y + 34., SIZE, t.text, max_text_width);
+            label(o, f, tr(BANNER_LINE_1), x0, y + 16., SIZE, t.text, max_text_width);
+            label(o, f, tr(BANNER_LINE_2), x0, y + 34., SIZE, t.text, max_text_width);
         }
     }
     // Donate button and link: on the right, or on their own row underneath.
     let (mut bx, by) = if n == 3 { (x0, y + 50.) } else { (q[0] - 10. - (buttons(f) - 24. - 10.), y + (h - 26.) / 2.) };
     let c = f.find("Carlito", false, false);
-    let wd = f.width(&c, LABEL) * SIZE + 24.;
+    let wd = f.width(&c, tr(LABEL)) * SIZE + 24.;
     let d = [bx, by, wd, 26.];
     let over = inside(d, mouse.0, mouse.1);
     o.push(Command::Rect { x: d[0], y: d[1], w: d[2], h: d[3], color: t.accent });
     if over {
         o.extend(render::frame(d[0], d[1], d[2], d[3], 1., t.text));
     }
-    label(o, f, LABEL, bx + 12., by + 13., SIZE, 0xFFFFFF, wd);
+    label(o, f, tr(LABEL), bx + 12., by + 13., SIZE, 0xFFFFFF, wd);
     areas.push((d, Piece::Donate));
     bx += wd + 14.;
-    let wn = f.width(&c, DONT_SHOW_AGAIN) * LINK_SIZE;
+    let wn = f.width(&c, tr(DONT_SHOW_AGAIN)) * LINK_SIZE;
     let e = [bx - 4., by, wn + 8., 26.];
     let color = if inside(e, mouse.0, mouse.1) { t.accent } else { t.muted };
-    label(o, f, DONT_SHOW_AGAIN, bx, by + 13., LINK_SIZE, color, wn + 1.);
+    label(o, f, tr(DONT_SHOW_AGAIN), bx, by + 13., LINK_SIZE, color, wn + 1.);
     o.push(Command::Rect { x: bx, y: by + 20., w: wn, h: 1., color });
     areas.push((e, Piece::DontShow));
     areas
