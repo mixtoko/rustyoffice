@@ -229,7 +229,10 @@ fn seen(odt: &[u8], accept: bool) -> (Vec<String>, usize) {
                     *tables += 1;
                     t.rows.iter().flat_map(|r| &r.cells).for_each(|c| walk(&c.blocks, v, tables));
                 }
-                Block::Index(x) => walk(&x.blocks, v, tables),
+                Block::Index(x) => {
+                    walk(&x.title, v, tables);
+                    walk(&x.blocks, v, tables);
+                }
                 Block::Open(_) | Block::Close(_) => {}
             }
         }
@@ -293,6 +296,68 @@ fn one_region(region: &str, body: &str) -> Vec<u8> {
 }
 fn part(b: &[u8]) -> String {
     String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap().to_vec()).unwrap()
+}
+
+/// An index deleted whole goes away with the text around it, and a heading deleted alone is still one.
+#[test]
+fn a_deleted_index_and_a_deleted_heading() {
+    let index = "<text:table-of-content text:name=\"T\"><text:table-of-content-source text:outline-level=\"3\"/><text:index-body><text:index-title text:name=\"H\"><text:p>Index</text:p></text:index-title><text:p>first</text:p><text:p>second</text:p></text:index-body></text:table-of-content>";
+    let b = one_region(&format!("<text:p>two</text:p>{index}<text:p/>"), &format!("<text:p>one</text:p><text:p>{C1}four</text:p>"));
+    // In Writer the paragraph with the end of its field stays, empty.
+    check_seen(&b, (&["one", "", "four"], 0), (&["one", "two", "Index", "first", "second", "four"], 0));
+    let live = part(&saved(&b));
+    let live = live.split("</text:tracked-changes>").nth(1).unwrap();
+    assert!(!live.contains("table-of-content") && live.matches("<text:p").count() == 2, "{live}");
+    let b = one_region("<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">title</text:h>", &format!("<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">{C1}</text:h>"));
+    let region = part(&saved(&b)).split("</text:deletion>").next().unwrap().to_string();
+    assert!(region.contains("<text:h "), "{region}");
+}
+
+/// An insertion with notes and a table is one: with an end inside the note, or one for each cell,
+/// LibreOffice left them there when it was rejected.
+#[test]
+fn an_insertion_with_a_note_and_a_table() {
+    let note = "<text:note text:id=\"n\" text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body><text:p>n</text:p></text:note-body></text:note>";
+    let b = file(&inserted(1, "Ana"), &format!("<text:p>one<text:change-start text:change-id=\"c1\"/>x{note}y</text:p>{TABLE}<text:p>z<text:change-end text:change-id=\"c1\"/>two</text:p>"));
+    check_seen(&b, (&["onex[n]y", "a", "b", "ztwo"], 1), (&["onetwo"], 0));
+    let s = part(&saved(&b));
+    for inside in ["text:note-body", "table:table"] {
+        let x = s.split(&format!("<{inside}")).nth(1).unwrap().split(&format!("</{inside}>")).next().unwrap();
+        assert!(!x.contains("text:change"), "{x}");
+    }
+}
+
+/// A row inserted, and another deleted, as LibreOffice says it: with all its text and a mark in its style.
+#[test]
+fn tracked_rows() {
+    let auto = "<style:style style:name=\"R\" style:family=\"table-row\"><style:table-row-properties loext:text-changes-only=\"false\"/></style:style>";
+    let row = |style: &str, text: &str| format!("<table:table-row{style}><table:table-cell><text:p>{text}</text:p></table:table-cell></table:table-row>");
+    let style = " table:style-name=\"R\"";
+    let rows = [row("", "a"), row(style, "<text:change-start text:change-id=\"c2\"/>b<text:change-end text:change-id=\"c2\"/>"), row(style, C1)].concat();
+    let b = odt("", auto, &format!("<text:tracked-changes>{}{}</text:tracked-changes><table:table><table:table-column/>{rows}</table:table><text:p>x</text:p>", deleted(1, "Ana", "<text:p>c</text:p>"), inserted(2, "Ana")), "");
+    check_seen(&b, (&["a", "b", "x"], 1), (&["a", "c", "x"], 1));
+    let s = part(&saved(&b));
+    let marked = s.split("<style:style ").filter(|s| s.contains("text-changes-only=\"false\"")).count();
+    assert!(marked == 1 && s.matches("<table:table-row table:style-name").count() == 2, "{s}");
+}
+
+/// The number of a page inserted or deleted with the text around it.
+#[test]
+fn a_tracked_field() {
+    let b = file(&inserted(1, "Ana"), "<text:p>one<text:change-start text:change-id=\"c1\"/>x<text:page-number>1</text:page-number>y<text:change-end text:change-id=\"c1\"/></text:p>");
+    let s = part(&saved(&b));
+    let live = s.split("</text:tracked-changes>").nth(1).unwrap();
+    assert_eq!(live.matches("<text:change-end").count(), live.matches("<text:change-start").count());
+    let (mut open, mut inside) = (false, false);
+    for x in live.split('<') {
+        open = open && !x.starts_with("text:change-end") || x.starts_with("text:change-start");
+        inside |= open && x.starts_with("text:page-number");
+    }
+    assert!(inside, "{live}");
+    let b = one_region("<text:p>x<text:page-number>1</text:page-number>y</text:p>", &format!("<text:p>one{C1}</text:p>"));
+    let s = part(&saved(&b));
+    assert!(s.split("</text:tracked-changes>").next().unwrap().contains("text:page-number"), "{s}");
+    assert_eq!(s.matches("<text:page-number").count(), 1, "{s}");
 }
 
 /// The columns of a section that was deleted cannot be put back: it is said.

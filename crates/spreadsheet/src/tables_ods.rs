@@ -10,22 +10,22 @@ use std::sync::Arc;
 /// Where the formulas with references to tables are, for `odf::sheets::from_xlsx`.
 const NOTES: &str = "rustyoffice/structured.xml";
 
-/// Cells of all the tables that get their look as formats. A small file can say that a table is the
+/// Cells of all the tables and pivot tables that get their look as formats. A small file can say that a table is the
 /// whole sheet; the rest of it has its style anyway, that only this program reads.
 const MAX_LOOK: u64 = 2 * MAX_CELLS;
 
-/// The workbook ready for OpenDocument. `None` if it has no tables.
+/// The workbook ready for OpenDocument. `None` if it has no tables nor pivot tables with a style.
 ///
 /// The formats that come from the style of a table say in `roBase` the one the cell had, and the
 /// part `NOTES` has the formulas as they were: `s` for each sheet with an `f` for each cell, and an
 /// `n` for each defined name.
 pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
-    if !q.names().any(|n| n.starts_with("xl/tables/")) {
+    if !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {
         return Ok(None);
     }
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
-    if l.sheets.iter().all(|h| h.tables.is_empty()) {
+    if l.sheets.iter().all(|h| h.tables.is_empty() && h.pivot_looks.iter().all(Option::is_none)) {
         return Ok(None);
     }
     let mut e = Editor::from_package(q).map_err(err)?;
@@ -35,20 +35,31 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
         Arc::make_mut(h).protected = false;
     }
     let mut left = MAX_LOOK;
+    // As many rows as can be changed at once.
+    let mut in_steps = |r: Range, bake: &mut dyn FnMut(Range) -> R<()>| -> R<()> {
+        let wide = (r.c1 - r.c0 + 1) as u64;
+        let step = (MAX_CELLS / wide).max(1) as u32;
+        let mut f0 = r.f0;
+        while f0 <= r.f1 {
+            let f1 = r.f1.min(f0.saturating_add(step - 1));
+            let Some(n) = left.checked_sub((f1 - f0 + 1) as u64 * wide) else { break };
+            left = n;
+            bake(Range { f0, f1, ..r })?;
+            f0 = f1 + 1;
+        }
+        Ok(())
+    };
     for i in 0..l.sheets.len() {
         for k in 0..l.sheets[i].tables.len() {
             let t = l.sheets[i].tables[k].clone();
-            let r = t.range;
-            // As many rows as can be changed at once.
-            let wide = (r.c1 - r.c0 + 1) as u64;
-            let step = (MAX_CELLS / wide).max(1) as u32;
-            let mut f0 = r.f0;
-            while f0 <= r.f1 {
-                let f1 = r.f1.min(f0.saturating_add(step - 1));
-                let Some(n) = left.checked_sub((f1 - f0 + 1) as u64 * wide) else { break };
-                left = n;
-                e.bake(&mut l, i, &t, Range { f0, f1, ..r }, true)?;
-                f0 = f1 + 1;
+            in_steps(t.range, &mut |r| e.bake(&mut l, i, &t, r, true))?;
+        }
+        for k in 0..l.sheets[i].pivot_looks.len() {
+            let Some(p) = l.sheets[i].pivot_looks[k].clone() else { continue };
+            // One that does not stay as such keeps its look as if it were of its cells.
+            let stays = e.read_pivot(&l, i, k).is_ok();
+            for r in p.zones() {
+                in_steps(r, &mut |r| e.bake_look(&mut l, i, r, stays, &|f, c| p.at(f, c)))?;
             }
         }
     }

@@ -52,7 +52,7 @@ pub(in crate::ui) struct State {
     pub object: Option<(u64, Vec<u8>)>,
     /// Nobody is there to be asked: the command line.
     pub unasked: bool,
-    /// Tabs whose RTF was written from here, and so can be written again.
+    /// Tabs whose RTF was written from here: there is nothing in it that is not in them.
     pub own_rtf: Vec<u64>,
     /// Tab in view when saving all of them began.
     back: Option<u64>,

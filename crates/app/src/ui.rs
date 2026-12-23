@@ -21,6 +21,7 @@ mod gallery;
 mod measures;
 mod preferences;
 mod recover;
+mod unaccepted;
 mod imposition;
 mod poster;
 mod sheets;
@@ -617,6 +618,8 @@ pub struct App {
     pub window: u64,
     /// Tabs whose changes the user said not to save while leaving, and at which version.
     given_up: Vec<(u64, Option<u64>)>,
+    /// The tab whose dialog may go with what is written in it.
+    dropped: Option<u64>,
     pub dark: bool,
     areas: Vec<(Rect, Action)>,
     content: Rect,
@@ -679,6 +682,8 @@ pub struct App {
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
     values_only: bool,
+    /// The last letters copied in a slide, with their format.
+    copied_text: Option<Box<presentation::edit::TextClip>>,
     /// Number of the last search, and the one still running in another thread.
     search_seq: u64,
     searching: Option<Arc<AtomicBool>>,
@@ -797,6 +802,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             })
             .map_err(e)?;
             l.set_folder(path);
+            l.measured = crate::formats::measures_columns(path);
             let mut warnings = conv;
             if l.books.list.iter().any(|b| b.is_file) {
                 warnings.push("lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)".into());
@@ -881,6 +887,7 @@ impl App {
             program: Default::default(),
             window: 1,
             given_up: vec![],
+            dropped: None,
             dark,
             areas: vec![],
             content: [0.; 4],
@@ -927,6 +934,7 @@ impl App {
             menu_pos: (0., 0.),
             menu_levels: vec![],
             values_only: false,
+            copied_text: None,
             search_seq: 0,
             searching: None,
             target: None,
@@ -1063,6 +1071,8 @@ impl App {
         ooxml::stand_in::renumbered(p.id, id);
         let before = p.id;
         p.previous = p.stamp;
+        // What the file has now may be something else.
+        p.told = Told::default();
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
@@ -2823,7 +2833,7 @@ impl App {
             match self.view() {
                 Some(View::Sheet(_)) => self.paste_sheet(s, values),
                 Some(View::Word(_)) => self.paste_word(s, values),
-                Some(View::Slides(_)) => self.paste_slides(s),
+                Some(View::Slides(_)) => self.paste_slides(s, values),
                 _ => {}
             }
         }
@@ -3176,6 +3186,8 @@ mod calc_tests;
 mod cells_tests;
 #[cfg(test)]
 mod calc_more_tests;
+#[cfg(test)]
+mod closing_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]

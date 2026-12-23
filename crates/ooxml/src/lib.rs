@@ -36,6 +36,7 @@ mod words;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;
+pub mod font_table;
 pub mod groups;
 pub mod link;
 pub mod untyped;
@@ -156,6 +157,8 @@ pub struct Package {
     /// from the properties the first time it is needed.
     pub path: Option<Arc<str>>,
     pub author: Option<String>,
+    /// Its table of fonts once read, and the mark of the part it came from.
+    fonts: Option<(u64, Arc<font_table::FontTable>)>,
 }
 
 impl Package {
@@ -184,7 +187,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None };
+        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -213,7 +216,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None })
+        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -345,6 +348,15 @@ impl Package {
         self.part(n).map(Arc::new)
     }
 
+    /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
+    pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {
+        let most = most.min(*left);
+        let mut v = vec![];
+        let read = self.with_part(n, |r| r.take(most as u64 + 1).read_to_end(&mut v).map_err(Error::from_io));
+        *left -= v.len().min(*left);
+        (read.is_ok() && v.len() <= most).then_some(v)
+    }
+
     pub fn xml(&mut self, n: &str) -> Result<Node, Error> {
         self.with_part(n, |r| {
             let mut l = Reader::new(r)?;
@@ -463,18 +475,21 @@ fn days_since_1970(a: i64, m: i64, d: i64) -> i64 {
     era * 146097 + already * 365 + already / 4 - already / 100 + day - 719468
 }
 
+/// Why a file could not be written.
+pub fn why_not_written(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => "no tienes permiso para escribir en esa carpeta".into(),
+        std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => "no queda espacio en el disco".into(),
+        std::io::ErrorKind::ReadOnlyFilesystem => "ese disco es de solo lectura".into(),
+        std::io::ErrorKind::NotFound => "la carpeta ya no está en su sitio".into(),
+        std::io::ErrorKind::InvalidFilename => "el nombre es demasiado largo o tiene algo que ese disco no admite".into(),
+        _ => e.to_string(),
+    }
+}
+
 /// Replaces the file in one go: either the new one is there whole, or the old one stays.
 pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
-    let io = |e: std::io::Error| {
-        Error::Write(match e.kind() {
-            std::io::ErrorKind::PermissionDenied => "no tienes permiso para escribir en esa carpeta".into(),
-            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => "no queda espacio en el disco".into(),
-            std::io::ErrorKind::ReadOnlyFilesystem => "ese disco es de solo lectura".into(),
-            std::io::ErrorKind::NotFound => "la carpeta ya no está en su sitio".into(),
-            std::io::ErrorKind::InvalidFilename => "el nombre es demasiado largo o tiene algo que ese disco no admite".into(),
-            _ => e.to_string(),
-        })
-    };
+    let io = |e: std::io::Error| Error::Write(why_not_written(&e));
     // A symbolic link is followed, not replaced.
     let target: PathBuf = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
     let previous = std::fs::metadata(&target).ok();

@@ -1174,3 +1174,12 @@ Una sección con columnas se queda en una sola columna.	A section with columns i
 ahí ya empieza una sección	a section already starts there
 aquí no hay ninguna sección	there is no section here
 no hay ninguna diapositiva	there are no slides
+hay partes del archivo que no se conocen y se pierden	parts of the file are not recognised and are lost
+la protección del documento se pierde	the protection of the document is lost
+las formas agrupadas quedan sueltas	grouped shapes are ungrouped
+las propiedades propias y las variables del documento se pierden	the custom properties and the variables of the document are lost
+las viñetas con imagen quedan con otro signo	picture bullets get another sign
+los cambios de formato registrados se dan por aceptados	tracked formatting changes are taken as accepted
+los párrafos dentro de un marco quedan en su sitio del texto	paragraphs inside a frame stay in their place in the text
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	A font inside the document is damaged or too large: it is not saved with it.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	A font inside the document does not allow embedding: it is not saved with it.

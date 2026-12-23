@@ -762,6 +762,9 @@ pub struct Pres {
     /// Fonts the file carries.
     pub fonts: Vec<super::embedded::Font>,
     pub notes_master: Option<super::notes_master::NotesMaster>,
+    /// Lines are as tall as the font shown, as in ODF, and not as PowerPoint makes those of a font that
+    /// is not installed.
+    pub font_lines: bool,
     /// That of nearly all the text.
     pub lang: Option<Lang>,
 }

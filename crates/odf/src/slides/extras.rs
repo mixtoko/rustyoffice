@@ -53,6 +53,20 @@ pub fn layers_ext(layers: &[Layer], scale: Scale) -> String {
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:layers xmlns:ro=\"{URI}\"{scale}>{v}</ro:layers></p:ext></p:extLst>")
 }
 
+/// Extension that says that lines are as tall as the font shown.
+const LINES: &str = "urn:rustyoffice:lines";
+/// Adds it to the `p:extLst` of `p:presentation`.
+pub fn with_lines(ext: String, font_lines: bool) -> String {
+    if !font_lines {
+        return ext;
+    }
+    let own = format!("<p:ext uri=\"{LINES}\"><ro:lines xmlns:ro=\"{URI}\"/></p:ext></p:extLst>");
+    ext.strip_suffix("</p:extLst>").unwrap_or("<p:extLst>").to_string() + &own
+}
+pub fn read_lines(pres: &Node) -> bool {
+    pres.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(LINES)))
+}
+
 fn own_ext(pres: &Node) -> Option<&Node> {
     pres.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(URI))?.child("layers")
 }

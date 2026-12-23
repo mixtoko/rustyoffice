@@ -8,6 +8,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress has sections** (Slide > Section, and the right button in the panel of slides): stretches of slides with a name, over the
   first slide of each. They are chosen, renamed, moved and deleted with their slides, and come from and go to PPTX and ODP, those of
   LibreOffice included.
+- **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
+  that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
+  without them, of fixed width). The fonts inside go from DOCX to ODT and back, if they allow it.
+- **RustyCalc shows pivot tables with their style**, the 84 of Excel, on screen, on paper and in PDF: headers, groups, subtotals,
+  totals, filters and stripes. In ODS other programs see it as the format of the cells.
+- **An RTF goes on being an RTF**: Ctrl+S writes the file that was opened, instead of always offering a DOCX. If something in it is
+  not kept (custom properties, framed paragraphs, objects inside…), it says what before writing over it. Once it has been saved by
+  hand, automatic saving saves it too, while it loses nothing new.
 - **A chart can be saved as a picture**, from its menu, and in RustyCalc, RustyImpress and RustyDraw a picture as it was put in.
 - **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
   file beside it that LibreOffice leaves. Only looking at it leaves nothing.
@@ -20,6 +28,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **Adding, moving or deleting slides keeps the sections of a PPTX right.** The list was left as it came, with slides that were gone and
   without the new ones.
+- **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
+- **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.
+  With any doubt (another program's drawing, a script, a text that does not fit) it still does.
 - **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done
   in both, and what was different without a reason is now the same:
   - A shape is chosen by what it draws. A click inside one without fill, or by the empty corner of an oval, takes what is seen there
@@ -37,6 +48,29 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF opened to correct it:** the text of an item of a list stays at its distance from the bullet and its lines are one text; justified
   paragraphs end at their margin, not 2 mm past it; and a click on the figures of a table takes them and not the line under them.
 - **ODG and ODP: text boxes that grow with their text no longer move aside in LibreOffice** when it does not have the font.
+- **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
+  its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
+- **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges
+  copied at once, and Paste Special > Link linked to rows that were not the copied ones.
+- **RustyImpress: text copied inside a slide keeps its format when pasted**: letters, levels, bullets and links. Ctrl+Shift+V pastes only
+  the text.
+- **RustyImpress: the frame of a table is as tall as its rows** when the file says something else, as those of LibreOffice do. Moving
+  such a table, or one with rows taller than they say, also made its rows taller.
+- ODP: the rows of a table fill its frame when it is taller than them, as in LibreOffice.
+- **The columns of an Excel workbook are as wide on paper as Excel prints them**, by the digits of its font: 5 to 7 % more than on
+  screen with the usual ones. Pages end in the same column, and fitting to pages gives the same scale. A sheet with settings for its
+  pages that do not say the paper is Letter, as in Excel.
+- In PDF import, superscripts and the marks of the notes stay at their height, justified paragraphs end where they did, and small
+  letters at the side of a title are a text of their own.
+- **ODT: rejecting in LibreOffice something inserted that had a note or a table left them there.** And an index deleted whole left empty
+  paragraphs when it was accepted, and lost its styles when it was rejected.
+- **ODT: rows of a table inserted or deleted with tracked changes are read and saved as such**, and so is a page number.
+- **What is being written in a dialog when the program ends badly is not lost** (a comment, a note, a long formula, an equation, a form):
+  it goes with the recovery copy, and is shown when it is recovered, to be copied. Closing asks before throwing it away. In very
+  large workbooks the cell being typed is recovered this way too.
+- **A file that was opened and then deleted, renamed or taken away can be edited and saved elsewhere** also on Windows and when it was
+  in a memory stick or another disk that can be taken out, which is not kept busy: what is kept is a copy.
+- An RTF of Word or LibreOffice saved as RTF had one more style each time, and the properties changed in one were not saved.
 - **RustyImpress: the gradient of a mirrored shape is mirrored with it**, and one that does not turn with its shape stays still. Slides made
   with PowerPoint's Designer showed marked edges. In ODP, gradients of turned or mirrored shapes go and come back as they are seen.
 - RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;

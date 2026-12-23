@@ -541,7 +541,8 @@ mod tests {
         // Those of others are not waited for.
         std::fs::write(&lock, ",ana,pc1,,file:///home/ana/x;").unwrap();
         let other = std::fs::File::open(&lock).unwrap();
-        other.try_lock().unwrap();
+        // A program that another test starts has what is open here for an instant.
+        patient(LONG, || other.try_lock()).unwrap();
         assert!(holder(&p).is_some_and(|h| !h.ours));
     }
     /// Somebody looking at it holds it whole for an instant.

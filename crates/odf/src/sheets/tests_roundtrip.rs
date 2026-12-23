@@ -203,6 +203,42 @@ fn an_average_with_deviations_is_a_formula_only_in_odf() {
     has(&rule("C3 E5:F6").1, &["sqref=\"C3 E5:F6\"", "stdDev=\"2\""]);
 }
 
+/// Excel counts the widths in digits and OpenDocument in centimetres: they are the same ones after
+/// any number of trips, whoever wrote the first file.
+#[test]
+fn columns_do_not_grow_with_each_trip() {
+    let widths = |x: &[u8]| {
+        let mut q = Package::from_bytes(x.to_vec()).unwrap();
+        let l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (0..8).map(|c| (l.sheets[0].width.size(c) * 100.).round() / 100.).collect::<Vec<_>>()
+    };
+    let cols: String = ["0.85546875", "8.43", "10.7109375", "13", "33.3333", "100.28515625"].iter().enumerate().map(|(i, w)| format!("<col min=\"{0}\" max=\"{0}\" width=\"{w}\" customWidth=\"1\"/>", i + 1)).collect();
+    let mut x = xlsx("", &format!("<sheetFormatPr defaultRowHeight=\"15\" defaultColWidth=\"9.140625\"/><cols>{cols}</cols><sheetData><row r=\"1\"><c r=\"H1\"><v>1</v></c></row></sheetData>"), "");
+    let before = widths(&x);
+    for _ in 0..12 {
+        x = to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+        let now = widths(&x);
+        assert!(now.iter().zip(&before).all(|(a, b)| (a - b).abs() < 0.05), "{now:?} {before:?}");
+    }
+}
+
+/// A sheet that says something of its pages and not the paper is on Letter; one that says nothing is
+/// on the paper of the country. Also in OpenDocument, and after coming back.
+#[test]
+fn the_paper_that_is_not_said() {
+    let paper = |x: &[u8]| {
+        let mut q = Package::from_bytes(x.to_vec()).unwrap();
+        spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap().sheets[0].print.paper
+    };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.2 && (a.1 - b.1).abs() < 0.2;
+    for (setup, size) in [("", ooxml::paper::usual_size()), ("<pageSetup orientation=\"portrait\"/>", (612., 792.)), ("<pageSetup orientation=\"landscape\"/>", (792., 612.)), ("<pageSetup paperSize=\"9\"/>", (595.3, 841.9))] {
+        let x = xlsx("", &format!("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>{setup}"), "");
+        assert!(near(paper(&x), size), "{setup}: {:?}", paper(&x));
+        let back = to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+        assert!(near(paper(&back), size), "{setup}: {:?}", paper(&back));
+    }
+}
+
 #[test]
 fn printed_titles_among_groups_and_names() {
     let b = xlsx("", "<cols><col min=\"2\" max=\"3\" width=\"9\" outlineLevel=\"1\"/></cols><sheetData/>", "");

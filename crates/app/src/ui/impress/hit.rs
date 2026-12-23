@@ -118,7 +118,7 @@ impl App {
     pub(super) fn drop_empty_box(&mut self) {
         let Some(v) = self.slides() else { return };
         let i = v.current;
-        let Some(id) = v.extra.fresh.take() else { return };
+        let Some((_, id)) = v.extra.fresh.take().filter(|f| f.0 == i) else { return };
         let body = v.shape(id).and_then(|f| f.text.as_ref()).map(|t| t.body);
         let empty = body.is_some_and(|b| v.editor.as_mut().and_then(|e| e.lines_of(i, b)).is_some_and(|l| l.iter().all(|l| l.is_empty())));
         if empty {

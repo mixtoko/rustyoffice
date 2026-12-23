@@ -1798,6 +1798,7 @@ impl Document {
             d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None, custom: custom.into() };
         }
         d.linked_boxes = l.linked_boxes;
+        d.fonts = l.q.font_table(&l.rels);
         d.opening = crate::Opening {
             editable: !aj.as_ref().and_then(|a| a.child("documentProtection")).is_some_and(|p| matches!(p.attr("enforcement"), Some("1" | "true" | "on"))),
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_ref(), &p.prop.style)).unwrap_or_default(),

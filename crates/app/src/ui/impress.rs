@@ -1282,7 +1282,9 @@ impl App {
             if a == b {
                 return None;
             }
-            let s = v.editor.as_mut()?.text_between(v.current, t.body, a, b);
+            let clip = v.editor.as_mut()?.copy_text(v.current, t.body, a, b).ok()?;
+            let s = clip.text.clone();
+            self.copied_text = Some(Box::new(clip));
             if cut {
                 self.in_text(|e, i, t| e.delete_text(i, t.shape, t.body, a, b));
             }
@@ -1323,14 +1325,25 @@ impl App {
             }
         }
     }
-    pub(super) fn paste_slides(&mut self, s: &str) {
+    pub(super) fn paste_slides(&mut self, s: &str, plain: bool) {
         let s = s.replace("\r\n", "\n");
         let Some(v) = self.slides() else { return };
         if let Some(c) = &mut v.notes_field {
             c.insert(&s);
             return;
         }
+        // What goes to the system clipboard also serves to recognise it when pasting.
+        let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
+        let own = self.copied_text.clone().filter(|c| !plain && clean(&c.text) == clean(&s));
+        let Some(v) = self.slides() else { return };
         if v.text.is_some() {
+            if let Some(c) = own {
+                self.in_text(|e, i, t| {
+                    let (a, b) = t.range();
+                    e.paste_text(i, t.shape, t.body, a, b, &c)
+                });
+                return;
+            }
             let s2 = s.clone();
             self.in_text(|e, i, t| {
                 let (a, b) = t.range();
@@ -1350,7 +1363,10 @@ impl App {
             None if !s.trim().is_empty() => {
                 self.impress_op(Op::TextBox);
                 let s2 = s.clone();
-                self.in_text(|e, i, t| e.write(i, t.shape, t.body, t.cur, t.cur, &s2, &[]));
+                self.in_text(|e, i, t| match &own {
+                    Some(c) => e.paste_text(i, t.shape, t.body, t.cur, t.cur, c),
+                    None => e.write(i, t.shape, t.body, t.cur, t.cur, &s2, &[]),
+                });
             }
             None => {}
         }

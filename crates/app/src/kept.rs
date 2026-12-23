@@ -91,47 +91,100 @@ pub fn written(path: &Path) {
         None => forget(path),
     }
 }
-/// Files that are seen and not edited yet, open: what they had can be read when they are no longer there
-/// (an attachment that the mail program deletes, a file renamed meanwhile). Not on Windows, where an open
-/// file gets in the way of the programs that write it again; nor on something that can be taken out, which
-/// the system would not let go.
-static HELD: Mutex<Vec<(PathBuf, Stamp, std::fs::File)>> = Mutex::new(Vec::new());
-fn open_files() -> std::sync::MutexGuard<'static, Vec<(PathBuf, Stamp, std::fs::File)>> {
+/// What a tab shows and does not edit yet, to be read when it is no longer in its place (an attachment that the
+/// mail program deletes, a file renamed meanwhile, a memory stick that is taken out).
+struct Held {
+    path: PathBuf,
+    stamp: Stamp,
+    file: std::fs::File,
+    /// A copy of ours, and not the file itself, that somebody can write in.
+    copy: bool,
+}
+static HELD: Mutex<Vec<Held>> = Mutex::new(Vec::new());
+/// More than this, among all the copies, takes too long and too much disk, or memory where the temporary
+/// files are in it.
+const MOST_COPIED: u64 = 256 << 20;
+fn all_held() -> std::sync::MutexGuard<'static, Vec<Held>> {
     HELD.lock().unwrap_or_else(|e| e.into_inner())
 }
-/// Where the systems put memory sticks, external disks and what is mounted from the desktop.
+/// Where the systems put memory sticks, external disks and what is mounted from the desktop or by hand.
 fn can_be_taken_out(path: &Path) -> bool {
-    path.canonicalize().is_ok_and(|p| ["/run/media", "/media", "/Volumes"].iter().any(|d| p.starts_with(d)))
+    path.canonicalize().is_ok_and(|p| ["/run/media", "/run/user", "/media", "/mnt", "/Volumes"].iter().any(|d| p.starts_with(d)))
 }
-/// The file is about to be read by a tab, unless it is `closed` by then.
+/// A new file that nobody else sees and that goes away by itself, however the program ends.
+fn nameless() -> Option<std::fs::File> {
+    use std::hash::{BuildHasher, Hasher};
+    let mut o = std::fs::OpenOptions::new();
+    o.read(true).write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_ATTRIBUTE_TEMPORARY and FILE_FLAG_DELETE_ON_CLOSE; nobody else opens it.
+        o.share_mode(0).attributes(0x100).custom_flags(0x0400_0000);
+    }
+    for _ in 0..8 {
+        let n = std::collections::hash_map::RandomState::new().build_hasher().finish();
+        let p = std::env::temp_dir().join(format!("rustyoffice-{n:016x}.tmp"));
+        if let Ok(f) = o.open(&p) {
+            if cfg!(unix) {
+                std::fs::remove_file(&p).ok()?;
+            }
+            return Some(f);
+        }
+    }
+    None
+}
+/// The file is about to be read by a tab, unless it is `closed` by then. It is left open; but on Windows an open
+/// file gets in the way of the programs that write it again, and the system does not let go of a disk with
+/// one: there, what is open is a copy.
 pub fn hold(path: &Path, closed: &AtomicBool) {
+    hold_as(path, closed, cfg!(not(unix)) || can_be_taken_out(path));
+}
+fn hold_as(path: &Path, closed: &AtomicBool, copy: bool) {
     // Opened first: a network that does not answer would stop the other tabs, which need the list.
     let file = || {
         let f = std::fs::File::open(path).ok()?;
         let m = f.metadata().ok().filter(|m| m.is_file())?;
-        Some((path.to_path_buf(), (m.modified().ok()?, m.len()), f))
+        let was = (m.modified().ok()?, m.len());
+        let f = if copy {
+            use std::io::Read;
+            let copied: u64 = all_held().iter().filter(|k| k.copy && k.path != path).map(|k| k.stamp.1).sum();
+            let mut to = (copied.saturating_add(was.1) <= MOST_COPIED).then(nameless).flatten()?;
+            // Whole, and not half of one version and half of another.
+            let n = std::io::copy(&mut f.take(MOST_COPIED), &mut to).ok()?;
+            (n == was.1 && stamp(path) == Some(was)).then_some(to)?
+        } else {
+            f
+        };
+        Some(Held { path: path.to_path_buf(), stamp: was, file: f, copy })
     };
-    let file = if cfg!(unix) && !can_be_taken_out(path) { file() } else { None };
-    let mut v = open_files();
+    let file = file();
+    let mut v = all_held();
     // Whoever closes a tab says so before it lets its file go.
     if closed.load(SeqCst) {
         return;
     }
-    v.retain(|k| k.0 != path);
+    v.retain(|k| k.path != path);
     if v.len() < MOST {
         v.extend(file);
     }
 }
 /// It is being edited, or was closed: it is not needed any more.
 pub fn release(path: &Path) {
-    open_files().retain(|k| k.0 != path);
+    all_held().retain(|k| k.path != path);
 }
 /// What a file that is gone from its place has, if it is still as it was when it was read.
 pub fn held(path: &Path, was: Stamp) -> Option<Vec<u8>> {
     use std::io::{Read, Seek};
-    let mut f = open_files().iter().find(|k| k.0 == path && k.1 == was)?.2.try_clone().ok()?;
+    let (mut f, copy) = {
+        let v = all_held();
+        let k = v.iter().find(|k| k.path == path && k.stamp == was)?;
+        (k.file.try_clone().ok()?, k.copy)
+    };
     let m = f.metadata().ok()?;
-    if (m.modified().ok()?, m.len()) != was {
+    if m.len() != was.1 || !copy && m.modified().ok()? != was.0 {
         return None;
     }
     f.rewind().ok()?;
@@ -149,6 +202,35 @@ pub fn forget(path: &Path) {
 mod tests {
     use super::*;
 
+    /// On Windows, and in what can be taken out, what is kept is a copy: the file itself is let go.
+    #[test]
+    fn a_copy_is_kept_where_the_file_cannot_be_left_open() {
+        let d = testdir::TempDir::new("kept-copy");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("a.odt");
+        let open = AtomicBool::new(false);
+        let begin = |b: &[u8]| {
+            std::fs::write(&p, b).unwrap();
+            hold_as(&p, &open, true);
+            stamp(&p).unwrap()
+        };
+        let was = begin(b"one");
+        #[cfg(target_os = "linux")]
+        {
+            let seen = std::fs::read_dir("/proc/self/fd").unwrap().filter_map(|x| std::fs::read_link(x.ok()?.path()).ok()).any(|x| x == p);
+            assert!(!seen, "the file is not left open");
+        }
+        // Written over in its place, the copy is still what was read.
+        std::fs::write(&p, b"another").unwrap();
+        assert_eq!(held(&p, was).as_deref(), Some(&b"one"[..]));
+        std::fs::remove_file(&p).unwrap();
+        // Twice: it is read from its beginning each time.
+        for _ in 0..2 {
+            assert_eq!(held(&p, was).as_deref(), Some(&b"one"[..]));
+        }
+        release(&p);
+        assert!(held(&p, was).is_none());
+    }
     #[test]
     #[cfg(unix)]
     fn a_closed_tab_holds_nothing() {

@@ -643,10 +643,9 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         let _ = write!(o, "<pageMargins left=\"{}\" right=\"{}\" top=\"{}\" bottom=\"{}\" header=\"{above}\" footer=\"{below}\"/>", m(0, 0.75), m(1, 0.75), m(2, 1.), m(3, 1.));
     }
     if p.paper.is_some() || p.scale.is_some() || p.horizontal || p.fit {
-        o.push_str("<pageSetup");
-        if let Some(x) = p.paper {
-            let _ = write!(o, " paperSize=\"{x}\"");
-        }
+        // Not known here, it is that of the country: in a sheet of XLSX, not saying it is Letter.
+        let paper = p.paper.map_or(ooxml::paper::PAPERS[ooxml::paper::usual() as usize].3, u32::from);
+        let _ = write!(o, "<pageSetup paperSize=\"{paper}\"");
         if let Some(x) = p.scale {
             let _ = write!(o, " scale=\"{x}\"");
         }

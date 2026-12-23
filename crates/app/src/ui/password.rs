@@ -468,7 +468,7 @@ impl App {
         r
     }
     /// After «Guardar con contraseña…» and choosing the file, the password.
-    fn ask_new_password(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
+    pub(super) fn ask_new_password(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
         let i = self.tabs.iter().position(|p| p.id == id)?;
         self.choose(i);
         if crate::encrypted::is_plain_format(path) {

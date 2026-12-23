@@ -256,6 +256,22 @@ fn a_text_box_left_empty_goes_away() {
     assert_eq!(v(&mut b).shapes().len(), 1);
 }
 
+/// Left by going to another page, what is there with the same number is not that box.
+#[test]
+fn an_empty_text_of_another_page_stays() {
+    let mut b = bench();
+    let there = v(&mut b).editor.as_mut().unwrap().insert_text_box(0, [100., 100., 200., 40.]).unwrap();
+    v(&mut b).editor.as_mut().unwrap().duplicate(0).unwrap();
+    b.paint();
+    v(&mut b).extra.fresh = Some((0, there));
+    v(&mut b).go_to(1).unwrap();
+    b.paint();
+    assert!(v(&mut b).shape(there).is_some(), "the copy has the same numbers");
+    b.app.drop_empty_box();
+    b.paint();
+    assert!(v(&mut b).shape(there).is_some());
+}
+
 #[test]
 fn letters_go_before_a_line_that_passes_near() {
     let mut b = bench();
