@@ -506,7 +506,7 @@ impl App {
             None => self.edit_group(|e, l, i| e.paste_text(l, i, a, s)),
         };
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
-            v.choose(r);
+            v.choose_pasted(r);
             self.grow_columns(&[r]);
         }
         self.internal = own.filter(|c| !c.1.cut);

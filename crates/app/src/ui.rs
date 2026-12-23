@@ -3223,6 +3223,8 @@ mod plain_tests;
 #[cfg(test)]
 mod by_hand_tests;
 #[cfg(test)]
+mod first_gesture_tests;
+#[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]
 mod language_tests;

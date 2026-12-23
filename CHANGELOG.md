@@ -10,6 +10,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- RustyCalc: the wheel stopped at the end of the data, and in a new sheet it did nothing. It goes as far as the sheet does.
+- RustyCalc: what is pasted with the cell scrolled out of sight is brought into view, pictures too, and in a sheet seen from afar a double click
+  in the middle of a cell edits it instead of jumping to the end of the data.
 - **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
   the index already had.
 - **RustyWriter: a text box, a picture, an equation or a note put beside a list or date of a form went inside it** and spoiled it. Now it goes

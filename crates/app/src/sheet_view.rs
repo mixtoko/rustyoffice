@@ -325,7 +325,9 @@ impl SheetView {
             return false;
         }
         let (b, c) = (self.bbox(r), self.body());
-        inside(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
+        // Less towards the inside of a cell seen from afar, which has to have where to click.
+        let near = |p: f32, len: f32| p <= 5. && p >= -(len / 4.).min(5.);
+        inside(c, x, y) && near(x - b[0] - b[2], b[2]) && near(y - b[1] - b[3], b[3])
     }
     /// Object under the mouse.
     pub fn object_at(&self, x: f32, y: f32) -> Option<usize> {
@@ -389,6 +391,12 @@ impl SheetView {
             s.cur = (r.f1, r.c1);
             s.others.clear();
         }
+    }
+    /// Chooses what has just been pasted: if it starts out of sight, it is seen from its first cell.
+    pub fn choose_pasted(&mut self, r: Range) {
+        self.choose(Range::single(r.f0, r.c0));
+        self.focus();
+        self.choose(r);
     }
     /// Several ranges at once, from the first one.
     pub fn choose_all(&mut self, mut v: Vec<Range>) {
@@ -494,8 +502,21 @@ impl SheetView {
     pub fn shift(&mut self, dx: f64, dy: f64) {
         let z = self.zoom() as f64;
         let (x, y) = self.est.get(self.idx).map_or((0., 0.), |s| (s.x, s.y));
-        self.scroll_to(false, x + dx / z);
-        self.scroll_to(true, y + dy / z);
+        // As far as the sheet goes, not only what is written: in an empty one there is where to go too.
+        for (vertical, p, d) in [(false, x, dx), (true, y, dy)] {
+            if d > 0. {
+                let end = self.sheet().map_or(0., |h| {
+                    let (axis, frozen, cap) = if vertical { (&h.height, h.frozen.0, MAX_ROWS) } else { (&h.width, h.frozen.1, MAX_COLS) };
+                    axis.pos(cap) - axis.pos(frozen)
+                });
+                let p = (p + d / z).min(end - self.bar(vertical).1).max(p);
+                if let Some(s) = self.est.get_mut(self.idx) {
+                    if vertical { s.y = p } else { s.x = p }
+                }
+            } else {
+                self.scroll_to(vertical, p + d / z);
+            }
+        }
     }
     fn clamp_scroll(&mut self) {
         self.shift(0., 0.);
