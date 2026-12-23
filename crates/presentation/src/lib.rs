@@ -867,7 +867,8 @@ impl Slide<'_, '_> {
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
         let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let mut d = Batch::default();
-        let effects = self.effects(&sp, s);
+        // Blurred, letters and shapes still show where they were when they are taken out of the page.
+        let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
         let shadow = self.shadow(&sp, s, g.rotation);
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
             q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
@@ -1530,11 +1531,14 @@ mod tile_tests {
         assert!(commands("ltUpDiag").len() > commands("solid").len());
     }
     fn drawn(shapes: &str) -> (Vec<Command>, Vec<ShapeView>) {
+        let (p, v) = with(shapes).draw(0, &mut Fonts::default()).unwrap();
+        (p.commands.clone(), v.clone())
+    }
+    fn with(shapes: &str) -> edit::Editor {
         let mut q = template::fresh();
         let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
         q.set("ppt/slides/slide1.xml", x.replacen("</p:spTree>", &format!("{shapes}</p:spTree>"), 1).into_bytes());
-        let (p, v) = edit::Editor::from_package(q).unwrap().draw(0, &mut Fonts::default()).unwrap();
-        (p.commands.clone(), v.clone())
+        edit::Editor::from_package(q).unwrap()
     }
     /// A shape of 200 x 100 points at `x`.
     fn figure(id: u32, x: u32, pr: &str, text: &str) -> String {
@@ -1581,6 +1585,22 @@ mod tile_tests {
             assert!((blue(p.0, p.1) - 128).abs() < 6, "{p:?}: {}", blue(p.0, p.1));
         }
         assert!(blue(100, 50) < 6);
+    }
+    /// A glow is a blurred picture of the letters where they were: a page to be redacted has none.
+    #[test]
+    fn a_page_to_be_redacted_has_no_effects() {
+        let mut f = Fonts::default();
+        let text = "<a:p><a:r><a:t>El contrato de Ana</a:t></a:r></a:p>";
+        let filled = "<a:prstGeom prst=\"ellipse\"/><a:solidFill><a:srgbClr val=\"00AA00\"/></a:solidFill>";
+        for (geo, effect) in [("<a:prstGeom prst=\"rect\"/>", "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:softEdge rad=\"63500\"/>")] {
+            let mut e = with(&figure(91, 0, &format!("{geo}<a:effectLst>{effect}</a:effectLst>"), text));
+            let pictures = |p: &Page| p.commands.iter().filter(|c| matches!(c, Command::Figure(g) if matches!(g.fill, Some(Paint::Image { .. })))).count();
+            assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "{effect}");
+            let p = e.unmarked(0, &mut f).unwrap();
+            assert_eq!(pictures(&p), 0, "{effect}");
+            assert!(p.commands.iter().any(|c| matches!(c, Command::Text { .. })));
+            assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "only that once");
+        }
     }
     #[test]
     fn effects_go_under_and_in_the_place_of_the_shape() {
