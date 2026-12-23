@@ -1100,7 +1100,9 @@ impl Slide<'_, '_> {
         let p = self.m.q.xml(&part).ok()?;
         let mut g = ooxml::chart::read(&p, &self.theme);
         // On a slide, with no background stated, what is underneath shows.
-        g.transparent |= p.child("spPr").is_none_or(|s| s.child("solidFill").is_none());
+        if p.child("spPr").is_none_or(|s| s.child("solidFill").is_none()) {
+            g.area.fill = ooxml::chart::AxisLine::None;
+        }
         g.font.color.get_or_insert(self.theme.colors[0]);
         if self.m.charts.len() >= MAX_CHARTS {
             self.m.charts.clear();

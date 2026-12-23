@@ -356,3 +356,31 @@ fn lines_and_underlines() {
         assert!(under.iter().zip(&ours.1).all(|(a, b)| (a.0, a.1) == (b.0, b.1)), "{way}: {under:?}");
     }
 }
+
+/// The colours of the areas of a chart and what its legend leaves out.
+#[test]
+#[ignore]
+fn chart_areas_and_legend() {
+    use ooxml::chart::{AxisLine::*, Chart, Look};
+    let chart = |l: &Workbook| -> Chart {
+        let spreadsheet::Content::Chart(g) = &l.sheets[0].objects[0].content else { panic!("no chart") };
+        (**g).clone()
+    };
+    let area = Look { fill: Color(0xEEEEFF), line: Color(0x123456) };
+    let wall = Look { fill: Color(0xFFFFCC), line: None };
+    let x = edited(|e, l| {
+        e.write(l, 0, (0..6).map(|f| (f, 2, if f == 0 { "Otra".into() } else { f.to_string() })).collect()).unwrap();
+        let k = e.insert_chart(l, 0, Range::read("A1:C6").unwrap(), 0).unwrap();
+        let mut g = chart(l);
+        (g.area, g.wall) = (area, wall);
+        g.groups[0].series[0].unlisted = true;
+        e.set_chart(l, 0, k, &g).unwrap();
+    });
+    for (way, l) in Lo::new("areas").trips(&x) {
+        let g = chart(&l);
+        // Of the data, not saying the border is having none.
+        assert_eq!((g.area, g.wall.fill), (area, wall.fill), "{way}");
+        assert!(matches!(g.wall.line, None | Automatic), "{way}: {:?}", g.wall);
+        assert_eq!(g.series().map(|s| s.unlisted).collect::<Vec<_>>(), [true, false], "{way}");
+    }
+}

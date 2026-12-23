@@ -75,6 +75,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
   results (the `…` button of the bar).
 - Standard filter: "is empty" and "is not empty".
+- Pivot tables: a double click on a value copies the rows it comes from to a new sheet.
+
+### Charts in every app
+- Colours of the background and the border of a chart and of its data (Elements > More options). Those a file had are drawn: it
+  was always white. Any series can be left out of the legend; what a file leaves out is not shown either.
 
 ## [0.5.1-alpha] - 2026-12-23
 
