@@ -32,7 +32,7 @@ pub(super) fn saved_by(b: &[u8], generator: &str, from: &str, to: &str) -> Vec<u
     let o = zip::write::SimpleFileOptions::default();
     for k in 0..z.len() {
         let mut f = z.by_index(k).unwrap();
-        let (n, mut v) = (f.name().to_string(), vec![]);
+        let (n, mut v) = (f.name().unwrap().to_string(), vec![]);
         f.read_to_end(&mut v).unwrap();
         if n == "content.xml" {
             let s = String::from_utf8(v).unwrap();

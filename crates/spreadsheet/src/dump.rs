@@ -206,8 +206,7 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, o: &mut String
     let touched: BTreeSet<u32> = k.cells.keys().map(|x| x.0).chain(k.rows.keys().copied()).collect();
     let touched: Vec<u32> = touched.into_iter().collect();
     if touched.len() >= MANY {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 4);
-        if rows_in_threads(s, l, h, pre, k, &touched, threads, o).is_some() {
+        if rows_in_threads(s, l, h, pre, k, &touched, threads(), o).is_some() {
             return Ok(());
         }
     }
@@ -218,14 +217,17 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, o: &mut String
     }
     Ok(())
 }
-#[allow(clippy::too_many_arguments)]
-/// The same with the rows shared out. `None` if they have anything out of the ordinary.
-fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, touched: &[u32], threads: usize, o: &mut String) -> Option<()> {
+/// How many threads go over the rows of a big sheet.
+pub(crate) fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 4)
+}
+/// The rows in as many parts as threads: where each one starts, and its first row. `None` if they
+/// have anything out of the ordinary.
+pub(crate) fn share_out(s: &str, pre: &str, threads: usize) -> Option<Vec<(usize, u32)>> {
     if threads < 2 || s.contains("<![CDATA[") || s.contains("<!--") {
         return None;
     }
     let opener = format!("<{pre}row ");
-    // Where each part starts, and its first row.
     let mut starts = vec![(0, 0)];
     for i in 1..threads {
         let near = s.len() / threads * i;
@@ -240,6 +242,12 @@ fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, tou
             starts.push((at, f));
         }
     }
+    Some(starts)
+}
+#[allow(clippy::too_many_arguments)]
+/// The same with the rows shared out. `None` if they have anything out of the ordinary.
+fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, touched: &[u32], threads: usize, o: &mut String) -> Option<()> {
+    let starts = share_out(s, pre, threads)?;
     let parts: Vec<Option<String>> = std::thread::scope(|scope| {
         let hs: Vec<_> = (0..starts.len())
             .map(|i| {

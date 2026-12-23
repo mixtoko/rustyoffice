@@ -4426,9 +4426,35 @@ Se ve al moverlo	Beim Bewegen sichtbar
 Se ve siempre	Immer sichtbar
 No se ve	Nicht sichtbar
 Subtítulo	Untertitel
+Cantidad	Anzahl
+Media	Mittelwert
+Error típico	Standardfehler
+Imagen de la diapositiva	Folienbild
+Software libre ({})	Freie Software ({})
+Combinado {}	Seriendruck {}
+No se ha podido combinar: {}	Der Seriendruck ist fehlgeschlagen: {}
+No se ha podido hacer el PDF: {}	Das PDF konnte nicht erstellt werden: {}
+no se ha guardado {}: {}	{} wurde nicht gespeichert: {}
+La hoja {}	Die Tabelle {}
+Registro {}	Datensatz {}
+No se ha recuperado {}	{} wurde nicht wiederhergestellt
+copia {}	Kopie {}
+Insertar: {}	Einfügen: {}
+Exacto {} pt	Genau {} pt
+Mínimo {} pt	Mindestens {} pt
+Usuario	Benutzer
+Campo	Feld
+Imagen externa	Verknüpftes Bild
+Imagen {} no compatible	Nicht unterstütztes Bild ({})
+Objeto incrustado	Eingebettetes Objekt
+Escenario	Szenario
+Cota	Maßlinie
+{}–{} de {}	{}–{} von {}
+(texto demasiado largo)	(Text zu lang)
+no se han guardado las preferencias: {}	die Einstellungen wurden nicht gespeichert: {}
+no se puede leer la plantilla: {}	die Dokumentvorlage kann nicht gelesen werden: {}
 Contenido izquierdo	Inhalt links
 Contenido derecho	Inhalt rechts
-Imagen de la diapositiva	Folienbild
 Título y contenido	Titel und Inhalt
 Organizar los objetos	Objekte anordnen
 Ajustar a la celda	An Zelle anpassen

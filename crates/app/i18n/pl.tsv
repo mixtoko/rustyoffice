@@ -4362,9 +4362,35 @@ Se ve al moverlo	Widoczny podczas ruchu
 Se ve siempre	Zawsze widoczny
 No se ve	Niewidoczny
 Subtítulo	Podtytuł
+Cantidad	Liczba
+Media	Średnia
+Error típico	Błąd standardowy
+Imagen de la diapositiva	Obraz slajdu
+Software libre ({})	Wolne oprogramowanie ({})
+Combinado {}	Korespondencja {}
+No se ha podido combinar: {}	Nie udało się scalić: {}
+No se ha podido hacer el PDF: {}	Nie udało się utworzyć PDF: {}
+no se ha guardado {}: {}	nie zapisano {}: {}
+La hoja {}	Arkusz {}
+Registro {}	Rekord {}
+No se ha recuperado {}	Nie odzyskano {}
+copia {}	kopia {}
+Insertar: {}	Wstaw: {}
+Exacto {} pt	Dokładnie {} pt
+Mínimo {} pt	Co najmniej {} pt
+Usuario	Użytkownik
+Campo	Pole
+Imagen externa	Obraz zewnętrzny
+Imagen {} no compatible	Nieobsługiwany obraz {}
+Objeto incrustado	Obiekt osadzony
+Escenario	Scenariusz
+Cota	Linia wymiarowa
+{}–{} de {}	{}–{} z {}
+(texto demasiado largo)	(zbyt długi tekst)
+no se han guardado las preferencias: {}	nie zapisano preferencji: {}
+no se puede leer la plantilla: {}	nie można odczytać szablonu: {}
 Contenido izquierdo	Zawartość po lewej
 Contenido derecho	Zawartość po prawej
-Imagen de la diapositiva	Obraz slajdu
 Título y contenido	Tytuł i zawartość
 Organizar los objetos	Rozmieść obiekty
 Ajustar a la celda	Dopasuj do komórki

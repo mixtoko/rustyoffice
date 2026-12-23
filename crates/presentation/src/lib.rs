@@ -1,5 +1,5 @@
 //! PowerPoint presentations: each slide is drawn as a page.
-pub(crate) use ooxml::{in_text_language, own_name, text_language};
+pub(crate) use ooxml::{in_text_language, text_language};
 pub mod anim;
 pub mod animation;
 pub mod animation_pane;
@@ -137,6 +137,8 @@ pub struct TextView {
     /// What the text takes with its margins, and the part of its size it is drawn at.
     pub height: f32,
     pub scale: f32,
+    /// What its lines lose with that.
+    pub reduction: f32,
     /// It stays level when its shape turns.
     pub upright: bool,
 }
@@ -380,7 +382,9 @@ pub(crate) struct Engine<'a> {
     shapes: usize,
     pub letters: usize,
     /// Size of the last text drawn, against the one it asks for.
-    pub text_scale: f32,
+    pub text_scale: (f32, f32),
+    /// The text being set looks for the size at which it fits.
+    pub finds_size: bool,
     warnings: BTreeSet<String>,
     default: Option<Node>,
     tables: Option<Node>,
@@ -407,7 +411,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), finds_size: false, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects) = (self.parts, self.images, self.charts, self.own_fonts, self.effects);
@@ -1051,7 +1055,7 @@ impl Slide<'_, '_> {
                 effects.glow(begin, &mut self.m.effects, &mut d);
             }
             if editable {
-                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale, upright, ..Default::default() });
+                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale.0, reduction: self.m.text_scale.1, upright, ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();

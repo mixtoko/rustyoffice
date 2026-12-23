@@ -228,7 +228,7 @@ impl Editor {
                 let mut f = Self::shape_mut(&mut x.0, id)?.clone();
                 f.walk_mut(&mut |c| {
                     if c.is("cNvPr") {
-                        c.set_attr("name", "Cota");
+                        c.set_attr("name", ooxml::word("Cota"));
                     }
                 });
                 let o = odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
