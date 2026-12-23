@@ -40,12 +40,15 @@ pub fn decode(b: Vec<u8>) -> String {
             Some(r) => r.to_string(),
             None => s,
         },
-        Err(e) => e
-            .into_bytes()
-            .into_iter()
-            .map(decode_byte)
-            .collect(),
+        Err(e) => {
+            let b = e.into_bytes();
+            decode_with(&b, not_utf8(&b))
+        }
     }
+}
+/// The encoding of a file that is not in UTF-8.
+pub(crate) fn not_utf8(b: &[u8]) -> Encoding {
+    if ooxml::dos::is_cp850(b, decode_byte) { Encoding::Cp850 } else { Encoding::Windows1252 }
 }
 
 /// Signs that may separate the fields. On a line with a single field nothing says which one does, so a
@@ -278,7 +281,8 @@ pub(crate) fn table(s: &str, sep: u8) -> Vec<Vec<String>> {
 pub(crate) enum Code {
     Utf8(bool),
     Utf16(bool),
-    Windows,
+    /// One byte for each letter.
+    Bytes(Encoding),
 }
 /// The original file, to change only the lines that need it.
 pub struct Origin {
@@ -315,7 +319,7 @@ impl Origin {
             [0xFE, 0xFF, ..] => Code::Utf16(false),
             [0xEF, 0xBB, 0xBF, ..] => Code::Utf8(true),
             _ if std::str::from_utf8(&b).is_ok() => Code::Utf8(false),
-            _ => Code::Windows,
+            _ => Code::Bytes(not_utf8(&b)),
         };
         let s = decode(b);
         let brk = if s.contains("\r\n") { "\r\n" } else { "\n" };
@@ -360,8 +364,11 @@ pub enum Encoding {
     Utf8,
     Windows1252,
     Iso885915,
+    /// That of DOS and the console of Windows in western Europe.
+    Cp850,
+    Cp437,
 }
-pub const ENCODINGS: [(Encoding, &str); 3] = [(Encoding::Utf8, "UTF-8"), (Encoding::Windows1252, "Windows-1252"), (Encoding::Iso885915, "ISO-8859-15")];
+pub const ENCODINGS: [(Encoding, &str); 5] = [(Encoding::Utf8, "UTF-8"), (Encoding::Windows1252, "Windows-1252"), (Encoding::Iso885915, "ISO-8859-15"), (Encoding::Cp850, "DOS (CP850)"), (Encoding::Cp437, "DOS (CP437)")];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ColumnKind {
@@ -425,6 +432,27 @@ fn iso15(b: u8) -> char {
         _ => b as char,
     }
 }
+/// The byte of a character in an encoding of one byte for each, if it has it.
+pub(crate) fn encode(c: char, code: Encoding) -> Option<u8> {
+    match code {
+        Encoding::Utf8 => c.is_ascii().then_some(c as u8),
+        Encoding::Windows1252 => encode_char(c),
+        Encoding::Iso885915 => match c {
+            '€' => Some(0xA4),
+            'Š' => Some(0xA6),
+            'š' => Some(0xA8),
+            'Ž' => Some(0xB4),
+            'ž' => Some(0xB8),
+            'Œ' => Some(0xBC),
+            'œ' => Some(0xBD),
+            'Ÿ' => Some(0xBE),
+            '\u{A4}' | '\u{A6}' | '\u{A8}' | '\u{B4}' | '\u{B8}' | '\u{BC}'..='\u{BE}' => None,
+            c => (c as u32 <= 0xFF && !(0x80..0xA0).contains(&(c as u32))).then_some(c as u8),
+        },
+        Encoding::Cp850 => ooxml::dos::encode(&ooxml::dos::CP850, c),
+        Encoding::Cp437 => ooxml::dos::encode(&ooxml::dos::CP437, c),
+    }
+}
 /// The text of the file in the chosen encoding. A byte order mark wins over the choice.
 pub fn decode_with(b: &[u8], c: Encoding) -> String {
     if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) || b.starts_with(&[0xEF, 0xBB, 0xBF]) {
@@ -434,6 +462,8 @@ pub fn decode_with(b: &[u8], c: Encoding) -> String {
         Encoding::Utf8 => String::from_utf8_lossy(b).into_owned(),
         Encoding::Windows1252 => b.iter().map(|x| decode_byte(*x)).collect(),
         Encoding::Iso885915 => b.iter().map(|x| iso15(*x)).collect(),
+        Encoding::Cp850 => b.iter().map(|x| ooxml::dos::decode(&ooxml::dos::CP850, *x)).collect(),
+        Encoding::Cp437 => b.iter().map(|x| ooxml::dos::decode(&ooxml::dos::CP437, *x)).collect(),
     }
 }
 /// Guesses the options from the start of the file. True if the guess is doubtful.
@@ -445,7 +475,7 @@ pub fn detect(b: &[u8]) -> (Options, bool) {
         Ok(_) => true,
         Err(e) => e.error_len().is_none(),
     };
-    let code = if utf8 { Encoding::Utf8 } else { Encoding::Windows1252 };
+    let code = if utf8 { Encoding::Utf8 } else { not_utf8(sample) };
     let s = decode_with(sample, code);
     let (sep, doubt) = separator_and_doubt(&s);
     let from = s.starts_with("sep=") as u32;
@@ -674,7 +704,7 @@ fn decode_whole(b: Vec<u8>, c: Encoding) -> String {
             let b = e.as_bytes();
             // The first accent comes later, and nothing in it is UTF-8: it is the usual alternative.
             let other = c == Encoding::Utf8 && b.utf8_chunks().all(|x| x.valid().is_ascii());
-            decode_with(b, if other { Encoding::Windows1252 } else { c })
+            decode_with(b, if other { not_utf8(b) } else { c })
         }
     }
 }
@@ -852,23 +882,7 @@ pub fn export_with(l: &Workbook, i: usize, o: &Output) -> Vec<u8> {
     match o.code {
         Encoding::Utf8 => [&[0xEF, 0xBB, 0xBF][..], s.as_bytes()].concat(),
         // Letters that do not exist in the encoding become a question mark.
-        Encoding::Windows1252 => s.chars().map(|c| encode_char(c).unwrap_or(b'?')).collect(),
-        Encoding::Iso885915 => s
-            .chars()
-            .map(|c| match c {
-                '€' => 0xA4,
-                'Š' => 0xA6,
-                'š' => 0xA8,
-                'Ž' => 0xB4,
-                'ž' => 0xB8,
-                'Œ' => 0xBC,
-                'œ' => 0xBD,
-                'Ÿ' => 0xBE,
-                '\u{A4}' | '\u{A6}' | '\u{A8}' | '\u{B4}' | '\u{B8}' | '\u{BC}'..='\u{BE}' => b'?',
-                c if (c as u32) < 0x100 && !(0x80..0xA0).contains(&(c as u32)) => c as u8,
-                _ => b'?',
-            })
-            .collect(),
+        code => s.chars().map(|c| encode(c, code).unwrap_or(b'?')).collect(),
     }
 }
 

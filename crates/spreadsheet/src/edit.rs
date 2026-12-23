@@ -652,7 +652,9 @@ impl Editor {
 
     /// Understands what the user typed. Also returns the format that suits it.
     pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
-        if t.chars().take(32_768).count() > 32_767 {
+        // An apostrophe that only says that it is a text is not one of them.
+        let is_mark = t.starts_with('\'') && self.csv.is_none() && !l.styles.format(l.sheets[i].style(f, c)).is_text();
+        if t.chars().take(32_769).count() > 32_767 + is_mark as usize {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
         }
         let txt = |t: &str| Ok((Content::from_value(Value::Txt(t.replace("\r\n", "\n").replace('\r', "\n"))), None));

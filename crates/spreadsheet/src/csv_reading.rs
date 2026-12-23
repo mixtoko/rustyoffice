@@ -1,6 +1,6 @@
 //! How a CSV has been read, to say it and to read it in another way: separator, order of the dates
 //! and encoding, and whether something in its first rows says that they are others.
-use crate::csv::{decode_byte, dmy_date, suggest_cuts, ColumnKind, Encoding, Options, ENCODINGS};
+use crate::csv::{decode_with, not_utf8, dmy_date, suggest_cuts, ColumnKind, Encoding, Options, ENCODINGS};
 use crate::csv_values::{Look, Order};
 use crate::{Kind, Sheet, Workbook};
 use std::collections::BTreeSet;
@@ -45,7 +45,8 @@ pub(crate) fn decoded(b: Vec<u8>) -> (String, Encoding, bool) {
             let (good, b) = (e.utf8_error().valid_up_to(), e.into_bytes());
             let near = &b[good..b.len().min(good + NEAR)];
             let mixed = !b[..good].is_ascii() || near.utf8_chunks().any(|c| !c.valid().is_ascii());
-            (b.into_iter().map(decode_byte).collect(), Encoding::Windows1252, mixed)
+            let code = not_utf8(&b);
+            (decode_with(&b, code), code, mixed)
         }
     }
 }
@@ -162,6 +163,10 @@ mod tests {
         for t in ["", "a\n", "hola\nadios\nhasta luego\n", "https://a.es/1\nhttps://b.es/2\nhttps://c.es/3\n", "1.2.2026.4,1/2/3\n", "2026-12-31,1\n"] {
             assert_eq!(read("reading-2.csv", t.as_bytes()).1.doubt, None, "{t}");
         }
+        // From an old program: with its own letters, that go on when it is changed.
+        let (l, r) = read("reading-10.csv", b"a\xA4o;ESPA\xA5A;caf\x82\n");
+        assert_eq!((r.doubt, r.encoding, r.options.code), (None, "DOS (CP850)", Encoding::Cp850));
+        assert_eq!([0, 1, 2].map(|c| shown(&l, 0, c)), ["año", "ESPAÑA", "café"]);
         // Windows-1252 is what it is.
         let (_, r) = read("reading-3.csv", b"a\xf1o,1\n");
         assert_eq!((r.doubt, r.encoding), (None, "Windows-1252"));
