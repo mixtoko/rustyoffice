@@ -1151,6 +1151,9 @@ Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algu
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Czcionka zawarta w dokumencie jest skompresowana w sposób, który nie jest odczytywany: nie zostanie z nim zapisana.
 Hay texto eliminado que no se ha podido leer.	Nie udało się odczytać części usuniętego tekstu.
 Una sección con columnas se queda en una sola columna.	Sekcja z kolumnami pozostaje z jedną kolumną.
+ahí ya empieza una sección	tam już zaczyna się sekcja
+aquí no hay ninguna sección	tu nie ma żadnej sekcji
+no hay ninguna diapositiva	nie ma żadnych slajdów
 hay partes del archivo que no se conocen y se pierden	części pliku nie są rozpoznawane i zostaną utracone
 la protección del documento se pierde	ochrona dokumentu zostanie utracona
 las formas agrupadas quedan sueltas	zgrupowane kształty zostaną rozgrupowane

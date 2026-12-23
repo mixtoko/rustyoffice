@@ -1151,6 +1151,9 @@ Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algu
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Een lettertype in het document is gecomprimeerd op een manier die niet wordt gelezen: het wordt niet mee opgeslagen.
 Hay texto eliminado que no se ha podido leer.	Er is verwijderde tekst die niet kon worden gelezen.
 Una sección con columnas se queda en una sola columna.	Een sectie met kolommen houdt maar één kolom over.
+ahí ya empieza una sección	daar begint al een sectie
+aquí no hay ninguna sección	hier is geen sectie
+no hay ninguna diapositiva	er zijn geen dia’s
 hay partes del archivo que no se conocen y se pierden	delen van het bestand worden niet herkend en gaan verloren
 la protección del documento se pierde	de beveiliging van het document gaat verloren
 las formas agrupadas quedan sueltas	gegroepeerde vormen worden losgemaakt

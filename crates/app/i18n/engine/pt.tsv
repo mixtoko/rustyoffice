@@ -1171,6 +1171,9 @@ Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algu
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Um tipo de letra contido no documento está comprimido de uma forma que não é lida: não é guardado com ele.
 Hay texto eliminado que no se ha podido leer.	Há texto eliminado que não foi possível ler.
 Una sección con columnas se queda en una sola columna.	Uma secção com colunas fica com uma só coluna.
+ahí ya empieza una sección	já começa aí uma secção
+aquí no hay ninguna sección	não há aqui nenhuma secção
+no hay ninguna diapositiva	não há nenhum diapositivo
 hay partes del archivo que no se conocen y se pierden	há partes do ficheiro que não são reconhecidas e perdem-se
 la protección del documento se pierde	a proteção do documento perde-se
 las formas agrupadas quedan sueltas	as formas agrupadas ficam soltas

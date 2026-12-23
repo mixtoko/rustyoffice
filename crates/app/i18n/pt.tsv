@@ -4705,6 +4705,17 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O 
 Guardar como imagen…	Guardar como imagem…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Há formatações condicionais ou validações em demasiados pedaços: não foram com as células.
 {} con fórmula	{} com fórmula
+menú::Sección	Secção
+Añadir una sección…	Adicionar secção…
+Sección nueva	Nova secção
+Sección predeterminada	Secção predefinida
+Sección sin título	Secção sem título
+ahí ya empieza una sección	já começa aí uma secção
+esta diapositiva no está en ninguna sección	este diapositivo não está em nenhuma secção
+Subir la sección	Mover secção para cima
+Bajar la sección	Mover secção para baixo
+Quitar la sección sin sus diapositivas	Remover secção, manter diapositivos
+Eliminar la sección y sus diapositivas	Eliminar secção e os seus diapositivos
 ya no se puede comprobar si el archivo original tenía algo más	já não é possível verificar se o ficheiro original tinha mais alguma coisa
 Lo que estabas escribiendo	O que estava a escrever
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Não chegou a aceitá-lo, por isso não está no documento. Copie-o daqui se o quiser.

@@ -35,7 +35,8 @@ impl SlidesView {
         };
         self.place(k);
         self.notes_page_layout();
-        let total = 10. + self.num() as f32 * self.position.step;
+        self.place_heads();
+        let total = self.mini_y(self.num());
         self.scroll_off = self.scroll_off.min((total - h + 10.).max(0.)).max(0.);
     }
     pub fn paint(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
@@ -91,9 +92,9 @@ impl SlidesView {
         let n = self.num();
         let face = f.find("Carlito", false, false);
         let mut o = vec![];
-        let first = ((self.scroll_off - 10.) / s.step).floor().max(0.) as usize;
+        let first = self.minis(|i| self.mini_y(i) + s.step <= self.scroll_off);
         for i in first..n {
-            let ty = y + 10. + i as f32 * s.step - self.scroll_off;
+            let ty = y + self.mini_y(i) - self.scroll_off;
             if ty > y + h {
                 break;
             }
@@ -121,8 +122,9 @@ impl SlidesView {
             let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
             o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
         }
-        if let Gesture::Mini { a, moved: true, .. } = self.gesture {
-            let ty = y + 10. + a as f32 * s.step - self.scroll_off - 8.;
+        self.paint_heads(&mut o, f, t);
+        if let Gesture::Mini { de, a, moved: true } = self.gesture {
+            let ty = y + self.gap_y(a, de) - self.scroll_off - 8.;
             o.push(Command::Rect { x: x + 8., y: ty - 1.5, w: w - 16., h: 3., color: t.accent });
         }
         painter.paint(l, &o, e, 0., 0.);

@@ -59,6 +59,8 @@ pub struct Presentation {
     pub pages: Vec<Page>,
     /// Those that are not shown in the slideshow.
     pub hidden_items: Vec<bool>,
+    /// Where each section begins, and its name.
+    pub sections: Vec<(usize, String)>,
     pub notes: Vec<Notes>,
     /// How the pages with notes are printed.
     pub notes_page: NotesPage,
@@ -1451,8 +1453,10 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     m.layers = l.layers.clone();
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let mut r = Presentation { pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
+    let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
+    r.sections = edit::sections::starts(&x, &sids);
     let mut repeats = ooxml::Repeats::default();
     for (i, (d, (width, height))) in ids.iter().enumerate() {
         let (width, height) = (*width, *height);

@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress has sections** (Slide > Section, and the right button in the panel of slides): stretches of slides with a name, over the
+  first slide of each. They are chosen, renamed, moved and deleted with their slides, and come from and go to PPTX and ODP, those of
+  LibreOffice included.
 - **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
   that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
   without them, of fixed width). The fonts inside go from DOCX to ODT and back, if they allow it.
@@ -23,6 +26,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **Adding, moving or deleting slides keeps the sections of a PPTX right.** The list was left as it came, with slides that were gone and
+  without the new ones.
+- **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done
+  in both, and what was different without a reason is now the same:
+  - A shape is chosen by what it draws. A click inside one without fill, or by the empty corner of an oval, takes what is seen there
+    and not the shape; Alt+click takes the one behind.
+  - A second click only starts writing on the letters. Elsewhere the shape stays chosen, for the arrows and Delete.
+  - The arrows move 1 mm, with Shift 10 mm, with Alt one pixel of the screen (Ctrl, one point). It was 2.5 mm, and Shift did nothing.
+  - Turned shapes grow along their own sides with the opposite one still, and align and distribute by the room they take up.
+  - Shift on the handle of a side keeps the proportions, and a side taken past the opposite one mirrors the shape.
+  - Shift+drag moves a chosen shape straight (it was left out instead), and a frame drawn with Shift adds to what is chosen.
+  - Several shapes are mirrored and turned as one, and a turned shape leans to the other side in the mirror.
+  - One place forward or back goes past the next shape that covers it, not past one that is somewhere else.
+  - A text box left empty goes away without a step to undo, and dragging the first side of a polygon or a polyline draws it.
 - **In a protected sheet, the ranges that Excel lets anyone edit can be written in**, as the box to search in some workbooks. Those
   with a password, or only for some users, stay closed.
 - The line of a shape of a DOCX or an XLSX that takes its width from the theme is as thick as in Office, and not always the thinnest.

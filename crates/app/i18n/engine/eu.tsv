@@ -1151,6 +1151,9 @@ Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algu
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat irakurtzen ez den modu batean konprimituta dago: ez da harekin gordetzen.
 Hay texto eliminado que no se ha podido leer.	Ezabatutako testu bat ezin izan da irakurri.
 Una sección con columnas se queda en una sola columna.	Zutabeak dituen sekzio bat zutabe bakarrean geratzen da.
+ahí ya empieza una sección	hor hasten da jada atal bat
+aquí no hay ninguna sección	hemen ez dago atalik
+no hay ninguna diapositiva	ez dago diapositibarik
 hay partes del archivo que no se conocen y se pierden	fitxategiaren zati batzuk ez dira ezagutzen eta galdu egiten dira
 la protección del documento se pierde	dokumentuaren babesa galdu egiten da
 las formas agrupadas quedan sueltas	taldekatutako formak bereizita geratzen dira

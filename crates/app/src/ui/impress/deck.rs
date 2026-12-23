@@ -52,6 +52,7 @@ pub(in crate::ui) enum DeckCmd {
     MoveTo(bool),
     /// The picked slides one place back (`true`) or on.
     MoveOne(bool),
+    Section(super::sections::SectionCmd),
 }
 pub(super) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
@@ -204,6 +205,7 @@ impl App {
             DeckCmd::Shapes => self.open_shape_search(),
             DeckCmd::Properties => self.open_slide_properties(),
             DeckCmd::GoTo => self.open_go_to_slide(),
+            DeckCmd::Section(c) => self.section_cmd(c),
             DeckCmd::MoveTo(back) | DeckCmd::MoveOne(back) => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
