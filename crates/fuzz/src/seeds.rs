@@ -745,7 +745,14 @@ pub fn charts() -> Vec<Vec<u8>> {
     let boxes = linked_boxes().expect("the seed of the linked boxes");
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
+    v.push(object_that_lacks_another());
     v
+}
+/// An ODP with an object that calls another, which is not there: it is kept as it is.
+fn object_that_lacks_another() -> Vec<u8> {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+    let content = format!("{X}<office:document-content {ns} office:version=\"1.3\"><office:body><office:presentation><draw:page draw:name=\"a\"><draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame></draw:page></office:presentation></office:body></office:document-content>");
+    z(&[("mimetype", "application/vnd.oasis.opendocument.presentation".into()), ("content.xml", content.clone()), ("Object 1/content.xml", content)])
 }
 
 /// A master document, with chapters in the text, in a list and inside another section.

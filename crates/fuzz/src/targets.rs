@@ -1084,7 +1084,10 @@ fn odf(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = from(k, &office) {
-        whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
+        // An object goes from one to the other as it came, with what it already lacked.
+        if testdir::package::problems(b).is_empty() {
+            whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
+        }
         // The macros of the file go on in the new one, byte by byte: as good as they came.
         if let Ok(m) = odf::macros::carry(std::io::Cursor::new(b), &c.bytes) {
             if testdir::package::problems(b).is_empty() {
