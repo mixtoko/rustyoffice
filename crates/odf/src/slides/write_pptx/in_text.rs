@@ -115,4 +115,5 @@ fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     if let Some(l) = &f.line {
         super::line(x, l, "a:ln");
     }
+    x.raw(&super::super::look::pptx_effects(&f.look));
 }

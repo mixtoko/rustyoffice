@@ -47,6 +47,8 @@ mod tests_pivots;
 mod tests_repeats;
 #[cfg(test)]
 mod tests_books;
+#[cfg(test)]
+mod tests_roundtrip;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

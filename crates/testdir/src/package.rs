@@ -522,6 +522,8 @@ fn styles(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
                         ("fill-image-name", _) => "fill-image",
                         ("opacity-name", _) => "opacity",
                         ("text-style-name", _) if ns.contains(":drawing:") => "paragraph",
+                        ("next-style-name", "master-page") => "master",
+                        ("marker-style-name", _) => "text",
                         ("parent-style-name" | "next-style-name", _) => t.get("family").unwrap_or_default(),
                         ("style-name", "p" | "h") => "paragraph",
                         ("style-name", "span" | "a") if ns.contains(":text:") => "text",
