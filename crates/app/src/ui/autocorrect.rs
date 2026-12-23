@@ -190,7 +190,8 @@ impl App {
         let base = c.field.text[..c.field.cur].rfind('\n').map_or(0, |i| i + 1);
         let n = c.field.cur - base;
         let line = format!("{}{}", &c.field.text[base..c.field.cur], if end { "\n" } else { "" });
-        if let Some(x) = ac::on_type(&line, &r, &table, &lang, Place::Cell, true).filter(|x| x.until <= n) {
+        // A cell is not a sentence: «kg» stays as it is, and only what follows a full stop starts one.
+        if let Some(x) = ac::on_type(&line, &r, &table, &lang, Place::Cell, false).filter(|x| x.until <= n) {
             self.spell.auto.undo = in_field(&mut c.field, &x, base);
         }
     }
@@ -575,10 +576,10 @@ mod tests {
         b.app.start_cell(Some("h"));
         typed(&mut b, "ola qeu (c) ");
         let text = |b: &Bench| b.app.tabs[b.app.current].cell.as_ref().unwrap().field.text.clone();
-        assert_eq!(text(&b), "Hola que © ");
+        assert_eq!(text(&b), "hola que © ");
         // Ctrl+Z takes back just the last correction.
         b.key(Key::Char('z'), true);
-        assert_eq!(text(&b), "Hola que (c) ");
+        assert_eq!(text(&b), "hola que (c) ");
         b.key(Key::Esc, false);
         // Enter corrects the last word before confirming the cell.
         b.app.start_cell(Some("b"));
@@ -586,7 +587,7 @@ mod tests {
         b.key(Key::Enter, false);
         let v = b.app.sheet_view().unwrap();
         let h = v.sheet().unwrap();
-        assert_eq!(v.workbook.raw(&h, h.cell(0, 0).unwrap()), "Bien que");
+        assert_eq!(v.workbook.raw(&h, h.cell(0, 0).unwrap()), "bien que");
         b.app.start_cell(Some("="));
         typed(&mut b, "si(a1=\"qeu\";1;2) ");
         assert_eq!(text(&b), "=si(a1=\"qeu\";1;2) ");
