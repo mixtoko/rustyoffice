@@ -1205,11 +1205,11 @@ impl Workbook {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::io::Write;
 
-    fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
+    pub(crate) fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
         let tmp = testdir::TempDir::new("xlsx-reader");

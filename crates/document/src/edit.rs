@@ -255,9 +255,18 @@ pub struct Editor {
 /// A paragraph: where it is in the tree of its part, and its section and block in the document.
 #[derive(Default)]
 struct Place {
-    id: u32,
+    /// The part it is in; `None` if it is the document.
+    part: Option<usize>,
     path: Vec<usize>,
     block: (usize, usize),
+}
+impl Place {
+    /// What contains the last one does not take its place: the next one follows it, not that.
+    fn keep(&mut self, path: &[usize]) {
+        if !self.path.starts_with(path) {
+            self.path = path.to_vec();
+        }
+    }
 }
 /// Paragraphs replaced (before and after) since the last read, if there are no other changes.
 #[derive(Default)]
@@ -1327,8 +1336,70 @@ impl Editor {
     pub(crate) fn part_at(&self, id: u32) -> String {
         self.part_of_id(id).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone())
     }
+    /// Finds an element without going over the whole document, if it is where the last one was or
+    /// near it: what is done to many paragraphs goes from each one to the next.
+    fn nearby(&self, last: &Place, id: u32) -> Option<Vec<usize>> {
+        const AROUND: usize = 60;
+        if id == 0 {
+            return None;
+        }
+        let root = match last.part {
+            Some(i) => &self.others.get(i)?.tree.root,
+            None => &self.tree.root,
+        };
+        let path = &last.path;
+        if root.at_path(path).is_some_and(|e| e.id == id) {
+            return Some(path.clone());
+        }
+        // From the inside out. The body itself is not gone over, only its children.
+        for n in (0..path.len()).rev() {
+            let Some(up) = root.at_path(&path[..n]) else { continue };
+            if up.id == id {
+                return Some(path[..n].to_vec());
+            }
+            if n == 0 && last.part.is_none() {
+                break;
+            }
+            // After it and before it (undoing goes backwards), the nearest first.
+            for i in (0..=AROUND).flat_map(|d| [Some(path[n] + d), path[n].checked_sub(d + 1)]).flatten() {
+                let Some(Child::E(e)) = up.children.get(i) else { continue };
+                if let Some(more) = e.path(id) {
+                    let mut c = path[..n].to_vec();
+                    c.push(i);
+                    c.extend(more);
+                    return Some(c);
+                }
+            }
+        }
+        None
+    }
+    /// The part an element is in and its place there, which is kept for the next time.
+    fn locate(&self, last: &mut Place, id: u32) -> Option<(Option<usize>, Vec<usize>)> {
+        let path = match self.nearby(last, id) {
+            Some(path) => path,
+            None => {
+                last.part = self.search_part(id);
+                last.path.clear();
+                self.part_root(last.part).path(id)?
+            }
+        };
+        last.keep(&path);
+        Some((last.part, path))
+    }
+    fn part_root(&self, part: Option<usize>) -> &Elem {
+        part.map_or(&self.tree.root, |i| &self.others[i].tree.root)
+    }
     /// Part an element is in; `None` if it is the document.
     pub(crate) fn part_of_id(&self, id: u32) -> Option<usize> {
+        if let Ok(mut last) = self.last.lock() {
+            if let Some(path) = self.nearby(&last, id) {
+                last.keep(&path);
+                return last.part;
+            }
+        }
+        self.search_part(id)
+    }
+    fn search_part(&self, id: u32) -> Option<usize> {
         // The body itself, the usual container, without searching the other parts.
         if self.tree.root.elems().any(|x| x.id == id) {
             return None;
@@ -1344,21 +1415,22 @@ impl Editor {
     }
     /// Child positions from the root of its part down to an element.
     pub(crate) fn path(&self, id: u32) -> Option<Vec<usize>> {
-        let r = self.root(id);
-        let Ok(mut last) = self.last.lock() else { return r.path(id) };
-        if last.id != id || r.at_path(&last.path).is_none_or(|e| e.id != id) {
-            let path = r.path(id)?;
-            (last.id, last.path) = (id, path);
-        }
-        Some(last.path.clone())
+        let mut last = self.last.lock().ok()?;
+        self.locate(&mut last, id).map(|x| x.1)
     }
     fn elem_mut(&mut self, id: u32) -> Option<&mut Elem> {
-        match self.part_of_id(id) {
+        let mut last = std::mem::take(self.last.get_mut().ok()?);
+        let found = self.locate(&mut last, id);
+        if let Ok(x) = self.last.get_mut() {
+            *x = last;
+        }
+        let (part, path) = found?;
+        match part {
             Some(i) => {
                 self.others[i].dirty = true;
-                self.others[i].tree.root.find_mut(id)
+                self.others[i].tree.root.at_path_mut(&path)
             }
-            None => self.tree.root.find_mut(id),
+            None => self.tree.root.at_path_mut(&path),
         }
     }
     /// The other parts, with their identifiers, to read them.
@@ -1514,7 +1586,10 @@ impl Editor {
             let (s, b) = last.block;
             let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b)).filter(|b| is(b));
             let found = found.or_else(|| {
-                let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| x.blocks.iter().position(is).map(|b| (s, b, &x.blocks[b])))?;
+                // The ones that follow it come next when the same is done to many.
+                let near = self.doc.sections.get(s).and_then(|x| (b + 1..x.blocks.len().min(b + 4)).find(|b| is(&x.blocks[*b])).map(|b| (s, b, &x.blocks[b])));
+                let all = || self.doc.sections.iter().enumerate().find_map(|(s, x)| x.blocks.iter().position(is).map(|b| (s, b, &x.blocks[b])));
+                let (s, b, x) = near.or_else(all)?;
                 last.block = (s, b);
                 Some(x)
             });
@@ -1539,7 +1614,9 @@ impl Editor {
                     let (s, b) = last.block;
                     let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b..b + 1)).filter(|b| inside(b));
                     let found = found.or_else(|| {
-                        let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| (0..x.blocks.len()).find(|b| inside(&x.blocks[*b..b + 1])).map(|b| (s, b, &x.blocks[b..b + 1])))?;
+                        let of = |s: usize, x: &'a crate::Section, mut r: std::ops::Range<usize>| r.find(|b| inside(&x.blocks[*b..b + 1])).map(|b| (s, b, &x.blocks[b..b + 1]));
+                        let near = self.doc.sections.get(s).and_then(|x| of(s, x, b + 1..x.blocks.len().min(b + 4)));
+                        let (s, b, x) = near.or_else(|| self.doc.sections.iter().enumerate().find_map(|(s, x)| of(s, x, 0..x.blocks.len())))?;
                         last.block = (s, b);
                         Some(x)
                     });
