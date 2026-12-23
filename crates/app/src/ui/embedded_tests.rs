@@ -17,6 +17,7 @@ fn cells(b: &mut Bench, rows: &[(u32, u32, &str)]) {
 fn cell(b: &mut Bench, r: u32, c: u32) -> String {
     let place = match b.app.tabs[b.app.current].view {
         View::Word(_) => Place::Word(b.app.word_objects()[0]),
+        View::Sheet(_) => Place::Sheet(0, 0),
         _ => {
             let e = b.app.slides().unwrap().editor.as_mut().unwrap();
             Place::Slide(0, e.embedded_objects(0)[0])
@@ -217,7 +218,108 @@ fn a_text_in_a_slide_goes_to_its_own_program() {
     let i = b.app.slides().unwrap().current;
     b.app.with_slides(|v, _| v.editor.as_mut().unwrap().move_slides(&[i], 0)).unwrap();
     std::fs::write(&path, &docx).unwrap();
-    assert_eq!(b.app.find_object(0, Place::Slide(0, id), &[super::print(&docx)]), Some(Place::Slide(1, id)));
+    let sought = |b: &Bench| {
+        let v = b.app.program.objects.borrow();
+        Sought { place: v[0].place, mark: v[0].mark.clone(), others: v[0].others.clone(), known: v[0].known.clone() }
+    };
+    let o = sought(&b);
+    assert_eq!(b.app.find_object(0, &o, 1), Some(Place::Slide(1, id)));
+    // With the one before away, a copy of its slide is where it was: it is not the same one.
+    b.app.with_slides(|v, _| v.editor.as_mut().unwrap().duplicate(1)).unwrap();
+    b.app.with_slides(|v, _| v.editor.as_mut().unwrap().delete_slide(0)).unwrap();
+    assert_eq!(b.app.find_object(0, &o, 1), Some(Place::Slide(0, id)));
+    let there = b.app.object_places(0).into_iter().map(|x| x.1).collect();
+    b.app.with_slides(|v, _| v.editor.as_mut().unwrap().delete_slide(0)).unwrap();
+    assert_eq!(b.app.find_object(0, &Sought { others: there, ..o }, 1), None);
+}
+
+fn book(text: &str) -> Vec<u8> {
+    let mut e = Bench::new();
+    e.app.make(Action::New);
+    e.paint();
+    cells(&mut e, &[(0, 0, text)]);
+    let t = e.app.current;
+    match &e.app.tabs[t].view {
+        View::Sheet(_) => {}
+        _ => panic!(),
+    }
+    let Tab { view: View::Sheet(v), editor: Some(x), .. } = &mut e.app.tabs[t] else { panic!() };
+    x.bytes(&v.workbook).unwrap()
+}
+/// Among copies of the same one, what comes back goes to the one that was opened.
+#[test]
+fn a_copy_of_it_is_another_one() {
+    let (a, new) = (book("a"), book("nuevo"));
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    cells(&mut b, &[(0, 0, "fuera")]);
+    let put = |b: &mut Bench, k: usize, d: &[u8]| b.app.edit(|e, v| e.insert_embedded(&mut v.workbook, 0, [100. * k as f64, 40., 80., 40.], d.to_vec(), "Excel.Sheet.12", b"\x89PNG\r\n\x1a\n".to_vec())).unwrap();
+    put(&mut b, 0, &book("x"));
+    put(&mut b, 1, &a);
+    put(&mut b, 2, &a);
+    b.paint();
+    b.app.sheet_view().unwrap().pick(vec![Item::Control(1)]);
+    b.app.make(cmd(Op::Open));
+    b.wait();
+    b.app.choose(0);
+    b.paint();
+    let path = b.app.program.objects.borrow()[0].path.clone();
+    let has = |b: &mut Bench, k: usize| b.app.object_at(0, Place::Sheet(0, k)).and_then(|o| o.1);
+    let back = |b: &mut Bench, d: &[u8]| {
+        std::fs::write(&path, d).unwrap();
+        b.app.object_returned(path.clone());
+    };
+    b.app.edit(|e, v| e.remove_control(&mut v.workbook, 0, 0)).unwrap();
+    back(&mut b, &new);
+    assert!(b.app.prompt.is_none() && has(&mut b, 0).unwrap() == new && has(&mut b, 1).unwrap() == a);
+    // The copy is not open, although it is where the other one was.
+    b.app.edit(|e, v| e.set_embedded(&mut v.workbook, 0, 0, a.clone(), "Excel.Sheet.12", vec![], None)).unwrap();
+    b.app.edit(|e, v| e.remove_control(&mut v.workbook, 0, 0)).unwrap();
+    back(&mut b, &new);
+    assert!(b.app.prompt.take().is_some() && has(&mut b, 0).unwrap() == a);
+    b.app.shared.lost.clear();
+    b.app.sheet_view().unwrap().pick(vec![Item::Control(0)]);
+    b.app.make(cmd(Op::Open));
+    assert_eq!(b.app.program.objects.borrow().len(), 2);
+    // Cut and pasted, there is only one it can be.
+    b.app.choose(0);
+    let path = b.app.program.objects.borrow()[1].path.clone();
+    b.app.edit(|e, v| e.remove_control(&mut v.workbook, 0, 0)).unwrap();
+    put(&mut b, 3, &book("x"));
+    put(&mut b, 4, &a);
+    std::fs::write(&path, &new).unwrap();
+    b.app.object_returned(path);
+    assert!(b.app.prompt.is_none() && has(&mut b, 1).unwrap() == new, "{}", note(&b));
+}
+/// The document is read again with one of its objects open.
+#[test]
+fn it_goes_back_to_a_document_read_again() {
+    let (a, new) = (book("a"), book("nuevo"));
+    let t = testdir::TempDir::new("object-again");
+    let p = t.join("fuera.xlsx");
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    cells(&mut b, &[(0, 0, "fuera")]);
+    b.app.edit(|e, v| e.insert_embedded(&mut v.workbook, 0, [100., 40., 80., 40.], a.clone(), "Excel.Sheet.12", b"\x89PNG\r\n\x1a\n".to_vec())).unwrap();
+    let Tab { view: View::Sheet(v), editor: Some(x), .. } = &mut b.app.tabs[0] else { panic!() };
+    std::fs::write(&p, x.bytes(&v.workbook).unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    b.paint();
+    b.app.sheet_view().unwrap().pick(vec![Item::Control(0)]);
+    b.app.make(cmd(Op::Open));
+    b.wait();
+    b.app.choose(0);
+    b.app.reload();
+    b.wait();
+    let path = b.app.program.objects.borrow()[0].path.clone();
+    std::fs::write(&path, &new).unwrap();
+    b.app.object_returned(path);
+    assert!(b.app.prompt.is_none());
+    assert_eq!(b.app.object_at(0, Place::Sheet(0, 0)).unwrap().1.unwrap(), new);
 }
 
 #[test]
@@ -506,5 +608,68 @@ fn a_picture_that_stays_unseen_is_said() {
     for own in [&p, &t.join("a.docx")] {
         let (_, w) = crate::formats::for_saving(&t.join("a.docx"), own, b.clone()).unwrap();
         assert_eq!(said(&w), 1, "{w:?}");
+    }
+}
+/// Sheets as the document that has the object.
+#[test]
+fn in_a_sheet_it_is_the_same() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    cells(&mut b, &[(0, 0, "fuera")]);
+    b.app.make(cmd(Op::New(Kind::Sheet)));
+    b.wait();
+    assert_eq!((b.app.tabs.len(), b.app.current), (2, 1), "{}", note(&b));
+    cells(&mut b, &[(0, 0, "Pan"), (1, 0, "=2*21")]);
+    b.app.make(Action::Save);
+    assert_eq!(note(&b), "Guardado en el documento que lo contiene");
+    b.app.choose(0);
+    b.paint();
+    assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 1, 0)), ("Pan".into(), "42".into()));
+    // A click chooses it, and a double one opens it.
+    let v = b.app.sheet_view().unwrap();
+    v.pick(vec![]);
+    let s = v.sheet().unwrap();
+    let [x, y, w, h] = s.item_box(Item::Control(0)).unwrap().map(|n| n as f32);
+    drop(s);
+    let at = v.bbox(::spreadsheet::Range::single(0, 0));
+    let (x, y) = (at[0] + x + w / 2., at[1] + y + h / 2.);
+    b.click(x, y);
+    assert_eq!(b.app.sheet_view().unwrap().picks(), [Item::Control(0)]);
+    assert!(b.app.double_click_object(x, y));
+    assert_eq!((b.app.current, b.app.tabs.len()), (1, 2));
+    b.app.choose(0);
+    b.paint();
+    // Its menu, copying it, and taking it away and back.
+    assert_eq!(b.app.object_choices().len(), 3);
+    b.app.make(Action::Copy);
+    b.app.sheet_view().unwrap().pick(vec![]);
+    let mut m = crate::clip::Memory(None);
+    b.app.paste_from(&mut m);
+    b.app.sheet_view().unwrap().pick(vec![Item::Control(0)]);
+    let n = b.app.sheet_view().unwrap().sheet().unwrap().controls.len();
+    b.key(Key::Delete, false);
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().controls.len(), n - 1, "{}", note(&b));
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().controls.len(), n);
+    assert_eq!(cell(&mut b, 0, 0), "Pan");
+}
+#[test]
+fn cells_pasted_as_a_sheet_inside() {
+    use crate::clip::{Memory, Offer, Ready, HTML};
+    let html = "<table><tr><td><b>Mes</b></td><td x:num=\"1234.5\">1.234,50</td></tr></table>";
+    for new in [Action::NewDocument, Action::New] {
+        let mut b = Bench::new();
+        b.app.make(new);
+        b.paint();
+        assert_eq!(b.app.shared_cmd(shared::Cmd::Object(Op::Paste)), Some(WindowCommand::Paste));
+        b.app.paste_from(&mut Memory(Some(Offer::new("Mes\t1.234,50".into(), Some(Arc::new(Ready(HTML, Arc::new(html.as_bytes().to_vec()))))))));
+        assert_eq!(cell(&mut b, 0, 0), "Mes", "{}", note(&b));
+        assert_eq!(b.app.tabs.len(), 1);
+        // With only text there are no cells, and the next paste is a plain one.
+        b.app.shared_cmd(shared::Cmd::Object(Op::Paste));
+        b.app.paste_from(&mut Memory(Some(Offer::text("hola"))));
+        assert!(note(&b).contains("no hay celdas"), "{}", note(&b));
+        assert!(!b.app.shared.as_sheet);
     }
 }

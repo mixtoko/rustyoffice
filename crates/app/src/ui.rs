@@ -951,6 +951,7 @@ impl App {
                 self.close(i);
             } else {
                 self.choose(i);
+                crate::recent::record(&path);
                 return self.check();
             }
         }
@@ -1026,10 +1027,12 @@ impl App {
         p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         p.closed = Arc::new(AtomicBool::new(false));
         ooxml::stand_in::renumbered(p.id, id);
+        let before = p.id;
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
+        self.objects_renumbered(before, id);
         self.launch(id, path, closed);
     }
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {

@@ -25,6 +25,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   `0 1/2` or `3 1/4` a fraction.
 - The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.
 - The sum of several dates, or of dates and amounts, is seen as a number and not as a date.
+- **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
+  file, and a new sheet could get those of the old one. Undoing brings everything back.
+- Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
+- A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
+- Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
+- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
@@ -40,6 +46,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   goes on scrolling with them.
 - A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it, also when it is
   another one chosen in Save As. It is not saved on its own meanwhile, and says so. A read-only file is told on opening it too.
+- **A new document saved as text, Markdown, web page, RTF or CSV is that file from then on**: it was left as a copy, and each save
+  asked again where. If the format does not keep all of it, it is said before. Numbers go in a CSV with all their
+  decimals, also those that are not seen.
+- A text or a page with something that its format does not keep, such as a picture, no longer saves itself without it: there is a
+  recovery copy, and it is saved when it is asked for.
+- An RTF or an old Office file that was opened is no longer written over, or tried to, by automatic saving.
+- Clicking outside the dialog to open a CSV no longer closes it without opening anything.
+- A new document recovered after a crash keeps its name, instead of "Workbook 1 1". Choosing "Formula" in a new conditional
+  formatting rule goes to its field, and a file that is opened again while it is open goes up in the recent ones.
 - **A save that fails is asked about**, with the reason and the way out (another place, or trying again): it was only a line in the bar.
   Both go on with the password that was chosen, and trying again looks first at whether somebody else has saved the file.
 - When another program has changed the file, Enter no longer saves over it: the first answer is Save As.
@@ -75,6 +90,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Embedded objects** are kept in ODT, ODP and ODG too, and from one format to another. Opening a document does not wait for the
   pictures of the objects of LibreOffice: each one is drawn when it is seen, and the original is kept. An object copied in a text is
   pasted as an object in another text or a slide.
+- **RustyCalc can have objects inside too**: Insert > Object puts a text, a presentation, a drawing or another sheet over the cells,
+  new or from a file, and they are kept in XLSX and ODS. Copied cells or a table are pasted in a text, a slide or a sheet as an
+  embedded sheet (Edit > Paste as Embedded Sheet).
 
 ### Changed
 - **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page

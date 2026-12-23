@@ -774,3 +774,13 @@ fn formulas_that_begin_with_a_sign() {
         assert!(!is(t), "{t}");
     }
 }
+/// A new workbook has nothing that a CSV loses, until there is a chart in it.
+#[test]
+fn what_a_csv_loses_of_a_new_workbook() {
+    let mut q = crate::blank::template("Hoja1");
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    assert!(e.csv_losses(&l).is_empty());
+    e.package.set("xl/charts/chart1.xml", b"<c/>".to_vec());
+    assert_eq!(e.csv_losses(&l).len(), 1);
+}
