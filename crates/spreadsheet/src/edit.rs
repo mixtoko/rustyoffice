@@ -1005,13 +1005,11 @@ impl Editor {
         // however many of its columns are used.
         let times = |a: u32, b: u32, n: u32, whole: bool| if !what.cut && !whole && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
         let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
-        if !what.cut {
-            // It takes the place of all that the row had there.
-            let used = l.sheets[i].used;
-            let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
-            if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
-                (al, an) = more;
-            }
+        // It takes the place of all that the row had there.
+        let used = l.sheets[i].used;
+        let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
+        if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
+            (al, an) = more;
         }
         let total = al as u64 * an as u64 * vf as u64 * vc as u64;
         if total > MAX_CELLS {

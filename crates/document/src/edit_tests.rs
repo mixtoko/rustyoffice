@@ -336,6 +336,79 @@ fn new_header_and_footer() {
     assert_eq!(e.header_text(i.p, true).zones[0], "Pie");
     e.bytes().unwrap();
 }
+/// With each letter in a header all the document was read again.
+#[test]
+fn typing_in_a_header_reads_only_that_part() {
+    let mut e = editor_with(&["<w:p><w:r><w:t>uno</w:t></w:r></w:p>", "<w:p><w:r><w:t>dos</w:t></w:r></w:p>"].concat());
+    let i = e.start();
+    // Two sections that show the same ones.
+    let i = e.section_break((i, i)).unwrap().0;
+    let i = TextPos { p: e.neighbor(i.p, -1).unwrap_or(i.p), i: 0 };
+    e.set_header_text((i, i), false, &header("Informe", "\u{E000}")).unwrap();
+    e.set_header_text((i, i), true, &header("Pie", "")).unwrap();
+    assert_eq!(e.doc.sections.len(), 2);
+    let story = |e: &Editor, s: usize, footer: bool| {
+        let s = &e.doc.sections[s];
+        let mut v = vec![];
+        paragraphs((if footer { &s.footers } else { &s.headers })[0].as_ref().unwrap(), &mut |p| v.push((p.id, p.text())));
+        v
+    };
+    let foot = story(&e, 0, true)[0].0;
+    let s = e.insert_table((TextPos { p: foot, i: 3 }, TextPos { p: foot, i: 3 }), 2, 2).unwrap();
+    let cell = s.1;
+    for at in [TextPos { p: foot, i: 1 }, cell] {
+        let mut s = (at, at);
+        for c in ["a", "b"] {
+            s = e.write(s, c, &[]).unwrap();
+            assert_eq!((e.take_change(), e.reread_alone), (Change::All, true), "{c}");
+        }
+        s = e.split(s).unwrap();
+        assert_eq!((e.take_change(), e.reread_alone), (Change::All, true));
+        s = e.write(s, "c", &[]).unwrap();
+        assert!(e.reread_alone);
+        s = e.delete((TextPos { i: 0, ..s.1 }, s.1)).unwrap();
+        e.delete_forward(s.1, -1, false).unwrap();
+        assert!(e.reread_alone);
+        let v = story(&e, 0, true);
+        assert_eq!(v, story(&e, 1, true));
+        assert!(v.iter().any(|x| x.1.contains("ab")), "{v:?}");
+        // What is saved says the same.
+        let o = Editor::new(e.bytes().unwrap()).unwrap();
+        assert!(story(&o, 1, true).iter().map(|x| &x.1).eq(v.iter().map(|x| &x.1)));
+    }
+}
+/// All that was in the table of the body was read again, with the tables inside others.
+#[test]
+fn typing_in_a_cell_reads_only_that_cell() {
+    let mut e = Editor::blank();
+    let at = e.start();
+    // The style gives the first row and the odd ones another look.
+    let look = e.table_looks("").into_iter().find(|l| l.own.is_some_and(|o| o.0 == LookKind::Bands)).unwrap();
+    let look = TableLook { style: look.style, parts: [true, false, true, false, true, false] };
+    let mut s = e.insert_table_as((at, at), 3, 2, true, Some(&look)).unwrap();
+    s = e.write(s, "fuera", &[]).unwrap();
+    s = e.split(s).unwrap();
+    s = e.insert_table(s, 2, 2).unwrap();
+    for row in 0..3 {
+        for c in ["a", " b", "ñ"] {
+            s = e.write(s, c, &[]).unwrap();
+            assert!(e.cell_alone, "{row} {c}");
+            assert!(matches!(e.take_change(), Change::Paragraph(0, 0) | Change::All));
+        }
+        s = e.split(s).unwrap();
+        assert!(e.cell_alone);
+        s = e.write(s, "c", &[CharFormat::Bold(true)]).unwrap();
+        assert!(e.cell_alone);
+        let from = TextPos { i: 0, ..s.1 };
+        s = e.delete((from, s.1)).unwrap();
+        s = e.delete_forward(s.1, -1, false).unwrap();
+        assert!(e.cell_alone);
+        assert!(e.paragraph(s.1.p).unwrap().text().ends_with("a bñ"));
+        e.take_change();
+        let p = e.neighbor(s.1.p, 1).unwrap();
+        s = (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    }
+}
 #[test]
 fn next_to_a_field_types_outside() {
     let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> SAVEDATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
