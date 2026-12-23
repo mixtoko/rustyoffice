@@ -886,6 +886,8 @@ pub struct Document {
     pub linked_boxes: bool,
     /// Where the cursor is when the document is opened.
     pub opening: Opening,
+    /// The fonts it carries, and what to use for those that are missing.
+    pub fonts: Option<Arc<ooxml::font_table::FontTable>>,
 }
 /// What is known of the start of a document without an editor.
 #[derive(Clone, Debug, Default, PartialEq)]

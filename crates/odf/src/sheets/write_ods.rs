@@ -2542,7 +2542,7 @@ impl Xlsx {
         let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
         let texts = super::header_footer::Texts::read(w.child("headerFooter"));
         let p = w.child("pageSetup");
-        let (an, al) = ooxml::paper::of_sheet(|k| p.and_then(|p| p.attr(k)));
+        let (an, al) = p.map_or_else(ooxml::paper::usual_size, |p| ooxml::paper::of_sheet(|k| p.attr(k)));
         let landscape = an > al;
         let (an, al) = (an as f64, al as f64);
         let mut props = format!(

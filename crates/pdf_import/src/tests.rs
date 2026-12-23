@@ -286,8 +286,25 @@ fn letter_from_libreoffice() {
     // The title, two paragraphs of several lines and a short one.
     assert_eq!(x.matches("<draw:text-box>").count(), 4, "{x}");
     assert!(x.contains("fo:text-align=\"justify\""), "{x}");
+    // The justified one with the fonts of the file is as wide as in it: 17 cm, and a hair to spare.
+    let widths: Vec<f64> = x.split("svg:width=\"").skip(1).filter_map(|w| w.split("pt").next()?.parse().ok()).collect();
+    assert!(widths.iter().any(|w| (481.8..482.2).contains(w)), "{widths:?}");
     assert!(x.contains("Negrita aquí."));
     assert!(x.contains("párrafo se unen en un solo cuadro"), "{x}");
+}
+
+/// The mark of a note and what is at the side of a title, as a program writes them: each on its own.
+#[test]
+fn small_letters_beside_others() {
+    let at = |size: u32, x: f64, y: u32, t: &str| format!("BT /F1 {size} Tf {x} {y} Td ({t}) Tj ET\n");
+    let page = at(10, 50., 700, "Value") + &at(6, 75.8, 704, "2") + &at(20, 50., 600, "TITLE") + &at(8, 122., 600, "Second");
+    let c = to_odg(simple_pdf(&page), None, &Options::default()).unwrap();
+    let x = content_of(&c.odg);
+    let boxes: Vec<&str> = x.split("<draw:text-box>").skip(1).map(|b| b.split("</draw:text-box>").next().unwrap()).collect();
+    assert_eq!(boxes.len(), 3, "{x}");
+    assert!(boxes[0].contains("Value") && boxes[0].contains(">2<"), "{}", boxes[0]);
+    // At its height, and so that it is still of 6 points: LibreOffice and this suite draw it at 66 %.
+    assert!(x.contains("fo:font-size=\"9.1pt\"") && x.matches("style:text-position=\"44% 66%\"").count() == 1, "{x}");
 }
 
 #[test]
