@@ -253,6 +253,30 @@ fn what_a_text_file_does_not_keep_is_said_before() {
     assert!(p.exists() && b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
 }
 
+/// The command line has nobody to answer: it writes the file.
+#[test]
+fn converting_a_document_without_a_file_asks_nothing() {
+    let d = testdir::TempDir::new("file-convert-unasked");
+    for ext in ["txt", "md", "html", "rtf"] {
+        let p = d.join(&format!("a.{ext}"));
+        let mut b = Bench::new();
+        b.app.new_document();
+        b.wait();
+        edited(&mut b);
+        b.app.make(Action::Bold);
+        edited(&mut b);
+        b.app.convert_to(&p).unwrap();
+        assert!(p.exists() && b.app.prompt.is_none(), "{ext}");
+    }
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(0, 0, "=1+1".into())])).unwrap();
+    let p = d.join("a.csv");
+    b.app.convert_to(&p).unwrap();
+    assert_eq!(std::fs::read_to_string(&p).unwrap().trim_start_matches('\u{feff}').trim(), "2");
+}
+
 /// What is seen of a number may be less than what there is: a workbook that is left in a CSV leaves all of it,
 /// from the first time, in the file the later ones go on with.
 #[test]

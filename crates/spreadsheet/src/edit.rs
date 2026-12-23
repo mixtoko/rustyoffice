@@ -1520,7 +1520,14 @@ impl Editor {
         self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
-        let b = Arc::new(self.package.write().map_err(err)?);
+        // What has been deleted stays here, for undo, and not in the file.
+        let kept = self.package.changes.clone();
+        if let Ok(Some((part, texts))) = self.without_old_texts(l) {
+            self.package.set(&part, texts);
+        }
+        let b = self.package.write_linked();
+        self.package.changes = kept;
+        let b = Arc::new(b.map_err(err)?);
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
             let mut q = Package::from_shared(b.clone()).map_err(err)?;

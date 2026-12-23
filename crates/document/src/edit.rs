@@ -3268,6 +3268,19 @@ impl Editor {
 
     // ---------- Save ----------
 
+    /// The file with the parts as they are now, without what has been deleted, which stays here.
+    fn written(&mut self) -> R<Vec<u8>> {
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.q);
+        let had = self.q.changes.clone();
+        self.leave_out_unmarked();
+        self.without_old_charts();
+        self.without_old_objects();
+        let b = self.q.write_linked().map_err(err);
+        self.q.changes = had;
+        b
+    }
+
     /// The whole document, for this program and for what turns it into other formats: its notes and
     /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
     /// It is read again to check that it says the same.
@@ -3289,15 +3302,7 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let had = self.without_old_charts();
-        let had = self.without_old_objects().map(|c| had.clone().unwrap_or(c)).or(had);
-        // If the list cannot be put right, the file is as good as it was.
-        let _ = ooxml::untyped::say_types(&mut self.q);
-        let b = self.q.write().map_err(err);
-        if let Some(c) = had {
-            self.q.changes = c;
-        }
-        let b = std::sync::Arc::new(b?);
+        let b = std::sync::Arc::new(self.written()?);
         let read = (|| {
             let mut q = Package::from_shared(b.clone())?;
             let part = q.primary()?;
@@ -3305,10 +3310,12 @@ impl Editor {
             Document::read(&mut q, &part, &a.root.to_node(), &mut Default::default())
         })()
         .map_err(err)?;
+        let marked = self.marked();
         let texts = |d: &Document| {
             let mut v = vec![];
             all_paragraphs(d, &mut |p| v.push(p.logical()));
-            v.extend(d.comments.iter().map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, c.parent, c.resolved)));
+            let parent = |c: &crate::Comment| c.parent.and_then(|p| d.comments.get(p)).map(|p| p.id.clone());
+            v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, parent(c), c.resolved)));
             v
         };
         if texts(&read) != texts(&self.doc) {
