@@ -61,6 +61,8 @@ struct Xf {
     protect: Option<Node>,
     /// Its named style (`xfId`).
     style: u32,
+    /// The one its cells have without the look of their table (see `spreadsheet::for_ods`).
+    plain: Option<usize>,
 }
 
 #[derive(Default)]
@@ -92,6 +94,9 @@ struct Xlsx {
     texts: Vec<String>,
     /// Sheet being written, and the arrays of all of them if any is dynamic.
     current: String,
+    /// Formulas that name tables, and how many columns of them may still be written.
+    structured: super::tables_kept::Formulas,
+    table_columns: u32,
     arrays: HashMap<String, super::arrays::Ranges>,
     /// How much of `MAX_LINKS` is taken.
     links_again: std::cell::Cell<usize>,
@@ -121,6 +126,8 @@ struct Xlsx {
     /// Pivot tables (`data-pilot-table`).
     pivots: String,
     views: String,
+    /// The active sheet is seen with its page breaks.
+    breaks: bool,
     active: String,
     sheets: Vec<String>,
     images: Vec<(String, Vec<u8>)>,
@@ -445,11 +452,11 @@ impl Xlsx {
             let d = r.target.clone();
             q.with_part(&d, |r| self.shared_strings(r))?;
         }
-        let sheets: Vec<(String, bool, Option<String>)> = w
+        let sheets: Vec<(String, u8, Option<String>)> = w
             .child("sheets")
             .iter()
             .flat_map(|s| s.all_items("sheet"))
-            .map(|s| (s.attr("name").unwrap_or("Hoja").to_string(), s.attr("state").is_some_and(|e| e != "visible"), s.rel("id").and_then(|i| rels.get(i)).map(|r| r.target.clone())))
+            .map(|s| (s.attr("name").unwrap_or("Hoja").to_string(), s.attr("state").map_or(0, |e| match e { "visible" => 0, "veryHidden" => 2, _ => 1 }), s.rel("id").and_then(|i| rels.get(i)).map(|r| r.target.clone())))
             .collect();
         if sheets.is_empty() {
             return Err(ooxml::Error::Corrupt("el libro no tiene hojas".into()));
@@ -458,6 +465,8 @@ impl Xlsx {
         let active = w.path(&["bookViews", "workbookView"]).and_then(|v| v.num::<usize>("activeTab")).unwrap_or(0);
         self.active = self.sheets.get(active).cloned().unwrap_or_else(|| self.sheets[0].clone());
         self.books = super::books::Targets::read(q, &w, &rels);
+        self.structured = super::tables_kept::Formulas::read(q);
+        self.table_columns = super::tables_kept::MAX_COLUMNS;
         // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
         // An XLS says two ranges between parentheses.
         let plain = |f: &str| f.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(f).to_string();
@@ -492,6 +501,7 @@ impl Xlsx {
             if hidden {
                 more.push_str(" ro:hidden=\"true\"");
             }
+            more.push_str(&self.structured.name(n, local));
             // LibreOffice only knows it of ranges.
             let usable = if hidden { " table:range-usable-as=\"hidden\"" } else { "" };
             let x = match formulas::address_to_odf(f) {
@@ -529,6 +539,7 @@ impl Xlsx {
                 return Err(ooxml::Error::Large);
             }
             self.current = name.clone();
+            self.structured.sheet(name);
             let b = q.part(path)?;
             let rels_h = q.relationships(path);
             self.sheet(q, i, name, *hidden, &b, &rels_h, areas.get(&i), titles.get(&i), locals.get(&i).map(|s| s.as_str()).unwrap_or(""))?;
@@ -578,7 +589,12 @@ impl Xlsx {
                 align: x.child("alignment").cloned(),
                 protect: x.child("protection").cloned(),
                 style: x.num("xfId").unwrap_or(0),
+                plain: x.num("roBase"),
             });
+        }
+        for i in 0..self.xfs.len() {
+            let k = self.xfs[i].plain;
+            self.xfs[i].plain = k.filter(|k| self.xfs.get(*k).is_some_and(|x| *k != i && x.plain.is_none()));
         }
         // The first two are always there: none and one of dots.
         let plain = |f: &Node| f.child("patternFill").and_then(|p| p.attr("patternType")).is_none_or(|k| coverage(k).is_none()) && f.child("gradientFill").is_none();
@@ -597,7 +613,7 @@ impl Xlsx {
             size: f.child("sz").and_then(|x| x.num("val")),
             bold: on("b"),
             italic: on("i"),
-            underline: f.child("u").filter(|u| u.attr("val") != Some("none")).map(|u| if u.attr("val").is_some_and(|v| v.starts_with("double")) { "double" } else { "single" }),
+            underline: f.child("u").filter(|u| u.attr("val") != Some("none")).map(|u| UNDERLINES.into_iter().find(|v| u.attr("val") == Some(v)).unwrap_or("single")),
             strike: on("strike"),
             color: f.child("color").and_then(|c| self.color(c)),
             position: f.child("vertAlign").and_then(|v| v.attr("val")).and_then(|v| match v {
@@ -633,10 +649,7 @@ impl Xlsx {
         }
         if f.underline != base.and_then(|b| b.underline) || base.is_none() && f.underline.is_some() {
             match f.underline {
-                Some(t) => o.push_str(&format!(
-                    " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"{}",
-                    if t == "double" { " style:text-underline-type=\"double\"" } else { "" }
-                )),
+                Some(t) => o.push_str(&underline(t)),
                 None => o.push_str(" style:text-underline-style=\"none\""),
             }
         }
@@ -776,15 +789,19 @@ impl Xlsx {
                     "double" => ("2.5pt", "double"),
                     "dotted" => ("0.74pt", "dotted"),
                     "dashed" => ("0.74pt", "dashed"),
-                    "dashDot" | "slantDashDot" => ("0.74pt", "dash-dot"),
+                    "dashDot" => ("0.74pt", "dash-dot"),
                     "dashDotDot" => ("0.74pt", "dash-dot-dot"),
                     "mediumDashed" => ("1.75pt", "dashed"),
-                    "mediumDashDot" => ("1.75pt", "dash-dot"),
+                    "mediumDashDot" | "slantDashDot" => ("1.75pt", "dash-dot"),
                     "mediumDashDotDot" => ("1.75pt", "dash-dot-dot"),
                     _ => return None,
                 };
                 Some(format!("{w} {style} {}", hex(color)))
             };
+            let slanted: Vec<&str> = ["left", "right", "top", "bottom", "diagonal"].into_iter().filter(|k| b.child(k).and_then(|x| x.attr("style")) == Some("slantDashDot")).collect();
+            if !slanted.is_empty() {
+                c.push_str(&format!(" ro:slanted=\"{}\"", slanted.join(" ")));
+            }
             let (l, r, t, bb) = (side("left"), side("right"), side("top"), side("bottom"));
             if l.is_some() && l == r && l == t && l == bb {
                 c.push_str(&format!(" fo:border=\"{}\"", l.unwrap_or_default()));
@@ -820,6 +837,20 @@ impl Xlsx {
                 c.push_str(if h == "fill" { "true\"" } else { "false\"" });
                 p.push_str(&format!(" fo:text-align=\"{x}\""));
             }
+            match h {
+                "distributed" => p.push_str(" css3t:text-justify=\"distribute\""),
+                // Centred over the empty cells after it.
+                "centerContinuous" => p.push_str(" ro:across=\"true\""),
+                _ => {}
+            }
+            if matches!(a.attr("justifyLastLine"), Some("1" | "true")) {
+                p.push_str(" ro:justify-last-line=\"true\"");
+            }
+            match a.attr("readingOrder") {
+                Some("1") => p.push_str(" style:writing-mode=\"lr-tb\""),
+                Some("2") => p.push_str(" style:writing-mode=\"rl-tb\""),
+                _ => {}
+            }
             if let Some(i) = a.num::<f64>("indent").filter(|i| *i > 0.) {
                 p.push_str(&format!(" fo:margin-left=\"{}pt\"", short(i * 10.)));
             }
@@ -827,7 +858,8 @@ impl Xlsx {
                 Some("top") => c.push_str(" style:vertical-align=\"top\""),
                 Some("center") => c.push_str(" style:vertical-align=\"middle\""),
                 Some("bottom") => c.push_str(" style:vertical-align=\"bottom\""),
-                Some("justify" | "distributed") => c.push_str(" style:vertical-align=\"justify\""),
+                Some("justify") => c.push_str(" style:vertical-align=\"justify\""),
+                Some("distributed") => c.push_str(" style:vertical-align=\"justify\" loext:vertical-justify=\"distribute\""),
                 _ => {}
             }
             if a.attr("wrapText").is_some_and(|v| v == "1" || v == "true") {
@@ -863,7 +895,7 @@ impl Xlsx {
         }
         let c = self.code(id)?;
         let n = format!("N{id}");
-        let x = numbers::to_odf(&n, &c)?;
+        let x = numbers::style(&n, &c)?;
         self.auto.push_str(&x);
         self.written_data.insert(id, n.clone());
         Some(n)
@@ -873,6 +905,11 @@ impl Xlsx {
         let mut o = String::new();
         let base = self.fonts.first().cloned();
         for i in 1..self.xfs.len() {
+            if let Some(k) = self.xfs[i].plain.filter(|_| self.used[i]) {
+                self.used[k] = true;
+            }
+        }
+        for i in 1..self.xfs.len() {
             if !self.used[i] {
                 continue;
             }
@@ -881,6 +918,11 @@ impl Xlsx {
             o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"{}\"", self.parent_style(&x)));
             if let Some(d) = data {
                 o.push_str(&format!(" style:data-style-name=\"{d}\""));
+            }
+            match x.plain {
+                Some(0) => o.push_str(" ro:plain=\"Default\""),
+                Some(k) => o.push_str(&format!(" ro:plain=\"ce{k}\"")),
+                None => {}
             }
             o.push('>');
             let fill = self.fills.get(x.fill).copied().flatten();
@@ -938,7 +980,9 @@ impl Xlsx {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn sheet(&mut self, q: &mut Package, index: usize, name: &str, hidden: bool, b: &[u8], rels: &ooxml::Relationships, area: Option<&String>, titles: Option<&String>, locals: &str) -> Result<(), ooxml::Error> {
+    fn sheet(&mut self, q: &mut Package, index: usize, name: &str, hidden: u8, b: &[u8], rels: &ooxml::Relationships, area: Option<&String>, titles: Option<&String>, locals: &str) -> Result<(), ooxml::Error> {
+        // Not even in the list of hidden sheets.
+        let (hidden, buried) = (hidden > 0, hidden == 2);
         // `sheetData` separately; the rest, as a tree.
         let (begin, end) = find_sheet_data(b);
         let mut rest = Vec::with_capacity(b.len() - (end - begin));
@@ -988,9 +1032,6 @@ impl Xlsx {
             self.warning("Los hilos de comentarios se guardan como notas simples.");
         }
         self.pivots(q, name, rels);
-        if rels.values().any(|r| r.kind == "table") {
-            self.warning("Las tablas de Excel se guardan como rangos normales.");
-        }
         // Validations (including those in `extLst`, which Excel uses for lists from another sheet).
         let mut vals: Vec<(Node, String, Option<String>, Option<String>)> = vec![];
         for v in w.child("dataValidations").iter().flat_map(|x| x.all_items("dataValidation")) {
@@ -1037,7 +1078,7 @@ impl Xlsx {
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
         if let Some((a, r)) = &filter {
             let base = format!("__Anonymous_Sheet_DB__{index}");
-            self.bases.push_str(&database(&base, "", name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            self.bases.push_str(&database(&base, "", "", name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
         // Excel tables: named database ranges, as LibreOffice writes them.
         for t in w.child("tableParts").iter().flat_map(|p| p.all_items("tablePart")).take(1000) {
@@ -1055,6 +1096,17 @@ impl Xlsx {
             if t.num::<u32>("totalsRowCount").is_some_and(|k| k > 0) {
                 extra.push_str(" calcext:contains-footer=\"true\"");
             }
+            let width = r.3 - r.1 + 1;
+            let mut inside = String::new();
+            if width <= self.table_columns && super::tables::valid_name(n) {
+                self.table_columns -= width;
+                let (a, x) = super::tables_kept::odf(&t);
+                extra.push_str(&a);
+                inside = x;
+            }
+            if t.child("tableStyleInfo").and_then(|i| i.attr("name")).is_some_and(|s| !super::tables_kept::built_in(s)) {
+                self.warning("Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.");
+            }
             let none = Node::default();
             let (a, buttons) = match t.child("autoFilter") {
                 Some(a) => (a, true),
@@ -1063,7 +1115,7 @@ impl Xlsx {
             if !buttons {
                 extra.push_str(" table:display-filter-buttons=\"false\"");
             }
-            self.bases.push_str(&database(n, &extra, name, r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            self.bases.push_str(&database(n, &extra, &inside, name, r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
 
         // Table header: style, print range, columns.
@@ -1087,6 +1139,9 @@ impl Xlsx {
         self.view(name, view);
         let mut t = String::with_capacity(b.len() / 2);
         t.push_str(&format!("<table:table table:name=\"{}\" table:style-name=\"{ta}\"", escaped(name)));
+        if buried {
+            t.push_str(" ro:very-hidden=\"true\"");
+        }
         // The totals of the groups above or to the left, which ODF does not say.
         let before = |k: &str| pr.and_then(|p| p.child("outlinePr")).is_some_and(|o| matches!(o.attr(k), Some("0" | "false")));
         if before("summaryBelow") {
@@ -1330,11 +1385,21 @@ impl Xlsx {
         let (mut grid, mut formulas) = (true, false);
         // Split window, in pixels (the pane keeps twips).
         let mut division = (0u32, 0u32);
+        let mut panes = (0u32, 0u32);
+        let kind = super::print_options::View::of(v);
+        let mut pages_zoom = 60;
         if let Some(v) = v {
             if let Some(c) = v.child("selection").and_then(|s| s.attr("activeCell")).and_then(pos) {
                 cursor = c;
             }
-            zoom = v.num::<u32>("zoomScale").filter(|z| (10..=400).contains(z)).unwrap_or(100);
+            let scale = |k: &str| v.num::<u32>(k).filter(|z| (10..=400).contains(z));
+            zoom = scale("zoomScale").unwrap_or(100);
+            // Each view has its own, and the one in use says that of the window.
+            if kind == super::print_options::View::Normal {
+                pages_zoom = scale("zoomScaleSheetLayoutView").unwrap_or(pages_zoom);
+            } else {
+                pages_zoom = std::mem::replace(&mut zoom, scale("zoomScaleNormal").unwrap_or(100));
+            }
             formulas = matches!(v.attr("showFormulas"), Some("1" | "true"));
             grid = v.attr("showGridLines") != Some("0") && v.attr("showGridLines") != Some("false");
             if let Some(o) = v.attr("topLeftCell").and_then(pos) {
@@ -1350,6 +1415,10 @@ impl Xlsx {
             if let Some(p) = v.child("pane").filter(|p| p.attr("state").is_none_or(|s| s == "split")) {
                 let k = |a: &str| (p.num::<f64>(a).unwrap_or(0.) / 15.).clamp(0., 20_000.).round() as u32;
                 division = (k("ySplit"), k("xSplit"));
+                // Where the panes after the split are.
+                if let Some(o) = p.attr("topLeftCell").and_then(pos) {
+                    panes = o;
+                }
             }
         }
         item(&mut o, "CursorPositionX", "int", &cursor.1.to_string());
@@ -1367,17 +1436,23 @@ impl Xlsx {
         };
         item(&mut o, "ActiveSplitRange", "short", &active.to_string());
         item(&mut o, "PositionLeft", "int", if frozen.1 > 0 { "0".into() } else { origin.1.to_string() }.as_str());
-        item(&mut o, "PositionRight", "int", &if frozen.1 > 0 { origin.1.max(frozen.1) } else { 0 }.to_string());
+        item(&mut o, "PositionRight", "int", &if frozen.1 > 0 { origin.1.max(frozen.1) } else { panes.1 }.to_string());
         item(&mut o, "PositionTop", "int", if frozen.0 > 0 { "0".into() } else { origin.0.to_string() }.as_str());
-        item(&mut o, "PositionBottom", "int", &if frozen.0 > 0 { origin.0.max(frozen.0) } else { 0 }.to_string());
+        item(&mut o, "PositionBottom", "int", &if frozen.0 > 0 { origin.0.max(frozen.0) } else { panes.0 }.to_string());
         item(&mut o, "ZoomType", "short", "0");
         item(&mut o, "ZoomValue", "int", &zoom.to_string());
-        item(&mut o, "PageViewZoomValue", "int", "60");
+        item(&mut o, "PageViewZoomValue", "int", &pages_zoom.to_string());
         item(&mut o, "ShowGrid", "boolean", if grid { "true" } else { "false" });
         let shown = |k: &str| if v.is_some_and(|v| matches!(v.attr(k), Some("0" | "false"))) { "false" } else { "true" };
         item(&mut o, "ShowZeroValues", "boolean", shown("showZeros"));
         item(&mut o, "HasColumnRowHeaders", "boolean", shown("showRowColHeaders"));
         // Of our own: the format has no word for it, and others skip it.
+        if let Some(k) = kind.item() {
+            item(&mut o, k, "boolean", "true");
+        }
+        if name == self.active {
+            self.breaks = kind == super::print_options::View::Breaks;
+        }
         if formulas {
             item(&mut o, "ShowFormulas", "boolean", "true");
         }
@@ -1771,6 +1846,7 @@ impl Xlsx {
                     if c.dynamic && c.matrix.is_some() {
                         t.push_str(" ro:spill=\"true\"");
                     }
+                    self.structured.cell((f, col), t);
                     t.push_str(" table:formula=\"");
                     xml_escape(t, &x);
                     t.push('"');
@@ -2365,6 +2441,11 @@ impl Xlsx {
         let po = w.child("printOptions");
         let si = |k: &str| po.and_then(|p| p.attr(k)).is_some_and(|x| x == "1" || x == "true");
         let mut print = vec!["charts", "drawings", "objects", "zero-values"];
+        let (notes, more) = super::print_options::odf(p);
+        if notes {
+            print.insert(0, "annotations");
+        }
+        props.push_str(&more);
         if si("gridLines") {
             print.push("grid");
         }
@@ -2421,7 +2502,7 @@ impl Xlsx {
     }
 
     fn write(mut self) -> ConvResult {
-        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\"";
+        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:css3t=\"http://www.w3.org/TR/css3-text/\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\"";
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();
@@ -2469,7 +2550,7 @@ impl Xlsx {
         let fill0 = self.fills.get(x0.fill).copied().flatten();
         let (c0, p0) = self.cell_props(fill0, self.borders.get(x0.border), x0.align.as_ref(), x0.protect.as_ref());
         let mut common = String::new();
-        let data0 = self.code(x0.format).and_then(|c| numbers::to_odf("N0Defecto", &c)).map(|x| {
+        let data0 = self.code(x0.format).and_then(|c| numbers::style("N0Defecto", &c)).map(|x| {
             common.push_str(&x);
             "N0Defecto".to_string()
         });
@@ -2499,7 +2580,7 @@ impl Xlsx {
                     self.formats.entry(id).or_insert_with(|| c.to_string());
                 }
                 let name = format!("N{id}");
-                let x = numbers::to_odf(&name, &self.code(id)?)?;
+                let x = numbers::style(&name, &self.code(id)?)?;
                 common.push_str(&x);
                 Some(name)
             });
@@ -2520,8 +2601,8 @@ impl Xlsx {
                 if f.italic {
                     t.push_str(" fo:font-style=\"italic\"");
                 }
-                if f.underline.is_some() {
-                    t.push_str(" style:text-underline-style=\"solid\"");
+                if let Some(u) = f.underline {
+                    t.push_str(&underline(u));
                 }
                 if f.strike {
                     t.push_str(" style:text-line-through-style=\"solid\"");
@@ -2546,9 +2627,10 @@ impl Xlsx {
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },
         );
         let settings = format!(
-            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>{}</office:settings></office:document-settings>",
+            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item>{}</config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>{}</office:settings></office:document-settings>",
             self.views,
             escaped(&self.active),
+            if self.breaks { "<config:config-item config:name=\"ShowPageBreakPreview\" config:type=\"boolean\">true</config:config-item>" } else { "" },
             if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }
         );
         let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>");
@@ -2596,6 +2678,17 @@ impl Xlsx {
         let bytes = z.finish().map_err(|e| bad(&e))?.into_inner();
         Ok(Converted { bytes, warnings: self.warnings })
     }
+}
+
+/// The kinds of underline of Excel besides the simple one. ODF does not have those of accounting,
+/// which go lower and, under a number, take the whole cell.
+const UNDERLINES: [&str; 3] = ["double", "singleAccounting", "doubleAccounting"];
+fn underline(kind: &str) -> String {
+    format!(
+        " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"{}{}",
+        if kind.starts_with("double") { " style:text-underline-type=\"double\"" } else { "" },
+        if kind.ends_with("Accounting") { " ro:underline=\"accounting\"" } else { "" }
+    )
 }
 
 /// Two heights closer than this, in points, are the same.
@@ -2732,7 +2825,8 @@ fn threshold(v: &Node) -> (String, &'static str) {
     (val, t)
 }
 
-fn database(base: &str, extra: &str, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
+#[allow(clippy::too_many_arguments)]
+fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
     let buttons = if extra.contains("display-filter-buttons") { "" } else { " table:display-filter-buttons=\"true\"" };
     let mut o = format!("<table:database-range table:name=\"{}\" table:target-range-address=\"{}\"{buttons}{extra}", escaped(base), escaped(&range_address(sheet, &r)));
     // Each column is a list of alternatives (OR), each a list of conditions (AND).
@@ -2805,7 +2899,7 @@ fn database(base: &str, extra: &str, sheet: &str, r: (u32, u32, u32, u32), a: &N
         }
     }
     if columns.is_empty() {
-        o.push_str("/>");
+        if inside.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{inside}</table:database-range>")) }
         return o;
     }
     // AND across columns, as OR of ANDs (ODF has no other way to put an OR inside).
@@ -2818,7 +2912,7 @@ fn database(base: &str, extra: &str, sheet: &str, r: (u32, u32, u32, u32), a: &N
         [single] => y(single),
         _ => format!("<table:filter-or>{}</table:filter-or>", branches.iter().map(|r| y(r)).collect::<String>()),
     };
-    o.push_str(&format!("><table:filter>{f}</table:filter></table:database-range>"));
+    o.push_str(&format!("><table:filter>{f}</table:filter>{inside}</table:database-range>"));
     o
 }
 

@@ -358,7 +358,7 @@ impl<'a> R<'a> {
         self.props(n, "chart-properties").and_then(|p| p.attr(k)).or_else(|| self.plot.and_then(|p| p.attr(k)))
     }
     fn format(&self, n: &Node) -> String {
-        self.style(n).and_then(|s| s.attr("data-style-name")).and_then(|d| numbers::to_excel(d, &self.formats)).unwrap_or_else(|| "General".into())
+        self.style(n).and_then(|s| s.attr("data-style-name")).and_then(|d| numbers::code(d, &self.formats)).unwrap_or_else(|| "General".into())
     }
 
     /// `a:rPr`-like attributes and children of a text style, and the rotation of the text.

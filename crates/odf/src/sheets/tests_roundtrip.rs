@@ -115,7 +115,60 @@ fn sections_with_nothing_stay_so() {
     // A hidden value must not come out.
     let all = [";;;", "0;-0;;@", "0;;", "[Blue]0;[Red]-0;;", "[Red]General;General", "[mm]:ss", "[ss]", "##0.0E+0", "0.00E-00", "[$-C0A]d mmmm yyyy"];
     assert_eq!(codes(&all), all);
-    assert_eq!(codes(&["[Red]", "[$-es-ES]mmmm"]), ["[Red]General", "[$-C0A]mmmm"]);
+    let own = ["[Red]", "[$-es-ES]mmmm", "[$-F800]dddd, mmmm dd, yyyy", "[$-F400]h:mm:ss AM/PM", "_(* \"-\"??_);_(@_)", "??0.0?", "[Color12]0_x"];
+    assert_eq!(codes(&own), own);
+}
+
+#[test]
+fn what_only_excel_says_of_a_cell() {
+    let align = [
+        "horizontal=\"distributed\"", "horizontal=\"centerContinuous\"", "readingOrder=\"1\"", "horizontal=\"center\" readingOrder=\"2\"", "vertical=\"distributed\"", "vertical=\"justify\"",
+        "horizontal=\"distributed\" justifyLastLine=\"1\"",
+    ];
+    let kinds = ["<u/>", "<u val=\"double\"/>", "<u val=\"singleAccounting\"/>", "<u val=\"doubleAccounting\"/>"];
+    let fonts: String = kinds.iter().map(|u| format!("<font>{u}<sz val=\"11\"/><name val=\"Calibri\"/></font>")).collect();
+    let xfs: String = align.iter().map(|a| format!("<xf><alignment {a}/></xf>")).chain((1..=4).map(|i| format!("<xf fontId=\"{i}\"/>"))).collect();
+    let styles = format!("<fonts><font><sz val=\"11\"/><name val=\"Calibri\"/></font>{fonts}</fonts><borders><border/><border><top style=\"slantDashDot\"/><bottom style=\"mediumDashDot\"/></border></borders><cellXfs><xf/>{xfs}<xf borderId=\"1\"/></cellXfs>\
+        <dxfs><dxf><font><u val=\"doubleAccounting\"/></font></dxf></dxfs>");
+    let cells: String = (1..=12).map(|i| format!("<row r=\"{i}\"><c r=\"A{i}\" s=\"{i}\"><v>1</v></c></row>")).collect();
+    let rich = "<row r=\"13\"><c r=\"A13\" t=\"inlineStr\"><is><r><rPr><u val=\"singleAccounting\"/><sz val=\"11\"/><rFont val=\"Calibri\"/></rPr><t>a</t></r><r><t>b</t></r></is></c></row>";
+    let (o, b, w) = round(&xlsx(&styles, &format!("<sheetData>{cells}{rich}</sheetData><conditionalFormatting sqref=\"A1\"><cfRule type=\"cellIs\" dxfId=\"0\" operator=\"equal\" priority=\"1\"><formula>1</formula></cfRule></conditionalFormatting>"), ""));
+    let mut q = Package::from_bytes(b).unwrap();
+    let st = q.xml("xl/styles.xml").unwrap();
+    let sh = q.xml("xl/worksheets/sheet1.xml").unwrap();
+    let xfs: Vec<_> = st.child("cellXfs").unwrap().all_items("xf").collect();
+    let own: Vec<_> = sh.child("sheetData").unwrap().all_items("row").map(|r| xfs[r.child("c").unwrap().num::<usize>("s").unwrap_or(0)]).collect();
+    for (i, a) in align.iter().enumerate() {
+        let n = own[i].child("alignment").unwrap();
+        for x in a.split(' ') {
+            let (k, v) = x.split_once('=').unwrap();
+            assert_eq!(n.attr(k), Some(v.trim_matches('"')), "{a}");
+        }
+    }
+    for (i, u) in [None, Some("double"), Some("singleAccounting"), Some("doubleAccounting")].into_iter().enumerate() {
+        let f = st.child("fonts").unwrap().children[own[7 + i].num::<usize>("fontId").unwrap()].child("u").unwrap();
+        assert_eq!(f.attr("val"), u);
+    }
+    let x = part(&q.write().unwrap(), "xl/styles.xml");
+    has(&x, &["<top style=\"slantDashDot\">", "<bottom style=\"mediumDashDot\">", "<dxf><font><u val=\"doubleAccounting\"/>"]);
+    has(&part(&q.write().unwrap(), "xl/sharedStrings.xml"), &["<u val=\"singleAccounting\"/>"]);
+    has(&part(&o, "content.xml"), &["fo:text-align=\"justify\" css3t:text-justify=\"distribute\"", "style:vertical-align=\"justify\" loext:vertical-justify=\"distribute\"", "style:writing-mode=\"rl-tb\""]);
+    assert!(w.is_empty(), "{w:?}");
+}
+
+#[test]
+fn how_a_sheet_is_printed_and_seen() {
+    let all = ["blackAndWhite=\"1\"", "draft=\"1\"", "cellComments=\"asDisplayed\"", "errors=\"dash\""];
+    let (o, x, _) = sheet(&format!("<sheetViews><sheetView view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\" workbookViewId=\"0\"/></sheetViews><sheetData/><pageSetup {}/>", all.join(" ")));
+    has(&x, &all);
+    has(&x, &[" view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\""]);
+    has(&part(&o, "styles.xml"), &["style:print=\"annotations charts"]);
+    has(&part(&o, "settings.xml"), &["</config:config-item-map-named><config:config-item config:name=\"ActiveTable\"", "true</config:config-item><config:config-item config:name=\"ShowPageBreakPreview\""]);
+    let x = sheet("<sheetViews><sheetView view=\"pageLayout\" zoomScale=\"90\" workbookViewId=\"0\"/></sheetViews><sheetData/><pageSetup cellComments=\"atEnd\"/>").1;
+    has(&x, &[" view=\"pageLayout\" zoomScale=\"90\" zoomScaleNormal=\"100\"", "cellComments=\"atEnd\""]);
+    let x = sheet("<sheetViews><sheetView zoomScale=\"90\" workbookViewId=\"0\"><pane xSplit=\"3000\" ySplit=\"1500\" topLeftCell=\"D20\" activePane=\"bottomRight\"/></sheetView></sheetViews><sheetData/>").1;
+    has(&x, &["<sheetView tabSelected=\"1\" zoomScale=\"90\" zoomScaleNormal=\"90\" workbookViewId", "xSplit=\"3000\" ySplit=\"1500\" topLeftCell=\"D20\""]);
+    assert!(!x.contains("draft") && !x.contains("cellComments") && !x.contains(" view="), "{x}");
 }
 
 #[test]
@@ -213,4 +266,83 @@ fn links_of_many_lines() {
     assert_eq!(make(0, 2).1, 6);
     let (size, n) = make(100_000, 5000);
     assert!(size < 3_000_000 && n == 2, "{size} {n}");
+}
+
+/// The XLSX of `xlsx` with more parts.
+fn with_parts(b: &[u8], parts: &[(&str, String)]) -> Vec<u8> {
+    let mut q = Package::from_bytes(b.to_vec()).unwrap();
+    for (n, x) in parts {
+        q.set(n, x.clone().into_bytes());
+    }
+    q.write().unwrap()
+}
+fn text_cell(a: &str, t: &str) -> String {
+    format!("<c r=\"{a}\" t=\"inlineStr\"><is><t>{t}</t></is></c>")
+}
+/// A protected sheet with the table `Sales` in `A1:C4` and formulas that name it.
+fn sales(style: &str) -> Vec<u8> {
+    let half = "<c r=\"C{}\"><f>Sales[[#This Row],[Unit&#10;price]]/2</f><v>1</v></c>";
+    let sheet = format!(
+        "<sheetData><row r=\"1\">{}{}{}<c r=\"E1\"><f>SUM(Sales[[#Headers],[#Data],[Unit&#10;price]:[Half]])&amp;\"[\"</f><v>9</v></c></row><row r=\"2\">{}<c r=\"B2\" s=\"1\"><v>1</v></c>{}</row>\
+         <row r=\"3\">{}<c r=\"B3\" s=\"1\"><v>2</v></c>{}<c r=\"E3\"><f>ROWS(Sales)</f><v>2</v></c></row><row r=\"4\">{}<c r=\"B4\"><f>SUBTOTAL(109,Sales[Unit&#10;price])</f><v>3</v></c></row></sheetData><sheetProtection sheet=\"1\"/><tableParts count=\"1\"><tablePart xmlns:r=\"{REL}\" r:id=\"rId1\"/></tableParts>",
+        text_cell("A1", "Month"), text_cell("B1", "Unit&#10;price"), text_cell("C1", "Half"), text_cell("A2", "jan"), half.replace("{}", "2"), text_cell("A3", "feb"), half.replace("{}", "3"), text_cell("A4", "All")
+    );
+    let styles = "<fonts><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><fills><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders><border/></borders><cellXfs><xf/><xf numFmtId=\"2\" applyNumberFormat=\"1\"/></cellXfs>";
+    let table = format!(
+        "<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"1\" name=\"Sales\" displayName=\"Sales\" ref=\"A1:C4\" totalsRowCount=\"1\" comment=\"Hi\"><autoFilter ref=\"A1:C3\"/><tableColumns count=\"3\"><tableColumn id=\"1\" name=\"Month\" totalsRowLabel=\"All\"/>\
+         <tableColumn id=\"2\" name=\"Unit_x000a_price\" totalsRowFunction=\"sum\"/><tableColumn id=\"3\" name=\"Half\"><calculatedColumnFormula>Sales[[#This Row],[Unit&#10;price]]/2</calculatedColumnFormula></tableColumn></tableColumns>\
+         <tableStyleInfo name=\"{style}\" showFirstColumn=\"1\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/></table>"
+    );
+    let rels = format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/table\" Target=\"../tables/table1.xml\"/></Relationships>");
+    let b = xlsx(styles, &sheet, "");
+    let book = part(&b, "xl/workbook.xml").replace("</workbook>", "<definedNames><definedName name=\"Prices\">Sales[Half]</definedName></definedNames></workbook>");
+    with_parts(&b, &[("xl/workbook.xml", book), ("xl/tables/table1.xml", table), ("xl/worksheets/_rels/sheet1.xml.rels", rels)])
+}
+
+#[test]
+fn tables_come_back_as_tables() {
+    let ready = spreadsheet::for_ods(&sales("TableStyleMedium2")).unwrap().unwrap();
+    let (o, b, w) = round(&ready);
+    assert!(w.is_empty(), "{w:?}");
+    let c = part(&o, "content.xml");
+    // What others read has cells and formats.
+    has(&c, &["table:formula=\"of:=SUM([.$B$1:.$C$3])&amp;&quot;[&quot;\"", "ro:structured=\"Sales[Half]\"", "ro:structured=\"ROWS(Sales)\" table:formula=\"of:=ROWS([.$A$2:.$C$3])\"", "ro:style=\"TableStyleMedium2\"", "ro:plain=\"Default\"", "fo:background-color="]);
+    let t = part(&b, "xl/tables/table1.xml");
+    has(&t, &[
+        " name=\"Sales\" displayName=\"Sales\" ref=\"A1:C4\" comment=\"Hi\" totalsRowCount=\"1\"><autoFilter ref=\"A1:C3\"/>", "name=\"Month\" totalsRowLabel=\"All\"/>", "name=\"Unit_x000a_price\" totalsRowFunction=\"sum\"/>",
+        "<calculatedColumnFormula>Sales[[#This Row],[Unit&#10;price]]/2</calculatedColumnFormula>", "<tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"1\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/>",
+    ]);
+    let s = part(&b, "xl/worksheets/sheet1.xml");
+    has(&s, &["<f>SUM(Sales[[#Headers],[#Data],[Unit&#10;price]:[Half]])&amp;&quot;[&quot;</f>", "Sales[[#This Row],[Unit&#10;price]]/2", "ROWS(Sales)", "SUBTOTAL(109,Sales[Unit&#10;price])", "<sheetProtection"]);
+    has(&part(&b, "xl/workbook.xml"), &[">Sales[Half]</definedName>"]);
+    // The look of the table is not in the cells any more, and their own format is.
+    let x = part(&b, "xl/styles.xml");
+    assert!(!x.contains("patternType=\"solid\"") && !x.contains("<b/>"), "{x}");
+    has(&x, &["formatCode=\"0.00\""]);
+    // And again it gives the same.
+    let again = spreadsheet::for_ods(&b).unwrap().unwrap();
+    assert_eq!(part(&round(&again).1, "xl/tables/table1.xml"), t);
+}
+
+#[test]
+fn tables_that_are_not_there() {
+    let ready = spreadsheet::for_ods(&sales("Mine")).unwrap().unwrap();
+    let (o, b, w) = round(&ready);
+    assert_eq!(w.len(), 1, "{w:?}");
+    has(&part(&b, "xl/tables/table1.xml"), &["<tableStyleInfo showFirstColumn=\"1\""]);
+    // Without the table its formulas are those of the cells.
+    let c = part(&o, "content.xml").replace("ro:table=", "ro:old=").replace("table:name=\"Sales\"", "table:name=\"Other\"");
+    let b = to_xlsx(&with_parts(&o, &[("content.xml", c)])).unwrap().bytes;
+    has(&part(&b, "xl/worksheets/sheet1.xml"), &["<f>SUM($B$1:$C$3)&amp;"]);
+    assert!(!part(&b, "xl/tables/table1.xml").contains("calculated"));
+}
+
+#[test]
+fn a_very_hidden_sheet() {
+    let b = xlsx("", "<sheetData/>", "");
+    let book = part(&b, "xl/workbook.xml").replace("</sheets>", "<sheet name=\"H\" sheetId=\"2\" state=\"hidden\" r:id=\"rId3\"/><sheet name=\"V\" sheetId=\"3\" state=\"veryHidden\" r:id=\"rId4\"/></sheets>");
+    let rels = part(&b, "xl/_rels/workbook.xml.rels").replace("</Relationships>", &[3, 4].map(|i| format!("<Relationship Id=\"rId{i}\" Type=\"{REL}/worksheet\" Target=\"worksheets/sheet{i}.xml\"/>")).concat()).to_string() + "</Relationships>";
+    let s = || part(&b, "xl/worksheets/sheet1.xml");
+    let (_, b, _) = round(&with_parts(&b, &[("xl/workbook.xml", book), ("xl/_rels/workbook.xml.rels", rels), ("xl/worksheets/sheet3.xml", s()), ("xl/worksheets/sheet4.xml", s())]));
+    has(&part(&b, "xl/workbook.xml"), &["name=\"H\" sheetId=\"2\" state=\"hidden\"", "name=\"V\" sheetId=\"3\" state=\"veryHidden\""]);
 }

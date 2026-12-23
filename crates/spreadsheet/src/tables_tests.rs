@@ -176,9 +176,10 @@ fn totals_row() {
 #[test]
 fn back_to_a_range() {
     let (mut l, mut e) = sales();
-    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (1, 4, "=Tabla1[[#This Row],[Uds]]*2".into())]).unwrap();
+    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (1, 4, "=Tabla1[[#This Row],[Uds]]*2".into()), (7, 0, "=FILAS(Tabla1)".into())]).unwrap();
     e.table_to_range(&mut l, 0, 0).unwrap();
     assert!(l.sheets[0].tables.is_empty());
+    assert_eq!((l.sheets[0].formula(7, 0).as_deref(), shown(&l, "A8")), (Some("ROWS($A$2:$C$4)"), "3".into()));
     assert_eq!(l.sheets[0].formula(6, 0).as_deref(), Some("SUM($B$2:$B$4)"));
     assert_eq!(shown(&l, "A7"), "6");
     // The look stays as formats.

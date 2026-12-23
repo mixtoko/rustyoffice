@@ -1062,3 +1062,4 @@ Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como l
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Les plages autorisées d'une feuille protégée ne sont pas enregistrées en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ce qui est permis dans une feuille protégée n'est enregistré en ODS qu'en partie : ni le tri, ni la mise en forme, ni les plages autorisées.
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Les styles de tableau propres au classeur ne sont pas enregistrés en ODS : le tableau revient sans style.

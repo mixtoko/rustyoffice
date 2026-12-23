@@ -95,6 +95,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Tables saved in ODS come back as tables, with their style, totals row, calculated columns and the formulas that name them; other programs see the same cells as before. A protected sheet with a table, or a table of more than a million cells, can be saved as ODS.
+- Between XLSX and ODS more is kept: distributed and centred-across text, reading order, accounting underlines, `?` and `_x` in number formats, dates and times that follow the system, slanted dashes, very hidden sheets, draft, black and white, comments and errors when printing, page-break and page-layout views, and panes that are split without being frozen.
 - Conditional formats of so many standard deviations from the average are shown, and kept in ODS.
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.

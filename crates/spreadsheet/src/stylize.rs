@@ -261,6 +261,12 @@ impl Sheets {
         let x = self.tree.copy(&x);
         self.put("cellXfs", x).map(|i| i as u16)
     }
+    /// Style `s` with a note of the one it was made from (see `for_ods`).
+    pub fn marked(&mut self, s: u16, base: u16) -> Result<u16, String> {
+        let mut x = self.elem("cellXfs", s as usize).ok_or("estilos dañados")?;
+        x.set_attr("roBase", &base.to_string());
+        self.put("cellXfs", x).map(|i| i as u16)
+    }
     /// Style like `base` but with that change.
     pub fn derive(&mut self, base: u16, what: &Restyle) -> Result<u16, String> {
         let pre = self.pre();
