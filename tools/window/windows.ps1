@@ -20,15 +20,26 @@ $failures = [Collections.Generic.List[string]]::new()
 $shots = 0
 $VK = @{ Ctrl = 0x11; Shift = 0x10; Alt = 0x12; Win = 0x5B; Enter = 0x0D; Esc = 0x1B; Tab = 9; Home = 0x24; End = 0x23; Left = 0x25; Up = 0x26; Right = 0x27; Down = 0x28; Delete = 0x2E; F2 = 0x71; F4 = 0x73 }
 
-function Shot([string]$name) {
-    $script:shots++
-    $s = [Windows.Forms.SystemInformation]::VirtualScreen
+[Native]::Ours = @([IO.Path]::GetFileNameWithoutExtension($Exe), 'notepad')
+# What the machine opens by itself: its first questions, offers to install, dialogs of ours.
+function Tidy([string[]]$also = @()) {
+    Get-Process (@('WWAHost', 'wsl', 'OpenWith') + $also) -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Host "  closed: $($_.ProcessName)"
+        $_ | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+}
+function Capture {
     $size = [Native]::Screen(0, 0) -split 'x'
     $b = [Drawing.Bitmap]::new([int]$size[0], [int]$size[1])
     $g = [Drawing.Graphics]::FromImage($b)
     try { $g.CopyFromScreen(0, 0, 0, 0, $b.Size) } catch { Write-Host "  no screenshot: $_" }
-    $b.Save((Join-Path $Out ('{0:d2}-{1}.png' -f $script:shots, ($name -replace '[^\w-]+', '-'))))
     $g.Dispose()
+    $b
+}
+function Shot([string]$name) {
+    $script:shots++
+    $b = Capture
+    $b.Save((Join-Path $Out ('{0:d2}-{1}.png' -f $script:shots, ($name -replace '[^\w-]+', '-'))))
     $b
 }
 function Check([bool]$ok, [string]$what) {
@@ -67,17 +78,24 @@ function Start-Office([string[]]$a, [string]$title) {
     $q = @($a | ForEach-Object { "`"$_`"" })
     if ($q.Count) { Start-Process -FilePath $Exe -ArgumentList $q } else { Start-Process -FilePath $Exe }
     $w = Get-Window $title
-    # What is read in another thread, and the dictionaries: until it has nothing to do.
-    $script:before = -1.0
+    # The document is read in another thread, and the first time Windows looks at everything.
+    $t = Get-Date
+    if (-not (Wait { (Look (Capture) $w).Colours -gt 60 } 20)) { Write-Host "::warning::$($script:step): nothing to see in 20 s" }
+    Write-Host ('  seen after {0:n1} s more' -f ((Get-Date) - $t).TotalSeconds)
+    # And the dictionaries: until it has had nothing to do for a while.
+    $script:before = -1000.0; $script:quiet = 0
     Wait {
-        Start-Sleep -Milliseconds 700
+        Start-Sleep -Milliseconds 400
         $now = (Ours | Measure-Object -Sum { $_.TotalProcessorTime.TotalMilliseconds }).Sum
-        $still = $now - $script:before -lt 20
+        if ($now - $script:before -lt 5) { $script:quiet++ } else { $script:quiet = 0 }
         $script:before = $now
-        $still
+        $script:quiet -ge 3
     } 20 | Out-Null
     if (-not (Wait { [Native]::GetForegroundWindow() -eq $w.Handle } 3)) {
-        Write-Host "::warning::$($script:step): the window did not come to the front by itself"
+        Write-Host "::warning::$($script:step): the window did not come to the front by itself, but '$([Native]::Front())'"
+        Tidy
+        # Windows lets nobody take the front, but it does give it to what is restored.
+        [Native]::ShowWindow($w.Handle, 6) | Out-Null; [Native]::ShowWindow($w.Handle, 9) | Out-Null
         [Native]::SetForegroundWindow($w.Handle) | Out-Null
         Start-Sleep -Milliseconds 300
     }
@@ -100,9 +118,8 @@ function Read-Office([string]$file, [string]$kind) {
     try { [IO.StreamReader]::new($z.GetEntry('content.xml').Open()).ReadToEnd() } finally { $z.Dispose() }
 }
 function Copy-Sample([string]$name, [string]$as = $name) { $f = Join-Path $Work $as; Copy-Item (Join-Path $Samples $name) $f -Force; $f }
-# The window is painted whole: something other than a flat colour in each part of it.
-function Check-Painted([Win]$w, [string]$name) {
-    $b = Shot $name
+# What a grid of points of a window has in a screenshot, which it lets go of.
+function Look([Drawing.Bitmap]$b, [Win]$w) {
     $x, $y, $cx, $cy = [Native]::ClientOnScreen($w.Handle)
     $colours = [Collections.Generic.HashSet[int]]::new()
     $black = 0; $n = 0
@@ -114,7 +131,12 @@ function Check-Painted([Win]$w, [string]$name) {
         }
     } }
     $b.Dispose()
-    Check ($colours.Count -ge 5 -and $black -lt $n / 4) "painted ($($colours.Count) colours, $black of $n points black)"
+    @{ Colours = $colours.Count; Black = $black; Points = $n }
+}
+# The window is painted whole: something other than a flat colour in each part of it.
+function Check-Painted([Win]$w, [string]$name) {
+    $l = Look (Shot $name) $w
+    Check ($l.Colours -ge 5 -and $l.Black -lt $l.Points / 4) "painted ($($l.Colours) colours, $($l.Black) of $($l.Points) points black)"
 }
 function Check-Inside([Win]$w) {
     $l, $t, $r, $b = [Native]::Free($w.Handle)
@@ -138,7 +160,7 @@ function Step([string]$name, [scriptblock]$what) {
     $t = Get-Date
     try { & $what } catch { Check $false "$_ ($($_.InvocationInfo.ScriptLineNumber))" }
     # The next one starts clean.
-    Get-Process notepad, OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Tidy notepad
     if (@(Ours).Count) {
         Ours | Stop-Process -Force
         Start-Sleep -Milliseconds 500
@@ -152,6 +174,7 @@ function Step([string]$name, [scriptblock]$what) {
 Write-Host "Screen: $([Native]::Screen(0, 0)), then $([Native]::Screen(1920, 1080)). $([Environment]::OSVersion.VersionString), $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
 Write-Host "In front: $(([Native]::Windows(@()) | Where-Object Handle -eq ([Native]::GetForegroundWindow())).Title)"
 (Shot 'desktop').Dispose()
+Tidy
 
 Step 'launcher' {
     $w = Start-Office @() 'RustyOffice'
@@ -267,9 +290,10 @@ Step 'clipboard and save as' {
     $n = Start-Process (Join-Path $env:WINDIR 'System32\notepad.exe') -ArgumentList "`"$note`"" -PassThru
     $nw = Wait { [Native]::Windows(@()) | Where-Object { $_.Class -eq 'Notepad' } | Select-Object -First 1 }
     if (-not $nw) { throw 'Notepad did not open' }
-    [Native]::SetForegroundWindow($nw.Handle) | Out-Null; Start-Sleep 1
-    Press Ctrl, A; Press Ctrl, C; Start-Sleep -Milliseconds 300
-    Check ((Get-Clipboard -Raw).Trim() -eq $from) 'Notepad copied'
+    [Native]::SetForegroundWindow($nw.Handle) | Out-Null
+    # Its window comes some seconds before its text.
+    $ok = Wait { Start-Sleep -Milliseconds 700; Press Ctrl, A; Press Ctrl, C; Start-Sleep -Milliseconds 300; "$(Get-Clipboard -Raw)".Trim() -eq $from } 20
+    Check ([bool]$ok) 'Notepad copied'
     $w = Start-Office '--component', 'rustywriter', '--new' '*RustyWriter'
     Press Ctrl, V; Press Enter
     [Native]::Type('Copied from RustyWriter')

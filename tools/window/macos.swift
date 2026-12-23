@@ -160,7 +160,16 @@ let plain: [Character: CGKeyCode] = [
     "i": 34, "p": 35, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47, "`": 50, " ": 49, "\n": 36, "\t": 48,
 ]
 let shifted: [Character: Character] = ["!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0", "_": "-", "+": "=", ":": ";", "\"": "'", "<": ",", ">": ".", "?": "/"]
+/// Whether ours is the program in front. The machine may open windows of its own over it, with
+/// questions that a key would answer.
+func mayType() -> Bool {
+    let id = Bundle(path: app)?.bundleIdentifier
+    if wait(3, { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == id }) { return true }
+    check(false, "nothing is typed: in front there is \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody")")
+    return false
+}
 func type(_ s: String) {
+    guard mayType() else { return }
     for c in s {
         if let k = plain[c] {
             key(k)
@@ -173,11 +182,16 @@ func type(_ s: String) {
     pause(0.3)
 }
 func command(_ c: Character, _ more: CGEventFlags = []) {
+    guard mayType() else { return }
     key(plain[c]!, more.union(.maskCommand))
     pause(0.4)
 }
 let (enter, escape, tab, left, right, down, up, home): (CGKeyCode, CGKeyCode, CGKeyCode, CGKeyCode, CGKeyCode, CGKeyCode, CGKeyCode, CGKeyCode) = (36, 53, 48, 123, 124, 125, 126, 115)
-func press(_ k: CGKeyCode, _ f: CGEventFlags = []) { key(k, f); pause(0.2) }
+func press(_ k: CGKeyCode, _ f: CGEventFlags = []) {
+    guard mayType() else { return }
+    key(k, f)
+    pause(0.2)
+}
 func click(_ p: CGPoint) {
     for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
@@ -359,7 +373,7 @@ run("emoji panel") {
     press(down, .maskCommand)
     press(enter)
     type("Face ")
-    key(49, [.maskControl, .maskCommand])
+    press(49, [.maskControl, .maskCommand])
     pause(4)
     shot("emoji panel")
     type("grinning")

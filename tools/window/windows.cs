@@ -94,6 +94,18 @@ public static class Native {
     // It answers its messages.
     public static bool Answers(IntPtr w) { IntPtr r; return SendMessageTimeoutW(w, 0, IntPtr.Zero, IntPtr.Zero, 2, 5000, out r) != IntPtr.Zero; }
 
+    // The programs that may be typed in. The machine opens windows of its own over ours, with
+    // questions that a key would answer.
+    public static string[] Ours = new string[0];
+    public static string Front() {
+        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch (ArgumentException) { return ""; }
+    }
+    public static bool OursInFront() { return Array.Exists(Ours, x => string.Equals(x, Front(), StringComparison.OrdinalIgnoreCase)); }
+    static void Guard() {
+        for (int i = 0; i < 30; i++) { if (OursInFront()) return; Thread.Sleep(100); }
+        throw new Exception("nothing is typed: the window in front is of '" + Front() + "'");
+    }
     static void Send(params INPUT[] v) {
         uint n = SendInput((uint)v.Length, v, Marshal.SizeOf(typeof(INPUT)));
         if (n != v.Length) throw new Exception("SendInput: " + n + " of " + v.Length + ", error " + Marshal.GetLastWin32Error());
@@ -109,6 +121,7 @@ public static class Native {
     }
     // Presses them in order and lets them go backwards.
     public static void Chord(ushort[] vks) {
+        Guard();
         IntPtr l = Layout();
         foreach (var k in vks) Send(Key(k, false, l));
         for (int i = vks.Length - 1; i >= 0; i--) Send(Key(vks[i], true, l));
@@ -131,6 +144,7 @@ public static class Native {
     }
     // As the emoji panel and voice typing do: characters without a key.
     public static void Unicode(string s) {
+        Guard();
         foreach (char c in s) foreach (uint up in new uint[] { 0, 2 }) {
             var i = new INPUT { Type = 1 };
             i.U.Key = new KEYBDINPUT { Scan = c, Flags = 4 | up };
@@ -139,13 +153,13 @@ public static class Native {
     }
     // With the left button held, in steps, as a hand does.
     public static void Drag(int x0, int y0, int x1, int y1) {
-        Aware(); SetCursorPos(x0, y0); Thread.Sleep(100);
+        Guard(); Aware(); SetCursorPos(x0, y0); Thread.Sleep(100);
         var i = new INPUT { Type = 0 }; i.U.Mouse = new MOUSEINPUT { Flags = 2 }; Send(i);
         for (int n = 1; n <= 20; n++) { SetCursorPos(x0 + (x1 - x0) * n / 20, y0 + (y1 - y0) * n / 20); Thread.Sleep(20); }
         i.U.Mouse = new MOUSEINPUT { Flags = 4 }; Send(i);
     }
     public static void Click(int x, int y) {
-        Aware(); SetCursorPos(x, y); Thread.Sleep(60);
+        Guard(); Aware(); SetCursorPos(x, y); Thread.Sleep(60);
         foreach (uint f in new uint[] { 2, 4 }) { var i = new INPUT { Type = 0 }; i.U.Mouse = new MOUSEINPUT { Flags = f }; Send(i); }
     }
     // Changes the keyboard layout of a window, as the button of the taskbar does.
