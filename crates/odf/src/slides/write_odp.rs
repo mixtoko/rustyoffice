@@ -374,7 +374,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         let mut n = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
         n.placeholder = Some(Bookmark { class: Class::Notes, idx: None });
         n.bbox = nb;
-        n.text = Some(Body { paragraphs: l.notes.clone(), ..Default::default() });
+        n.text = Some(Box::new(Body { paragraphs: l.notes.clone(), ..Default::default() }));
         n.empty = l.notes.is_empty();
         shape(&mut body, &n, &mut ctx);
         body += "</presentation:notes></draw:page>";
@@ -957,6 +957,15 @@ pub(super) fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
     (f, pre, suf)
 }
 
+/// How a picture is flipped.
+fn mirror(b: &Rect) -> String {
+    let v = match (b.fh, b.fv) {
+        (true, true) => "horizontal vertical",
+        (true, false) => "horizontal",
+        _ => "vertical",
+    };
+    format!(" style:mirror=\"{v}\"")
+}
 /// Box with rotation: `svg:x`... or `draw:transform`.
 fn position(c: &Rect) -> String {
     let mut s = format!(" svg:width=\"{}\" svg:height=\"{}\"", cm(c.w.max(0)), cm(c.h.max(0)));
@@ -1087,7 +1096,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
-        g += &body_attrs(&Body { fitting: t.fitting, ..t.clone() }, true);
+        g += &body_attrs(&t, true);
         let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
         let est = if g.is_empty() && pp.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
@@ -1353,7 +1362,7 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
             let (bw, bh) = (v[0].w.max(1e-6), v[0].h.max(1e-6));
             let path: Vec<String> = v.iter().map(|c| geometry::odf_path_str(c, w / c.w.max(1e-6), h / c.h.max(1e-6))).collect();
             let _ = (bw, bh);
-            let areas = f.area.map_or_else(|| areas("", w, h), |[l, t, r, b]| format!(" draw:text-areas=\"{} {} {} {}\"", (w * l).round(), (h * t).round(), (w * (1. - r)).round(), (h * (1. - b)).round()));
+            let areas = f.area.as_deref().map_or_else(|| areas("", w, h), |[l, t, r, b]| format!(" draw:text-areas=\"{} {} {} {}\"", (w * l).round(), (h * t).round(), (w * (1. - r)).round(), (h * (1. - b)).round()));
             format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{areas} draw:type=\"non-primitive\"{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), path.join(" "))
         }
         Kind::Geom { prst, aj } => {

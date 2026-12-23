@@ -93,9 +93,9 @@ fn dttm(d: &str) -> Option<u32> {
     Some(min | h << 6 | day << 11 | m << 16 | (y - 1900) << 20 | week << 29)
 }
 
-/// What `o` says over what there was. Here the borders and the tabs are added to those of the style.
+/// What `o` says over what there was. Here the borders are added to those of the style.
 fn over(p: &mut PropP, o: &PropP) {
-    let (borders, tabs) = (p.borders.take(), p.tabs.take());
+    let borders = p.borders.take();
     p.over(o);
     p.borders = match (borders, &o.borders) {
         (Some(mut a), Some(b)) => {
@@ -104,15 +104,6 @@ fn over(p: &mut PropP, o: &PropP) {
                     *a = b.clone();
                 }
             }
-            Some(a)
-        }
-        (a, b) => b.clone().or(a),
-    };
-    p.tabs = match (tabs, &o.tabs) {
-        (Some(mut a), Some(b)) => {
-            a.retain(|x| !b.iter().any(|y| (x.pos - y.pos).abs() < 0.03));
-            a.extend(b.iter().cloned());
-            a.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
             Some(a)
         }
         (a, b) => b.clone().or(a),
@@ -165,6 +156,7 @@ enum End {
 
 struct RtfWriter<'a> {
     d: &'a Doc,
+    by_id: HashMap<&'a str, &'a Style>,
     o: String,
     fonts: Names,
     colors: Names,
@@ -199,6 +191,7 @@ struct RtfWriter<'a> {
 pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
     let mut w = RtfWriter {
         d,
+        by_id: d.by_id(),
         o: String::with_capacity(1 << 16),
         fonts: Names::default(),
         colors: Names::default(),
@@ -265,7 +258,7 @@ impl<'a> RtfWriter<'a> {
         }
         let mut chain = vec![];
         let mut at = Some(id);
-        while let Some(s) = at.and_then(|i| self.d.style(i)).filter(|s| chain.len() < 40 && !chain.iter().any(|x: &&Style| x.id == s.id)) {
+        while let Some(s) = at.and_then(|i| self.by_id.get(i)).copied().filter(|s| chain.len() < 40 && !chain.iter().any(|x: &&Style| x.id == s.id)) {
             chain.push(s);
             at = s.parent.as_deref();
         }
@@ -301,7 +294,7 @@ impl<'a> RtfWriter<'a> {
             let Some(n) = self.numbers.get(s.id.as_str()).copied() else { continue };
             let f = self.full(&s.id);
             let known = super::docx_write::KNOWN.iter().find(|k| k.0 == s.id || k.1 == s.id).map_or(s.name.as_str(), |k| k.2);
-            let base = s.parent.as_deref().filter(|p| d.style(p).is_some_and(|x| x.kind == s.kind)).and_then(|p| self.numbers.get(p)).copied().filter(|b| *b != n);
+            let base = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)).and_then(|p| self.numbers.get(p)).copied().filter(|b| *b != n);
             let base = base.map(|b| format!("\\sbasedon{b}")).unwrap_or_default();
             if s.kind == StyleKind::Character {
                 self.alone = true;
@@ -364,19 +357,27 @@ impl<'a> RtfWriter<'a> {
         flag("outl", is(c.shape_outline), is(b.shape_outline));
         flag("shad", is(c.shadow), is(b.shadow));
         flag("v", is(c.hidden) || hidden, is(b.hidden));
+        if let Some(r) = c.relief.filter(|r| *r != Relief::No || b.relief.is_some_and(|r| r != Relief::No)) {
+            o.push_str(match r {
+                Relief::Raised => "\\embo",
+                Relief::Sunken => "\\impr",
+                Relief::No => "\\embo0\\impr0",
+            });
+        }
+        if let Some(e) = c.emphasis.filter(|e| *e != "none" || b.emphasis.is_some_and(|e| e != "none")) {
+            o.push_str(super::looks::emphasis_rtf(e));
+        }
+        if let Some(Some(x)) = &c.border {
+            o.push_str("\\chbrdr");
+            self.border(&mut o, x);
+        }
         match (c.strike, b.strike) {
             (Some(2), _) => o.push_str("\\striked1"),
             (_, Some(2)) => o.push_str("\\striked0"),
             _ => {}
         }
         let under = match c.underline {
-            Some(Sub::Simple) => "\\ul",
-            Some(Sub::Double) => "\\uldb",
-            Some(Sub::Thick) => "\\ulth",
-            Some(Sub::Points) => "\\uld",
-            Some(Sub::Dashed) => "\\uldash",
-            Some(Sub::Wave) => "\\ulwave",
-            Some(Sub::Words) => "\\ulw",
+            Some(u) if u != Sub::No => super::looks::underline_rtf(u),
             _ if b.underline.is_some_and(|u| u != Sub::No) => "\\ulnone",
             _ => "",
         };
@@ -486,6 +487,7 @@ impl<'a> RtfWriter<'a> {
                 TabKind::Center => "\\tqc",
                 TabKind::Right => "\\tqr",
                 TabKind::Decimal => "\\tqdec",
+                TabKind::Clear => continue,
             });
             o.push_str(match t.fill {
                 Some('.') => "\\tldot",
@@ -590,16 +592,7 @@ impl<'a> RtfWriter<'a> {
         o + "}\n"
     }
     fn level(&mut self, l: &Level, o: &mut String) {
-        let nfc = match l.format {
-            NumFormat::Decimal => 0,
-            NumFormat::RomanUpper => 1,
-            NumFormat::RomanLower => 2,
-            NumFormat::UpperLetter => 3,
-            NumFormat::LowerLetter => 4,
-            NumFormat::DecimalZero => 22,
-            NumFormat::Bullet => 23,
-            NumFormat::Nothing => 255,
-        };
+        let nfc = l.format.rtf();
         let jc = match l.align {
             Align::Center => 1,
             Align::Right => 2,
@@ -951,7 +944,17 @@ impl<'a> RtfWriter<'a> {
                 let k = chosen.unwrap_or(0).min(24);
                 ("FORMDROPDOWN", format!("\\fftype2\\ffres{k}\\fftypetxt0\\ffhaslistbox{{\\*\\ffname {}}}\\ffdefres{k}{v}", name(&f.name)))
             }
-            _ => ("FORMTEXT", format!("\\fftype0\\ffres0\\fftypetxt0{{\\*\\ffname {}}}", name(&f.name))),
+            _ => {
+                let mut v = f.max.map(|n| format!("\\ffmaxlen{}", n.min(32_767))).unwrap_or_default();
+                let _ = write!(v, "{{\\*\\ffname {}}}", name(&f.name));
+                if !f.first.is_empty() {
+                    let _ = write!(v, "{{\\*\\ffdeftext {}}}", name(&f.first));
+                }
+                if !f.help.is_empty() {
+                    let _ = write!(v, "{{\\*\\ffhelptext {}}}", name(&f.help));
+                }
+                ("FORMTEXT", format!("\\fftype0\\ffres0\\ffownhelp{}\\fftypetxt0{v}", !f.help.is_empty() as u8))
+            }
         };
         format!("{{\\field{{\\*\\fldinst{{ {kind} }}{{\\*\\formfield{{{data}}}}}}}{{\\fldrslt ")
     }
@@ -1002,9 +1005,17 @@ impl<'a> RtfWriter<'a> {
     fn section(&mut self, s: &Section, i: usize) -> String {
         let p = &s.page;
         let mut o = String::from("\\sectd");
-        o.push_str(if s.continuous && i > 0 { "\\sbknone" } else { "\\sbkpage" });
+        o.push_str(match p.side {
+            _ if s.continuous && i > 0 => "\\sbknone",
+            Some(true) => "\\sbkodd",
+            Some(false) => "\\sbkeven",
+            None => "\\sbkpage",
+        });
         let m = p.margin;
         let _ = write!(o, "\\pgwsxn{}\\pghsxn{}\\margtsxn{}\\margrsxn{}\\margbsxn{}\\marglsxn{}\\headery{}\\footery{}", tw(p.width), tw(p.height), tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.header_dist), tw(p.footer_dist));
+        if p.gutter > 0. {
+            let _ = write!(o, "\\guttersxn{}", tw(p.gutter));
+        }
         if p.horizontal {
             o.push_str("\\lndscpsxn");
         }
@@ -1071,22 +1082,29 @@ impl<'a> RtfWriter<'a> {
             o.push_str("}\n");
         }
         o.push_str("{\\*\\generator RustyOffice;}");
-        if d.title.is_some() || d.author.is_some() {
+        if d.title.is_some() || d.author.is_some() || !d.core.is_empty() {
             o.push_str("{\\info");
             for (k, v) in [("title", &d.title), ("author", &d.author)] {
                 if let Some(v) = v {
                     let _ = write!(o, "{{\\{k} {}}}", name(v));
                 }
             }
+            o.push_str(&super::properties::rtf(d, &name));
             o.push('}');
         }
         o.push('\n');
         let page = d.sections.first().map(|s| s.page.clone()).unwrap_or_default();
         let m = page.margin;
-        let _ = write!(o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}{}", tw(page.width), tw(page.height), tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), if page.horizontal { "\\landscape" } else { "" });
+        let _ = write!(o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}{}", tw(page.width), tw(page.height), tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), if d.sections.iter().all(|s| s.page.horizontal) { "\\landscape" } else { "" });
         let _ = write!(o, "\\deftab{}\\viewkind1", tw(d.default_tab.unwrap_or(36.)).max(1));
         if d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()) {
             o.push_str("\\facingp");
+        }
+        if d.mirrored {
+            o.push_str("\\margmirror");
+        }
+        if d.recording {
+            o.push_str("\\revisions");
         }
         if !d.add_spacing {
             o.push_str("\\htmautsp");
@@ -1154,6 +1172,9 @@ fn instruction(f: &Field) -> String {
     }
     match f {
         Field::Page => " PAGE ".into(),
+        Field::PageAs(f) => super::properties::page_instruction(f),
+        Field::Made(saved, p) => super::properties::made_instruction(*saved, p.as_deref()),
+        Field::Info(n) => format!(" {n} "),
         Field::Pages => " NUMPAGES ".into(),
         Field::Date(None) => " DATE ".into(),
         Field::Hour(None) => " TIME ".into(),
@@ -1181,7 +1202,7 @@ fn instruction(f: &Field) -> String {
 fn figure(n: u32, f: NumFormat) -> String {
     match f {
         NumFormat::Bullet | NumFormat::Nothing => String::new(),
-        NumFormat::Decimal => n.to_string(),
+        NumFormat::Decimal | NumFormat::Other(_) => n.to_string(),
         NumFormat::DecimalZero => format!("{n:02}"),
         NumFormat::LowerLetter | NumFormat::UpperLetter => {
             let c = if f == NumFormat::LowerLetter { b'a' } else { b'A' };

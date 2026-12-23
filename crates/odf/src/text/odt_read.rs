@@ -360,6 +360,7 @@ impl<'a> Reader<'a> {
     fn read_all(&mut self, styles: &'a E) -> Result<(), String> {
         let body = self.content.path(&["office:body", "office:text"]).ok_or("No es un documento de texto ODF.")?;
         if let Some(t) = body.child("text:tracked-changes") {
+            self.doc.recording = t.attr("text:track-changes") != Some("false");
             for r in t.children("text:changed-region") {
                 if let Some(id) = r.attr("text:id").or_else(|| r.attr("xml:id")) {
                     self.changes.insert(id.to_string(), r);
@@ -368,11 +369,10 @@ impl<'a> Reader<'a> {
         }
         self.read_styles(styles);
         let meta = self.meta.child("office:meta").unwrap_or(self.meta);
-        self.doc.title = meta.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
-        self.doc.author = meta.child("meta:initial-creator").or_else(|| meta.child("dc:creator")).map(|t| t.text()).filter(|t| !t.is_empty());
-        super::user_fields::read_declared(self.content, meta, &mut self.doc);
+        super::properties::read_meta(self.content, meta, &mut self.doc);
         // Starting page: the one of the first paragraph, the standard one or the first there is.
         let first_line = self.master_pages.iter().find(|m| m.attr("style:name") == Some("Standard")).or(self.master_pages.first()).and_then(|m| m.attr("style:name")).unwrap_or("Standard").to_string();
+        self.doc.mirrored = self.master_page(&first_line).and_then(|m| self.usage(m)) == Some("mirrored");
         self.page = self.page_of(&first_line);
         self.sections.push(Section { page: self.page.clone(), continuous: false, blocks: vec![] });
         for c in body.elems() {
@@ -452,7 +452,7 @@ impl<'a> Reader<'a> {
                 _ => continue,
             };
             let id = e.attr("style:name").unwrap_or("").to_string();
-            if id.starts_with(super::odt_write::LABEL) {
+            if id.starts_with(super::odt_write::LABEL) || id == super::references::HIDDEN {
                 continue;
             }
             let size = self.size_of_run(&id, 0);
@@ -549,18 +549,8 @@ impl<'a> Reader<'a> {
         c.size = a("fo:font-size").and_then(|s| size(s, base));
         c.bold = a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600));
         c.italic = a("fo:font-style").map(|s| s == "italic" || s == "oblique");
-        if let Some(u) = a("style:text-underline-style") {
-            c.underline = Some(match u {
-                "none" => Sub::No,
-                _ if a("style:text-underline-type") == Some("double") => Sub::Double,
-                "dotted" => Sub::Points,
-                "dash" | "long-dash" | "dot-dash" | "dot-dot-dash" => Sub::Dashed,
-                "wave" => Sub::Wave,
-                _ if matches!(a("style:text-underline-width"), Some("bold" | "thick")) => Sub::Thick,
-                _ if a("style:text-underline-mode") == Some("skip-white-space") => Sub::Words,
-                _ => Sub::Simple,
-            });
-        }
+        c.underline = super::looks::odf_underline(t);
+        super::looks::from_odf(t, &mut c);
         if let Some(u) = a("style:text-underline-color").filter(|_| c.underline.is_some_and(|u| u != Sub::No)) {
             c.underline_color = hex(u);
         }
@@ -744,15 +734,7 @@ impl<'a> Reader<'a> {
             match x.n.as_str() {
                 "text:list-level-style-number" | "text:outline-level-style" => {
                     let fmt = x.attr("style:num-format").unwrap_or("");
-                    v.format = match fmt {
-                        "1" => NumFormat::Decimal,
-                        "a" => NumFormat::LowerLetter,
-                        "A" => NumFormat::UpperLetter,
-                        "i" => NumFormat::RomanLower,
-                        "I" => NumFormat::RomanUpper,
-                        "" => NumFormat::Nothing,
-                        _ => NumFormat::Decimal,
-                    };
+                    v.format = NumFormat::from_word(super::looks::word_number(fmt));
                     let show = x.attr("text:display-levels").and_then(|d| d.parse::<usize>().ok()).unwrap_or(1).clamp(1, n);
                     let numbers: Vec<String> = (n + 1 - show..=n).map(|k| format!("%{k}")).collect();
                     v.text = if v.format == NumFormat::Nothing {
@@ -760,6 +742,10 @@ impl<'a> Reader<'a> {
                     } else {
                         format!("{}{}{}", x.attr("style:num-prefix").unwrap_or(""), numbers.join("."), x.attr("style:num-suffix").unwrap_or(""))
                     };
+                    // What goes between the numbers, if it is not a point.
+                    if let Some(t) = x.attr("loext:num-list-format").filter(|t| t.contains('%') && v.format != NumFormat::Nothing).and_then(|t| super::looks::level_text(t, n)) {
+                        v.text = t;
+                    }
                     v.start = x.attr("text:start-value").and_then(|s| s.parse().ok()).unwrap_or(1);
                 }
                 "text:list-level-style-bullet" => {
@@ -809,9 +795,22 @@ impl<'a> Reader<'a> {
     fn master_page(&self, n: &str) -> Option<&'a E> {
         self.master_pages.iter().copied().find(|m| m.attr("style:name") == Some(n))
     }
+    fn usage(&self, m: &E) -> Option<&'a str> {
+        self.layout(m.attr("style:page-layout-name")?)?.attr("style:page-usage")
+    }
     fn page_of(&mut self, n: &str) -> Page {
         let mut p = Page::default();
         let Some(m) = self.master_page(n).or(self.master_pages.first().copied()) else { return p };
+        // Only of the odd pages, or of the even ones, and then the same for all of them: it is
+        // how a section that starts in one of them is said.
+        if let (Some(side @ ("right" | "left")), Some(next)) = (self.usage(m), m.attr("style:next-style-name").filter(|s| Some(*s) != m.attr("style:name")).and_then(|s| self.master_page(s))) {
+            let inside = |m: &E| m.elems().map(|x| (x.n.clone(), x.text())).collect::<Vec<_>>();
+            if !matches!(self.usage(next), Some("right" | "left")) && inside(m) == inside(next) {
+                let mut p = self.page_of(next.attr("style:name").unwrap_or(""));
+                p.side = Some(side == "right");
+                return p;
+            }
+        }
         // "First page" that leads to another one: in Word, a different first page.
         let next = m.attr("style:next-style-name").filter(|s| Some(*s) != m.attr("style:name")).and_then(|s| self.master_page(s));
         // Those that follow give the name: they are most of the pages.
@@ -826,23 +825,19 @@ impl<'a> Reader<'a> {
             for (i, k) in ["fo:margin-top", "fo:margin-right", "fo:margin-bottom", "fo:margin-left"].iter().enumerate() {
                 mg[i] = x.attr(k).or(x.attr("fo:margin")).and_then(length).unwrap_or(mg[i]).max(0.);
             }
+            p.gutter = x.attr("loext:margin-gutter").and_then(length).unwrap_or(0.).clamp(0., mg[3]);
+            mg[3] -= p.gutter;
             p.rtl = right_to_left(x);
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);
-                p.col_widths = super::typography::odt_columns(c, p.width - mg[1] - mg[3]);
+                p.col_widths = super::typography::odt_columns(c, p.width - mg[1] - mg[3] - p.gutter);
                 if !p.col_widths.is_empty() {
                     p.columns = p.col_widths.len() as u32;
                 }
                 p.col_separator = has_separator(c);
             }
-            p.page_num_format = match x.attr("style:num-format") {
-                Some("i") => Some("lowerRoman".into()),
-                Some("I") => Some("upperRoman".into()),
-                Some("a") => Some("lowerLetter".into()),
-                Some("A") => Some("upperLetter".into()),
-                _ => None,
-            };
+            p.page_num_format = x.attr("style:num-format").map(super::looks::word_number).filter(|f| !matches!(*f, "decimal" | "none")).map(String::from);
             // Border and padding are inside the margin: Word counts them in it.
             if let Some(b) = borders_of(x) {
                 for (k, i) in [(0, 0), (1, 2), (2, 3), (3, 1)] {
@@ -943,6 +938,9 @@ impl<'a> Reader<'a> {
         self.sections.push(Section { page, continuous, blocks: vec![] });
     }
 
+    fn starts_page(&self, c: &E) -> bool {
+        c.attr("text:style-name").and_then(|s| self.auto("paragraph", s)).and_then(|e| e.attr("style:master-page-name")).is_some_and(|m| !m.is_empty())
+    }
     /// The page a paragraph or table starts, if its style has one.
     fn new_page(&mut self, c: &'a E) {
         let family = if c.n == "table:table" { "table" } else { "paragraph" };
@@ -972,10 +970,10 @@ impl<'a> Reader<'a> {
                 let multi = cols.is_some_and(|c| c.1 > 1);
                 if multi {
                     let mut p = self.page.clone();
-                    p.page_num_start = None;
+                    (p.page_num_start, p.side) = (None, None);
                     let (x, n, g) = cols.unwrap();
                     p.columns = n;
-                    p.col_widths = super::typography::odt_columns(x, p.width - p.margin[1] - p.margin[3]);
+                    p.col_widths = super::typography::odt_columns(x, p.text_width());
                     p.column_gap = g.unwrap_or(p.column_gap);
                     p.col_separator = has_separator(x);
                     self.cut(p, true);
@@ -994,9 +992,14 @@ impl<'a> Reader<'a> {
                 self.set(name.into_iter().map(Block::Close).collect());
                 if multi {
                     let mut p = self.page.clone();
-                    p.page_num_start = None;
+                    (p.page_num_start, p.side) = (None, None);
                     self.cut(p, true);
                 }
+            }
+            "text:list" => {
+                let mut v = vec![];
+                self.list(c, 0, None, None, true, &mut v);
+                self.set(v);
             }
             _ if super::references::odf_index(c).is_some() => {
                 let first = c.child("text:index-body").and_then(|b| b.elems().next());
@@ -1051,7 +1054,7 @@ impl<'a> Reader<'a> {
             "text:p" | "text:h" => vec![Block::P(self.paragraph(c, None))],
             "text:list" => {
                 let mut v = vec![];
-                self.list(c, 0, None, None, &mut v);
+                self.list(c, 0, None, None, false, &mut v);
                 v
             }
             "text:numbered-paragraph" => {
@@ -1119,7 +1122,8 @@ impl<'a> Reader<'a> {
         i
     }
 
-    fn list(&mut self, e: &'a E, level: u8, style: Option<String>, inst: Option<(usize, u32)>, v: &mut Vec<Block>) {
+    /// `flow`: it goes in the body, where an item can start another page. What was before it is set.
+    fn list(&mut self, e: &'a E, level: u8, style: Option<String>, inst: Option<(usize, u32)>, flow: bool, v: &mut Vec<Block>) {
         let name = e.attr("text:style-name").map(String::from).or(style);
         let idx = match name.as_deref().and_then(|n| self.list_idx(n)) {
             Some(i) => i,
@@ -1165,11 +1169,16 @@ impl<'a> Reader<'a> {
                     "text:p" | "text:h" => {
                         let en = ListRef { list: idx, instance: inst, level: level.min(9), restart: start.take(), unnumbered: header || !first || is_list_header(x) };
                         first = false;
+                        if flow && self.starts_page(x) {
+                            let before = std::mem::take(v);
+                            self.set(before);
+                            self.new_page(x);
+                        }
                         v.push(Block::P(self.paragraph(x, Some(en))));
                     }
                     "text:list" => {
                         first = false;
-                        self.list(x, level.saturating_add(1), name.clone(), Some((idx, inst)), v)
+                        self.list(x, level.saturating_add(1), name.clone(), Some((idx, inst)), flow, v)
                     }
                     _ => v.extend(self.block(x)),
                 }
@@ -1238,6 +1247,21 @@ impl<'a> Reader<'a> {
             ins.insert(0, Ins::Break(Break::Column));
         }
         self.pointed.caption_marks(&mut ins);
+        // The number of a list looks as the text, if a single span covers it all, and as the mark.
+        let mut pc = pc;
+        let numbered = match &list {
+            Some(l) => l.list != NO_LIST && !l.unnumbered,
+            None => style.as_ref().is_some_and(|s| self.in_lists.contains(s)),
+        };
+        if numbered {
+            let marked = e.attr("loext:marker-style-name").filter(|_| self.doc.rules.iter().any(|r| r.0 == super::marks::RULE && r.1));
+            for n in [only_span(e), marked].into_iter().flatten() {
+                if let Some(t) = self.auto("text", n).and_then(|s| s.child("style:text-properties")) {
+                    let base = pc.size.or(self.doc.default_rp.size).unwrap_or(12.);
+                    pc.over(&super::marks::of_number(&self.rp_of(t, base)));
+                }
+            }
+        }
         let mut p = Paragraph { style, pp, pc, list, ins };
         super::typography::odt_word_letters(&mut p);
         p
@@ -1440,7 +1464,7 @@ impl<'a> Reader<'a> {
                     o.push(Ins::ChangeEnd(id));
                 }
             }
-            "text:page-number" => field(o, Field::Page, x, ctx),
+            "text:page-number" => field(o, x.attr("style:num-format").filter(|f| !f.is_empty()).map_or(Field::Page, |f| Field::PageAs(super::looks::word_number(f))), x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
             "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => {
                 text(o, x.text(), ctx);
@@ -1450,6 +1474,11 @@ impl<'a> Reader<'a> {
                 let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
                 field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)
             }
+            "text:creation-date" | "text:modification-date" | "text:creation-time" | "text:modification-time" => {
+                let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture).or_else(|| x.n.ends_with("time").then(|| "HH:mm:ss".into()));
+                field(o, Field::Made(x.n.starts_with("text:modification"), picture), x, ctx)
+            }
+            n if super::properties::odf_field(n).is_some() => field(o, Field::Info(super::properties::odf_field(n).unwrap_or("COMMENTS")), x, ctx),
             // The sender's details come from the user's settings, which are not the ones of
             // whoever wrote the file; LibreOffice without them shows nothing.
             n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}
@@ -1459,7 +1488,7 @@ impl<'a> Reader<'a> {
             }
             "text:title" => field(o, Field::Title, x, ctx),
             "text:subject" => field(o, Field::Subject, x, ctx),
-            "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
+            "text:initial-creator" | "text:author-name" => field(o, Field::Author, x, ctx),
             "text:file-name" => field(o, Field::File, x, ctx),
             "text:word-count" => field(o, Field::Words, x, ctx),
             "text:database-display" => match x.attr("text:column-name").filter(|n| !n.is_empty()) {
@@ -1715,14 +1744,27 @@ impl<'a> Reader<'a> {
         let middle = self.middle(img)?;
         let washout = ga("draw:color-mode") == Some("watermark");
         let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };
+        // Turned, flipped or with a line around, it is more than a picture.
+        let turned = f.attr("draw:transform").and_then(|t| turn_of(t, width, height));
+        let flipped = ["horizontal", "vertical"].map(|k| !washout && ga("style:mirror").is_some_and(|v| v.split(' ').any(|v| v == k)));
+        let drawn = ga("fo:border").and_then(border).map(|b| (b.width, b.color)).or_else(|| {
+            let color = ga("svg:stroke-color").and_then(hex)?;
+            (ga("draw:stroke") == Some("solid")).then(|| (ga("svg:stroke-width").and_then(length).unwrap_or(0.75), color))
+        });
+        let mut anchor = anchor;
+        if let (Some(a), Some((_, x, y))) = (&mut anchor, turned) {
+            (a.x, a.y) = (x, y);
+        }
         let natural = |m: &(String, Vec<u8>)| crate::slides::dimensions(&m.1).map(|(w, h, x, y)| (w as f64 / x * 72., h as f64 / y * 72.));
         let clip = ga("fo:clip").filter(|_| !washout).and_then(|c| clip_of(c, self.doc.media.get(middle).and_then(natural)?));
-        if let Some(clip) = clip {
-            use crate::slides::model::{Kind, Rect, Shape};
+        if clip.is_some() || !washout && (turned.is_some() || flipped != [false; 2] || drawn.is_some()) {
+            use crate::slides::model::{Color, Kind, Line, Rect, Shape};
+            let clip = clip.unwrap_or_default();
             let emu = |v: f32| (v as f64 * 12_700.) as i64;
-            let bbox = Rect { w: emu(width), h: emu(height), ..Default::default() };
+            let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
+            let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
-            let shape = Shape { bbox, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
+            let shape = Shape { bbox, line, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
         }
         Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }))
@@ -1757,9 +1799,12 @@ impl<'a> Reader<'a> {
 
     fn table(&mut self, t: &'a E) -> Table {
         let mut r = Table::default();
+        let text = |k: &str| t.child(k).map(|x| x.text().chars().take(4000).collect()).unwrap_or_default();
+        (r.title, r.description) = (text("table:title"), text("table:desc"));
         let ts = t.attr("table:style-name").and_then(|s| self.style_el("table", s)).and_then(|s| s.child("style:table-properties"));
         if let Some(p) = ts {
             r.width = p.attr("style:width").and_then(length);
+            r.percent = p.attr("style:rel-width").and_then(|w| w.strip_suffix('%')).and_then(|w| w.trim().parse::<f32>().ok()).filter(|w| *w > 0. && *w <= 100.);
             r.align = match p.attr("table:align") {
                 Some("center") => Some(Align::Center),
                 Some("right") => Some(Align::Right),
@@ -1781,14 +1826,14 @@ impl<'a> Reader<'a> {
         // The share of the text goes before a width that says something else, as when the page of a
         // template has changed.
         if percent && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
-            let wide = (self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.;
+            let wide = (self.page.text_width()) * share / 100.;
             let told: f32 = cols.iter().filter_map(|c| c.0).sum();
             if wide > 0. && told > 0. {
                 r.width = Some(wide);
                 cols.iter_mut().for_each(|c| c.0 = c.0.map(|w| w * wide / told));
             }
         }
-        let total = r.width.unwrap_or((self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.);
+        let total = r.width.unwrap_or((self.page.text_width()) * share / 100.);
         let rel_sum: f32 = cols.iter().filter_map(|c| c.1).sum();
         r.columns = cols
             .iter()
@@ -1818,7 +1863,7 @@ impl<'a> Reader<'a> {
             r.columns.resize(n, 0.);
         }
         if r.columns.iter().any(|c| *c <= 0.) {
-            let useful = self.page.width - self.page.margin[1] - self.page.margin[3];
+            let useful = self.page.text_width();
             let given: f32 = r.columns.iter().filter(|c| **c > 0.).sum();
             let missing = r.columns.iter().filter(|c| **c <= 0.).count() as f32;
             let rest = (r.width.unwrap_or(useful) - given).max(missing * 20.) / missing.max(1.);
@@ -1901,7 +1946,11 @@ impl<'a> Reader<'a> {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
                 // A cell formula becomes Word's formula field, with the text as its result.
-                if let Some(f) = c.attr("table:formula").and_then(ooxml::word_fields::lo_to_word) {
+                if let Some(mut f) = c.attr("table:formula").and_then(ooxml::word_fields::lo_to_word) {
+                    let format = c.attr("table:style-name").and_then(|s| self.style_el("table-cell", s)).and_then(|s| s.attr("style:data-style-name"));
+                    if let Some(code) = format.and_then(|n| self.number_code(n)).filter(|c| c != "General" && c != super::user_fields::BOOLEAN) {
+                        f.push_str(&format!(" \\# \"{}\"", code.replace('"', "'")));
+                    }
                     if let Some(Block::P(p)) = cell.blocks.first_mut() {
                         let pc = p.ins.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                         let text = p.text();
@@ -1941,6 +1990,34 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// `draw:transform` of a box: degrees clockwise and where its corner would be without turning.
+fn turn_of(t: &str, width: f32, height: f32) -> Option<(f64, f32, f32)> {
+    let num = |k: &str| t.split(k).nth(1).and_then(|r| r.trim_start().strip_prefix('(')).and_then(|r| r.split(')').next());
+    let rad = num("rotate")?.trim().parse::<f32>().ok().filter(|r| r.is_finite() && r.abs() > 1e-4)?;
+    let v: Vec<f32> = num("translate").unwrap_or("").split_whitespace().take(2).filter_map(length).collect();
+    let (tx, ty) = if let [x, y] = v[..] { (x, y) } else { (0., 0.) };
+    let (sn, cs) = rad.sin_cos();
+    let (cx, cy) = (width / 2., height / 2.);
+    Some(((-(rad as f64)).to_degrees().rem_euclid(360.), tx - cx + (cx * cs + cy * sn), ty - cy + (-cx * sn + cy * cs)))
+}
+/// The style of the span that covers a whole paragraph, if there is one.
+fn only_span(p: &E) -> Option<&str> {
+    let mut found = None;
+    for h in &p.h {
+        match h {
+            H::T(t) if t.trim().is_empty() && !t.contains('\u{a0}') => {
+                if found.is_some() && t.contains(' ') {
+                    return None;
+                }
+            }
+            H::T(_) => return None,
+            H::E(x) if x.is("text:span") && found.is_none() => found = Some(x.attr("text:style-name")?),
+            H::E(x) if x.n.starts_with("text:bookmark") && !x.n.contains("ref") || x.is("text:soft-page-break") => {}
+            H::E(_) => return None,
+        }
+    }
+    found
+}
 fn text(o: &mut Vec<Ins>, s: String, ctx: &Ctx) {
     if s.is_empty() {
         return;

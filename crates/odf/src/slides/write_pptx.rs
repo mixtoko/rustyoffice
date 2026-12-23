@@ -526,7 +526,7 @@ fn notes(l: &Slide, p: &Pres, rels: &mut Rels) -> String {
     shape(&mut x, &m, &mut ctx, Role::Layout);
     let mut n = new_placeholder(Class::Notes, Rect::default());
     n.empty = false;
-    n.text = Some(Body { paragraphs: l.notes.clone(), ..Default::default() });
+    n.text = Some(Box::new(Body { paragraphs: l.notes.clone(), ..Default::default() }));
     shape(&mut x, &n, &mut ctx, Role::Layout);
     *rels = ctx.rels;
     x.raw("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>");
@@ -708,7 +708,7 @@ fn outline(x: &mut Xml, f: &Shape) {
         _ => {
             let begin = x.0.len();
             geometry(x, &f.kind);
-            if let (Kind::Custom(_), Some([l, t, r, b])) = (&f.kind, f.area) {
+            if let (Kind::Custom(_), Some(&[l, t, r, b])) = (&f.kind, f.area.as_deref()) {
                 let v = [("wa", "w", l), ("ha", "h", t), ("we", "w", 1. - r), ("he", "h", 1. - b)].map(|(n, of, v)| format!("<a:gd name=\"{n}\" fmla=\"*/ {of} {} 100000\"/>", (v * 100_000.).round() as i64)).concat();
                 let area = x.0.split_off(begin).replacen("<a:gdLst/>", &format!("<a:gdLst>{v}</a:gdLst>"), 1).replacen("<a:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/>", "<a:rect l=\"wa\" t=\"ha\" r=\"we\" b=\"he\"/>", 1);
                 x.0 += &area;

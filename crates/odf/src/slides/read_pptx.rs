@@ -471,7 +471,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         super::table_style::each_letter(t, |l| _ = l.font.get_or_insert_with(|| c.theme.minor.clone()));
                     }
                     if f.empty {
-                        f.text = f.text.map(|t| Body { paragraphs: vec![], ..t });
+                        f.text.iter_mut().for_each(|t| t.paragraphs.clear());
                     }
                     master_def.shapes.insert(0, f);
                 }
@@ -726,7 +726,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     Some(g) if g.is("custGeom") => {
                         let size = (f.bbox.w as f64, f.bbox.h as f64);
                         let guides = render::geometry::sized_guides(g, size.0 as f32, size.1 as f32);
-                        f.area = text_area(g, &guides, size);
+                        f.area = text_area(g, &guides, size).map(Box::new);
                         Kind::Custom(paths(g, &guides))
                     }
                     Some(g) => {
@@ -829,7 +829,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
             }
             if !cu.paragraphs.is_empty() || f.placeholder.is_some() {
-                f.text = Some(cu);
+                f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {
             f.empty = true;
