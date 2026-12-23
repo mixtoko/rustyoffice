@@ -292,6 +292,30 @@ fn a_file_being_edited_is_told_to_the_others() {
     there("c.odt", false);
 }
 
+/// The command line has nobody to answer: it writes the file.
+#[test]
+fn converting_a_document_without_a_file_asks_nothing() {
+    let d = testdir::TempDir::new("file-convert-unasked");
+    for ext in ["txt", "md", "html", "rtf"] {
+        let p = d.join(&format!("a.{ext}"));
+        let mut b = Bench::new();
+        b.app.new_document();
+        b.wait();
+        edited(&mut b);
+        b.app.make(Action::Bold);
+        edited(&mut b);
+        b.app.convert_to(&p).unwrap();
+        assert!(p.exists() && b.app.prompt.is_none(), "{ext}");
+    }
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(0, 0, "=1+1".into())])).unwrap();
+    let p = d.join("a.csv");
+    b.app.convert_to(&p).unwrap();
+    assert_eq!(std::fs::read_to_string(&p).unwrap().trim_start_matches('\u{feff}').trim(), "2");
+}
+
 /// What is seen of a number may be less than what there is: a workbook that is left in a CSV leaves all of it,
 /// from the first time, in the file the later ones go on with.
 #[test]
@@ -386,7 +410,72 @@ fn what_a_text_file_loses_later_is_asked_too() {
     assert!(b.app.tabs[0].path == d.join("c.txt") && !b.app.tabs[0].is_modified());
     // The command line has nobody to ask, and says it.
     equation(&mut b);
-    b.app.tabs[0].told.clear();
+    b.app.tabs[0].told = Default::default();
     let lost = b.app.convert_to(&d.join("e.txt")).unwrap();
     assert!(!lost.is_empty() && b.app.prompt.is_none() && d.join("e.txt").exists());
+}
+
+/// 0.5.0 and 0.5.1 wrote twice the attribute of the sheet in front in the workbooks of LibreOffice: it
+/// shows that sheet empty. Opening one says so, and saving it, although nothing has changed, mends it.
+#[test]
+fn saving_mends_a_workbook_with_an_attribute_twice() {
+    let d = testdir::TempDir::new("mend-sheet");
+    let p = d.join("a.xlsx");
+    let sheet = "xl/worksheets/sheet1.xml";
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    edited(&mut b);
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, p.clone());
+    let mut q = ooxml::Package::from_bytes(std::fs::read(&p).unwrap()).unwrap();
+    let x = String::from_utf8(q.part(sheet).unwrap()).unwrap();
+    let x = x.replacen("tabSelected=\"1\"", "", 1).replacen("<sheetView ", "<sheetView tabSelected=\"1\" showZeros=\"true\" tabSelected=\"false\" ", 1);
+    assert_eq!(x.matches("tabSelected").count(), 2);
+    q.set(sheet, x.into_bytes());
+    let damaged = q.write().unwrap();
+    assert!(!testdir::package::problems(&damaged).is_empty());
+    std::fs::write(&p, &damaged).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [::spreadsheet::DAMAGED]);
+    b.app.make(Action::Save);
+    assert!(b.app.tabs[0].warnings.is_empty() && b.app.prompt.is_none(), "{:?}", b.app.tabs[0].note);
+    let saved = std::fs::read(&p).unwrap();
+    testdir::package::check("mended", &saved);
+    let text = String::from_utf8(ooxml::Package::from_bytes(saved).unwrap().part(sheet).unwrap()).unwrap();
+    assert!(text.contains("tabSelected=\"1\"") && text.contains("showZeros=\"true\"") && text.contains("78"));
+    b.app.make(Action::Save);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
+}
+
+/// What was said of a format is not known of another one that loses the same.
+#[test]
+fn what_is_lost_is_said_again_in_another_format() {
+    let d = testdir::TempDir::new("file-loses-again");
+    let docx = {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        e.write((s, s), "hola", &[]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+        q.set("word/document.xml", x.replacen("</w:p>", "<w:fldSimple w:instr=\" BARCODE 123 \"><w:r><w:t>ayer</w:t></w:r></w:fldSimple></w:p>", 1).into_bytes());
+        q.write().unwrap()
+    };
+    let mut b = Bench::new();
+    std::fs::write(d.join("t.docx"), &docx).unwrap();
+    b.app.from_template(&d.join("t.docx"));
+    b.wait();
+    edited(&mut b);
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, d.join("a.rtf"));
+    let lost = b.app.prompt.as_ref().unwrap().detail.clone();
+    assert!(lost.contains("campos"), "{lost}");
+    b.app.reply(answers(&b)[1]);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("Guardado"));
+    b.app.save_to(id, d.join("a.odt"));
+    let note = b.app.tabs[0].note.clone().unwrap();
+    assert!(b.app.tabs[0].path == d.join("a.odt") && note.contains("puede faltar") && note.contains("campos"), "{note}");
+    assert!(b.app.tabs[0].told.lost.is_empty());
 }

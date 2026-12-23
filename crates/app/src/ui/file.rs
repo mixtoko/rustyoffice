@@ -94,7 +94,7 @@ impl App {
             props: None,
             password: None,
             modify: Default::default(),
-            told: vec![],
+            told: Told::default(),
             csv: None,
         });
         self.choose(self.tabs.len() - 1);
@@ -228,7 +228,7 @@ impl App {
             return false;
         }
         let lost = self.losses(path);
-        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|t| !p.told.contains(t))) else { return false };
+        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|t| !p.told.has(path, t))) else { return false };
         // Somebody may go on writing before answering.
         self.shared.files.rtf = None;
         self.shared.files.plain = Some((p.id, path.to_path_buf()));
@@ -244,7 +244,7 @@ impl App {
         let (id, path) = self.shared.files.plain.take()?;
         self.tabs.get(self.current).filter(|p| p.id == id)?;
         let lost = self.losses(&path);
-        self.tabs.get_mut(self.current)?.told.extend(lost);
+        self.tabs.get_mut(self.current)?.told.add(&path, lost);
         self.write_to(path)
     }
     /// What the CSV of the current tab would lose, if it is saved as one.
@@ -259,7 +259,7 @@ impl App {
     /// a workbook. `true`: asked, nothing to do yet.
     fn ask_csv(&mut self) -> bool {
         let lost = self.csv_losses();
-        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|x| !p.told.iter().any(|t| t == x))) else { return false };
+        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|x| !p.told.has(&p.path, x))) else { return false };
         self.prompt = Some(Prompt {
             de: Some(p.id),
             text: "Un CSV no guarda todo lo que tiene esta hoja".into(),
@@ -271,8 +271,8 @@ impl App {
     pub(super) fn keep_csv(&mut self) -> Option<WindowCommand> {
         let lost = self.csv_losses();
         let p = self.tabs.get_mut(self.current)?;
-        p.told.extend(lost.into_iter().map(String::from));
         let path = p.path.clone();
+        p.told.add(&path, lost.into_iter().map(String::from));
         self.write_to(path)
     }
     /// Asks where to save the sheet as a workbook, or a PDF as another PDF or a drawing, and goes on with what was being done.
@@ -290,6 +290,10 @@ impl App {
     }
     /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
     fn damaged(&mut self) -> bool {
+        let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Sheet(_)) && !p.is_loading && !p.modify.locked && excel(&p.path) && p.warnings.iter().any(|a| a == ::spreadsheet::DAMAGED)) {
+            return true;
+        }
         let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         // One that asks for a password to be changed is not written over without it.
         if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && !p.modify.locked && docx(&p.path)) || !self.load_editing() {
@@ -454,7 +458,7 @@ impl App {
         let p = &self.tabs[0];
         match stamp(path) {
             after if after.is_some() && (after != before || p.path == path) => Ok(std::mem::take(&mut self.shared.files.lost)),
-            _ => Err(p.note.clone().unwrap_or_default()),
+            _ => Err(p.note.clone().or_else(|| self.prompt.as_ref().map(|q| q.text.clone())).unwrap_or_default()),
         }
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
@@ -494,7 +498,7 @@ impl App {
                             e.set_csv(std::fs::read(&p.path).unwrap_or_default(), own_tabs);
                         }
                         let b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
-                        lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.iter().any(|t| t == *x)).map(|t| crate::lang::tr(t).to_string()).collect();
+                        lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.has(&path, x)).map(|t| crate::lang::tr(t).to_string()).collect();
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(true);
                     }
@@ -506,7 +510,7 @@ impl App {
                             // A copy has what is seen. This is all there will be: a number goes with all its decimals.
                             e.set_csv(b, tabs);
                             b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
-                            lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.iter().any(|t| t == *x)).map(|t| crate::lang::tr(t).to_string()).collect();
+                            lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.has(&path, x)).map(|t| crate::lang::tr(t).to_string()).collect();
                         }
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(becomes);
@@ -566,7 +570,7 @@ impl App {
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         // What was asked about has been answered.
-        lost.retain(|t| !p.told.contains(t));
+        lost.retain(|t| !p.told.has(&path, t));
         self.shared.files.lost.clone_from(&lost);
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
@@ -596,6 +600,7 @@ impl App {
                 } else {
                     crate::file_lock::let_go(&p.path);
                 }
+                p.told.saved(&path);
                 p.path = path.clone();
                 p.title = name;
                 super::impress::names::tell(p);

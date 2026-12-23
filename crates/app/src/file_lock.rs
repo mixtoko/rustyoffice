@@ -32,9 +32,9 @@ impl Holder {
 
 /// Who else has the document open.
 pub fn holder(path: &Path) -> Option<Holder> {
-    let s = content(&beside(path)?)?;
-    let v = fields(&s);
-    if mine(&v) || left_behind(&v) {
+    let lock = beside(path)?;
+    let v = fields(&content(&lock)?);
+    if mine(&v) || matches!(owner(&lock, &v), Owner::Nobody(_)) {
         return None;
     }
     said(&v).map(|who| Holder { who, ours: v.get(4).is_some_and(|p| p.contains(OURS)) })
@@ -93,18 +93,22 @@ fn said(v: &[String]) -> Option<String> {
 fn login() -> String {
     ["USER", "LOGNAME", "USERNAME"].iter().find_map(|v| std::env::var(v).ok()).unwrap_or_default()
 }
-/// What tells this process from any other that there is or has been in this computer.
+/// What tells this process from any other that there is or has been in this computer: its number and when it
+/// began, the computer (two can have the same name) and where that number means something, as a sandbox has its own.
 fn token(pid: u32) -> String {
-    format!("{pid}-{}-{:x}", crate::recovery::start_time(pid).unwrap_or(0), place())
+    format!("{pid}-{}-{}", crate::platform::process_start(pid).unwrap_or(0), place())
 }
-/// Where process numbers mean the same: two computers can have the same name, and a sandbox has numbers of its own.
-fn place() -> u32 {
+fn computer() -> u32 {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let h = &mut DefaultHasher::new();
     "lock".hash(h);
     std::fs::read("/etc/machine-id").ok().hash(h);
-    std::fs::read_link("/proc/self/ns/pid").ok().hash(h);
     h.finish() as u32
+}
+fn place() -> String {
+    // `pid:[4026531836]`
+    let space: String = std::fs::read_link("/proc/self/ns/pid").map(|p| p.to_string_lossy().chars().filter(char::is_ascii_digit).collect()).unwrap_or_default();
+    format!("{:x}-{space}", computer())
 }
 fn profile(token: &str) -> String {
     let d = crate::settings::config_dir().map(|d| crate::platform::file_url(&d)).unwrap_or_default();
@@ -113,15 +117,42 @@ fn profile(token: &str) -> String {
 fn mine(v: &[String]) -> bool {
     v.get(4).is_some_and(|p| *p == profile(&token(std::process::id())))
 }
-/// One of ours whose process is not there any more: same computer and user.
-fn left_behind(v: &[String]) -> bool {
-    let (Some(who), Some(at), Some(p)) = (v.get(1), v.get(2), v.get(4)) else { return false };
+/// What is known of one of ours that is not of this process.
+enum Owner {
+    /// Of somebody else, or still there, or it cannot be known.
+    Somebody,
+    /// Its process is not there any more. The file is held, if it can be, so that nobody else takes it for theirs.
+    Nobody(std::fs::File),
+}
+/// While a document is edited its file is held, so what can be held has been left behind, wherever its process
+/// was: each start of a sandbox counts its processes again. Shared, as in some folders of the network, and in
+/// Windows, holding it whole does not let others read it.
+fn hold(f: &std::fs::File) -> bool {
+    cfg!(unix) && f.try_lock_shared().is_ok()
+}
+fn owner(lock: &Path, v: &[String]) -> Owner {
+    let (Some(who), Some(at), Some(p)) = (v.get(1), v.get(2), v.get(4)) else { return Owner::Somebody };
     if *who != login() || *at != crate::platform::host_name() || at.is_empty() {
-        return false;
+        return Owner::Somebody;
     }
-    let Some((pid, start)) = p.split_once(OURS).and_then(|t| t.1.strip_suffix(&format!("-{:x}", place()))).and_then(|t| t.split_once('-')) else { return false };
-    let (Ok(pid), Ok(start)) = (pid.parse::<u32>(), start.parse::<u64>()) else { return false };
-    !crate::platform::process_alive(pid) || crate::recovery::start_time(pid).is_some_and(|s| s != start)
+    let Some(t) = p.split_once(OURS).map(|t| t.1.splitn(3, '-').collect::<Vec<_>>()) else { return Owner::Somebody };
+    let [pid, start, from] = t[..] else { return Owner::Somebody };
+    let (Ok(pid), Ok(start)) = (pid.parse::<u32>(), start.parse::<u64>()) else { return Owner::Somebody };
+    if from.split('-').next() != Some(&format!("{:x}", computer())) {
+        return Owner::Somebody;
+    }
+    // Some folders only let hold what can be written.
+    let Ok(f) = std::fs::OpenOptions::new().read(true).write(true).open(lock).or_else(|_| std::fs::File::open(lock)) else { return Owner::Somebody };
+    if cfg!(unix) {
+        match f.try_lock() {
+            Ok(()) => return Owner::Nobody(f),
+            Err(std::fs::TryLockError::WouldBlock) => return Owner::Somebody,
+            // Nothing can be held there: by the process, if its number means the same here.
+            Err(std::fs::TryLockError::Error(_)) => {}
+        }
+    }
+    let gone = !crate::platform::process_alive(pid) || crate::platform::process_start(pid).is_some_and(|s| s != start);
+    if from == place() && gone { Owner::Nobody(f) } else { Owner::Somebody }
 }
 fn ours() -> String {
     let escaped = |s: &str| s.chars().filter(|c| !c.is_control()).flat_map(|c| matches!(c, ',' | ';' | '\\').then_some('\\').into_iter().chain([c])).collect::<String>();
@@ -142,33 +173,66 @@ fn apart(real: &Path) -> bool {
     let own = own.into_iter().flatten().filter(|d| d.is_absolute()).map(|d| d.canonicalize().unwrap_or(d));
     ["/tmp", "/var/tmp", "/dev/shm", "/private/tmp", "/private/var/folders"].iter().map(PathBuf::from).chain(own).any(|d| real.starts_with(d))
 }
-/// Puts ours beside a document, unless somebody else has theirs. Where it was put, and what it says.
-fn put(path: &Path) -> Option<(PathBuf, String)> {
+/// One of ours that is there.
+struct Put {
+    lock: PathBuf,
+    text: String,
+    /// Open and held while it is there.
+    file: std::fs::File,
+}
+fn create(lock: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(lock)
+}
+/// A new one in the place of one that says `text`, if that was left behind.
+fn replace(lock: &Path, text: &str) -> Option<std::fs::File> {
+    let Owner::Nobody(old) = owner(lock, &fields(text)) else { return None };
+    remove_if(lock, &old, text).then(|| create(lock).ok()).flatten()
+}
+/// Puts ours beside a document, unless somebody else has theirs.
+fn put(path: &Path) -> Option<Put> {
     use std::io::Write;
-    let (lock, text) = (beside(path)?, ours());
-    let create = || std::fs::OpenOptions::new().write(true).create_new(true).open(&lock);
-    let mut f = match create() {
+    let lock = beside(path)?;
+    let mut file = match create(&lock) {
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-            if !left_behind(&fields(&content(&lock)?)) {
-                return None;
+            let text = content(&lock)?;
+            let v = fields(&text);
+            if mine(&v) {
+                // Of this process, or of one that had its number: from now on, it is this one.
+                let file = std::fs::OpenOptions::new().read(true).write(true).open(&lock).ok()?;
+                hold(&file);
+                return Some(Put { lock, text, file });
             }
-            std::fs::remove_file(&lock).ok()?;
-            create().ok()?
+            replace(&lock, &text)?
         }
         f => f.ok()?,
     };
-    if f.write_all(text.as_bytes()).is_err() {
-        drop(f);
+    // Held before saying whose it is: until then it is nobody's, and nobody touches it.
+    hold(&file);
+    let text = ours();
+    if file.write_all(text.as_bytes()).is_err() {
         let _ = std::fs::remove_file(&lock);
         return None;
     }
-    Some((lock, text))
+    Some(Put { lock, text, file })
+}
+/// Deletes a file by its name if that is still the one that was opened, with the same text. Another process may
+/// have changed it for its own meanwhile.
+fn remove_if(lock: &Path, open: &std::fs::File, text: &str) -> bool {
+    same(lock, open) && content(lock).is_some_and(|s| s == *text) && std::fs::remove_file(lock).is_ok()
+}
+#[cfg(unix)]
+fn same(p: &Path, f: &std::fs::File) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    matches!((std::fs::symlink_metadata(p), f.metadata()), (Ok(a), Ok(b)) if (a.dev(), a.ino()) == (b.dev(), b.ino()))
+}
+/// Without a number of the file at hand, its text has to be enough.
+#[cfg(not(unix))]
+fn same(_: &Path, _: &std::fs::File) -> bool {
+    true
 }
 /// Takes it away, if it is still what was put.
-fn take_away((lock, text): &(PathBuf, String)) {
-    if content(lock).is_some_and(|s| s == *text) {
-        let _ = std::fs::remove_file(lock);
-    }
+fn take_away(x: &Put) {
+    remove_if(&x.lock, &x.file, &x.text);
 }
 
 enum Job {
@@ -178,12 +242,15 @@ enum Job {
 }
 /// The documents that are being edited, and the thread that writes for them: a folder of the network that does
 /// not answer stops nobody.
-static EDITED: Mutex<(Vec<PathBuf>, Option<Sender<Job>>)> = Mutex::new((vec![], None));
-/// Nothing to look at while no document has been edited.
-static ANY: AtomicBool = AtomicBool::new(false);
+struct Edited {
+    all: Mutex<(Vec<PathBuf>, Option<Sender<Job>>)>,
+    /// Nothing to look at while no document has been edited.
+    any: AtomicBool,
+}
+static EDITED: Edited = Edited::new();
 
 fn work(jobs: std::sync::mpsc::Receiver<Job>) {
-    let mut there: Vec<(PathBuf, (PathBuf, String))> = vec![];
+    let mut there: Vec<(PathBuf, Put)> = vec![];
     for j in jobs {
         match j {
             Job::Put(p) => {
@@ -203,62 +270,69 @@ fn work(jobs: std::sync::mpsc::Receiver<Job>) {
         }
     }
 }
-/// The document is being edited: whoever else opens it is to know.
-pub fn edited(path: &Path) {
-    let mut e = EDITED.lock().unwrap_or_else(|e| e.into_inner());
-    if e.0.iter().any(|p| p == path) {
-        return;
+impl Edited {
+    const fn new() -> Edited {
+        Edited { all: Mutex::new((vec![], None)), any: AtomicBool::new(false) }
     }
-    if e.1.is_none() {
-        let (tx, rx) = channel();
-        if std::thread::Builder::new().name("lock".into()).stack_size(256 << 10).spawn(move || work(rx)).is_err() {
+    fn all(&self) -> Option<std::sync::MutexGuard<'_, (Vec<PathBuf>, Option<Sender<Job>>)>> {
+        self.any.load(SeqCst).then(|| self.all.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+    fn edited(&self, path: &Path) {
+        let mut e = self.all.lock().unwrap_or_else(|e| e.into_inner());
+        if e.0.iter().any(|p| p == path) {
             return;
         }
-        e.1 = Some(tx);
-        ANY.store(true, SeqCst);
+        if e.1.is_none() {
+            let (tx, rx) = channel();
+            if std::thread::Builder::new().name("lock".into()).stack_size(256 << 10).spawn(move || work(rx)).is_err() {
+                return;
+            }
+            e.1 = Some(tx);
+            self.any.store(true, SeqCst);
+        }
+        e.0.push(path.to_path_buf());
+        send(&e.1, Job::Put(path.to_path_buf()));
     }
-    e.0.push(path.to_path_buf());
-    e.1.iter().for_each(|t| {
-        let _ = t.send(Job::Put(path.to_path_buf()));
-    });
+    fn saved(&self, path: &Path) {
+        if let Some(e) = self.all().filter(|e| e.0.iter().any(|p| p == path)) {
+            send(&e.1, Job::Put(path.to_path_buf()));
+        }
+    }
+    fn let_go(&self, path: &Path) {
+        let Some(mut e) = self.all() else { return };
+        if let Some(i) = e.0.iter().position(|p| p == path) {
+            let p = e.0.swap_remove(i);
+            send(&e.1, Job::TakeAway(p));
+        }
+    }
+    fn finish(&self) {
+        let Some(mut e) = self.all() else { return };
+        let (tx, rx) = channel();
+        let v = std::mem::take(&mut e.0);
+        v.into_iter().map(Job::TakeAway).chain([Job::Tell(tx)]).for_each(|j| send(&e.1, j));
+        let _ = rx.recv_timeout(Duration::from_secs(1));
+    }
+}
+fn send(to: &Option<Sender<Job>>, j: Job) {
+    if let Some(t) = to {
+        let _ = t.send(j);
+    }
+}
+/// The document is being edited: whoever else opens it is to know.
+pub fn edited(path: &Path) {
+    EDITED.edited(path);
 }
 /// It has been saved: if somebody else had theirs when it began to be edited, they may have finished.
 pub fn saved(path: &Path) {
-    if !ANY.load(SeqCst) {
-        return;
-    }
-    let e = EDITED.lock().unwrap_or_else(|e| e.into_inner());
-    if let (true, Some(t)) = (e.0.iter().any(|p| p == path), &e.1) {
-        let _ = t.send(Job::Put(path.to_path_buf()));
-    }
+    EDITED.saved(path);
 }
 /// It is not edited any more: closed, read again, or it is another file now.
 pub fn let_go(path: &Path) {
-    if !ANY.load(SeqCst) {
-        return;
-    }
-    let mut e = EDITED.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(i) = e.0.iter().position(|p| p == path) {
-        let p = e.0.swap_remove(i);
-        e.1.iter().for_each(|t| {
-            let _ = t.send(Job::TakeAway(p.clone()));
-        });
-    }
+    EDITED.let_go(path);
 }
 /// The program ends: they are taken away, without waiting long for a folder that does not answer.
 pub fn finish() {
-    if !ANY.load(SeqCst) {
-        return;
-    }
-    let mut e = EDITED.lock().unwrap_or_else(|e| e.into_inner());
-    let (tx, rx) = channel();
-    let v = std::mem::take(&mut e.0);
-    if let Some(t) = &e.1 {
-        v.into_iter().map(Job::TakeAway).chain([Job::Tell(tx)]).for_each(|j| {
-            let _ = t.send(j);
-        });
-        let _ = rx.recv_timeout(Duration::from_secs(1));
-    }
+    EDITED.finish();
 }
 
 #[cfg(test)]
@@ -295,31 +369,83 @@ mod tests {
         let s = std::fs::read_to_string(&lock).unwrap();
         let v = fields(&s);
         assert!(s.ends_with(';') && v.len() == 5 && v[3].len() == 16, "{s}");
-        assert!(mine(&v) && !left_behind(&v) && holder(&p).is_none());
-        // Another process of this computer that is still there, and one that is not.
-        let other = |pid: u32, start: u64| s.replace(&token(std::process::id()), &token(pid).replace(&format!("-{}-", crate::recovery::start_time(pid).unwrap_or(0)), &format!("-{start}-")));
-        let parent = std::os::unix::process::parent_id();
-        std::fs::write(&lock, other(parent, crate::recovery::start_time(parent).unwrap_or(0))).unwrap();
+        assert!(mine(&v) && holder(&p).is_none());
+        // Of another process, held while it is there, also from another sandbox, with numbers of its own.
+        let id = std::process::id();
+        let start = crate::platform::process_start(id).unwrap_or(0);
+        let other = |pid: u32| s.replace(&token(id), &format!("{pid}-{start}-{:x}-77", computer()));
+        std::fs::write(&lock, other(3)).unwrap();
         assert!(holder(&p).is_some_and(|h| h.ours) && put(&p).is_none());
-        // Not what was put: it stays.
+        // Not what was put: it stays, until its process ends.
         take_away(&x);
         assert!(lock.exists());
-        // The same number, but it began at another moment.
-        if cfg!(target_os = "linux") {
-            std::fs::write(&lock, other(parent, 1)).unwrap();
-            assert!(holder(&p).is_none());
-            let x = put(&p).unwrap();
-            assert!(mine(&fields(&std::fs::read_to_string(&lock).unwrap())));
-            take_away(&x);
-            assert!(!lock.exists());
-        }
+        drop(x);
+        assert!(holder(&p).is_none());
+        let x = put(&p).unwrap();
+        assert!(mine(&fields(&std::fs::read_to_string(&lock).unwrap())));
+        // One of this process that was lost is taken up again.
+        let y = put(&p).unwrap();
+        assert!(y.text == x.text);
+        take_away(&y);
+        assert!(!lock.exists());
         // The same from another computer or user cannot be known: it is theirs.
-        std::fs::write(&lock, other(parent, 1).replacen(&crate::platform::host_name(), "otherpc", 1)).unwrap();
-        assert!(holder(&p).is_some() && put(&p).is_none());
+        for t in [other(3).replacen(&crate::platform::host_name(), "otherpc", 1), other(3).replace(&format!("-{:x}-", computer()), "-1-")] {
+            std::fs::write(&lock, t).unwrap();
+            assert!(holder(&p).is_some() && put(&p).is_none());
+        }
         // Of LibreOffice, neither written over nor deleted.
         std::fs::write(&lock, ",ana,pc1,,file:///home/ana/x;").unwrap();
         assert!(put(&p).is_none() && who(&p).as_deref() == Some("ana, pc1"));
         assert_eq!(std::fs::read_to_string(&lock).unwrap(), ",ana,pc1,,file:///home/ana/x;");
+    }
+    /// Somebody else changes one left behind for theirs between looking at it and deleting it.
+    #[test]
+    #[cfg(unix)]
+    fn the_one_of_another_is_not_deleted_for_an_old_one() {
+        let d = testdir::TempDir::new("file-lock-race");
+        let lock = d.join(".~lock.a.odt#");
+        std::fs::write(&lock, "old").unwrap();
+        let old = std::fs::File::open(&lock).unwrap();
+        std::fs::write(d.join("new"), "old").unwrap();
+        std::fs::rename(d.join("new"), &lock).unwrap();
+        assert!(!remove_if(&lock, &old, "old") && lock.exists(), "another file, although it says the same");
+        let now = std::fs::File::open(&lock).unwrap();
+        assert!(!remove_if(&lock, &now, "other") && lock.exists());
+        assert!(remove_if(&lock, &now, "old") && !lock.exists());
+        // Many at once with one left behind: only one gets it.
+        let p = d.join("a.odt");
+        std::fs::write(&p, "x").unwrap();
+        for _ in 0..30 {
+            let text = ours().replace(&token(std::process::id()), &format!("3-1-{:x}-77", computer()));
+            std::fs::write(&lock, &text).unwrap();
+            let got: Vec<_> = std::thread::scope(|s| (0..6).map(|_| s.spawn(|| replace(&lock, &text))).collect::<Vec<_>>().into_iter().filter_map(|h| h.join().unwrap()).collect());
+            assert_eq!(got.len(), 1);
+            assert!(lock.exists());
+            std::fs::remove_file(&lock).unwrap();
+        }
+    }
+    #[test]
+    fn the_end_of_the_program_takes_them_away() {
+        let d = testdir::TempDir::new("file-lock-end");
+        let e = Edited::new();
+        // Nothing edited: nothing to wait for.
+        e.finish();
+        let v = ["a.odt", "b.odt"].map(|n| d.join(n));
+        for p in &v {
+            std::fs::write(p, "x").unwrap();
+            e.edited(p);
+        }
+        let start = std::time::Instant::now();
+        while !v.iter().all(|p| beside(p).unwrap().exists()) {
+            assert!(start.elapsed().as_secs() < 20);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        e.finish();
+        assert!(v.iter().all(|p| !beside(p).unwrap().exists() && p.exists()));
+        // Also those that were still going to be put.
+        v.iter().for_each(|p| e.edited(p));
+        e.finish();
+        assert!(!v.iter().any(|p| beside(p).unwrap().exists()));
     }
     #[test]
     fn a_folder_that_cannot_be_written_is_no_matter() {
