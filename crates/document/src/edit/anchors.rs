@@ -108,16 +108,17 @@ impl Editor {
         }));
         begin.retain(|k, _| end.contains(k));
         if !begin.is_empty() {
-            let mut texts = HashSet::new();
+            // The names and the comments there are already: each one is looked up once.
+            let (mut texts, mut names, mut here) = (HashSet::new(), HashSet::new(), HashSet::new());
             for r in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
                 r.walk(&mut |x| match x.local() {
-                    "bookmarkStart" => begin.retain(|k, name| !k.0 || Some(&*name) != x.attr("name").as_ref()),
-                    "commentReference" | "commentRangeStart" => begin.retain(|k, _| k.0 || Some(&k.1) != x.attr("id").as_ref()),
+                    "bookmarkStart" => names.extend(x.attr("name")),
+                    "commentReference" | "commentRangeStart" => here.extend(x.attr("id")),
                     "comment" => texts.extend(x.attr("id")),
                     _ => {}
                 });
             }
-            begin.retain(|k, name| if k.0 { !name.is_empty() } else { in_body && texts.contains(&k.1) });
+            begin.retain(|k, name| if k.0 { !name.is_empty() && !names.contains(name) } else { in_body && texts.contains(&k.1) && !here.contains(&k.1) });
         }
         // The numbers of the bookmarks are those of the changes too: they get new ones.
         let mut numbers: HashMap<Anchor, String> = HashMap::new();

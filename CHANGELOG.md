@@ -31,6 +31,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - An ODP or ODS made to hang the program with charts of thousands of ranges is opened at once.
+- ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
 - A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.
 - **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
   one was right here and in Word.
