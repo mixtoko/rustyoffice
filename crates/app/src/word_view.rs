@@ -548,7 +548,8 @@ impl WordView {
                     s.push('\n');
                 }
             }
-            let remaining = search::MAX_MATCHES.saturating_sub(self.matches.len());
+            let first = self.matches.len();
+            let remaining = search::MAX_MATCHES.saturating_sub(first);
             for (a, b) in master.find_matches_up_to(&s, remaining) {
                 let (k0, k1) = (position.partition_point(|x| x.0 < a), position.partition_point(|x| x.0 < b));
                 let mut r: Vec<(usize, usize, usize)> = vec![];
@@ -565,6 +566,14 @@ impl WordView {
                     self.matches.push((i, r));
                 }
             }
+            // The header and the footer come before the text in the page: they are left for the end.
+            let editing = self.editing.as_ref();
+            self.matches[first..].sort_by_key(|h| {
+                h.1.first().and_then(|q| p.texts.get(q.0)).is_some_and(|t| match editing {
+                    Some(e) if t.source.p != 0 => e.ed.in_story(t.source.p),
+                    _ => t.y + t.h <= p.margin[0] || t.y >= p.height - p.margin[2],
+                })
+            });
         }
     }
     pub fn next(&mut self, d: i32) {
