@@ -30,6 +30,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **The donation notice is in the language of the interface**, and in RustyWriter the ruler no longer covers it.
+- **Windows: windows have the icon of their application** in the title bar, the taskbar and Alt+Tab.
+- **Windows and macOS: a new window fits on the screen**: on a laptop at 150 %, its bottom was under the taskbar.
+- **The emoji panel, dictation, the touch keyboard and programs that expand abbreviations write in the document** on Windows and macOS.
+  They wrote nothing. On Windows, neither did the same accent pressed twice (`´´`, `^^`).
+- **Shortcuts work with Greek, Cyrillic, Arabic and Hebrew keyboards**: Ctrl+S did nothing with them.
+- PDF: a font of which only spaces are used no longer makes some readers complain.
+- **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
+- **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.
+  With any doubt (another program's drawing, a script, a text that does not fit) it still does.
 - An ODP or ODS made to hang the program with charts of thousands of ranges is opened at once.
 - A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.
 - **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
