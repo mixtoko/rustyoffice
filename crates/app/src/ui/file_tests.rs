@@ -77,7 +77,7 @@ fn a_save_that_fails_is_asked_about() {
     m.set_readonly(true);
     std::fs::set_permissions(&p, m).unwrap();
     b.app.make(Action::Save);
-    assert_eq!(answers(&b), [Action::SaveAs, Action::Overwrite, Action::Cancelled]);
+    assert_eq!(answers(&b), [Action::SaveAs, Action::Save, Action::Cancelled]);
     assert_eq!(b.app.prompt.as_ref().unwrap().detail, "el archivo es de solo lectura");
     assert!(b.app.tabs[0].is_modified());
     assert_eq!(std::fs::read(&p).unwrap(), before);
@@ -88,13 +88,40 @@ fn a_save_that_fails_is_asked_about() {
     assert_eq!(c.app.tabs[0].note.as_deref(), Some("Archivo de solo lectura: para guardar cambios usa Guardar como"));
     // Trying again once it can be written.
     std::fs::set_permissions(&p, free).unwrap();
-    b.app.reply(Action::Overwrite);
+    b.app.reply(Action::Save);
     assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
     assert_ne!(std::fs::read(&p).unwrap(), before);
     // To a folder that is not there there is nothing to try again.
     let id = b.app.tabs[0].id;
     b.app.save_to(id, d.join("no").join("a.docx"));
     assert_eq!(answers(&b), [Action::SaveAs, Action::Cancelled]);
+}
+
+/// Somebody else saves it while it could not be written here.
+#[test]
+fn trying_again_looks_at_the_file() {
+    let d = testdir::TempDir::new("file-again");
+    let p = samples(&d).remove(0);
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    edited(&mut b);
+    let theirs = [std::fs::read(&p).unwrap(), b"theirs".to_vec()].concat();
+    let free = std::fs::metadata(&p).unwrap().permissions();
+    let mut m = free.clone();
+    m.set_readonly(true);
+    std::fs::set_permissions(&p, m).unwrap();
+    b.app.make(Action::Save);
+    assert!(b.app.prompt.is_some());
+    std::fs::set_permissions(&p, free).unwrap();
+    std::fs::write(&p, &theirs).unwrap();
+    b.app.reply(answers(&b)[1]);
+    assert_eq!(std::fs::read(&p).unwrap(), theirs);
+    assert_eq!(b.app.prompt.as_ref().unwrap().text, "Otro programa ha cambiado el archivo");
+    // Enter does not write over it either.
+    assert_eq!(answers(&b), [Action::SaveAs, Action::Overwrite, Action::Cancelled]);
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert_eq!(std::fs::read(&p).unwrap(), theirs);
 }
 
 #[test]
@@ -119,6 +146,21 @@ fn a_file_that_libreoffice_has_open_is_told() {
     b.app.make(Action::Save);
     assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified());
     assert!(lock.exists());
+    // Another file, chosen in Save As: asked every time, before writing.
+    let to = d.join("b.odt");
+    std::fs::write(&to, "theirs").unwrap();
+    std::fs::write(d.join(".~lock.b.odt#"), ",eva,pc2,,;").unwrap();
+    let id = b.app.tabs[0].id;
+    for _ in 0..2 {
+        b.app.handle_event(Event::Save(id, Some(to.clone())));
+        assert!(b.app.prompt.as_ref().unwrap().text.contains("eva, pc2"));
+        b.app.key(Key::Enter, Mods::default(), None);
+        assert!(b.app.prompt.is_none() && std::fs::read(&to).unwrap() == b"theirs");
+    }
+    b.app.handle_event(Event::Save(id, Some(to.clone())));
+    b.app.reply(answers(&b)[1]);
+    assert!(b.app.prompt.is_none() && b.app.tabs[0].path == to, "{:?}", b.app.tabs[0].note);
+    assert_ne!(std::fs::read(&to).unwrap(), b"theirs");
 }
 
 #[test]

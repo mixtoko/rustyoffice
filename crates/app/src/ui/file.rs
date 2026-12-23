@@ -15,6 +15,9 @@ pub enum After {
     SaveAll,
     CloseAll,
 }
+/// Answer to a file chosen to save to that another program has open.
+const OVER: Action = Action::Shared(super::shared::Cmd::File(super::shared::files::Op::SaveOver));
+
 pub(super) struct Prompt {
     /// Tab the question is about.
     pub de: Option<u64>,
@@ -102,10 +105,23 @@ impl App {
     /// Does what was answered, on the tab the question was about, even if another one is showing now.
     pub(super) fn reply(&mut self, a: Action) -> Option<WindowCommand> {
         let p = self.prompt.take()?;
+        self.prompt_at = None;
+        let over = self.shared.files.over.take().filter(|_| p.buttons.iter().any(|b| b.1 == OVER));
         if a == Action::Cancelled {
             self.lost_dismissed(&p);
+            if let Some(id) = p.de {
+                self.password_failure_dismissed(id);
+            }
+            // As if no file had been chosen.
+            if let Some((id, purpose, _)) = over {
+                return self.handle_event(purpose.answer(id, None));
+            }
+        } else if let Some((id, purpose, path)) = over {
+            self.shared.files.over_told = true;
+            let r = self.handle_event(purpose.answer(id, Some(path)));
+            self.shared.files.over_told = false;
+            return r;
         }
-        self.prompt_at = None;
         if let Some(id) = p.de.filter(|_| a != Action::Cancelled) {
             let i = self.tabs.iter().position(|p| p.id == id)?;
             if i != self.current {
@@ -212,7 +228,27 @@ impl App {
             de: Some(p.id),
             text: text.into(),
             detail: detail.into(),
-            buttons: vec![(again, overwrite), ("Guardar como…", elsewhere), ("Cancelar", Action::Cancelled)],
+            // The first one is what Enter does: never losing what somebody else wrote.
+            buttons: if p.path.exists() { vec![("Guardar como…", elsewhere), (again, overwrite), ("Cancelar", Action::Cancelled)] } else { vec![(again, overwrite), ("Guardar como…", elsewhere), ("Cancelar", Action::Cancelled)] },
+        });
+        true
+    }
+    /// The file chosen to save to is another one, that LibreOffice has open: says so. `true`: asked, nothing
+    /// to do yet.
+    pub(super) fn asks_over(&mut self, id: u64, purpose: SavePurpose, path: Option<&Path>) -> bool {
+        let Some(path) = path.filter(|_| !self.shared.files.over_told) else { return false };
+        let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
+        // Its own file: once is enough, as on saving.
+        if self.tabs.iter().any(|p| p.id == id && self.shared.files.shared_told.contains(&id) && real(&p.path) == real(path)) {
+            return false;
+        }
+        let Some(who) = path.exists().then(|| crate::file_lock::holder(path)).flatten() else { return false };
+        self.shared.files.over = Some((id, purpose, path.to_path_buf()));
+        self.prompt = Some(Prompt {
+            de: Some(id),
+            text: trf!("LibreOffice tiene abierto este archivo ({})", who),
+            detail: "Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.".into(),
+            buttons: vec![("Cancelar", Action::Cancelled), ("Guardar de todos modos", OVER)],
         });
         true
     }
@@ -492,9 +528,11 @@ impl App {
                 if copying {
                     buttons = vec![("Cerrar", Action::Cancelled)];
                 } else if p.path == path {
-                    buttons.insert(1, ("Reintentar", Action::Overwrite));
+                    // Looking at it again: somebody may have saved it meanwhile.
+                    buttons.insert(1, ("Reintentar", Action::Save));
                 }
                 self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::message(&e).into_owned(), buttons });
+                self.password.write_failed = Some(p.id);
                 None
             }
         }

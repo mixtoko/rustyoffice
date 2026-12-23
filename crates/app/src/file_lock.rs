@@ -18,6 +18,10 @@ pub fn holder(path: &Path) -> Option<String> {
     std::fs::File::open(lock).ok()?.take(MOST).read_to_end(&mut b).ok()?;
     said(&String::from_utf8_lossy(&b))
 }
+/// The characters that change the direction of the text: they would turn the message around.
+fn turns(c: char) -> bool {
+    matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
 /// `name,login,computer,date,profile;`, with a backslash before the commas of each.
 fn said(s: &str) -> Option<String> {
     let mut v = vec![String::new()];
@@ -29,7 +33,7 @@ fn said(s: &str) -> Option<String> {
             _ => {
                 let x = if x == '\\' { c.next().unwrap_or(' ') } else { x };
                 if let Some(f) = v.last_mut().filter(|f| f.len() < 60) {
-                    f.push(if x.is_control() { ' ' } else { x });
+                    f.push(if x.is_control() || turns(x) { ' ' } else { x });
                 }
             }
         }
@@ -50,7 +54,8 @@ mod tests {
         assert_eq!(said(",ana,pc1,,;").as_deref(), Some("ana, pc1"));
         assert_eq!(said(",,,;"), None);
         assert_eq!(said(""), None);
-        assert!(said(&"\u{202e}x\n,\\".repeat(500)).is_some_and(|s| s.len() < 140 && !s.contains('\n')));
+        assert!(said(&"\u{202e}x\n,\\".repeat(500)).is_some_and(|s| s.len() < 140 && !s.contains('\n') && !s.contains(turns)));
+        assert_eq!(said("A\u{2067}na\u{2069},,p\u{202a}c;").as_deref(), Some("A na, p c"));
         let d = testdir::TempDir::new("file-lock");
         std::fs::create_dir_all(&d).unwrap();
         let p = d.join("año 1.odt");
