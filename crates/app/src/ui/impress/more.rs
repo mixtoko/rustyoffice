@@ -80,8 +80,8 @@ pub(in crate::ui) struct Extra {
     pub mods: Mods,
     /// A shape clicked with Shift that was already chosen: if it is not dragged, it is left out.
     pub unpick: Option<u32>,
-    /// A text box just drawn, and its slide: left empty, it goes away.
-    pub fresh: Option<(usize, u32)>,
+    /// A text box just drawn, its slide and the step it was: left empty, it goes away.
+    pub fresh: Option<(usize, u32, Option<u64>)>,
     /// A picture to export, chosen in its dialog.
     pub export: Option<super::stroke::draw_image::Job>,
     /// Shapes the next picture chosen will fill.

@@ -42,7 +42,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   - Shift+drag moves a chosen shape straight (it was left out instead), and a frame drawn with Shift adds to what is chosen.
   - Several shapes are mirrored and turned as one, and a turned shape leans to the other side in the mirror.
   - One place forward or back goes past the next shape that covers it, not past one that is somewhere else.
-  - A text box left empty goes away, and dragging the first side of a polygon or a polyline draws it.
+  - A text box left empty goes away without a step to undo, and dragging the first side of a polygon or a polyline draws it.
 - **ODG and ODP: LibreOffice's own shapes** (its arrows, callouts and others) are saved as they were, with their handles. They came
   out as polygons.
 - **PDF opened to correct it:** the text of an item of a list stays at its distance from the bullet and its lines are one text; justified

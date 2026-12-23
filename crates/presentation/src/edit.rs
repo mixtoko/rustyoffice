@@ -739,6 +739,20 @@ impl Editor {
             p.opened = None;
         }
     }
+    /// The last step that can be undone.
+    pub fn last_step(&self) -> Option<u64> {
+        self.done.last().map(|p| p.id)
+    }
+    /// Deletes a shape that was put in at `step` and came to nothing. If all is then as before it,
+    /// there is nothing left to undo.
+    pub fn take_back(&mut self, i: usize, id: u32, step: Option<u64>) -> R<()> {
+        self.delete_shapes(i, &[id])?;
+        let at = self.done.iter().position(|p| Some(p.id) == step).filter(|k| self.inside.is_none() && self.state.same(&self.done[*k].before));
+        if let Some(p) = at.and_then(|k| self.done.drain(k..).next()) {
+            self.state = p.before;
+        }
+        Ok(())
+    }
     pub fn undo(&mut self, redo: bool) -> bool {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let now = self.raw_state();

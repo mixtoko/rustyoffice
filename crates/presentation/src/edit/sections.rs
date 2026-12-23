@@ -268,6 +268,45 @@ mod tests {
         e.delete_slide(6).unwrap();
         are(&e, &[(0, "First"), (3, "A & b")]);
     }
+    /// PowerPoint offers to repair a file whose sections name a slide that is not there, or lack one.
+    #[test]
+    fn the_list_of_a_file_follows_every_change() {
+        let mut e = deck(5);
+        e.add_section(1, "A", "First").unwrap();
+        e.add_section(3, "B", "First").unwrap();
+        let mut e = in_file(&mut e).1;
+        let right = |e: &mut Editor| {
+            let now: Vec<u32> = e.state.slides.iter().map(|d| d.sid).collect();
+            assert_eq!(in_file(e).0, now);
+        };
+        type Change = fn(&mut Editor);
+        let all: [Change; 9] = [
+            |e| e.delete_slide(3).unwrap(),
+            |e| drop(e.duplicate(2).unwrap()),
+            |e| drop(e.new_slide(Some(0), 0).unwrap()),
+            |e| drop(e.move_slides(&[0, 2], 5).unwrap()),
+            |e| e.move_slide(4, 0).unwrap(),
+            |e| drop(e.move_section(1, false).unwrap()),
+            |e| e.remove_section(0).unwrap(),
+            |e| {
+                let b = e.slides_bytes(&[0, 1]).unwrap();
+                let mut from = Editor::new(b).unwrap();
+                assert!(from.sections().is_empty());
+                e.import_slides(&mut from, &[0, 1], 2, true).unwrap();
+            },
+            |e| (0..2).for_each(|_| e.delete_slide(0).unwrap()),
+        ];
+        for f in all {
+            let n = e.undo_steps();
+            f(&mut e);
+            right(&mut e);
+            let done = e.undo_steps() - n;
+            (0..done).for_each(|_| assert!(e.undo(false)));
+            right(&mut e);
+            (0..done).for_each(|_| assert!(e.undo(true)));
+            right(&mut e);
+        }
+    }
     #[test]
     fn sections_are_renamed_moved_and_removed() {
         let mut e = deck(6);
