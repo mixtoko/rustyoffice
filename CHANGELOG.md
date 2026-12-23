@@ -9,9 +9,27 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
+### Fixed
+- **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
+- **Typing in the header of a long document no longer jumps to another page.**
+- Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
+  however much they are enlarged. A drawing with 3,000 ellipses makes a PDF four times smaller.
+### RustyImpress and RustyDraw
+- The Area dialog edits gradients of up to ten colours, each with its transparency and its place, straight, mirrored, radial or
+  rectangular and from any centre; patterns of two colours; and pictures stretched, filling without distortion, tiled or once.
+  Accepting it no longer reduces a gradient to its first and last colours.
+- Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
+- Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
 - What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
 - New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
   Spanish.
+### In every app
+- **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
+  program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
+  new one or takes it from a file. What is of other programs is never run: RustyOffice says what it is and saves a copy of it.
+- RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
+  align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
+- Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
 
 ## [0.5.0-alpha] - 2026-12-23
 

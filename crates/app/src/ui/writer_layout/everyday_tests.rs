@@ -270,6 +270,54 @@ fn style_from_the_selection() {
     assert_eq!(sizes, [40., 40.]);
 }
 
+/// In a long document, whose other pages are laid out later, the view went to one of them.
+#[test]
+fn typing_in_a_header_stays_on_its_page() {
+    let mut b = bench("uno");
+    for _ in 0..50 {
+        b.app.key(Key::Enter, Mods { ctrl: true, ..Default::default() }, None);
+        b.app.key(Key::Char('a'), Mods::default(), Some("a"));
+    }
+    b.paint();
+    let words = |b: &mut Bench, page: usize| {
+        for c in "La casa ".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+            assert_eq!(vw(b).cursor_page(), page + 1, "{c}");
+        }
+        b.app.key(Key::Backspace, Mods::default(), None);
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(vw(b).cursor_page(), page + 1);
+    };
+    // The header and the footer: made on the first page, and written on one in the middle.
+    for page in [0, 20] {
+        for y in [20., 825.] {
+            vw(&mut b).cursor_to_page(page);
+            let from = vw(&mut b).current_selection();
+            let r = vw(&mut b).to_screen(page, [300., y, 0., 0.]);
+            vw(&mut b).shift(0., r[1] as f64 - 300.);
+            b.paint();
+            let r = vw(&mut b).to_screen(page, [300., y, 0., 0.]);
+            for times in [1, 2] {
+                b.app.press(r[0], r[1], Mods::default(), times);
+                b.app.release(r[0], r[1]);
+            }
+            b.paint();
+            assert!(vw(&mut b).editing_story(), "{page} {y}");
+            words(&mut b, page);
+            b.app.key(Key::Esc, Mods::default(), None);
+            b.paint();
+            assert!(!vw(&mut b).editing_story());
+            assert_eq!(vw(&mut b).cursor_page(), page + 1);
+            assert_eq!(vw(&mut b).current_selection().map(|s| s.1.p), from.map(|s| s.1.p));
+        }
+    }
+    // And a footnote.
+    vw(&mut b).cursor_to_page(20);
+    b.app.make(Action::Writer(crate::ui::writer::Extra::Note(false)));
+    words(&mut b, 20);
+}
+
 #[test]
 fn leaving_the_header_goes_back_to_the_text() {
     let mut b = bench("cuerpo");

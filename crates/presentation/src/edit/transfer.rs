@@ -1,7 +1,7 @@
 //! Copied shapes as bytes, to paste them still editable in another window or program instance
 //! (RustyDraw to RustyImpress and back): the shapes' XML with its namespaces, and the pictures
-//! and media they use carried inside, and the charts with their workbooks. What cannot travel
-//! (diagrams, embedded objects) is left out with the shapes that use it. The bytes come from another process: limits apply.
+//! and media they use carried inside, the documents inside objects, and the charts with their workbooks. What cannot travel
+//! (diagrams) is left out with the shapes that use it. The bytes come from another process: limits apply.
 use super::*;
 use ooxml::chart::{carry, parts};
 use ooxml::tree::{escape, Tree};
@@ -12,7 +12,7 @@ const MAX_RECORDS: usize = 4096;
 const MAX_THEME: usize = 4 << 20;
 const MAX_CHARTS: usize = 200;
 /// Relationships whose target travels with the shapes.
-const CARRIED: [&str; 4] = ["image", "media", "video", "audio"];
+const CARRIED: [&str; 6] = ["image", "media", "video", "audio", "package", "oleObject"];
 /// Extensions a carried part may have, with the content type it is saved with: neither comes
 /// from the clipboard as it is.
 const TYPES: [(&str, &str); 18] = [
@@ -367,6 +367,20 @@ impl Editor {
                 continue;
             }
             let _ = ctype;
+            if matches!(kind.as_str(), "package" | "oleObject") {
+                // What it is comes from what it has, not from what they say.
+                let (ext, ctype) = match ooxml::embedded::format(&data) {
+                    Some(f) => (f.ext, f.content),
+                    None => ("bin", "application/vnd.openxmlformats-officedocument.oleObject"),
+                };
+                let part = self.free_part("ppt/embeddings", "objeto", ext);
+                let kind = ooxml::embedded::relationship(&data).to_string();
+                self.q.set(&part, data);
+                self.added.push((part.clone(), ctype.to_string()));
+                self.charts.push(part.clone());
+                relationships.insert(id, ooxml::Relationship { kind, target: part, external: false });
+                continue;
+            }
             let ext = target.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).unwrap_or_default();
             // Only known kinds of pictures and media, with their own content type.
             let Some((ext, ctype)) = TYPES.iter().find(|t| t.0 == ext) else { continue };

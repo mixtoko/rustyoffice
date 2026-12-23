@@ -96,6 +96,14 @@ impl App {
     pub(in crate::ui) fn object_selected(&self) -> bool {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }
+    /// Chooses an object, where it is now.
+    pub(in crate::ui) fn choose_object(&mut self, id: u32) {
+        let tab = self.layout_tab();
+        let Some(v) = self.vw_layout() else { return };
+        if let Some(ov) = v.find_object(id, 0) {
+            self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
+        }
+    }
     /// The chosen object, with its place brought up to date.
     pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
@@ -369,8 +377,9 @@ impl App {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
         }
         let groups = self.group_options();
-        // A group has no border of its own.
-        if !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
+        let inside = self.object_choices();
+        // A group has no border of its own, nor has an object.
+        if inside.is_empty() && !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
         }
         if i.shape {
@@ -382,6 +391,7 @@ impl App {
             m.extend(groups);
         }
         m.extend([op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
+        m.splice(0..0, inside);
         self.menu_pos = (x, y);
         self.open_menu(x, y, m);
         true

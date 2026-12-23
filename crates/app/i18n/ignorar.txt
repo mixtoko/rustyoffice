@@ -249,3 +249,17 @@ tiene DOCTYPE
 falta /Size
 falta content.xml
 sin fecha
+Adobe Acrobat
+AutoCAD
+ChemDraw
+CorelDRAW
+Foxit
+MathType
+Microsoft Equation
+Microsoft Excel
+Microsoft PowerPoint
+Microsoft Project
+Microsoft Visio
+Microsoft Word
+Origin
+LibreOffice

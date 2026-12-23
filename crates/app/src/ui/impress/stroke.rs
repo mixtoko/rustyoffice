@@ -1029,6 +1029,8 @@ mod draw_page;
 pub(super) mod draw_image;
 #[path = "draw_names.rs"]
 pub(super) mod draw_names;
+#[path = "draw_area.rs"]
+pub(super) mod draw_area;
 #[path = "draw_style.rs"]
 pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]

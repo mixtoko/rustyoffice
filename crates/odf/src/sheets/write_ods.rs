@@ -2304,9 +2304,10 @@ impl Xlsx {
                 None
             };
             let rels = own.as_ref().unwrap_or(&rels);
-            if several.is_some() {
-                self.warning("Los grupos de formas se guardan en ODS como formas sueltas.");
+            if several.is_some() && a.child("grpSp").is_none() {
+                self.warning("Los diagramas SmartArt se guardan en ODS como grupos de formas.");
             }
+            let mut together = several.is_some().then(String::new);
             let pieces: Vec<(Option<[f32; 4]>, Node)> = match several {
                 Some(v) => v.into_iter().map(|(p, n)| (Some(p), anchored(n))).collect(),
                 None => vec![(None, a.clone())],
@@ -2336,7 +2337,7 @@ impl Xlsx {
                     let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
                     let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
                     self.charts.push((name, c.xml));
-                    (x, "Gráfico")
+                    (x, ooxml::word("Gráfico"))
                 } else if let Some(pic) = a.find("pic") {
                     let blip = pic.find("blip");
                     let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && *self.vectors.entry(r.target.to_ascii_lowercase()).or_insert_with(|| q.part(&r.target).is_ok_and(|b| render::svg::readable(&b))));
@@ -2365,16 +2366,17 @@ impl Xlsx {
                         style = format!("grPicture{}", self.placed);
                         self.auto.push_str(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"{seen}/></style:style>"));
                     }
-                    (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), "Imagen")
+                    (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), ooxml::word("Imagen"))
                 } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
                     let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes });
                     self.auto.push_str(&styles);
-                    match cell {
-                        Some(c) => frames.entry(c).or_default().push_str(&xml),
-                        None => o.push_str(&xml),
+                    match (&mut together, cell) {
+                        (Some(g), _) => g.push_str(&xml),
+                        (None, Some(c)) => frames.entry(c).or_default().push_str(&xml),
+                        _ => o.push_str(&xml),
                     }
                     continue;
                 } else {
@@ -2393,9 +2395,21 @@ impl Xlsx {
                     cm(x),
                     cm(y)
                 );
+                match (&mut together, cell) {
+                    (Some(g), _) => g.push_str(&frame),
+                    (None, Some(c)) => frames.entry(c).or_default().push_str(&frame),
+                    _ => o.push_str(&frame),
+                }
+            }
+            if let Some(inside) = together.filter(|g| !g.is_empty()) {
+                let who = |k: &str| a.child("grpSp").and_then(|g| g.child("nvGrpSpPr")?.child("cNvPr")?.attr(k)).filter(|v| !v.is_empty());
+                let name = who("name").unwrap_or("");
+                let description = who("descr").map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
+                let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
+                let g = format!("<draw:g draw:z-index=\"{}\" draw:name=\"{}\"{end}>{description}{inside}</draw:g>", self.placed + self.charts.len() + self.shapes, escaped(name));
                 match cell {
-                    Some(c) => frames.entry(c).or_default().push_str(&frame),
-                    None => o.push_str(&frame),
+                    Some(c) => frames.entry(c).or_default().push_str(&g),
+                    None => o.push_str(&g),
                 }
             }
         }

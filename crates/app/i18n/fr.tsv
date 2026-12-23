@@ -4270,6 +4270,74 @@ Modo quiosco	Mode kiosque
 Vuelve al principio sin uso (s)	Recommence sans activité (s)
 escribe un tiempo entre 1 y {} segundos	saisissez une durée entre 1 et {} secondes
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	En mode kiosque, les clics et les touches ne changent pas de diapositive : seuls les minutages et les liens le font. Échap termine.
+Abajo a la derecha	En bas à droite
+Abajo a la izquierda	En bas à gauche
+Arriba a la derecha	En haut à droite
+Arriba a la izquierda	En haut à gauche
+Añadir un color	Ajouter une couleur
+Celosía	Treillis
+Centro (%)	Centre (%)
+Colocación	Disposition
+Confeti grande	Grands confettis
+Confeti pequeño	Petits confettis
+Cuadros grandes	Grands carreaux
+Cuadros pequeños	Petits carreaux
+En mosaico	En mosaïque
+Esferas	Sphères
+Estirada	Étirée
+Hierba	Mottes
+Ladrillos	Briques
+Ladrillos en diagonal	Briques en diagonale
+Llenar sin deformar	Remplir sans déformer
+Ondas	Vagues
+Posición (%)	Position (%)
+Puntos al {} %	Points à {} %
+Rectangular	Rectangulaire
+Reflejado	Symétrique
+Rejilla de puntos	Grille de points
+Rombos	Losanges
+Rombos de puntos	Losanges en pointillé
+Rombos rellenos	Losanges pleins
+Tamaño (%)	Taille (%)
+Tejas	Tuiles
+Tejido	Tissage
+Tela escocesa	Écossais
+Una vez, a su tamaño	Une fois, à sa taille
+elige antes una imagen	choisissez d'abord une image
+un degradado necesita colores	un dégradé a besoin de couleurs
+Anchura (pt)	Largeur (pt)
+Bordes suaves	Bords adoucis
+Centrado a lo ancho	Centré sur la largeur
+Girado a la derecha	Tourné vers la droite
+Girado a la izquierda	Tourné vers la gauche
+Letras apiladas	Lettres empilées
+Reflejo	Reflet
+Resplandor	Lueur
+Pasar sola a los segundos:	Passer seule après (secondes) :
+el tiempo tiene que ser un número de segundos	le temps doit être un nombre de secondes
+Abrir el objeto	Ouvrir l'objet
+Desde un archivo…	Depuis un fichier…
+El documento no trae lo que tiene dentro el objeto	Le document ne contient pas le contenu de l'objet
+el documento que lo contiene ya no está abierto	le document qui le contient n'est plus ouvert
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Le document qui le contient n'est plus ouvert : enregistrez-le dans un autre fichier
+el objeto es demasiado grande	l'objet est trop volumineux
+el objeto ya no está en el documento	l'objet n'est plus dans le document
+Elige antes un objeto pulsando en él	Sélectionnez d'abord un objet en cliquant dessus
+Este objeto es de otro programa: {}	Cet objet vient d'un autre programme : {}
+Este objeto es un enlace a otro archivo: {}	Cet objet est un lien vers un autre fichier : {}
+Este objeto lleva dentro un archivo: {}	Cet objet contient un fichier : {}
+Guardado en el documento que lo contiene	Enregistré dans le document qui le contient
+Guardar una copia del objeto…	Enregistrer une copie de l'objet…
+No se ha podido poner en el documento lo que has guardado del objeto	Ce que vous avez enregistré dans l'objet n'a pas pu être remis dans le document
+No se puede abrir: {}	Impossible d'ouvrir : {}
+no se puede poner un archivo con contraseña o de otro formato	impossible de placer un fichier protégé par mot de passe ou d'un autre format
+Objeto	Objet
+objeto::Presentación	Présentation
+Objeto actualizado	Objet mis à jour
+Objeto de {}	Objet de {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice n'ouvre pas et n'exécute pas son contenu. Vous pouvez en enregistrer une copie et l'ouvrir avec son programme, si vous faites confiance à la personne qui vous a envoyé le document.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Vous voyez la dernière image qui en a été enregistrée. RustyOffice ne le suit pas.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	seuls des textes, des feuilles de calcul, des présentations et des dessins peuvent être insérés
 Título 1	Titre 1
 Título 2	Titre 2
 Título 3	Titre 3
@@ -4332,7 +4400,6 @@ Insertar: {}	Insérer : {}
 Exacto {} pt	Exactement {} pt
 Mínimo {} pt	Au moins {} pt
 Usuario	Utilisateur
-Objeto	Objet
 Campo	Champ
 Imagen externa	Image liée
 Imagen {} no compatible	Image {} non prise en charge
@@ -4349,3 +4416,16 @@ no se han guardado las preferencias: {}	les préférences n’ont pas été enre
 no se puede leer la plantilla: {}	impossible de lire le modèle : {}
 Contenido izquierdo	Contenu à gauche
 Contenido derecho	Contenu à droite
+Título y contenido	Titre et contenu
+Organizar los objetos	Organiser les objets
+Ajustar a la celda	Ajuster à la cellule
+Al cambiar las celdas	Quand les cellules changent
+Algunos objetos no se pueden copiar	Certains objets ne peuvent pas être copiés
+Arrastra un recuadro para elegir objetos. Esc para terminar	Tracez un cadre pour choisir des objets. Échap pour terminer
+Elige antes dos objetos o más	Choisissez d’abord deux objets ou plus
+Elige antes tres objetos o más	Choisissez d’abord trois objets ou plus
+Mover con las celdas sin cambiar de tamaño	Déplacer avec les cellules sans changer de taille
+Mover y cambiar de tamaño con las celdas	Déplacer et dimensionner avec les cellules
+No mover ni cambiar con las celdas	Ne pas déplacer ni dimensionner avec les cellules
+Posición y tamaño…	Position et taille…
+Seleccionar objetos	Sélectionner des objets

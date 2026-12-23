@@ -1,4 +1,4 @@
-//! Transition options: kind, direction, length and sound, for the slide in view or for all.
+//! Transition options: kind, direction, length, sound and when it goes on, for the slide in view or for all.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::effect_options::Sound;
 use super::*;
@@ -7,6 +7,8 @@ const KIND: u8 = 10;
 const WAY: u8 = 11;
 const LENGTH: u8 = 12;
 const ALL: u8 = 13;
+const ALONE: u8 = 14;
+const AFTER: u8 = 15;
 const SPOKES: [(u8, &str); 5] = [(1, "1 radio"), (2, "2 radios"), (3, "3 radios"), (4, "4 radios"), (8, "8 radios")];
 /// Longest transition, in seconds.
 const MAX: f64 = 60.;
@@ -15,7 +17,12 @@ struct TransitionOptions {
     t: Transition,
     sound: Sound,
     all: bool,
+    /// Goes on by itself after some time, now and at first (in milliseconds).
+    alone: bool,
+    after: Option<u32>,
 }
+/// Longest time a slide stays before going on by itself, in seconds.
+const STAY: f64 = 86_400.;
 
 impl App {
     pub(super) fn open_transition_options(&mut self) {
@@ -30,7 +37,8 @@ impl App {
             t.ms = 700;
         }
         let length = animation_pane::seconds(t.ms);
-        self.open_dialog(Box::new(TransitionOptions { t, sound: Sound::of(sound), all: false }), vec![(LENGTH, length)], KIND);
+        let after = v.editor.as_mut().and_then(|e| e.advance(i));
+        self.open_dialog(Box::new(TransitionOptions { t, sound: Sound::of(sound), all: false, alone: after.is_some(), after }), vec![(LENGTH, length), (AFTER, animation_pane::seconds(after.unwrap_or(5000)))], KIND);
     }
 }
 impl Content for TransitionOptions {
@@ -53,6 +61,7 @@ impl Content for TransitionOptions {
             v.push(vec![Control::Label("Duración (s)".into()), Control::TextField { id: LENGTH, width: 70. }]);
         }
         v.push(self.sound.row());
+        v.push(vec![Control::Checkbox { id: ALONE, text: "Pasar sola a los segundos:".into(), on: self.alone }, Control::TextField { id: AFTER, width: 70. }]);
         v.push(vec![Control::Checkbox { id: ALL, text: "Aplicar a todas".into(), on: self.all }]);
         v
     }
@@ -73,6 +82,7 @@ impl Content for TransitionOptions {
                 k => self.t.dir = k.directions().get(c as usize).map_or(self.t.dir, |w| w.0),
             },
             Act::Toggle(ALL) => self.all = !self.all,
+            Act::Toggle(ALONE) => self.alone = !self.alone,
             a => self.sound.touch(app, a),
         }
     }
@@ -84,6 +94,8 @@ impl Content for TransitionOptions {
         if t.kind != Kind::Nothing {
             t.ms = number(d.text(LENGTH)).filter(|x| (0.01..=MAX).contains(x)).map(|x| (x * 1000.).round() as u32).ok_or("la duración tiene que ser un número de segundos")?;
         }
+        let after = if self.alone { Some(number(d.text(AFTER)).filter(|x| (0.0..=STAY).contains(x)).map(|x| (x * 1000.).round() as u32).ok_or("el tiempo tiene que ser un número de segundos")?) } else { None };
+        let timed = after != self.after;
         let (sound, all) = (self.sound.change(), self.all);
         app.with_slides(|v, _| {
             let i = v.current;
@@ -95,6 +107,9 @@ impl Content for TransitionOptions {
                 }
                 if let Some(s) = sound {
                     e.set_transition_sound(&[i], s)?;
+                }
+                if timed || all {
+                    e.set_advance(&if all { (0..e.num()).collect() } else { vec![i] }, after)?;
                 }
                 if all { e.transition_to_all(i) } else { Ok(()) }
             })
@@ -126,14 +141,21 @@ mod tests {
         assert!(b.app.dialog.as_ref().unwrap().note.is_some());
         b.app.dialog.as_mut().unwrap().set(LENGTH, "1,25");
         b.app.dialog_action(Act::Toggle(ALL));
+        b.app.dialog_action(Act::Toggle(ALONE));
+        b.app.dialog.as_mut().unwrap().set(AFTER, "-1");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_some());
+        b.app.dialog.as_mut().unwrap().set(AFTER, "2,5");
         b.app.dialog_action(Act::Accept);
         assert!(b.app.dialog.is_none());
         let want = Transition { kind: Kind::Split, dir: Kind::Split.directions()[2].0, ms: 1250 };
         let v = b.app.slides().unwrap();
         assert_eq!((v.transition(0), v.transition(1)), (want, want));
+        assert_eq!([0, 1].map(|i| v.editor.as_mut().unwrap().advance(i)), [Some(2500); 2]);
         // Everything is one step to undo.
         b.app.make(Action::Undo);
         let v = b.app.slides().unwrap();
         assert_eq!((v.transition(0).kind, v.transition(1).kind), (Kind::Nothing, Kind::Nothing));
+        assert_eq!(v.editor.as_mut().unwrap().advance(1), None);
     }
 }

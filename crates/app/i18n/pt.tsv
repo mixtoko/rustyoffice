@@ -4270,6 +4270,74 @@ Modo quiosco	Modo de quiosque
 Vuelve al principio sin uso (s)	Volta ao início sem utilização (s)
 escribe un tiempo entre 1 y {} segundos	escreva um tempo entre 1 e {} segundos
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo de quiosque não se muda de diapositivo com cliques nem teclas: só com os tempos e as ligações. Esc termina.
+Abajo a la derecha	Em baixo à direita
+Abajo a la izquierda	Em baixo à esquerda
+Arriba a la derecha	Em cima à direita
+Arriba a la izquierda	Em cima à esquerda
+Añadir un color	Adicionar uma cor
+Celosía	Treliça
+Centro (%)	Centro (%)
+Colocación	Colocação
+Confeti grande	Confetes grandes
+Confeti pequeño	Confetes pequenos
+Cuadros grandes	Quadrados grandes
+Cuadros pequeños	Quadrados pequenos
+En mosaico	Em mosaico
+Esferas	Esferas
+Estirada	Esticada
+Hierba	Relva
+Ladrillos	Tijolos
+Ladrillos en diagonal	Tijolos na diagonal
+Llenar sin deformar	Preencher sem deformar
+Ondas	Ondas
+Posición (%)	Posição (%)
+Puntos al {} %	Pontos a {} %
+Rectangular	Retangular
+Reflejado	Refletido
+Rejilla de puntos	Grelha de pontos
+Rombos	Losangos
+Rombos de puntos	Losangos de pontos
+Rombos rellenos	Losangos preenchidos
+Tamaño (%)	Tamanho (%)
+Tejas	Telhas
+Tejido	Tecido
+Tela escocesa	Xadrez escocês
+Una vez, a su tamaño	Uma vez, no seu tamanho
+elige antes una imagen	escolha primeiro uma imagem
+un degradado necesita colores	um gradiente precisa de cores
+Anchura (pt)	Largura (pt)
+Bordes suaves	Contornos suaves
+Centrado a lo ancho	Centrado na largura
+Girado a la derecha	Rodado para a direita
+Girado a la izquierda	Rodado para a esquerda
+Letras apiladas	Letras empilhadas
+Reflejo	Reflexo
+Resplandor	Brilho
+Pasar sola a los segundos:	Avançar sozinho após (segundos):
+el tiempo tiene que ser un número de segundos	o tempo tem de ser um número de segundos
+Abrir el objeto	Abrir o objeto
+Desde un archivo…	De um ficheiro…
+El documento no trae lo que tiene dentro el objeto	O documento não inclui o conteúdo do objeto
+el documento que lo contiene ya no está abierto	o documento que o contém já não está aberto
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	O documento que o contém já não está aberto: guarde-o noutro ficheiro
+el objeto es demasiado grande	o objeto é demasiado grande
+el objeto ya no está en el documento	o objeto já não está no documento
+Elige antes un objeto pulsando en él	Escolha primeiro um objeto clicando nele
+Este objeto es de otro programa: {}	Este objeto é de outro programa: {}
+Este objeto es un enlace a otro archivo: {}	Este objeto é uma ligação a outro ficheiro: {}
+Este objeto lleva dentro un archivo: {}	Este objeto contém um ficheiro: {}
+Guardado en el documento que lo contiene	Guardado no documento que o contém
+Guardar una copia del objeto…	Guardar uma cópia do objeto…
+No se ha podido poner en el documento lo que has guardado del objeto	Não foi possível pôr no documento o que guardou no objeto
+No se puede abrir: {}	Não é possível abrir: {}
+no se puede poner un archivo con contraseña o de otro formato	não é possível pôr um ficheiro com palavra-passe ou de outro formato
+Objeto	Objeto
+objeto::Presentación	Apresentação
+Objeto actualizado	Objeto atualizado
+Objeto de {}	Objeto de {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	O RustyOffice não abre nem executa o que ele contém. Pode guardar uma cópia e abri-la com o programa respetivo, se confia em quem lhe enviou o documento.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Vê-se a última imagem que foi guardada dele. O RustyOffice não segue a ligação.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	só é possível inserir textos, folhas de cálculo, apresentações e desenhos
 Título 1	Título 1
 Título 2	Título 2
 Título 3	Título 3
@@ -4332,7 +4400,6 @@ Insertar: {}	Inserir: {}
 Exacto {} pt	Exatamente {} pt
 Mínimo {} pt	Pelo menos {} pt
 Usuario	Utilizador
-Objeto	Objeto
 Campo	Campo
 Imagen externa	Imagem ligada
 Imagen {} no compatible	Imagem {} não suportada
@@ -4349,3 +4416,16 @@ no se han guardado las preferencias: {}	as preferências não foram guardadas: {
 no se puede leer la plantilla: {}	não é possível ler o modelo: {}
 Contenido izquierdo	Conteúdo esquerdo
 Contenido derecho	Conteúdo direito
+Título y contenido	Título e conteúdo
+Organizar los objetos	Organizar os objetos
+Ajustar a la celda	Ajustar à célula
+Al cambiar las celdas	Quando as células mudam
+Algunos objetos no se pueden copiar	Alguns objetos não podem ser copiados
+Arrastra un recuadro para elegir objetos. Esc para terminar	Arraste uma caixa para escolher objetos. Esc para terminar
+Elige antes dos objetos o más	Escolha primeiro dois ou mais objetos
+Elige antes tres objetos o más	Escolha primeiro três ou mais objetos
+Mover con las celdas sin cambiar de tamaño	Mover com as células sem mudar de tamanho
+Mover y cambiar de tamaño con las celdas	Mover e mudar de tamanho com as células
+No mover ni cambiar con las celdas	Não mover nem mudar com as células
+Posición y tamaño…	Posição e tamanho…
+Seleccionar objetos	Selecionar objetos

@@ -28,6 +28,7 @@ mod outline;
 mod media;
 mod media_length;
 mod charts;
+mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
@@ -67,7 +68,7 @@ mod lines;
 pub(crate) mod locks;
 pub use locks::{Lock, HELD, SIZED};
 mod paint;
-pub use paint::LineChange;
+pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::Look;
 mod links;
@@ -78,7 +79,7 @@ pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
-pub use footer::{today_date, FooterDate, Footer};
+pub use footer::{date_shown, today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
 
 type R<T> = Result<T, String>;
@@ -1661,6 +1662,9 @@ fn set_xfrm(a: &mut Tree, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
     let ext = xf.child_mut("ext").expect("ext");
     ext.set_attr("cx", &emu(w.max(0.)));
     ext.set_attr("cy", &emu(h.max(0.)));
+    if content.is_none() {
+        embedded::picture_follows(s, [x, y, w, h]);
+    }
 }
 #[cfg(test)]
 #[path = "edit_tests.rs"]

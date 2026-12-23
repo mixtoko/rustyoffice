@@ -746,7 +746,6 @@ El documento tiene demasiadas formas: algunas no se ven.	The document has too ma
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Some LibreOffice drawing is not shown.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Some multiple operations cannot be translated: their last value stays.
-Los grupos de formas se guardan en ODS como formas sueltas.	Groups of shapes are saved in ODS as separate shapes.
 El número de intervalos va de 1 a 1000	The number of intervals goes from 1 to 1000
 El periodo va de 2 a la cantidad de números	The period goes from 2 to the count of numbers
 Hacen falta al menos dos columnas con varios números	At least two columns with several numbers are needed
@@ -1130,3 +1129,11 @@ fila incompleta	incomplete row
 celda incompleta	incomplete cell
 hoja incompleta	incomplete sheet
 Escribe la fórmula, como =Ventas*0,21	Type the formula, such as =Sales*0.21
+esa imagen no se puede leer	that picture cannot be read
+el objeto es demasiado grande	the object is too large
+el objeto ya no está en el documento	the object is no longer in the document
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagrams are saved in ODS as groups of shapes.
+Elige antes dos objetos o más	Select two or more objects first
+Elige antes un grupo pulsando en él	Select a group first by clicking it
+Solo se pueden agrupar formas, líneas e imágenes	Only shapes, lines and pictures can be grouped
+este grupo no se puede separar	this group cannot be ungrouped

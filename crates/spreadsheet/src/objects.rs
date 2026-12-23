@@ -18,8 +18,8 @@ pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "
 fn err(e: ooxml::Error) -> String {
     e.to_string()
 }
-/// The point of the sheet at those pixels.
-pub(crate) fn point(h: &Sheet, x: f64, y: f64) -> Point {
+/// The cell where a pixel of the sheet is.
+pub fn point(h: &Sheet, x: f64, y: f64) -> Point {
     let (x, y) = (x.max(0.), y.max(0.));
     let (col, row) = (h.width.index(x, MAX_COLS), h.height.index(y, MAX_ROWS));
     Point { col, dx: (x - h.width.pos(col)).clamp(0., h.width.size(col)), row, dy: (y - h.height.pos(row)).clamp(0., h.height.size(row)) }
@@ -38,6 +38,7 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
             let a = to_px(h, a);
             [a.0, a.1, *w, *al]
         }
+        Anchor::Absolute(x, y, w, al) => [*x, *y, *w, *al],
     }
 }
 
@@ -136,7 +137,7 @@ impl Editor {
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n });
+            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n, art: false });
             Ok(h.objects.len() - 1)
         })
     }
@@ -262,7 +263,7 @@ impl Editor {
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(crate::Picture::new(data)), n });
+            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(crate::Picture::new(data)), n, art: false });
             Ok(h.objects.len() - 1)
         })
     }
@@ -399,45 +400,7 @@ impl Editor {
     }
     /// Puts it in another position and size, in sheet pixels.
     pub fn move_object(&mut self, l: &mut Workbook, i: usize, k: usize, c: [f64; 4]) -> R<()> {
-        self.touch_object(l, i, k, |a, n, h| {
-            let (w, al) = (c[2].max(16.), c[3].max(16.));
-            let (p, q) = (point(h, c[0], c[1]), point(h, c[0].max(0.) + w, c[1].max(0.) + al));
-            let e = anchor(a, n)?;
-            let set = |e: &mut Elem, p: &Point| -> Option<()> {
-                for (k, v) in [("col", p.col as i64), ("colOff", (p.dx * EMU) as i64), ("row", p.row as i64), ("rowOff", (p.dy * EMU) as i64)] {
-                    e.child_mut(k)?.set_text(&v.to_string());
-                }
-                Some(())
-            };
-            let measure = |e: &mut Elem| -> Option<()> {
-                let x = e.child_mut("ext")?;
-                x.set_attr("cx", &((w * EMU) as i64).to_string());
-                x.set_attr("cy", &((al * EMU) as i64).to_string());
-                Some(())
-            };
-            let o = h.objects.get_mut(k)?;
-            match e.local() {
-                "twoCellAnchor" => {
-                    set(e.child_mut("from")?, &p)?;
-                    set(e.child_mut("to")?, &q)?;
-                    o.anchor = if matches!(o.content, Content::Slicer(_)) { Anchor::OneCell(p, w, al) } else { Anchor::TwoCell(p, q) };
-                }
-                "oneCellAnchor" => {
-                    set(e.child_mut("from")?, &p)?;
-                    measure(e)?;
-                    o.anchor = Anchor::OneCell(p, w, al);
-                }
-                "absoluteAnchor" => {
-                    let x = e.child_mut("pos")?;
-                    x.set_attr("x", &((c[0].max(0.) * EMU) as i64).to_string());
-                    x.set_attr("y", &((c[1].max(0.) * EMU) as i64).to_string());
-                    measure(e)?;
-                    o.anchor = Anchor::OneCell(p, w, al);
-                }
-                _ => return None,
-            }
-            Some(())
-        })
+        self.place_items(l, i, &[(crate::objects_many::Item::Object(k), c)])
     }
 }
 

@@ -104,12 +104,18 @@ impl Editor {
         })
     }
     /// The charts a slide no longer shows stop being its own, and with that they leave the file.
+    /// The same with what was inside its objects.
     pub(super) fn forget_charts(&mut self, i: usize) -> R<()> {
         let dir = dir_of(&self.d(i).ok_or("no existe esa diapositiva")?.part).to_string();
         let (xml, rels) = self.touch(i)?;
         let mut used = HashSet::new();
         xml.root.walk(&mut |e| used.extend(e.attr("id").filter(|_| e.is("chart"))));
-        let gone: Vec<_> = list_rels(rels, &dir).into_iter().filter(|(id, r)| r.kind == "chart" && !r.external && !used.contains(id)).collect();
+        let mut objects = HashSet::new();
+        let all = list_rels(rels, &dir);
+        if all.values().any(|r| embedded::is_content(r)) {
+            ooxml::embedded::used_relationships(&xml.root, &mut objects);
+        }
+        let gone: Vec<_> = all.into_iter().filter(|(id, r)| !r.external && (r.kind == "chart" && !used.contains(id) || embedded::is_content(r) && !objects.contains(id))).collect();
         rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| gone.iter().any(|g| g.0 == i))));
         self.charts.extend(gone.into_iter().map(|g| g.1.target));
         Ok(())
@@ -120,7 +126,14 @@ impl Editor {
             return vec![];
         }
         let slides: Vec<String> = self.state.slides.iter().chain(&self.state.masters).map(|d| d.part.clone()).chain(self.layouts.iter().map(|l| l.part.clone())).collect();
-        let live = slides.iter().flat_map(|p| self.q.relationships(p).into_values()).filter(|r| r.kind == "chart" && !r.external).map(|r| r.target.to_lowercase()).collect();
+        let mut live: HashSet<String> = slides.iter().flat_map(|p| self.q.relationships(p).into_values()).filter(|r| !r.external).map(|r| r.target.to_lowercase()).collect();
+        // The rest of the file may point to them too: old drawings, to the picture of an object.
+        let others: Vec<String> = self.q.names().filter_map(|n| n.replace("_rels/", "").strip_suffix(".rels").map(String::from)).collect();
+        for p in others {
+            if !self.charts.iter().chain(&slides).any(|c| c.trim_start_matches('/').eq_ignore_ascii_case(&p)) {
+                live.extend(self.q.relationships(&p).into_values().filter(|r| !r.external).map(|r| r.target.to_lowercase()));
+            }
+        }
         let before = self.q.changes.clone();
         let gone = parts::prune(&mut self.q, &self.charts, &live);
         if let Ok(t) = self.q.part("[Content_Types].xml").and_then(|b| parts::without_types(&b, &gone)) {
