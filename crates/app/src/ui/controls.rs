@@ -345,7 +345,7 @@ impl App {
             texts.push((3, before[1].clone()));
         }
         if usable(c.kind) && c.kind != Kind::Button {
-            items.push(Item::Text(2, "Celda vinculada", 200., "vacía: ninguna"));
+            items.push(Item::Text(2, "Celda vinculada", 160., "vacía: ninguna"));
             texts.push((2, before[0].clone()));
             items.push(Item::Note(match c.kind {
                 Kind::Check => "La celda dice VERDADERO o FALSO.",
