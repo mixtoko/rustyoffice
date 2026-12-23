@@ -452,9 +452,24 @@ pub(crate) fn request_calc(q: &mut Package, workbook: &str) -> Result<(), Error>
     })
 }
 
-/// Whether a formula may use some of those names, in lower case.
-fn uses(t: &str, names: &[String]) -> bool {
-    !names.is_empty() && { let t = t.to_lowercase(); names.iter().any(|n| t.contains(n)) }
+type Names = std::collections::HashSet<String>;
+/// Whether a formula may use some of those names, in lower case. Looked up word by word: there may be
+/// thousands of names and of formulas.
+fn uses(t: &str, names: &Names) -> bool {
+    !names.is_empty() && t.to_lowercase().split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '.' | '\\' | '?'))).any(|w| names.contains(w))
+}
+/// The defined names that `is` says, and those that use them.
+fn names_that(l: &Workbook, is: &dyn Fn(&str) -> bool) -> Names {
+    let mut names: Names = l.names.iter().filter(|n| is(&n.formula)).map(|n| n.name.to_lowercase()).collect();
+    // One name of another, of another… is as far as anybody goes.
+    for _ in 0..8 {
+        let more: Vec<String> = l.names.iter().filter(|n| uses(&n.formula, &names)).map(|n| n.name.to_lowercase()).filter(|n| !names.contains(n)).collect();
+        if more.is_empty() {
+            break;
+        }
+        names.extend(more);
+    }
+    names
 }
 /// Whether some reference to the sheet is one of those, or names several sheets: they stay as they
 /// are written and what is there moves. `None` if there is a range that only its result says.
@@ -514,11 +529,11 @@ pub(crate) fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
         }
         found || some_ref(t, own, name, &other_size).unwrap_or_else(|| fix(t, own, name, op).is_some())
     };
-    let names: Vec<String> = l.names.iter().filter(|n| resized(&n.formula, false)).map(|n| n.name.to_lowercase()).collect();
-    let tables = l.sheets[i].tables.iter().any(|t| other_size(t.range));
-    let depends = |t: &str, own: bool| {
-        resized(t, own) || tables && t.contains('[') && !t.contains("[#This Row]") || uses(t, &names)
-    };
+    // A whole table may be named without brackets.
+    let tables: Names = l.sheets[i].tables.iter().filter(|t| other_size(t.range)).map(|t| t.name.to_lowercase()).collect();
+    let of_table = |t: &str| !tables.is_empty() && (t.contains('[') || uses(t, &tables));
+    let names = names_that(l, &|t| resized(t, false) || of_table(t));
+    let depends = |t: &str, own: bool| resized(t, own) || of_table(t) || uses(t, &names);
     let mut v = vec![];
     for (j, h) in l.sheets.iter().enumerate() {
         // All the cells of a shared one have the same functions.
@@ -1557,7 +1572,7 @@ impl Editor {
             let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
             // Formulas that used the sheet: they will give #¡REF!.
             let lost = |t: &str| fix(t, false, &name, gone).is_some();
-            let names: Vec<String> = l.names.iter().filter(|n| lost(&n.formula)).map(|n| n.name.to_lowercase()).collect();
+            let names = names_that(l, &lost);
             let lost = &|t: &str| lost(t) || uses(t, &names);
             let what: Vec<Pos> = l.sheets.iter().enumerate().filter(|x| x.0 != i).flat_map(|(j, h)| h.formulas.iter().filter(move |x| h.formula(x.0, x.1 as u32).is_some_and(|t| lost(&t))).map(move |x| (j, x.0, x.1 as u32))).collect();
             let g = crate::recalc::Graph::new(l);

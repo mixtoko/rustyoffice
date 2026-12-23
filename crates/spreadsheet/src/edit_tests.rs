@@ -715,6 +715,77 @@ fn lookups_after_inserting_inside_of_what_they_read() {
     assert_eq!(all(&g), all(&l));
 }
 
+/// The same with a table, also when the formula names its own row of this one or of another one.
+#[test]
+fn lookups_in_a_table_after_inserting_inside_of_it() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "Id"), ("B1", "Precio"), ("C1", "Uds"), ("D1", "Fila"), ("E1", "Dos"), ("A2", "1"), ("B2", "10"), ("C2", "5"), ("A3", "2"), ("B3", "20"), ("C3", "6"), ("A4", "3"), ("B4", "30"), ("C4", "7")]);
+    let t = e.create_table(&mut l, 0, Range::read("A1:E4").unwrap(), true, None).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    e.write(&mut l, 1, vec![(0, 0, "Id".into()), (0, 1, "Busca".into()), (1, 0, "2".into()), (2, 0, "3".into())]).unwrap();
+    let u = e.create_table(&mut l, 1, Range::read("A1:B3").unwrap(), true, None).unwrap();
+    e.write(&mut l, 1, vec![(1, 1, format!("=BUSCARV({u}[@Id];{t};2;0)")), (0, 6, format!("=BUSCARV(2;{t};2;0)")), (1, 6, format!("=INDICE({t};2;2)"))]).unwrap();
+    put(&mut e, &mut l, &[("D3", &format!("=INDICE({t}[@[Id]:[Uds]];1;3)")), ("E3", &format!("=INDICE({t}[Precio];{t}[@Id]+1)")), ("H1", &format!("=INDICE({t}[Precio];2)"))]);
+    let seen = |l: &Workbook, v: [&str; 3]| (v.map(|c| ve(l, 0, c)), ["B2", "G1", "G2"].map(|c| ve(l, 1, c)));
+    assert_eq!(seen(&l, ["D3", "E3", "H1"]), (["6".into(), "30".into(), "20".into()], ["20", "20", "20"].map(String::from)));
+    e.insert(&mut l, 0, Axis2::Rows, 2, 1).unwrap();
+    assert_eq!(seen(&l, ["D4", "E4", "H1"]), (["6".into(), "20".into(), "0".into()], ["20", "20", "0"].map(String::from)));
+    e.undo(&mut l, false);
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    assert_eq!(seen(&l, ["E3", "F3", "I1"]), (["20".into(), "30".into(), "20".into()], ["0", "0", "0"].map(String::from)));
+}
+
+/// A table with nothing but data, named whole: nothing in it is computed again.
+#[test]
+fn a_table_of_data_after_inserting_inside_of_it() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "Id"), ("B1", "Precio"), ("A2", "1"), ("B2", "10"), ("A3", "2"), ("B3", "20"), ("A4", "3"), ("B4", "30")]);
+    let t = e.create_table(&mut l, 0, Range::read("A1:B4").unwrap(), true, None).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    // A name of the table, and one of that name.
+    e.define_name(&mut l, None, "Todo", None, &t).unwrap();
+    e.define_name(&mut l, None, "Otro", None, "Todo").unwrap();
+    e.write(&mut l, 1, vec![(0, 0, format!("=INDICE({t};2;2)")), (1, 0, format!("=BUSCARV(2;{t};2;0)")), (2, 0, format!("=INDICE({t}[Precio];2)")), (3, 0, "=INDICE(Otro;2;2)".into())]).unwrap();
+    let seen = |l: &Workbook| ["A1", "A2", "A3", "A4"].map(|c| ve(l, 1, c));
+    assert_eq!(seen(&l), ["20", "20", "20", "20"]);
+    e.insert(&mut l, 0, Axis2::Rows, 2, 1).unwrap();
+    assert_eq!(seen(&l), ["0", "20", "0", "0"]);
+    e.undo(&mut l, false);
+    e.insert(&mut l, 0, Axis2::Rows, 2, -1).unwrap();
+    assert_eq!(seen(&l), ["30", "#N/D", "30", "30"]);
+    e.undo(&mut l, false);
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    assert_eq!(seen(&l), ["0", "0", "20", "0"]);
+}
+
+/// A name may be of cells, of a table, of one of its columns, of another name or of a list of values.
+#[test]
+fn names_of_tables_and_of_other_names() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "Id"), ("B1", "Precio"), ("A2", "1"), ("B2", "10"), ("A3", "2"), ("B3", "20"), ("A4", "3"), ("B4", "30")]);
+    let t = e.create_table(&mut l, 0, Range::read("A1:B4").unwrap(), true, None).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    let sheet = l.sheets[0].name.clone();
+    for (n, is) in [("Todo", &*t), ("Col", &format!("{t}[Precio]")), ("Otro", "Todo"), ("Rango", &format!("{sheet}!$A$2:$B$4")), ("Rango2", "Rango"), ("Doble", &format!("{t}[Precio]*2")), ("Lista", "{1;2;3}"), ("Vuelta", "Vuelta2"), ("Vuelta2", "Vuelta")] {
+        e.define_name(&mut l, None, n, None, is).unwrap();
+    }
+    let v = [
+        ("SUMA(Col)", "60"), ("SUMA(Todo)", "66"), ("SUMA(Otro)", "66"), ("SUMA(Rango)", "66"), ("SUMA(Rango2)", "66"), ("SUMA(Doble)", "120"), ("SUMA(Lista)", "6"),
+        ("INDICE(Col;2)", "20"), ("INDICE(Otro;2;2)", "20"), ("BUSCARV(3;Rango2;2;0)", "30"), ("COINCIDIR(20;Col;0)", "2"), ("CONTAR.SI(Col;\">15\")", "2"), ("SUMAPRODUCTO(Col;Col)", "1400"), ("MAX(Col)-1", "29"),
+        ("FILAS(Todo)", "3"), ("INDICE(Lista;2)", "2"), ("SUMAPRODUCTO(Col*2)", "120"),
+    ];
+    for (k, (f, r)) in v.iter().enumerate() {
+        e.write(&mut l, 1, vec![(k as u32, 9, format!("={f}"))]).unwrap();
+        assert_eq!(ve(&l, 1, &format!("J{}", k + 1)), *r, "{f}");
+    }
+    e.write(&mut l, 1, vec![(40, 9, "=SUMA(Vuelta)".into())]).unwrap();
+    // What they read changes, and they do too.
+    put(&mut e, &mut l, &[("B2", "110")]);
+    assert_eq!(["J1", "J3", "J5", "J6"].map(|c| ve(&l, 1, c)), ["160", "166", "166", "320"]);
+    let g = saved(&mut e, &l);
+    assert_eq!(all(&g), all(&l));
+}
+
 /// Only what reads other cells is computed again: a book with many lookups takes no longer for a row above them.
 #[test]
 fn what_is_computed_again_after_inserting() {
