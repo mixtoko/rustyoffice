@@ -435,7 +435,10 @@ impl<'a> Reader<'a> {
         m.get(&(family, n)).copied()
     }
     fn style_el(&self, family: &str, n: &str) -> Option<&'a E> {
-        self.auto(family, n).or_else(|| self.common.get(&(family, n)).copied())
+        // LibreOffice writes a format only once: that of a date which is also in a header is there,
+        // and not in the content.
+        let shared = || (family == "data").then(|| self.autos_s.get(&(family, n)).copied()).flatten();
+        self.auto(family, n).or_else(|| self.common.get(&(family, n)).copied()).or_else(shared)
     }
 
     /// The format a data style says, as Excel's code.
