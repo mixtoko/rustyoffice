@@ -101,10 +101,11 @@ pub fn file_url(p: &Path) -> String {
 pub fn own_process_group(c: &mut Command) -> &mut Command {
     c.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
 }
-/// The account's user name.
+/// Name of the computer, as LibreOffice writes it.
 pub fn host_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_default()
 }
+/// The account's user name.
 pub fn user_name() -> Option<String> {
     std::env::var("USERNAME").ok()
 }
