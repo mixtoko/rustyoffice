@@ -1,12 +1,10 @@
 //! Data tools: fill series, sort by several columns, remove duplicates
 //! and split a text into columns.
-use ooxml::light_sort::LightSort;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
-use crate::eval::{compare, cell_value, Value};
+use crate::eval::{cell_value, Value};
 use crate::{functions, Workbook, Range};
 use ooxml::format::{date, series};
-use std::cmp::Ordering;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -47,19 +45,6 @@ fn add_to_date(d: f64, u: Unit, n: f64, f1904: bool) -> Option<f64> {
             // The 31st of a short month stays on its last day.
             (0..4).find_map(|k| series(a, m, day.saturating_sub(k).max(1), f1904)).map(|s| s + d.fract())
         }
-    }
-}
-/// Sort value: empty ones last, errors just before them.
-fn order(a: &Value, b: &Value) -> Ordering {
-    use Ordering::*;
-    match (a, b) {
-        (Value::Empty, Value::Empty) => Equal,
-        (Value::Empty, _) => Greater,
-        (_, Value::Empty) => Less,
-        (Value::Error(_), Value::Error(_)) => Equal,
-        (Value::Error(_), _) => Greater,
-        (_, Value::Error(_)) => Less,
-        (x, y) => compare(x, y).unwrap_or(Equal),
     }
 }
 /// Key to compare case-insensitively.
@@ -152,37 +137,27 @@ impl Editor {
 
     /// Sorts the rows of the range by several columns, the first one taking precedence.
     pub fn sort_by(&mut self, l: &mut Workbook, i: usize, r: Range, keys: &[(u32, bool)], header: bool) -> R<()> {
-        let h = &l.sheets[i];
-        if keys.is_empty() {
-            return Ok(());
-        }
-        if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-            return Err("No se puede ordenar con celdas combinadas".into());
-        }
-        let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-        let f0 = r.f0 + header as u32;
-        if f0 > r.f1 {
-            return Ok(());
-        }
-        let positions: Vec<u32> = (f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
-        let mut rows: Vec<(u32, Vec<Value>)> = positions.iter().map(|&f| (f, keys.iter().map(|k| cell_value(l, h, f, k.0)).collect())).collect();
-        rows.light_sort_by(|a, b| {
-            for (k, (_, desc)) in keys.iter().enumerate() {
-                let o = order(&a.1[k], &b.1[k]);
-                // Empty ones go last in descending order too.
-                let is_blank = matches!(a.1[k], Value::Empty) || matches!(b.1[k], Value::Empty);
-                let o = if *desc && !is_blank { o.reverse() } else { o };
-                if o != Ordering::Equal {
-                    return o;
-                }
-            }
-            Ordering::Equal
-        });
-        let order: Vec<u32> = rows.into_iter().map(|x| x.0).collect();
-        self.put_back(l, i, r, &positions, &order)
+        self.sort_with(l, i, r, keys, header, Default::default())
     }
-    /// Puts in each row of `positions` the matching row `de`, within the columns of `r`.
+    /// Puts in each row of `positions` the matching row `de`, within the columns of `r`, with its
+    /// notes and links. The rows that are not in `de` go away.
     pub(crate) fn put_back(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
+        let (Some(a), Some(b)) = (positions.first(), positions.last()) else { return Ok(()) };
+        let area = Range { f0: *a, f1: *b, ..r };
+        if positions == de || !Self::hangs(l, i, area) {
+            return self.put_rows(l, i, r, positions, de);
+        }
+        let mut to: std::collections::HashMap<u32, Option<u32>> = positions.iter().map(|f| (*f, None)).collect();
+        to.extend(de.iter().zip(positions).map(|(d, p)| (*d, Some(*p))));
+        self.whole(l, (i, r), |s, l| {
+            s.unrecorded(|s| s.put_rows(l, i, r, positions, de))?;
+            s.along(l, i, area, &|f, c| match to.get(&f) {
+                Some(n) if (r.c0..=r.c1).contains(&c) => n.map(|f| (f, c)),
+                _ => Some((f, c)),
+            })
+        })
+    }
+    fn put_rows(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
         if self.order_cells(l, i, r, positions, de)? || self.order_rows(l, i, r, positions, de)? {
             return Ok(());
         }

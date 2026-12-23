@@ -2,8 +2,8 @@
 //! `item 10`), a custom order (weekdays, months) and left to right (sorting columns).
 use ooxml::light_sort::LightSort;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
-use crate::eval::{compare, cell_value, Value};
-use crate::{functions, Workbook, Range};
+use crate::eval::{cell_value, compare, compare_numbers, compare_texts, Value};
+use crate::{functions, Color, Range, Workbook, MAX_COLS, MAX_ROWS};
 use std::cmp::Ordering;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -16,6 +16,23 @@ pub struct SortOptions {
     pub custom: Option<usize>,
     /// Sort the columns of the range by some of its rows.
     pub columns: bool,
+}
+
+/// What is looked at in the cells of a key.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum By {
+    Value,
+    /// Those with this background go first (`None`: without one); in descending order, last.
+    Fill(Option<Color>),
+    /// The same with the colour of the letters (`None`: automatic).
+    Letters(Option<Color>),
+}
+/// A column to sort by, or a row when sorting left to right.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SortKey {
+    pub at: u32,
+    pub by: By,
+    pub descending: bool,
 }
 
 /// Text cut into runs of digits and of the rest.
@@ -37,7 +54,7 @@ fn chunks(s: &str) -> Vec<(bool, &str)> {
     v
 }
 
-fn text_cmp(a: &str, b: &str, o: &SortOptions) -> Ordering {
+fn text_cmp((va, a): (&Value, &str), (vb, b): (&Value, &str), o: &SortOptions) -> Ordering {
     let plain = |x: &str, y: &str| compare(&Value::Txt(x.into()), &Value::Txt(y.into())).unwrap_or(Ordering::Equal);
     let mut r = if o.natural {
         let (x, y) = (chunks(a), chunks(b));
@@ -56,7 +73,7 @@ fn text_cmp(a: &str, b: &str, o: &SortOptions) -> Ordering {
         }
         r.then_with(|| x.len().cmp(&y.len()))
     } else {
-        plain(a, b)
+        compare(va, vb).unwrap_or(Ordering::Equal)
     };
     if r == Ordering::Equal && o.case_sensitive {
         // As in LibreOffice: «a» before «A».
@@ -84,64 +101,140 @@ pub fn compare_with(a: &Value, b: &Value, o: &SortOptions) -> Ordering {
                     _ => {}
                 }
             }
-            text_cmp(x, y, o)
+            text_cmp((a, x), (b, y), o)
         }
         (x, y) => compare(x, y).unwrap_or(Equal),
     }
+}
+
+/// Where each line goes: the places, and the line that goes in each one.
+struct Order {
+    r: Range,
+    places: Vec<u32>,
+    lines: Vec<u32>,
+}
+
+fn order(l: &Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: &SortOptions) -> R<Order> {
+    let h = &l.sheets[i];
+    if h.merged.iter().any(|m| crate::areas::intersect(*m, r).is_some()) {
+        return Err("No se puede ordenar con celdas combinadas".into());
+    }
+    let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
+    // An array goes with its line only if it is all in it.
+    let apart = |a: Range| crate::areas::intersect(a, r).is_some_and(|x| x != a || if o.columns { x.c0 != x.c1 } else { x.f0 != x.f1 });
+    if h.arrays.wide().any(|a| apart(a.range)) {
+        return Err("No se puede ordenar con fórmulas matriciales que ocupan varias filas".into());
+    }
+    let (a, b) = if o.columns { (r.c0 + header as u32, r.c1) } else { (r.f0 + header as u32, r.f1) };
+    // A filter hides rows, that stay where they are; columns are all sorted.
+    let places: Vec<u32> = if a > b { vec![] } else { (a..=b).filter(|x| o.columns || !h.filtered(*x)).collect() };
+    let value = |x: u32, k: &SortKey| {
+        let (f, c) = if o.columns { (k.at, x) } else { (x, k.at) };
+        match k.by {
+            By::Value => cell_value(l, h, f, c),
+            By::Fill(color) => Value::Num((l.shown_color(h, f, c, true) != color) as u8 as f64),
+            By::Letters(color) => Value::Num((l.shown_color(h, f, c, false) != color) as u8 as f64),
+        }
+    };
+    let Some((first, rest)) = keys.split_first() else { return Ok(Order { r, lines: places.clone(), places }) };
+    // The first key goes with its line, and the others, that are looked at only when it is the same, apart.
+    let others: Vec<Value> = places.iter().flat_map(|&x| rest.iter().map(move |k| (x, k))).map(|(x, k)| value(x, k)).collect();
+    let mut lines: Vec<(u32, u32, Value)> = places.iter().zip(0..).map(|(&x, n)| (x, n, value(x, first))).collect();
+    let plain = !o.natural && !o.case_sensitive && o.custom.is_none();
+    let by = |k: &SortKey, a: &Value, b: &Value| {
+        // Two numbers or two texts, that are nearly all, go straight.
+        let c = match (a, b) {
+            (Value::Num(x), Value::Num(y)) => compare_numbers(*x, *y).unwrap_or(Ordering::Equal),
+            (Value::Txt(x), Value::Txt(y)) if plain => compare_texts(x, y),
+            _ => {
+                let c = compare_with(a, b, o);
+                // Empty ones go last in descending order too.
+                return if k.descending && !matches!(a, Value::Empty) && !matches!(b, Value::Empty) { c.reverse() } else { c };
+            }
+        };
+        if k.descending { c.reverse() } else { c }
+    };
+    lines.light_sort_by(|a, b| {
+        let mut c = by(first, &a.2, &b.2);
+        for (k, key) in rest.iter().enumerate() {
+            if c != Ordering::Equal {
+                break;
+            }
+            let at = |n: u32| &others[n as usize * rest.len() + k];
+            c = by(key, at(a.1), at(b.1));
+        }
+        c
+    });
+    Ok(Order { r, places, lines: lines.into_iter().map(|x| x.0).collect() })
 }
 
 impl Editor {
     /// Sorts the rows of `r` by the columns of `keys` (descending or not), or its columns by
     /// those rows when sorting left to right. With `header` the first row (or column) stays.
     pub fn sort_with(&mut self, l: &mut Workbook, i: usize, r: Range, keys: &[(u32, bool)], header: bool, o: SortOptions) -> R<()> {
-        let h = &l.sheets[i];
+        let keys: Vec<SortKey> = keys.iter().map(|&(at, descending)| SortKey { at, by: By::Value, descending }).collect();
+        self.sort_keys(l, i, r, &keys, header, o)
+    }
+    /// The same by values or by colours.
+    pub fn sort_keys(&mut self, l: &mut Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: SortOptions) -> R<()> {
         if keys.is_empty() {
             return Ok(());
         }
-        if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-            return Err("No se puede ordenar con celdas combinadas".into());
+        let x = order(l, i, r, keys, header, &o)?;
+        if o.columns { self.put_columns(l, i, x) } else { self.put_back(l, i, x.r, &x.places, &x.lines) }
+    }
+    /// Leaves the data as they are and a sorted copy, that starts at that cell of that sheet.
+    /// Returns where it is. Formulas read from there what they read from their place, as when pasting.
+    pub fn sort_to(&mut self, l: &mut Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: SortOptions, (j, f0, c0): (usize, u32, u32)) -> R<Range> {
+        let x = order(l, i, r, keys, header, &o)?;
+        let r = x.r;
+        // Only the rows that are seen are copied.
+        let rows = (r.f0..=r.f1).filter(|f| !l.sheets[i].filtered(*f)).count() as u32;
+        if f0 as u64 + rows as u64 > MAX_ROWS as u64 || c0 as u64 + (r.c1 - r.c0) as u64 >= MAX_COLS as u64 {
+            return Err("No cabe en la hoja a partir de esa celda".into());
         }
-        let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-        let (a0, a1) = if o.columns { (r.c0 + header as u32, r.c1) } else { (r.f0 + header as u32, r.f1) };
-        if a0 > a1 {
-            return Ok(());
-        }
-        if (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 > MAX_CELLS {
+        let dest = Range { f0, c0, f1: f0 + rows.max(1) - 1, c1: c0 + r.c1 - r.c0 };
+        crate::filter_more::landing(l, (i, r), (j, dest))?;
+        let copied = Self::copy(l, i, r, String::new(), false);
+        self.joined(l, |s, l| {
+            s.paste(l, j, dest, &copied, false)?;
+            // Where each line is in the copy.
+            let first = if o.columns { c0 } else { f0 } + header as u32;
+            let at: std::collections::HashMap<u32, u32> = x.places.iter().copied().zip(first..).collect();
+            let places: Vec<u32> = x.places.iter().filter_map(|p| at.get(p).copied()).collect();
+            let lines: Vec<u32> = x.lines.iter().filter_map(|p| at.get(p).copied()).collect();
+            if o.columns { s.put_columns(l, j, Order { r: dest, places, lines }) } else { s.put_back(l, j, dest, &places, &lines) }
+        })?;
+        Ok(dest)
+    }
+    fn put_columns(&mut self, l: &mut Workbook, i: usize, x: Order) -> R<()> {
+        let (h, r) = (&l.sheets[i], x.r);
+        if (r.f1 - r.f0 + 1) as u64 * x.places.len() as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
-        // A filter hides rows; columns are all sorted.
-        let sites: Vec<u32> = (a0..=a1).filter(|x| o.columns || !h.filtered(*x)).collect();
-        let value = |x: u32, k: u32| if o.columns { cell_value(l, h, k, x) } else { cell_value(l, h, x, k) };
-        let mut lines: Vec<(u32, Vec<Value>)> = sites.iter().map(|&x| (x, keys.iter().map(|k| value(x, k.0)).collect())).collect();
-        lines.light_sort_by(|a, b| {
-            for (k, (_, desc)) in keys.iter().enumerate() {
-                let c = compare_with(&a.1[k], &b.1[k], &o);
-                let empty = matches!(a.1[k], Value::Empty) || matches!(b.1[k], Value::Empty);
-                let c = if *desc && !empty { c.reverse() } else { c };
-                if c != Ordering::Equal {
-                    return c;
-                }
-            }
-            Ordering::Equal
-        });
         let mut v = vec![];
-        for (&to, (from, _)) in sites.iter().zip(&lines) {
-            let from = *from;
-            if from == to {
-                continue;
-            }
-            for k in if o.columns { r.f0..=r.f1 } else { r.c0..=r.c1 } {
-                let ((sf, sc), (tf, tc)) = if o.columns { ((k, from), (k, to)) } else { ((from, k), (to, k)) };
-                if h.cell(sf, sc).is_none() && h.cell(tf, tc).is_none() {
+        for (&to, &from) in x.places.iter().zip(&x.lines).filter(|p| p.0 != p.1) {
+            for f in r.f0..=r.f1 {
+                if h.cell(f, from).is_none() && h.cell(f, to).is_none() {
                     continue;
                 }
-                let mut x = Self::content(l, i, sf, sc);
-                x.formula = x.formula.map(|t| functions::shift(&t, tf as i64 - sf as i64, tc as i64 - sc as i64));
-                let style = h.style(sf, sc);
-                v.push((tf, tc, Some(if h.cell(sf, sc).is_some() { x } else { Content::empty() }), Some(style)));
+                let mut x = Self::content(l, i, f, from);
+                x.formula = x.formula.map(|t| functions::shift(&t, 0, to as i64 - from as i64));
+                v.push((f, to, Some(if h.cell(f, from).is_some() { x } else { Content::empty() }), Some(h.style(f, from))));
             }
         }
-        self.change(l, i, v, r)
+        let area = match (x.places.first(), x.places.last()) {
+            (Some(a), Some(b)) if !v.is_empty() => Range { c0: *a, c1: *b, ..r },
+            _ => return Ok(()),
+        };
+        if !Self::hangs(l, i, area) {
+            return self.change(l, i, v, r);
+        }
+        let to: std::collections::HashMap<u32, u32> = x.lines.iter().copied().zip(x.places.iter().copied()).collect();
+        self.whole(l, (i, r), |s, l| {
+            s.unrecorded(|s| s.change(l, i, v, r))?;
+            s.along(l, i, area, &|f, c| Some((f, if (r.f0..=r.f1).contains(&f) { to.get(&c).copied().unwrap_or(c) } else { c })))
+        })
     }
 }
 
