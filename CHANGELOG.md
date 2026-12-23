@@ -24,6 +24,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   writes each of its empty cells.
 - **RustyCalc: saving a big sheet many times while working took more and more memory.** What is kept to undo has a limit that counts the
   copies of the sheet too.
+- **RustyCalc: giving a height to all the rows of a sheet with something near its last row wrote a million rows**, and saving it took
+  seconds. Only the rows with something say it.
 - **RustyCalc: giving a format to the whole sheet, or to whole rows, made a thousand empty cells for each row** when the rows or the columns
   already had a format, and the book took hundreds of megabytes. And formatting whole columns many times left thousands of column entries
   that said the same in the file, which made each change and each saving slower.

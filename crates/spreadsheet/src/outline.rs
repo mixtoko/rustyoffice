@@ -535,6 +535,28 @@ mod tests {
         e.paste(&mut l, 0, Range::single(10, 40), &some, true).unwrap();
         assert!(bold(&l, 10, 40) && l.visible(&l.sheets[0], 10, 40).is_empty());
     }
+    /// The height of all the rows is that of the sheet, and only the ones with something say it, also
+    /// if the last one has.
+    #[test]
+    fn the_height_of_all_the_rows_is_one() {
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        let last = MAX_ROWS - 1;
+        e.write(&mut l, 0, vec![(last, 0, "fin".into())]).unwrap();
+        e.heights_of(&mut l, 0, &[(4, 5)], crate::cells::Size::Pixels(80.)).unwrap();
+        e.heights_of(&mut l, 0, &[(0, last)], crate::cells::Size::Pixels(40.)).unwrap();
+        assert!(e.k[0].rows.len() < 10 && l.sheets[0].fixed_heights.len() < 10, "{}", e.k[0].rows.len());
+        let b = e.bytes(&l).unwrap();
+        assert!(b.len() < 50_000);
+        let r = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        for f in [0, 1, 3, 4, 5, 6, 500_000, last - 1, last] {
+            assert_eq!([l.sheets[0].height.size(f), r.sheets[0].height.size(f)], [40., 40.], "{f}");
+        }
+        e.heights_of(&mut l, 0, &[(0, last)], crate::cells::Size::Optimal).unwrap();
+        assert!(l.sheets[0].fixed_heights.is_empty());
+        e.undo(&mut l, false);
+        e.undo(&mut l, false);
+        assert_eq!([3, 4, last].map(|f| l.sheets[0].height.size(f) == 80.), [false, true, false]);
+    }
     /// A row copied whole goes once in another row, however many columns the sheet uses.
     #[test]
     fn a_whole_row_is_pasted_once() {
