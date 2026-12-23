@@ -4,6 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- **Windows and macOS: a damaged font installed in the system no longer keeps documents from opening.** Only that font is missed.
+
 ## [0.6.1-alpha] - 2026-12-23
 
 ### Fixed first

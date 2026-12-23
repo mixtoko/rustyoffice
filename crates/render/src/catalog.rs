@@ -5,7 +5,9 @@
 // On Linux it is only compiled for its tests: not everything is used there.
 #![cfg_attr(all(test, unix, not(target_os = "macos")), allow(dead_code))]
 use std::ffi::CStr;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use swash::{FontDataRef, StringId};
 
 /// Same shape as `fontconfig::FontconfigError` (0.11): every call is fallible there.
@@ -24,8 +26,10 @@ pub const FC_SLANT: &CStr = c"slant";
 
 /// More files than this are not system fonts: a cap so the walk does not go on forever.
 const MAX: usize = 20_000;
+/// With fewer files than this, starting threads is not worth it.
+const FEW: usize = 16;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct Entry {
     family: String,
     /// Another name of the same family (the typographic one), in lowercase.
@@ -50,16 +54,13 @@ impl Fontconfig {
     }
     /// `files`: loose ones, besides those in the folders.
     fn from_dirs(c: &[PathBuf], mut files: Vec<PathBuf>, preferred: &'static [&'static str]) -> Self {
-        let mut list = vec![];
         for d in c {
             walk(d, 0, &mut files);
         }
         files.sort_unstable();
         files.dedup();
-        for a in files {
-            read(&a, &mut list);
-        }
-        Fontconfig { list, preferred }
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        Fontconfig { list: read_all(&files, threads), preferred }
     }
     pub fn families(&self) -> Vec<String> {
         self.list.iter().map(|e| e.family.clone()).collect()
@@ -168,6 +169,33 @@ fn walk(d: &Path, level: u32, v: &mut Vec<PathBuf>) {
             Err(_) => {}
         }
     }
+}
+
+/// The fonts of all the files, in the order of the files. The first time after the computer
+/// starts most of the time is spent waiting for the disk, so several are read at once.
+fn read_all(files: &[PathBuf], threads: usize) -> Vec<Entry> {
+    // One by one: a few files are a hundred times larger than the rest.
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut v = vec![];
+        while let Some((i, p)) = Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, files.get(i)?))) {
+            let mut list = vec![];
+            // A broken font can make the font engine panic: only that one is missed.
+            let _ = catch_unwind(AssertUnwindSafe(|| read(p, &mut list)));
+            v.push((i, list));
+        }
+        v
+    };
+    let mut v = std::thread::scope(|s| {
+        let others = if files.len() < FEW { 0 } else { threads.saturating_sub(1) };
+        // Without threads to spare, this one reads them all.
+        let others: Vec<_> = (0..others).map_while(|_| std::thread::Builder::new().spawn_scoped(s, work).ok()).collect();
+        let mut v = work();
+        v.extend(others.into_iter().flat_map(|t| t.join().unwrap_or_default()));
+        v
+    });
+    v.sort_unstable_by_key(|x| x.0);
+    v.into_iter().flat_map(|x| x.1).collect()
 }
 
 fn read(p: &Path, list: &mut Vec<Entry>) {
@@ -295,6 +323,52 @@ mod tests {
         assert_eq!(v.len(), fc.list.len());
         assert_eq!(v[0], "Caladea-Regular.ttf");
         assert!(v[..4].iter().all(|f| f.starts_with("Caladea")));
+    }
+    /// Carlito with its first name for the Macintosh outside of the table: swash panics with it.
+    fn broken_name() -> Vec<u8> {
+        let mut b = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts/Carlito-Regular.ttf")).unwrap();
+        let at = |b: &[u8], i: usize| u16::from_be_bytes([b[i], b[i + 1]]) as usize;
+        let table = (0..at(&b, 4)).map(|i| 12 + 16 * i).find(|i| &b[*i..i + 4] == b"name").unwrap();
+        let name = u32::from_be_bytes(b[table + 8..table + 12].try_into().unwrap()) as usize;
+        for i in 0..at(&b, name + 2) {
+            let r = name + 6 + 12 * i;
+            // Family and typographic family, as MacRoman in English, and out of place.
+            if matches!(at(&b, r + 6), 1 | 16) {
+                b[r..r + 6].fill(0);
+                b[r + 1] = 1;
+                b[r + 8..r + 12].fill(0xFF);
+            }
+        }
+        b
+    }
+    #[test]
+    fn the_same_with_threads() {
+        let d = testdir::TempDir::new("font-threads");
+        let _ = std::fs::remove_dir_all(&*d);
+        std::fs::create_dir_all(&*d).unwrap();
+        let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts");
+        let mut own: Vec<_> = std::fs::read_dir(fonts).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ttf")).collect();
+        own.sort();
+        let (panics, junk) = (d.join("panics.ttf"), d.join("junk.ttf"));
+        std::fs::write(&panics, broken_name()).unwrap();
+        std::fs::write(&junk, b"not a font").unwrap();
+        assert!(catch_unwind(|| read(&panics, &mut vec![])).is_err(), "no longer breaks it: another one is needed here");
+        // The bad ones in the middle, also one that cannot be opened.
+        let mut files = vec![];
+        for _ in 0..6 {
+            files.extend(own.iter().cloned());
+            files.extend([panics.clone(), junk.clone(), d.join("not-there.ttf")]);
+        }
+        let mut plain = vec![];
+        for _ in 0..6 {
+            own.iter().for_each(|p| read(p, &mut plain));
+        }
+        assert!(plain.len() >= 6 * 8 && files.len() > FEW);
+        for threads in [0, 1, 2, 3, 8, 100] {
+            assert!(read_all(&files, threads) == plain, "with {threads}");
+        }
+        assert!(read_all(&files[..FEW - 1], 8) == plain[..FEW - 1 - 3]);
+        assert!(read_all(&[], 8).is_empty());
     }
     #[test]
     fn odd_folders() {
