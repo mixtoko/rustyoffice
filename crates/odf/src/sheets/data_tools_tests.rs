@@ -101,7 +101,10 @@ fn shapes_of_libreoffice() {
     let mut z = ooxml::Package::from_bytes(crate::sheets::from_xlsx(&spreadsheet::blank::template("H").write().unwrap()).unwrap().bytes).unwrap();
     z.set("content.xml", x.into_bytes());
     let l = workbook(&crate::sheets::to_xlsx(&z.write().unwrap()).unwrap().bytes);
-    let v: Vec<_> = l.sheets[0].objects.iter().filter_map(|o| if let spreadsheet::Content::Shape(s) = &o.content { Some(s) } else { None }).collect();
+    // The group is one, with its two.
+    assert_eq!(l.sheets[0].objects.len(), 4);
+    let spreadsheet::Content::Group(g) = &l.sheets[0].objects[0].content else { panic!() };
+    let v: Vec<_> = g.iter().map(|x| &x.1).chain(l.sheets[0].objects.iter().map(|o| &o.content)).filter_map(|c| if let spreadsheet::Content::Shape(s) = c { Some(s) } else { None }).collect();
     assert_eq!(v.len(), 5);
     assert_eq!((v[0].text.as_str(), v[0].fill, v[0].border), ("Uno dos", Some(0x112233), None));
     assert!(matches!(&v[2].outline, spreadsheet::shapes::Outline::Custom(_)));
@@ -179,4 +182,55 @@ fn data_bars_keep_their_axis_and_colours() {
     near(v[0], 0., 0.1);
     near(v[3], 0., 0.9);
     assert_eq!((v[0].color, v[0].axis), (0x00FF00, None));
+}
+
+/// How each object follows the cells, and the groups, come back from ODS.
+#[test]
+fn groups_and_how_objects_follow_the_cells() {
+    use spreadsheet::objects_many::Hold;
+    use spreadsheet::shapes::Shape;
+    let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89".to_vec();
+    let x = edited(|e, l| {
+        for k in 0..6 {
+            let k = k as f64;
+            e.insert_shape(l, 0, [20. + 60. * k, 10. + 30. * k, 50., 24.], &Shape { text: format!("s{k}"), ..Shape::new("rect") }).unwrap();
+        }
+        e.insert_picture(l, 0, (2, 1), png, None, "png", (20, 20)).unwrap();
+        e.hold_items(l, 0, &[4], Hold::Moves).unwrap();
+        e.hold_items(l, 0, &[5], Hold::Nothing).unwrap();
+        // Two groups: one that follows the cells with the picture, and one on the sheet.
+        assert_eq!(e.group_items(l, 0, &[6, 0]).unwrap(), 5);
+        assert_eq!(e.group_items(l, 0, &[0, 1]).unwrap(), 0);
+        e.hold_items(l, 0, &[0], Hold::Nothing).unwrap();
+        e.hold_items(l, 0, &[4], Hold::Cells).unwrap();
+    });
+    let before = workbook(&x);
+    let o = crate::sheets::from_xlsx(&x).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let after = workbook(&crate::sheets::to_xlsx(&o.bytes).unwrap().bytes);
+    let all = |l: &spreadsheet::Workbook| {
+        let h = &l.sheets[0];
+        let mut v: Vec<_> = h
+            .objects
+            .iter()
+            .map(|o| {
+                let (kind, inside) = match &o.content {
+                    spreadsheet::Content::Group(v) => (format!("group of {}", v.len()), v.iter().map(|m| m.0.map(|v| (v * 20.).round() as i32)).collect::<Vec<_>>()),
+                    spreadsheet::Content::Shape(s) => (s.text.clone(), vec![]),
+                    c => panic!("{c:?}"),
+                };
+                let b = spreadsheet::objects::bbox(h, &o.anchor);
+                (kind, o.anchor.hold(), b.map(|v| (v / 10.).round() as i32), inside)
+            })
+            .collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.cmp(&b.2)));
+        v
+    };
+    assert_eq!(all(&before).iter().filter(|x| x.0.starts_with("group")).count(), 2);
+    let (a, b) = (all(&before), all(&after));
+    for (a, b) in a.iter().zip(&b) {
+        assert_eq!((&a.0, a.1, &a.3), (&b.0, b.1, &b.3));
+        assert!(a.2.iter().zip(b.2).all(|(x, y)| (x - y).abs() <= 1), "{a:?} {b:?}");
+    }
+    assert_eq!(a.len(), b.len());
 }
