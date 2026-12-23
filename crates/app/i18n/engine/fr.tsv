@@ -966,7 +966,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Les remp
 Alguna imagen no se pudo guardar en RTF.	Une image n'a pas pu être enregistrée en RTF.
 ese archivo no tiene estilos	ce fichier n’a pas de styles
 ese archivo usa una variante de formato que aquí no se lee	ce fichier utilise une variante de format qui n’est pas lue ici
-esos estilos ya están en el documento	ces styles sont déjà dans le document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	ces styles sont déjà dans le document : cochez Remplacer pour les changer
 no hay nada que borrar	il n’y a rien à supprimer
 escribe el texto que hay que censurar	saisissez le texte à caviarder
 selecciona lo que hay que censurar	sélectionnez ce qu’il faut caviarder

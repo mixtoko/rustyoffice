@@ -301,3 +301,49 @@ fn every_field_for_a_pdf_form() {
     assert!(v[0].0.hint && matches!(v[2].0.kind, FormKind::List { .. }));
     assert!(editor("<w:p><w:r><w:t>nada</w:t></w:r></w:p>", None).all_forms().is_empty());
 }
+
+/// A drawing in a list of values is a broken file for Word, and the prompt became the value.
+#[test]
+fn an_object_goes_next_to_a_field() {
+    let list = FormKind::List { items: vec!["Sí".into(), "No".into()], free: false };
+    for kind in [FormKind::Text, FormKind::Check(false), list, FormKind::Date { picture: "dd/MM/yyyy".into(), language: "es-ES".into() }] {
+        for inside in [0, 1, 2] {
+            let mut e = Editor::blank();
+            let s = e.write((e.start(), e.start()), "A: ", &[]).unwrap();
+            e.insert_form(s, "", &kind).unwrap();
+            let f = e.next_form((e.start(), e.start()), false).unwrap();
+            let i = [f.start.i, f.start.i + f.hint as u32, f.end.i][inside];
+            let s = TextPos { i, ..f.start };
+            let shape = objects::NewShape { kind: objects::ShapeKind::TextBox, width: 100., height: 50., text: "Marco".into(), fill: None, shape_outline: None, x: None, y: 0. };
+            let end = e.insert_shape((s, s), &shape).unwrap().1;
+            let x = xml(&mut e);
+            let inside_form = x.split("<w:sdtContent>").skip(1).any(|c| c.split("</w:sdtContent>").next().unwrap().contains("<w:drawing"));
+            assert!(!inside_form && x.contains("<w:drawing"), "{kind:?} {inside}: {x}");
+            let now = e.next_form((e.start(), e.start()), false).unwrap();
+            assert_eq!(now.hint, f.hint);
+            let mut n = Editor::new(e.bytes().unwrap()).unwrap();
+            let s = TextPos { i, p: n.next_form((n.start(), n.start()), false).unwrap().start.p };
+            n.insert_note((s, s), false).unwrap();
+            assert!(!xml(&mut n).split("<w:sdtContent>").skip(1).any(|c| c.split("</w:sdtContent>").next().unwrap().contains("footnoteReference")));
+            // What is typed next goes after the drawing.
+            e.write((end, end), "z", &[]).unwrap();
+            let x = xml(&mut e);
+            assert!(x.rfind(">z<") > x.rfind("</w:drawing>"), "{kind:?} {inside}: {x}");
+        }
+    }
+}
+
+#[test]
+fn a_label_before_a_list() {
+    let list = FormKind::List { items: vec!["Sí".into(), "No".into()], free: false };
+    for before in ["", "A: "] {
+        let mut e = Editor::blank();
+        let s = e.write((e.start(), e.start()), before, &[]).unwrap();
+        e.insert_form(s, "", &list).unwrap();
+        let f = e.next_form((e.start(), e.start()), false).unwrap();
+        e.write((f.start, f.start), "b", &[]).unwrap();
+        let g = e.next_form((e.start(), e.start()), false).unwrap();
+        assert!(g.hint && g.start.i == f.start.i + 1, "{}", text(&e));
+        assert!(text(&e).starts_with(&format!("{before}b{}", e.pick_hints[0])), "{}", text(&e));
+    }
+}

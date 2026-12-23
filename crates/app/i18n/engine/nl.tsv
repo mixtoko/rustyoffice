@@ -943,7 +943,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Vullinge
 Alguna imagen no se pudo guardar en RTF.	Een afbeelding kon niet in RTF worden opgeslagen.
 ese archivo no tiene estilos	dat bestand heeft geen stijlen
 ese archivo usa una variante de formato que aquí no se lee	dat bestand gebruikt een variant van de indeling die hier niet wordt gelezen
-esos estilos ya están en el documento	die stijlen staan al in het document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	die stijlen staan al in het document: vink Vervangen aan om ze te wijzigen
 la tabla no cabe en una diapositiva	de tabel past niet op een dia
 las fórmulas se guardan como valores	formules worden als waarden opgeslagen
 los formatos y los gráficos no se guardan	opmaak en diagrammen worden niet opgeslagen

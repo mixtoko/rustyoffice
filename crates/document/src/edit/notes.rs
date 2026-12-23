@@ -366,7 +366,10 @@ impl Editor {
             let ref_after = e.xml(&format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{kind}Reference w:id=\"{id}\"/></w:r>"));
             let (pp, i, mut x) = e.place(a.p)?;
             let mut f = e.fonts(a.p);
-            put_at(&mut e.tree, &mut x, &mut f, a.i, vec![ref_after]);
+            match super::forms::beside_value(&x, &f, a.i).and_then(|(c, k, _)| Some((x.at_path_mut(&c)?, k))) {
+                Some((c, k)) => c.children.insert(k, Child::E(ref_after)),
+                None => put_at(&mut e.tree, &mut x, &mut f, a.i, vec![ref_after]),
+            }
             e.set_paragraph(pp, i, x);
             let mut note = e.xml(&format!(
                 "<w:{kind} w:id=\"{id}\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>\

@@ -536,6 +536,8 @@ impl WordView {
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
         let Some(s) = self.editing.as_mut().and_then(|e| e.ed.undo(redo)) else { return false };
         self.redo(f, s);
+        // It may have brought or taken away some.
+        self.refresh_styles();
         true
     }
     pub fn refresh_styles(&mut self) {

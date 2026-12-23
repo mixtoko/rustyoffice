@@ -152,6 +152,9 @@ impl Editor {
             if (c.iterate, c.count, c.delta) != (was.iterate, was.count, was.delta) && (c.iterate || was.iterate) {
                 s.late.everything();
             }
+            if was.manual && !c.manual && !s.computed {
+                s.late.everything();
+            }
             if !c.manual && s.is_late() {
                 s.recalculate(l)?;
             }
@@ -438,6 +441,16 @@ mod tests {
         // Kept, and with what is waiting too.
         let (l2, e2) = open(&e.bytes(&l).unwrap());
         assert!(l2.calculation.manual && num(&l2, "B1") == 20. && !e2.is_late());
+        // The file does not say what was waiting: asked for once, everything is computed.
+        for automatic in [false, true] {
+            let (mut l2, mut e2) = open(&e.bytes(&l).unwrap());
+            if automatic {
+                e2.set_calculation(&mut l2, Calculation::default()).unwrap();
+            } else {
+                e2.recalculate(&mut l2).unwrap();
+            }
+            assert_eq!((num(&l2, "B1"), num(&l2, "C1"), num(&l2, "D1")), (30., 31., 33.), "{automatic}");
+        }
         e.mark_saved();
         e.recalculate(&mut l).unwrap();
         assert!(!e.is_late());

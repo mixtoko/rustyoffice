@@ -943,7 +943,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Wypełni
 Alguna imagen no se pudo guardar en RTF.	Nie udało się zapisać w RTF jednego z obrazów.
 ese archivo no tiene estilos	ten plik nie ma stylów
 ese archivo usa una variante de formato que aquí no se lee	ten plik używa wariantu formatu, który nie jest tutaj odczytywany
-esos estilos ya están en el documento	te style są już w dokumencie
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	te style są już w dokumencie: zaznacz Zastąp, aby je zmienić
 la tabla no cabe en una diapositiva	tabela nie mieści się na slajdzie
 las fórmulas se guardan como valores	formuły są zapisywane jako wartości
 los formatos y los gráficos no se guardan	formaty i wykresy nie są zapisywane

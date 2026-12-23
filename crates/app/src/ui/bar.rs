@@ -483,6 +483,12 @@ impl App {
         let (x, y) = if continues && !button { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
         self.menu_pos = (x, y);
         let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_)));
+        // The styles of a text just opened are not known until it is prepared to be changed.
+        if a == Action::StylesMenu && matches!(self.view(), Some(View::Word(_))) {
+            if let Err(e) = self.prepare_word() {
+                return self.notify(e);
+            }
+        }
         let v = match a {
             Action::FileMenu => {
                 let mut v = self.new_options();

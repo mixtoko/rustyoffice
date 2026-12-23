@@ -967,7 +967,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Picture 
 Alguna imagen no se pudo guardar en RTF.	A picture could not be saved in RTF.
 ese archivo no tiene estilos	that file has no styles
 ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
-esos estilos ya están en el documento	those styles are already in the document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	those styles are already in the document: tick Replace to change them
 no hay nada que borrar	there is nothing to delete
 escribe el texto que hay que censurar	type the text to redact
 selecciona lo que hay que censurar	select what has to be redacted

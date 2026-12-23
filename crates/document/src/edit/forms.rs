@@ -115,6 +115,19 @@ fn is_simple(e: &Elem) -> bool {
     simple && paragraphs <= 1
 }
 
+/// A field that only holds a value (a text, a date, a list, a box) has no room for an object, which
+/// goes next to it: the element, the place in it and the position in the text.
+pub(super) fn beside_value(x: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, usize, u32)> {
+    let left = runs(f).find(|(a, y)| i > *a && i <= a + y.len).map_or(0, |y| y.1.form);
+    let id = if left != 0 { left } else { runs(f).find(|(a, y)| *a <= i && i < a + y.len)?.1.form };
+    let c = x.path(id).filter(|_| id != 0)?;
+    let value = |c: &Elem| c.elems().any(|e| matches!(e.local(), "text" | "date" | "dropDownList" | "comboBox" | "checkbox"));
+    x.at_path(&c)?.child("sdtPr").filter(|p| value(p))?;
+    let (k, parent) = c.split_last()?;
+    let end = || runs(f).filter(|(_, y)| y.form == id).map(|(a, y)| a + y.len).max().unwrap_or(i);
+    Some((parent.to_vec(), k + (left != 0) as usize, if left != 0 { end() } else { i }))
+}
+
 impl Editor {
     /// Only the form fields can be changed.
     pub fn forms_only(&self) -> bool {
@@ -490,6 +503,10 @@ impl Editor {
             if a == b && a == f.end && !self.forms_only {
                 return Some(self.write_after(&f, s));
             }
+            // Before a list or a date there is room for its label.
+            if a == b && a == f.start && !self.forms_only && !s.is_empty() {
+                return if a.i > 0 { None } else { self.write_before(&f, s) };
+            }
             return Some(Err(if matches!(f.kind, FormKind::Check(_)) { "en una casilla no se escribe: púlsala" } else { "elige un valor de la lista" }.into()));
         }
         // As a tracked change it is like any other text.
@@ -563,6 +580,32 @@ impl Editor {
             let d = TextPos { p: a.p, i: s.len() as u32 };
             Ok((d, d))
         })
+    }
+    /// Writes the tab that will be a drawing or another object. Returns where it is.
+    pub(super) fn insert_mark(&mut self, x: &mut Elem, f: &[Font], i: u32) -> u32 {
+        if let Some((parent, k, at)) = beside_value(x, f, i) {
+            let run = self.run("\t", None);
+            if let Some(p) = x.at_path_mut(&parent) {
+                p.children.insert(k, Child::E(run));
+                return at;
+            }
+        }
+        self.insert_at(x, f, i, "\t");
+        i
+    }
+    /// Text before a field that begins its paragraph.
+    fn write_before(&mut self, f: &FormField, s: &str) -> Option<R<Selection>> {
+        let at = f.start;
+        let (x, fonts) = (self.place(at.p).ok()?.2, self.fonts(at.p));
+        let (parent, k, _) = beside_value(&x, &fonts, at.i)?;
+        Some(self.step((at, at), true, |e| {
+            let (pp, i, mut x) = e.place(at.p)?;
+            let run = e.run(s, None);
+            x.at_path_mut(&parent).ok_or("aquí no se puede escribir")?.children.insert(k, Child::E(run));
+            e.set_paragraph(pp, i, x);
+            let d = TextPos { i: at.i + s.len() as u32, ..at };
+            Ok((d, d))
+        }))
     }
     /// Text right after a field, outside it.
     fn write_after(&mut self, f: &FormField, s: &str) -> R<Selection> {
