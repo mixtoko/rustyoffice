@@ -349,7 +349,7 @@ mod tests {
         let mut f = Fonts::default();
         let v = e.draw(0, &mut f).unwrap().1;
         let mut columns: Vec<_> = v.iter().filter(|x| x.placeholder.as_deref() == Some("obj")).map(|x| (x.id, x.bbox)).collect();
-        columns.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+        columns.light_sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
         let [left, right] = columns[..] else { panic!("{columns:?}") };
         // A picture took the place of the left one, and the presentation gets a design.
         e.delete_shapes(0, &[left.0]).unwrap();

@@ -2186,7 +2186,6 @@ Margen	Marge
 Solo antes (a la izquierda)	Només abans (a l'esquerra)
 Solo después (a la derecha)	Només després (a la dreta)
 Vertical: desde	Vertical: des de
-Posición…	Posició…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	En fer clic a {}
 Como un objeto	Com un objecte
@@ -4293,6 +4292,46 @@ Otra etiqueta	Una altra etiqueta
 Entre el número y el texto	Entre el número i el text
 Número del capítulo delante, con	Número del capítol davant, amb
 (sin él)	(sense)
+A los dos lados	Als dos costats
+Al final	Al final
+Al principio	Al principi
+Barras de error	Barres d'error
+Con remate en los extremos	Amb remat als extrems
+Corta al otro eje	Talla l'altre eix
+Corte en	Tall a
+Cruzadas	Creuades
+El intervalo secundario tiene que ser menor que el principal	L'interval secundari ha de ser menor que el principal
+En un valor	En un valor
+Error en X	Error en X
+Incluir las filas y columnas ocultas	Inclou les files i columnes ocultes
+Junto al eje	Al costat de l'eix
+Marcas	Marques
+Más opciones…	Més opcions…
+Prolongar atrás	Prolonga enrere
+Raya vertical	Barra vertical
+Secundarias	Secundàries
+Separador	Separador
+Sin marcas	Sense marques
+Sin textos	Sense textos
+Solo hacia menos	Només cap a menys
+Solo hacia más	Només cap a més
+Superposición (%)	Superposició (%)
+Volver	Torna
+Con degradado	Amb degradat
+Escala de	Escala de
+Icono {} si es	Icona {} si és
+Los porcentajes y los percentiles van de 0 a 100	Els percentatges i els percentils van de 0 a 100
+Solo la barra	Només la barra
+a más de 1 desviación típica	a més d'1 desviació típica
+a más de 2 desviaciones típicas	a més de 2 desviacions típiques
+a más de 3 desviaciones típicas	a més de 3 desviacions típiques
+automático	automàtic
+el mayor valor	el valor més gran
+el menor valor	el valor més petit
+en el centro	al centre
+fórmula	fórmula
+número	nombre
+sin contar desviaciones	sense comptar desviacions
 Abajo a la derecha	A baix a la dreta
 Abajo a la izquierda	A baix a l'esquerra
 Arriba a la derecha	A dalt a la dreta
@@ -4400,11 +4439,56 @@ Llamada de nota final	Àncora de nota al final
 Caracteres de nota al pie	Caràcters de nota al peu
 Caracteres de nota final	Caràcters de nota al final
 Texto preformateado	Text preformatat
+Comentario siguiente	Comentari següent
+Comentario anterior	Comentari anterior
 Diapositiva de título	Diapositiva de títol
 Título y objetos	Títol i contingut
 Encabezado de sección	Capçalera de secció
 Dos objetos	Dos continguts
 Solo el título	Només el títol
+A pantalla completa	A pantalla completa
+Al abrirlo	En obrir-lo
+De dos en dos	De dues en dues
+De dos en dos, con la primera sola	De dues en dues, amb la primera sola
+El ancho de la página	L'amplada de la pàgina
+El del lector	El del lector
+En la página	A la pàgina
+La del lector	La del lector
+La página entera	La pàgina sencera
+Los marcadores, si hay	Els marcadors, si n'hi ha
+Marcadores y páginas	Marcadors i pàgines
+Miniaturas y páginas	Miniatures i pàgines
+Solo las páginas	Només les pàgines
+Una tras otra	Una darrere l'altra
+Ver el PDF al terminar	Mostra el PDF en acabar
+Vista	Vista
+la página en la que se abre tiene que ser una de las que salen	la pàgina en què s'obre ha de ser una de les que surten
+Debajo de la línea	Sota la línia
+Distancia a lo que mide (cm)	Distància al que mesura (cm)
+Elige antes una línea de cota	Tria abans una línia de cota
+En la línea	A la línia
+Encima de la línea	Damunt de la línia
+Escribir la unidad	Escriu la unitat
+La del dibujo ({})	La del dibuix ({})
+Unidad	Unitat
+Esquinas	Cantonades
+Extremos	Extrems
+Línea de cota…	Línia de cota…
+Biseladas	Bisellades
+Cuadrados	Quadrats
+En punta	En punta
+Flecha fina	Fletxa fina
+Planos	Plans
+Raya y punto	Ratlla i punt
+Rayas largas	Ratlles llargues
+Redondeadas	Arrodonides
+Redondos	Rodons
+Sin punta	Sense punta
+Pasar de diapositiva también con un clic	Canvia de diapositiva també amb un clic
+Puntero del ratón	Punter del ratolí
+Se ve al moverlo	Es veu en moure'l
+Se ve siempre	Es veu sempre
+No se ve	No es veu
 Subtítulo	Subtítol
 Cantidad	Quantitat
 Media	Mitjana
@@ -4429,10 +4513,6 @@ Imagen {} no compatible	Imatge {} no compatible
 Objeto incrustado	Objecte incrustat
 Escenario	Escenari
 Cota	Cota
-Sin punta	Sense punta
-Flecha fina	Fletxa fina
-Raya y punto	Ratlla i punt
-Rayas largas	Ratlles llargues
 {}–{} de {}	{}–{} de {}
 (texto demasiado largo)	(text massa llarg)
 no se han guardado las preferencias: {}	no s’han desat les preferències: {}
@@ -4444,6 +4524,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Com si fos la de
 Un número, un texto o una fórmula que empiece por =	Un número, un text o una fórmula que comenci per =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escriu els valors separats per punt i coma, o un interval com =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Dates com 31/12/2025, o una fórmula com =AVUI()
+Escribe un número, o una fórmula que empiece por =	Escriu un número, o una fórmula que comenci per =
 Números, o una fórmula que empiece por =	Números, o una fórmula que comenci per =
 no hay escritorio gráfico: {}	no hi ha escriptori gràfic: {}
 no se puede crear la ventana: {}	no es pot crear la finestra: {}
@@ -4505,3 +4586,23 @@ Posición y tamaño…	Posició i mida…
 Seleccionar objetos	Selecciona objectes
 # Keys of a sheet
 Desplegar la lista de la celda	Desplega la llista de la cel·la
+Margen interior (cm)	Marge interior (cm)
+Margen exterior (cm)	Marge exterior (cm)
+Margen de encuadernación (cm)	Marge d'enquadernació (cm)
+Márgenes simétricos, para imprimir a dos caras	Marges simètriques, per imprimir a doble cara
+Posición y separación…	Posició i separació…
+Posición y separación	Posició i separació
+Separación por arriba (cm)	Separació per dalt (cm)
+Separación por abajo (cm)	Separació per baix (cm)
+Separación por la izquierda (cm)	Separació per l'esquerra (cm)
+Separación por la derecha (cm)	Separació per la dreta (cm)
+Dirección (vacía: sin enlace)	Adreça (buida: sense enllaç)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Aquesta adreça no val: posa una web (https://…), un correu o #marcador
+Enlace	Enllaç
+Abreviaturas: no empieza frase detrás	Abreviatures: després no comença cap frase
+Comillas dobles	Cometes dobles
+Comillas simples	Cometes simples
+Comillas y excepciones	Cometes i excepcions
+Las del idioma ({} {})	Les de l'idioma ({} {})
+Palabras con DOs MAyúsculas	Paraules amb DUes MAjúscules
+Seguido de	Seguit de

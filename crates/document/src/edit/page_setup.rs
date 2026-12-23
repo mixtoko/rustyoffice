@@ -24,8 +24,10 @@ pub const NUMBER_FORMATS: [(&str, &str); 5] = [("1, 2, 3", "decimal"), ("i, ii, 
 pub struct PageSetup {
     pub width: f32,
     pub height: f32,
-    /// Top, right, bottom, left.
+    /// Top, right, bottom, left, without the gutter.
     pub margin: [f32; 4],
+    /// Room for the binding.
+    pub gutter: f32,
     pub header_dist: f32,
     pub footer_dist: f32,
     /// Word name of the format (`decimal`, `lowerRoman`…).
@@ -36,7 +38,10 @@ pub struct PageSetup {
 }
 impl PageSetup {
     pub fn from_section(s: &Section) -> PageSetup {
-        PageSetup { width: s.width, height: s.height, margin: s.margin, header_dist: s.header_dist, footer_dist: s.footer_dist, page_num_format: s.page_num_format.clone(), page_num_start: s.page_num_start, vertical: s.vertical }
+        let mut margin = s.margin;
+        let bound = &mut margin[if s.gutter_top { 0 } else { 3 }];
+        *bound = (*bound - s.gutter).max(0.);
+        PageSetup { width: s.width, height: s.height, margin, gutter: s.gutter, header_dist: s.header_dist, footer_dist: s.footer_dist, page_num_format: s.page_num_format.clone(), page_num_start: s.page_num_start, vertical: s.vertical }
     }
 }
 
@@ -62,7 +67,7 @@ impl Editor {
         if !(36. ..=3000.).contains(&d.width) || !(36. ..=3000.).contains(&d.height) {
             return Err("ese tamaño de papel no es válido".into());
         }
-        if d.margin.iter().chain([&d.header_dist, &d.footer_dist]).any(|m| !(0. ..=1500.).contains(m)) || d.margin[1] + d.margin[3] > d.width - 20. || d.margin[0] + d.margin[2] > d.height - 20. {
+        if d.margin.iter().chain([&d.header_dist, &d.footer_dist, &d.gutter]).any(|m| !(0. ..=1500.).contains(m)) || d.margin[1] + d.margin[3] + d.gutter > d.width - 20. || d.margin[0] + d.margin[2] > d.height - 20. {
             return Err("los márgenes no dejan sitio para el texto".into());
         }
         let d = d.clone();
@@ -85,7 +90,7 @@ impl Editor {
                 insert(s, m, SECTPR_ORDER);
             }
             let m = s.child_mut("pgMar").ok_or("sección no válida")?;
-            for (k, v) in [("top", d.margin[0]), ("right", d.margin[1]), ("bottom", d.margin[2]), ("left", d.margin[3]), ("header", d.header_dist), ("footer", d.footer_dist), ("gutter", 0.)] {
+            for (k, v) in [("top", d.margin[0]), ("right", d.margin[1]), ("bottom", d.margin[2]), ("left", d.margin[3]), ("header", d.header_dist), ("footer", d.footer_dist), ("gutter", d.gutter)] {
                 m.set_attr(&format!("{p}:{k}"), &tw(v));
             }
             // Page numbers: the attributes this dialog does not know stay.
@@ -158,6 +163,29 @@ impl Editor {
         })
     }
 
+    /// Puts or takes away a setting that is on just by being there; `before` says which ones go before it.
+    fn switch_setting(&mut self, part: usize, name: &str, on: bool, before: fn(&str) -> bool) {
+        let r = &self.others[part].tree.root;
+        let id = r.id;
+        if let Some(i) = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is(name))) {
+            self.subst(id, i, 1, vec![]);
+        }
+        if on {
+            let r = &self.others[part].tree.root;
+            let k = r.children.iter().position(|h| matches!(h, Child::E(x) if !before(x.local()))).unwrap_or(r.children.len());
+            let x = self.e(name, &[]);
+            self.subst(id, k, 0, vec![Child::E(x)]);
+        }
+    }
+    /// Left and right margins that change places on even pages, in the whole document.
+    pub fn mirror_margins(&mut self, sel: Selection, on: bool) -> R<Selection> {
+        let settings = self.setup_settings_part()?;
+        self.step(sel, false, |e| {
+            e.switch_setting(settings, "mirrorMargins", on, |n| super::typography_edit::BEFORE_HYPHENATION.iter().take_while(|x| **x != "mirrorMargins").any(|x| *x == n));
+            e.pending.all = true;
+            Ok(sel)
+        })
+    }
     /// Different headers and footers on even pages, in the whole document. Turning it on makes
     /// empty even ones in the sections that have none, as LibreOffice and Word do.
     pub fn even_and_odd_headers(&mut self, sel: Selection, on: bool) -> R<Selection> {
@@ -173,18 +201,7 @@ impl Editor {
         }
         let first_line = self.first_section();
         self.step(sel, false, |e| {
-            let r = &e.others[settings].tree.root;
-            let id = r.id;
-            let i = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is("evenAndOddHeaders")));
-            if let Some(i) = i {
-                e.subst(id, i, 1, vec![]);
-            }
-            if on {
-                let r = &e.others[settings].tree.root;
-                let k = r.children.iter().position(|h| matches!(h, Child::E(x) if AFTER_EVEN_AND_ODD.contains(&x.local()))).unwrap_or(r.children.len());
-                let x = e.e("evenAndOddHeaders", &[]);
-                e.subst(id, k, 0, vec![Child::E(x)]);
-            }
+            e.switch_setting(settings, "evenAndOddHeaders", on, |n| !AFTER_EVEN_AND_ODD.contains(&n));
             Ok(sel)
         })?;
         if !new_items.is_empty() {

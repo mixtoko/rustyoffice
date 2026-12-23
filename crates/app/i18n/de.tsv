@@ -2186,7 +2186,6 @@ Margen	Rand
 Solo antes (a la izquierda)	Nur davor (links)
 Solo después (a la derecha)	Nur danach (rechts)
 Vertical: desde	Vertikal: ab
-Posición…	Position…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Beim Klick auf {}
 Como un objeto	Als ein Objekt
@@ -4293,6 +4292,46 @@ Otra etiqueta	Andere Beschriftung
 Entre el número y el texto	Zwischen Nummer und Text
 Número del capítulo delante, con	Kapitelnummer davor, mit
 (sin él)	(ohne)
+A los dos lados	Auf beiden Seiten
+Al final	Am Ende
+Al principio	Am Anfang
+Barras de error	Fehlerindikatoren
+Con remate en los extremos	Mit Abschlussstrichen
+Corta al otro eje	Schneidet die andere Achse
+Corte en	Schnittpunkt
+Cruzadas	Kreuzend
+El intervalo secundario tiene que ser menor que el principal	Das Hilfsintervall muss kleiner als das Hauptintervall sein
+En un valor	Bei einem Wert
+Error en X	Fehler in X
+Incluir las filas y columnas ocultas	Ausgeblendete Zeilen und Spalten einbeziehen
+Junto al eje	Neben der Achse
+Marcas	Teilstriche
+Más opciones…	Weitere Optionen…
+Prolongar atrás	Nach hinten verlängern
+Raya vertical	Senkrechter Strich
+Secundarias	Hilfsstriche
+Separador	Trennzeichen
+Sin marcas	Keine Teilstriche
+Sin textos	Keine Beschriftung
+Solo hacia menos	Nur Minus
+Solo hacia más	Nur Plus
+Superposición (%)	Überlappung (%)
+Volver	Zurück
+Con degradado	Mit Farbverlauf
+Escala de	Skala mit
+Icono {} si es	Symbol {} wenn
+Los porcentajes y los percentiles van de 0 a 100	Prozentwerte und Perzentile reichen von 0 bis 100
+Solo la barra	Nur Balken
+a más de 1 desviación típica	um mehr als 1 Standardabweichung
+a más de 2 desviaciones típicas	um mehr als 2 Standardabweichungen
+a más de 3 desviaciones típicas	um mehr als 3 Standardabweichungen
+automático	automatisch
+el mayor valor	der höchste Wert
+el menor valor	der niedrigste Wert
+en el centro	in der Mitte
+fórmula	Formel
+número	Zahl
+sin contar desviaciones	ohne Standardabweichungen
 Abajo a la derecha	Unten rechts
 Abajo a la izquierda	Unten links
 Arriba a la derecha	Oben rechts
@@ -4400,11 +4439,56 @@ Llamada de nota final	Endnotenanker
 Caracteres de nota al pie	Fußnotenzeichen (Text)
 Caracteres de nota final	Endnotenzeichen (Text)
 Texto preformateado	Vorformatierter Text
+Comentario siguiente	Nächster Kommentar
+Comentario anterior	Vorheriger Kommentar
 Diapositiva de título	Titelfolie
 Título y objetos	Titel und Inhalt
 Encabezado de sección	Abschnittsüberschrift
 Dos objetos	Zwei Inhalte
 Solo el título	Nur Titel
+A pantalla completa	Im Vollbild
+Al abrirlo	Beim Öffnen
+De dos en dos	Je zwei nebeneinander
+De dos en dos, con la primera sola	Je zwei nebeneinander, die erste allein
+El ancho de la página	Seitenbreite
+El del lector	Wie im Leseprogramm
+En la página	Auf Seite
+La del lector	Wie im Leseprogramm
+La página entera	Ganze Seite
+Los marcadores, si hay	Lesezeichen, falls vorhanden
+Marcadores y páginas	Lesezeichen und Seiten
+Miniaturas y páginas	Miniaturen und Seiten
+Solo las páginas	Nur die Seiten
+Una tras otra	Fortlaufend
+Ver el PDF al terminar	PDF danach anzeigen
+Vista	Ansicht
+la página en la que se abre tiene que ser una de las que salen	die Seite beim Öffnen muss eine der exportierten sein
+Debajo de la línea	Unter der Linie
+Distancia a lo que mide (cm)	Abstand zum Gemessenen (cm)
+Elige antes una línea de cota	Wählen Sie zuerst eine Maßlinie
+En la línea	Auf der Linie
+Encima de la línea	Über der Linie
+Escribir la unidad	Einheit schreiben
+La del dibujo ({})	Wie die Zeichnung ({})
+Unidad	Einheit
+Esquinas	Ecken
+Extremos	Enden
+Línea de cota…	Maßlinie…
+Biseladas	Abgeschrägt
+Cuadrados	Quadratisch
+En punta	Spitz
+Flecha fina	Schmaler Pfeil
+Planos	Flach
+Raya y punto	Strich und Punkt
+Rayas largas	Lange Striche
+Redondeadas	Abgerundet
+Redondos	Rund
+Sin punta	Ohne Spitze
+Pasar de diapositiva también con un clic	Folien auch mit einem Klick wechseln
+Puntero del ratón	Mauszeiger
+Se ve al moverlo	Beim Bewegen sichtbar
+Se ve siempre	Immer sichtbar
+No se ve	Nicht sichtbar
 Subtítulo	Untertitel
 Cantidad	Anzahl
 Media	Mittelwert
@@ -4429,10 +4513,6 @@ Imagen {} no compatible	Nicht unterstütztes Bild ({})
 Objeto incrustado	Eingebettetes Objekt
 Escenario	Szenario
 Cota	Maßlinie
-Sin punta	Ohne Spitze
-Flecha fina	Schmaler Pfeil
-Raya y punto	Strich und Punkt
-Rayas largas	Lange Striche
 {}–{} de {}	{}–{} von {}
 (texto demasiado largo)	(Text zu lang)
 no se han guardado las preferencias: {}	die Einstellungen wurden nicht gespeichert: {}
@@ -4444,6 +4524,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Wie für die ers
 Un número, un texto o una fórmula que empiece por =	Eine Zahl, ein Text oder eine Formel, die mit = beginnt
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Geben Sie die Werte durch Semikolons getrennt ein oder einen Bereich wie =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Datumsangaben wie 31.12.2025 oder eine Formel wie =HEUTE()
+Escribe un número, o una fórmula que empiece por =	Geben Sie eine Zahl oder eine Formel ein, die mit = beginnt
 Números, o una fórmula que empiece por =	Zahlen oder eine Formel, die mit = beginnt
 no hay escritorio gráfico: {}	es gibt keinen grafischen Desktop: {}
 no se puede crear la ventana: {}	das Fenster kann nicht erstellt werden: {}
@@ -4505,3 +4586,23 @@ Posición y tamaño…	Position und Größe…
 Seleccionar objetos	Objekte auswählen
 # Keys of a sheet
 Desplegar la lista de la celda	Liste der Zelle öffnen
+Margen interior (cm)	Innerer Rand (cm)
+Margen exterior (cm)	Äußerer Rand (cm)
+Margen de encuadernación (cm)	Bundsteg (cm)
+Márgenes simétricos, para imprimir a dos caras	Gespiegelte Ränder, für beidseitigen Druck
+Posición y separación…	Position und Abstand…
+Posición y separación	Position und Abstand
+Separación por arriba (cm)	Abstand oben (cm)
+Separación por abajo (cm)	Abstand unten (cm)
+Separación por la izquierda (cm)	Abstand links (cm)
+Separación por la derecha (cm)	Abstand rechts (cm)
+Dirección (vacía: sin enlace)	Adresse (leer: kein Link)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Diese Adresse ist ungültig: Webseite (https://…), E-Mail oder #Textmarke eingeben
+Enlace	Link
+Abreviaturas: no empieza frase detrás	Abkürzungen: danach beginnt kein Satz
+Comillas dobles	Doppelte Anführungszeichen
+Comillas simples	Einfache Anführungszeichen
+Comillas y excepciones	Anführungszeichen und Ausnahmen
+Las del idioma ({} {})	Die der Sprache ({} {})
+Palabras con DOs MAyúsculas	Wörter mit ZWei GRoßbuchstaben
+Seguido de	Gefolgt von

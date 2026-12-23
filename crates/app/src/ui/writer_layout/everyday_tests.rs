@@ -238,6 +238,12 @@ fn comments_and_changes() {
     assert!(vw(&mut b).balloons().is_empty());
     run(&mut b, Tool::HideComments);
     assert_eq!(vw(&mut b).balloons().len(), 1);
+    let e = document::edit::TextPos { i: 8, ..s };
+    b.app.edit_word(|x, _| x.set_comment((e, document::edit::TextPos { i: 12, ..s }), "otra"));
+    for (forward, at) in [(true, 0), (true, 8), (true, 0), (false, 8), (false, 0)] {
+        run(&mut b, Tool::NextComment(forward));
+        assert_eq!(vw(&mut b).cursor_pos().unwrap().i, at);
+    }
     run(&mut b, Tool::DeleteComments);
     assert!(vw(&mut b).document().unwrap().comments.is_empty());
     b.app.make(Action::Writer(crate::ui::writer::Extra::Track));
@@ -248,6 +254,29 @@ fn comments_and_changes() {
     run(&mut b, Tool::DecideNext(true));
     let v = vw(&mut b);
     assert!(v.cursor_pos().unwrap().i >= 8, "{:?}", v.cursor_pos());
+}
+
+/// Away from the changes, deciding only shows the next one.
+#[test]
+fn a_change_is_seen_before_it_is_decided() {
+    use crate::ui::writer::Extra;
+    let mut b = bench("uno dos tres");
+    let at = |b: &mut Bench, i| document::edit::TextPos { i, ..vw(b).editor().unwrap().start() };
+    b.app.make(Action::Writer(Extra::Track));
+    let (p, q) = (at(&mut b, 4), at(&mut b, 7));
+    b.app.edit_word(|e, _| e.delete((p, q)));
+    b.paint();
+    vw(&mut b).go_to_pos((p, q));
+    assert!(!vw(&mut b).word_count().unwrap().contains("elegidos"));
+    for go in [Action::Writer(Extra::Decide(true)), Action::WriterLayout(Am::Tool(Tool::DecideNext(true)))] {
+        let start = at(&mut b, 0);
+        vw(&mut b).go_to_pos((start, start));
+        b.app.make(go.clone());
+        assert_eq!(texts(&mut b), ["uno dos tres"], "{go:?}");
+        assert_eq!(vw(&mut b).current_selection().unwrap(), (p, q), "{go:?}");
+    }
+    b.app.make(Action::Writer(Extra::Decide(true)));
+    assert_eq!(texts(&mut b), ["uno  tres"]);
 }
 
 #[test]
@@ -316,6 +345,28 @@ fn typing_in_a_header_stays_on_its_page() {
     vw(&mut b).cursor_to_page(20);
     b.app.make(Action::Writer(crate::ui::writer::Extra::Note(false)));
     words(&mut b, 20);
+}
+
+/// Going to the beginning left the header of the first page out of view.
+#[test]
+fn the_beginning_shows_the_top_of_the_page() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    for _ in 0..90 {
+        b.app.key(Key::Char('a'), Mods::default(), Some("a"));
+        b.app.key(Key::Enter, Mods::default(), None);
+    }
+    b.paint();
+    let top = |b: &mut Bench| vw(b).to_screen(0, [0., 0., 0., 0.])[1];
+    vw(&mut b).go_to_page(1);
+    b.paint();
+    let far = top(&mut b);
+    b.app.key(Key::Home, Mods { ctrl: true, ..Default::default() }, None);
+    b.paint();
+    let home = top(&mut b);
+    vw(&mut b).scroll_to(true, 0.);
+    b.paint();
+    assert!(far < home && home == top(&mut b), "{far} {home}");
 }
 
 #[test]
@@ -643,4 +694,24 @@ fn what_the_menu_does_with_a_link() {
     assert_eq!(b.app.make(Action::Writer(Extra::CopyLink)), Some(WindowCommand::Copy("ana@example.org".into())));
     b.app.make(Action::Writer(Extra::RemoveLink));
     assert!(!b.app.writer_context().iter().any(|o| o.order == Some(Action::Writer(Extra::CopyLink))));
+}
+
+/// The first arrow chose the option there already was.
+#[test]
+fn the_arrows_of_a_list_start_at_the_one_there_is() {
+    let mut b = bench("");
+    let option = |s: &str| bar::op(s, "", Action::Undo);
+    let mut first = |v: Vec<bar::Choice>, k: Key| {
+        b.app.open_menu(10., 10., v);
+        b.app.menu_key(k);
+        let w = b.app.menu.as_ref().unwrap().which;
+        b.app.menu = None;
+        w
+    };
+    let no = bar::NO_MARK;
+    let list = || vec![option(&format!("{no}a")), option("✓ b"), option(&format!("{no}c"))];
+    assert_eq!((first(list(), Key::Down), first(list(), Key::Up)), (Some(2), Some(0)));
+    // A menu of commands, or with several things on, is not a list to choose one from.
+    assert_eq!(first(vec![option("a"), option("✓ b"), option("c")], Key::Down), Some(0));
+    assert_eq!(first(vec![option(&format!("{no}a")), option("✓ b"), option("✓ c")], Key::Down), Some(0));
 }

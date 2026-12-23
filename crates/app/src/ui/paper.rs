@@ -60,6 +60,8 @@ pub(super) struct Job {
     pub target: Target,
     /// The document has a password: a PDF of it does not stay in the cache.
     pub protected: bool,
+    /// It is opened in the PDF viewer once it is written.
+    pub show_it: bool,
     /// Signs the PDF before it is written (`signing`).
     pub sign: Option<Signer>,
 }
@@ -110,7 +112,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some(), sign: None })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some(), sign: None, show_it: false })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -128,6 +130,8 @@ impl App {
         (p.conversion, p.note, p.pdf) = (Some(c.clone()), None, true);
         p.printing = matches!(t.target, Target::Printer(..));
         let (id, file, redacted) = (p.id, p.title.clone(), t.redacted.clone());
+        self.imp.show_it.retain(|i| *i != id);
+        self.imp.show_it.extend(t.show_it.then_some(id));
         let thread = move || {
             let prints = matches!(t.target, Target::Visor);
             let to_lp = matches!(t.target, Target::Printer(..));
@@ -196,6 +200,11 @@ impl App {
                 return None;
             }
         }
+        // It is said where it is all the same, also when there is nothing to open it with.
+        if let (Ok((f, _)), true) = (&r, !prints && self.imp.show_it.contains(&id)) {
+            let _ = crate::outside::open(f.as_os_str());
+        }
+        self.imp.show_it.retain(|i| *i != id);
         let signed = self.signing.exported(id);
         let redacted = self.redaction_done(id);
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return None };

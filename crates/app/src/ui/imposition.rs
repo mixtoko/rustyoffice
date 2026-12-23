@@ -510,7 +510,7 @@ mod tests {
 
     #[test]
     fn scales_everything() {
-        let mut g = render::Figure { contours: vec![(vec![(1., 1.), (2., 2.)], false)], stroke: Some(render::Stroke { thickness: 2., color: 0, alpha: 1., dash: render::Dash::Solid }), ..Default::default() };
+        let mut g = render::Figure { contours: vec![(vec![(1., 1.), (2., 2.)], false)], stroke: Some(render::Stroke { thickness: 2., color: 0, alpha: 1., dash: render::Dash::Solid, cap: Default::default(), join: Default::default() }), ..Default::default() };
         let mut o = Command::Figure(Box::new(g.clone()));
         scale_cmd(&mut o, 0.5, 10., 20.);
         g.transform(&|q| (q.0 * 0.5 + 10., q.1 * 0.5 + 20.));

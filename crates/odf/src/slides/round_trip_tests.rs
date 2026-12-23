@@ -132,7 +132,11 @@ fn paragraphs_and_boxes() {
     kept(&shape("", RECT, "", r#"<a:pPr marR="720000"/><a:r><a:t>a</a:t></a:r>"#), &["fo:margin-right=\"2cm\""], &["marR=\"720000\""]);
     kept(&shape("", &format!("{RECT}<a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>"), r#" rot="2700000" anchorCtr="1""#, "<a:r><a:t>a</a:t></a:r>"), &["draw:text-rotate-angle=\"-45\"", "draw:textarea-horizontal-align=\"center\""], &["rot=\"2700000\"", "anchorCtr=\"1\""]);
     let turned = shape("", &format!("{RECT}<a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>"), r#" upright="1""#, "<a:r><a:t>a</a:t></a:r>").replace("<a:xfrm>", "<a:xfrm rot=\"5400000\">");
-    kept(&shape("", RECT, r#" vert="wordArtVert""#, "<a:r><a:t>a</a:t></a:r>"), &["style:writing-mode=\"tb-rl\""], &["vert=\"wordArtVert\""]);
+    kept(&shape("", RECT, r#" vert="wordArtVert""#, "<a:r><a:t>a</a:t></a:r>"), &["loext:writing-mode=\"tb-rl90\""], &["vert=\"wordArtVert\""]);
+    // LibreOffice looks for it among what is drawn, and only in shapes, not in boxes of text.
+    for (way, odf) in [("vert", "tb-rl90"), ("vert270", "bt-lr")] {
+        kept(&shape("", RECT, &format!(" vert=\"{way}\""), "<a:r><a:t>a</a:t></a:r>"), &["<draw:custom-shape", &format!("loext:writing-mode=\"{odf}\"")], &[&format!("vert=\"{way}\"")]);
+    }
     kept(&turned, &["draw:text-rotate-angle=\"90\""], &["upright=\"1\""]);
 }
 
@@ -162,7 +166,7 @@ fn the_space_around_the_text_that_no_style_says() {
 #[test]
 fn dates_and_times_keep_their_format() {
     let f = |n: u8| letters("").replace("<a:r><a:t>Words here</a:t></a:r>", &format!("<a:fld id=\"{{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}}\" type=\"datetime{n}\"><a:t>now</a:t></a:fld>"));
-    kept(&f(3), &["<text:date style:data-style-name=\"Fecha3\"", "<number:date-style style:name=\"Fecha3\"><number:day/><number:text> </number:text><number:month number:style=\"long\" number:textual=\"true\"/>"], &["type=\"datetime3\""]);
+    kept(&f(3), &["<text:date style:data-style-name=\"Fecha3\"", "<number:date-style style:name=\"Fecha3\"><number:day/><number:text>. </number:text><number:month number:style=\"long\" number:textual=\"true\"/>"], &["type=\"datetime3\""]);
     kept(&f(13), &["<text:time style:data-style-name=\"Hora13\"", "<number:am-pm/>"], &["type=\"datetime13\""]);
 }
 
@@ -378,7 +382,7 @@ fn a_kiosk_and_closed_conversations_are_kept() {
     assert!(s.looping && s.kiosk == Some(60_000));
     let odf = show::to_odp(&s, &|_| None);
     let e = super::dom::read(format!("<office:presentation xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:presentation=\"urn:oasis:names:tc:opendocument:xmlns:presentation:1.0\" xmlns:ro=\"{}\">{odf}</office:presentation>", super::extras::URI).as_bytes()).unwrap();
-    let back = show::from_odp(&e, &[]);
+    let back = show::from_odp(&e, &[], true);
     assert_eq!(back, s, "{odf}");
     assert!(show::pptx_show_pr(&back, 1).contains("<p:kiosk restart=\"60000\"/><p:sldAll/>"));
 

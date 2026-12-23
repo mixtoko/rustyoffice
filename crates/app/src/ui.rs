@@ -1649,7 +1649,11 @@ impl App {
             let bbox = [x, y + 1., w.min((right - x).max(20.)), FOOTER_HEIGHT - 2.];
             let over = inside(bbox, self.mouse.0, self.mouse.1);
             let chosen = *i == idx || group.contains(i);
-            if chosen || over {
+            // In a group, the one in view stands out from the others.
+            let (color, ink) = if *i == idx && !group.is_empty() { (Some(t.accent), 0xFFFFFF) } else { (None, t.text) };
+            if let Some(color) = color {
+                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color });
+            } else if chosen || over {
                 o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if chosen { t.field } else { t.over } });
             }
             if let Some(c) = c.filter(|_| group.is_empty() || !chosen).or(chosen.then_some(t.accent)) {
@@ -1668,7 +1672,7 @@ impl App {
                     x += width;
                 }
                 None => {
-                    self.raw_clipped(o, n, x + 10., m, bbox[2] - 18., SIZE, t.text);
+                    self.raw_clipped(o, n, x + 10., m, bbox[2] - 18., SIZE, ink);
                     self.areas.push((bbox, Action::Sheet(*i)));
                     x += w;
                 }

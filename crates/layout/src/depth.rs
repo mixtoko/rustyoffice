@@ -1,5 +1,6 @@
 //! Floating objects one over another: they are laid out in the order of the text and drawn by
 //! their depth.
+use ooxml::light_sort::LightSort as _;
 use super::DrawList;
 
 /// Where a floating object starts in the lists of its page.
@@ -19,7 +20,7 @@ fn arrange<T>(v: &mut Vec<T>, parts: &[(usize, (bool, u32))]) {
     let mut chunks: Vec<((bool, u32), Vec<T>)> = parts.iter().rev().map(|(at, k)| (*k, rest.split_off((*at).min(rest.len())))).collect();
     chunks.reverse();
     // Those of the same depth stay in the order of the text.
-    chunks.sort_by_key(|c| c.0);
+    chunks.light_sort_by_key(|c| c.0);
     *v = rest;
     v.extend(chunks.into_iter().flat_map(|c| c.1));
 }

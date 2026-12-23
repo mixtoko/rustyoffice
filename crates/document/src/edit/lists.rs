@@ -12,11 +12,25 @@ pub struct ListLevel {
     /// Where the text starts and how far to the left of it the number does, in points.
     pub left: f32,
     pub hanging: f32,
+    pub look: MarkLook,
 }
+/// How the number or the bullet looks, when it is not like the text, and what goes after it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MarkLook {
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub color: Option<u32>,
+    /// From where it starts: to the right of there (0), centred on it (1) or to its left (2).
+    pub align: u8,
+    /// A tab (0), a space (1) or nothing (2).
+    pub follow: u8,
+}
+const ALIGNS: [&str; 3] = ["left", "center", "right"];
+const FOLLOWS: [&str; 3] = ["tab", "space", "nothing"];
 impl PartialEq for ListLevel {
     /// The measures, as they are stored.
     fn eq(&self, o: &ListLevel) -> bool {
-        self.format == o.format && self.text == o.text && self.start == o.start && tw(self.left) == tw(o.left) && tw(self.hanging) == tw(o.hanging)
+        self.format == o.format && self.text == o.text && self.start == o.start && tw(self.left) == tw(o.left) && tw(self.hanging) == tw(o.hanging) && self.look == o.look
     }
 }
 /// The nine levels of a list.
@@ -27,7 +41,7 @@ fn repeated(v: &[(&str, &str)]) -> ListLevels {
     (0..9)
         .map(|i| {
             let (f, t) = v[i % v.len()];
-            ListLevel { format: f.into(), text: if f == "bullet" { t.into() } else { t.replace('%', &format!("%{}", i + 1)) }, start: 1, left: 36. * (i + 1) as f32, hanging: 18. }
+            ListLevel { format: f.into(), text: if f == "bullet" { t.into() } else { t.replace('%', &format!("%{}", i + 1)) }, start: 1, left: 36. * (i + 1) as f32, hanging: 18., look: MarkLook::default() }
         })
         .collect()
 }
@@ -37,7 +51,7 @@ fn legal(end: &str, first: &str) -> ListLevels {
         .map(|i| {
             let n: Vec<String> = (1..=i + 1).map(|k| format!("%{k}")).collect();
             let hanging = 18. + 9. * i as f32;
-            ListLevel { format: "decimal".into(), text: if i == 0 && !first.is_empty() { first.into() } else { n.join(".") + end }, start: 1, left: 18. * i as f32 + hanging, hanging }
+            ListLevel { format: "decimal".into(), text: if i == 0 && !first.is_empty() { first.into() } else { n.join(".") + end }, start: 1, left: 18. * i as f32 + hanging, hanging, look: MarkLook::default() }
         })
         .collect()
 }
@@ -97,11 +111,24 @@ fn read_level(l: &Elem, i: usize) -> ListLevel {
     let format = val(l, "numFmt").unwrap_or_else(|| "decimal".into());
     let text = val(l, "lvlText").unwrap_or_default();
     let text = if format == "bullet" { text.chars().map(symbol).collect() } else { text };
-    ListLevel { format, text, start: val(l, "start").and_then(|v| v.parse().ok()).unwrap_or(if i == 0 { 1 } else { 0 }), left: twips(&["left", "start"]), hanging: twips(&["hanging"]) - twips(&["firstLine"]) }
+    let r = l.child("rPr");
+    let on = |n: &str| r.and_then(|r| r.child(n)).map(|x| !matches!(x.attr("val").as_deref(), Some("0" | "false" | "off")));
+    let look = MarkLook {
+        bold: on("b"),
+        italic: on("i"),
+        color: r.and_then(|r| val(r, "color")).and_then(|c| u32::from_str_radix(&c, 16).ok()).filter(|c| *c <= 0xFFFFFF),
+        align: match val(l, "lvlJc").as_deref() {
+            Some("center") => 1,
+            Some("right" | "end") => 2,
+            _ => 0,
+        },
+        follow: val(l, "suff").and_then(|s| FOLLOWS.iter().position(|f| *f == s)).unwrap_or(0) as u8,
+    };
+    ListLevel { format, text, start: val(l, "start").and_then(|v| v.parse().ok()).unwrap_or(if i == 0 { 1 } else { 0 }), left: twips(&["left", "start"]), hanging: twips(&["hanging"]) - twips(&["firstLine"]), look }
 }
 fn read_levels(abs: &Elem, num: Option<&Elem>) -> ListLevels {
     (0..9)
-        .map(|i| level_of(abs, num, i).map_or(ListLevel { format: "none".into(), text: String::new(), start: 1, left: 36. * (i + 1) as f32, hanging: 18. }, |l| read_level(&l, i)))
+        .map(|i| level_of(abs, num, i).map_or(ListLevel { format: "none".into(), text: String::new(), start: 1, left: 36. * (i + 1) as f32, hanging: 18., look: MarkLook::default() }, |l| read_level(&l, i)))
         .collect()
 }
 fn tw(p: f32) -> String {
@@ -168,6 +195,13 @@ impl Editor {
                     if e.child("lvlJc").is_none() {
                         set(&mut e, "lvlJc", "left");
                     }
+                    let was = before.map(|b| read_level(b, i).look).unwrap_or_default();
+                    if was.align != l.look.align {
+                        set(&mut e, "lvlJc", ALIGNS[l.look.align.min(2) as usize]);
+                    }
+                    if was.follow != l.look.follow {
+                        set(&mut e, "suff", FOLLOWS[l.look.follow.min(2) as usize]);
+                    }
                     e.remove("pStyle");
                     if let Some(h) = headings.iter().find(|h| h.0 == i) {
                         set(&mut e, "pStyle", &h.1);
@@ -185,6 +219,33 @@ impl Editor {
                             // The stop of the number went with the old indent.
                             p.remove("tabs");
                             insert(p, d, PPR_ORDER);
+                        }
+                    }
+                    if (was.bold, was.italic, was.color) != (l.look.bold, l.look.italic, l.look.color) {
+                        let mut r = match e.child("rPr") {
+                            Some(r) => r.clone(),
+                            None => a.new(&format!("{pre}:rPr")),
+                        };
+                        e.remove("rPr");
+                        let flag = |v: Option<bool>| v.map(|v| if v { "1" } else { "0" }.to_string());
+                        for (n, more, was, now) in [
+                            ("b", "bCs", flag(was.bold), flag(l.look.bold)),
+                            ("i", "iCs", flag(was.italic), flag(l.look.italic)),
+                            ("color", "", was.color.map(|c| format!("{c:06X}")), l.look.color.map(|c| format!("{c:06X}"))),
+                        ] {
+                            if was == now {
+                                continue;
+                            }
+                            r.remove(n);
+                            r.remove(more);
+                            if let Some(v) = now {
+                                let mut k = a.new(&format!("{pre}:{n}"));
+                                k.set_attr(&format!("{pre}:val"), &v);
+                                insert(&mut r, k, R_ORDER);
+                            }
+                        }
+                        if !r.children.is_empty() {
+                            insert(&mut e, r, LVL_ORDER);
                         }
                     }
                     x.children.push(Child::E(e));

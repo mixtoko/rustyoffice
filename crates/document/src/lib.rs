@@ -698,8 +698,12 @@ pub struct Section {
     pub start: Start,
     pub width: f32,
     pub height: f32,
-    /// Top, right, bottom, left.
+    /// Top, right, bottom, left, with the gutter. With `Document::mirrored`, right and left are the
+    /// outer and the inner one.
     pub margin: [f32; 4],
+    /// Room for the binding, already in its margin: the left one, or the top one.
+    pub gutter: f32,
+    pub gutter_top: bool,
     pub header_dist: f32,
     pub footer_dist: f32,
     pub columns: usize,
@@ -725,6 +729,11 @@ pub struct Section {
     pub blocks: Vec<Block>,
 }
 impl Section {
+    /// The margins of a page of the section.
+    pub fn margins(&self, mirrored: bool, page: i64) -> [f32; 4] {
+        let [top, right, bottom, left] = self.margin;
+        if mirrored && page % 2 == 0 { [top, left, bottom, right] } else { self.margin }
+    }
     /// Place and width of a column inside the margins, wherever the section starts from.
     pub fn column(&self, i: usize) -> (f32, f32) {
         let room = self.width - self.margin[1] - self.margin[3];
@@ -739,6 +748,8 @@ impl Default for Section {
             width: 595.3,
             height: 841.9,
             margin: [72.; 4],
+            gutter: 0.,
+            gutter_top: false,
             header_dist: 36.,
             footer_dist: 36.,
             columns: 1,
@@ -764,6 +775,8 @@ pub struct Document {
     pub sections: Vec<Section>,
     pub notes: Vec<Note>,
     pub even_and_odd_headers: bool,
+    /// Left and right margins change places on even pages (`w:mirrorMargins`).
+    pub mirrored: bool,
     pub default_tab: f32,
     pub warnings: Vec<String>,
     pub comments: Vec<Comment>,

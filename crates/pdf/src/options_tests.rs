@@ -83,6 +83,43 @@ fn metadata() {
 }
 
 #[test]
+fn how_it_opens() {
+    let bookmarks = vec![Bookmark { title: "Uno".into(), level: 1, page: 0, y: 0. }];
+    let cat = |view: View, with: bool| create_now(&pages(3), &Options { view, bookmarks: if with { bookmarks.clone() } else { vec![] }, ..Default::default() }).catalog();
+    let plain = cat(View::default(), false);
+    assert!(!plain.contains("/PageMode") && !plain.contains("/OpenAction") && !plain.contains("/PageLayout"), "{plain}");
+    let v = View { panel: Panel::Thumbnails, page: 2, zoom: Zoom::Percent(150), arrangement: Arrangement::Book, full_screen: false };
+    let c = cat(v, true);
+    assert!(c.contains("/PageMode/UseThumbs") && c.contains("/PageLayout/TwoColumnRight") && c.contains(" 1.5]") && c.contains("/OpenAction["), "{c}");
+    // On leaving the full screen, the bookmarks; without any, nothing beside the pages.
+    let full = View { panel: Panel::Bookmarks, full_screen: true, zoom: Zoom::Page, ..Default::default() };
+    assert!(cat(full, true).contains("/NonFullScreenPageMode/UseOutlines") && cat(full, true).contains("/PageMode/FullScreen"));
+    assert!(cat(full, false).contains("/NonFullScreenPageMode/UseNone") && cat(full, false).contains("/Fit]"));
+    // A page that is not there is the last one.
+    assert!(cat(View { page: 99, ..Default::default() }, false).contains("/OpenAction["));
+}
+
+/// It goes over each page, seen through, and is no part of the text of a tagged PDF.
+#[test]
+fn watermark() {
+    let mut f = render::Fonts::default();
+    let face = f.find("Carlito", true, false);
+    let mark = Some(f.shape_text(&face, "Borrador"));
+    for tagged in [false, true] {
+        let tags = tagged.then(|| std::sync::Arc::new(crate::Structure::plain("es")));
+        let op = Options { watermark: mark.clone(), tags, ..Default::default() };
+        let b = create_with(&pages(2), &op, &AtomicBool::new(false)).unwrap();
+        if let Some(s) = tool("pdftotext", &b, &[]) {
+            assert_eq!(s.split_whitespace().collect::<String>().matches("Borrador").count(), 2, "{s}");
+        }
+        if let Some(s) = tool("qpdf", &b, &["--check"]) {
+            assert!(!s.contains("rror"), "{s}");
+        }
+        assert!(String::from_utf8_lossy(&b).contains("/V25<</ca 0.25/CA 0.25>>"));
+    }
+}
+
+#[test]
 fn nested_bookmarks() {
     let m = |t: &str, level, page| Bookmark { title: t.into(), level, page, y: 50. };
     let op = Options { bookmarks: vec![m("Uno", 1, 0), m("Uno.a", 2, 0), m("Uno.b", 3, 1), m("Dos", 1, 2), m("Fuera", 1, 9), m(" ", 1, 0)], ..Default::default() };

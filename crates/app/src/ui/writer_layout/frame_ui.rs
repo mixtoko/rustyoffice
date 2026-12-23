@@ -26,17 +26,23 @@ impl App {
             ("Vertical: desde", choose(&DOWN, f.v.0)),
             ("Distancia vertical (cm)", length(f.v.1)),
             ("El texto va", choose(&SIDES, f.side)),
+            ("Separación por arriba (cm)", length(f.distance[0])),
+            ("Separación por abajo (cm)", length(f.distance[2])),
+            ("Separación por la izquierda (cm)", length(f.distance[3])),
+            ("Separación por la derecha (cm)", length(f.distance[1])),
         ];
         let tab = self.layout_tab();
-        self.open_layout_dialog(Dialog::new("Posición", Target::FramePosition(id), fields, tab));
+        self.open_layout_dialog(Dialog::new("Posición y separación", Target::FramePosition(id), fields, tab));
     }
 
     pub(super) fn accept_frame_position(&mut self, d: &Dialog, id: u32) -> Result<(), String> {
         let dist = |i: usize| d.length(i, -70. * CM..=140. * CM);
+        let gap = |i: usize| d.length(i, 0. ..=17. * CM);
         let f = FramePosition {
             h: (ACROSS[d.selected(0).min(2)].1, dist(1)?),
             v: (DOWN[d.selected(2).min(2)].1, dist(3)?),
             side: SIDES[d.selected(4).min(3)].1,
+            distance: [gap(5)?, gap(8)?, gap(6)?, gap(7)?],
         };
         self.edit_word(|e, s| e.set_frame_position(s, id, &f));
         Ok(())

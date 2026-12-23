@@ -2186,7 +2186,6 @@ Margen	Margem
 Solo antes (a la izquierda)	Só antes (à esquerda)
 Solo después (a la derecha)	Só depois (à direita)
 Vertical: desde	Vertical: a partir de
-Posición…	Posição…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Ao clicar em {}
 Como un objeto	Como um objeto
@@ -4293,6 +4292,46 @@ Otra etiqueta	Outra etiqueta
 Entre el número y el texto	Entre o número e o texto
 Número del capítulo delante, con	Número do capítulo antes, com
 (sin él)	(nenhum)
+A los dos lados	Dos dois lados
+Al final	No fim
+Al principio	No início
+Barras de error	Barras de erro
+Con remate en los extremos	Com remates nas pontas
+Corta al otro eje	Cruza o outro eixo
+Corte en	Interseção
+Cruzadas	Cruzadas
+El intervalo secundario tiene que ser menor que el principal	O intervalo secundário tem de ser menor do que o principal
+En un valor	Num valor
+Error en X	Erro em X
+Incluir las filas y columnas ocultas	Incluir as linhas e colunas ocultas
+Junto al eje	Junto ao eixo
+Marcas	Marcas
+Más opciones…	Mais opções…
+Prolongar atrás	Prolongar para trás
+Raya vertical	Barra vertical
+Secundarias	Secundárias
+Separador	Separador
+Sin marcas	Sem marcas
+Sin textos	Sem textos
+Solo hacia menos	Só para menos
+Solo hacia más	Só para mais
+Superposición (%)	Sobreposição (%)
+Volver	Voltar
+Con degradado	Com gradiente
+Escala de	Escala de
+Icono {} si es	Ícone {} se for
+Los porcentajes y los percentiles van de 0 a 100	As percentagens e os percentis vão de 0 a 100
+Solo la barra	Só a barra
+a más de 1 desviación típica	a mais de 1 desvio padrão
+a más de 2 desviaciones típicas	a mais de 2 desvios padrão
+a más de 3 desviaciones típicas	a mais de 3 desvios padrão
+automático	automático
+el mayor valor	o maior valor
+el menor valor	o menor valor
+en el centro	no centro
+fórmula	fórmula
+número	número
+sin contar desviaciones	sem contar desvios
 Abajo a la derecha	Em baixo à direita
 Abajo a la izquierda	Em baixo à esquerda
 Arriba a la derecha	Em cima à direita
@@ -4400,11 +4439,56 @@ Llamada de nota final	Âncora de nota final
 Caracteres de nota al pie	Caracteres de nota de rodapé
 Caracteres de nota final	Caracteres de nota final
 Texto preformateado	Texto pré-formatado
+Comentario siguiente	Comentário seguinte
+Comentario anterior	Comentário anterior
 Diapositiva de título	Diapositivo de título
 Título y objetos	Título e conteúdo
 Encabezado de sección	Cabeçalho da secção
 Dos objetos	Dois conteúdos
 Solo el título	Só o título
+A pantalla completa	Em ecrã inteiro
+Al abrirlo	Ao abrir
+De dos en dos	Duas a duas
+De dos en dos, con la primera sola	Duas a duas, com a primeira sozinha
+El ancho de la página	A largura da página
+El del lector	O do leitor
+En la página	Na página
+La del lector	A do leitor
+La página entera	A página inteira
+Los marcadores, si hay	Os marcadores, se houver
+Marcadores y páginas	Marcadores e páginas
+Miniaturas y páginas	Miniaturas e páginas
+Solo las páginas	Só as páginas
+Una tras otra	Uma após a outra
+Ver el PDF al terminar	Ver o PDF no fim
+Vista	Vista
+la página en la que se abre tiene que ser una de las que salen	a página em que abre tem de ser uma das que saem
+Debajo de la línea	Por baixo da linha
+Distancia a lo que mide (cm)	Distância ao que mede (cm)
+Elige antes una línea de cota	Escolha primeiro uma linha de cota
+En la línea	Na linha
+Encima de la línea	Por cima da linha
+Escribir la unidad	Escrever a unidade
+La del dibujo ({})	A do desenho ({})
+Unidad	Unidade
+Esquinas	Cantos
+Extremos	Extremidades
+Línea de cota…	Linha de cota…
+Biseladas	Chanfrados
+Cuadrados	Quadradas
+En punta	Em bico
+Flecha fina	Seta fina
+Planos	Planas
+Raya y punto	Traço e ponto
+Rayas largas	Traços longos
+Redondeadas	Arredondados
+Redondos	Redondas
+Sin punta	Sem ponta
+Pasar de diapositiva también con un clic	Mudar de diapositivo também com um clique
+Puntero del ratón	Ponteiro do rato
+Se ve al moverlo	Vê-se ao mover
+Se ve siempre	Vê-se sempre
+No se ve	Não se vê
 Subtítulo	Subtítulo
 Cantidad	Quantidade
 Media	Média
@@ -4429,10 +4513,6 @@ Imagen {} no compatible	Imagem {} não suportada
 Objeto incrustado	Objeto incorporado
 Escenario	Cenário
 Cota	Linha de cota
-Sin punta	Sem ponta
-Flecha fina	Seta fina
-Raya y punto	Traço e ponto
-Rayas largas	Traços longos
 {}–{} de {}	{}–{} de {}
 (texto demasiado largo)	(texto demasiado longo)
 no se han guardado las preferencias: {}	as preferências não foram guardadas: {}
@@ -4444,6 +4524,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Como se fosse a 
 Un número, un texto o una fórmula que empiece por =	Um número, um texto ou uma fórmula que comece por =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escreva os valores separados por ponto e vírgula, ou um intervalo como =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Datas como 31/12/2025, ou uma fórmula como =HOJE()
+Escribe un número, o una fórmula que empiece por =	Escreva um número, ou uma fórmula que comece por =
 Números, o una fórmula que empiece por =	Números, ou uma fórmula que comece por =
 no hay escritorio gráfico: {}	não há ambiente gráfico: {}
 no se puede crear la ventana: {}	não é possível criar a janela: {}
@@ -4505,3 +4586,23 @@ Posición y tamaño…	Posição e tamanho…
 Seleccionar objetos	Selecionar objetos
 # Keys of a sheet
 Desplegar la lista de la celda	Abrir a lista da célula
+Margen interior (cm)	Margem interior (cm)
+Margen exterior (cm)	Margem exterior (cm)
+Margen de encuadernación (cm)	Margem de encadernação (cm)
+Márgenes simétricos, para imprimir a dos caras	Margens simétricas, para imprimir nos dois lados
+Posición y separación…	Posição e espaçamento…
+Posición y separación	Posição e espaçamento
+Separación por arriba (cm)	Espaço acima (cm)
+Separación por abajo (cm)	Espaço abaixo (cm)
+Separación por la izquierda (cm)	Espaço à esquerda (cm)
+Separación por la derecha (cm)	Espaço à direita (cm)
+Dirección (vacía: sin enlace)	Endereço (vazio: sem ligação)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Esse endereço não é válido: escreva um site (https://…), um e-mail ou #marcador
+Enlace	Ligação
+Abreviaturas: no empieza frase detrás	Abreviaturas: depois não começa uma frase
+Comillas dobles	Aspas duplas
+Comillas simples	Aspas simples
+Comillas y excepciones	Aspas e exceções
+Las del idioma ({} {})	As do idioma ({} {})
+Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
+Seguido de	Seguido de

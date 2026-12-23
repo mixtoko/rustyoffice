@@ -2136,7 +2136,6 @@ Margen	Marge
 Solo antes (a la izquierda)	Alleen ervoor (links)
 Solo después (a la derecha)	Alleen erna (rechts)
 Vertical: desde	Verticaal: vanaf
-Posición…	Positie…
 Al hacer clic en {}	Bij klikken op {}
 Como un objeto	Als één object
 Con la secuencia de clics	In de klikvolgorde
@@ -4229,6 +4228,46 @@ Otra etiqueta	Ander label
 Entre el número y el texto	Tussen nummer en tekst
 Número del capítulo delante, con	Hoofdstuknummer ervoor, met
 (sin él)	(geen)
+A los dos lados	Aan beide kanten
+Al final	Aan het einde
+Al principio	Aan het begin
+Barras de error	Foutbalken
+Con remate en los extremos	Met eindstreepjes
+Corta al otro eje	Kruist de andere as
+Corte en	Snijpunt
+Cruzadas	Kruisend
+El intervalo secundario tiene que ser menor que el principal	Het secundaire interval moet kleiner zijn dan het primaire
+En un valor	Bij een waarde
+Error en X	Fout in X
+Incluir las filas y columnas ocultas	Verborgen rijen en kolommen meenemen
+Junto al eje	Naast de as
+Marcas	Maatstreepjes
+Más opciones…	Meer opties…
+Prolongar atrás	Naar achteren verlengen
+Raya vertical	Verticale streep
+Secundarias	Secundair
+Separador	Scheidingsteken
+Sin marcas	Geen maatstreepjes
+Sin textos	Geen labels
+Solo hacia menos	Alleen min
+Solo hacia más	Alleen plus
+Superposición (%)	Overlapping (%)
+Volver	Terug
+Con degradado	Met kleurverloop
+Escala de	Schaal met
+Icono {} si es	Pictogram {} als het is
+Los porcentajes y los percentiles van de 0 a 100	Percentages en percentielen gaan van 0 tot 100
+Solo la barra	Alleen de balk
+a más de 1 desviación típica	meer dan 1 standaardafwijking
+a más de 2 desviaciones típicas	meer dan 2 standaardafwijkingen
+a más de 3 desviaciones típicas	meer dan 3 standaardafwijkingen
+automático	automatisch
+el mayor valor	de hoogste waarde
+el menor valor	de laagste waarde
+en el centro	in het midden
+fórmula	formule
+número	getal
+sin contar desviaciones	zonder standaardafwijkingen
 Abajo a la derecha	Rechtsonder
 Abajo a la izquierda	Linksonder
 Arriba a la derecha	Rechtsboven
@@ -4336,11 +4375,56 @@ Llamada de nota final	Eindnootanker
 Caracteres de nota al pie	Voetnoottekens
 Caracteres de nota final	Eindnoottekens
 Texto preformateado	Vooraf opgemaakte tekst
+Comentario siguiente	Volgende opmerking
+Comentario anterior	Vorige opmerking
 Diapositiva de título	Titeldia
 Título y objetos	Titel en inhoud
 Encabezado de sección	Sectiekop
 Dos objetos	Twee inhouden
 Solo el título	Alleen titel
+A pantalla completa	Volledig scherm
+Al abrirlo	Bij openen
+De dos en dos	Twee aan twee
+De dos en dos, con la primera sola	Twee aan twee, de eerste alleen
+El ancho de la página	Paginabreedte
+El del lector	Die van de lezer
+En la página	Op pagina
+La del lector	Die van de lezer
+La página entera	Hele pagina
+Los marcadores, si hay	Bladwijzers, als die er zijn
+Marcadores y páginas	Bladwijzers en pagina's
+Miniaturas y páginas	Miniaturen en pagina's
+Solo las páginas	Alleen de pagina's
+Una tras otra	Achter elkaar
+Ver el PDF al terminar	PDF daarna bekijken
+Vista	Weergave
+la página en la que se abre tiene que ser una de las que salen	de pagina waarop hij opent moet een van de geëxporteerde zijn
+Debajo de la línea	Onder de lijn
+Distancia a lo que mide (cm)	Afstand tot het gemetene (cm)
+Elige antes una línea de cota	Kies eerst een maatlijn
+En la línea	Op de lijn
+Encima de la línea	Boven de lijn
+Escribir la unidad	Eenheid schrijven
+La del dibujo ({})	Die van de tekening ({})
+Unidad	Eenheid
+Esquinas	Hoeken
+Extremos	Uiteinden
+Línea de cota…	Maatlijn…
+Biseladas	Afgeschuind
+Cuadrados	Vierkant
+En punta	Puntig
+Flecha fina	Smalle pijl
+Planos	Plat
+Raya y punto	Streep en punt
+Rayas largas	Lange strepen
+Redondeadas	Afgerond
+Redondos	Rond
+Sin punta	Geen punt
+Pasar de diapositiva también con un clic	Ook met een klik van dia wisselen
+Puntero del ratón	Muisaanwijzer
+Se ve al moverlo	Zichtbaar bij bewegen
+Se ve siempre	Altijd zichtbaar
+No se ve	Niet zichtbaar
 Subtítulo	Ondertitel
 Cantidad	Aantal
 Media	Gemiddelde
@@ -4365,10 +4449,6 @@ Imagen {} no compatible	Niet-ondersteunde afbeelding ({})
 Objeto incrustado	Ingesloten object
 Escenario	Scenario
 Cota	Maatlijn
-Sin punta	Geen pijlpunt
-Flecha fina	Dunne pijl
-Raya y punto	Streep en punt
-Rayas largas	Lange strepen
 {}–{} de {}	{}–{} van {}
 (texto demasiado largo)	(te lange tekst)
 no se han guardado las preferencias: {}	de voorkeuren zijn niet opgeslagen: {}
@@ -4380,6 +4460,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Alsof het voor d
 Un número, un texto o una fórmula que empiece por =	Een getal, een tekst of een formule die met = begint
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Typ de waarden gescheiden door puntkomma’s, of een bereik zoals =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Datums zoals 31-12-2025, of een formule zoals =VANDAAG()
+Escribe un número, o una fórmula que empiece por =	Typ een getal, of een formule die met = begint
 Números, o una fórmula que empiece por =	Getallen, of een formule die met = begint
 no hay escritorio gráfico: {}	er is geen grafisch bureaublad: {}
 no se puede crear la ventana: {}	het venster kan niet worden gemaakt: {}
@@ -4441,3 +4522,23 @@ Posición y tamaño…	Positie en grootte…
 Seleccionar objetos	Objecten selecteren
 # Keys of a sheet
 Desplegar la lista de la celda	Lijst van de cel openen
+Margen interior (cm)	Binnenmarge (cm)
+Margen exterior (cm)	Buitenmarge (cm)
+Margen de encuadernación (cm)	Bindmarge (cm)
+Márgenes simétricos, para imprimir a dos caras	Gespiegelde marges, voor dubbelzijdig afdrukken
+Posición y separación…	Positie en afstand…
+Posición y separación	Positie en afstand
+Separación por arriba (cm)	Afstand boven (cm)
+Separación por abajo (cm)	Afstand onder (cm)
+Separación por la izquierda (cm)	Afstand links (cm)
+Separación por la derecha (cm)	Afstand rechts (cm)
+Dirección (vacía: sin enlace)	Adres (leeg: geen koppeling)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Dat adres is ongeldig: typ een website (https://…), een e-mailadres of #bladwijzer
+Enlace	Koppeling
+Abreviaturas: no empieza frase detrás	Afkortingen: daarna begint geen zin
+Comillas dobles	Dubbele aanhalingstekens
+Comillas simples	Enkele aanhalingstekens
+Comillas y excepciones	Aanhalingstekens en uitzonderingen
+Las del idioma ({} {})	Die van de taal ({} {})
+Palabras con DOs MAyúsculas	Woorden met TWee HOofdletters
+Seguido de	Gevolgd door
