@@ -571,9 +571,7 @@ impl Editor {
                 let mut seen = std::collections::HashSet::new();
                 v.retain(|f| seen.insert(f.pos));
             }
-            for f in &v {
-                *self.k[i].cells.entry((f.pos.1, f.pos.2)).or_default() |= CONTENT | STYLE;
-            }
+            self.k[i].mark(v.iter().map(|f| ((f.pos.1, f.pos.2), CONTENT | STYLE)).collect());
             let h = Arc::make_mut(&mut l.sheets[i]);
             // Most only had another result: who reads what is still the same.
             let were: Vec<Pos> = v.iter().filter(|f| f.formula.as_ref() != h.formula_at(f.pos.1, f.pos.2)).map(|f| f.pos).collect();

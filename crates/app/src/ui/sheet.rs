@@ -480,9 +480,25 @@ impl App {
         }
         let v = self.sheet_view()?;
         // Text now; the HTML table when another program asks for it.
-        let t = ::spreadsheet::clip_table::Table::copy(&v.workbook, &*v.sheet()?, r);
-        let s = t.tsv();
-        let c = Editor::copy(&v.workbook, sheet, r, s.clone(), cut);
+        let (l, h) = (&v.workbook, v.sheet()?);
+        let table = || {
+            let t = ::spreadsheet::clip_table::Table::copy(l, &h, r);
+            let s = t.tsv();
+            (t, s)
+        };
+        let cells = || Editor::copy(l, sheet, r, String::new(), cut);
+        // With many rows, what goes to other programs and what stays here are made at once.
+        let many = r.f1.min(h.used.0).saturating_sub(r.f0) > 5_000;
+        let ((t, s), mut c) = if many {
+            std::thread::scope(|x| {
+                let other = std::thread::Builder::new().spawn_scoped(x, cells);
+                let t = table();
+                (t, other.ok().and_then(|o| o.join().ok()).unwrap_or_else(cells))
+            })
+        } else {
+            (table(), cells())
+        };
+        c.text = s.clone();
         self.internal = Some((self.tabs[self.current].id, c, sheet));
         self.offer(super::clip_io::Cells(t));
         self.mark();
