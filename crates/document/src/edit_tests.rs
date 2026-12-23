@@ -1113,6 +1113,24 @@ fn a_page_with_thousands_of_lists_makes_a_few_hundred() {
     assert_eq!((total, v.len()), (19_000, 500));
 }
 #[test]
+fn a_pasted_list_begins_where_it_says() {
+    let marks = |html: &str| {
+        let mut e = Editor::blank();
+        e.paste_html((e.start(), e.start()), html).unwrap();
+        // As it is saved.
+        let e = Editor::new(e.bytes().unwrap()).unwrap();
+        let mut v = vec![];
+        paragraphs(&e.doc.sections[0].blocks, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+        v
+    };
+    assert_eq!(marks("<ol start=\"3\"><li>a<ol><li>b</li></ol></li><li>c</li></ol><p>x</p><ol><li>d</li></ol>"), ["3.", "a.", "4.", "1."]);
+    assert_eq!(marks("<ol start=0><li>a</li><li>b</li></ol>"), ["0.", "1."]);
+    for no in ["-2", "x", "99999999999", "40000", ""] {
+        assert_eq!(marks(&format!("<ol start='{no}'><li>a</li></ol>")), ["1."], "{no}");
+    }
+    assert_eq!(marks("<ul start=5><li>a</li></ul>"), ["•"]);
+}
+#[test]
 fn paste_html_and_export() {
     let mut e = editor_with(&p("Antes después"));
     let h = "<h2>Tema</h2><p>Texto <b>fuerte</b> y <a href='https://a.es'>web</a></p><ul><li>uno</li><li>dos</li></ul><table><tr><td>x</td><td>y</td></tr></table>";
