@@ -245,6 +245,8 @@ pub(super) enum Gesture {
     Text,
     /// Moving a thumbnail somewhere else.
     Mini { de: usize, a: usize, moved: bool },
+    /// Moving the section that begins at a slide to where another one begins.
+    Section { i: usize, a: usize, moved: bool },
     /// Turning a shape by its handle: angle before and now.
     Rotate { id: u32, g0: f32, g: f32, shift: bool },
     /// Drawing a new shape or line with a tool, from one corner (or end) to the other.
@@ -595,11 +597,13 @@ impl SlidesView {
         let (i, s) = (self.current, self.position);
         if s.step > 0. {
             self.place_heads();
+            // Of one in a folded section, the heading.
+            let (i, step) = self.closed(i).map_or((i, s.step), |v| (v.start, 0.));
             let (top, y) = (self.mini_top(i), self.mini_y(i));
             if top < self.scroll_off {
                 self.scroll_off = top - 10.;
-            } else if y + s.step > self.scroll_off + s.panel[3] {
-                self.scroll_off = y + s.step - s.panel[3] + 4.;
+            } else if y + step > self.scroll_off + s.panel[3] {
+                self.scroll_off = y + step - s.panel[3] + 4.;
             }
             self.scroll_off = self.scroll_off.max(0.);
         }
