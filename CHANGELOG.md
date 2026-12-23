@@ -59,6 +59,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
   results (the `…` button of the bar).
 - Standard filter: "is empty" and "is not empty".
+- Sheet printing: the comments of the cells can be printed after each sheet, as files of Excel and LibreOffice ask for.
 - Pivot tables: a double click on a value copies the rows it comes from to a new sheet.
 
 ### Charts in every app

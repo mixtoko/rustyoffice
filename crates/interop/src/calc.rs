@@ -216,7 +216,7 @@ const FEATURES: &[Feature] = &[
             e.write(l, i, vec![(f, 0, format!("Página {f}"))])?;
         }
         e.headers_and_footers(l, i, p("&LCabecera && <1>&C&A&R&D", "&CPágina &P de &N"), Some(p("&CPar", "")), Some(p("", "&R&F")))?;
-        e.set_pages(l, i, PageSize { fit: None, scale: 0.8, rows: Some((0, 0)), cols: Some((0, 0)) }, PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3) })?;
+        e.set_pages(l, i, PageSize { fit: None, scale: 0.8, rows: Some((0, 0)), cols: Some((0, 0)) }, PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3), comments: true })?;
         e.page(l, i, ooxml::paper::Page::Rotated(true))?;
         e.set_print_area(l, i, Some(r("A1:C30")))?;
         e.page_break(l, i, true, 10, true)

@@ -58,6 +58,7 @@ mod controls;
 mod console;
 mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
+pub(crate) use impress::wrap::wrap as wrap_text;
 mod autocorrect;
 mod writer_layout;
 pub(crate) mod shared;
