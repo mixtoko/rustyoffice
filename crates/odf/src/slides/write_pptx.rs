@@ -17,7 +17,7 @@ const CT: &str = "application/vnd.openxmlformats-officedocument.presentationml";
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
 /// Layouts created for each master, in this order.
-const LAYOUTS: [(&str, &str); 4] = [("title", "Diapositiva de título"), ("obj", "Título y contenido"), ("titleOnly", "Solo el título"), ("blank", "En blanco")];
+const LAYOUTS: [(&str, &str); 4] = [("title", "Diapositiva de título"), ("obj", "Título y objetos"), ("titleOnly", "Solo el título"), ("blank", "En blanco")];
 
 /// Relationships of a part being written.
 #[derive(Default)]
@@ -398,8 +398,8 @@ fn new_placeholder(c: Class, bbox: Rect) -> Shape {
     f
 }
 
-fn layout(master_def: &Master, kind: &str, name: &str, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{}\">", ooxml::own_name(name)), p.lang);
+fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> String {
+    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{}\">", ooxml::word(name)), p.lang);
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
     let from_master = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).map(|f| f.bbox);
@@ -755,7 +755,7 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
 
 fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let id = ctx.id_of(f);
-    let name = if f.name.is_empty() { format!("Forma {id}") } else { f.name.clone() };
+    let name = if f.name.is_empty() { ooxml::numbered("Forma", &id) } else { f.name.clone() };
     let description = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::xml_escape(d))).unwrap_or_default();
     let title = super::extras::get(&f.extras, "title").map(|t| format!(" title=\"{}\"", super::dom::xml_escape(t))).unwrap_or_default();
     let slides = ctx.slides;
@@ -1335,7 +1335,7 @@ fn theme(master_def: &Master) -> String {
     let solid = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     format!(
-        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Oficina\"><a:themeElements><a:clrScheme name=\"Oficina\">{c}</a:clrScheme><a:fontScheme name=\"Oficina\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Oficina\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
+        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
         ln(6350),
         ln(12700),
         ln(19050)

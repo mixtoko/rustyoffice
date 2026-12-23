@@ -203,9 +203,9 @@ impl App {
             }
             .unwrap_or_else(|| {
                 lines.push(match x.line_spacing {
-                    LineRule::Multiple(m) => format!("{m:.2} veces").replace('.', ","),
-                    LineRule::AtLeast(p) => format!("Mínimo {p} pt"),
-                    LineRule::Exact(p) => format!("Exacto {p} pt"),
+                    LineRule::Multiple(m) => trf!("{} veces", crate::regional::decimal(format!("{m:.2}"))),
+                    LineRule::AtLeast(p) => trf!("Mínimo {} pt", p),
+                    LineRule::Exact(p) => trf!("Exacto {} pt", p),
                 });
                 lines.len() - 1
             });

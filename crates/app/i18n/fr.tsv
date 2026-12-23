@@ -4385,9 +4385,39 @@ Solo el título	Titre seul
 Este objeto está en un formato antiguo: {}	Cet objet est dans un ancien format : {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Si vous le modifiez et l'enregistrez, le document le gardera en {}.
 Subtítulo	Sous-titre
+Cantidad	Quantité
+Media	Moyenne
+Error típico	Erreur type
+Imagen de la diapositiva	Image de la diapositive
+Software libre ({})	Logiciel libre ({})
+Combinado {}	Fusion {}
+No se ha podido combinar: {}	La fusion a échoué : {}
+No se ha podido hacer el PDF: {}	Le PDF n’a pas pu être créé : {}
+no se ha guardado {}: {}	{} n’a pas été enregistré : {}
+La hoja {}	La feuille {}
+Registro {}	Enregistrement {}
+No se ha recuperado {}	{} n’a pas été récupéré
+copia {}	copie {}
+Insertar: {}	Insérer : {}
+Exacto {} pt	Exactement {} pt
+Mínimo {} pt	Au moins {} pt
+Usuario	Utilisateur
+Campo	Champ
+Imagen externa	Image liée
+Imagen {} no compatible	Image {} non prise en charge
+Objeto incrustado	Objet incorporé
+Escenario	Scénario
+Cota	Ligne de cote
+Sin punta	Sans pointe
+Flecha fina	Flèche fine
+Raya y punto	Tiret et point
+Rayas largas	Tirets longs
+{}–{} de {}	{}–{} sur {}
+(texto demasiado largo)	(texte trop long)
+no se han guardado las preferencias: {}	les préférences n’ont pas été enregistrées : {}
+no se puede leer la plantilla: {}	impossible de lire le modèle : {}
 Contenido izquierdo	Contenu à gauche
 Contenido derecho	Contenu à droite
-Imagen de la diapositiva	Image de la diapositive
 Título y contenido	Titre et contenu
 Organizar los objetos	Organiser les objets
 Ajustar a la celda	Ajuster à la cellule

@@ -3,6 +3,7 @@
 //! Each format is read into a common model (`model`) and written from it. Images are not
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
+mod auto_color;
 mod connectors;
 mod comments;
 mod charts;
@@ -44,6 +45,8 @@ mod objects_tests;
 mod designs_tests;
 #[cfg(test)]
 mod fidelity_tests;
+#[cfg(test)]
+mod look_tests;
 #[cfg(test)]
 mod round_trip_tests;
 #[cfg(test)]

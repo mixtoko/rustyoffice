@@ -72,6 +72,49 @@ pub struct Gradient {
 }
 
 impl Gradient {
+    /// The circles of ODF have half the diagonal of the box as radius wherever their centre is;
+    /// those of OOXML get to the farthest corner. This goes from one to the other.
+    pub fn circle_from_odf(&mut self, w: Emu, h: Emu) {
+        let k = self.reach(w, h);
+        if k > 1.001 {
+            self.stops.iter_mut().for_each(|s| s.0 /= k);
+        }
+    }
+    pub fn circle_to_odf(&self, w: Emu, h: Emu) -> Gradient {
+        let k = self.reach(w, h);
+        let mut g = self.clone();
+        if k > 1.001 {
+            g.stops.iter_mut().for_each(|s| s.0 *= k);
+            // What is out of the circle has the colour of its edge.
+            if g.stops.last().is_some_and(|s| s.0 > 1.) {
+                let edge = g.at(1.);
+                g.stops.retain(|s| s.0 < 1.);
+                g.stops.push((1., edge));
+            }
+        }
+        g
+    }
+    /// How many times longer the radius of a circle is in OOXML than in ODF.
+    fn reach(&self, w: Emu, h: Emu) -> f32 {
+        let (w, h) = (w as f64, h as f64);
+        if !self.radial || self.square || w < 1. || h < 1. {
+            return 1.;
+        }
+        let far = |c: f32, n: f64| n * (c.clamp(0., 1.) as f64).max(1. - c.clamp(0., 1.) as f64);
+        (far(self.center.0, w).hypot(far(self.center.1, h)) / (w.hypot(h) / 2.)) as f32
+    }
+    /// The colour at `t` of the way.
+    fn at(&self, t: f32) -> Color {
+        let Some(last) = self.stops.len().checked_sub(1) else { return Color::from_rgb(0) };
+        let k = self.stops.iter().position(|p| p.0 >= t).unwrap_or(last);
+        let (p, q) = (self.stops[k.saturating_sub(1)], self.stops[k]);
+        let f = if q.0 > p.0 { ((t - p.0) / (q.0 - p.0)).clamp(0., 1.) } else { 1. };
+        let mix = |n: u32| {
+            let (x, y) = ((p.1.rgb >> n & 0xFF) as f32, (q.1.rgb >> n & 0xFF) as f32);
+            ((x + (y - x) * f).round() as u32) << n
+        };
+        Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f }
+    }
     /// The part that falls on `part` of a straight one that goes across all of `all`.
     pub fn section(&self, all: &Rect, part: &Rect) -> Gradient {
         if self.radial || self.stops.len() < 2 {
@@ -87,16 +130,7 @@ impl Gradient {
         let (a, b) = (middle(all), middle(part));
         let from = (0.5 + ((b.0 - a.0) * c + (b.1 - a.1) * s) / long - own / long / 2.) as f32;
         let width = (own / long) as f32;
-        let at = |t: f32| -> Color {
-            let k = self.stops.iter().position(|p| p.0 >= t).unwrap_or(self.stops.len() - 1);
-            let (p, q) = (self.stops[k.saturating_sub(1)], self.stops[k]);
-            let f = if q.0 > p.0 { ((t - p.0) / (q.0 - p.0)).clamp(0., 1.) } else { 1. };
-            let mix = |n: u32| {
-                let (x, y) = ((p.1.rgb >> n & 0xFF) as f32, (q.1.rgb >> n & 0xFF) as f32);
-                ((x + (y - x) * f).round() as u32) << n
-            };
-            Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f }
-        };
+        let at = |t: f32| self.at(t);
         let mut stops = vec![(0., at(from))];
         stops.extend(self.stops.iter().map(|p| ((p.0 - from) / width, p.1)).filter(|p| p.0 > 0.001 && p.0 < 0.999));
         stops.push((1., at(from + width)));

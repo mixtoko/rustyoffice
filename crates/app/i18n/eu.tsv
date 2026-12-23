@@ -4321,9 +4321,39 @@ Solo el título	Izenburua soilik
 Este objeto está en un formato antiguo: {}	Objektu hau formatu zahar batean dago: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Aldatu eta gordetzen baduzu, dokumentuak {} gisa gordeko du.
 Subtítulo	Azpititulua
+Cantidad	Kopurua
+Media	Batezbestekoa
+Error típico	Errore estandarra
+Imagen de la diapositiva	Diapositibaren irudia
+Software libre ({})	Software librea ({})
+Combinado {}	Konbinatua {}
+No se ha podido combinar: {}	Ezin izan da konbinatu: {}
+No se ha podido hacer el PDF: {}	Ezin izan da PDFa egin: {}
+no se ha guardado {}: {}	ez da gorde {}: {}
+La hoja {}	{} orria
+Registro {}	Erregistroa {}
+No se ha recuperado {}	Ez da berreskuratu {}
+copia {}	kopia {}
+Insertar: {}	Txertatu: {}
+Exacto {} pt	Zehatz {} pt
+Mínimo {} pt	Gutxienez {} pt
+Usuario	Erabiltzailea
+Campo	Eremua
+Imagen externa	Kanpoko irudia
+Imagen {} no compatible	{} irudi bateraezina
+Objeto incrustado	Objektu kapsulatua
+Escenario	Agertokia
+Cota	Kota-lerroa
+Sin punta	Puntarik gabe
+Flecha fina	Gezi mehea
+Raya y punto	Marra eta puntua
+Rayas largas	Marra luzeak
+{}–{} de {}	{}–{} / {}
+(texto demasiado largo)	(testu luzeegia)
+no se han guardado las preferencias: {}	ez dira hobespenak gorde: {}
+no se puede leer la plantilla: {}	ezin da txantiloia irakurri: {}
 Contenido izquierdo	Ezkerreko edukia
 Contenido derecho	Eskuineko edukia
-Imagen de la diapositiva	Diapositibaren irudia
 Título y contenido	Titulua eta edukia
 Organizar los objetos	Antolatu objektuak
 Ajustar a la celda	Doitu gelaxkara

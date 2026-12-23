@@ -556,6 +556,19 @@ Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Os v�
 hay demasiados campos	há campos demais
 los datos no tienen ningún campo «{}»	os dados não têm nenhum campo “{}”
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imagens com cantos arredondados ou outra forma aparecem retangulares em outros programas
+esa cadena ya tiene demasiados cuadros	essa cadeia já tem caixas demais
+XML sin cierre	XML sem fechamento
+diapositiva sin formas	slide sem formas
+Son demasiados datos: elige como mucho 200 columnas	São dados demais: escolha no máximo 200 colunas
+Son demasiados resultados: caben 20.000	São resultados demais: cabem 20.000
+tiene elementos calculados	tem itens calculados
+tiene filtros por etiqueta o por valor	tem filtros por rótulo ou por valor
+El libro ya tiene demasiadas segmentaciones	A pasta de trabalho já tem segmentações demais
+Son demasiadas celdas: caben {}	São células demais: cabem {}
+Son demasiadas condiciones: caben {}	São condições demais: cabem {}
+La hoja tiene controles u objetos incrustados	A planilha tem controles ou objetos incorporados
+El libro ya tiene demasiadas tablas	A pasta de trabalho já tem tabelas demais
+hoja incompleta	planilha incompleta
 el objeto es demasiado grande	o objeto é grande demais
 el objeto ya no está en el documento	o objeto não está mais no documento
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt são salvos em ODS como grupos de formas.

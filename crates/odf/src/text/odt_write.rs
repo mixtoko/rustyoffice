@@ -14,7 +14,7 @@ mod shapes;
 /// The line between columns.
 const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 fn change_info(author: &str, date: &str) -> String {
     let date = if date.is_empty() { "1970-01-01T00:00:00" } else { date };
@@ -414,7 +414,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     parts.push(("meta.xml".into(), meta.into_bytes()));
     parts.push(("settings.xml".into(), settings.into_bytes()));
     parts.push(("META-INF/manifest.xml".into(), manifest.into_bytes()));
-    super::zip(parts, true)
+    let b = super::zip(parts, true)?;
+    #[cfg(test)]
+    testdir::package::check("the text document", &b);
+    Ok(b)
 }
 
 /// `Heading 1` → `Heading_20_1`.
@@ -427,7 +430,7 @@ fn encode(s: &str) -> String {
             let _ = write!(o, "_{:x}_", c as u32);
         }
     }
-    if o.is_empty() { "Estilo".into() } else { o }
+    if o.is_empty() { ooxml::word("Estilo").into() } else { o }
 }
 
 impl OdtWriter<'_> {
@@ -744,17 +747,13 @@ impl OdtWriter<'_> {
         let mut seen = std::collections::HashSet::new();
         for s in d.styles.iter().filter(|s| seen.insert(&s.id)) {
             let n = self.name(&s.id);
-            let visible = KNOWN.iter().find(|c| c.0 == n).map(|c| {
-                // Known names are shown as in LibreOffice.
-                let mut v = super::odt_read::decode(c.0);
-                if v == "Standard" {
-                    v = "Default Paragraph Style".into();
-                }
-                v
-            });
+            // Known names are shown as in LibreOffice.
+            let visible = KNOWN.iter().find(|c| c.0 == n).map(|c| super::odt_read::decode(c.0));
             let visible = visible.unwrap_or_else(|| s.name.clone());
             let family = if s.kind == StyleKind::Paragraph { "paragraph" } else { "text" };
-            let _ = write!(o, "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"{family}\"", xml_escape(&n), xml_escape(&visible));
+            // LibreOffice takes a "Standard" shown with any other name for one more style.
+            let label = if visible == n { String::new() } else { format!(" style:display-name=\"{}\"", xml_escape(&visible)) };
+            let _ = write!(o, "<style:style style:name=\"{}\"{label} style:family=\"{family}\"", xml_escape(&n));
             if let Some(p) = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)) {
                 let _ = write!(o, " style:parent-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
@@ -1224,7 +1223,8 @@ impl OdtWriter<'_> {
         let mut b = String::new();
         self.table(t, &mut b);
         (self.master_page, self.brk) = saved;
-        let _ = write!(self.floating, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Tabla{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{b}</draw:text-box></draw:frame>", pt(width));
+        let called = ooxml::word("Tabla");
+        let _ = write!(self.floating, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{b}</draw:text-box></draw:frame>", pt(width));
     }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
         let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
@@ -1488,7 +1488,8 @@ impl OdtWriter<'_> {
                     let n = self.next_frame;
                     self.next_frame += 1;
                     let z = self.z_index(c.anchor.as_ref(), n);
-                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Gráfico{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
+                    let called = ooxml::word("Gráfico");
+                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
                 }
                 Ins::Formula(f) => {
                     let st = self.autos_c.set("graphic", "fr", None, "", super::formulas::STYLE);
@@ -1663,7 +1664,8 @@ impl OdtWriter<'_> {
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Imagen{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        let called = ooxml::word("Imagen");
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
         if !im.description.is_empty() {
             let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
         }
@@ -1820,7 +1822,8 @@ impl OdtWriter<'_> {
         }
         let mp = master_page.map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
         let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}/>"));
-        let _ = write!(o, "<table:table table:name=\"Tabla{n}\" table:style-name=\"{st}\"{}>", t.float.as_ref().map(|f| f.odf(t.percent)).unwrap_or_default());
+        let called = ooxml::word("Tabla");
+        let _ = write!(o, "<table:table table:name=\"{called}{n}\" table:style-name=\"{st}\"{}>", t.float.as_ref().map(|f| f.odf(t.percent)).unwrap_or_default());
         for (k, v) in [("title", &t.title), ("desc", &t.description)] {
             if !v.is_empty() {
                 let _ = write!(o, "<table:{k}>{}</table:{k}>", xml_escape(v));

@@ -1,0 +1,144 @@
+=letter
+R {name}
+R [Enderezo]
+R [Código postal e cidade]
+R [Teléfono] · [Correo electrónico]
+P
+L [Nome do destinatario]
+L [Cargo]
+L [Empresa ou institución]
+L [Enderezo]
+L [Código postal e cidade]
+P
+D [Cidade], {date}
+P
+B Asunto: [motivo da carta]
+P Estimado/a Sr./Sra. [apelido]:
+J [Primeiro parágrafo: preséntese e explique en poucas liñas o motivo polo que escribe.]
+J [Segundo parágrafo: desenvolva a información, a petición ou a proposta cos datos necesarios.]
+J [Parágrafo final: agradeza a atención e indique como se poden poñer en contacto con vostede.]
+P Atentamente,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Profesión ou posto ao que optas]
+P [Teléfono] · [Correo electrónico] · [Cidade] · [Web ou perfil profesional]
+1 Perfil
+J [Dúas ou tres liñas sobre quen es, que sabes facer ben e que buscas.]
+1 Experiencia
+2 [Posto], [Empresa]
+I [Mes e ano de inicio] - [Mes e ano de fin ou «actualidade»] · [Cidade]
+* [Logro ou responsabilidade, mellor con cifras]
+* [Outro logro ou responsabilidade]
+2 [Posto anterior], [Empresa]
+I [Datas] · [Cidade]
+* [Logro ou responsabilidade]
+1 Formación
+2 [Título]
+I [Centro] · [Ano]
+1 Idiomas
+* Galego: nativo
+* [Idioma]: [nivel, por exemplo B2]
+1 Habilidades
+* [Ferramentas, programas ou coñecementos técnicos]
+* [Habilidades persoais]
+=report
+T [Título do informe]
+S [Subtítulo, departamento ou proxecto]
+P {name} · {date}
+1 1. Resumo
+J [Resume nun parágrafo o obxectivo, o atopado e o que se recomenda.]
+1 2. Introdución
+J [Contexto: por que se fai este informe e que abrangue.]
+1 3. Desenvolvemento
+2 3.1. [Apartado]
+J [Datos, análise e explicacións.]
+H Concepto|Valor|Comentario
+W [Concepto]|[Valor]|[Comentario]
+W [Concepto]|[Valor]|[Comentario]
+W [Concepto]|[Valor]|[Comentario]
+P
+2 3.2. [Apartado]
+J [Datos, análise e explicacións.]
+1 4. Conclusións
+J [O que se conclúe da análise.]
+1 5. Recomendacións
+* [Primeira recomendación]
+* [Segunda recomendación]
+=fax
+F Fax ou nota
+W Para:|[Nome e empresa]
+W De:|{name}
+W Fax ou teléfono:|[Número]
+W Data:|{date}
+W Asunto:|[Asunto]
+W Páxinas:|[Número, incluída esta]
+P
+P ☐ Urxente     ☐ Para revisar     ☐ Responder     ☐ Para a súa información
+1 Mensaxe
+J [Escriba aquí a mensaxe.]
+=bill
+[NIF]
+[Enderezo]
+[Código postal e cidade]
+[Teléfono] · [Correo electrónico]
+Cliente
+[Nome ou razón social]
+Data
+Concepto
+Cantidade
+Prezo unitario
+Importe
+Base impoñible
+IVE
+TOTAL
+=invoice
+Factura
+FACTURA
+N.º de factura
+[{year}-001]
+Forma de pagamento: [transferencia á conta ES00 0000 0000 0000 0000 0000]
+Vencemento: [30 días desde a data da factura]
+=quote
+Orzamento
+ORZAMENTO
+Número
+[O-{year}-001]
+Válido ata
+Dto.
+Condicións: [prazo de entrega, forma de pagamento, garantía…]
+Aceptado polo cliente (sinatura e data):
+=withholding
+Retención IRPF
+=expenses
+Gastos
+Gastos mensuais {year}
+Escribe os ingresos e os gastos de cada mes: os totais, a media e o aforro calcúlanse sós.
+Categoría
+Total
+Media
+Ingresos
+Gastos
+Vivenda (alugueiro ou hipoteca)
+Luz
+Auga
+Gas
+Internet e teléfono
+Comida
+Transporte
+Seguros
+Saúde
+Educación
+Lecer
+Outros
+Total de gastos
+Aforro
+% de aforro
+=timetable
+Horario
+Horario semanal
+Semana do [data]
+Hora
+Ocupadas

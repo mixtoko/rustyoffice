@@ -195,12 +195,11 @@ impl Editor {
             let mut n = next_cnv(&x.0.root);
             for (tp, idx) in new_ones {
                 let name = match tp.as_str() {
-                    "title" | "ctrTitle" => "Título",
-                    "subTitle" => "Subtítulo",
-                    "pic" => "Imagen",
-                    _ => "Contenido",
+                    "title" | "ctrTitle" => ooxml::word("Título"),
+                    "subTitle" => ooxml::word("Subtítulo"),
+                    "pic" => ooxml::word("Imagen"),
+                    _ => ooxml::word("Contenido"),
                 };
-                let name = crate::own_name(name);
                 let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
                 let kind = if tp == "obj" { String::new() } else { format!(" type=\"{tp}\"") };
                 let body = if matches!(tp.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p><{pa}:endParaRPr lang=\"{lang}\"/></{pa}:p></{pp}:txBody>") };

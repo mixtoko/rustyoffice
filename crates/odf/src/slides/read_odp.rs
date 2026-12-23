@@ -56,8 +56,9 @@ struct Base<'a> {
     string: Vec<&'a El>,
     list: Option<&'a El>,
     scope: Scope,
-    /// Text of a body placeholder: outside a list it has no bullet.
-    body: bool,
+    /// Text of a body placeholder: outside a list it has no bullet, and these are the margin and
+    /// the first line that its style says.
+    body: Option<[Emu; 2]>,
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
@@ -161,7 +162,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     if p.masters.is_empty() {
         let master_def = o.master(&El::new("style:master-page"), &mut p);
-        p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
+        p.masters.push(Master { name: ooxml::word("Predeterminado").into(), ..master_def });
     }
     // As LibreOffice: A4 for a drawing.
     let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
@@ -192,6 +193,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             l.show_master_shapes = !matches!(a("presentation:background-objects-visible"), Some("false"));
             if a("presentation:background-visible") != Some("false") {
                 l.background = o.fill(&[e], "style:drawing-page-properties", &mut p).filter(|f| *f != Fill::Nothing);
+                if let Some(Fill::Gradient(g)) = &mut l.background {
+                    g.circle_from_odf(p.width, p.height);
+                }
             }
             l.transition = transition_from_smil(a("smil:type"), a("smil:subtype"), a("smil:direction"), a("smil:fadeColor"));
             if let Some(t) = &mut l.transition {
@@ -304,7 +308,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
                 if let Some(tb) = fr.child("draw:text-box") {
-                    let b = Base { string: vec![], list: None, scope: Scope::Content, body: false };
+                    let b = Base { string: vec![], list: None, scope: Scope::Content, body: None };
                     l.notes.extend(o.paragraphs(tb, &b));
                 }
             }
@@ -319,6 +323,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
     super::language::settle(&mut p);
+    super::auto_color::settle(&mut p, &mut |h| o.zip.borrow_mut().read(h));
     p.scale.unit = o.unit.get().unwrap_or_default();
     Ok(p)
 }
@@ -675,19 +680,20 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 
     fn master(&self, m: &El, p: &mut Pres) -> Master {
-        let name = m.attr("style:name").unwrap_or("Predeterminado");
+        let name = m.attr("style:name").unwrap_or(ooxml::word("Predeterminado"));
         let visible = m.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(name));
         let mut master_def = Master { name: visible, ..Default::default() };
         if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {
             master_def.background = self.fill(&[e], "style:drawing-page-properties", p);
         }
         // Old-style background, in the "-background" presentation style: LibreOffice shows it
-        // also when the page says it has none.
-        if matches!(master_def.background, None | Some(Fill::Nothing)) {
-            let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
-            if let Some(f) = self.fill(&c, "style:graphic-properties", p) {
-                master_def.background = Some(f);
-            }
+        // whatever the page says.
+        let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
+        if let Some(f) = self.fill(&c, "style:graphic-properties", p).filter(|f| master_def.background.is_none() || *f != Fill::Nothing) {
+            master_def.background = Some(f);
+        }
+        if let Some(Fill::Gradient(g)) = &mut master_def.background {
+            g.circle_from_odf(p.width, p.height);
         }
         let level = |suffix: &str| -> Level {
             let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);
@@ -713,6 +719,19 @@ impl<'a, 'b> Odp<'a, 'b> {
         let c = self.string("graphic", Some("standard"), Scope::Styles, true);
         master_def.other = para_props(&c);
         master_def.other.end = self.letter(&c);
+        // In PPTX what a level does not say is taken from the ordinary text, and here it is not.
+        let (centred, before, after) = (!matches!(master_def.other.align, None | Some(Align::Left)), master_def.other.before.is_some(), master_def.other.after.is_some());
+        for l in [&mut master_def.title, &mut master_def.subtitle].into_iter().chain(&mut master_def.body) {
+            if centred {
+                l.align.get_or_insert(if l.rtl == Some(true) { Align::Right } else { Align::Left });
+            }
+            if before {
+                l.before.get_or_insert(Space::Pt(0.));
+            }
+            if after {
+                l.after.get_or_insert(Space::Pt(0.));
+            }
+        }
         self.shapes(m, Scope::Styles, p, &mut master_def.shapes, 0);
         if let Some(c) = m.path(&["loext:theme", "loext:theme-colors"]) {
             let one = |n: &str| c.all_items("loext:color").find(|x| x.attr("loext:name") == Some(n)).and_then(|x| x.attr("loext:color")).and_then(color);
@@ -865,6 +884,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         f.line = self.line(&custom);
         f.bbox = odf_box(e);
+        if let Some(Fill::Gradient(g)) = &mut f.fill {
+            g.circle_from_odf(f.bbox.w, f.bbox.h);
+        }
         f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
         f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e
@@ -873,7 +895,14 @@ impl<'a, 'b> Odp<'a, 'b> {
             .and_then(|s| s.attr("style:list-style-name"))
             .and_then(|n| self.list(n, style_scope))
             .or_else(|| string.iter().find_map(|x| x.child("style:graphic-properties")?.child("text:list-style")));
-        let base = Base { string: if placeholder.is_some() { custom.clone() } else { string.clone() }, list: shape_list, scope: style_scope, body: matches!(class, Some(Class::Body | Class::Object)) };
+        // What the paragraphs of the shape have if they do not say something else.
+        let mut texts = self.string("paragraph", e.attr("draw:text-style-name"), style_scope, false);
+        texts.extend(if placeholder.is_some() { &custom } else { &string });
+        let body = matches!(class, Some(Class::Body | Class::Object)).then(|| {
+            let p = para_props(&string);
+            [p.margin_left.unwrap_or(0), p.indent.unwrap_or(0)]
+        });
+        let base = Base { string: texts, list: shape_list, scope: style_scope, body };
         let with_text = |f: &mut Shape, content: &El| {
             let pars = self.paragraphs(content, &base);
             let mut cu = body_props(&custom);
@@ -1167,7 +1196,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         Some("270") => cu.vertical = true,
                         _ => {}
                     }
-                    let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: false };
+                    let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: None };
                     cu.paragraphs = self.paragraphs(c, &base);
                     ce.body = cu;
                     let border = |k: &str| prop(&style_chain, "style:paragraph-properties", k).or(prop(&style_chain, "style:table-cell-properties", k)).and_then(|s| odf_border(s, self.exact_borders));
@@ -1197,7 +1226,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                 return;
             }
             match &*e.n {
-                "text:p" | "text:h" => o.push(self.paragraph(e, b, 0, None, b.body)),
+                "text:p" | "text:h" => {
+                    let mut p = self.paragraph(e, b, 0, None, b.body.is_some());
+                    if let Some([margin, first]) = b.body {
+                        p.margin_left.get_or_insert(margin);
+                        p.indent.get_or_insert(first);
+                    }
+                    o.push(p);
+                }
                 "text:list" => {
                     let l = e.attr("text:style-name").and_then(|n| self.list(n, b.scope)).or(list).or(b.list);
                     self.items(e, b, level, l, o);

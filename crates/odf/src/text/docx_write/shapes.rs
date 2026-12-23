@@ -34,7 +34,7 @@ impl DocxWriter<'_> {
         let s = &f.shape;
         let group = matches!(s.kind, Kind::Group(_));
         let g = in_text::graphic(s, &mut Host { w: self, rels, texts: &f.texts });
-        let name = if s.name.is_empty() { format!("{} {}", if group { "Grupo" } else { "Forma" }, self.docpr) } else { s.name.clone() };
+        let name = if s.name.is_empty() { ooxml::numbered(if group { "Grupo" } else { "Forma" }, self.docpr) } else { s.name.clone() };
         let d = self.drawing(s.bbox.w.max(0), s.bbox.h.max(0), f.anchor.as_ref(), &name, s.description.as_deref().unwrap_or(""), &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"{}\">{d}</mc:Choice></mc:AlternateContent>", if group { "wpg" } else { "wps" })
     }
