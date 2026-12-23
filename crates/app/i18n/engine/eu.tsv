@@ -725,6 +725,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Taula d
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Taula dinamiko batek datuak lan-liburutik kanpotik hartzen ditu: ODSn datu normal gisa gordetzen da.
 Alguna forma de dibujo no se guarda en ODT.	Marrazki-formaren bat ez da ODTn gordetzen.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Ezabatutako paragrafo-jauziren bat ezabatu gisa markatu gabe geratzen da ODTn.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Ezabatutako testuaren barruan jasotako formatu-aldaketak ez dira ODTn gordetzen.
 Alguna forma de un grupo no se guarda en ODT.	Talde bateko formaren bat ez da ODTn gordetzen.
 Alguna forma de dibujo no se ve.	Marrazki-formaren bat ez da ikusten.
 El documento tiene demasiadas formas: algunas no se ven.	Dokumentuak forma gehiegi ditu: batzuk ez dira ikusten.

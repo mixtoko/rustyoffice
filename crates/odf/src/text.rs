@@ -88,6 +88,9 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
         doc.warn(floating_tables::IN_PLACE);
     }
+    if doc.sections.iter().any(|s| deletions::formats_in_deleted(&s.blocks)) {
+        doc.warn("Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.");
+    }
     if roundtrip.deleted_breaks() < doc.deleted_breaks() {
         doc.warn("Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.");
     }

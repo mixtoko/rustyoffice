@@ -119,6 +119,33 @@ fn look(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
         }
     }
 }
+/// If something deleted has in it a change of format: ODF has no place for it there.
+pub fn formats_in_deleted(b: &[Block]) -> bool {
+    b.iter().any(|b| match b {
+        Block::P(p) => formats_deleted(&p.ins),
+        Block::T(t) => t.rows.iter().any(|r| {
+            let mut any = false;
+            if r.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted) {
+                r.cells.iter().for_each(|c| look(&c.blocks, &mut |p| any |= p.before.is_some() || p.ins.iter().any(|i| matches!(i, Ins::FormatStart(_)))));
+            }
+            any || r.cells.iter().any(|c| formats_in_deleted(&c.blocks))
+        }),
+        Block::Index(x) => formats_in_deleted(&x.title) || formats_in_deleted(&x.blocks),
+        Block::Open(_) | Block::Close(_) => false,
+    })
+}
+fn formats_deleted(ins: &[Ins]) -> bool {
+    let mut open = vec![];
+    ins.iter().any(|i| {
+        match i {
+            Ins::ChangeStart { .. } => open.push(deletes(i)),
+            Ins::ChangeEnd(_) => drop(open.pop()),
+            Ins::FormatStart(_) => return open.contains(&true),
+            _ => {}
+        }
+        false
+    })
+}
 fn deletes(i: &Ins) -> bool {
     matches!(i, Ins::ChangeStart { kind: ChangeKind::Deleted, .. })
 }

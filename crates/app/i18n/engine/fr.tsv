@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Un tabl
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Un tableau croisé dynamique prend ses données hors du classeur : il est enregistré comme des données simples en ODS.
 Alguna forma de dibujo no se guarda en ODT.	Une forme dessinée n'est pas enregistrée en ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Un saut de paragraphe supprimé reste dans l'ODT sans être marqué comme supprimé.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Les modifications de mise en forme suivies dans du texte supprimé ne sont pas enregistrées dans l'ODT.
 Alguna forma de un grupo no se guarda en ODT.	Une forme d'un groupe n'est pas enregistrée en ODT.
 Alguna forma de dibujo no se ve.	Une forme dessinée n'est pas affichée.
 El documento tiene demasiadas formas: algunas no se ven.	Le document contient trop de formes : certaines ne sont pas affichées.
