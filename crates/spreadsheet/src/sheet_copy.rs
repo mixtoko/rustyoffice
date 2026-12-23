@@ -167,6 +167,22 @@ mod tests {
         e.undo(&mut l, false);
         assert_eq!((l.sheets.len(), l.sheets[0].objects.len()), (1, 2));
     }
+    /// A drawing that the file names and does not have.
+    #[test]
+    fn a_drawing_that_is_not_there() {
+        let (l, mut e) = workbook();
+        let part = "xl/worksheets/sheet1.xml";
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+        let id = "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId1\"";
+        q.set(part, s.replace("</worksheet>", &format!("<drawing {id}/></worksheet>")).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        assert_eq!(e.copy_sheet(&mut l, 0).unwrap(), (1, true));
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let copy = String::from_utf8(q.part("xl/worksheets/sheet2.xml").unwrap()).unwrap();
+        assert!(!copy.contains("<drawing"), "{copy}");
+    }
     #[test]
     fn a_copy_of_a_copy() {
         let (mut l, mut e) = workbook();

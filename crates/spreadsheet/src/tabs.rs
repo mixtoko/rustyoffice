@@ -178,10 +178,21 @@ impl Editor {
             let x = crate::chunks::text(&s.package.part(&origin).map_err(err)?).map_err(err)?;
             // External links need their relationship in the copy.
             let rels = s.package.relationships(&origin);
+            // What names a part that is not there would leave the copy pointing at nothing.
+            let there: std::collections::HashSet<&str> = rels.iter().filter(|r| r.1.external || s.package.exists(&r.1.target)).map(|r| r.0.as_str()).collect();
             let mut lost = false;
             let (copy, ()) = around(
                 &x,
                 |a, _| {
+                    let gone = |e: &Elem| e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|id| !there.contains(&&*id));
+                    for k in ["drawing", "legacyDrawing", "legacyDrawingHF", "picture"] {
+                        if a.root.child(k).is_some_and(&gone) {
+                            lost |= a.root.remove(k);
+                        }
+                    }
+                    if let Some(p) = a.root.child_mut("pageSetup").filter(|p| gone(p)) {
+                        p.remove_attr("r:id");
+                    }
                     for k in NOT_COPIED {
                         lost |= a.root.remove(k);
                     }
