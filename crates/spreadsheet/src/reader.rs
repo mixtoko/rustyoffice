@@ -633,6 +633,10 @@ impl ReadState<'_> {
                             }
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
+                                // As versions 0.5.0 and 0.5.1 left the sheet in front of some workbooks of LibreOffice.
+                                if v.times("tabSelected") > 1 {
+                                    h.warnings.push(crate::DAMAGED.into());
+                                }
                                 let shown = |k: &str| !matches!(v.attr(k), Some("0" | "false"));
                                 h.gridlines = shown("showGridLines");
                                 h.headers = shown("showRowColHeaders");
@@ -1161,6 +1165,12 @@ impl Workbook {
             let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
+            if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {
+                h.warnings.remove(k);
+                if l.warnings.first().is_none_or(|a| a != crate::DAMAGED) {
+                    l.warnings.insert(0, crate::DAMAGED.into());
+                }
+            }
             match r {
                 Ok(()) => {}
                 Err(Error::Large) => h.warnings.push("hoja demasiado grande: se muestra incompleta".into()),

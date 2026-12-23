@@ -27,6 +27,9 @@ pub(crate) enum Op {
     /// Moves the references that fit entirely inside the range.
     /// With `areas`, also what hangs from those cells: merged ones, notes, links and rules.
     Move { de: Range, df: i64, dc: i64, areas: bool },
+    /// Moves them to another sheet. `own`: the formula that is fixed goes with the cells, so what it
+    /// leaves behind gets the name of its sheet, and what goes along with it loses it.
+    Send { de: Range, df: i64, dc: i64, to: String, own: bool },
     /// Of the columns (axis `Rows`) or rows (axis `Columns`) in `band`, the cells from `en` on
     /// move `n` places; with a negative `n`, the first ones go away.
     Cells { axis: Axis2, band: (u32, u32), en: u32, n: i64 },
@@ -228,6 +231,27 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
                 continue;
             }
             let r = crate::parse::bbox(&a, &b);
+            // The same reference at another place, written as it was.
+            let written = |q: Range| {
+                let k = |x: &crate::parse::Corner, f: u32, c: u32| format!("{}{}{}{}", if x.1 { "$" } else { "" }, letters(c), if x.3 { "$" } else { "" }, f + 1);
+                let rows = a.0 == 0 && b.0 == MAX_COLS - 1 && matches!(&v[i], Token::Num(_)) || matches!(&v[i], Token::Ident(t) if t.starts_with('$') && t[1..].bytes().all(|b| b.is_ascii_digit()));
+                let columns = n == 3 && matches!(&v[i], Token::Ident(t) if t.trim_start_matches('$').bytes().all(|b| b.is_ascii_alphabetic()));
+                let d = |b: bool| if b { "$" } else { "" };
+                if rows {
+                    format!("{}{}:{}{}", d(a.3), q.f0 + 1, d(b.3), q.f1 + 1)
+                } else if columns {
+                    format!("{}{}:{}{}", d(a.1), letters(q.c0), d(b.1), letters(q.c1))
+                } else if n == 3 {
+                    // Which corner carried each mark is respected.
+                    let (p, s) = (
+                        (if a.2 <= b.2 { q.f0 } else { q.f1 }, if a.0 <= b.0 { q.c0 } else { q.c1 }),
+                        (if a.2 <= b.2 { q.f1 } else { q.f0 }, if a.0 <= b.0 { q.c1 } else { q.c0 }),
+                    );
+                    format!("{}:{}", k(&a, p.0, p.1), k(&b, s.0, s.1))
+                } else {
+                    k(&a, q.f0, q.c0)
+                }
+            };
             match op {
                 Op::Rename(_) => {}
                 Op::Remove { .. } => {
@@ -237,6 +261,20 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
                     i += n;
                     continue;
                 }
+                Op::Send { de, df, dc, to, own } => {
+                    let goes = inside(r, *de);
+                    if goes || *own && place == o.len() {
+                        o.truncate(place);
+                        if goes != *own {
+                            o.push_str(&quote_sheet(if goes { to } else { sheet }));
+                            o.push('!');
+                        }
+                        o.push_str(&written(if goes { moved(r, *df, *dc) } else { r }));
+                        changes = true;
+                        i += n;
+                        continue;
+                    }
+                }
                 _ => match move_range(r, op) {
                     None => {
                         o.push_str("#REF!");
@@ -245,24 +283,7 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
                         continue;
                     }
                     Some(q) if q != r => {
-                        let k = |x: &crate::parse::Corner, f: u32, c: u32| format!("{}{}{}{}", if x.1 { "$" } else { "" }, letters(c), if x.3 { "$" } else { "" }, f + 1);
-                        let rows = a.0 == 0 && b.0 == MAX_COLS - 1 && matches!(&v[i], Token::Num(_)) || matches!(&v[i], Token::Ident(t) if t.starts_with('$') && t[1..].bytes().all(|b| b.is_ascii_digit()));
-                        let columns = n == 3 && matches!(&v[i], Token::Ident(t) if t.trim_start_matches('$').bytes().all(|b| b.is_ascii_alphabetic()));
-                        let d = |b: bool| if b { "$" } else { "" };
-                        o.push_str(&if rows {
-                            format!("{}{}:{}{}", d(a.3), q.f0 + 1, d(b.3), q.f1 + 1)
-                        } else if columns {
-                            format!("{}{}:{}{}", d(a.1), letters(q.c0), d(b.1), letters(q.c1))
-                        } else if n == 3 {
-                            // Which corner carried each mark is respected.
-                            let (p, s) = (
-                                (if a.2 <= b.2 { q.f0 } else { q.f1 }, if a.0 <= b.0 { q.c0 } else { q.c1 }),
-                                (if a.2 <= b.2 { q.f1 } else { q.f0 }, if a.0 <= b.0 { q.c1 } else { q.c0 }),
-                            );
-                            format!("{}:{}", k(&a, p.0, p.1), k(&b, s.0, s.1))
-                        } else {
-                            k(&a, q.f0, q.c0)
-                        });
+                        o.push_str(&written(q));
                         changes = true;
                         i += n;
                         continue;
@@ -279,14 +300,6 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
     }
     changes.then_some(o)
 }
-pub(crate) fn move_refs(f: &str, custom: bool, sheet: &str, de: Range, df: i64, dc: i64) -> Option<String> {
-    // With a zero shift it only asks whether it names something in that range.
-    if df == 0 && dc == 0 {
-        return fix(f, custom, sheet, &Op::Remove { before: vec![], next: String::new() });
-    }
-    fix(f, custom, sheet, &Op::Move { de, df, dc, areas: false })
-}
-
 use ooxml::parts::{edit, rels_path};
 pub(crate) use ooxml::parts::add_part;
 /// Removes the part, its content type and the relationships that name it from `from`.
@@ -366,13 +379,21 @@ pub(crate) fn request_calc(q: &mut Package, workbook: &str) -> Result<(), Error>
     })
 }
 
-/// Formulas whose result depends on where the cells are.
-fn looks_at_places(l: &Workbook) -> Vec<Pos> {
+/// Formulas whose result depends on where the cells are: anywhere, or inside a range of the sheet
+/// `i` that is `cut` by what is inserted or removed, as the column that VLOOKUP counts.
+fn looks_at_places(l: &Workbook, i: usize, cut: &dyn Fn(&Range) -> bool) -> Vec<Pos> {
+    const COUNT_INSIDE: [&str; 22] = [
+        "LOOKUP", "INDEX", "MATCH", "TAKE(", "DROP(", "CHOOSE", "DSUM", "DGET", "DCOUNT", "DAVERAGE", "DMAX", "DMIN", "DPRODUCT", "DSTDEV", "DVAR", "TRANSPOSE", "MMULT", "FILTER", "UNIQUE", "SORT",
+        "STACK", "WRAP",
+    ];
+    let mut reader = crate::recalc::Reader::default();
     let mut v = vec![];
     for (j, h) in l.sheets.iter().enumerate() {
         for (f, c, _) in &h.formulas {
             let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();
-            if ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"].iter().any(|x| t.contains(x)) {
+            if ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"].iter().any(|x| t.contains(x))
+                || COUNT_INSIDE.iter().any(|x| t.contains(x)) && reader.ranges(l, (j, *f, *c as u32), i).iter().any(cut)
+            {
                 v.push((j, *f, *c as u32));
             }
         }
@@ -450,7 +471,9 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
         fix_rule(e, sheet, op);
         return Ok(());
     }
-    if has_formula(e) {
+    // The print area and the like are of their sheet, wherever its cells go.
+    let stays = matches!(op, Op::Send { .. }) && e.attr("name").is_some_and(|n| n.starts_with("_xlnm."));
+    if has_formula(e) && !stays {
         let t = e.text();
         if let Some(n) = fix(&t, custom, sheet, op) {
             e.set_text(&n);
@@ -856,10 +879,11 @@ impl Editor {
         self.operate_parts(i, &name, op)?;
         self.reread(l)?;
         let g = crate::recalc::Graph::new(l);
-        let mut start: Vec<Pos> = l.sheets[i].in_range(dest).map(|(f, c)| (i, f, c.col as u32)).collect();
+        let at = if let Op::Send { to, .. } = op { l.sheets.iter().position(|h| h.name == *to).unwrap_or(i) } else { i };
+        let mut start: Vec<Pos> = l.sheets[at].in_range(dest).map(|(f, c)| (at, f, c.col as u32)).collect();
         // What the formulas that lost a cell show now.
         start.extend(l.sheets.iter().enumerate().flat_map(|(j, h)| h.no_value.iter().map(move |p| (j, p.0, p.1))));
-        if let Op::Move { de, .. } = op {
+        if let Op::Move { de, .. } | Op::Send { de, .. } = op {
             start.extend((de.f0..=de.f1).flat_map(|f| (de.c0..=de.c1).map(move |c| (i, f, c))).take(100_000));
         }
         let what = g.affected(l, &start);
@@ -884,6 +908,12 @@ impl Editor {
                 if e.is("worksheetSource") && e.attr("sheet").is_some_and(|s| s.eq_ignore_ascii_case(name)) {
                     match op {
                         Op::Rename(n) => e.set_attr("sheet", n),
+                        Op::Send { de, df, dc, to, .. } => {
+                            if let Some(r) = e.attr("ref").as_deref().and_then(Range::read).filter(|r| inside(*r, *de)) {
+                                e.set_attr("ref", &moved(r, *df, *dc).a1());
+                                e.set_attr("sheet", to);
+                            }
+                        }
                         _ => {
                             if let Some(r) = e.attr("ref").as_deref().and_then(Range::read).and_then(|r| move_range(r, op)) {
                                 e.set_attr("ref", &r.a1());
@@ -1022,7 +1052,7 @@ impl Editor {
             let mut start: Vec<Pos> = s.fold_arrays(l, i, &cut);
             let mut what: BTreeSet<Pos> = start.iter().copied().collect();
             start.extend(h.in_range(focus).filter(|x| is_gone(x.0)).map(|(f, c)| (i, f, c.col as u32)));
-            for p in looks_at_places(l) {
+            for p in looks_at_places(l, i, &cut) {
                 start.push(p);
                 what.insert(p);
             }
@@ -1105,7 +1135,7 @@ impl Editor {
             if n < 0 {
                 start.extend(h.in_range(focus).map(|(f, c)| (i, f, c.col as u32)));
             }
-            for p in looks_at_places(l) {
+            for p in looks_at_places(l, i, &short) {
                 start.push(p);
                 what.insert(p);
             }
@@ -1151,10 +1181,10 @@ impl Editor {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);
-        let op = Op::Rows(pos);
         // Formulas that look at positions get a new result, and so does whatever uses them.
         let mut start: Vec<Pos> = folded;
-        start.extend(looks_at_places(l));
+        start.extend(looks_at_places(l, i, &cut));
+        let op = Op::Rows(pos);
         let mut what: BTreeSet<Pos> = start.iter().copied().collect();
         if !start.is_empty() {
             let g = self.take_graph(l);
@@ -1388,7 +1418,7 @@ mod tests {
         assert_eq!(r("SUM('Hoja 1'!A1:B2)+A1", gone()).unwrap(), "SUM(#REF!)+A1");
         assert_eq!(r("Otra!A1", gone()), None);
         assert_eq!(row("SUM(Otra!$A$5:$A$9,A5:A9)", 1, 1), "SUM(Otra!$A$5:$A$9,A6:A10)");
-        assert_eq!(move_refs("A1+SUM(A1:A2)+SUM(A1:A3)", true, "x", Range { f0: 0, c0: 0, f1: 1, c1: 0 }, 5, 1).unwrap(), "B6+SUM(B6:B7)+SUM(A1:A3)");
+        assert_eq!(fix("A1+SUM(A1:A2)+SUM(A1:A3)", true, "x", &Op::Move { de: Range { f0: 0, c0: 0, f1: 1, c1: 0 }, df: 5, dc: 1, areas: false }).unwrap(), "B6+SUM(B6:B7)+SUM(A1:A3)");
     }
     #[test]
     fn rows_at_once_like_one_by_one() {

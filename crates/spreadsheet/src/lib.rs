@@ -741,6 +741,9 @@ pub struct Workbook {
     pub books: Arc<books::Books>,
 }
 
+/// The warning of a workbook that an earlier version left with something that others do not read.
+pub const DAMAGED: &str = "este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo";
+
 #[derive(Clone, Debug)]
 pub struct CellText {
     pub formatted: Formatted,

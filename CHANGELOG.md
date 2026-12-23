@@ -21,6 +21,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed
+  that sheet empty, although nothing was lost. Opening one of those says so, and saving it repairs it.
+- **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
+  merged cells, notes and validations follow. It was refused before.
+- A row or column put inside of what a VLOOKUP, INDEX or MATCH reads recalculates it at once.
+- What is typed in a cell as `+A1*2`, `-B3+4` or `+sum(A1:A3)` is a formula; `25:00` is a time of more than a day, `1e3` a number and
+  `0 1/2` or `3 1/4` a fraction.
+- The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.
+- The sum of several dates, or of dates and amounts, is seen as a number and not as a date.
 - **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
   file, and a new sheet could get those of the old one. Undoing brings everything back.
 - Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
