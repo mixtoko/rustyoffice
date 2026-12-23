@@ -3594,6 +3594,8 @@ Pluma	Stylo
 ✓ Pluma	✓ Stylo
 Ir a la diapositiva…	Aller à la diapositive…
 Mover al final	Déplacer à la fin
+Subir un puesto	Monter d'un rang
+Bajar un puesto	Descendre d'un rang
 Mover al principio	Déplacer au début
 Propiedades de la diapositiva…	Propriétés de la diapositive…
 Eso no es un archivo	Ce n'est pas un fichier
@@ -4313,3 +4315,47 @@ Reflejo	Reflet
 Resplandor	Lueur
 Pasar sola a los segundos:	Passer seule après (secondes) :
 el tiempo tiene que ser un número de segundos	le temps doit être un nombre de secondes
+Título 1	Titre 1
+Título 2	Titre 2
+Título 3	Titre 3
+Título 4	Titre 4
+Título 5	Titre 5
+Título 6	Titre 6
+Título {}	Titre {}
+Índice {}	Table des matières {}
+estilo::Subtítulo	Sous-titre
+estilo::Cita	Citation
+estilo::Figura	Figure
+Cita destacada	Citation intense
+Cuerpo del texto	Corps de texte
+Sin espaciado	Sans interligne
+Párrafo de lista	Paragraphe de liste
+Texto de nota al pie	Texte de note de bas de page
+Texto de nota final	Texte de note de fin
+Texto de comentario	Texte de commentaire
+Referencia de comentario	Marque de commentaire
+Título de índice	Titre de table des matières
+Texto en negrita	Élevé
+Énfasis sutil	Accentuation légère
+Énfasis intenso	Accentuation intense
+Referencia sutil	Référence légère
+Referencia intensa	Référence intense
+Título del libro	Titre du livre
+Fuente de párrafo predeterminada	Police par défaut
+Referencia de nota al pie	Appel de note de bas de page
+Referencia de nota final	Appel de note de fin
+Texto de globo	Texte de bulles
+Título (base)	Titre (base)
+Contenido de la tabla	Contenu de tableau
+Título de la tabla	Titre de tableau
+Contenido del marco	Contenu de cadre
+Llamada de nota al pie	Ancre de note de bas de page
+Llamada de nota final	Ancre de note de fin
+Caracteres de nota al pie	Caractères de note de bas de page
+Caracteres de nota final	Caractères de note de fin
+Texto preformateado	Texte préformaté
+Diapositiva de título	Diapositive de titre
+Título y objetos	Titre et contenu
+Encabezado de sección	Titre de section
+Dos objetos	Deux contenus
+Solo el título	Titre seul

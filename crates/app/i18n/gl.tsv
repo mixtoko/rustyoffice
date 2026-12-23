@@ -3530,6 +3530,8 @@ Pluma	Pluma
 ✓ Pluma	✓ Pluma
 Ir a la diapositiva…	Ir á diapositiva…
 Mover al final	Mover ao final
+Subir un puesto	Subir un posto
+Bajar un puesto	Baixar un posto
 Mover al principio	Mover ao principio
 Propiedades de la diapositiva…	Propiedades da diapositiva…
 Eso no es un archivo	Iso non é un ficheiro
@@ -4249,3 +4251,47 @@ Reflejo	Reflexo
 Resplandor	Resplandor
 Pasar sola a los segundos:	Pasar soa aos segundos:
 el tiempo tiene que ser un número de segundos	o tempo ten que ser un número de segundos
+Título 1	Título 1
+Título 2	Título 2
+Título 3	Título 3
+Título 4	Título 4
+Título 5	Título 5
+Título 6	Título 6
+Título {}	Título {}
+Índice {}	Índice {}
+estilo::Subtítulo	Subtítulo
+estilo::Cita	Cita
+estilo::Figura	Figura
+Cita destacada	Cita destacada
+Cuerpo del texto	Corpo do texto
+Sin espaciado	Sen espazado
+Párrafo de lista	Parágrafo de lista
+Texto de nota al pie	Texto de nota ao pé
+Texto de nota final	Texto de nota final
+Texto de comentario	Texto de comentario
+Referencia de comentario	Referencia de comentario
+Título de índice	Título de índice
+Texto en negrita	Texto en grosa
+Énfasis sutil	Énfase sutil
+Énfasis intenso	Énfase intensa
+Referencia sutil	Referencia sutil
+Referencia intensa	Referencia intensa
+Título del libro	Título do libro
+Fuente de párrafo predeterminada	Tipo de letra predeterminado do parágrafo
+Referencia de nota al pie	Referencia de nota ao pé
+Referencia de nota final	Referencia de nota final
+Texto de globo	Texto de globo
+Título (base)	Título (base)
+Contenido de la tabla	Contido da táboa
+Título de la tabla	Título da táboa
+Contenido del marco	Contido do marco
+Llamada de nota al pie	Áncora de nota ao pé
+Llamada de nota final	Áncora de nota final
+Caracteres de nota al pie	Caracteres de nota ao pé
+Caracteres de nota final	Caracteres de nota final
+Texto preformateado	Texto preformatado
+Diapositiva de título	Diapositiva de título
+Título y objetos	Título e contido
+Encabezado de sección	Cabeceira de sección
+Dos objetos	Dous contidos
+Solo el título	Só o título

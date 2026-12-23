@@ -65,6 +65,20 @@ impl SlidesView {
         }
         self.go_to(i)
     }
+    /// Scrolls the sorter to the slide in view.
+    pub(super) fn current_in_grid(&mut self) {
+        let (_, ty) = self.thumb_pos(self.current);
+        let r = &mut self.extra.grid;
+        if ty < r.area[1] {
+            r.scroll_off -= r.area[1] - ty + 14.;
+        } else if ty + r.rh > r.area[1] + r.area[3] {
+            r.scroll_off += ty + r.rh - r.area[1] - r.area[3];
+        }
+    }
+    /// The keys are for the slides: in the sorter, or in the panel after a click there.
+    pub(super) fn on_slides(&self) -> bool {
+        self.extra.mode == Mode::Sorter || self.panel_focus && self.extra.mode == Mode::Normal && self.sel.is_empty() && self.text.is_none() && self.notes_field.is_none()
+    }
     /// After a press on a thumbnail that did not drag.
     pub(in crate::ui) fn pick_released(&mut self) {
         if std::mem::take(&mut self.extra.pick_one) {
@@ -185,6 +199,47 @@ impl SlidesView {
 }
 
 impl App {
+    /// Shift with the arrows picks more slides, as with a click; with Ctrl too, moves the picked ones.
+    pub(super) fn slides_by_key(&mut self, k: Key, m: Mods) -> bool {
+        if !m.shift || m.alt {
+            return false;
+        }
+        let Some(v) = self.slides().filter(|v| v.on_slides()) else { return false };
+        let sorter = v.extra.mode == Mode::Sorter;
+        if m.ctrl {
+            let back = matches!(k, Key::Up | Key::Left);
+            if back || matches!(k, Key::Down | Key::Right) {
+                self.object_op(OpO::Deck(super::deck::DeckCmd::MoveOne(back)));
+                if let Some(v) = self.slides().filter(|_| sorter) {
+                    v.current_in_grid();
+                }
+                return true;
+            }
+            return false;
+        }
+        let row = if sorter { v.extra.grid.n.max(1) } else { 1 };
+        let (i, last) = (v.current, v.num().saturating_sub(1));
+        let to = match k {
+            Key::Left => i.saturating_sub(1),
+            Key::Right => i + 1,
+            Key::Up => i.saturating_sub(row),
+            Key::Down => i + row,
+            Key::Home => 0,
+            Key::End => last,
+            _ => return false,
+        };
+        if v.picked().len() < 2 {
+            v.extra.anchor = i;
+        }
+        if let Err(e) = v.pick(to.min(last), m) {
+            self.notify(e);
+            return true;
+        }
+        if let Some(v) = self.slides().filter(|_| sorter) {
+            v.current_in_grid();
+        }
+        true
+    }
     fn slides_mode(&mut self) -> Option<Mode> {
         self.slides().map(|v| v.extra.mode).filter(|m| !matches!(m, Mode::Normal | Mode::NotesPage))
     }
@@ -243,13 +298,16 @@ impl App {
         v.extra.grid.scroll_off = (v.extra.grid.scroll_off + dy as f32).max(0.);
         Some(())
     }
-    pub(super) fn mode_key(&mut self, k: Key) -> Option<bool> {
+    pub(super) fn mode_key(&mut self, k: Key, m: Mods) -> Option<bool> {
         let mode = self.slides_mode()?;
         if mode == Mode::Outline {
             return Some(false);
         }
         if mode == Mode::Master {
             return self.master_key(k);
+        }
+        if self.slides_by_key(k, m) {
+            return Some(true);
         }
         let v = self.slides()?;
         let (n, i, c) = (v.num(), v.current, v.extra.grid.n.max(1));
@@ -270,15 +328,7 @@ impl App {
             if let Err(e) = v.go_to(j) {
                 self.notify(e);
             }
-            // The chosen one in view.
-            let v = self.slides()?;
-            let (_, ty) = v.thumb_pos(j);
-            let r = v.extra.grid;
-            if ty < r.area[1] {
-                v.extra.grid.scroll_off -= r.area[1] - ty + 14.;
-            } else if ty + r.rh > r.area[1] + r.area[3] {
-                v.extra.grid.scroll_off += ty + r.rh - r.area[1] - r.area[3];
-            }
+            self.slides()?.current_in_grid();
             return Some(true);
         }
         match k {

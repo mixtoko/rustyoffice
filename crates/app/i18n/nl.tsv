@@ -3530,6 +3530,8 @@ Pluma	Pen
 ✓ Pluma	✓ Pen
 Ir a la diapositiva…	Ga naar dia…
 Mover al final	Naar het einde verplaatsen
+Subir un puesto	Eén plaats omhoog
+Bajar un puesto	Eén plaats omlaag
 Mover al principio	Naar het begin verplaatsen
 Propiedades de la diapositiva…	Dia-eigenschappen…
 Eso no es un archivo	Dat is geen bestand
@@ -4249,3 +4251,47 @@ Reflejo	Weerspiegeling
 Resplandor	Gloed
 Pasar sola a los segundos:	Gaat vanzelf verder na (seconden):
 el tiempo tiene que ser un número de segundos	de tijd moet een aantal seconden zijn
+Título 1	Kop 1
+Título 2	Kop 2
+Título 3	Kop 3
+Título 4	Kop 4
+Título 5	Kop 5
+Título 6	Kop 6
+Título {}	Kop {}
+Índice {}	Inhoudsopgave {}
+estilo::Subtítulo	Ondertitel
+estilo::Cita	Citaat
+estilo::Figura	Figuur
+Cita destacada	Duidelijk citaat
+Cuerpo del texto	Platte tekst (basis)
+Sin espaciado	Geen afstand
+Párrafo de lista	Lijstalinea
+Texto de nota al pie	Voetnoottekst
+Texto de nota final	Eindnoottekst
+Texto de comentario	Tekst van opmerking
+Referencia de comentario	Verwijzing naar opmerking
+Título de índice	Kop van inhoudsopgave
+Texto en negrita	Zwaar
+Énfasis sutil	Subtiele benadrukking
+Énfasis intenso	Intensieve benadrukking
+Referencia sutil	Subtiele verwijzing
+Referencia intensa	Intensieve verwijzing
+Título del libro	Titel van boek
+Fuente de párrafo predeterminada	Standaardalinea-lettertype
+Referencia de nota al pie	Voetnootmarkering
+Referencia de nota final	Eindnootmarkering
+Texto de globo	Ballontekst
+Título (base)	Kop (basis)
+Contenido de la tabla	Tabelinhoud
+Título de la tabla	Tabelkop
+Contenido del marco	Frame-inhoud
+Llamada de nota al pie	Voetnootanker
+Llamada de nota final	Eindnootanker
+Caracteres de nota al pie	Voetnoottekens
+Caracteres de nota final	Eindnoottekens
+Texto preformateado	Vooraf opgemaakte tekst
+Diapositiva de título	Titeldia
+Título y objetos	Titel en inhoud
+Encabezado de sección	Sectiekop
+Dos objetos	Twee inhouden
+Solo el título	Alleen titel

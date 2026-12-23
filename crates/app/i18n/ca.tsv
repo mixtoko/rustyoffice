@@ -3594,6 +3594,8 @@ Pluma	Ploma
 ✓ Pluma	✓ Ploma
 Ir a la diapositiva…	Ves a la diapositiva…
 Mover al final	Mou al final
+Subir un puesto	Puja un lloc
+Bajar un puesto	Baixa un lloc
 Mover al principio	Mou al principi
 Propiedades de la diapositiva…	Propietats de la diapositiva…
 Eso no es un archivo	Això no és un fitxer
@@ -4313,3 +4315,47 @@ Reflejo	Reflex
 Resplandor	Resplendor
 Pasar sola a los segundos:	Passa sola al cap de (segons):
 el tiempo tiene que ser un número de segundos	el temps ha de ser un nombre de segons
+Título 1	Títol 1
+Título 2	Títol 2
+Título 3	Títol 3
+Título 4	Títol 4
+Título 5	Títol 5
+Título 6	Títol 6
+Título {}	Títol {}
+Índice {}	Índex {}
+estilo::Subtítulo	Subtítol
+estilo::Cita	Citació
+estilo::Figura	Figura
+Cita destacada	Citació destacada
+Cuerpo del texto	Cos del text
+Sin espaciado	Sense espaiat
+Párrafo de lista	Paràgraf de llista
+Texto de nota al pie	Text de nota al peu
+Texto de nota final	Text de nota al final
+Texto de comentario	Text de comentari
+Referencia de comentario	Referència de comentari
+Título de índice	Títol d'índex
+Texto en negrita	Text en negreta
+Énfasis sutil	Èmfasi subtil
+Énfasis intenso	Èmfasi intens
+Referencia sutil	Referència subtil
+Referencia intensa	Referència intensa
+Título del libro	Títol del llibre
+Fuente de párrafo predeterminada	Tipus de lletra per defecte del paràgraf
+Referencia de nota al pie	Referència de nota al peu
+Referencia de nota final	Referència de nota al final
+Texto de globo	Text de globus
+Título (base)	Títol (base)
+Contenido de la tabla	Contingut de la taula
+Título de la tabla	Títol de la taula
+Contenido del marco	Contingut del marc
+Llamada de nota al pie	Àncora de nota al peu
+Llamada de nota final	Àncora de nota al final
+Caracteres de nota al pie	Caràcters de nota al peu
+Caracteres de nota final	Caràcters de nota al final
+Texto preformateado	Text preformatat
+Diapositiva de título	Diapositiva de títol
+Título y objetos	Títol i contingut
+Encabezado de sección	Capçalera de secció
+Dos objetos	Dos continguts
+Solo el título	Només el títol

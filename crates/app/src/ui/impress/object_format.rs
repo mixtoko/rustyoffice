@@ -5,6 +5,7 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
 use super::*;
+use ooxml::drawing_scale::Scale;
 use presentation::edit::{FrameChange, Lock, MAX_SIDE};
 use presentation::{Fit, Shadow, Shine, TextFrame, Way};
 
@@ -63,6 +64,8 @@ struct ObjectFormat {
     /// With glow, its colour, with soft edges and with a reflection.
     shine: (bool, u32, bool, bool),
     shine0: (bool, u32, bool, bool),
+    /// Of a drawing to scale: the place and the size are what they stand for.
+    scale: Option<Scale>,
 }
 /// What all of them have, if it is the same.
 fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
@@ -86,8 +89,9 @@ impl App {
         }
         let mut was = vec![];
         let mut field = |id: u8, x: Option<String>| was.push((id, x.unwrap_or_default()));
+        let scale = v.editor.as_ref().map(|e| e.scale()).filter(|s| s.paper != s.real);
         for k in 0..4 {
-            field(X + k as u8, common(shapes.iter().map(|f| f.bbox[k])).map(cm));
+            field(X + k as u8, common(shapes.iter().map(|f| f.bbox[k])).map(|p| scale.map_or_else(|| cm(p), |s| trim(s.value(p) as f32))));
         }
         field(TURN, common(shapes.iter().map(|f| f.rotation)).map(trim));
         let frame = shapes.iter().filter(|f| f.cells.is_empty() && !f.line).find_map(|f| f.text.as_ref()).map(|t| t.frame);
@@ -126,7 +130,7 @@ impl App {
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine };
+        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
@@ -149,6 +153,21 @@ impl ObjectFormat {
         }
         measures::between(s, range).map(Some)
     }
+    /// The same with a place or a size, which in a drawing to scale is that of what is drawn.
+    fn changed_place(&self, d: &Dialog, id: u8, range: std::ops::RangeInclusive<f32>) -> Result<Option<f32>, String> {
+        let s = d.text(id).trim();
+        let (Some(scale), Some(v)) = (self.scale, number(s)) else {
+            // With its own unit, or to be told what is wrong with it.
+            let k = self.scale.map_or(1., |s| s.real as f32 / s.paper as f32);
+            return Ok(self.changed_length(d, id, range.start() * k..=range.end() * k)?.map(|p| p / k));
+        };
+        if self.was.iter().any(|w| w.0 == id && w.1 == s) {
+            return Ok(None);
+        }
+        let (a, b) = (scale.value(*range.start()) as f32, scale.value(*range.end()) as f32);
+        let p = scale.on_paper(v);
+        range.contains(&p).then_some(Some(p)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, trim(a), trim(b)))
+    }
 }
 fn tag(s: &str) -> Control {
     Control::Column(150., vec![vec![Control::Label(units::label(s))]])
@@ -168,6 +187,11 @@ impl Content for ObjectFormat {
         let names = ["Posición y tamaño", "Cuadro de texto", "Recorte", "Efectos"];
         let mut v = vec![vec![Control::Tabs { id: TABS, options: self.pages.iter().map(|p| names[*p as usize]).collect(), selected: self.pages.iter().position(|p| *p == self.page).unwrap_or(0) }]];
         let pair = |a: &str, x: u8, b: &str, y: u8| vec![tag(a), field(x), tag(b), field(y)];
+        // In the unit of the scale, if there is one.
+        let to_scale = |s: &str| match self.scale {
+            Some(c) => Control::Column(150., vec![vec![Control::Label(crate::lang::tr(s).replace("(cm)", &format!("({})", c.unit.name())))]]),
+            None => tag(s),
+        };
         let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
         match self.page {
             FRAME => {
@@ -208,8 +232,8 @@ impl Content for ObjectFormat {
                 v.push(pair("Transparencia (%)", TRANSPARENCY, "Radio de esquinas (cm)", CORNER));
             }
             _ => {
-                v.push(pair("Horizontal (cm)", X, "Vertical (cm)", X + 1));
-                v.push(pair("Ancho (cm)", WIDTH, "Alto (cm)", HEIGHT));
+                v.push(vec![to_scale("Horizontal (cm)"), field(X), to_scale("Vertical (cm)"), field(X + 1)]);
+                v.push(vec![to_scale("Ancho (cm)"), field(WIDTH), to_scale("Alto (cm)"), field(HEIGHT)]);
                 v.push(vec![Control::Checkbox { id: KEEP, text: "Mantener la proporción".into(), on: self.keep }]);
                 v.push(vec![tag("Giro (°)"), field(TURN)]);
                 v.push(vec![Control::Checkbox { id: HOLD, text: "Proteger la posición".into(), on: self.hold.place }]);
@@ -247,7 +271,7 @@ impl Content for ObjectFormat {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let far = MAX_SIDE as f32;
-        let place = [self.changed_length(d, X, -far..=far)?, self.changed_length(d, X + 1, -far..=far)?, self.changed_length(d, WIDTH, 0.0..=far)?, self.changed_length(d, HEIGHT, 0.0..=far)?];
+        let place = [self.changed_place(d, X, -far..=far)?, self.changed_place(d, X + 1, -far..=far)?, self.changed_place(d, WIDTH, 0.0..=far)?, self.changed_place(d, HEIGHT, 0.0..=far)?];
         let turn = self.changed(d, TURN, -3600.0..=3600.)?.map(|v| v as f32);
         let frame = match (self.frame0, self.frame) {
             (Some(a), Some(mut b)) => {
@@ -406,6 +430,23 @@ mod tests {
         b.app.make(Action::Undo);
         let f = shape(&mut b, id);
         assert!((f.bbox[2] - 200.).abs() < 0.05 && f.rotation == 0. && !f.look.keep_ratio);
+    }
+    #[test]
+    fn a_drawing_to_scale_is_measured_as_what_it_stands_for() {
+        let (mut b, id) = bench();
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        e.set_scale(Scale::new(1, 50, ooxml::drawing_scale::Unit::M).unwrap()).unwrap();
+        b.app.key(Key::F4, Mods::default(), None);
+        b.paint();
+        // 200 points are 7.06 cm of paper.
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(WIDTH), "3,53");
+        set(&mut b, WIDTH, "4");
+        set(&mut b, HEIGHT, "250 cm");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        let f = shape(&mut b, id).bbox;
+        let cm = 72. / 2.54;
+        assert!((f[0] - 100.).abs() < 0.05 && (f[2] - 8. * cm).abs() < 0.05 && (f[3] - 5. * cm).abs() < 0.05, "{f:?}");
     }
     #[test]
     fn frame_and_effects() {

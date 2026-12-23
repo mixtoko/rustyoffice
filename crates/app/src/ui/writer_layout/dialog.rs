@@ -431,7 +431,9 @@ impl App {
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
                     let s = list.get(*k).cloned().unwrap_or_default();
-                    self.clipped(o, &s, c[0] + 24., c[1] + c[3] / 2., c[2] - 48., SIZE, t.text);
+                    // The first is «none»; the rest, styles of the document.
+                    let s = if matches!(d.fields[i].0.as_str(), "Basado en" | "Estilo siguiente") && *k > 0 { s } else { crate::lang::tr(&s).to_string() };
+                    self.raw_clipped(o, &s, c[0] + 24., c[1] + c[3] / 2., c[2] - 48., SIZE, t.text);
                     for (side, dx, next) in [(0, 0., -1i8), (1, c[2] - 22., 1)] {
                         let b = [c[0] + dx, c[1], 22., c[3]];
                         if inside(b, self.mouse.0, self.mouse.1) {
