@@ -48,6 +48,8 @@ public static class Native {
     [DllImport("user32")] static extern IntPtr SendMessageTimeoutW(IntPtr w, uint m, IntPtr wp, IntPtr lp, uint flags, uint ms, out IntPtr r);
     [DllImport("user32")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr wp, IntPtr lp);
     [DllImport("user32")] static extern uint SendInput(uint n, INPUT[] v, int size);
+    [DllImport("user32", SetLastError = true)] public static extern bool OpenClipboard(IntPtr w);
+    [DllImport("user32")] public static extern bool CloseClipboard();
     [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT p);
     [DllImport("user32")] static extern bool IsWindow(IntPtr w);
@@ -190,6 +192,13 @@ public static class Native {
         IntPtr l = Layout();
         foreach (var k in vks) Send(Key(k, false, l));
         for (int i = vks.Length - 1; i >= 0; i--) Send(Key(vks[i], true, l));
+    }
+    // One, for as long as a finger takes: what it does comes while it is still down.
+    public static void Hold(ushort vk, int ms) {
+        Guard();
+        IntPtr l = Layout();
+        Send(Key(vk, false, l));
+        try { Thread.Sleep(ms); } finally { Send(Key(vk, true, l)); }
     }
     static IntPtr Layout() { uint pid; return GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), out pid)); }
     // Each character with the keys it has in the layout of the window in front.
