@@ -19,8 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
-- **RustyCalc**: opening and exporting to PDF big workbooks takes about a third less, changing a cell that 100,000 formulas depend on less
-  than half, and formatting or copying a whole big sheet about half.
+- **RustyCalc**: formatting or copying a whole big sheet takes about half.
 - **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 
 ## [0.6.2-alpha] - 2026-12-24
