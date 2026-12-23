@@ -307,7 +307,7 @@ El documento está anidado demasiado hondo.	Das Dokument ist zu tief verschachte
 El documento es demasiado grande.	Das Dokument ist zu groß.
 No es un documento de texto ODF.	Kein ODF-Textdokument.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Makros werden nicht ausgeführt und bleiben nur beim Speichern im selben OpenDocument-Format erhalten.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	Die Makros konnten nicht beibehalten werden: Es sind zu viele oder sie sind beschädigt.
+Las macros no se han podido conservar.	Die Makros konnten nicht beibehalten werden.
 Los índices se ven como texto: no se actualizan.	Verzeichnisse werden als Text angezeigt: Sie werden nicht aktualisiert.
 Las formas de dibujo no se ven.	Zeichenformen werden nicht angezeigt.
 Los objetos incrustados se ven como imagen fija.	Eingebettete Objekte werden als Standbilder angezeigt.
