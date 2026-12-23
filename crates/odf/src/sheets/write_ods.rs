@@ -877,6 +877,9 @@ impl Xlsx {
                 Some(r @ 91..=180) => c.push_str(&format!(" style:rotation-angle=\"{}\"", 360 - (r - 90))),
                 _ => {}
             }
+            if a.attr("upright").or(a.attr("ro:upright")).is_some() {
+                c.push_str(" style:rotation-align=\"none\"");
+            }
         }
         if let Some(x) = protect {
             let locked = !matches!(x.attr("locked"), Some("0" | "false"));
@@ -1350,7 +1353,7 @@ impl Xlsx {
             .unwrap_or(0)
             .min(MAX_ROWS);
         // The rest of the rows, when they are not as those of other sheets.
-        let close_deco = if e.default_row.is_some() || e.default_hidden { MAX_ROWS } else { close_deco };
+        let close_deco = if e.default_row.is_some() || e.default_hidden || !e.styled_cols.is_empty() { MAX_ROWS } else { close_deco };
         if close_deco > next {
             self.gaps(&mut t, &mut e, next, close_deco, &styled_cols);
         }
@@ -1770,6 +1773,10 @@ impl Xlsx {
             }
             if e.row_style.is_some() {
                 end = end.min(MAX_COLS);
+            }
+            if end == u32::MAX {
+                // An empty cell takes the format of its column only if it is there.
+                end = e.styled_cols.iter().map(|x| x.1.min(MAX_COLS)).max().filter(|x| *x > col).unwrap_or(end);
             }
             if end == u32::MAX || col >= MAX_COLS {
                 break;
@@ -2443,16 +2450,9 @@ impl Xlsx {
         let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
         let texts = super::header_footer::Texts::read(w.child("headerFooter"));
         let p = w.child("pageSetup");
-        let (an, al) = match p.and_then(|p| p.num::<u32>("paperSize")) {
-            Some(1 | 2) => (612., 792.),
-            Some(5) => (612., 1008.),
-            Some(8) => (841.9, 1190.6),
-            Some(11) => (419.5, 595.3),
-            Some(13) => (515.9, 728.5),
-            _ => (595.3, 841.9),
-        };
-        let landscape = p.and_then(|p| p.attr("orientation")) == Some("landscape");
-        let (an, al) = if landscape { (al, an) } else { (an, al) };
+        let (an, al) = ooxml::paper::of_sheet(|k| p.and_then(|p| p.attr(k)));
+        let landscape = an > al;
+        let (an, al) = (an as f64, al as f64);
         let mut props = format!(
             "fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"",
             cm(an),
@@ -2689,7 +2689,7 @@ impl Xlsx {
             manifest.push_str(&crate::chart::manifest(n));
         }
         manifest.push_str("</manifest:manifest>");
-        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice</meta:generator>{}</office:meta></office:document-meta>", self.data.odf());
+        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice/{}</meta:generator>{}</office:meta></office:document-meta>", env!("CARGO_PKG_VERSION"), self.data.odf());
 
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(tables.len() / 6 + (1 << 16))));
         let bad = |e: &dyn std::fmt::Display| format!("No se pudo crear el ODS: {e}");

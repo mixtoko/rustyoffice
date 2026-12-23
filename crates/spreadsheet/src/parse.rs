@@ -9,10 +9,17 @@ const MAX_FORMULA: usize = 8_192;
 pub(crate) type Corner = (u32, bool, u32, bool);
 #[derive(Clone, Debug, PartialEq)]
 pub struct CellRef {
-    /// Name of the sheet; without it, the formula's own sheet.
+    /// Name of the sheet; without it, the formula's own sheet. The same cells of several are
+    /// `Jan:Dec`: a sheet cannot have a colon in its name.
     pub(crate) sheet: Option<Box<str>>,
     pub(crate) a: Corner,
     pub(crate) b: Corner,
+}
+impl CellRef {
+    /// The first and last sheet, if it reads from one to another.
+    pub(crate) fn sheets(&self) -> Option<(&str, &str)> {
+        self.sheet.as_deref().filter(|n| !n.starts_with('['))?.split_once(':')
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
@@ -223,6 +230,12 @@ impl<'a> Parser<'a> {
         Some(a)
     }
     fn atom(&mut self) -> Option<Expr> {
+        if let Some((first, last, k)) = crate::sheet_span::span(&self.v, self.i) {
+            let (a, b, n) = read_ref(&self.v, self.i + k)?;
+            self.place((self.i, self.i + k + n));
+            self.i += k + n;
+            return Some(Expr::R(CellRef { sheet: Some(format!("{first}:{last}").into()), a, b }));
+        }
         if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("("))) {
             self.place((self.i, self.i + n));
             self.i += n;
@@ -322,7 +335,7 @@ pub(crate) fn parse_places(f: &str) -> Option<(Expr, Vec<(usize, usize)>)> {
     Some((e, places))
 }
 type Parsed<'a> = (Expr, Vec<Token<'a>>, Vec<(usize, usize)>);
-fn parse_with(f: &str, places: Option<Vec<(usize, usize)>>) -> Option<Parsed<'_>> {
+fn parse_with<'a>(f: &'a str, places: Option<Vec<(usize, usize)>>) -> Option<Parsed<'a>> {
     if f.len() > MAX_FORMULA && f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
         return None;
     }
@@ -389,6 +402,8 @@ pub fn compile_cell(f: &str) -> Option<Expr> {
 #[derive(Default, Debug, PartialEq)]
 pub struct Deps {
     pub(crate) ranges: Vec<(usize, Corner, Corner)>,
+    /// The same of all the sheets from one to another.
+    pub(crate) spans: Vec<(usize, usize, Corner, Corner)>,
     /// Uses something that changes from one row to another without being a relative reference.
     pub(crate) row: bool,
     /// Cannot be known: it depends on any change.
@@ -512,6 +527,14 @@ fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
     let mut en = Some(sheet);
     while i < v.len() {
         let func = v.get(i + 1) == Some(&Token::Op("("));
+        if let Some((a, b, n)) = crate::sheet_span::span(&v, i) {
+            i += n;
+            if let (Some((a, b, n)), Some(sheets)) = (read_ref(&v, i), l.sheets_between(&a, &b)) {
+                d.spans.push((*sheets.start(), *sheets.end(), a, b));
+                i += n;
+            }
+            continue;
+        }
         if let Token::Ident(t) = &v[i] {
             if t.ends_with('!') {
                 let n = sheet_name(t);

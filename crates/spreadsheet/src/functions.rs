@@ -114,6 +114,12 @@ pub(crate) fn tokens(f: &str) -> Vec<Token<'_>> {
                         }
                     }
                 }
+                // `2026!A1`: a sheet called as a number, without its quotes.
+                if b.get(i) == Some(&b'!') && b[begin..i].iter().all(u8::is_ascii_digit) {
+                    i += 1;
+                    v.push(Token::Ident(&f[begin..i]));
+                    continue;
+                }
                 v.push(Token::Num(&f[begin..i]));
             }
             x if x.is_alphabetic() || matches!(x, '_' | '$' | '\\' | '[') => {
@@ -373,6 +379,7 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
     if (1..60).contains(&open) {
         o.push_str(&")".repeat(open as usize));
     }
+    let o = crate::sheet_span::quoted(&o).unwrap_or(o);
     let e = crate::parse::parse(&o).ok_or("la fórmula no está bien escrita")?;
     arguments(&e, cv)?;
     Ok(o)
@@ -509,6 +516,12 @@ pub fn shift(f: &str, df: i64, dc: i64) -> String {
     let mut skip = 0;
     for (i, x) in v.iter().enumerate() {
         if i < skip {
+            continue;
+        }
+        // In `T1:T4!A1` only the last is a cell.
+        if let Some((_, _, n)) = crate::sheet_span::span(&v, i) {
+            v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
+            skip = i + n;
             continue;
         }
         // Whole columns or rows: `A:B` and `1:3`.

@@ -207,7 +207,7 @@ impl App {
             Key::F5 if m.shift && !m.ctrl && !m.alt => self.trace(false),
             Key::F9 if m.ctrl && m.shift => self.compute_all(),
             Key::F9 => self.cells_op(super::calc_cells::CellsOp::Recalculate),
-            _ if self.format_key(k, m) => {}
+            _ if self.cell_list_key(k, m) || self.format_key(k, m) => {}
             _ => return false,
         }
         true

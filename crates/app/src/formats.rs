@@ -345,12 +345,16 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             if !warnings.iter().any(|w| w == odf::macros::NOTICE) && with_macros(own).is_some() {
                 warnings.push(odf::macros::NOTICE.into());
             }
+            let (ooxml, moved) = document::edit::for_word(ooxml)?;
+            if moved {
+                warnings.push("un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto".into());
+            }
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
             Ok((recompress(&ooxml)?, warnings))
         }
-        None => Ok((ooxml, vec![])),
+        None => Ok((document::edit::for_word(ooxml)?.0, vec![])),
     }
 }
 
@@ -525,6 +529,32 @@ mod tests {
 #[cfg(test)]
 mod macro_tests {
     use super::*;
+
+    /// An ODT can have a note in a frame, and keeps it; a DOCX with it there is not opened.
+    #[test]
+    fn a_note_in_a_frame_goes_to_the_text_only_in_a_docx() {
+        let d = testdir::TempDir::new("note-in-frame");
+        let own = d.join("a.odt");
+        let mut q = Package::from_bytes(odf::text::from_docx(&blank(odf::Kind::Text).unwrap()).unwrap().bytes).unwrap();
+        let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        let k = c.rfind("</office:text>").unwrap();
+        let more = r#"<text:p>Uno<draw:frame text:anchor-type="paragraph" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Caja<text:note text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>la nota</text:p></text:note-body></text:note></text:p></draw:text-box></draw:frame></text:p>"#;
+        q.set("content.xml", format!("{}{more}{}", &c[..k], &c[k..]).into_bytes());
+        std::fs::write(&own, q.write().unwrap()).unwrap();
+        let held = read(&own).unwrap().0;
+        let part = |b: Vec<u8>, n: &str| String::from_utf8(Package::from_bytes(b).unwrap().part(n).unwrap()).unwrap();
+        let (b, lost) = for_saving(&own, &own, held.clone()).unwrap();
+        assert_eq!(part(b, "content.xml").matches("<text:note ").count(), 1);
+        assert!(lost.is_empty(), "{lost:?}");
+        // The file itself, and a tab that already is a DOCX and was read from it.
+        for own in [own.clone(), d.join("b.docx")] {
+            let (b, lost) = for_saving(&d.join("b.docx"), &own, held.clone()).unwrap();
+            testdir::package::check("b.docx", &b);
+            let x = part(b, "word/document.xml");
+            assert!(x.contains(" (la nota)") && !x.contains("footnoteReference"), "{x}");
+            assert_eq!(lost.iter().filter(|w| w.starts_with("un DOCX no tiene notas")).count(), usize::from(own.extension().unwrap() == "odt"));
+        }
+    }
 
     const MODULE: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE script:module PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"module.dtd\">\n<script:module xmlns:script=\"http://openoffice.org/2000/script\" script:name=\"Module1\" script:language=\"StarBasic\">Sub Main\nMsgBox &quot;hi&quot;\nEnd Sub</script:module>";
     const LIBRARIES: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE library:libraries PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"libraries.dtd\">\n<library:libraries xmlns:library=\"http://openoffice.org/2000/library\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><library:library library:name=\"Standard\" library:link=\"false\"/></library:libraries>";

@@ -770,12 +770,15 @@ Seleccionar todo	Zaznacz wszystko
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Po posortowaniu samego zaznaczenia jego wiersze nie będą już pasować do reszty.
 Solo la selección	Tylko zaznaczenie
 Tachado	Przekreślenie
+Promedio: {}    Recuento: {}	Średnia: {}    Liczba: {}
 Promedio: {}    Recuento: {}    Suma: {}	Średnia: {}    Liczba: {}    Suma: {}
 Recuento: {}	Liczba: {}
 CUPS no contesta	CUPS nie odpowiada
 CUPS no está instalado	CUPS nie jest zainstalowany
 Carta	Letter
 Oficio	Legal
+Sobre DL	Koperta DL
+Sobre C5	Koperta C5
 error desconocido	nieznany błąd
  (solo las primeras 20000 páginas)	 (tylko pierwsze 20000 stron)
  (predeterminada)	 (domyślna)
@@ -4519,6 +4522,11 @@ Mover y cambiar de tamaño con las celdas	Przenoś i zmieniaj rozmiar z komórka
 No mover ni cambiar con las celdas	Nie przenoś ani nie zmieniaj rozmiaru z komórkami
 Posición y tamaño…	Położenie i rozmiar…
 Seleccionar objetos	Zaznacz obiekty
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	plik DOCX nie ma przypisów w nagłówkach, stopkach i polach tekstowych ani komentarzy w nagłówkach i stopkach: ich treść jest w tekście
+Nombre, fecha y hora al pie	Nazwa, data i godzina u dołu
+# Keys of a sheet
+Desplegar la lista de la celda	Rozwiń listę komórki
+# Keys of a sheet
 Margen interior (cm)	Margines wewnętrzny (cm)
 Margen exterior (cm)	Margines zewnętrzny (cm)
 Margen de encuadernación (cm)	Margines na oprawę (cm)
@@ -4560,3 +4568,4 @@ Separación entre las partes	Separator między częściami
 El primer párrafo es el encabezado	Pierwszy akapit jest nagłówkiem
 Barra vertical	Pionowa kreska
      Línea de las notas al pie…	     Linia przypisów dolnych…
+relleno::Patrón	Deseń

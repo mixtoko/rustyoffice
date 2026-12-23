@@ -452,7 +452,7 @@ impl Walk {
             Drawing::Group(v) => v.iter_mut().for_each(|x| self.drawing(&mut x.1, depth + 1)),
             Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => self.drawing(d, depth + 1),
             Drawing::Art(a) => {
-                if let Some(art::Fill::Picture(b)) = &mut a.fill {
+                if let Some(art::Fill::Picture(b, _)) = &mut a.fill {
                     clean_image(b);
                 }
                 if let Some(d) = &mut a.inside {

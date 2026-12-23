@@ -163,6 +163,10 @@ impl WordView {
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
     }
+    /// See `Editor::held_bytes`.
+    pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.editing.as_mut().ok_or("sin cambios")?.ed.held_bytes()
+    }
     /// The paragraph styles to choose, as they are shown.
     pub fn styles(&self) -> Vec<String> {
         self.listed().map(shown).collect()

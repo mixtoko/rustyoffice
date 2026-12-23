@@ -234,6 +234,20 @@ mod tests {
     }
 
     #[test]
+    fn a_loan_for_a_round_payment() {
+        let (mut l, mut e) = workbook(&["150000"]);
+        e.write(&mut l, 0, vec![(0, 1, "=PAGO(0,0325/12;300;-A1)".into())]).unwrap();
+        let h = e.goal_seek(&mut l, (0, 0, 1), 600., (0, 0, 0)).unwrap();
+        assert!((h.result - 600.).abs() < 1e-6, "{}", h.result);
+        // A payment is an amount.
+        let mut v = |t: &str| {
+            e.write(&mut l, 0, vec![(5, 0, t.into())]).unwrap();
+            ve(&l, 0, "A6")
+        };
+        assert_eq!(v("=PAGO(0,01;12;-1000)"), "88,85 €");
+        assert_eq!(v("=REDONDEAR(PAGO(0,01;12;1000);2)"), "-88,85 €");
+    }
+    #[test]
     fn goal_linear_nonlinear_and_unsolvable() {
         // B1 = A1 * 3 + 2; C1 = A1^2; D1 = 5; E1 = 1/A1.
         let (mut l, mut e) = workbook(&["4;=A1*3+2;=A1^2;=5;=1/(A1-1)"]);

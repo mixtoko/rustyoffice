@@ -212,6 +212,8 @@ impl Writer {
 }
 
 type ImageKey = (usize, [u32; 4], u32, u32, Filter);
+/// See `State::tiled`.
+type Repeated = (usize, Option<[u32; 4]>, [u32; 2], [u32; 2], [Option<bool>; 2]);
 /// Gradients that fade made into pictures of a good size: any other is a small one.
 const MANY_FADES: usize = 100;
 
@@ -227,6 +229,8 @@ struct State<'a> {
     looks: Budget,
     /// Gradients already made into a picture.
     fades: HashMap<Vec<u32>, usize>,
+    /// Those that are repeated, by the image, its crop, how many times and which are turned over.
+    tiled: HashMap<Repeated, usize>,
     /// Fonts of the metafiles, if there are any.
     metafile_fonts: Option<Box<render::Fonts>>,
     /// For an archive, how the notes look.
@@ -293,7 +297,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
     let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), fades: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, outlines: None, fields: vec![] };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), fades: HashMap::new(), tiled: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, outlines: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {
@@ -702,6 +706,18 @@ impl State<'_> {
                     let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
                 }
             }
+            Some(Paint::Tiled(t)) => {
+                if let Some(id) = self.tiled(t) {
+                    drawings.insert(id, ());
+                    let m = &t.m;
+                    s.push_str("q ");
+                    overlay(s, t.alpha);
+                    s.push_str(&path);
+                    // With its sides in points, two decimals are enough for its place but not for a turn.
+                    let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
+                    let _ = writeln!(s, "W* n {:.6} {:.6} {:.6} {:.6} {} {} cm /I{id} Do Q", m[0] / w, -m[1] / w, -m[2] / a, m[3] / a, n(m[4]), n(h - m[5]));
+                }
+            }
             Some(_) => {}
         }
         if let Some(t) = &g.stroke {
@@ -756,6 +772,38 @@ impl State<'_> {
         let id = self.w.image_rgba(w, h, &px, None);
         self.fades.insert(key, id);
         id
+    }
+    /// The copies of a picture, as something that is drawn at once: the same for all the shapes that
+    /// have as many. Down from the origin, in points.
+    fn tiled(&mut self, t: &render::tiles::Tiled) -> Option<usize> {
+        let (w, h) = (t.m[0].hypot(t.m[1]), t.m[2].hypot(t.m[3]));
+        if !(w > 0. && h > 0. && w.is_finite() && h.is_finite()) || t.count.contains(&0) {
+            return None;
+        }
+        let r = t.clip.map(|v| v.clamp(0., 0.99));
+        let (id, whole) = self.image(&t.data, r, w, h, t.look)?;
+        let key = (id, whole.then(|| r.map(f32::to_bits)), [w, h].map(f32::to_bits), t.count, t.flips);
+        if let Some(id) = self.tiled.get(&key) {
+            return Some(*id);
+        }
+        let mut s = String::new();
+        let crop = whole && r != [0.; 4];
+        let one = render::tiles::Tiled { m: [w, 0., 0., h, 0., 0.], ..t.clone() };
+        for m in one.places() {
+            let (x, y) = (m[4].min(m[4] + m[0]), m[5].min(m[5] + m[3]));
+            s.push_str("q ");
+            if crop {
+                // It is there whole: what is cropped would be over the ones around.
+                digits(&mut s, &[x, -y - h, w, h]);
+                s.push_str("re W n ");
+            }
+            let (kx, ky) = if crop { (m[0] / (1. - r[0] - r[2]).max(0.01), m[3] / (1. - r[1] - r[3]).max(0.01)) } else { (m[0], m[3]) };
+            let (ox, oy) = if crop { (m[4] - r[0] * kx, m[5] - r[1] * ky) } else { (m[4], m[5]) };
+            let _ = writeln!(s, "{} 0 0 {} {} {} cm /I{id} Do Q", n(kx), n(ky), n(ox), n(-oy - ky));
+        }
+        let form = self.w.stream(&format!("/Type/XObject/Subtype/Form/BBox[0 {} {} 0]/Resources<</XObject<</I{id} {id} 0 R>>>>", n(-h * t.count[1] as f32), n(w * t.count[0] as f32)), s.as_bytes());
+        self.tiled.insert(key, form);
+        Some(form)
     }
     /// Colour function of a gradient.
     fn function(&mut self, v: &[render::figure::GradientStop]) -> String {
@@ -1017,6 +1065,35 @@ mod tests {
         };
         let (few, many) = (write(MANY_FADES), write(3 * MANY_FADES));
         assert!(many < few + few / 2, "{few} {many}");
+    }
+    /// Thousands of shapes with a repeated picture have it once, and their outline once each.
+    #[test]
+    fn a_repeated_picture_is_there_once() {
+        let png = |w: u32, h: u32| Arc::new(render::image_write::png_of(&image::RgbaImage::from_pixel(w, h, image::Rgba([200, 30, 30, 255])).into()).unwrap());
+        let data = png(20, 20);
+        let figure = |k: usize, clip: [f32; 4]| {
+            let t = render::tiles::Tiled { data: data.clone(), clip, m: [10., 0., 0., 10., k as f32, 0.], count: [20, 20], flips: [Some(false), None], alpha: 0.5, look: Default::default() };
+            Command::Figure(Box::new(Figure { contours: vec![(vec![(0., 0.), (150., 0.), (150., 150.), (0., 150.)], true)], fill: Some(Paint::Tiled(Box::new(t))), stroke: None }))
+        };
+        let write = |n: usize, clip: [f32; 4]| {
+            let page = Page { width: 200., height: 200., commands: (0..n).map(|k| figure(k, clip)).collect(), ..Default::default() };
+            create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap()
+        };
+        let (one, many) = (write(1, [0.; 4]), write(2000, [0.; 4]));
+        assert!(many.len() < one.len() + 60_000, "{} {}", one.len(), many.len());
+        let times = |b: &[u8], w: &[u8]| b.windows(w.len()).filter(|x| *x == w).count();
+        assert_eq!((times(&many, b"/Subtype/Form"), times(&many, b"/Subtype/Image")), (1, 1));
+        // Nonsense draws nothing, and does not fail.
+        for m in [[0.; 6], [f32::NAN, 0., 0., 1., 0., 0.], [1e30, 0., 0., 1e30, 0., 0.]] {
+            let mut c = figure(0, [0.; 4]);
+            if let Command::Figure(g) = &mut c {
+                if let Some(Paint::Tiled(t)) = &mut g.fill {
+                    t.m = m;
+                }
+            }
+            create_with(&[Page { width: 200., height: 200., commands: vec![c], ..Default::default() }], &Options::default(), &AtomicBool::new(false)).unwrap();
+        }
+        assert!(!write(1, [0.2, 0.1, 0., 0.3]).is_empty());
     }
     #[test]
     fn a_rectangular_gradient_that_fades_is_a_single_picture() {

@@ -35,6 +35,7 @@ pub use contents::TocOptions;
 pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
+mod own_copies;
 mod paragraph;
 mod clipboard;
 mod excerpt;
@@ -80,8 +81,9 @@ pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
 mod mend;
 pub use mend::{damaged, DAMAGED};
+pub use own_copies::for_word;
 #[cfg(test)]
-mod mend_tests;
+pub(crate) mod mend_tests;
 pub use object_tools::Depth;
 pub use cell_block::{CellBlock, TablePart};
 pub mod forms;
@@ -238,6 +240,8 @@ pub struct Editor {
     /// Why the change being made cannot be done.
     refused: Option<&'static str>,
     in_progress: Vec<Subst>,
+    /// The file had notes or comments marked where they cannot be.
+    moved_marks: bool,
     /// It put or took away some linked text box.
     links_touched: bool,
     done: Vec<Step>,
@@ -959,6 +963,7 @@ impl Editor {
             refused: None,
             in_progress: vec![],
             links_touched: false,
+            moved_marks: false,
             done: vec![],
             undone: vec![],
             next: 1,
@@ -977,6 +982,7 @@ impl Editor {
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
         e.load_parts();
+        e.marks_to_their_place();
         e.reread()?;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
@@ -996,6 +1002,10 @@ impl Editor {
     /// that the document has as the numbers in `notes`; their text is not read. It also says
     /// whether there are changes in them.
     fn read_alone(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize]) -> Option<(std::vec::IntoIter<Block>, bool)> {
+        // `notes` does not count those of a text box, as in what comes from an ODT.
+        if before.iter().chain(after).any(|x| own_copies::notes_in_text(x).1) {
+            return None;
+        }
         let mut refs = vec![];
         let mut body = self.tree.root.child("body")?.childless();
         for x in before.iter().chain(after) {
@@ -2415,16 +2425,7 @@ impl Editor {
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
-            for y in &mut v {
-                y.walk_mut(&mut |z| {
-                    z.remove("sectPr");
-                    z.children.retain(|h| !matches!(h, Child::E(e) if matches!(e.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "commentReference")));
-                    if z.is("p") {
-                        z.remove_attr("paraId");
-                        z.remove_attr("textId");
-                    }
-                });
-            }
+            e.make_own(&mut v, a.p)?;
             let mut end = e.split_at_pos(&mut x, &f, a.i);
             e.touched.insert(x.id);
             let n = v.len();
@@ -3250,7 +3251,7 @@ impl Editor {
             let called = ooxml::word("Imagen");
             let d = e.xml(&format!(
                 "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"{called} {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"{called} {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
-                1000 + n
+                e.max_docpr() + 1
             ));
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner la imagen aquí")?;
             *t = d;
@@ -3262,8 +3263,10 @@ impl Editor {
 
     // ---------- Save ----------
 
-    /// The whole document. It is read again to check that it says the same.
-    pub fn bytes(&mut self) -> R<Vec<u8>> {
+    /// The whole document, for this program and for what turns it into other formats: its notes and
+    /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
+    /// It is read again to check that it says the same.
+    pub fn held_bytes(&mut self) -> R<Vec<u8>> {
         self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;

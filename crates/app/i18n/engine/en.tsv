@@ -740,6 +740,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	A pivot table is damaged: it is saved as plain data in ODS.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	A pivot table takes its data from outside the workbook: it is saved as plain data in ODS.
 Alguna forma de dibujo no se guarda en ODT.	Some drawing shape is not saved in ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	A deleted paragraph break is left in the ODT without being marked as deleted.
 Alguna forma de un grupo no se guarda en ODT.	Some shape of a group is not saved in ODT.
 Alguna forma de dibujo no se ve.	Some drawing shape is not shown.
 El documento tiene demasiadas formas: algunas no se ven.	The document has too many shapes: some are not shown.
@@ -1147,6 +1148,7 @@ Elige antes dos objetos o más	Select two or more objects first
 Elige antes un grupo pulsando en él	Select a group first by clicking it
 Solo se pueden agrupar formas, líneas e imágenes	Only shapes, lines and pictures can be grouped
 este grupo no se puede separar	this group cannot be ungrouped
+los comentarios solo se ponen en el texto del documento	comments can only go in the document text
 hay demasiadas excepciones	there are too many exceptions
 la excepción debe ser una sola palabra, sin espacios	the exception must be a single word, without spaces
 todavía no hay notas a las que poner esos signos	there are no notes yet to put those signs on

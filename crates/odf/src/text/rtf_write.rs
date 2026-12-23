@@ -950,7 +950,7 @@ impl<'a> RtfWriter<'a> {
                 }
                 Ins::ChangeEnd(_) => self.change = None,
                 Ins::FormatStart(_) => self.warn(super::docx_read::FORMAT_CHANGES),
-                Ins::FormatEnd => {}
+                Ins::FormatEnd | Ins::DeletedBreak(_) => {}
             }
         }
         self.drawn = false;

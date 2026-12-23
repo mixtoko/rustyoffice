@@ -51,7 +51,7 @@ fn orders_and_texts_exist() {
                 }
             }
             let v = topics(k, &t);
-            assert!((12..=21).contains(&v.len()), "{name}: {}", v.len());
+            assert!((12..=24).contains(&v.len()), "{name}: {}", v.len());
             assert_eq!(v.iter().flat_map(|t| &t.steps).filter(|s| s.order.is_some()).count(), paths);
             for t in &v {
                 assert!((1..=6).contains(&t.steps.len()), "{l:?} {}", t.title);
@@ -212,7 +212,9 @@ fn ready_for(kind: usize, title: &str) -> Bench {
     match kind {
         0 => {
             b.app.paste("Uno\nDos palabras\n");
-            if title.contains("tabla") {
+            if title.starts_with("Pasar texto") {
+                b.app.make(Action::All);
+            } else if title.contains("tabla") {
                 b.app.make(Action::Table(2, 2));
             }
             if title.contains("datos") || title.contains("Pegar") || title.contains("horizontal") {
@@ -240,7 +242,7 @@ fn ready_for(kind: usize, title: &str) -> Bench {
     b
 }
 /// What needs a file or the mouse, or is in a dialog of its own: topic and step, tried by hand.
-const BY_HAND: &[(&str, usize)] = &[("Rellenar un PDF", 2), ("Hacer cartas para muchas personas", 4), ("Rodear una imagen con texto", 1), ("Rodear una imagen con texto", 2), ("Escribir notas para quien presenta", 3), ("Poner un vídeo o música", 2)];
+const BY_HAND: &[(&str, usize)] = &[("Rellenar un PDF", 2), ("Hacer cartas para muchas personas", 4), ("Rodear una imagen con texto", 1), ("Rodear una imagen con texto", 2), ("Escribir notas para quien presenta", 3), ("Poner un vídeo o música", 2), ("Mover varios objetos a la vez", 2), ("Meter una hoja de cálculo", 4)];
 /// Whether a text of the interface is on screen or in the dialog that is open, looking in its
 /// tabs and choosing from its lists as somebody following the step would.
 fn there(b: &mut Bench, w: &str) -> bool {

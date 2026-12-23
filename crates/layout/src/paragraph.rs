@@ -875,7 +875,8 @@ impl Engine<'_> {
                 _ => w += a.width,
             }
         }
-        let k = if t.kind == Align::Center { 0.5 } else { 1. };
+        // One in the centre that was beyond the margin ends there, as the others.
+        let k = if t.kind == Align::Center && t.pos <= right { 0.5 } else { 1. };
         ((pos - w * k).max(x), t.leader)
     }
 }

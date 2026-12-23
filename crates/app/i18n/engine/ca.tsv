@@ -739,6 +739,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Una taula dinàmica està malmesa: en ODS es guarda com a dades normals.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Una taula dinàmica pren les dades de fora del llibre: en ODS es guarda com a dades normals.
 Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda en ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algun salt de paràgraf suprimit queda a l'ODT sense marcar com a suprimit.
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
@@ -1146,6 +1147,7 @@ Elige antes dos objetos o más	Tria abans dos objectes o més
 Elige antes un grupo pulsando en él	Tria abans un grup fent-hi clic
 Solo se pueden agrupar formas, líneas e imágenes	Només es poden agrupar formes, línies i imatges
 este grupo no se puede separar	aquest grup no es pot separar
+los comentarios solo se ponen en el texto del documento	els comentaris només es posen al text del document
 hay demasiadas excepciones	hi ha massa excepcions
 la excepción debe ser una sola palabra, sin espacios	l'excepció ha de ser una sola paraula, sense espais
 todavía no hay notas a las que poner esos signos	encara no hi ha notes on posar aquests signes

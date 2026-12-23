@@ -251,6 +251,8 @@ impl Content for AreaDialog {
         let color = |s: &str, id: u8, c: Option<u32>| vec![tag(s), Control::Color { id, color: c }];
         let field = |s: &str, id: u8| vec![tag(s), Control::TextField { id, width: 80. }];
         let mut kinds = list(&KINDS);
+        // Not that of the slides.
+        kinds[4] = crate::lang::trc("relleno", "Patrón").into();
         if self.first == FillLook::Other {
             kinds.extend(list(&["Otro"]));
         }
