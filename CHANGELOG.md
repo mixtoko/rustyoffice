@@ -4,6 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
+
 ## [0.5.0-alpha] - 2026-12-23
 
 Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form

@@ -304,6 +304,9 @@ impl Walk {
     }
     fn paragraph(&mut self, p: &mut Paragraph, all: bool, depth: usize) {
         p.fonts.clear();
+        if p.end.comment.is_some() {
+            Arc::make_mut(&mut p.end).comment = None;
+        }
         p.chunks.retain(|t| !gone(&t.prop));
         if let Some(m) = &mut p.mark {
             if self.secrets.are_in(&m.text) {
@@ -562,6 +565,29 @@ mod tests {
         // The original is as it was, and what is covered is black on black.
         assert!(has_marks(&e.doc) && !has_marks(&r.doc));
         every(&r.doc, &mut |p| assert!(p.chunks.iter().filter(|t| matches!(&t.content, RunContent::Text(s) if s.starts_with("XXX"))).all(|t| (t.prop.color, t.prop.background) == (Some(0), Some(0)))));
+    }
+
+    /// A comment at a point splits the text it is shown on: nothing of it is left, and what is covered stays in one piece.
+    #[test]
+    fn comments_at_a_point() {
+        let of = |c: &str| {
+            let mut e = editor_with(&format!("<w:p><w:r>{M}<w:t>Juan Pérez</w:t></w:r><w:r>{c}</w:r><w:r><w:t> vive</w:t></w:r></w:p><w:p><w:r>{c}</w:r></w:p>"));
+            let s = e.start();
+            if !c.is_empty() {
+                e.set_comment((crate::edit::TextPos { i: 0, ..s }, crate::edit::TextPos { i: 1, ..s }), "secreto").unwrap();
+                let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+                let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+                let id = x.split("commentRangeStart w:id=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+                let x = x.replace(&format!("<w:commentRangeStart w:id=\"{id}\"/>"), "").replace(&format!("<w:commentRangeEnd w:id=\"{id}\"/>"), "").replace("w:id=\"999\"", &format!("w:id=\"{id}\""));
+                q.set("word/document.xml", x.into_bytes());
+                e = crate::edit::Editor::new(q.write().unwrap()).unwrap();
+                assert!(format!("{:?}", e.doc.sections).contains("comment: Some"));
+            }
+            redact(&e.doc)
+        };
+        let (with, without) = (of("<w:commentReference w:id=\"999\"/>"), of(""));
+        assert_eq!((all_text(&with.doc), with.covered), (all_text(&without.doc), without.covered));
+        assert!(!format!("{:?}", with.doc.sections).contains("comment: Some") && with.doc.comments.is_empty());
     }
 
     #[test]
