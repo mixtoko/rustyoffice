@@ -544,7 +544,7 @@ impl Editor {
         }
         r
     }
-    /// Updates everything worked out from the rest: caption numbers, references, citations and
+    /// Updates everything worked out from the rest: caption numbers, references, citations, table formulas and
     /// the indexes there are. A single undo step.
     pub fn update_all(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<(Selection, Updated)> {
         self.as_one(|e| {
@@ -554,6 +554,9 @@ impl Editor {
             s = e.valid(z);
             done.fields += n;
             done.foreign_style = e.foreign_citation_style();
+            let (z, _, n) = e.work_out_formulas(s)?;
+            s = e.valid(z);
+            done.fields += n;
             if e.has_toc() {
                 let o = e.toc_options().unwrap_or_default();
                 s = e.put_toc(s, &o, page)?;

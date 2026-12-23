@@ -416,6 +416,7 @@ struct Frame<P: Screen> {
     access: Option<crate::a11y::Adapter>,
     access_later: bool,
     native: native::State,
+    down: typed::Down,
     /// When it asked to wake up.
     tick: Option<Instant>,
     /// What it asked for about closing it or the program.
@@ -854,6 +855,7 @@ impl<P: Screen> Frame<P> {
                 self.app.check();
                 self.redraw();
             }
+            WindowEvent::Focused(false) => self.down.forget(),
             WindowEvent::RedrawRequested => self.draw(),
             WindowEvent::ActivationTokenDone { token, .. } => {
                 // The window that opens, or the one that receives the files, will use it to come to the front.
@@ -943,7 +945,10 @@ impl<P: Screen> Frame<P> {
                 self.app.wheel(dx, dy, self.mods);
                 self.redraw();
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
+                if !self.down.types(event.physical_key, event.state, is_synthetic, event.repeat) {
+                    return;
+                }
                 let k = match &event.logical_key {
                     WinitKey::Named(n) => match n {
                         NamedKey::ArrowLeft => Key::Left,

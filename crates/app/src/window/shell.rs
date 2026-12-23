@@ -125,6 +125,7 @@ impl<P: Screen> Frame<P> {
             access: None,
             access_later: true,
             native: Default::default(),
+            down: Default::default(),
             tick: None,
             leaving: None,
             used: 0,

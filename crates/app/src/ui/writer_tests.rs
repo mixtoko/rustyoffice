@@ -191,6 +191,25 @@ fn find_whole_words_and_paste_html() {
     assert!(o.html().is_some_and(|h| h.contains("<b>dos</b>")));
 }
 
+/// The text goes before the header and the footer, whether or not it is being edited yet.
+#[test]
+fn a_search_finds_the_text_before_the_header() {
+    let mut b = doc("Acta de mayo");
+    for footer in [false, true] {
+        b.app.edit_word(|e, s| e.set_header_text(s, footer, &document::edit::HeaderText { zones: ["Reunión de mayo".into(), String::new(), String::new()], more: false }));
+    }
+    let find = |v: &mut WordView| {
+        v.find("mayo");
+        let y = |k: usize| v.matches[k].1.first().map(|q| v.laid_out_pages()[0].texts[q.0].y).unwrap();
+        assert_eq!((v.matches.len(), v.which), (3, 0));
+        [y(0), y(1), y(2)]
+    };
+    let Some(View::Word(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+    let editing = find(v);
+    assert!(editing[1] < editing[0] && editing[0] < editing[2], "{editing:?}");
+    assert_eq!(find(&mut WordView::fresh(v.laid_out_pages().to_vec())), editing);
+}
+
 /// The line from a commented text to its comment goes below what floats over the text.
 #[test]
 fn the_line_of_a_comment_goes_below_floating_objects() {

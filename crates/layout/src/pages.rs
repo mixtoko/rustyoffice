@@ -1051,12 +1051,17 @@ impl<'a> Engine<'a> {
         let room = border_room(p, &ends);
         before += room.0;
         after += room.1;
+        let mut without_floats = None;
         let has_floating = at.iter().any(|a| matches!(&a.kind, Kind::Object(o) if o.anchor.is_some()));
         if has_floating {
             // If the paragraph does not fit here, its objects go with it.
             if !self.is_blank && self.y + before + self.under_objects(&at) + self.empty_height(p) > self.background() {
                 self.next_column();
                 before = room.0;
+            }
+            // Close to the end its lines may still go to the next column: then this is undone.
+            if !self.is_blank && self.y + before + 4. * self.empty_height(p) > self.background() || p.prop.keep_lines {
+                without_floats = self.page_list.last().cloned();
             }
             self.floats(&at, self.y + before);
         }
@@ -1228,8 +1233,17 @@ impl<'a> Engine<'a> {
             if self.page_list.len() >= MAX_PAGES {
                 return;
             }
+            // Its objects are where the paragraph begins, not where it did not fit.
+            let moved = without_floats.take().filter(|_| beginning);
+            let again = moved.is_some();
+            if let Some(state) = moved {
+                *self.page_idx() = state;
+            }
             self.next_column();
             y = self.y;
+            if again {
+                self.floats(&at, y);
+            }
         }
     }
 

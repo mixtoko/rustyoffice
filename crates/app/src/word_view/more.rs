@@ -83,7 +83,13 @@ fn live_text(p: &Paragraph, from: u32, until: u32) -> String {
     s
 }
 fn count_paragraph(p: &Paragraph) -> Count {
-    tally(&live_text(p, 0, u32::MAX))
+    let t = live_text(p, 0, u32::MAX);
+    let mut n = tally(&t);
+    // The word that begins in a drop cap is counted in the paragraph it belongs to.
+    if p.prop.drop_cap.is_some() && t.chars().last().is_some_and(char::is_alphanumeric) {
+        n.words = n.words.saturating_sub(1);
+    }
+    n
 }
 
 /// Count of the document body: per paragraph, so only the one that changes is redone.
@@ -489,6 +495,17 @@ mod tests {
             assert_eq!(tally(&t), plain(&t), "{t:?}");
         }
         assert_eq!(thousands(1234567), "1.234.567");
+    }
+    #[test]
+    fn a_word_that_begins_in_a_drop_cap_is_one() {
+        let mut e = document::edit::Editor::blank();
+        let s = (e.start(), e.start());
+        let s = e.write(s, "Había una vez", &[]).unwrap();
+        let words = |e: &document::edit::Editor| WordCounts::default().total(&e.doc);
+        let before = words(&e);
+        assert_eq!(before, Count { words: 3, letters: 13 });
+        e.set_drop_cap(s, Some(document::edit::DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+        assert_eq!(words(&e), before);
     }
     #[test]
     fn thousands_in_english() {

@@ -147,6 +147,28 @@ pub struct TextView {
     /// It stays level when its shape turns.
     pub upright: bool,
 }
+impl TextView {
+    /// The line the cursor is seen in at a place of the text: where one ends and the next begins,
+    /// that is the next.
+    fn line_at(&self, para: usize, i: usize) -> Option<usize> {
+        let all = || self.checkpoints.iter().filter(|h| h.para == para);
+        all().find(|h| h.begin <= i && i < h.end).or_else(|| all().filter(|h| h.end <= i).max_by_key(|h| h.end)).map(|h| h.line)
+    }
+    /// From where to where the cursor goes in a line. If the text goes on in the next one, its end
+    /// is before the space they part at: after it, the cursor would be in the next.
+    pub fn line_ends(&self, para: usize, line: usize) -> Option<(usize, usize)> {
+        let all = || self.checkpoints.iter().filter(|h| h.para == para);
+        let begin = all().filter(|h| h.line == line).map(|h| h.begin).min()?;
+        let last = all().filter(|h| h.line == line).max_by_key(|h| h.end)?;
+        let goes_on = all().any(|h| h.line != line && h.begin == last.end && h.end > h.begin);
+        let space = last.log.chars().next_back().filter(|c| goes_on && c.is_whitespace());
+        Some((begin, last.end - space.map_or(0, char::len_utf8)))
+    }
+    /// The same of the line that has the cursor.
+    pub fn line_around(&self, para: usize, i: usize) -> Option<(usize, usize)> {
+        self.line_ends(para, self.line_at(para, i)?)
+    }
+}
 /// Piece of a line with a single format.
 #[derive(Clone, Debug)]
 pub struct Checkpoint {
@@ -537,6 +559,19 @@ fn position(x: &Node) -> Option<TextPos> {
         fv: is_true(x.attr("flipV")),
     })
 }
+/// Boxes thinner than this, in points, are lines: many PDFs draw the borders of their tables with them.
+const THIN: f32 = 1.5;
+/// A box of a single colour. A thin one is a line, which is seen at any zoom: as a box, less than a
+/// pixel wide, it would be lost.
+fn solid_box(g: &TextPos, color: Color) -> Command {
+    let (x, y, w, h) = (g.x, g.y, g.w, g.h);
+    let thin = w.min(h);
+    if !(thin > 0. && thin < THIN && w.max(h) >= THIN) {
+        return Command::Rect { x, y, w, h, color };
+    }
+    let (x0, y0, x1, y1) = if h < w { (x, y + h / 2., x + w, y + h / 2.) } else { (x + w / 2., y, x + w / 2., y + h) };
+    Command::Line { x0, y0, x1, y1, thickness: thin, color, dash: Dash::Solid }
+}
 /// From the measurements inside a group to those of the page.
 #[derive(Clone, Copy)]
 struct Step {
@@ -788,6 +823,11 @@ impl Slide<'_, '_> {
             _ => site_,
         };
         let Some(g) = bbox else { return };
+        // A box with an equation has it twice, and what is drawn is its picture: written there, it
+        // would be over the picture here and nowhere in PowerPoint.
+        if s.is("AlternateContent") {
+            text = None;
+        }
         let geo = s.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")).unwrap_or("");
         let line = s.is("cxnSp") || ooxml::shapes::is_line(geo);
         if let Some(t) = &mut text {
@@ -1001,7 +1041,7 @@ impl Slide<'_, '_> {
             };
             // The common case takes the fast path.
             match (re, straight) {
-                (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(Command::Rect { x: g.x, y: g.y, w: g.w, h: g.h, color: c }),
+                (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(solid_box(&g, c)),
                 (Some(Paint::Image { data, clip, m, alpha, look }), true) if alpha >= 1. && look.is_plain() && m == [g.w, 0., 0., g.h, g.x, g.y] => {
                     d.cmds.push(Command::Image { x: g.x, y: g.y, w: g.w, h: g.h, data, clip });
                     if tr.is_some() {

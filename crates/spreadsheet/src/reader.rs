@@ -148,13 +148,13 @@ struct PivotPart {
 }
 impl PivotPart {
     /// `charts`: with the names of the fields, that only the buttons of pivot charts need.
-    fn read(p: &mut Package, part: &str, charts: bool, theme: &ooxml::theme::Theme) -> PivotPart {
+    fn read(p: &mut Package, part: &str, charts: bool, styles: &Styles) -> PivotPart {
         let Ok(t) = p.xml(part) else { return PivotPart::default() };
         let range = t.child("location").and_then(|n| Range::read(n.attr("ref")?));
         let mut fields = vec![];
         let layout = range.and_then(|g| crate::pivot_layout::read(p, part, &t, g, charts.then_some(&mut fields))).map(Arc::new);
         let buttons = charts.then(|| crate::pivot_charts::buttons(part, &t, &fields));
-        let look = range.and_then(|g| crate::pivot_styles::PivotLook::read(&t, g, theme)).map(Arc::new);
+        let look = range.and_then(|g| crate::pivot_styles::PivotLook::read(&t, g, styles)).map(Arc::new);
         PivotPart { range, layout, look, buttons }
     }
 }
@@ -811,7 +811,7 @@ impl ReadState<'_> {
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
             tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
-                let t = self.pivots.borrow_mut().entry(r.target.clone()).or_insert_with(|| PivotPart::read(p, &r.target, charts, &self.e.theme)).clone();
+                let t = self.pivots.borrow_mut().entry(r.target.clone()).or_insert_with(|| PivotPart::read(p, &r.target, charts, self.e)).clone();
                 h.pivot_layouts.extend(t.layout);
                 h.pivot_buttons.extend(t.buttons);
                 h.pivot_looks.push(t.look);

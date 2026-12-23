@@ -178,7 +178,7 @@ impl App {
             }
             let version = e.version(i);
             if known.slides.get(&i).is_none_or(|x| x.0 != version) {
-                let Ok((_, shapes)) = e.draw(i, fonts) else { continue };
+                let Ok((_, shapes)) = e.draw_every(i, fonts) else { continue };
                 known.slides.insert(i, (version, shapes.iter().flat_map(|s| stretches(s, p.format())).collect()));
             }
             let ok = &known.slides[&i].1;

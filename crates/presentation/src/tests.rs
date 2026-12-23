@@ -57,6 +57,42 @@ fn inherits_position_font_and_color() {
     assert!(blank);
     assert!(g.commands.iter().any(|o| matches!(o, Command::Rect { w, color: 0, .. } if *w == 1.)), "la forma suelta del patrón sí sale");
 }
+/// The borders that many PDFs draw as very thin boxes, at any zoom and wherever they fall.
+#[test]
+fn a_box_thinner_than_a_pixel_is_seen() {
+    let bar = |w: &str, h: &str| {
+        let f = xf("") + "<a:prstGeom prst='rect'><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val='CC0000'/></a:solidFill>";
+        let start = f.find("<a:ext ").unwrap();
+        let end = start + f[start..].find("/>").unwrap() + 2;
+        let f = format!("{}<a:ext cx='{w}' cy='{h}'/>{}", &f[..start], &f[end..]);
+        make(&shape("", &f, "<a:p/>"), "").pages[0].commands.clone()
+    };
+    for (w, h) in [("2540", "1270000"), ("1270000", "2540")] {
+        let c = bar(w, h);
+        for k in 1..40 {
+            let e = k as f32 * 0.11;
+            let mut px = vec![0xFFFFFFu32; 1500 * 1500];
+            render::Painter::default().paint(&mut render::Canvas::new(&mut px, 1500, 1500), &c, e, k as f32 * 0.37, k as f32 * 0.37);
+            let red = px.iter().filter(|p| **p & 0xFFFFFF == 0xCC0000).count();
+            assert!(red as f32 >= 100. * e - 1., "{w}x{h} at {e}: {red}");
+        }
+    }
+}
+/// What PowerPoint writes for a text box with an equation: it, and its picture for the others.
+#[test]
+fn a_box_with_an_equation_is_not_written_in() {
+    let one = |text: &str| shape("", &(xf("") + "<a:prstGeom prst='rect'><a:avLst/></a:prstGeom>"), &format!("<a:p>{text}</a:p>")).replace("id='2'", "id='20'");
+    let s = format!("<mc:AlternateContent xmlns:mc='mc'><mc:Choice Requires='a14'>{}</mc:Choice><mc:Fallback>{}</mc:Fallback></mc:AlternateContent></p:spTree>", one("<a:r><a:t>Area: </a:t></a:r><a14:m xmlns:a14='q'/>"), one("<a:r><a:t> </a:t></a:r>"));
+    let mut q = Package::from_bytes(crate::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    q.set("ppt/slides/slide1.xml", slide.replace("</p:spTree>", &s).into_bytes());
+    let mut e = crate::edit::Editor::from_package(q).unwrap();
+    let (_, v) = e.draw(0, &mut Fonts::default()).unwrap();
+    let box_ = v.last().unwrap();
+    assert!(box_.text.is_none());
+    let at = Default::default();
+    assert!(e.write(0, box_.id, 0, at, at, "x", &[]).is_err());
+}
 #[test]
 fn text_ends_or_is_centred_at_its_tab_stop() {
     let t = "<a:p><a:pPr><a:tabLst><a:tab pos='1270000' algn='ctr'/><a:tab pos='2286000' algn='r'/></a:tabLst></a:pPr><a:r><a:t>a\tcoffee\t1.50</a:t></a:r></a:p>";

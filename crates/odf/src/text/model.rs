@@ -182,6 +182,7 @@ pub struct PropP {
     pub between: Option<Option<Border>>,
     pub box_shadow: Option<bool>,
     /// Outline level, 1 to 9.
+    /// From 1 on; zero takes away the one of the style it comes from, as the title of an index does.
     pub outline: Option<u8>,
     pub rtl: Option<bool>,
     pub drop_cap: Option<DropCap>,
@@ -1070,7 +1071,7 @@ impl Doc {
             }
             at?.pp.outline
         };
-        by_id.values().filter_map(|s| Some((s.id.clone(), level(s)?))).collect()
+        by_id.values().filter_map(|s| Some((s.id.clone(), level(s).filter(|n| *n > 0)?))).collect()
     }
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {

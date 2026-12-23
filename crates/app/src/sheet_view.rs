@@ -107,6 +107,8 @@ pub struct SheetView {
     pub overlay: overlay::Overlay,
     /// A table being typed with Tab and Enter.
     entry: Option<entry::Entry>,
+    /// The cells that were selected when one of them began to be typed, if there were several.
+    pub typed_over: Vec<Range>,
     /// Columns widened by the program to fit a number: they can be widened again.
     grown: std::collections::HashSet<(usize, u32)>,
 }
@@ -200,7 +202,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -1523,18 +1525,29 @@ impl SheetView {
         if !several && (r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r)) {
             return None;
         }
-        let (mut n, mut k, mut s) = (0u64, 0u64, 0f64);
-        let mut style = None;
+        // Dates apart from the other figures, which they would make senseless.
+        let mut n = 0u64;
+        let mut sums = [(0u64, 0f64, None); 2];
+        let mut dates: std::collections::HashMap<u16, bool> = Default::default();
+        // Most cells look like the one before: with a million, asking for each one would be seen.
+        let mut last = None;
         // What is in two ranges counts once.
         let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
         for (_, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
             n += (c.kind != Kind::Blank) as u64;
             if let Some(v) = self.workbook.number(c) {
-                k += 1;
-                s += v;
+                let day = match last {
+                    Some((x, day)) if x == c.style => day,
+                    _ => *dates.entry(c.style).or_insert_with(|| self.workbook.date_format(c.style).is_some()),
+                };
+                last = Some((c.style, day));
+                let (k, s, style) = &mut sums[day as usize];
+                *k += 1;
+                *s += v;
                 style.get_or_insert(c.style);
             }
         }
+        let (k, s, style) = sums[(sums[0].0 == 0) as usize];
         // As the first figure is written: amounts add up to an amount.
         let format = style.and_then(|x| self.workbook.total_format(x));
         if let Some(f) = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0) {
@@ -1718,7 +1731,7 @@ fn button_side(b: Rect, z: f32) -> Option<f32> {
 
 /// How a cell of a table looks with the table's style.
 fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_styles::Look> {
-    h.styled(&l.styles.theme, f, c)
+    h.styled(&l.styles, f, c)
 }
 
 #[cfg(test)]

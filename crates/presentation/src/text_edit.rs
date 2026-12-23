@@ -121,6 +121,10 @@ pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(Elem, BodyPos, BodyPos)> {
 pub fn len(tx: &Elem, p: usize) -> usize {
     para(tx, p).map_or(0, |p| p.elems().map(child_len).sum())
 }
+/// The length of each paragraph.
+pub(crate) fn lengths(tx: &Elem) -> impl Iterator<Item = usize> + '_ {
+    tx.elems().filter(|e| e.is("p")).map(|p| p.elems().map(child_len).sum())
+}
 /// DrawingML prefix inside the body.
 fn pre(tx: &Elem) -> String {
     tx.elems().find(|e| e.is("p") || e.is("bodyPr")).map_or("a".into(), |e| e.prefix().to_string())
@@ -470,9 +474,34 @@ pub(crate) fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: 
     pos
 }
 
+/// The usual: what is replaced has a single format, and so does the new text. Its run is not split,
+/// or thousands of changes in a paragraph would leave it in as many pieces.
+fn replace_in_run(tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str) -> Option<BodyPos> {
+    if from == until || s.contains(['\n', '\r', '\u{2029}', '\u{b}']) {
+        return None;
+    }
+    let s: String = s.chars().filter(|c| *c == '\t' || !c.is_control()).collect();
+    if s.is_empty() {
+        return None;
+    }
+    let p = para_mut(tx, from.p)?;
+    let (k, start, _) = runs(p).into_iter().find(|(_, a, b)| *a <= from.i && until.i <= *b)?;
+    let r = elem_mut(p, k).filter(|r| r.is("r"))?;
+    let mut t = r.child("t")?.text();
+    let at = from.i - start..until.i - start;
+    t.get(at.clone())?;
+    t.replace_range(at, &s);
+    set_t(r, &t);
+    Some(BodyPos { p: from.p, i: from.i + s.len() })
+}
 /// Writes over a range: the new text looks like the first letter it replaces.
 pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
     let (from, until) = ordered(tx, from, until);
+    if format.is_empty() && from.p == until.p {
+        if let Some(end) = replace_in_run(tx, from, until, s) {
+            return end;
+        }
+    }
     let look = para(tx, from.p).and_then(|p| {
         let k = runs(p).into_iter().find(|(_, a, b)| *a <= from.i && from.i < *b)?.0;
         elem(p, k)?.child("rPr").cloned()

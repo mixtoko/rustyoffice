@@ -607,6 +607,10 @@ impl Editor {
             }
         }
     }
+    /// A step with only the tables of a sheet, as they were.
+    pub(crate) fn record_tables(&mut self, i: usize, old: Vec<crate::Table>, focus: Range) {
+        self.record(What::Tables(vec![], i, old), (i, focus));
+    }
     pub(crate) fn record_cells(&mut self, photos: Vec<Snapshot>, focus: (usize, Range)) {
         if !photos.is_empty() {
             self.record(What::Cells(photos), focus);

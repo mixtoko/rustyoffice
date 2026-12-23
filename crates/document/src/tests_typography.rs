@@ -169,3 +169,21 @@ fn picture_watermark_in_every_header() {
     e.undo(false).unwrap();
     assert_eq!(e.picture_watermark(), Some(false));
 }
+
+/// Where there are no drop caps their letters are not a paragraph: `Había` was `H` and `abía`.
+#[test]
+fn drop_caps_in_books_and_text() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "Había una vez", &[]).unwrap();
+    e.set_drop_cap(s, Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+    let as_text = |f| String::from_utf8(crate::plain::from_document(&e.doc, f, None, "x").0).unwrap();
+    assert!(as_text(crate::plain::Format::Text).starts_with("Había una vez"));
+    assert!(as_text(crate::plain::Format::Markdown).starts_with("Había una vez"));
+    assert!(as_text(crate::plain::Format::Html).contains("Había una vez"));
+    assert!(crate::export::text(&e.doc).0.starts_with("Había una vez"));
+    assert!(crate::export::page(&e.doc, "x").0.contains("Había una vez"));
+    let book = crate::epub::write(&e.doc, &Default::default()).unwrap();
+    let mut q = ooxml::Package::from_bytes(book).unwrap();
+    assert!(String::from_utf8_lossy(&q.part("EPUB/chapter0001.xhtml").unwrap()).contains(">Había una vez</p>"));
+}
