@@ -21,13 +21,12 @@ impl SharedParts {
         if let Some(x) = self.known.get(&k) {
             return x.clone();
         }
-        let b = if self.left == 0 { Err(crate::Error::Large) } else { q.part(part) };
+        let b = if self.left == 0 { Err(crate::Error::Large) } else { q.shared(part) };
         self.full |= matches!(b, Err(crate::Error::Large));
         let mut b = b.ok();
         if b.as_ref().is_some_and(|b| b.len() > self.left) {
             (b, self.full) = (None, true);
         }
-        let b = b.map(Arc::new);
         self.left -= b.as_ref().map_or(0, |b| b.len());
         self.known.insert(k, b.clone());
         b
@@ -48,4 +47,13 @@ fn once_and_only_so_many() {
     assert!(p.get(&mut q, "no.png").is_none() && !p.full);
     assert!(p.get(&mut q, "b.png").is_none() && p.full);
     assert_eq!(p.get(&mut q, "c.png").map(|b| b.len()), Some(40));
+}
+
+/// What was put in the package is not kept twice.
+#[test]
+fn the_same_bytes_as_the_package() {
+    let mut q = Package::new(&[]);
+    q.set("a.png", vec![7; 60]);
+    let a = SharedParts::new(100).get(&mut q, "a.png").unwrap();
+    assert!(Arc::ptr_eq(&a, &q.shared("a.png").unwrap()));
 }
