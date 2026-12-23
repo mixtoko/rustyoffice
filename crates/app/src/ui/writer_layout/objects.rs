@@ -390,7 +390,7 @@ impl App {
             m.push(rule());
             m.extend(groups);
         }
-        m.extend([op("Enlace…", "", Action::WriterLayout(Am::ObjectLink)), op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
+        m.extend([op("Hipervínculo…", "", Action::WriterLayout(Am::ObjectLink)), op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
         m.splice(0..0, inside);
         self.menu_pos = (x, y);
         self.open_menu(x, y, m);

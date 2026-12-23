@@ -17,7 +17,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   paragraph for each cell.
 - **Facing pages**: inside and outside margins that swap on even pages, and a gutter for the binding, in the page dialog and on the
   rulers. Those of Word and LibreOffice files are now laid out and kept.
-- Pictures and shapes: a link of their own (right-click > Link…) and the space to the text on each of the four sides.
+- Pictures and shapes: a link of their own (right-click > Hyperlink…) and the space to the text on each of the four sides.
 - AutoCorrect: which quotes to use, abbreviations that do not end a sentence and words that keep their two capitals.
 - Character: the language of the text. Custom list: bold, italics, colour and alignment of the number, and a tab, a space or nothing
   after it.
