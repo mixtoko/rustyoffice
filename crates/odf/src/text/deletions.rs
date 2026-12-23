@@ -309,7 +309,6 @@ fn each(b: &mut [Block], row: &mut dyn FnMut(&mut Row), f: &mut dyn FnMut(&mut P
 fn is_mark(i: &Ins) -> bool {
     matches!(i, Ins::ChangeStart { .. } | Ins::ChangeEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd)
 }
-/// Without the marks of each piece: the deletion they are in says it once.
 /// Without the marks of having been inserted: the changes of format are kept.
 pub fn not_inserted(t: &Table) -> Table {
     let mut v = [Block::T(t.clone())];
@@ -320,6 +319,7 @@ pub fn not_inserted(t: &Table) -> Table {
     let [Block::T(t)] = v else { unreachable!() };
     t
 }
+/// Without the marks of each piece: the deletion they are in says it once.
 fn unmarked(b: &[Block]) -> Vec<Block> {
     let mut v = b.to_vec();
     each(&mut v, &mut |r| r.mark = None, &mut |p| {
