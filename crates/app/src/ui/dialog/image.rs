@@ -61,7 +61,7 @@ impl App {
         }
     }
     /// A change leaves nothing chosen: it is the same picture.
-    fn choose_picture(&mut self, k: usize) {
+    pub(in super::super) fn choose_picture(&mut self, k: usize) {
         if let Some(v) = self.sheet_view() {
             v.selected = Some(k);
         }
@@ -164,7 +164,8 @@ impl App {
                         self.choose_picture(o.k);
                     }
                 } else {
-                    self.edit(|e, v| e.insert_picture(&mut v.workbook, sheet, cell, p.bytes, p.svg, p.ext, p.size));
+                    let k = self.edit(|e, v| e.insert_picture(&mut v.workbook, sheet, cell, p.bytes, p.svg, p.ext, p.size));
+                    k.into_iter().for_each(|k| self.choose_picture(k));
                 }
                 if let Some(n) = p.note {
                     self.notify(n);

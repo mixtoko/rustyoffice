@@ -4128,3 +4128,22 @@ tecla::Espacio	Espace
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
 Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Pour un graphique, choisissez des colonnes ayant les mêmes lignes, ou des lignes ayant les mêmes colonnes
+Más…	Plus…
+Codificación: {}	Encodage : {}
+Fechas: {}	Dates : {}
+Hay fechas que parecen {} y se han quedado como texto	Des dates semblent être {} et sont restées du texte
+Lo que has cambiado en la hoja se pierde.	Ce que vous avez modifié dans la feuille sera perdu.
+Puede haber acentos mal leídos	Des accents ont peut-être été mal lus
+Separador: {}	Séparateur : {}
+Todo está en una columna: puede que el separador sea otro	Tout est dans une colonne : le séparateur est peut-être un autre
+Volver a leer	Relire
+¿Volver a leer «{}»?	Relire « {} » ?
+Hay conceptos repetidos, cada uno en su porción.	Des catégories se répètent, chacune dans sa part.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Des catégories se répètent, chacune dans sa part : pour les additionner, faites d'abord un tableau croisé dynamique (Données)
+Súmalos antes con una tabla dinámica.	Additionnez-les d'abord avec un tableau croisé dynamique.
+{}: escribe un número entre 1 y {}	{} : saisissez un nombre entre 1 et {}
+No se puede volver a leer el archivo: {}	Impossible de relire le fichier : {}
+Insertar tabla a medida…	Insérer un tableau sur mesure…
+Copiado como imagen	Copié comme image
+Este objeto no se puede copiar	Cet objet ne peut pas être copié
+Este objeto solo se puede copiar como imagen: no se ha cortado	Cet objet ne peut être copié que comme image : il n'a pas été coupé

@@ -4064,3 +4064,22 @@ tecla::Espacio	Spatie
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
+Más…	Meer…
+Codificación: {}	Codering: {}
+Fechas: {}	Datums: {}
+Hay fechas que parecen {} y se han quedado como texto	Sommige datums lijken {} en zijn tekst gebleven
+Lo que has cambiado en la hoja se pierde.	Wat je in het blad hebt gewijzigd, gaat verloren.
+Puede haber acentos mal leídos	Sommige accenten zijn mogelijk verkeerd gelezen
+Separador: {}	Scheidingsteken: {}
+Todo está en una columna: puede que el separador sea otro	Alles staat in één kolom: het scheidingsteken is misschien een ander
+Volver a leer	Opnieuw lezen
+¿Volver a leer «{}»?	‘{}’ opnieuw lezen?
+Hay conceptos repetidos, cada uno en su porción.	Er zijn herhaalde categorieën, elk met een eigen punt.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Er zijn herhaalde categorieën, elk met een eigen punt: maak eerst een draaitabel om ze op te tellen (Gegevens)
+Súmalos antes con una tabla dinámica.	Tel ze eerst op met een draaitabel.
+{}: escribe un número entre 1 y {}	{}: typ een getal tussen 1 en {}
+No se puede volver a leer el archivo: {}	Het bestand kan niet opnieuw worden gelezen: {}
+Insertar tabla a medida…	Tabel op maat invoegen…
+Copiado como imagen	Gekopieerd als afbeelding
+Este objeto no se puede copiar	Dit object kan niet worden gekopieerd
+Este objeto solo se puede copiar como imagen: no se ha cortado	Dit object kan alleen als afbeelding worden gekopieerd: het is niet geknipt

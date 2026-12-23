@@ -4128,3 +4128,22 @@ tecla::Espacio	Espaço
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arraste na página para a desenhar. Um clique coloca-a com o tamanho normal; Enter permite escrever o tamanho; Esc cancela.
 Aquí no se puede dibujar: empieza dentro de la página	Não é possível desenhar aqui: comece dentro da página
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para um gráfico, escolha colunas com as mesmas linhas, ou linhas com as mesmas colunas
+Más…	Mais…
+Codificación: {}	Codificação: {}
+Fechas: {}	Datas: {}
+Hay fechas que parecen {} y se han quedado como texto	Há datas que parecem {} e ficaram como texto
+Lo que has cambiado en la hoja se pierde.	O que alterou na folha perde-se.
+Puede haber acentos mal leídos	Pode haver acentos mal lidos
+Separador: {}	Separador: {}
+Todo está en una columna: puede que el separador sea otro	Está tudo numa coluna: o separador pode ser outro
+Volver a leer	Ler novamente
+¿Volver a leer «{}»?	Ler novamente «{}»?
+Hay conceptos repetidos, cada uno en su porción.	Há categorias repetidas, cada uma na sua fatia.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Há categorias repetidas, cada uma na sua fatia: para as somar, faça antes uma tabela dinâmica (Dados)
+Súmalos antes con una tabla dinámica.	Some-as antes com uma tabela dinâmica.
+{}: escribe un número entre 1 y {}	{}: escreva um número entre 1 e {}
+No se puede volver a leer el archivo: {}	Não é possível ler novamente o ficheiro: {}
+Insertar tabla a medida…	Inserir tabela à medida…
+Copiado como imagen	Copiado como imagem
+Este objeto no se puede copiar	Este objeto não pode ser copiado
+Este objeto solo se puede copiar como imagen: no se ha cortado	Este objeto só pode ser copiado como imagem: não foi cortado

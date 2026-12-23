@@ -4128,3 +4128,22 @@ tecla::Espacio	Space
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns
+Más…	More…
+Codificación: {}	Encoding: {}
+Fechas: {}	Dates: {}
+Hay fechas que parecen {} y se han quedado como texto	Some dates look like {} and were left as text
+Lo que has cambiado en la hoja se pierde.	What you have changed in the sheet will be lost.
+Puede haber acentos mal leídos	Some accented letters may have been misread
+Separador: {}	Separator: {}
+Todo está en una columna: puede que el separador sea otro	Everything is in one column: the separator may be another one
+Volver a leer	Read Again
+¿Volver a leer «{}»?	Read “{}” again?
+Hay conceptos repetidos, cada uno en su porción.	Some categories are repeated, each in its own slice.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Some categories are repeated, each in its own slice: to add them up, make a pivot table first (Data)
+Súmalos antes con una tabla dinámica.	Add them up first with a pivot table.
+{}: escribe un número entre 1 y {}	{}: type a number between 1 and {}
+No se puede volver a leer el archivo: {}	The file cannot be read again: {}
+Insertar tabla a medida…	Insert Table of Any Size…
+Copiado como imagen	Copied as a picture
+Este objeto no se puede copiar	This object cannot be copied
+Este objeto solo se puede copiar como imagen: no se ha cortado	This object can only be copied as a picture: it has not been cut

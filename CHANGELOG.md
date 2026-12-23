@@ -49,6 +49,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
+- Insert Table takes any number of rows and columns: More… under the grid or, in RustyWriter, Table > Insert Table of Any Size… (Ctrl+F12), with its style and the heading row repeated on every page. The grid works with the arrow keys.
 - Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
 - Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
 - Tools > Change Keyboard Shortcuts: search a command by its name, press the shortcut it should have (it says so if another command has it), take it away or put all of them back as they were. It applies at once to every open window, and menus and tooltips show the shortcuts in force.
@@ -88,6 +89,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- A CSV says over the sheet how it was read (separator, order of the dates, encoding) and Change… reads it again in another way. It stands out when something looks wrong: dates with the month first, everything in one column, misread accents.
+- Shapes, lines and groups of a sheet can be copied and cut, and pasted as shapes in another sheet, a slide or a text. It did nothing, without a word.
+- A picture is left chosen when it is inserted, Fit to Pages starts at one page wide and as many high as needed, Format > Align has Justify, and a pie chart with repeated categories says that each row is a slice.
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.

@@ -82,6 +82,7 @@ impl App {
             password: None,
             modify: Default::default(),
             csv_told: vec![],
+            csv: None,
         });
         self.choose(self.tabs.len() - 1);
     }

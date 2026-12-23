@@ -46,6 +46,8 @@ mod arrays;
 mod equation;
 mod sheet;
 mod rich_text;
+mod csv_band;
+mod shape_clip;
 mod sheet_group;
 mod slicers;
 mod console;
@@ -107,6 +109,8 @@ pub enum Event {
     /// Files dropped on the window, and where, if the system says.
     Dropped(Vec<PathBuf>, Option<(f32, f32)>),
     Workbook(u64, Workbook),
+    /// How a CSV has been read, sent just before it.
+    Reading(u64, Box<::spreadsheet::csv_reading::Reading>),
     /// A CSV read with the options that were chosen.
     Imported(u64, Result<Box<(Workbook, ::spreadsheet::edit::Editor)>, String>),
     Word(u64, Vec<Page>),
@@ -321,6 +325,8 @@ pub struct Tab {
     modify: modify::State,
     /// What a CSV does not keep of this sheet, already told.
     csv_told: Vec<&'static str>,
+    /// How the CSV it comes from was read, until its band is closed.
+    csv: Option<Box<csv_band::Band>>,
 }
 type Stamp = (std::time::SystemTime, u64);
 fn stamp(p: &Path) -> Option<Stamp> {
@@ -748,8 +754,9 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             Ok(Some(warnings))
         }
         Class::Csv => {
-            let l = ::spreadsheet::csv::open(path).map_err(e)?;
+            let (l, r) = ::spreadsheet::csv::open_reading(path).map_err(e)?;
             let warnings = l.warnings.clone();
+            sender(Event::Reading(id, Box::new(r)));
             sender(Event::Workbook(id, l));
             Ok(Some(warnings))
         }
@@ -937,6 +944,7 @@ impl App {
             password: None,
             modify: Default::default(),
             csv_told: vec![],
+            csv: None,
         });
         self.choose(self.tabs.len() - 1);
         self.launch(id, path, closed);
@@ -1067,6 +1075,7 @@ impl App {
                 }
                 self.summary = None;
             }
+            Event::Reading(id, r) => self.csv_read(id, *r),
             Event::Imported(id, r) => self.imported(id, r),
             Event::Word(id, p) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
@@ -3147,7 +3156,7 @@ mod tests {
         // Whole column from its header.
         let Some(View::Sheet(v)) = b.app.view() else { panic!() };
         let x = v.selection().map(|_| 34.5 + 64. + 20.).unwrap();
-        b.click(x, TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT + FORMULA_HEIGHT + 8.);
+        b.click(x, b.app.content[1] + 8.);
         assert_eq!(b.key(CTRL_C.0, true), Some(WindowCommand::Copy("total\n1,5\n2\n3\n".into())));
     }
     #[test]
