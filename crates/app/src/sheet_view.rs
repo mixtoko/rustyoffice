@@ -473,7 +473,7 @@ impl SheetView {
         let begin = axis.pos(fixed_layout);
         let mut end = axis.pos(in_use.min(cap));
         for o in &h.objects {
-            let (_, b) = ends(o.anchor, &h, vertical);
+            let (_, b) = ends(o.anchor, &h, vertical, 1.);
             end = end.max(b);
         }
         let sheet_extent = (axis.pos(cap) - begin).max(vis);
@@ -809,7 +809,7 @@ impl SheetView {
         }
         // Objects.
         for (i, ob) in h.objects.iter().enumerate() {
-            let ((a, b), (c, d)) = (ends(ob.anchor, h, false), ends(ob.anchor, h, true));
+            let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
             let (x, y) = (xd(a), yd(c));
             let (w, hh) = (xd(b) - x, yd(d) - y);
             if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 1. || hh < 1. {
@@ -826,7 +826,7 @@ impl SheetView {
         }
         for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
             let a = spreadsheet::controls::anchor(c);
-            let ((a, b), (c0, d)) = (ends(a, h, false), ends(a, h, true));
+            let ((a, b), (c0, d)) = (ends(a, h, false, self.wider), ends(a, h, true, 1.));
             let (x, y) = (xd(a), yd(c0));
             let (w, hh) = (xd(b) - x, yd(d) - y);
             if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 2. || hh < 2. {
@@ -1627,11 +1627,13 @@ fn range(s: &State) -> Range {
     Range { f0: s.anchor.0.min(s.cur.0), c0: s.anchor.1.min(s.cur.1), f1: s.anchor.0.max(s.cur.0), c1: s.anchor.1.max(s.cur.1) }
 }
 
-/// Start and end of an object on an axis, in sheet pixels.
-fn ends(a: Anchor, h: &Sheet, vertical: bool) -> (f64, f64) {
+/// Start and end of an object on an axis, in sheet pixels. The columns are `wider` times what they
+/// are there: one that has its own size, and not that of its cells, does not grow with them.
+fn ends(a: Anchor, h: &Sheet, vertical: bool, wider: f64) -> (f64, f64) {
     let b = spreadsheet::objects::bbox(h, &a);
     let k = vertical as usize;
-    (b[k], b[k] + b[k + 2])
+    let grows = vertical || matches!(a, Anchor::TwoCell(..));
+    (b[k], b[k] + b[k + 2] / if grows { 1. } else { wider })
 }
 
 /// Thickness and dashes of each kind of border.

@@ -59,6 +59,12 @@ impl SheetView {
             self.overlay.layout = Some(self.page_layout(h, None, wider, f));
         }
     }
+    /// The columns of each page across, as its lines are drawn on the sheet.
+    #[cfg(test)]
+    pub(super) fn breaks_seen(&mut self, h: &Arc<Sheet>, f: &mut Fonts) -> Vec<(u32, u32)> {
+        self.overlay_layout(h, f);
+        self.overlay.layout.as_ref().unwrap().as_ref().unwrap().areas[0].2.clone()
+    }
     /// The page break line under the mouse: rows or columns, and the row or column after it.
     pub fn break_at(&self, x: f32, y: f32) -> Option<(bool, u32)> {
         let l = self.overlay.layout.as_ref().filter(|_| self.overlay.breaks)?.as_ref()?;

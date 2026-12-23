@@ -130,7 +130,7 @@ impl SheetView {
             }
         }
         for o in &h.objects {
-            let ((_, x), (_, y)) = (ends(o.anchor, h, false), ends(o.anchor, h, true));
+            let ((_, x), (_, y)) = (ends(o.anchor, h, false, wider), ends(o.anchor, h, true, 1.));
             until(h.height.index((y - 1.).max(0.), MAX_ROWS), h.width.index((x - 1.).max(0.), MAX_COLS));
         }
         // Their cells are usually empty.
@@ -286,6 +286,58 @@ mod tests {
         Arc::make_mut(&mut l.sheets[0]).print.fit = None;
         l.measured = true;
         assert_eq!(columns(&l).0, [(0, 9), (10, 19)]);
+    }
+
+    /// Whatever the letter of the workbook, by its real digits: with a small one the columns are narrower
+    /// than on screen. The breaks seen on the sheet are those of the pages.
+    #[test]
+    fn columns_go_by_the_digits_of_the_font() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..40).map(|c| (0, c, "1".to_string())).collect()).unwrap();
+        // Dots of a digit at 600 dpi: 0.5068 of Calibri, 0.5562 of Arial and 0.6001 of Courier New.
+        for (name, size, dots) in [("Calibri", 8., 34.), ("Calibri", 11., 47.), ("Calibri", 14., 59.), ("Arial", 8., 37.), ("Arial", 10., 46.), ("Courier New", 10., 50.)] {
+            let mut l = l.clone();
+            let font = &mut Arc::make_mut(&mut l.styles).fonts[0];
+            (font.name, font.size) = (name.into(), size);
+            let mut v = SheetView::fresh(l.clone());
+            let (h, mut f) = (l.sheets[0].clone(), Fonts::default());
+            let wider = v.on_print(&mut f);
+            assert!((wider - dots * 0.16 / 7.).abs() < 1e-9, "{name} {size}: {}", wider * 7. / 0.16);
+            // As many as fit in the paper, seen and printed.
+            let p = v.page_layout(&h, None, wider, &mut f).unwrap();
+            let room = (h.print.paper.0 - h.print.margin[0] - h.print.margin[1]) as f64 / 0.75;
+            assert_eq!(p.areas[0].2[0], (0, (room / (64. * wider)) as u32 - 1), "{name} {size}");
+            v.show_breaks(true);
+            assert_eq!(v.breaks_seen(&h, &mut f), p.areas[0].2, "{name} {size}");
+            let n = SheetView::pages_with(l, true, &[0], "x", &mut f, &std::sync::atomic::AtomicBool::new(false), None).0.len();
+            assert_eq!(n, p.areas[0].2.len(), "{name} {size}");
+        }
+    }
+
+    /// An object between two cells goes with them. One with a size of its own keeps it, and so its
+    /// shape, from the cell where it starts.
+    #[test]
+    fn objects_on_the_wider_columns() {
+        use spreadsheet::{Anchor, Point};
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        let mut b = vec![];
+        image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut b), image::ImageFormat::Png).unwrap();
+        e.insert_image(&mut l, 0, (2, 2), b, "png", (128, 40)).unwrap();
+        let place = |a: Anchor, l: &mut Workbook| {
+            Arc::make_mut(&mut l.sheets[0]).objects[0].anchor = a;
+            let p = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None).0;
+            let m = l.sheets[0].print.margin;
+            p[0].commands.iter().find_map(|c| if let Command::Image { x, y, w, h, .. } = c { Some([x - m[0], y - m[2], *w, *h].map(|v| (v * 100.).round() / 100.)) } else { None }).unwrap()
+        };
+        let at = |row, col| Point { row, col, dx: 0., dy: 0. };
+        // A column is 48 points on screen and 51.57 on paper; the rows are 15 on both.
+        assert_eq!(place(Anchor::TwoCell(at(2, 2), at(4, 4)), &mut l), [103.13, 30., 103.13, 30.]);
+        assert_eq!(place(Anchor::OneCell(at(2, 2), 128., 40.), &mut l), [103.13, 30., 96., 30.]);
+        assert_eq!(place(Anchor::Absolute(128., 40., 128., 40.), &mut l), [103.13, 30., 96., 30.]);
     }
 
     #[test]
