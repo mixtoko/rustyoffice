@@ -72,6 +72,8 @@ pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
 mod links;
+mod text_clip;
+pub use text_clip::TextClip;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
@@ -1307,13 +1309,18 @@ impl Editor {
     }
     /// Changes the text of a shape. Returns the body (which may be new) and whatever `op` gives.
     pub fn text<T>(&mut self, i: usize, shape: u32, body: u32, typed: bool, op: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> R<(u32, T)> {
+        self.text_with(i, shape, body, typed, |a, _, t, p| op(a, t, p))
+    }
+    /// The same with the relationships of the slide, the second of what `op` gets.
+    fn text_with<T>(&mut self, i: usize, shape: u32, body: u32, typed: bool, op: impl FnOnce(&mut Tree, &mut Tree, &mut Elem, &str) -> T) -> R<(u32, T)> {
         self.load(i)?;
         let opened = (typed && body != 0).then_some((i, body));
         self.make(opened, |e| {
             let before = e.body_of_pdf(i, shape, body);
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
-            let r = with_body(&mut x.0, c, op).ok_or("el texto ya no está")?;
+            let rels = &mut x.1;
+            let r = with_body(&mut x.0, c, |a, t, p| op(a, rels, t, p)).ok_or("el texto ya no está")?;
             if let Ok(f) = Self::shape_mut(&mut x.0, shape) {
                 if label::is_connector(f) {
                     label::place(f);

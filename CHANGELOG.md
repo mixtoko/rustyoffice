@@ -18,6 +18,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
 - **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
 - **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.
+- **RustyImpress: text copied inside a slide keeps its format when pasted**: letters, levels, bullets and links. Ctrl+Shift+V pastes only
+  the text.
 - **RustyImpress: Tab at the start of a paragraph moves it in** also in shapes and in texts without bullets, where nothing was seen.
 - **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
   and what was different without a reason is now the same:

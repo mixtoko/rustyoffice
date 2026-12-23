@@ -468,6 +468,77 @@ pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos
     }
     end
 }
+/// The paragraphs of a range with only what is chosen of each one, and the prefix of their names.
+pub(crate) fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, String) {
+    let (from, until) = ordered(tx, from, until);
+    let v = tx.elems().filter(|e| e.is("p")).enumerate().skip(from.p).take(until.p + 1 - from.p).map(|(k, p)| {
+        let (a, b) = (if k == from.p { from.i } else { 0 }, if k == until.p { until.i } else { usize::MAX });
+        let mut at = 0;
+        let mut p = p.clone();
+        p.children.retain_mut(|h| {
+            let Child::E(e) = h else { return false };
+            if !is_run(e) {
+                return e.is("pPr") || e.is("endParaRPr");
+            }
+            let (s, n) = (at, child_len(e));
+            at += n;
+            if s >= a && s + n <= b {
+                return n > 0;
+            }
+            if s >= b || s + n <= a || !e.is("r") {
+                return false;
+            }
+            let t = e.child("t").map_or(String::new(), |t| t.text());
+            let (i, j) = (whole(&t, a.saturating_sub(s)), whole(&t, b - s));
+            set_t(e, &t[i..j.max(i)]);
+            i < j
+        });
+        p
+    });
+    (v.collect(), pre(tx))
+}
+/// Puts paragraphs over a range. The first one goes on with the one it falls in, unless that is
+/// empty; the rest bring their own format, but for a last one without letters.
+pub(crate) fn paste(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, v: Vec<Elem>, pre: &str) -> BodyPos {
+    let mut pos = delete(a, tx, from, until, pre);
+    let lone = len(tx, pos.p) == 0;
+    for (k, new) in v.into_iter().enumerate() {
+        if k > 0 {
+            pos = split(a, tx, pos, pre);
+        }
+        let Some(p) = para_mut(tx, pos.p) else { break };
+        let mut p2 = p.clone();
+        let n = child_len_total(&new);
+        let (mut runs, mut ppr, mut end) = (vec![], None, None);
+        for h in new.children {
+            match h {
+                Child::E(e) if e.is("pPr") => ppr = Some(e),
+                Child::E(e) if e.is("endParaRPr") => end = Some(e),
+                Child::E(e) if is_run(&e) => runs.push(Child::E(e)),
+                _ => {}
+            }
+        }
+        if n > 0 && (k > 0 || lone) {
+            p2.remove("pPr");
+            if let Some(e) = ppr {
+                p2.children.insert(0, Child::E(e));
+            }
+        }
+        let i = isolate(a, &mut p2, pos.i);
+        p2.children.splice(i..i, runs);
+        // The one of a new paragraph was that of the letters before it.
+        if n > 0 && (k > 0 || lone) && child_len_total(&p2) == n {
+            p2.remove("endParaRPr");
+            if let Some(e) = end {
+                let i = end_of(&p2);
+                p2.children.insert(i, Child::E(e));
+            }
+        }
+        *para_mut(tx, pos.p).expect("párrafo") = p2;
+        pos.i += n;
+    }
+    pos
+}
 pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
     let (from, until) = ordered(tx, from, until);
     if from.p == until.p {
