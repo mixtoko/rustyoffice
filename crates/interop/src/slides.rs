@@ -1,5 +1,6 @@
 //! Presentations and drawings: everything RustyImpress and RustyDraw can put in one.
 use crate::{wav, Sample, PNG};
+use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Unit};
 use presentation::animation::{Effect, Start};
 use presentation::edit::*;
 use presentation::transition::{Direction, Kind, Transition};
@@ -105,7 +106,7 @@ const BOTH: &[Feature] = &[
         e.set_transparency(i, &id(4), 50)?;
         e.set_shadow(i, &id(0), Some(Shadow { color: 0x102030, opacity: 0.5, blur: 6., distance: 10., angle: 45. }))?;
         e.set_corner(i, &[v[1]], 12.)?;
-        let c = LineChange { on: Some(true), width: Some(3.), color: Some(0xAA0000), transparency: Some(0.3), dash: Some("dashDot"), ends: [None, None] };
+        let c = LineChange { on: Some(true), width: Some(3.), color: Some(0xAA0000), transparency: Some(0.3), dash: Some("dashDot"), cap: Some("rnd"), join: Some("bevel"), ..Default::default() };
         e.change_line(i, &id(4), &[(v[4].0, 1.)], &c)?;
         e.rotate_shapes(i, &[(v[2].0, v[2].1, 33.)])?;
         e.flip_shapes(i, &id(3), true)
@@ -215,7 +216,7 @@ const SLIDES: &[Feature] = &[
     }),
     ("hidden", &[("presentation:visibility=\"hidden\"", 1)], &[], |e, i| e.hide(i, true)),
     ("show", &[("<presentation:settings", 1), ("<presentation:show ", 1), ("presentation:endless=\"true\"", 1)], &[], |e, i| {
-        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: Some(60_000), range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
+        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: Some(60_000), by_click: false, pointer: Pointer::Always, range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
     }),
     ("master", &[("<style:master-page ", 2)], &[], |e, i| {
         e.ensure_masters();
@@ -233,7 +234,11 @@ const DRAWING: &[Feature] = &[
         e.poner_capas(l)?;
         e.poner_capa(i, &[v[0].0], Some("Capa & <1>"))
     }),
-    ("dimension", &[("<draw:measure ", 1)], &[], |e, i| e.insertar_cota(i, (100., 100.), (300., 100.)).map(drop)),
+    ("dimension", &[("<draw:measure ", 1), ("draw:line-distance=\"1cm\"", 1), ("draw:measure-vertical-align=\"below\"", 1)], &[], |e, i| {
+        let id = e.insertar_cota(i, (100., 100.), (300., 100.))?;
+        e.change_line(i, &[id], &[], &LineChange { sizes: [Some("sm"), None], ..Default::default() })?;
+        e.set_measure(i, &[id], &MeasureLook { decimals: 1, unit: Some(Unit::Mm), show_unit: false, place: MeasurePlace::Below, distance: 72. / 2.54 })
+    }),
     ("page-name", &[("draw:name=\"Plano &amp; &lt;1&gt;\"", 1)], &[], |e, i| e.poner_nombre_pagina(i, "Plano & <1>")),
     ("page-size", &[("fo:page-width=\"2", 1)], &["Página grande"], |e, i| {
         text(e, i, "Página grande")?;

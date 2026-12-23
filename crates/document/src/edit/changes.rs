@@ -449,6 +449,11 @@ impl Editor {
         }
         None
     }
+    /// Whether there is a change where the cursor or the selection is: the one `decide` would take.
+    pub fn in_change(&self, sel: Selection) -> bool {
+        let (a, b) = self.normalized(sel);
+        self.blank_at(b).or_else(|| self.blank_at(a)).is_some()
+    }
     /// Accepts or rejects the change at the position or, if there is none, the next one. Returns where it ends up.
     pub fn decide(&mut self, sel: Selection, accept: bool) -> R<Selection> {
         let s = self.normalized(sel).1;

@@ -4,7 +4,7 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
 use super::objects::trim;
 use super::*;
-use presentation::edit::{LineChange, ARROWHEADS, DASHES};
+use presentation::edit::{LineChange, ARROWHEADS, DASHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 use presentation::{FillLook, LineLook};
 
 const ON: u8 = 10;
@@ -14,6 +14,10 @@ const TRANSPARENCY: u8 = 13;
 const DASH: u8 = 14;
 const BEGIN: u8 = 15;
 const END: u8 = 16;
+const BEGIN_SIZE: u8 = 17;
+const END_SIZE: u8 = 18;
+const CAP: u8 = 19;
+const JOIN: u8 = 20;
 
 pub(super) fn tag(s: &str) -> Control {
     Control::Column(170., vec![vec![Control::Label(units::label(s))]])
@@ -41,6 +45,9 @@ struct LineDialog {
     /// Now and at first: with a line, its colour, its dashes and its ends.
     now: (bool, Option<u32>, usize, [usize; 2]),
     first: (bool, Option<u32>, usize, [usize; 2]),
+    /// Its ends, its corners and the sizes of its heads.
+    finish: (usize, usize, [usize; 2]),
+    finish0: (usize, usize, [usize; 2]),
     /// All of them have ends to put heads on.
     open: bool,
 }
@@ -68,6 +75,7 @@ impl App {
         let Some(v) = self.slides() else { return };
         let i = v.current;
         let Some((dash, ends)) = v.editor.as_mut().and_then(|e| e.line_marks(i, s[0].id)) else { return self.notify("Esta forma no tiene una línea propia") };
+        let finish = v.editor.as_mut().map_or((0, 0, [2, 2]), |e| e.line_finish(i, s[0].id));
         let look = s[0].look.line.unwrap_or(LineLook { width: 0.75, ..Default::default() });
         // Several widths or transparencies: the field starts empty.
         let one = |f: &dyn Fn(&LineLook) -> f32| s.iter().filter_map(|x| x.look.line.as_ref()).all(|l| (f(l) - f(&look)).abs() < 0.01);
@@ -75,7 +83,7 @@ impl App {
         let was = vec![(WIDTH, text(one(&|l| l.width), look.width)), (TRANSPARENCY, text(one(&|l| l.transparency), look.transparency * 100.))];
         let now = (s[0].look.line.is_some(), Some(look.color), index(&DASHES, dash), ends.map(|e| index(&ARROWHEADS, e)));
         let looks = s.iter().map(|x| x.look.line.map_or((look.color, look.transparency), |l| (l.color, l.transparency))).collect();
-        let d = LineDialog { ids: s.iter().map(|f| f.id).collect(), looks, was: was.clone(), now, first: now, open: s.iter().any(|f| f.line || f.look.fill == FillLook::Nothing) };
+        let d = LineDialog { ids: s.iter().map(|f| f.id).collect(), looks, was: was.clone(), now, first: now, finish, finish0: finish, open: s.iter().any(|f| f.line || f.look.fill == FillLook::Nothing) };
         self.open_dialog(Box::new(d), was, WIDTH);
     }
     /// Asks for the picture that will fill what is chosen.
@@ -116,7 +124,7 @@ impl Content for LineDialog {
         "Línea".into()
     }
     fn width(&self) -> f32 {
-        420.
+        520.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut v = vec![vec![Control::Checkbox { id: ON, text: "Con línea".into(), on: self.now.0 }]];
@@ -128,8 +136,18 @@ impl Content for LineDialog {
         v.push(vec![tag("Transparencia (%)"), Control::TextField { id: TRANSPARENCY, width: 80. }]);
         v.push(vec![tag("Trazo"), Control::Dropdown { id: DASH, width: 190., options: names(&DASHES), selected: self.now.2 }]);
         if self.open {
-            v.push(vec![tag("Principio"), Control::Dropdown { id: BEGIN, width: 190., options: names(&ARROWHEADS), selected: self.now.3[0] }]);
-            v.push(vec![tag("Final"), Control::Dropdown { id: END, width: 190., options: names(&ARROWHEADS), selected: self.now.3[1] }]);
+            for (k, name) in ["Principio", "Final"].into_iter().enumerate() {
+                let mut row = vec![tag(name), Control::Dropdown { id: BEGIN + k as u8, width: 190., options: names(&ARROWHEADS), selected: self.now.3[k] }];
+                if self.now.3[k] > 0 {
+                    row.push(Control::Dropdown { id: BEGIN_SIZE + k as u8, width: 110., options: names(&HEAD_SIZES), selected: self.finish.2[k] });
+                }
+                v.push(row);
+            }
+        }
+        v.push(vec![tag("Esquinas"), Control::Dropdown { id: JOIN, width: 190., options: names(&LINE_JOINS), selected: self.finish.1 }]);
+        // Without ends or dashes there is nothing to finish.
+        if self.open || self.now.2 > 0 {
+            v.push(vec![tag("Extremos"), Control::Dropdown { id: CAP, width: 190., options: names(&LINE_CAPS), selected: self.finish.0 }]);
         }
         v
     }
@@ -139,6 +157,9 @@ impl Content for LineDialog {
             Act::Color(COLOR, c) => self.now.1 = c.or(self.now.1),
             Act::Choose(DASH, k) => self.now.2 = k as usize % DASHES.len(),
             Act::Choose(k @ (BEGIN | END), x) => self.now.3[(k - BEGIN) as usize] = x as usize % ARROWHEADS.len(),
+            Act::Choose(k @ (BEGIN_SIZE | END_SIZE), x) => self.finish.2[(k - BEGIN_SIZE) as usize] = x as usize % HEAD_SIZES.len(),
+            Act::Choose(CAP, x) => self.finish.0 = x as usize % LINE_CAPS.len(),
+            Act::Choose(JOIN, x) => self.finish.1 = x as usize % LINE_JOINS.len(),
             _ => {}
         }
     }
@@ -157,6 +178,10 @@ impl Content for LineDialog {
             c.transparency = changed(d, &self.was, TRANSPARENCY, 0., 100.)?.map(|t| t / 100.);
             c.dash = (now.2 != first.2).then(|| DASHES[now.2].1);
             c.ends = [0, 1].map(|k| (now.3[k] != first.3[k]).then(|| ARROWHEADS[now.3[k]].1));
+            let (f, f0) = (&self.finish, &self.finish0);
+            c.sizes = [0, 1].map(|k| (now.3[k] > 0 && f.2[k] != f0.2[k]).then(|| HEAD_SIZES[f.2[k]].1));
+            c.cap = (f.0 != f0.0).then(|| LINE_CAPS[f.0].1);
+            c.join = (f.1 != f0.1).then(|| LINE_JOINS[f.1].1);
         }
         if c != LineChange::default() {
             app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.change_line(v.current, &self.ids, &self.looks, &c));
@@ -166,9 +191,12 @@ impl Content for LineDialog {
 }
 
 /// Entries that open these dialogs, for the menu of a shape.
-pub(in crate::ui) fn items(line: bool) -> Vec<bar::Choice> {
+pub(in crate::ui) fn items(line: bool, measure: bool) -> Vec<bar::Choice> {
     let c = |c: DrawCmd| Action::Impress(Op::Drawing(OpD::Tool(c)));
     let mut v = vec![op("Línea…", "", c(DrawCmd::LineDialog))];
+    if measure {
+        v.push(op("Línea de cota…", "", c(DrawCmd::MeasureDialog)));
+    }
     if !line {
         v.extend([op("Área…", "", c(DrawCmd::AreaDialog)), op("Rellenar con una imagen…", "", c(DrawCmd::PictureFill))]);
     }

@@ -28,6 +28,7 @@ impl Editor {
             }
         });
         let id = (max + 1).to_string();
+        let like = self.look_of_notes(k, kind);
         let mut inside = 0;
         let r = self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
@@ -38,11 +39,14 @@ impl Editor {
             let mut f = e.fonts(a.p);
             put_at(&mut e.tree, &mut x, &mut f, a.i, vec![ref_after]);
             e.set_paragraph(pp, i, x);
-            let note = e.xml(&format!(
+            let mut note = e.xml(&format!(
                 "<w:{kind} w:id=\"{id}\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>\
                  <w:r><w:rPr><w:vertAlign w:val=\"superscript\"/><w:sz w:val=\"20\"/></w:rPr><w:{kind}Ref/></w:r>\
                  <w:r><w:rPr><w:sz w:val=\"20\"/></w:rPr><w:t xml:space=\"preserve\"> </w:t></w:r></w:p></w:{kind}>"
             ));
+            if let Some(p) = like.as_ref().and_then(|_| note.child_mut("p")) {
+                e.dress_note(p, like.as_ref().unwrap());
+            }
             inside = note.elems().find(|p| p.is("p")).map_or(0, |p| p.id);
             let root = &e.others[k].tree.root;
             let (rid, n) = (root.id, root.children.len());
@@ -53,6 +57,41 @@ impl Editor {
         // The cursor ends up in the text of the note, after the space.
         let s = TextPos { p: inside, i: self.len(inside) };
         Ok(if self.exists(s) { (s, s) } else { r })
+    }
+    /// The paragraph of another note of the document, if it has a style: the new ones are made like it.
+    fn look_of_notes(&self, k: usize, kind: &str) -> Option<Elem> {
+        let all = &self.others[k].tree.root;
+        let p = all.elems().rfind(|x| x.is(kind) && x.attr("type").is_none())?.elems().find(|x| x.is("p"))?;
+        p.child("pPr")?.child("pStyle")?;
+        Some(p.clone())
+    }
+    /// Gives the paragraph of a new note the style, the mark and the gap of another one.
+    fn dress_note(&mut self, p: &mut Elem, like: &Elem) {
+        let Some(mut pp) = like.child("pPr").map(|x| self.tree.copy(x)) else { return };
+        for n in ["rPr", "pPrChange", "sectPr"] {
+            pp.remove(n);
+        }
+        if let Some(x) = p.child_mut("pPr") {
+            *x = pp;
+        }
+        let mut runs = like.elems().filter(|x| x.is("r")).skip_while(|x| !x.elems().any(|y| y.is("footnoteRef") || y.is("endnoteRef")));
+        let mut mark = runs.next().and_then(|r| r.child("rPr")).map(|x| self.tree.copy(x));
+        if let Some(m) = &mut mark {
+            m.remove("rPrChange");
+        }
+        let gap = runs.next().and_then(|r| r.elems().find(|x| !x.is("rPr"))).filter(|x| x.is("tab")).map(|x| self.tree.copy(x));
+        for (i, r) in p.children.iter_mut().filter_map(|c| if let Child::E(x) = c { Some(x) } else { None }).filter(|x| x.is("r")).enumerate() {
+            match i {
+                0 => if let (Some(x), Some(m)) = (r.child_mut("rPr"), &mark) { *x = m.clone() },
+                _ => {
+                    // The size comes from the style.
+                    r.remove("rPr");
+                    if let (Some(x), Some(g)) = (r.child_mut("t"), &gap) {
+                        *x = g.clone();
+                    }
+                }
+            }
+        }
     }
     /// Text paragraph a note leads to: that of its reference, to come back from the note.
     pub fn note_reference(&self, p: u32) -> Option<TextPos> {

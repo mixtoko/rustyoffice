@@ -75,6 +75,17 @@ enum Row {
     MayModify,
     MayAnnotate,
     MayCopy,
+    /// A text across every page.
+    Watermark,
+    /// How the PDF is seen when it is opened: beside the pages, the first page, its size, how
+    /// they are arranged, and without anything else.
+    Panel,
+    OpenAt,
+    Zoom,
+    Arrangement,
+    FullScreen,
+    /// The PDF is opened once it is made.
+    ShowIt,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Scope {
@@ -120,6 +131,16 @@ pub enum Warning {
 
 /// Image qualities offered.
 const QUALITIES: [Option<u8>; 5] = [None, Some(95), Some(85), Some(75), Some(50)];
+
+const PANELS: [(pdf::Panel, &str); 4] = [(pdf::Panel::Automatic, "Los marcadores, si hay"), (pdf::Panel::Nothing, "Solo las páginas"), (pdf::Panel::Bookmarks, "Marcadores y páginas"), (pdf::Panel::Thumbnails, "Miniaturas y páginas")];
+const ZOOMS: [pdf::Zoom; 9] = [pdf::Zoom::Reader, pdf::Zoom::Page, pdf::Zoom::Width, pdf::Zoom::Percent(50), pdf::Zoom::Percent(75), pdf::Zoom::Percent(100), pdf::Zoom::Percent(125), pdf::Zoom::Percent(150), pdf::Zoom::Percent(200)];
+const ARRANGEMENTS: [(pdf::Arrangement, &str); 5] = [
+    (pdf::Arrangement::Reader, "La del lector"),
+    (pdf::Arrangement::Single, "Una página"),
+    (pdf::Arrangement::Continuous, "Una tras otra"),
+    (pdf::Arrangement::Facing, "De dos en dos"),
+    (pdf::Arrangement::Book, "De dos en dos, con la primera sola"),
+];
 
 /// What the thumbnail thread sees.
 struct Plan {
@@ -188,6 +209,14 @@ pub(super) struct Dialog {
     may_modify: bool,
     may_annotate: bool,
     may_copy: bool,
+    /// Of `PANELS`, `ZOOMS` and `ARRANGEMENTS`.
+    panel: usize,
+    zoom: usize,
+    arrangement: usize,
+    full_screen: bool,
+    show_it: bool,
+    open_at: TextField,
+    watermark: TextField,
     title: TextField,
     author: TextField,
     subject: TextField,
@@ -230,6 +259,8 @@ pub(super) struct State {
     pub waiting: Option<super::printing::Waiting>,
     /// The copy of a form that was just saved, to open it.
     pub form_copy: Option<PathBuf>,
+    /// The tabs whose PDF is opened once it is made.
+    pub show_it: Vec<u64>,
     next: u64,
     remembered: Option<Kept>,
     /// The last printer used.
@@ -257,13 +288,17 @@ struct Kept {
     tagged: bool,
     /// Hidden slides.
     hidden: bool,
+    /// Beside the pages, their size and how they are arranged.
+    view: [usize; 3],
+    full_screen: bool,
+    show_it: bool,
 }
 /// Fields from this one on are passwords.
-pub(super) const KEYS: u8 = 5;
+pub(super) const KEYS: u8 = 7;
 const KEPT_KEY: &str = "pdf_opciones";
 impl Default for Kept {
     fn default() -> Self {
-        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false, hidden: false }
+        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false, hidden: false, view: [0; 3], full_screen: false, show_it: false }
     }
 }
 impl Kept {
@@ -272,11 +307,13 @@ impl Kept {
         let mut v = vec![self.quality as u32, self.dpi, self.bookmarks as u32, self.links as u32, comments as u32, self.archive as u32];
         v.extend(self.may.map(u32::from));
         v.extend([self.tagged as u32, self.hidden as u32]);
+        v.extend(self.view.map(|x| x as u32));
+        v.extend([self.full_screen as u32, self.show_it as u32]);
         v.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")
     }
     /// What cannot be understood stays as from the factory.
     fn read(s: &str) -> Kept {
-        let v: Vec<Option<u32>> = s.split(' ').take(12).map(|x| x.parse().ok()).collect();
+        let v: Vec<Option<u32>> = s.split(' ').take(17).map(|x| x.parse().ok()).collect();
         let n = |i: usize, max: u32| v.get(i).copied().flatten().filter(|x| *x <= max);
         let d = Kept::default();
         Kept {
@@ -289,6 +326,9 @@ impl Kept {
             may: std::array::from_fn(|i| n(6 + i, d.may[i] as u32).map_or(d.may[i], |x| x as u8)),
             tagged: n(10, 1).map_or(d.tagged, |x| x == 1),
             hidden: n(11, 1).map_or(d.hidden, |x| x == 1),
+            view: std::array::from_fn(|i| n(12 + i, [PANELS.len(), ZOOMS.len(), ARRANGEMENTS.len()][i] as u32 - 1).unwrap_or(0) as usize),
+            full_screen: n(15, 1) == Some(1),
+            show_it: n(16, 1) == Some(1),
         }
     }
 }
@@ -312,6 +352,9 @@ impl Dialog {
             may: [self.may_print, self.may_modify as u8, self.may_annotate as u8, self.may_copy as u8],
             tagged: self.tagged,
             hidden: self.hidden,
+            view: [self.panel, self.zoom, self.arrangement],
+            full_screen: self.full_screen,
+            show_it: self.show_it,
         }
     }
     fn printer_name(&self) -> Option<&str> {
@@ -340,7 +383,7 @@ impl Dialog {
     }
     /// These have too many options, or too long, to be all in sight.
     fn drops(f: Row) -> bool {
-        matches!(f, Row::Content | Row::Sides | Row::Fit | Row::Tray | Row::Comments | Row::Images | Row::Poster)
+        matches!(f, Row::Content | Row::Sides | Row::Fit | Row::Tray | Row::Comments | Row::Images | Row::Poster | Row::Panel | Row::Zoom | Row::Arrangement)
     }
     fn field(&mut self, k: u8) -> Option<&mut TextField> {
         match k {
@@ -349,7 +392,9 @@ impl Dialog {
             2 => Some(&mut self.author),
             3 => Some(&mut self.subject),
             4 => Some(&mut self.keywords),
-            KEYS..=8 => Some(&mut self.keys[(k - KEYS) as usize]),
+            5 => Some(&mut self.open_at),
+            6 => Some(&mut self.watermark),
+            KEYS..=10 => Some(&mut self.keys[(k - KEYS) as usize]),
             _ => None,
         }
     }
@@ -360,10 +405,12 @@ impl Dialog {
             Row::Author => Some(2),
             Row::Subject => Some(3),
             Row::Keywords => Some(4),
-            Row::OpenKey => Some(5),
-            Row::OpenAgain => Some(6),
-            Row::OwnerKey => Some(7),
-            Row::OwnerAgain => Some(8),
+            Row::OpenAt => Some(5),
+            Row::Watermark => Some(6),
+            Row::OpenKey => Some(KEYS),
+            Row::OpenAgain => Some(KEYS + 1),
+            Row::OwnerKey => Some(KEYS + 2),
+            Row::OwnerAgain => Some(KEYS + 3),
             _ => None,
         }
     }
@@ -416,6 +463,17 @@ impl Dialog {
                 };
                 (places.iter().map(|c| name(c).to_string()).collect(), places.iter().position(|c| *c == self.comments).unwrap_or(0))
             }
+            Row::Panel => (v(&PANELS.map(|p| p.1)), self.panel),
+            Row::Zoom => (
+                ZOOMS.iter().map(|z| match z {
+                    pdf::Zoom::Reader => crate::lang::tr("El del lector").to_string(),
+                    pdf::Zoom::Page => crate::lang::tr("La página entera").to_string(),
+                    pdf::Zoom::Width => crate::lang::tr("El ancho de la página").to_string(),
+                    pdf::Zoom::Percent(k) => format!("{k} %"),
+                }).collect(),
+                self.zoom,
+            ),
+            Row::Arrangement => (v(&ARRANGEMENTS.map(|a| a.1)), self.arrangement),
             Row::MayPrint => (v(&["No", "En baja calidad", "Sí"]), self.may_print as usize),
             Row::Pages => (self.scopes.iter().map(|a| self.scope_name(*a).to_string()).collect(), self.scopes.iter().position(|a| *a == self.scope).unwrap_or(0)),
             Row::Sides => (
@@ -511,13 +569,16 @@ impl Dialog {
                 }
             }
             Row::Images => self.quality = i,
+            Row::Panel => self.panel = i,
+            Row::Zoom => self.zoom = i,
+            Row::Arrangement => self.arrangement = i,
             Row::Resolution => self.dpi = RESOLUTIONS[i],
             _ => {}
         }
         if matches!(f, Row::Orientation | Row::Paper | Row::Fit) {
             self.lay_out(f, i);
         }
-        !matches!(f, Row::Images | Row::Resolution | Row::MayPrint | Row::Tray)
+        !matches!(f, Row::Images | Row::Resolution | Row::MayPrint | Row::Tray | Row::Panel | Row::Zoom | Row::Arrangement)
     }
     /// The cells of a workbook are shared out again for the paper chosen here: only for this
     /// time, the sheets of the document stay as they were.
@@ -568,6 +629,8 @@ impl Dialog {
             Row::Tagged => Some(&mut self.tagged),
             Row::Forms => Some(&mut self.forms),
             Row::Hidden => Some(&mut self.hidden),
+            Row::FullScreen => Some(&mut self.full_screen),
+            Row::ShowIt => Some(&mut self.show_it),
             Row::MayModify => Some(&mut self.may_modify),
             Row::MayAnnotate => Some(&mut self.may_annotate),
             Row::MayCopy => Some(&mut self.may_copy),
@@ -601,6 +664,14 @@ impl Dialog {
             Permissions::ALL
         };
         Keys::new(open.as_ref(), owner.as_ref(), may).map(|k| Some(Arc::new(k))).map_err(|_| (Row::OpenKey, "la contraseña es demasiado larga o tiene caracteres que no valen"))
+    }
+    /// The page the PDF opens at, from 0, if it is one it can have.
+    fn open_page(&self) -> Option<usize> {
+        let s = self.open_at.text.trim();
+        let page = if s.is_empty() { 1 } else { s.parse::<usize>().ok().filter(|n| *n > 0)? };
+        // Those of a workbook are not counted until it is made.
+        let total = self.source_total().and_then(|_| self.selected().ok()).map(|v| v.len());
+        total.is_none_or(|n| page <= n.max(1)).then_some(page - 1)
     }
     fn source_total(&self) -> Option<usize> {
         self.font.as_ref().map(|f| f.len())
@@ -745,7 +816,12 @@ fn tag(d: &Dialog, f: Row) -> &'static str {
         Row::Resolution => "Resolución",
         Row::Subset => "Incluir",
         Row::Comments => "Comentarios",
-        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
+        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => "",
+        Row::Watermark => "Marca de agua",
+        Row::Panel => "Al abrirlo",
+        Row::OpenAt => "En la página",
+        Row::Zoom => "Tamaño",
+        Row::Arrangement => "Páginas",
         Row::OpenKey => "Clave para abrir",
         Row::OwnerKey => "Clave de permisos",
         Row::OpenAgain | Row::OwnerAgain => "Repetir",
@@ -769,12 +845,14 @@ impl App {
         let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);
         let mut numbers = vec![];
         let mut notes_page = presentation::NotesPage::default();
+        let mut has_comments = false;
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.
             View::Slides(v) => {
                 drawing = v.is_drawing();
                 has_hidden = v.shown().len() < v.num();
                 let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, &mut self.fonts);
+                has_comments = (0..v.num()).any(|i| !v.comments_of(i).is_empty());
                 topics = s.topics;
                 numbers = s.numbers;
                 notes_page = s.notes_page;
@@ -830,7 +908,7 @@ impl App {
                 rows.push(Row::Fit);
             }
             rows.extend([Row::Images, Row::Resolution]);
-            if class != Class::Slides {
+            if class != Class::Slides || has_comments {
                 rows.push(Row::Comments);
             }
             rows.extend([Row::Bookmarks, Row::Links, Row::Archive, Row::Tagged]);
@@ -840,8 +918,10 @@ impl App {
                 // Whether it has fields is known by reading the file, meanwhile.
                 extras::look_for_forms(path.clone(), self.sender.clone(), stamp);
             }
+            rows.push(Row::Watermark);
             vec![
                 ("General", rows),
+                ("Vista", vec![Row::Panel, Row::OpenAt, Row::Zoom, Row::Arrangement, Row::FullScreen, Row::ShowIt]),
                 ("Metadatos", vec![Row::Title, Row::Author, Row::Subject, Row::Keywords]),
                 ("Seguridad", vec![Row::OpenKey, Row::OpenAgain, Row::OwnerKey, Row::OwnerAgain, Row::MayPrint, Row::MayModify, Row::MayAnnotate, Row::MayCopy]),
             ]
@@ -905,6 +985,13 @@ impl App {
             may_modify: kept.may[1] == 1,
             may_annotate: kept.may[2] == 1,
             may_copy: kept.may[3] == 1,
+            panel: kept.view[0],
+            zoom: kept.view[1],
+            arrangement: kept.view[2],
+            full_screen: kept.full_screen,
+            show_it: kept.show_it,
+            open_at: TextField::new("1"),
+            watermark: TextField::default(),
             title: TextField::new(&title),
             author: TextField::new(&author),
             subject: TextField::default(),
@@ -1209,6 +1296,19 @@ impl App {
                 return None;
             }
         };
+        // The page it opens at is one of those that go.
+        let d = self.imp.dialog.as_ref()?;
+        if d.mode == Mode::Pdf && d.open_page().is_none() {
+            let d = self.imp.dialog.as_mut()?;
+            d.error = Some("la página en la que se abre tiene que ser una de las que salen".into());
+            d.focus_row(Row::OpenAt);
+            return None;
+        }
+        let mark = std::mem::take(&mut self.imp.dialog.as_mut()?.watermark.text);
+        let mark = Some(mark.trim()).filter(|m| !m.is_empty()).map(|m| {
+            let face = self.fonts.find("Carlito", true, false);
+            self.fonts.shape_text(&face, m)
+        });
         let d = self.imp.dialog.as_ref()?;
         let printer = d.printer_name().map(str::to_string);
         let target = match (d.mode, printer) {
@@ -1231,7 +1331,7 @@ impl App {
         };
         let (tagged, forms) = (d.mode == Mode::Pdf && d.tagged, d.mode == Mode::Pdf && d.forms);
         let mut t = self.job_for(d, target)?;
-        t.op.lock = lock;
+        (t.op.lock, t.op.watermark) = (lock, mark);
         let (mode, tab, kept) = (d.mode, d.tab, d.kept());
         if tagged || forms {
             self.pdf_extras(&mut t, tagged, forms);
@@ -1310,11 +1410,12 @@ impl App {
             op.created = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|t| t.as_secs());
             op.archive = d.archive;
             op.links = d.links;
+            op.view = pdf::View { panel: PANELS[d.panel].0, page: d.open_page().unwrap_or(0), zoom: ZOOMS[d.zoom], arrangement: ARRANGEMENTS[d.arrangement].0, full_screen: d.full_screen };
             op.images = pdf::Images { quality: QUALITIES[d.quality].map_or(pdf::Quality::Lossless, pdf::Quality::Jpeg), dpi: d.dpi };
         }
         op.grey = d.grey;
         let sheets = (!pdf_).then(|| d.paper_layout());
-        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None })
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None, show_it: pdf_ && d.show_it })
     }
 
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -1338,7 +1439,7 @@ impl App {
             _ => {
                 // On the pages row, arrows change the option and typing goes to the range.
                 let to_field = match row {
-                    Row::Title | Row::Author | Row::Subject | Row::Keywords | Row::OpenKey | Row::OpenAgain | Row::OwnerKey | Row::OwnerAgain => true,
+                    Row::Title | Row::Author | Row::Subject | Row::Keywords | Row::Watermark | Row::OpenAt | Row::OpenKey | Row::OpenAgain | Row::OwnerKey | Row::OwnerAgain => true,
                     Row::Pages => !m.ctrl && (matches!(k, Key::Backspace | Key::Delete | Key::Home | Key::End) || text.is_some_and(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | ',' | ';' | ' ')))),
                     _ => false,
                 };
@@ -1346,7 +1447,7 @@ impl App {
                     let f = d.field(c)?;
                     let before = f.text.clone();
                     f.key(k, m, text);
-                    if c >= KEYS {
+                    if c >= KEYS || row == Row::OpenAt {
                         d.error = None;
                     }
                     if c == 0 && (d.page_range.text != before || d.scope != Scope::PageRange) {
@@ -1547,7 +1648,7 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy => {
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::ShowIt => {
                     let s = match (f, d.class) {
                         (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
@@ -1560,6 +1661,8 @@ impl App {
                         (Row::Tagged, _) => "Accesibilidad universal (PDF/UA)",
                         (Row::Forms, _) => "Crear formulario PDF",
                         (Row::Hidden, _) => "Diapositivas ocultas",
+                        (Row::FullScreen, _) => "A pantalla completa",
+                        (Row::ShowIt, _) => "Ver el PDF al terminar",
                         (Row::MayModify, _) => "Permitir cambiar el documento",
                         (Row::MayAnnotate, _) => "Permitir comentar y rellenar formularios",
                         _ => "Permitir copiar texto e imágenes",
@@ -1569,7 +1672,7 @@ impl App {
                     self.label(o, s, x + 38., oy + 12., SIZE, t.text, false);
                     self.areas.push(([x + 6., fy, left - 12., ROW_H - 2.], Action::PrintDialog(Press::Toggle(row))));
                 }
-                Row::Title | Row::Author | Row::Subject | Row::Keywords | Row::OpenKey | Row::OpenAgain | Row::OwnerKey | Row::OwnerAgain => {
+                Row::Title | Row::Author | Row::Subject | Row::Keywords | Row::Watermark | Row::OpenAt | Row::OpenKey | Row::OpenAgain | Row::OwnerKey | Row::OwnerAgain => {
                     let k = Dialog::field_of(f).unwrap_or(1);
                     let c = [ox, oy, left - label_w - 32., 24.];
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });

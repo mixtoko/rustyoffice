@@ -137,7 +137,13 @@ pub(super) fn over(f: &ShapeView, sx: f32, sy: f32, tol: f32) -> bool {
     }
     if f.line {
         // Near the segment, not anywhere in its box.
-        let [a, b] = super::stroke::ends(f);
+        let [mut a, mut b] = super::stroke::ends(f);
+        // A dimension line may be away from what it measures.
+        if let Some(d) = f.measure.map(|m| m.distance) {
+            let len = (b.0 - a.0).hypot(b.1 - a.1).max(0.01);
+            let (x, y) = ((b.1 - a.1) / len * d, (a.0 - b.0) / len * d);
+            (a, b) = ((a.0 + x, a.1 + y), (b.0 + x, b.1 + y));
+        }
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let l2 = dx * dx + dy * dy;
         let t = if l2 > 0. { (((sx - a.0) * dx + (sy - a.1) * dy) / l2).clamp(0., 1.) } else { 0. };

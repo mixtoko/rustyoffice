@@ -962,6 +962,8 @@ pub(crate) fn play(b: &[u8], f: &mut Fonts, w: f64, h: f64) -> Option<Vec<Comman
                     color,
                     alpha: (s.style.opacity * s.style.stroke_opacity) as f32,
                     dash: if s.style.dashed { Dash::Dashed } else { Dash::Solid },
+                    cap: Default::default(),
+                    join: Default::default(),
                 });
                 if fill.is_some() || stroke.is_some() {
                     o.push(Command::Figure(Box::new(Figure { contours, fill, stroke })));

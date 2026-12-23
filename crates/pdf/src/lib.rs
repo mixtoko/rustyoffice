@@ -2,6 +2,8 @@
 mod archive;
 pub mod curves;
 mod options;
+mod view;
+pub use view::{Arrangement, Panel, View, Zoom};
 pub mod redact;
 mod fonts;
 pub mod tags;
@@ -308,9 +310,10 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
     let list: String = pages.iter().map(|h| format!("{} 0 R ", h.0)).collect();
     w.set(root, &format!("<</Type/Pages/Count {}/Kids[{list}]>>", pages.len()));
     let index = match options::outline(&mut w, &op.bookmarks, &pages) {
-        Some(i) => format!("/Outlines {i} 0 R/PageMode/UseOutlines"),
+        Some(i) => format!("/Outlines {i} 0 R"),
         None => String::new(),
     };
+    let view = op.view.catalog(!index.is_empty(), &pages);
     let tagged = tagger.is_some();
     let mut lang = "es-ES".to_string();
     let mut more = String::new();
@@ -343,7 +346,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
         let _ = write!(trailer, "/ID[<{id}><{id}>]");
     }
     let lang: String = lang.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(35).collect();
-    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}{more}/Lang({lang})/ViewerPreferences<</DisplayDocTitle true>>>>"));
+    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}{more}/Lang({lang}){view}>>"));
     let info = w.object(&options::info(op));
     let end = w.o.len();
     let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.positions.len() + 1);
@@ -482,6 +485,7 @@ impl State<'_> {
             t.end_page(&mut self.w, m, &mut s);
         }
         stack.iter().for_each(|_| s += "Q\n");
+        self.watermark(&mut s, &mut letters, &mut overlays, (p.width, h));
         let content = self.w.stream("", s.as_bytes());
         let mut links = String::new();
         // For an archive every note says that it is printed, and has its own drawing.
@@ -682,12 +686,18 @@ impl State<'_> {
             s.push_str("q ");
             overlay(s, t.alpha);
             let g2 = t.thickness.max(0.25);
-            let rule = match t.dash {
+            let mut rule = match t.dash {
                 Dash::Solid => String::new(),
+                _ if t.cap != render::LineCap::Flat => format!("[{}] 0 d ", t.dashes(g2).into_iter().map(n).collect::<Vec<_>>().join(" ")),
                 Dash::Points => format!("[{}] 0 d ", n(g2)),
                 Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
                 Dash::Pattern(v) => format!("[{}] 0 d ", v.iter().map(|k| n(g2 * *k as f32)).collect::<Vec<_>>().join(" ")),
             };
+            for (k, what) in [(t.cap as u8, "J"), ([0, 1, 2][t.join as usize], "j")] {
+                if k > 0 {
+                    let _ = write!(rule, "{k} {what} ");
+                }
+            }
             paint_at(s, t.color, true, self.w.grey);
             let _ = write!(s, " {} w {rule}", n(g2));
             s.push_str(&path);
