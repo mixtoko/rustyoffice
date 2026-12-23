@@ -100,6 +100,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tenth of the work, and cutting it all a sixth: it grew with the square of the length.
 - In a sheet of 600,000 rows, inserting and deleting rows and searching take almost half the work, and copying everything a third
   less.
+- The program is 1 MB smaller, and as fast as before.
 
 ### RustyImpress and RustyDraw
 - The Area dialog edits gradients of up to ten colours, each with its transparency and its place, straight, mirrored, radial or
