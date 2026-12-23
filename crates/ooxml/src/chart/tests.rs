@@ -91,7 +91,7 @@ fn full(kind: Kind) -> Chart {
     let mut g = sample(kind);
     g.title = Some("Uno\nDos & <tres>".into());
     g.legend = Some(Pos::Left);
-    g.blanks = Blanks::Span;
+    (g.blanks, g.hidden_cells) = (Blanks::Span, true);
     (g.font, g.transparent) = (Font { size: Some(9.), color: Some(0x112233), ..Default::default() }, true);
     let font = |i: u32| Font { name: Some(format!("F{i} & Co")), size: Some(10.5 + i as f32), bold: Some(i % 2 == 0), italic: Some(true), color: Some(i) };
     (g.title_font, g.legend_font) = (font(1), font(2));
@@ -106,8 +106,8 @@ fn full(kind: Kind) -> Chart {
         (q.angle, q.counterclockwise) = (90., true);
         (q.series[0].explosion, q.series[0].point_explosion) = (5, vec![(2, 30)]);
     } else {
-        g.x = Axis { title: Some("X".into()), title_font: font(3), font: font(4), turn: Some(45.), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, ..Default::default() };
-        g.y = Axis { title: Some("Y".into()), title_font: Font { bold: Some(false), ..Default::default() }, font: font(5), turn: Some(0.), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, ..Default::default() };
+        g.x = Axis { title: Some("X".into()), title_font: font(3), font: font(4), turn: Some(45.), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, cross: Some(-1.), marks: Marks::Out, line: AxisLine::Color(0x778899), ..Default::default() };
+        g.y = Axis { title: Some("Y".into()), title_font: Font { bold: Some(false), ..Default::default() }, font: font(5), turn: Some(0.), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, minor_step: Some(5.), marks: Marks::In, minor_marks: Marks::Cross, line: AxisLine::None, ..Default::default() };
     }
     if kind == (Kind::Circular { stub: true }) {
         (q.hole, q.inwards) = (70, true);
@@ -351,4 +351,40 @@ fn letters_keep_what_they_had() {
     g.x.turn = None;
     let r = edit::update(r.as_bytes(), &g, &theme).unwrap();
     assert_eq!(of(&r), g);
+}
+
+/// Changing one thing of an error bar or of the line of an axis leaves the rest of it.
+#[test]
+fn error_bars_from_cells_and_lines_with_a_style_keep_the_rest() {
+    let x = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:lineChart><c:grouping val="standard"/><c:ser><c:idx val="0"/><c:order val="0"/>
+    <c:errBars><c:errDir val="y"/><c:errBarType val="both"/><c:errValType val="cust"/><c:noEndCap val="0"/><c:plus><c:numRef><c:f>S!$C$1:$C$2</c:f></c:numRef></c:plus><c:minus><c:numRef><c:f>S!$D$1:$D$2</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:minus><c:spPr><a:ln w="31750"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr></c:errBars>
+    <c:val><c:numRef><c:f>S!$B$1:$B$2</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>4</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:lineChart>
+    <c:catAx><c:axId val="1"/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:axPos val="l"/><c:spPr><a:ln w="38100" cap="rnd"><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill><a:prstDash val="dash"/><a:headEnd type="oval"/><a:tailEnd type="triangle"/></a:ln></c:spPr><c:crossAx val="1"/></c:valAx></c:plotArea></c:chart></c:chartSpace>"#;
+    let old = parsed(x.as_bytes());
+    let change = |f: &dyn Fn(&mut Chart)| {
+        let mut n = old.clone();
+        f(&mut n);
+        let r = edit::update(x.as_bytes(), &n, &Theme::default()).unwrap();
+        (String::from_utf8(r.clone()).unwrap(), parsed(&r), n)
+    };
+    for k in 0..3 {
+        let (r, back, n) = change(&|g| {
+            let e = &mut g.groups[0].series[0].errors[0];
+            match k {
+                0 => e.color = Some(0xFF),
+                1 => (e.plus, e.minus) = (true, false),
+                _ => e.cap = false,
+            }
+        });
+        for t in ["<c:f>S!$C$1:$C$2</c:f>", "<c:f>S!$D$1:$D$2</c:f>", "w=\"31750\"", "<a:prstDash val=\"dash\"/>"] {
+            assert!(r.contains(t), "{k}: {t}: {r}");
+        }
+        assert_eq!(back.groups[0].series[0].errors, n.groups[0].series[0].errors, "{k}");
+    }
+    let ends = ["<a:prstDash val=\"dash\"/>", "<a:headEnd type=\"oval\"/>", "<a:tailEnd type=\"triangle\"/>", "w=\"38100\""];
+    for line in [AxisLine::Color(0x123456), AxisLine::None, AxisLine::Automatic] {
+        let (r, back, _) = change(&|g| g.y.line = line);
+        assert!(ends.iter().all(|t| r.contains(t)), "{line:?}: {r}");
+        assert_eq!(back.y.line, line);
+    }
 }

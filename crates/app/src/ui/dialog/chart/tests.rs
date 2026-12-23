@@ -312,3 +312,123 @@ fn letters_are_chosen_in_every_app() {
         assert_eq!((g.font.name.clone(), g.x.font.name.clone(), g.title_font.color, g.font.color), (None, None, None, Some(0xFF)));
     }
 }
+
+#[test]
+fn the_rarer_options_and_the_hidden_rows() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t2\t6\nmar\t4\t3\n");
+    b.paint();
+    b.app.edit(|e, w| e.show_rows(&mut w.workbook, 0, true, &[(2, 2)], false)).unwrap();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    let shown = |b: &Bench| -> usize {
+        let d = dialog(b);
+        let Some(Control::Chart(g, ..)) = d.content().rows(d).into_iter().flatten().find(|c| matches!(c, Control::Chart(..))) else { panic!("no preview") };
+        let n = g.series().next().unwrap().values.len();
+        n
+    };
+    write(&mut b, OVERLAP, "101");
+    act(&mut b, Act::Choose(TAB, 2));
+    assert!(dialog(&b).note.is_some());
+    write(&mut b, OVERLAP, "-20");
+    act(&mut b, Act::Choose(TAB, 2));
+    no_note(&b);
+    assert_eq!(shown(&b), 2, "without the hidden row");
+    act(&mut b, Act::Toggle(HIDDEN));
+    assert_eq!(shown(&b), 3);
+    act(&mut b, Act::Toggle(L_VALUE));
+    act(&mut b, Act::Toggle(L_CATEGORY));
+    act(&mut b, Act::Choose(L_SEPARATOR, 1));
+    act(&mut b, Act::Choose(TAB, 3));
+    act(&mut b, Act::Choose(AXIS, 1));
+    write(&mut b, A_STEP, "2");
+    act(&mut b, Act::Button(A_MORE));
+    act(&mut b, Act::Choose(A_TEXTS, 2));
+    act(&mut b, Act::Choose(A_MARKS, 2));
+    act(&mut b, Act::Choose(A_MINOR_MARKS, 1));
+    write(&mut b, A_MINOR_STEP, "3");
+    act(&mut b, Act::Choose(AXIS, 0));
+    assert!(dialog(&b).note.is_some(), "coarser than the main one");
+    write(&mut b, A_MINOR_STEP, "0,5");
+    act(&mut b, Act::Color(A_LINE, Some(0x123456)));
+    act(&mut b, Act::Choose(AXIS, 0));
+    no_note(&b);
+    act(&mut b, Act::Choose(A_CROSS, 2));
+    write(&mut b, A_AT, "2");
+    act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Choose(TREND, 1));
+    act(&mut b, Act::Choose(ERROR, 1));
+    act(&mut b, Act::Button(S_MORE));
+    write(&mut b, T_NAME, "Mía");
+    write(&mut b, BACKWARD, "0,5");
+    write(&mut b, INTERCEPT, "1");
+    act(&mut b, Act::Color(T_COLOR, Some(0xFF)));
+    act(&mut b, Act::Choose(E_SIDES, 1));
+    act(&mut b, Act::Toggle(E_CAP));
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let check = |g: &Chart| {
+        assert!(g.hidden_cells && g.groups[0].overlap == -20);
+        let s = g.series().next().unwrap();
+        assert_eq!((s.values.len(), s.labels.separator.as_deref()), (3, Some(", ")));
+        assert_eq!((g.y.ticks, g.y.marks, g.y.minor_marks, g.y.minor_step, g.y.line), (Ticks::High, Marks::Out, Marks::In, Some(0.5), AxisLine::Color(0x123456)));
+        assert_eq!((g.x.cross, g.x.marks), (Some(2.), Marks::None));
+        let t = &s.trends[0];
+        assert_eq!((t.name.as_deref(), t.backward, t.intercept, t.color), (Some("Mía"), 0.5, Some(1.), Some(0xFF)));
+        assert_eq!((s.errors[0].plus, s.errors[0].minus, s.errors[0].cap), (true, false, false));
+    };
+    check(&drawings(&mut b)[0]);
+    b.app.make(Action::Undo);
+    let g = drawings(&mut b).remove(0);
+    assert!(!g.hidden_cells && g.x.cross.is_none() && g.series().all(|s| s.trends.is_empty()));
+    b.app.make(Action::Redo);
+    check(&drawings(&mut b)[0]);
+}
+
+#[test]
+fn a_minor_step_that_was_not_touched_does_not_stop_anybody() {
+    use std::sync::Arc;
+    let open = |x: (f64, f64), y: (f64, f64)| {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("mes\ta\nene\t1\nfeb\t2\n");
+        b.app.make(Action::Chart(0));
+        b.paint();
+        let v = b.app.sheet_view().unwrap();
+        for o in &mut Arc::make_mut(&mut v.workbook.sheets[0]).objects {
+            if let Object::Chart(g) = &mut o.content {
+                let g = Arc::make_mut(g);
+                (g.x.step, g.x.minor_step) = (Some(x.0), Some(x.1));
+                (g.y.step, g.y.minor_step) = (Some(y.0), Some(y.1));
+            }
+        }
+        act(&mut b, Act::Open(Open::Chart));
+        act(&mut b, Act::Choose(TAB, 3));
+        b
+    };
+    // An axis of dates, by months with marks by weeks, and one with both the same.
+    let mut b = open((1., 7.), (2., 2.));
+    write(&mut b, A_TITLE, "Meses");
+    act(&mut b, Act::Choose(AXIS, 1));
+    no_note(&b);
+    write(&mut b, A_TITLE, "Euros");
+    act(&mut b, Act::Choose(TAB, 2));
+    no_note(&b);
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    assert_eq!(drawings(&mut b)[0].y.title.as_deref(), Some("Euros"));
+    // Only the main one changes: the other one, which no longer suits, goes back to automatic.
+    let mut b = open((1., 7.), (5., 1.));
+    act(&mut b, Act::Choose(AXIS, 1));
+    write(&mut b, A_STEP, "0,5");
+    act(&mut b, Act::Button(A_MORE));
+    no_note(&b);
+    assert_eq!(dialog(&b).text(A_MINOR_STEP), "");
+    // Typed too big, it is said.
+    write(&mut b, A_MINOR_STEP, "3");
+    act(&mut b, Act::Accept);
+    assert!(dialog(&b).note.is_some());
+}
