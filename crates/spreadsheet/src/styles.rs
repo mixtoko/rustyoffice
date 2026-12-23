@@ -123,6 +123,8 @@ pub struct Styles {
     styles: Vec<Style>,
     pub dxf: Vec<Dxf>,
     pub slicer_styles: Vec<crate::slicer_styles::SlicerStyle>,
+    /// The styles of tables and pivot tables that are not of Excel.
+    pub own_styles: Vec<crate::own_styles::OwnStyle>,
     pub indexed: Vec<Color>,
     pub unknown: usize,
     /// Named cell styles.
@@ -244,27 +246,29 @@ impl Styles {
         };
         Some(mix(bg.unwrap_or(0xFFFFFF), fg.unwrap_or(0), k))
     }
-    fn read_border(&self, n: &Node) -> Border {
-        let l = |k: &str, k2: &str| {
-            let x = n.child(k).or(n.child(k2))?;
-            let t = match x.attr("style")? {
-                "none" => return None,
-                "medium" => Stroke::Medium,
-                "thick" => Stroke::Thick,
-                "double" => Stroke::Double,
-                "dotted" => Stroke::Points,
-                "hair" => Stroke::Hair,
-                "dashDot" => Stroke::DashDot,
-                "dashDotDot" => Stroke::DashDotDot,
-                "mediumDashed" => Stroke::MediumDashed,
-                "mediumDashDot" => Stroke::MediumDashDot,
-                "mediumDashDotDot" => Stroke::MediumDashDotDot,
-                "slantDashDot" => Stroke::SlantDashDot,
-                s if s.to_ascii_lowercase().contains("dash") => Stroke::Dashed,
-                _ => Stroke::Thin,
-            };
-            Some((t, x.child("color").and_then(|c| self.color(c)).unwrap_or(0)))
+    /// One side of a border, by its name.
+    pub(crate) fn read_side(&self, n: &Node, side: &str) -> Side {
+        let x = n.child(side)?;
+        let t = match x.attr("style")? {
+            "none" => return None,
+            "medium" => Stroke::Medium,
+            "thick" => Stroke::Thick,
+            "double" => Stroke::Double,
+            "dotted" => Stroke::Points,
+            "hair" => Stroke::Hair,
+            "dashDot" => Stroke::DashDot,
+            "dashDotDot" => Stroke::DashDotDot,
+            "mediumDashed" => Stroke::MediumDashed,
+            "mediumDashDot" => Stroke::MediumDashDot,
+            "mediumDashDotDot" => Stroke::MediumDashDotDot,
+            "slantDashDot" => Stroke::SlantDashDot,
+            s if s.to_ascii_lowercase().contains("dash") => Stroke::Dashed,
+            _ => Stroke::Thin,
         };
+        Some((t, x.child("color").and_then(|c| self.color(c)).unwrap_or(0)))
+    }
+    fn read_border(&self, n: &Node) -> Border {
+        let l = |k: &str, k2: &str| self.read_side(n, if n.child(k).is_some() { k } else { k2 });
         let on = |k: &str| matches!(n.attr(k), Some("1" | "true"));
         Border {
             left: l("left", "start"),
@@ -344,6 +348,7 @@ impl Styles {
         e.cell_styles = crate::cell_styles::read(n);
         e.dxf = list("dxfs").iter().map(|d| e.read_dxf(d)).collect();
         e.slicer_styles = crate::slicer_styles::read(&e, n);
+        e.own_styles = crate::own_styles::read(&e, n);
         e
     }
     /// A differential format.

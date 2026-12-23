@@ -699,3 +699,37 @@ fn find_and_replace_in_all_slides() {
     let mut e = b.reread();
     assert_eq!(e.find("Un perro", true).len(), 2);
 }
+
+/// One without slides is opened, exported and converted with a blank one, and it is not changed.
+#[test]
+fn a_presentation_without_slides() {
+    let d = testdir::TempDir::new("no-slides");
+    let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
+    for (part, a, b) in [("ppt/presentation.xml", "<p:sldIdLst>", "</p:sldIdLst>"), ("ppt/_rels/presentation.xml.rels", "<Relationship Id=\"rId2\"", "/>")] {
+        let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+        let i = x.find(a).unwrap();
+        let end = i + x[i..].find(b).unwrap() + b.len();
+        q.set(part, format!("{}{}", &x[..i], &x[end..]).into_bytes());
+    }
+    let (p, bytes) = (d.join("none.pptx"), q.write().unwrap());
+    std::fs::write(&p, &bytes).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert!(!b.app.tabs[0].is_modified());
+    // It has the places of its layout, and it is shown.
+    assert_eq!((b.ids().len(), b.vl().num()), (2, 1));
+    b.press_key(Key::F5, false, false);
+    assert!(b.app.show.is_some());
+    b.press_key(Key::Esc, false, false);
+    assert!(b.app.show.is_none() && !b.app.tabs[0].is_modified());
+    for to in ["a.pdf", "a.odp", "a.pptx"] {
+        crate::convert(&p, &d.join(to), to.ends_with("pdf")).unwrap();
+    }
+    assert!(crate::formats::read(&d.join("a.odp")).is_ok());
+    assert_eq!(std::fs::read(&p).unwrap(), bytes);
+    // Damaged, it is still an error.
+    q.set("ppt/presentation.xml", b"<p:presentation".to_vec());
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    assert!(crate::convert(&p, &d.join("b.pdf"), true).is_err());
+}

@@ -121,6 +121,7 @@ mod tables_ods;
 pub mod pivot_charts;
 pub mod slicers;
 mod slicers_edit;
+mod own_styles;
 pub mod slicer_styles;
 pub mod timelines;
 pub use tables_edit::Settings as TableSettings;

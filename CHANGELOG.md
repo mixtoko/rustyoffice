@@ -4,6 +4,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- **RustyCalc: the table and pivot table styles a workbook has of its own are painted**, also in the PDF and saved as ODS. They were seen
+  without any look.
+- **A presentation without any slide did not open.** It opens with a blank one, of its own design.
+- ODS: the same picture in several sheets is saved once, not once for each sheet, also as XLSX.
+- RustyImpress: a font inside a presentation that says that it may not be embedded no longer goes into another one with the slides that are
+  copied or inserted. It is said.
+
 ## [0.6.1-alpha] - 2026-12-23
 
 ### Fixed first

@@ -1718,7 +1718,7 @@ fn button_side(b: Rect, z: f32) -> Option<f32> {
 
 /// How a cell of a table looks with the table's style.
 fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_styles::Look> {
-    h.styled(&l.styles.theme, f, c)
+    h.styled(&l.styles, f, c)
 }
 
 #[cfg(test)]

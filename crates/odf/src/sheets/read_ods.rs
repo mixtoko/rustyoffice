@@ -254,6 +254,8 @@ struct Ods {
     warnings: Vec<String>,
     /// Package images that must be copied: path in the ODS → name in the XLSX.
     media: Vec<(String, String)>,
+    /// Where each one is in `media`.
+    media_places: HashMap<String, usize>,
     read_images: Vec<(String, Vec<u8>)>,
     signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
     /// The part of each picture of those, by where it is.
@@ -2392,7 +2394,12 @@ impl Ods {
         });
     }
     /// Notes a picture of the package to be copied; returns its path in the XLSX.
+    /// The same one in several places is a single file.
     fn media_target(&mut self, path: String) -> String {
+        if let Some(i) = self.media_places.get(&path) {
+            return self.media[*i].1.clone();
+        }
+        self.media_places.insert(path.clone(), self.media.len());
         let ext: String = path.rsplit(['.', '/']).next().unwrap_or("").to_ascii_lowercase();
         let ext = if path.contains('.') && (1..=4).contains(&ext.len()) && ext.bytes().all(|b| b.is_ascii_alphanumeric()) { ext } else { "png".into() };
         let target = format!("xl/media/imagen{}.{ext}", self.media.len() + 1);

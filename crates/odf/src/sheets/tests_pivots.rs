@@ -338,7 +338,7 @@ fn styles_through_ods() {
     d.rows = vec![0];
     d.values = vec![Data::new(1, Function::Sum)];
     e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
-    let look = |l: &spreadsheet::Workbook| (0..6).flat_map(|f| (0..3).map(move |c| (f, c))).map(|(f, c)| (l.sheets[1].styled(&l.styles.theme, f, c), l.styles.style(l.sheets[1].style(f, c)).fill)).collect::<Vec<_>>();
+    let look = |l: &spreadsheet::Workbook| (0..6).flat_map(|f| (0..3).map(move |c| (f, c))).map(|(f, c)| (l.sheets[1].styled(&l.styles, f, c), l.styles.style(l.sheets[1].style(f, c)).fill)).collect::<Vec<_>>();
     let before = look(&l);
     assert!(before.iter().any(|x| x.0.is_some_and(|x| x.fill.is_some())) && before.iter().all(|x| x.1.is_none()));
     let ready = spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();

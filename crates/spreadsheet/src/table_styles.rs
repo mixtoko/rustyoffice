@@ -5,7 +5,8 @@
 //! text colour and the other six the accents. The look of a cell is made like Excel does: the
 //! whole table, then column and row stripes, first and last column, header and totals rows;
 //! what comes later wins.
-use crate::styles::{Side, Stroke};
+use crate::styles::{Side, Stroke, Styles};
+use crate::own_styles::stripe;
 use crate::{Range, Table};
 use ooxml::theme::{tint, Color, Theme};
 
@@ -30,15 +31,23 @@ pub(crate) struct Element {
 }
 
 /// A whole style.
-#[derive(Clone, Copy, Default)]
-struct Style {
-    whole: Element,
-    column_stripe: Element,
-    row_stripe: Element,
-    first_column: Element,
-    last_column: Element,
-    header: Element,
-    totals: Element,
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Style {
+    pub whole: Element,
+    pub column_stripe: Element,
+    pub row_stripe: Element,
+    pub first_column: Element,
+    pub last_column: Element,
+    pub header: Element,
+    pub totals: Element,
+    /// Only those that somebody made have the rest.
+    pub second_column_stripe: Element,
+    pub second_row_stripe: Element,
+    /// First and last cell of the header and of the totals.
+    pub corners: [Element; 4],
+    /// Columns and rows that each stripe takes: the first and the second one of the columns, and
+    /// of the rows. Zero is one.
+    pub sizes: [u32; 4],
 }
 
 /// What a table shows of its style.
@@ -234,17 +243,22 @@ pub(crate) fn paint(o: &mut Look, e: &Element, r: Range, f: u32, c: u32) {
 
 /// Look of cell (f, c) of a table in `r` with that style and options.
 pub fn look_in(name: &str, theme: &Theme, o: Options, r: Range, f: u32, c: u32) -> Option<Look> {
-    let s = style(name, theme)?;
+    Some(look_of(&style(name, theme)?, o, r, f, c))
+}
+fn look_of(s: &Style, o: Options, r: Range, f: u32, c: u32) -> Look {
     let mut x = Look::default();
     paint(&mut x, &s.whole, r, f, c);
     let header = o.header && f == r.f0;
     let totals = o.totals && f == r.f1 && r.f1 > r.f0;
     let data = Range { f0: r.f0 + o.header as u32, f1: r.f1.saturating_sub(o.totals as u32), ..r };
-    if o.banded_columns && !header && !totals && (c - r.c0) % 2 == 0 && data.f0 <= data.f1 {
-        paint(&mut x, &s.column_stripe, Range { c0: c, c1: c, ..data }, f, c);
+    let [c1, c2, r1, r2] = s.sizes;
+    if o.banded_columns && !header && !totals && data.f0 <= data.f1 {
+        let (k, a, b) = stripe(c - r.c0, [c1, c2]);
+        paint(&mut x, [&s.column_stripe, &s.second_column_stripe][k], Range { c0: r.c0 + a, c1: (r.c0 + b).min(r.c1), ..data }, f, c);
     }
-    if o.banded_rows && !header && !totals && f >= data.f0 && (f - data.f0) % 2 == 0 {
-        paint(&mut x, &s.row_stripe, Range { f0: f, f1: f, ..r }, f, c);
+    if o.banded_rows && !header && !totals && f >= data.f0 {
+        let (k, a, b) = stripe(f - data.f0, [r1, r2]);
+        paint(&mut x, [&s.row_stripe, &s.second_row_stripe][k], Range { f0: data.f0 + a, f1: (data.f0 + b).min(data.f1), ..r }, f, c);
     }
     if o.first_column && c == r.c0 {
         paint(&mut x, &s.first_column, Range { c1: c, ..r }, f, c);
@@ -258,28 +272,32 @@ pub fn look_in(name: &str, theme: &Theme, o: Options, r: Range, f: u32, c: u32) 
     if totals {
         paint(&mut x, &s.totals, Range { f0: f, ..r }, f, c);
     }
-    Some(x)
+    for (k, _) in [(0, header && c == r.c0), (1, header && c == r.c1), (2, totals && c == r.c0), (3, totals && c == r.c1)].into_iter().filter(|k| k.1) {
+        paint(&mut x, &s.corners[k], Range::single(f, c), f, c);
+    }
+    x
 }
 
 impl crate::Sheet {
     /// Look of a cell by the style of the table or pivot table it is in.
-    pub fn styled(&self, theme: &Theme, f: u32, c: u32) -> Option<Look> {
+    pub fn styled(&self, styles: &Styles, f: u32, c: u32) -> Option<Look> {
         if self.tables.is_empty() && self.pivot_looks.is_empty() {
             return None;
         }
         match self.tables.iter().find(|t| t.range.contains(f, c)) {
-            Some(t) => look(t, theme, f, c),
+            Some(t) => look(t, styles, f, c),
             None => self.pivot_looks.iter().flatten().find_map(|p| p.at(f, c)),
         }
     }
 }
 
 /// Look of cell (f, c) of a table, if it is inside and has a style.
-pub fn look(t: &Table, theme: &Theme, f: u32, c: u32) -> Option<Look> {
+pub fn look(t: &Table, styles: &Styles, f: u32, c: u32) -> Option<Look> {
     if !t.range.contains(f, c) {
         return None;
     }
-    look_in(t.style.as_deref()?, theme, Options::of(t), t.range, f, c)
+    let name = t.style.as_deref()?;
+    look_in(name, &styles.theme, Options::of(t), t.range, f, c).or_else(|| Some(look_of(&styles.own_style(name)?.table, Options::of(t), t.range, f, c)))
 }
 
 #[cfg(test)]
