@@ -16,6 +16,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- **A workbook made by LibreOffice, saved with another sheet in front, could not be opened again**: its sheet was
+  written with the same attribute twice.
+- **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
+  merged cells, notes and validations follow. It was refused before.
+- A row or column put inside of what a VLOOKUP, INDEX or MATCH reads recalculates it at once.
+- What is typed in a cell as `+A1*2`, `-B3+4` or `+sum(A1:A3)` is a formula; `25:00` is a time of more than a day, `1e3` a number and
+  `0 1/2` or `3 1/4` a fraction.
+- The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.
+- The sum of several dates, or of dates and amounts, is seen as a number and not as a date.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
