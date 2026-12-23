@@ -259,6 +259,10 @@ impl App {
     }
     /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
     fn damaged(&mut self) -> bool {
+        let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Sheet(_)) && !p.is_loading && !p.modify.locked && excel(&p.path) && p.warnings.iter().any(|a| a == ::spreadsheet::DAMAGED)) {
+            return true;
+        }
         let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         // One that asks for a password to be changed is not written over without it.
         if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && !p.modify.locked && docx(&p.path)) || !self.load_editing() {

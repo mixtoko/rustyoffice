@@ -16,8 +16,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
-- **A workbook made by LibreOffice, saved with another sheet in front, could not be opened again**: its sheet was
-  written with the same attribute twice.
+- **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed
+  that sheet empty, although nothing was lost. Opening one of those says so, and saving it repairs it.
 - **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
   merged cells, notes and validations follow. It was refused before.
 - A row or column put inside of what a VLOOKUP, INDEX or MATCH reads recalculates it at once.
