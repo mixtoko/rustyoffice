@@ -58,7 +58,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
   align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
 - Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
-- **LibreOffice calculates the captions and the table formulas of our ODT files**: it showed every caption with the number 0 and the totals as a wrong expression. The plain text is also its default style, and not one more.
+- **LibreOffice calculates the table formulas of our ODT files, and renumbers their captions**: it showed the totals as a wrong expression, and the captions kept their numbers when one was added or removed. The plain text is also its default style, and not one more.
 - Changing the format of everything in a long document (bold, alignment, spacing, lists), undoing it, replacing a word everywhere
   and cutting it all no longer take longer the longer the document: at 1,000 pages, over ten times less.
 - Inserting and deleting rows and columns in sheets with formulas or tables takes about half as long. Numbers are written faster

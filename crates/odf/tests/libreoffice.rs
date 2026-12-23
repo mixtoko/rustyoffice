@@ -83,7 +83,7 @@ fn libreoffice_reads_what_we_write() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The captions were all number 0, the total of a table was an error and the plain text had
+/// The captions were not renumbered, the total of a table was an error and the plain text had
 /// a style of its own.
 #[test]
 fn libreoffice_calculates_what_we_write() {
