@@ -466,7 +466,7 @@ impl App {
         if picks.is_empty() {
             return false;
         }
-        let d = match self.sheet_arrow(k) {
+        let d = match k {
             Key::Delete | Key::Backspace if !m.ctrl => {
                 self.remove_picks();
                 return true;
