@@ -314,3 +314,28 @@ fn table_properties_not_touched_stay_as_they_were() {
         assert!(x.contains(&format!("w:tblW w:w=\"{v}\" w:type=\"pct\"")) && x.contains("w:jc w:val=\"center\"") && x.matches("<w:tblHeader w:val=\"1\"/>").count() == 120, "{}", &x[..1500]);
     }
 }
+
+#[test]
+fn the_title_of_the_alphabetical_index_stays() {
+    let page = |_: u32| Some(1);
+    let mut e = editor_with(&format!("{}{}", p("Las manzanas"), p("Fin")));
+    let s = at(e.start().p, 3);
+    e.insert_index_entry(s, "manzana", "").unwrap();
+    e.insert_alphabetical_index(s, "Mis palabras", true, &page).unwrap();
+    for _ in 0..2 {
+        let s = (e.start(), e.start());
+        e.update_all(s, &page).unwrap();
+        assert_eq!(texts(&e), ["Mis palabras", "M", "manzana, 1", "Las manzanas", "Fin"]);
+        assert_eq!(e.alphabetical_index_title().as_deref(), Some("Mis palabras"));
+        let x = part(&mut e, "word/document.xml");
+        assert_eq!((x.matches("INDEX").count(), x.matches("w:val=\"28\"").count()), (1, 1), "{x}");
+    }
+    // Without a title or without letters nothing of the index is taken for one.
+    for letters in [true, false] {
+        let s = (e.start(), e.start());
+        e.insert_alphabetical_index(s, "", letters, &page).unwrap();
+        e.update_all(s, &page).unwrap();
+        assert_eq!(texts(&e).len(), if letters { 4 } else { 3 });
+        assert_eq!(e.alphabetical_index_title(), None);
+    }
+}

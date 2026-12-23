@@ -153,3 +153,19 @@ fn in_a_text_box() {
     let style = frame.split("draw:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
     assert!(x.contains(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\" style:parent-style-name=\"Frame\"")), "{x}");
 }
+
+/// Word needs a paragraph to end a section after a table: it takes no room, or a table as high as
+/// its page (an envelope) would leave an empty page after it.
+#[test]
+fn after_a_table_the_end_of_its_section_takes_no_room() {
+    let body = r#"<table:table table:name="T"><table:table-column/><table:table-row><table:table-cell><text:p>uno</text:p></table:table-cell></table:table-row></table:table><text:p text:style-name="PO">dos</text:p>"#;
+    let r = to_docx(&odt("", AUTOS, body, MASTER_PAGES)).unwrap();
+    well_formed(&r.bytes);
+    let e = Editor::new(r.bytes.clone()).unwrap();
+    assert_eq!(e.doc.sections.len(), 2);
+    let Some(document::Block::Paragraph(p)) = e.doc.sections[0].blocks.last() else { panic!() };
+    assert!(matches!(p.prop.line_spacing, document::LineRule::Exact(h) if h <= 1.) && p.prop.after == 0., "{:?}", p.prop);
+    // And it is not written back.
+    let x = content(&from_docx(&r.bytes).unwrap().bytes);
+    assert_eq!(x.matches("<text:p").count(), 2, "{x}");
+}
