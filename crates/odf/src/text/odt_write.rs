@@ -794,10 +794,11 @@ impl OdtWriter<'_> {
             o.push_str("<style:style style:name=\"Frame\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/></style:style>");
         }
         o.push_str(&super::typography::odt_line_numbering_xml(d));
+        let usual = NoteNumbers::usual();
         for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
             let more = super::references::odt_note_rules(n, k == 1);
             // The space after the number of a note is part of its text in DOCX, not here.
-            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-suffix=\" \" {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { "decimal" } else { &n.format }), n.start.max(1) - 1);
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-suffix=\" \" {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { &usual[k].format } else { &n.format }), n.start.max(1) - 1);
         }
         o
     }
