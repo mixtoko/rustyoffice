@@ -365,7 +365,7 @@ impl DocReader<'_> {
             self.e.apply_char(&mut end, r);
         }
         let mark = p.num.and_then(|(id, l)| {
-            let (text, number) = self.n.next_mark(id, l)?;
+            let (text, number) = self.n.next_mark(id, l, crate::lang::name(end.lang).as_deref().unwrap_or_default())?;
             let nv = self.n.level(id, l)?.clone();
             let mut c = end.clone();
             c.underline = None;
