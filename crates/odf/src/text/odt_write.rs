@@ -211,6 +211,9 @@ fn settings(d: &Doc, marks: bool) -> String {
         let _ = write!(o, "<config:config-item config:name=\"{k}\" config:type=\"boolean\">{v}</config:config-item>");
     };
     own.into_iter().for_each(|(k, v)| put(k, v));
+    if super::fonts::carried(&d.fonts) {
+        put("EmbedFonts", true);
+    }
     if !d.rules.is_empty() {
         d.rules.iter().for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
         if marks && !d.rules.iter().any(|r| r.0 == super::marks::RULE) {
@@ -364,7 +367,6 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
     }
     common_styles.push_str(&e.cites.configuration(d));
-    let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
     let changes = if e.changes.is_empty() && !d.recording { String::new() } else { format!("<text:tracked-changes{}>{}</text:tracked-changes>", if d.recording { "" } else { " text:track-changes=\"false\"" }, e.changes) };
     let changes = if e.sequences.is_empty() {
         changes
@@ -380,10 +382,14 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         format!("<text:sequence-decls>{d}</text:sequence-decls>{changes}")
     };
     let changes = changes + &e.used_fields.declarations(d);
+    let (mut font_lines, mut font_parts) = (String::new(), vec![]);
+    let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, Some((&mut font_lines, &mut font_parts)));
     let content = format!(
         "{X}<office:document-content {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:text>{changes}{body}</office:text></office:body></office:document-content>",
         e.autos_c.xml
     );
+    // Each file is told once.
+    let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, None);
     let styles = format!(
         "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
         e.autos_s.xml
@@ -429,6 +435,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", xml_escape(path));
         parts.push((path.clone(), picture.to_vec()));
     }
+    manifest += &font_lines;
+    parts.extend(font_parts);
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
     for w in std::mem::take(&mut e.objects).into_all() {
         manifest.push_str(&w.manifest);

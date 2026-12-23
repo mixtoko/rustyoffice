@@ -558,6 +558,9 @@ impl App {
         (p.modify, p.password) = (modify, protection);
         if !elsewhere && !h.info.path.as_os_str().is_empty() {
             p.path = h.info.path.clone();
+            if let View::Sheet(v) = &mut p.view {
+                v.saved_as(crate::formats::measures_columns(&p.path));
+            }
             // If the original changed after the copy, saving will ask before overwriting it.
             p.stamp = h.info.stamp;
             if let Some(k) = p.password.clone() {

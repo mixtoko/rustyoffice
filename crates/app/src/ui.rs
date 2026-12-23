@@ -800,6 +800,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             })
             .map_err(e)?;
             l.set_folder(path);
+            l.measured = crate::formats::measures_columns(path);
             let mut warnings = conv;
             if l.books.list.iter().any(|b| b.is_file) {
                 warnings.push("lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)".into());

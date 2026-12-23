@@ -242,7 +242,7 @@ fn seen(p: &Program, again: bool) {
                 let Some(x) = samples.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) else { break };
                 let from = dir.join(format!("{}.{}", x.name, p.own));
                 std::fs::write(&from, if p.own == "odg" { odf::slides::from_pptx_drawing(&x.ooxml).unwrap().bytes } else { x.ooxml.clone() }).unwrap();
-                rustyoffice::convert(&from, &dir.join(format!("{}.ours.pdf", x.name)), true).unwrap_or_else(|e| panic!("{}: {e}", x.name));
+                rustyoffice::pdf_as_on_screen(&from, &dir.join(format!("{}.ours.pdf", x.name))).unwrap_or_else(|e| panic!("{}: {e}", x.name));
                 for ext in p.formats {
                     let to = dir.join(format!("{}-{ext}.{ext}", x.name));
                     let lost = rustyoffice::convert(&from, &to, false).unwrap_or_else(|e| panic!("{} in {ext}: {e}", x.name));
@@ -264,7 +264,7 @@ fn seen(p: &Program, again: bool) {
         for f in &files {
             let f = back.join(f.file_name().unwrap());
             if f.exists() {
-                rustyoffice::convert(&f, &out.join(f.with_extension("pdf").file_name().unwrap()), true).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+                rustyoffice::pdf_as_on_screen(&f, &out.join(f.with_extension("pdf").file_name().unwrap())).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             }
         }
     } else {

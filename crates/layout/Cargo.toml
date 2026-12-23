@@ -10,5 +10,6 @@ document.workspace=true
 ooxml.workspace=true
 spellcheck.workspace=true
 [dev-dependencies]
+fontfile.workspace=true
 testdir.workspace=true
 image={version="0.25",default-features=false,features=["png"]}

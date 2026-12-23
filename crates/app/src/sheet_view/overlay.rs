@@ -42,14 +42,28 @@ const TRACE: u32 = 0x1F5FD0;
 const TRACE_ERROR: u32 = 0xD03020;
 
 impl SheetView {
+    /// The workbook is now in a file that measures its columns, or in one that counts digits: its pages change.
+    pub fn saved_as(&mut self, measured: bool) {
+        if self.workbook.measured != measured {
+            self.workbook.measured = measured;
+            self.overlay.invalidate();
+        }
+    }
     pub fn show_breaks(&mut self, on: bool) {
         self.overlay.breaks = on;
         self.overlay.invalidate();
     }
     fn overlay_layout(&mut self, h: &Arc<Sheet>, f: &mut Fonts) {
         if self.overlay.breaks && self.overlay.layout.is_none() {
-            self.overlay.layout = Some(self.page_layout(h, None, f));
+            let wider = self.on_print(f);
+            self.overlay.layout = Some(self.page_layout(h, None, wider, f));
         }
+    }
+    /// The columns of each page across, as its lines are drawn on the sheet.
+    #[cfg(test)]
+    pub(super) fn breaks_seen(&mut self, h: &Arc<Sheet>, f: &mut Fonts) -> Vec<(u32, u32)> {
+        self.overlay_layout(h, f);
+        self.overlay.layout.as_ref().unwrap().as_ref().unwrap().areas[0].2.clone()
     }
     /// The page break line under the mouse: rows or columns, and the row or column after it.
     pub fn break_at(&self, x: f32, y: f32) -> Option<(bool, u32)> {

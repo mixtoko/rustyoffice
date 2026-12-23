@@ -18,6 +18,24 @@ fn sample() -> NewFont {
 }
 
 #[test]
+fn the_owner_says_if_it_may_be_carried() {
+    let b = sample().build().unwrap();
+    let e = (0..).map(|i| 12 + 16 * i).find(|i| b[*i..].starts_with(b"OS/2")).unwrap();
+    let at = u32::from_be_bytes(b[e + 8..e + 12].try_into().unwrap()) as usize + 8;
+    let says = |k: u16| {
+        let mut b = b.clone();
+        b[at..at + 2].copy_from_slice(&k.to_be_bytes());
+        may_be_carried(&b)
+    };
+    assert!([0, 4, 8, 0x100, 0x104, 6, 0xA].iter().all(|k| says(*k)));
+    assert!([2, 0x102, 0x200, 0x208].iter().all(|k| !says(*k)));
+    // Cut anywhere, or with its table out of the file, it says nothing.
+    let mut out = b.clone();
+    out[e + 8..e + 12].fill(0xFF);
+    assert!(may_be_carried(&out) && (0..b.len()).step_by(7).all(|n| may_be_carried(&b[..n])));
+}
+
+#[test]
 fn written_and_read_again() {
     let b = sample().build().unwrap();
     let p = Program::parse(b.clone(), &mut MAX_WORK.clone()).unwrap();

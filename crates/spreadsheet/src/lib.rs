@@ -58,6 +58,7 @@ mod painted;
 mod pivot_edit;
 mod pivot_details;
 mod pivot_layout;
+mod pivot_styles;
 mod places;
 mod plain;
 pub use pivot_edit::Target;
@@ -484,6 +485,8 @@ pub struct Sheet {
     pub(crate) pivot_parts: Vec<String>,
     /// What the lines of the compact ones are of.
     pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
+    /// How each pivot table is painted, in the same order; nothing if it has no built-in style.
+    pub(crate) pivot_looks: Vec<Option<Arc<pivot_styles::PivotLook>>>,
     /// Part, name and field buttons of each pivot table, for its charts.
     pub(crate) pivot_buttons: Vec<(String, String, Vec<String>)>,
     /// Grouped rows and columns.
@@ -543,6 +546,7 @@ impl Default for Sheet {
             pivots: vec![],
             pivot_parts: vec![],
             pivot_layouts: vec![],
+            pivot_looks: vec![],
             pivot_buttons: vec![],
             outline: Default::default(),
             warnings: vec![],
@@ -746,6 +750,9 @@ pub struct Workbook {
     pub calculation: calculation::Calculation,
     /// Other workbooks that the formulas read.
     pub books: Arc<books::Books>,
+    /// Its columns are as wide on paper as on screen, as those of OpenDocument, which measures them. Excel
+    /// counts them in digits, and a digit is not as wide for a printer.
+    pub measured: bool,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.

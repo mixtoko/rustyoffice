@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
+  that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
+  without them, of fixed width). The fonts inside go from DOCX to ODT and back, if they allow it.
+- **RustyCalc shows pivot tables with their style**, the 84 of Excel, on screen, on paper and in PDF: headers, groups, subtotals,
+  totals, filters and stripes. In ODS other programs see it as the format of the cells.
 - **An RTF goes on being an RTF**: Ctrl+S writes the file that was opened, instead of always offering a DOCX. If something in it is
   not kept (custom properties, framed paragraphs, objects inside…), it says what before writing over it. Once it has been saved by
   hand, automatic saving saves it too, while it loses nothing new.
@@ -18,6 +23,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **The columns of an Excel workbook are as wide on paper as Excel prints them**, by the digits of its font: 5 to 7 % more than on
+  screen with the usual ones. Pages end in the same column, and fitting to pages gives the same scale. A sheet with settings for its
+  pages that do not say the paper is Letter, as in Excel.
+- In PDF import, superscripts and the marks of the notes stay at their height, justified paragraphs end where they did, and small
+  letters at the side of a title are a text of their own.
 - **ODT: rejecting in LibreOffice something inserted that had a note or a table left them there.** And an index deleted whole left empty
   paragraphs when it was accepted, and lost its styles when it was rejected.
 - **ODT: rows of a table inserted or deleted with tracked changes are read and saved as such**, and so is a page number.

@@ -110,6 +110,32 @@ pub(super) fn built_in(name: &str) -> bool {
     k("Light", 21) || k("Medium", 28) || k("Dark", 11)
 }
 
+/// What a pivot table shows of its style, and how Excel calls it.
+const PIVOT_LOOKS: [(&str, &str); 4] = [("row-headers", "showRowHeaders"), ("column-headers", "showColHeaders"), ("rows", "showRowStripes"), ("columns", "showColStripes")];
+
+fn built_in_pivot(name: &str) -> bool {
+    let k = |p: &str| name.strip_prefix("PivotStyle").and_then(|s| s.strip_prefix(p)).is_some_and(|s| (1..=28).any(|k| k.to_string() == s));
+    k("Light") || k("Medium") || k("Dark")
+}
+/// The attributes for the style of a pivot table.
+pub(super) fn pivot_look(t: &Node) -> String {
+    let Some(i) = t.child("pivotTableStyleInfo") else { return String::new() };
+    let Some(s) = i.attr("name").filter(|s| built_in_pivot(s)) else { return String::new() };
+    let on: Vec<&str> = PIVOT_LOOKS.iter().filter(|(_, k)| matches!(i.attr(k), Some("1" | "true"))).map(|x| x.0).collect();
+    format!(" ro:style=\"{s}\" ro:show=\"{}\"", on.join(" "))
+}
+/// The element for it. In a file of another program the cells already have the look it gives them.
+pub(super) fn pivot_style(n: &Node) -> String {
+    let name = n.attr("style").filter(|s| built_in_pivot(s));
+    let on = |k: &str| match (name, n.attr("show")) {
+        (Some(_), Some(v)) => v.split(' ').any(|x| x == k),
+        _ => k.ends_with("headers"),
+    };
+    let name = name.map(|s| format!(" name=\"{s}\"")).unwrap_or_default();
+    let shown: String = PIVOT_LOOKS.iter().map(|(k, a)| format!(" {a}=\"{}\"", on(k) as u8)).collect();
+    format!("<pivotTableStyleInfo{name}{shown} showLastColumn=\"1\"/>")
+}
+
 /// The attributes and the elements for the range of a `table` part.
 pub(super) fn odf(t: &Node) -> (String, String) {
     let info = t.child("tableStyleInfo");

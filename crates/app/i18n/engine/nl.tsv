@@ -1157,3 +1157,5 @@ las propiedades propias y las variables del documento se pierden	de aangepaste e
 las viñetas con imagen quedan con otro signo	opsommingstekens met een afbeelding krijgen een ander teken
 los cambios de formato registrados se dan por aceptados	bijgehouden opmaakwijzigingen gelden als geaccepteerd
 los párrafos dentro de un marco quedan en su sitio del texto	alinea's in een kader blijven op hun plaats in de tekst
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Een lettertype in het document is beschadigd of te groot: het wordt niet mee opgeslagen.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Een lettertype in het document mag niet worden ingesloten: het wordt niet mee opgeslagen.
