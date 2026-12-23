@@ -720,8 +720,8 @@ impl Reader<'_> {
             _ => Kind::Normal,
         };
         let steps = |v: f32, step: f32| (v / step).round().clamp(0., 9.) as u8;
-        let item = p.prop.num.map(|(list, level)| {
-            let mark = p.mark.as_ref().map_or("", |m| m.text.trim());
+        let item = p.prop.num.zip(p.list_mark()).map(|((list, level), m)| {
+            let mark = m.text.trim();
             let digits: String = mark.trim_end_matches(['.', ')']).rsplit(['.', '(']).next().unwrap_or("").to_string();
             let ordered = mark.chars().any(char::is_alphanumeric) && mark != "o";
             self.lost.lists |= ordered && digits.parse::<u32>().is_err();

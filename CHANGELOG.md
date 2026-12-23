@@ -8,12 +8,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The accessibility check is in RustyCalc, RustyImpress and RustyDraw too**, in the Tools menu and before exporting PDF/UA: pictures and charts
   without alternative text, merged cells, low contrast, links that only show their address, slides without a title and texts read in another
   order than they are seen. Each can be gone to and put right. The alternative text of a chart of a sheet is also in its menu.
+
 ### Changed
 - **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
   the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyImpress: printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.
+- **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
+  numbered one was number 1. They are headings, with their number.
+- E-mail drafts: "Surname, Name <address>" is taken without quotes too, as Outlook copies it.
 - **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
   where they were, next to other data.
 - **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.
