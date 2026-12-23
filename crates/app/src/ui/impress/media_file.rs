@@ -210,21 +210,31 @@ pub(in crate::ui) fn write_clip_in(dir: &Path, part: &str, bytes: &[u8]) -> Resu
 /// How long a file for another window is kept: that window reads it when it opens.
 const SENT: std::time::Duration = std::time::Duration::from_secs(600);
 
-/// Writes a file made here for another window of the program. `name` has no folders.
+/// Writes a file made here for another window of the program. `name` has no folders. Each one goes
+/// in a folder of its own: another with the same name may still have to be read.
 pub(in crate::ui) fn write_to_send(name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
     let dir = folder("rustyoffice-sent").ok_or("no hay dónde dejar el archivo")?;
     private_dir(&dir)?;
     for e in std::fs::read_dir(&dir).into_iter().flatten().flatten().take(10_000) {
-        if e.metadata().is_ok_and(|m| !m.is_dir() && m.modified().is_ok_and(|t| t.elapsed().is_ok_and(|t| t > SENT))) {
-            let _ = std::fs::remove_file(e.path());
+        if let Some(m) = e.metadata().ok().filter(|m| m.modified().is_ok_and(|t| t.elapsed().is_ok_and(|t| t > SENT))) {
+            let _ = if m.is_dir() { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
         }
     }
-    let f = dir.join(name);
-    if std::fs::symlink_metadata(&f).is_ok() {
-        std::fs::remove_file(&f).map_err(|e| e.to_string())?;
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    // Of another process that had this number, there may be one.
+    for _ in 0..1000 {
+        let own = dir.join(format!("{}-{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+        match std::fs::create_dir(&own) {
+            Ok(()) => {
+                let f = own.join(name);
+                write_new(&f, bytes)?;
+                return Ok(f);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.to_string()),
+        }
     }
-    write_new(&f, bytes)?;
-    Ok(f)
+    Err("no hay dónde dejar el archivo".into())
 }
 fn write_new(f: &Path, bytes: &[u8]) -> Result<(), String> {
     // `create_new` fails on anything already there, links too: nothing outside is written.

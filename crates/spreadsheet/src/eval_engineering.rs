@@ -224,7 +224,7 @@ fn write_complex(z: C, letter: char) -> R {
     Ok(Txt(if z.0 == 0. { format!("{im}{letter}") } else { format!("{}{}{im}{letter}", g(z.0), if z.1 > 0. { "+" } else { "" }) }))
 }
 
-const GAMMA: f64 = 0.577_215_664_901_532_9;
+const GAMMA: f64 = std::f64::consts::EULER_GAMMA;
 /// Values of J of orders 0 to `top`, by downward recurrence.
 fn bessel_j_all(x: f64, top: usize) -> Vec<f64> {
     let far = (top as f64).max(x);
