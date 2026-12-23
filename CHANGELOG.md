@@ -70,6 +70,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   them to be read again after the computer starts. On test machines with Windows that took 1.5 to 3.4 seconds, and now about 0.02. The very
   first time it takes the same as before.
 
+### Faster
+- **RustyCalc**: opening and exporting to PDF big workbooks takes about a third less, changing a cell that 100,000 formulas depend on less
+  than half, and formatting or copying a whole big sheet about half.
+- **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
+
 ## [0.6.1-alpha] - 2026-12-23
 
 ### Fixed first
