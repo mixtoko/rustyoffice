@@ -125,7 +125,14 @@ impl Editor {
             return vec![];
         }
         let slides: Vec<String> = self.state.slides.iter().chain(&self.state.masters).map(|d| d.part.clone()).chain(self.layouts.iter().map(|l| l.part.clone())).collect();
-        let live = slides.iter().flat_map(|p| self.q.relationships(p).into_values()).filter(|r| !r.external).map(|r| r.target.to_lowercase()).collect();
+        let mut live: HashSet<String> = slides.iter().flat_map(|p| self.q.relationships(p).into_values()).filter(|r| !r.external).map(|r| r.target.to_lowercase()).collect();
+        // The rest of the file may point to them too: old drawings, to the picture of an object.
+        let others: Vec<String> = self.q.names().filter_map(|n| n.replace("_rels/", "").strip_suffix(".rels").map(String::from)).collect();
+        for p in others {
+            if !self.charts.iter().chain(&slides).any(|c| c.trim_start_matches('/').eq_ignore_ascii_case(&p)) {
+                live.extend(self.q.relationships(&p).into_values().filter(|r| !r.external).map(|r| r.target.to_lowercase()));
+            }
+        }
         let before = self.q.changes.clone();
         let gone = parts::prune(&mut self.q, &self.charts, &live);
         if let Ok(t) = self.q.part("[Content_Types].xml").and_then(|b| parts::without_types(&b, &gone)) {

@@ -155,7 +155,8 @@ impl Editor {
             }
             let mut used = HashSet::new();
             embedded::used_relationships(&x.0.root, &mut used);
-            old.retain(|id| !used.contains(id));
+            // A damaged file may call a picture what is not: a layout goes nowhere.
+            old.retain(|id| !used.contains(id) && rels.get(id).is_some_and(|r| r.kind == "image"));
             x.1.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| old.contains(&i))));
             e.charts.extend(old.iter().filter_map(|id| rels.get(id)).filter(|r| !r.external).map(|r| r.target.clone()));
             e.forget_charts(i)
@@ -231,5 +232,37 @@ mod tests {
         e.set_embedded(0, id, b"PKdos".to_vec(), &xlsx, png(), None).unwrap();
         assert!(e.draw(0, &mut Fonts::default()).unwrap().0.commands.iter().any(|c| matches!(c, Command::Image { .. })));
         Editor::new(e.bytes().unwrap()).unwrap();
+    }
+
+    /// A damaged file may say that the picture of an object is a layout, and an old drawing may
+    /// show the same picture: neither is taken away with the object.
+    #[test]
+    fn what_others_use_stays() {
+        let xlsx = embedded::by_ext("xlsx").unwrap();
+        let mut e = Editor::blank();
+        e.insert_embedded(0, b"PKuno".to_vec(), &xlsx, png(), (200., 100.)).unwrap();
+        let b = e.bytes().unwrap();
+        let slide = e.d(0).unwrap().part.clone();
+        let rels = Package::from_bytes(b.clone()).unwrap().relationships(&slide);
+        let of = |k: &str| rels.iter().find(|r| r.1.kind == k).map(|r| (r.0.clone(), r.1.target.clone())).unwrap();
+        let ((image, picture), (layout, part)) = (of("image"), of("slideLayout"));
+
+        let mut q = Package::from_bytes(b.clone()).unwrap();
+        let x = String::from_utf8(q.part(&slide).unwrap()).unwrap();
+        q.set(&slide, x.replace(&format!("embed=\"{image}\""), &format!("embed=\"{layout}\"")).into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        let id = e.embedded_objects(0)[0];
+        e.set_embedded(0, id, b"PKdos".to_vec(), &xlsx, png(), None).unwrap();
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        assert!(q.exists(&part));
+        assert!(q.relationships(&part).values().all(|r| r.external || q.exists(&r.target)));
+
+        let mut q = Package::from_bytes(b).unwrap();
+        q.set("ppt/drawings/vmlDrawing1.vml", b"<xml/>".to_vec());
+        q.set("ppt/drawings/_rels/vmlDrawing1.vml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{RNS}/image\" Target=\"/{picture}\"/></Relationships>").into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        let id = e.embedded_objects(0)[0];
+        e.set_embedded(0, id, b"PKdos".to_vec(), &xlsx, png(), None).unwrap();
+        assert!(names(&e.bytes().unwrap()).contains(&picture));
     }
 }

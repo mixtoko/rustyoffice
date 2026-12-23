@@ -178,10 +178,14 @@ impl Editor {
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let free = |q: &Package, base: &str, ext: &str| (1..).map(|n| format!("{dir}/{base}{n}.{ext}")).find(|p| !q.exists(p)).unwrap_or_default();
         let picture = free(&self.q, "media/objeto", "png");
-        let image = ooxml::parts::add_part(&mut self.q, from, &picture, png, "image", "image/png").map_err(err)?;
         let part = free(&self.q, "embeddings/objeto", f.ext);
         let kind = embedded::relationship(&b);
-        let data = ooxml::parts::add_part(&mut self.q, from, &part, b, kind, f.content).map_err(err)?;
+        let before = self.q.changes.clone();
+        let image = ooxml::parts::add_part(&mut self.q, from, &picture, png, "image", "image/png").map_err(err)?;
+        let data = ooxml::parts::add_part(&mut self.q, from, &part, b, kind, f.content).map_err(|e| {
+            self.q.changes = before;
+            err(e)
+        })?;
         self.embedded.extend([picture, part]);
         Ok((image, data))
     }
@@ -203,7 +207,7 @@ impl Editor {
         let old = self.root(id).find(id).filter(|e| is_object(e)).ok_or(gone)?;
         let mut used = HashSet::new();
         embedded::used_relationships(old, &mut used);
-        let old: Vec<String> = used.iter().filter_map(|i| rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone()).collect();
+        let old: Vec<String> = used.iter().filter_map(|i| rels.get(i)).filter(|r| !r.external && matches!(r.kind.as_str(), "image" | "package" | "oleObject")).map(|r| r.target.clone()).collect();
         let (image, data) = self.embedded_parts(&from, b, f, png)?;
         self.embedded.extend(old);
         let p = self.paragraph_of(id).ok_or(gone)?;
@@ -237,8 +241,9 @@ impl Editor {
         })
     }
     /// Takes out of the package, to write it, the contents of objects that are no longer in the
-    /// document. Returns what there was, to put it back: undoing may need them.
-    pub(super) fn without_old_objects(&mut self) -> R<Option<ooxml::Changes>> {
+    /// document. Returns what there was, to put it back: undoing may need them. In a damaged file
+    /// they stay: tidying up never stops it from being saved.
+    pub(super) fn without_old_objects(&mut self) -> Option<ooxml::Changes> {
         let ours: HashSet<String> = self.embedded.iter().map(|p| p.to_lowercase()).collect();
         let may_go = |r: &ooxml::Relationship| !r.external && (matches!(r.kind.as_str(), "package" | "oleObject") || ours.contains(&r.target.to_lowercase()));
         let names: Vec<String> = std::iter::once(self.part.clone()).chain(self.others.iter().map(|p| p.name.clone())).collect();
@@ -257,9 +262,17 @@ impl Editor {
             }
         }
         if unused.is_empty() {
-            return Ok(None);
+            return None;
         }
         let before = self.q.changes.clone();
+        if self.take_out(&names, unused, live).is_err() {
+            self.q.changes = before;
+            return None;
+        }
+        Some(before)
+    }
+    /// Those relationships of each part, and what nothing else points to.
+    fn take_out(&mut self, names: &[String], unused: Vec<(&String, Vec<(String, ooxml::Relationship)>)>, mut live: HashSet<String>) -> R<()> {
         // What is pointed to from elsewhere (a chart and its workbook) stays.
         let parts: Vec<String> = self.q.names().filter(|n| n.ends_with(".rels")).map(String::from).collect();
         for r in parts {
@@ -284,7 +297,7 @@ impl Editor {
         }
         let types = self.q.part("[Content_Types].xml").and_then(|b| ooxml::chart::parts::without_types(&b, &gone)).map_err(err)?;
         self.q.set("[Content_Types].xml", types);
-        Ok(Some(before))
+        Ok(())
     }
 }
 
@@ -380,5 +393,54 @@ mod tests {
         e.set_embedded(s, copy, b"PKotro".to_vec(), &sheet(), b"\x89PNG".to_vec(), None).unwrap();
         assert_eq!((e.embedded_data(id).unwrap(), e.embedded_data(copy).unwrap()), (b"PKuno".to_vec(), b"PKotro".to_vec()));
         assert_eq!(parts(&e.bytes().unwrap()).len(), 4);
+    }
+
+    /// A file with one of its parts changed.
+    fn altered(b: Vec<u8>, part: &str, f: impl FnOnce(String) -> String) -> Vec<u8> {
+        let mut q = Package::from_bytes(b).unwrap();
+        let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+        q.set(part, f(x).into_bytes());
+        q.write().unwrap()
+    }
+
+    /// Without a list of types or of relationships that can be read, the object does not change,
+    /// nothing is left halfway, and the document is saved all the same.
+    #[test]
+    fn a_damaged_file_is_saved_as_it_was() {
+        let (mut e, ..) = with_object();
+        let b = e.bytes().unwrap();
+        for (part, end) in [("[Content_Types].xml", "</Types>"), ("word/_rels/document.xml.rels", "</Relationships>")] {
+            let b = altered(b.clone(), part, |x| x.replace(end, ""));
+            let mut e = Editor::new(b.clone()).unwrap();
+            let s = (e.start(), e.start());
+            for id in e.embedded_objects() {
+                assert!(e.set_embedded(s, id, b"PKdos".to_vec(), &sheet(), b"\x89PNG2".to_vec(), None).is_err(), "{part}");
+            }
+            assert!(e.insert_embedded(s, b"PKdos".to_vec(), &sheet(), b"\x89PNG2".to_vec(), (20., 20.)).is_err(), "{part}");
+            assert_eq!(parts(&e.bytes().unwrap()), parts(&b), "{part}");
+            // Neither does what is no longer used stop it.
+            for id in e.embedded_objects() {
+                e.delete_object(s, id).unwrap();
+            }
+            e.write(s, "Hola", &[]).unwrap();
+            Editor::new(e.bytes().unwrap()).unwrap();
+        }
+    }
+    /// An object that says that its picture is the styles does not take them with it.
+    #[test]
+    fn what_is_not_of_the_object_stays() {
+        let (mut e, ..) = with_object();
+        let b = e.bytes().unwrap();
+        let mut q = Package::from_bytes(b.clone()).unwrap();
+        let rels = q.relationships("word/document.xml");
+        let id = |k: &str| rels.iter().find(|r| r.1.kind == k).unwrap().0.clone();
+        let (image, styles) = (format!("r:id=\"{}\"", id("image")), format!("r:id=\"{}\"", id("styles")));
+        let b = altered(b, "word/document.xml", |x| x.replace(&image, &styles));
+        let mut e = Editor::new(b).unwrap();
+        let (s, id) = ((e.start(), e.start()), e.embedded_objects()[0]);
+        e.set_embedded(s, id, b"PKdos".to_vec(), &sheet(), b"\x89PNG2".to_vec(), None).unwrap();
+        let b = e.bytes().unwrap();
+        let mut q = Package::from_bytes(b).unwrap();
+        assert!(q.exists("word/styles.xml") && q.relationships("word/document.xml").values().any(|r| r.kind == "styles"));
     }
 }
