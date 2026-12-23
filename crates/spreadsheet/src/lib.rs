@@ -119,6 +119,7 @@ pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
 pub mod dump;
+mod old_texts;
 
 use styles::{HAlign, Styles};
 use ooxml::format::{general, Formatted, Format};
@@ -740,6 +741,9 @@ pub struct Workbook {
     /// Other workbooks that the formulas read.
     pub books: Arc<books::Books>,
 }
+
+/// The warning of a workbook that an earlier version left with something that others do not read.
+pub const DAMAGED: &str = "este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo";
 
 #[derive(Clone, Debug)]
 pub struct CellText {

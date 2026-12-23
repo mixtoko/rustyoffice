@@ -111,7 +111,7 @@ impl Editor {
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
-        let b = self.q.write().map_err(err)?;
+        let b = self.written()?;
         Template::fresh(b, &self.part, &self.tree)
     }
     /// Data file the document has saved.
