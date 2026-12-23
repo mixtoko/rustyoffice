@@ -31,6 +31,7 @@ impl Content {
         self.0.extend_from_slice(b);
     }
     /// A whole number.
+    #[inline(never)]
     pub fn whole(&mut self, v: usize) {
         if v < 10 {
             return self.push(b'0' + v as u8);
@@ -38,6 +39,7 @@ impl Content {
         let _ = fmt::Write::write_fmt(self, format_args!("{v}"));
     }
     /// The number with two decimals at most and no extra zeros: it is what repeats most when exporting.
+    #[inline(never)]
     pub fn digit(&mut self, x: f32) {
         if !x.is_finite() {
             return self.push(b'0');
@@ -78,6 +80,7 @@ impl Content {
         }
     }
     /// Several numbers, each followed by a space.
+    #[inline(never)]
     pub fn digits(&mut self, v: &[f32]) {
         for x in v {
             self.digit(*x);

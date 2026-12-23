@@ -2,35 +2,66 @@
 //! one of them waits behind it, so the file is the same as with a single thread.
 use crate::compressed;
 use std::collections::VecDeque;
-use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 /// Fewer pages than these are not worth a thread.
 const MANY_PAGES: usize = 12;
 const THREADS: usize = 3;
 
-type Job = (Arc<Vec<u8>>, Sender<Vec<u8>>);
-
+/// What is to be compressed and what is ready, with the object that each one is.
+#[derive(Default)]
+struct Work {
+    plain: VecDeque<(usize, Vec<u8>)>,
+    ready: Vec<(usize, Vec<u8>)>,
+    over: bool,
+}
+#[derive(Default)]
+struct Shared {
+    work: Mutex<Work>,
+    /// Something of it has changed.
+    news: Condvar,
+}
+impl Shared {
+    fn work(&self) -> MutexGuard<'_, Work> {
+        self.work.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    fn wait<'a>(&self, g: MutexGuard<'a, Work>) -> MutexGuard<'a, Work> {
+        self.news.wait(g).unwrap_or_else(PoisonError::into_inner)
+    }
+    fn compress(&self) {
+        let mut g = self.work();
+        while !g.over {
+            let Some((id, plain)) = g.plain.pop_front() else {
+                g = self.wait(g);
+                continue;
+            };
+            drop(g);
+            let b = std::panic::catch_unwind(|| compressed(&plain));
+            g = self.work();
+            match b {
+                Ok(b) => g.ready.push((id, b)),
+                // Left for the one that waits for it.
+                Err(_) => {
+                    g.plain.push_front((id, plain));
+                    g.over = true;
+                }
+            }
+            self.news.notify_all();
+        }
+    }
+}
 /// Something being compressed.
 pub struct Wait {
     pub id: usize,
-    plain: Arc<Vec<u8>>,
-    done: Receiver<Vec<u8>>,
     /// What goes behind it, and which objects start there.
     pub after: Vec<u8>,
     pub starts: Vec<(usize, usize)>,
-}
-impl Wait {
-    pub fn finished(&mut self) -> Vec<u8> {
-        // Without an answer the thread is gone: done here.
-        self.done.recv().unwrap_or_else(|_| compressed(&self.plain))
-    }
 }
 
 #[derive(Default)]
 pub struct Late {
     pub waiting: VecDeque<Wait>,
-    jobs: Option<Sender<Job>>,
+    shared: Arc<Shared>,
     threads: usize,
 }
 impl Late {
@@ -39,37 +70,50 @@ impl Late {
         let free = std::thread::available_parallelism().map_or(1, |n| n.get()) - 1;
         #[cfg(test)]
         let free = if ALONE.get() { 0 } else { free.max(1) };
+        let mut late = Late::default();
         if pages < MANY_PAGES || free == 0 {
-            return Late::default();
+            return late;
         }
-        let (jobs, take) = channel::<Job>();
-        let take = Arc::new(Mutex::new(take));
-        let work = |_: &usize| {
-            let take = take.clone();
-            let work = move || loop {
-                let job = take.lock().unwrap_or_else(PoisonError::into_inner).recv();
-                let Ok((plain, done)) = job else { return };
-                // Nobody waits for it if the export was cancelled.
-                let _ = done.send(compressed(&plain));
-            };
-            std::thread::Builder::new().name("deflate".into()).spawn(work).is_ok()
-        };
-        let threads = (0..free.min(THREADS)).filter(work).count();
-        Late { waiting: VecDeque::new(), jobs: (threads > 0).then_some(jobs), threads }
+        for _ in 0..free.min(THREADS) {
+            let shared = late.shared.clone();
+            let work = move || shared.compress();
+            late.threads += std::thread::Builder::new().name("deflate".into()).spawn(work).is_ok() as usize;
+        }
+        late
     }
     pub fn takes(&self) -> bool {
-        self.jobs.is_some()
+        self.threads > 0
     }
     /// Too many are waiting: what they hold would add up.
     pub fn is_full(&self) -> bool {
         self.waiting.len() > 4 * self.threads
     }
     pub fn add(&mut self, id: usize, plain: Vec<u8>) {
-        let (plain, (tx, done)) = (Arc::new(plain), channel());
-        if let Some(j) = &self.jobs {
-            let _ = j.send((plain.clone(), tx));
+        self.shared.work().plain.push_back((id, plain));
+        self.shared.news.notify_all();
+        self.waiting.push_back(Wait { id, after: vec![], starts: vec![] });
+    }
+    /// The first of those that wait, compressed: here, if no thread has begun with it.
+    pub fn next(&mut self) -> Option<(Wait, Vec<u8>)> {
+        let w = self.waiting.pop_front()?;
+        let mut g = self.shared.work();
+        loop {
+            if let Some(i) = g.ready.iter().position(|x| x.0 == w.id) {
+                return Some((w, g.ready.swap_remove(i).1));
+            }
+            if let Some(i) = g.plain.iter().position(|x| x.0 == w.id) {
+                let (_, plain) = g.plain.remove(i)?;
+                drop(g);
+                return Some((w, compressed(&plain)));
+            }
+            g = self.shared.wait(g);
         }
-        self.waiting.push_back(Wait { id, plain, done, after: vec![], starts: vec![] });
+    }
+}
+impl Drop for Late {
+    fn drop(&mut self) {
+        self.shared.work().over = true;
+        self.shared.news.notify_all();
     }
 }
 

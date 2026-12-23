@@ -57,6 +57,7 @@ fn compressed(b: &[u8]) -> Vec<u8> {
     z.finish().unwrap_or_default()
 }
 
+#[inline(never)]
 fn put_stream(o: &mut Vec<u8>, id: usize, dict: &str, b: &[u8]) {
     let _ = write!(o, "{id} 0 obj\n<<{dict}/Length {}>>\nstream\n", b.len());
     o.extend_from_slice(b);
@@ -89,6 +90,7 @@ impl Writer {
         self.set_as_is(id, s);
     }
     /// Where the object is written: behind what is not ready yet.
+    #[inline(never)]
     fn begin(&mut self, id: usize) -> &mut Vec<u8> {
         match self.late.waiting.back_mut() {
             Some(w) => {
@@ -102,6 +104,7 @@ impl Writer {
         }
     }
     /// The drawing of a page, which another thread may compress.
+    #[inline(never)]
     fn page_stream(&mut self, b: Vec<u8>) -> usize {
         if !self.late.takes() || self.lock.is_some() {
             return self.stream("", &b);
@@ -114,9 +117,9 @@ impl Writer {
         id
     }
     /// Writes the first of those that were waiting, with what goes behind it.
+    #[inline(never)]
     fn settle(&mut self) {
-        let Some(mut w) = self.late.waiting.pop_front() else { return };
-        let b = w.finished();
+        let Some((mut w, b)) = self.late.next() else { return };
         self.positions[w.id - 1] = self.o.len();
         put_stream(&mut self.o, w.id, "/Filter/FlateDecode", &b);
         for (id, at) in w.starts {
