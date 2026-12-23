@@ -1530,7 +1530,7 @@ impl OdtWriter<'_> {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");
                     // The entries of an index, which LibreOffice would paint blue.
-                    let entry = if d.starts_with("#_Toc") { INDEX_LINK } else { "" };
+                    let entry = if d.starts_with("#_Toc") || d.starts_with("#__RefHeading") { INDEX_LINK } else { "" };
                     let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\"{entry}>", xml_escape(d));
                 }
                 Ins::LinkEnd => {

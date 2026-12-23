@@ -341,6 +341,14 @@ fn tracked_rows() {
     assert!(marked == 1 && s.matches("<table:table-row table:style-name").count() == 2, "{s}");
 }
 
+/// The links of an index made by LibreOffice are not painted as the others.
+#[test]
+fn the_links_of_an_index_keep_their_style() {
+    let link = "<text:a xlink:type=\"simple\" xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\">one</text:a>";
+    let s = part(&saved(&file("", &format!("<text:p>{link}</text:p>"))));
+    assert!(s.contains("xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\""), "{s}");
+}
+
 /// The number of a page inserted or deleted with the text around it.
 #[test]
 fn a_tracked_field() {
