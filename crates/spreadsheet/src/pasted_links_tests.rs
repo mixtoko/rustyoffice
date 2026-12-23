@@ -56,18 +56,18 @@ fn with_own(v: &[&str]) -> Vec<String> {
 fn links_go_with_what_is_pasted() {
     let (mut l, mut e) = new();
     let c = Editor::copy(&l, 0, r("A1:C3"), String::new(), false);
-    let paste = |to: &'static str, i: usize, values: bool| move |l: &mut Workbook, e: &mut Editor| drop(e.paste(l, i, r(to), &Editor::copy(l, 0, r("A1:C3"), String::new(), false), values).unwrap());
+    let paste = |to: &'static str, i: usize, values: bool| move |l: &mut Workbook, e: &mut Editor| { e.paste(l, i, r(to), &Editor::copy(l, 0, r("A1:C3"), String::new(), false), values).unwrap(); };
     assert_eq!(step(&mut l, &mut e, 0, paste("E1", 0, false)), with_own(&["E2 /a?b=1&c=2", "F3 #A1", "G2:G3 /c"]));
     // To another sheet they go on pointing where they did.
     assert_eq!(step(&mut l, &mut e, 1, paste("A1", 1, false)), ["A2 /a?b=1&c=2", "B3 #'Hoja 1'!A1", "C2:C3 /c"]);
     // As many times as it is pasted.
     let one = Editor::copy(&l, 0, r("A2"), String::new(), false);
-    assert_eq!(step(&mut l, &mut e, 0, |l, e| drop(e.paste(l, 0, r("E1:E2"), &one, false).unwrap())), with_own(&["E1 /a?b=1&c=2", "E2 /a?b=1&c=2"]));
+    assert_eq!(step(&mut l, &mut e, 0, |l, e| { e.paste(l, 0, r("E1:E2"), &one, false).unwrap(); }), with_own(&["E1 /a?b=1&c=2", "E2 /a?b=1&c=2"]));
     assert_eq!(step(&mut l, &mut e, 0, paste("E1", 0, true)), OWN, "only values");
     // One without a link over another that has it; and a part of one of several cells.
     let plain = Editor::copy(&l, 0, r("A1"), String::new(), false);
-    assert_eq!(step(&mut l, &mut e, 0, |l, e| drop(e.paste(l, 0, r("A2"), &plain, false).unwrap())), OWN[1..]);
-    assert_eq!(step(&mut l, &mut e, 0, |l, e| drop(e.paste(l, 0, r("C2"), &plain, false).unwrap())), ["A2 /a?b=1&c=2", "B3 #A1", "C3 /c"]);
+    assert_eq!(step(&mut l, &mut e, 0, |l, e| { e.paste(l, 0, r("A2"), &plain, false).unwrap(); }), OWN[1..]);
+    assert_eq!(step(&mut l, &mut e, 0, |l, e| { e.paste(l, 0, r("C2"), &plain, false).unwrap(); }), ["A2 /a?b=1&c=2", "B3 #A1", "C3 /c"]);
     // Two that go to the same place share it in the file, and it stays for the one that is left.
     e.paste(&mut l, 0, r("E1"), &one, false).unwrap();
     e.paste(&mut l, 0, r("A2"), &plain, false).unwrap();
@@ -76,7 +76,7 @@ fn links_go_with_what_is_pasted() {
     assert_eq!(saved.sheets[0].link(0, 4), Some(WEB));
     // Special.
     let (mut l, mut e) = new();
-    let special = |p: Special| move |l: &mut Workbook, e: &mut Editor| drop(e.paste_special(l, 0, r("E1"), &Editor::copy(l, 0, r("A1:C3"), String::new(), false), p).unwrap());
+    let special = |p: Special| move |l: &mut Workbook, e: &mut Editor| { e.paste_special(l, 0, r("E1"), &Editor::copy(l, 0, r("A1:C3"), String::new(), false), p).unwrap(); };
     let all = Special::default();
     assert_eq!(step(&mut l, &mut e, 0, special(all)), with_own(&["E2 /a?b=1&c=2", "F3 #A1", "G2:G3 /c"]));
     assert_eq!(step(&mut l, &mut e, 0, special(Special { transpose: true, ..all })), with_own(&["F1 /a?b=1&c=2", "G2 #A1", "F3:G3 /c"]));
@@ -85,7 +85,7 @@ fn links_go_with_what_is_pasted() {
     }
     assert_eq!(step(&mut l, &mut e, 0, special(Special { link: true, ..all })), OWN);
     assert_eq!(step(&mut l, &mut e, 0, special(Special { operation: Operation::Add, ..all })), OWN);
-    let shifted = step(&mut l, &mut e, 0, |l, e| drop(e.paste_special(l, 0, r("A1"), &c, Special { shift: Some(Axis2::Rows), ..all }).unwrap()));
+    let shifted = step(&mut l, &mut e, 0, |l, e| { e.paste_special(l, 0, r("A1"), &c, Special { shift: Some(Axis2::Rows), ..all }).unwrap(); });
     assert_eq!(shifted, ["A2 /a?b=1&c=2", "A5 /a?b=1&c=2", "B3 #A1", "B6 #A1", "C2:C3 /c", "C5:C6 /c"]);
 }
 
@@ -93,8 +93,8 @@ fn links_go_with_what_is_pasted() {
 fn what_is_cut_takes_its_links_away() {
     let (mut l, mut e) = new();
     let c = Editor::copy(&l, 0, r("A1:C3"), String::new(), true);
-    assert_eq!(step(&mut l, &mut e, 0, |l, e| drop(e.paste(l, 0, r("E1"), &c, false).unwrap())), ["E2 /a?b=1&c=2", "F3 #A1", "G2:G3 /c"]);
-    let away = |l: &mut Workbook, e: &mut Editor| drop(e.paste(l, 1, r("A1"), &Editor::copy(l, 0, r("A1:C3"), String::new(), true), false).unwrap());
+    assert_eq!(step(&mut l, &mut e, 0, |l, e| { e.paste(l, 0, r("E1"), &c, false).unwrap(); }), ["E2 /a?b=1&c=2", "F3 #A1", "G2:G3 /c"]);
+    let away = |l: &mut Workbook, e: &mut Editor| { e.paste(l, 1, r("A1"), &Editor::copy(l, 0, r("A1:C3"), String::new(), true), false).unwrap(); };
     assert_eq!(step(&mut l, &mut e, 1, away), ["A2 /a?b=1&c=2", "B3 #'Hoja 1'!A1", "C2:C3 /c"]);
     assert!(step(&mut l, &mut e, 0, away).is_empty());
 }
@@ -103,7 +103,7 @@ fn what_is_cut_takes_its_links_away() {
 fn copies_that_lists_make_take_the_links() {
     let (mut l, mut e) = new();
     let key = [SortKey { at: 0, by: By::Value, descending: false }];
-    let sorted = step(&mut l, &mut e, 1, |l, e| drop(e.sort_to(l, 0, r("A1:C3"), &key, true, SortOptions::default(), (1, 0, 0)).unwrap()));
+    let sorted = step(&mut l, &mut e, 1, |l, e| { e.sort_to(l, 0, r("A1:C3"), &key, true, SortOptions::default(), (1, 0, 0)).unwrap(); });
     assert_eq!(sorted, ["A3 /a?b=1&c=2", "B2 #'Hoja 1'!A1", "C2:C3 /c"]);
     let filtered = step(&mut l, &mut e, 1, |l, e| e.copy_rows(l, 0, r("A1:C3"), &[2], (1, 0, 0)).unwrap());
     assert_eq!(filtered, ["B2 #'Hoja 1'!A1", "C2 /c"]);
@@ -111,7 +111,7 @@ fn copies_that_lists_make_take_the_links() {
     let k = crate::filter::Condition { op: crate::filter::Comparison::Equals, value: "a".into() };
     e.filter_by(&mut l, 0, 0, Some(crate::filter::Criterion::Conditions { list: vec![k], y: false }), Some(r("A1:C3"))).unwrap();
     let c = Editor::copy(&l, 0, r("A1:C3"), String::new(), false);
-    assert_eq!(step(&mut l, &mut e, 1, |l, e| drop(e.paste(l, 1, r("A1"), &c, false).unwrap())), ["B2 #'Hoja 1'!A1", "C2 /c"]);
+    assert_eq!(step(&mut l, &mut e, 1, |l, e| { e.paste(l, 1, r("A1"), &c, false).unwrap(); }), ["B2 #'Hoja 1'!A1", "C2 /c"]);
 }
 
 #[test]
