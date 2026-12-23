@@ -8,6 +8,11 @@ use document::Align;
 /// Number pictures offered for a formula: what the list shows and Word's picture.
 const PICTURES: [(&str, &str); 6] = [("General", ""), ("0", "0"), ("0,00", "0.00"), ("#.##0", "#,##0"), ("#.##0,00", "#,##0.00"), ("#.##0,00 €", "#,##0.00 €")];
 
+/// The width of a table as a share of the text, with a decimal if it has one.
+fn share_text(k: f32) -> String {
+    format!("{} %", (k * 1000.).round() / 10.).replace('.', ",")
+}
+
 impl App {
     pub(in crate::ui) fn table_tool_options() -> Vec<bar::Choice> {
         vec![
@@ -72,7 +77,7 @@ impl App {
             _ => 0,
         };
         let fields = vec![
-            ("Ancho (cm o %; vacío: automático)", p.share.map_or_else(|| length(p.width), |k| Value::Text(TextField::new(&format!("{} %", (k * 100.).round()))))),
+            ("Ancho (cm o %; vacío: automático)", p.share.map_or_else(|| length(p.width), |k| Value::Text(TextField::new(&share_text(k))))),
             ("Alineación", Value::Choose(align, vec!["Izquierda".into(), "Centrada".into(), "Derecha".into()])),
             ("Sangría desde la izquierda (cm)", length(p.indent)),
             ("Filas de título, que se repiten en cada página", Value::Text(TextField::new(&p.header.to_string()))),
@@ -85,13 +90,16 @@ impl App {
     }
 
     pub(super) fn accept_table_props(&mut self, d: &Dialog) -> Result<(), String> {
+        let was = self.cursor_table();
         let typed = d.text(0);
+        // What is not touched stays exactly as it was, also out of what can be typed.
         let share = match typed.trim().strip_suffix('%') {
+            _ if was.as_ref().and_then(|w| w.share).is_some_and(|k| share_text(k) == typed.trim()) => was.as_ref().and_then(|w| w.share),
             Some(n) => Some(n.trim().replace(',', ".").parse::<f32>().ok().filter(|n| (1. ..=100.).contains(n)).ok_or_else(|| crate::lang::tr("El ancho va del 1 al 100 %"))? / 100.),
             None => None,
         };
         let width = if typed.trim().is_empty() || share.is_some() { None } else { Some(d.length(0, 0.5 * CM..=100. * CM)?) };
-        let header = d.text(3).trim().parse::<u32>().ok().filter(|n| *n <= 100).ok_or_else(|| crate::lang::tr("Las filas de título van de 0 a 100"))?;
+        let header = d.text(3).trim().parse::<u32>().ok().filter(|n| *n <= 100 || was.as_ref().is_some_and(|w| w.header == *n)).ok_or_else(|| crate::lang::tr("Las filas de título van de 0 a 100"))?;
         let indent = d.length(2, -20. * CM..=50. * CM)?;
         let align = [Align::Left, Align::Center, Align::Right][d.selected(1).min(2)];
         let p = TableProps { width, share, align, indent, header, rows_split: d.is_checked(4), whole: d.is_checked(5), with_next: d.is_checked(6) };

@@ -279,3 +279,23 @@ fn an_index_replaces_the_selection() {
     assert!(e.insert_toc((at(c, 0).0, at(c, 4).0), &|_| Some(1)).is_err());
     assert_eq!(texts(&e), ["cell", "Head"]);
 }
+
+#[test]
+fn table_properties_not_touched_stay_as_they_were() {
+    let rows = vec![&["x"][..]; 120];
+    let t = table_xml(&rows).replace("<w:tr>", "<w:tr><w:trPr><w:tblHeader w:val=\"1\"/></w:trPr>");
+    let w = |v: &str| {
+        let pr = format!("<w:tbl><w:tblPr><w:tblW w:w=\"{v}\" w:type=\"pct\"/><w:tblInd w:w=\"113\" w:type=\"dxa\"/></w:tblPr>");
+        t.replacen("<w:tbl>", &pr, 1) + &p("fin")
+    };
+    for v in ["5104", "1667", "33.3%"] {
+        let mut e = editor_with(&w(v));
+        let c = cells(&e)[0];
+        let mut q = e.table_props(c).unwrap();
+        assert_eq!(q.header, 120);
+        q.align = crate::Align::Center;
+        e.set_table_props(at(c, 0), &q).unwrap();
+        let x = part(&mut e, "word/document.xml");
+        assert!(x.contains(&format!("w:tblW w:w=\"{v}\" w:type=\"pct\"")) && x.contains("w:jc w:val=\"center\"") && x.matches("<w:tblHeader w:val=\"1\"/>").count() == 120, "{}", &x[..1500]);
+    }
+}

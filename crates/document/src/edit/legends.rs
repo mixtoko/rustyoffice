@@ -132,7 +132,7 @@ impl Editor {
     }
     /// Whether some heading 1 has a number, for the captions to carry it.
     pub fn has_numbered_chapters(&self) -> bool {
-        self.shown().values().any(|q| q.prop.outline == Some(0) && super::references::item_number(q).is_some())
+        self.shown().values().any(|q| q.prop.outline == Some(0) && super::references::chapter_number(q).is_some())
     }
     /// Beside the paragraph `object` of a picture, or else beside the cursor's one or its table.
     pub fn insert_caption_with(&mut self, sel: Selection, object: Option<u32>, tag: &str, text: &str, look: &CaptionLook) -> R<Selection> {
@@ -239,7 +239,7 @@ impl Editor {
                     n += 1;
                     for (i, c) in now.iter_mut().enumerate().skip(l as usize) {
                         // Those below start again under each new one above.
-                        *c = (n, if i == l as usize { super::references::item_number(p).unwrap_or_default() } else { String::new() });
+                        *c = (n, if i == l as usize { super::references::chapter_number(p).unwrap_or_default() } else { String::new() });
                     }
                 }
                 if wanted.contains(&x.id) {

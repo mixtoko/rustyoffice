@@ -18,19 +18,24 @@ impl WordView {
     }
     /// Looks only in what is selected now, or again everywhere. Says if there was something selected.
     pub fn search_selection(&mut self, on: bool) -> bool {
-        self.within = None;
+        let v = if on { [self.more_texts(), self.selection().into_iter().collect()].concat() } else { vec![] };
+        let Some(e) = &mut self.editing else { return !on };
         if on {
-            let v = [self.more_texts(), self.selection().into_iter().collect()].concat();
-            self.within = self.editing.as_ref().map(|e| e.ed.stretches_of(&v)).filter(|w| w.values().any(|v| !v.is_empty()));
+            return e.ed.look_within(&v);
         }
-        self.within.is_some() || !on
+        e.ed.look_everywhere();
+        true
+    }
+    /// The stretches of each paragraph where it is looked for, if it is not everywhere.
+    pub fn within(&self) -> Option<&Ranges> {
+        self.editing.as_ref()?.ed.within()
     }
     /// What is selected goes on from one paragraph to another.
     pub fn selects_paragraphs(&self) -> bool {
         self.selection().is_ok_and(|s| s.0.p != s.1.p)
     }
     pub(super) fn cut_to_within(&self, mut ok: Ranges) -> Ranges {
-        let Some(w) = &self.within else { return ok };
+        let Some(w) = self.within() else { return ok };
         ok.retain(|p, v| {
             let w = w.get(p).map_or(&[][..], |w| w);
             *v = v.iter().flat_map(|x| w.iter().map(|w| (x.0.max(w.0), x.1.min(w.1)))).filter(|x| x.0 < x.1).collect();

@@ -122,11 +122,11 @@ impl Editor {
         let (parent, i, mut t) = self.table_at(sel.1.p)?;
         let grid: Vec<f32> = t.child("tblGrid").map(|g| g.elems().filter(|c| c.is("gridCol")).map(|c| c.attr("w").and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.) / 20.).collect()).unwrap_or_default();
         let total: f32 = grid.iter().sum();
+        let was = self.table_props(sel.1.p).ok_or("el cursor no está en una tabla")?;
         let scale = match p.width {
-            Some(w) if total > 0. && w > 0. => (w / total).clamp(0.05, 20.),
+            Some(w) if total > 0. && w > 0. && p.width != was.width => (w / total).clamp(0.05, 20.),
             _ => 1.,
         };
-        let was = self.table_props(sel.1.p).ok_or("el cursor no está en una tabla")?;
         let p = p.clone();
         self.step(sel, false, |e| {
             if t.child("tblPr").is_none() {
@@ -134,7 +134,9 @@ impl Editor {
                 t.children.insert(0, Child::E(x));
             }
             let pr = t.child_mut("tblPr").expect("recién puesto");
+            // What is as it was keeps what the file says, to the last digit.
             match p.width.filter(|_| p.share.is_none()) {
+                _ if (p.width, p.share) == (was.width, was.share) => {}
                 None if p.share.is_some() => {
                     let k = (p.share.unwrap_or(1.).clamp(0.01, 3.) * 5000.).round() as i64;
                     e.put(pr, "tblW", &[("w", &k.to_string()), ("type", "pct")], TBLPR_ORDER)
@@ -147,8 +149,11 @@ impl Editor {
                 Align::Right => "right",
                 _ => "left",
             };
-            e.put(pr, "jc", &[("val", jc)], TBLPR_ORDER);
-            if p.indent.abs() > 0.01 && p.align == Align::Left {
+            if p.align != was.align {
+                e.put(pr, "jc", &[("val", jc)], TBLPR_ORDER);
+            }
+            if p.align == was.align && p.indent == was.indent {
+            } else if p.indent.abs() > 0.01 && p.align == Align::Left {
                 e.put(pr, "tblInd", &[("w", &twips(p.indent.clamp(-1000., 1000.))), ("type", "dxa")], TBLPR_ORDER);
             } else {
                 pr.remove("tblInd");
@@ -172,16 +177,23 @@ impl Editor {
                 if last && p.with_next != was.with_next || !last && p.whole != was.whole {
                     e.stay(f, if last { p.with_next } else { p.whole });
                 }
-                let tr = e.trpr_mut(f);
-                if n < p.header as usize {
-                    e.put(tr, "tblHeader", &[], TRPR_ORDER);
-                } else {
-                    tr.remove("tblHeader");
+                if (p.header, p.rows_split) == (was.header, was.rows_split) {
+                    continue;
                 }
-                if p.rows_split {
-                    tr.remove("cantSplit");
-                } else {
-                    e.put(tr, "cantSplit", &[], TRPR_ORDER);
+                let tr = e.trpr_mut(f);
+                if p.header != was.header {
+                    if n < p.header as usize {
+                        e.put(tr, "tblHeader", &[], TRPR_ORDER);
+                    } else {
+                        tr.remove("tblHeader");
+                    }
+                }
+                if p.rows_split != was.rows_split {
+                    if p.rows_split {
+                        tr.remove("cantSplit");
+                    } else {
+                        e.put(tr, "cantSplit", &[], TRPR_ORDER);
+                    }
                 }
             }
             e.subst(parent, i, 1, vec![Child::E(t)]);

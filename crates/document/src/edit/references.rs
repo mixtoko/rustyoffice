@@ -112,6 +112,12 @@ pub(super) fn item_number(p: &Paragraph) -> Option<String> {
     let t = p.mark.as_ref()?.text.trim();
     t.chars().any(char::is_alphanumeric).then(|| t.trim_end_matches('.').to_string())
 }
+/// The number of a heading without the words around it («1» in «Chapter 1.»), as `STYLEREF 1 \s`
+/// shows it.
+pub(super) fn chapter_number(p: &Paragraph) -> Option<String> {
+    let m = p.mark.as_ref().filter(|_| p.prop.num.is_some())?;
+    m.text.get(m.number.0 as usize..m.number.1 as usize).filter(|t| !t.is_empty()).map(Into::into)
+}
 /// Visible text in one line.
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TEXT).collect()

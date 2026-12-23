@@ -43,7 +43,7 @@ pub(crate) struct LaidTable {
 }
 
 /// Whether a row stays with the next one: every cell begins with a paragraph that does.
-fn keeps(f: &Row) -> bool {
+pub(crate) fn keeps(f: &Row) -> bool {
     !f.cells.is_empty() && f.cells.iter().all(|c| c.union == UnionV::Continue || matches!(c.blocks.first(), Some(Block::Paragraph(p)) if p.prop.keep_next))
 }
 

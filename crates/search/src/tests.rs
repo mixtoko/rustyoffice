@@ -116,3 +116,23 @@ fn accents_aside() {
     }
     assert!(Pattern::new("accion", Options::default()).unwrap().find_matches("acción").is_empty());
 }
+
+#[test]
+fn accents_aside_of_letters_in_two_pieces() {
+    let find = |what: &str, t: &str, regex: bool| {
+        let p = Pattern::new(what, Options { accents: true, regex, word: true, ..Default::default() }).unwrap();
+        p.find_matches(t).into_iter().map(|(a, b)| t[a..b].to_string()).collect::<Vec<_>>()
+    };
+    let t = "la accio\u{301}n, ACCIO\u{301}N y acción. an\u{303}o ano";
+    let three = ["accio\u{301}n", "ACCIO\u{301}N", "acción"];
+    for what in ["accion", "acción", "accio\u{301}n"] {
+        assert_eq!((find(what, t, false), find(what, t, true)), (three.map(String::from).to_vec(), three.map(String::from).to_vec()), "{what}");
+    }
+    // The ñ goes on being another letter.
+    assert_eq!(find("ano", t, false), ["ano"]);
+    for what in ["año", "an\u{303}o"] {
+        assert_eq!(find(what, t, false), ["an\u{303}o"]);
+    }
+    assert_eq!(find("a", "a\u{301}", false), ["a\u{301}"]);
+    assert_eq!(find("a", "\u{301}a", false), ["a"]);
+}

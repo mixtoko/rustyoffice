@@ -350,13 +350,13 @@ impl Pattern {
     pub fn new(what: &str, o: Options) -> Result<Pattern, RegexError> {
         let mut p = Pattern { o, literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
         if !o.regex {
-            p.literal = what.chars().map(|c| fold(c, o)).collect();
+            p.literal = Text::new(what, o).c;
             return Ok(p);
         }
         if what.chars().count() > MAX_PATTERN {
             return Err(RegexError::TooComplex);
         }
-        let mut l = Reader { v: what.chars().collect(), i: 0, groups: 0 };
+        let mut l = Reader { v: if in_pieces(what, o) { Text::new(what, o).o } else { what.chars().collect() }, i: 0, groups: 0 };
         let n = l.alt(0)?;
         if l.i < l.v.len() {
             return Err(RegexError::Paren);
@@ -560,7 +560,7 @@ impl Pattern {
         if self.empty() || max == 0 {
             return r;
         }
-        if !self.o.regex {
+        if !self.o.regex && !in_pieces(t, self.o) {
             // Without copying the text: this runs on every cell of a sheet at each key.
             let (a, m) = (&self.literal, self.o);
             let (mut before, mut from) = (None, 0);
@@ -590,6 +590,17 @@ impl Pattern {
         }
         let x = Text::new(t, self.o);
         let n = x.c.len();
+        if !self.o.regex {
+            let (a, mut i) = (&self.literal, 0);
+            while i + a.len() <= n && r.len() < max {
+                let found = x.c[i..].starts_with(a) && self.loose(&x, i, i + a.len());
+                if found {
+                    r.push(vec![Some(x.byte(i)), Some(x.byte(i + a.len()))]);
+                }
+                i += if found { a.len() } else { 1 };
+            }
+            return r;
+        }
         let mut m = Machine::fresh(self, &x);
         let mut from = 0;
         'outside: while from <= n && r.len() < max {
@@ -618,6 +629,11 @@ impl Pattern {
     }
 }
 
+/// Whether accents do not count and some of them are apart from their letter, as other systems
+/// write them. By its bytes, which takes nothing.
+fn in_pieces(t: &str, o: Options) -> bool {
+    o.accents && t.bytes().any(|b| matches!(b, 0xCC | 0xCD))
+}
 /// The text character by character: without case, original, and byte where it starts.
 struct Text {
     c: Vec<char>,
@@ -628,7 +644,18 @@ struct Text {
 impl Text {
     fn new(t: &str, o: Options) -> Text {
         let mut x = Text { c: vec![], o: vec![], b: vec![], end: t.len() };
+        let pieces = in_pieces(t, o);
         for (i, c) in t.char_indices() {
+            // An accent apart belongs to the letter before it.
+            if let Some(l) = x.o.last_mut().filter(|l| pieces && ('\u{300}'..='\u{36f}').contains(&c) && l.is_alphabetic()) {
+                if c == '\u{303}' && matches!(l, 'n' | 'N') {
+                    *l = if *l == 'n' { 'ñ' } else { 'Ñ' };
+                    if let Some(k) = x.c.last_mut() {
+                        *k = fold(*l, o);
+                    }
+                }
+                continue;
+            }
             x.c.push(fold(c, o));
             x.o.push(c);
             x.b.push(i);

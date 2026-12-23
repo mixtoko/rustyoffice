@@ -1026,9 +1026,25 @@ impl<'a> Engine<'a> {
         for (k, b) in std::iter::once(None).chain(rest.iter().map(Some)).take(8).enumerate() {
             match b {
                 Some(Block::Table(t)) => {
-                    let mut t = t.clone();
-                    t.rows.truncate(1);
-                    return h + self.measure_table(&t, w).rows.first().map_or(0., |f| f.height.min(60.));
+                    // Whatever moves to the next page together takes this along: the rows that stay
+                    // with the next one, or the heading with some of the first one under it.
+                    let header = t.rows.iter().take_while(|f| f.header).count();
+                    let header = if header < t.rows.len() { header } else { 0 };
+                    let group = t.rows.first().is_some_and(crate::table::keeps);
+                    let above = if self.doc.add_spacing { t.space[0] } else { (t.space[0] - current.prop.after).max(0.) };
+                    let t = if header > 0 || group {
+                        self.measure_table(t, w)
+                    } else {
+                        let mut t = t.clone();
+                        t.rows.truncate(1);
+                        self.measure_table(&t, w)
+                    };
+                    let first = t.rows.first().map_or(0., |f| f.height.min(60.));
+                    let group = if group { self.rows_together(&t, 0, &rest[k..]) } else { 0. };
+                    let heading = if header > 0 { t.rows[..header].iter().map(|f| f.height).sum::<f32>() + t.rows[header].height.min(40.) } else { 0. };
+                    let page = (self.floor - self.ceiling) * 0.9;
+                    // One too tall for the page is cut, right under this.
+                    return h + above + [group, heading].into_iter().filter(|x| h + above + x < page).fold(first, f32::max);
                 }
                 Some(Block::Paragraph(q)) => ant = Some(std::mem::replace(&mut current, q)),
                 None => {}
@@ -1073,7 +1089,9 @@ impl<'a> Engine<'a> {
         if h + next > max { 0. } else { h + next }
     }
 
-    fn table(&mut self, t: &Table, rest: &[Block]) {
+    /// `follows`: it is under a paragraph that stays with it, which has already looked for the page
+    /// where both fit.
+    fn table(&mut self, t: &Table, follows: bool, rest: &[Block]) {
         // A page break in the first paragraph of the table goes before the table, as in Word
         // and LibreOffice.
         let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first());
@@ -1095,7 +1113,7 @@ impl<'a> Engine<'a> {
             let stub = self.background() - self.y;
             let mut height = t.rows[i].height;
             // Looked at once for all those that stay together.
-            if t.rows[i].keep && (i == 0 || !t.rows[i - 1].keep) && !self.is_blank {
+            if t.rows[i].keep && (i == 0 && !follows || i > 0 && !t.rows[i - 1].keep) && !self.is_blank {
                 let h = self.rows_together(&t, i, rest);
                 if h > stub + 0.1 {
                     self.page_idx().body.cmds.append(&mut borders);
@@ -1270,7 +1288,7 @@ impl<'a> Engine<'a> {
                     if !self.is_blank {
                         self.y += above;
                     }
-                    self.table(t, &b[i + 1..]);
+                    self.table(t, matches!(i.checked_sub(1).map(|k| &b[k]), Some(Block::Paragraph(p)) if p.prop.keep_next), &b[i + 1..]);
                     self.y += below;
                     ant = None;
                 }

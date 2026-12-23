@@ -48,8 +48,6 @@ pub struct WordView {
     pub search: document::edit::Search,
     /// Only what looks like this.
     pub format: search::Format,
-    /// Only in these stretches of each paragraph.
-    pub within: Option<std::collections::HashMap<u32, Vec<(u32, u32)>>>,
     /// Zoom set by the user: it is not fitted to the width again.
     touched: bool,
     editing: Option<Box<edit::EditState>>,
@@ -513,7 +511,7 @@ impl WordView {
                         _ => r.push((*q, *a, *b)),
                     }
                 }
-                if [&ok, &self.within].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
+                if [ok.as_ref(), self.within()].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
                     continue;
                 }
                 if !r.is_empty() {

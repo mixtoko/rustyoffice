@@ -329,7 +329,7 @@ impl DocReader<'_> {
             self.e.apply_char(&mut end, r);
         }
         let mark = p.num.and_then(|(id, l)| {
-            let text = self.n.next(id, l)?;
+            let (text, number) = self.n.next_mark(id, l)?;
             let nv = self.n.level(id, l)?.clone();
             let mut c = end.clone();
             c.underline = None;
@@ -340,7 +340,7 @@ impl DocReader<'_> {
             if matches!(&*c.font, "Symbol" | "Wingdings" | "Wingdings 2" | "Wingdings 3" | "Webdings") {
                 c.font = base.font.clone();
             }
-            Some(Mark { text, prop: c.into(), align: nv.align, tab: nv.tab, space: nv.space })
+            Some(Mark { text, number, prop: c.into(), align: nv.align, tab: nv.tab, space: nv.space })
         });
         let mut chunks = vec![];
         self.content(n, &base, None, &mut chunks);

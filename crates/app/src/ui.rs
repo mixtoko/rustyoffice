@@ -1876,7 +1876,7 @@ impl App {
                 View::Sheet(v) => v.matches.clear(),
                 View::Word(v) => {
                     v.matches.clear();
-                    v.within = None;
+                    v.search_selection(false);
                 }
                 View::Slides(v) => v.extra.matches.clear(),
                 _ => {}

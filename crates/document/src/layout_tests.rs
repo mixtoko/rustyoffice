@@ -422,3 +422,61 @@ fn wordart_is_bent_and_painted_by_its_letters() {
     assert_eq!(found, 1);
     assert!(e.insert_fontwork(s, &NewFontwork { preset: "x\"y".into(), ..f }).is_err());
 }
+
+#[test]
+fn text_with_too_many_cells_or_fields_becomes_no_table() {
+    let many = (0..80).map(|i| format!("p{i}")).collect::<Vec<_>>().join(", ");
+    let mut e = editor_with(&p(&many));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+    assert!(e.text_to_table(s, ",", false).is_err());
+    assert_eq!(texts(&e), [many]);
+    // What is inside a field is not cut; what is around it is.
+    let r = |x: &str| format!("<w:r>{x}</w:r>");
+    let mark = |k: &str| r(&format!("<w:fldChar w:fldCharType=\"{k}\"/>"));
+    let field = [mark("begin"), r("<w:instrText>REF fecha</w:instrText>"), mark("separate"), r("<w:t>martes, 3 enero</w:t><w:tab/><w:t>x</w:t>"), mark("end")].concat();
+    let line = format!("<w:p>{}{field}{}</w:p>", r("<w:t>Hoy,</w:t>"), r("<w:t>, sol</w:t>"));
+    for (sign, cells) in [(",", 3), ("\t", 1)] {
+        let mut e = editor_with(&line);
+        let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+        e.text_to_table(s, sign, false).unwrap();
+        let g = grid(&e);
+        assert_eq!(g[0].len(), cells, "{g:?}");
+        assert!(g[0].iter().any(|c| c.contains("martes, 3 enero")), "{g:?}");
+        let (_, x) = reread(&mut e, "word/document.xml");
+        let cell = x.split("<w:tc>").find(|c| c.contains("\"begin\"")).unwrap();
+        assert!(cell.contains("\"end\""), "{x}");
+    }
+    // One that goes on in the next paragraph would be left in two cells.
+    let two = format!("<w:p>{}{}</w:p><w:p>{}{}</w:p>", mark("begin"), r("<w:t>a,b</w:t>"), r("<w:t>c</w:t>"), mark("end"));
+    let mut e = editor_with(&two);
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 1, 0));
+    assert!(e.text_to_table(s, ",", false).is_err());
+}
+#[test]
+fn table_to_text_loses_nothing() {
+    let sdt = |x: &str| format!("<w:sdt><w:sdtPr><w:id w:val=\"7\"/></w:sdtPr><w:sdtContent>{x}</w:sdtContent></w:sdt>");
+    let tc = |x: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>{x}</w:tc>");
+    let tr = |x: &str| format!("<w:tr>{x}</w:tr>");
+    let inner = table_xml(&[&["dentro"]]);
+    let rows = [
+        tr(&(tc(&p("uno")) + &tc(&sdt(&p("contenido"))))),
+        tr(&(sdt(&tc(&p("celda"))) + &tc(&(inner + &p("dos"))))),
+        sdt(&tr(&(tc(&p("fila")) + &tc(&p("tres"))))),
+    ];
+    let body = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>{}</w:tbl>{}", rows.concat(), p("fin"));
+    for sign in ["\t", "\n", "; "] {
+        let mut e = editor_with(&body);
+        e.table_to_text(pos_at(&e, 0, 0), sign).unwrap();
+        let (f, x) = reread(&mut e, "word/document.xml");
+        for t in ["uno", "contenido", "celda", "dentro", "dos", "fila", "tres", "fin"] {
+            assert_eq!(x.matches(&format!(">{t}<")).count(), 1, "{sign:?} {t} {x}");
+        }
+        assert_eq!(x.matches("<w:tbl>").count(), 1, "{x}");
+        assert_eq!(texts(&f).join("|").matches("uno").count(), 1);
+        e.undo(false);
+        assert_eq!(part_of(&mut e).matches("<w:tr>").count(), 4);
+    }
+}
+fn part_of(e: &mut Editor) -> String {
+    reread(e, "word/document.xml").1
+}

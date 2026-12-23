@@ -145,7 +145,7 @@ impl App {
     /// Whether the search is only in what was selected; none if there is nothing to choose.
     fn selection_to_search(&self) -> Option<bool> {
         match self.view() {
-            Some(View::Word(v)) if v.slides.is_none() => (v.within.is_some() || v.selects_paragraphs()).then_some(v.within.is_some()),
+            Some(View::Word(v)) if v.slides.is_none() => (v.within().is_some() || v.selects_paragraphs()).then_some(v.within().is_some()),
             _ => None,
         }
     }
@@ -157,7 +157,7 @@ impl App {
     }
     fn only_selected(&mut self) {
         if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            let on = v.within.is_none();
+            let on = v.within().is_none();
             v.search_selection(on);
         }
     }
@@ -660,6 +660,40 @@ mod tests {
         let mut bold = vec![];
         editor(&mut b, &mut |e| document::paragraphs(&e.doc.sections[0].blocks, &mut |p| bold.extend(p.chunks.iter().filter(|c| c.prop.bold).filter_map(|c| if let document::RunContent::Text(t) = &c.content { Some(t.clone()) } else { None }))));
         assert_eq!(bold, ["camion", "camión", "Camión", "camión"]);
+    }
+
+    /// Found in a review: replacing all, undoing and replacing again closed the program.
+    #[test]
+    fn the_selection_searched_survives_undoing() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "hola\n");
+        b.key(Key::Char('b'), true);
+        write(&mut b, "ñandú azul marino");
+        b.key(Key::Home, true);
+        b.app.key(Key::Down, Mods { shift: true, ..Default::default() }, None);
+        for _ in 0..5 {
+            b.app.key(Key::Right, Mods { shift: true, ..Default::default() }, None);
+        }
+        b.paint();
+        find(&mut b, "");
+        b.app.shared.format.bold = Some(true);
+        b.app.find_again();
+        assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 1));
+        b.app.make(Action::ReplaceField);
+        write(&mut b, "X");
+        for _ in 0..3 {
+            b.app.make(Action::Replace(true));
+            assert_eq!(text_of(&mut b), ["hola", "X azul marino"]);
+            b.app.make(Action::Undo);
+            assert_eq!((text_of(&mut b), b.app.match_count().0), (vec!["hola".to_string(), "ñandú azul marino".into()], 1));
+        }
+    }
+    fn text_of(b: &mut Bench) -> Vec<String> {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let mut t = vec![];
+        document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| t.push(p.text()));
+        t
     }
 
     #[test]

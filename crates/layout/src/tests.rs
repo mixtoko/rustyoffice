@@ -441,3 +441,30 @@ fn the_sides_without_a_line() {
     // 0.006 and 0.05 s now; 0.01 and 0.33 s before.
     assert!(long < short * 20. + 0.08, "{short} {long}");
 }
+/// The caption above a table that stays together goes to the next page with it.
+#[test]
+fn caption_goes_with_the_table_that_moves() {
+    let line = |t: &str, keep_next| {
+        let mut p = para(t);
+        p.prop.keep_next = keep_next;
+        Block::Paragraph(p)
+    };
+    let pages = |before: usize, rows: usize| -> Vec<(bool, usize)> {
+        let mut v: Vec<Block> = (0..before).map(|_| line("antes", false)).collect();
+        let row = |i| Row { cells: vec![cell(vec![line("fila", i + 1 < rows)])], ..Default::default() };
+        v.extend([line("leyenda", true), Block::Table(table((0..rows).map(row).collect()))]);
+        build(&doc(v)).iter().map(|p| (p.texts.iter().any(|t| &*t.shape.text == "leyenda"), p.texts.iter().filter(|t| &*t.shape.text == "fila").count())).collect()
+    };
+    let n = (1..200).find(|n| pages(*n, 1).len() > 1).unwrap();
+    for before in n.saturating_sub(12)..n + 2 {
+        let v = pages(before, 6);
+        assert!(v.contains(&(true, 6)), "{before}: {v:?}");
+    }
+    // With one as tall as the page, or taller, some of its rows go under the caption.
+    for before in [0, 5] {
+        for rows in n - 5..n + 5 {
+            let v = pages(before, rows);
+            assert!(v.iter().any(|p| p.0 && p.1 > 0) && v.iter().map(|p| p.1).sum::<usize>() == rows, "{before} {rows}: {v:?}");
+        }
+    }
+}

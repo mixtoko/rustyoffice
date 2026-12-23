@@ -306,3 +306,25 @@ fn captions_and_table_of_figures() {
     e.undo(false);
     assert_eq!(texts(&e), ["imagen uno", "imagen dos", "Ilustración 1: Segunda"]);
 }
+
+#[test]
+fn captions_carry_only_the_number_of_the_chapter() {
+    use crate::edit::{chapter_library, CaptionLook};
+    let h = |t: &str| format!("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let mut e = editor_with(&format!("{}{}{}", p("Uno"), p("a"), h("x")));
+    let first = (e.start(), e.start());
+    let k = e.styles().into_iter().find(|s| s.1 == "Título 1").unwrap().0;
+    e.paragraphs_with(first, &ParaFormat::Style(k)).unwrap();
+    let mut l = chapter_library("Capítulo")[0].clone();
+    l[0].text = "Capítulo %1.".into();
+    e.set_chapters(first, Some(&l)).unwrap();
+    assert_eq!(e.paragraph(first.0.p).unwrap().mark.as_ref().unwrap().text, "Capítulo 1.");
+    let a = e.neighbor(first.0.p, 1).unwrap();
+    let s = (TextPos { p: a, i: 0 }, TextPos { p: a, i: 0 });
+    let look = CaptionLook { chapter: Some('-'), ..Default::default() };
+    e.insert_caption_with(s, None, "Figura", "x", &look).unwrap();
+    e.insert_caption_with(s, None, "Figura", "y", &look).unwrap();
+    e.update_references(s, &|_| Some(1)).unwrap();
+    let t: Vec<String> = [1, 2].iter().scan(a, |q, _| { *q = e.neighbor(*q, 1)?; Some(e.paragraph(*q)?.text()) }).collect();
+    assert_eq!(t, ["Figura 1-1: y", "Figura 1-2: x"]);
+}
