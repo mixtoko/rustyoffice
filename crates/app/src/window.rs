@@ -935,6 +935,7 @@ impl<P: Screen> Frame<P> {
                         NamedKey::Backspace => Key::Backspace,
                         NamedKey::Delete => Key::Delete,
                         NamedKey::Tab => Key::Tab,
+                        NamedKey::F1 => Key::F1,
                         NamedKey::F2 => Key::F2,
                         NamedKey::F4 => Key::F4,
                         NamedKey::F3 => Key::F3,

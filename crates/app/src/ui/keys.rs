@@ -152,6 +152,7 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl+Y", Action::Redo, "Rehacer"),
     Entry(All, "Ctrl+Mayús+Z", Action::Redo, "Rehacer"),
     Entry(All, "Ctrl+Mayús+Y", Action::Shared(shared::Cmd::Repeat), "Repetir la última orden"),
+    Entry(All, "F1", Action::Help(help::Ay::Guide), "Guía de uso"),
     Entry(All, "Mayús+Esc", Action::Shared(shared::Cmd::Palette), "Buscar una orden"),
     Entry(All, "Ctrl+X", Action::Cut, "Cortar"),
     Entry(All, "Ctrl+C", Action::Copy, "Copiar"),
@@ -271,7 +272,7 @@ fn with_tables(v: [&'static [Entry]; 4]) -> impl Iterator<Item = &'static Entry>
     v.into_iter().flatten().chain(TABLES.iter().filter(free))
 }
 /// Keys that are not a character, and the space, as they are written.
-const NAMES: [(Key, &str); 25] = [
+const NAMES: [(Key, &str); 26] = [
     (Key::Char(' '), "Espacio"),
     (Key::Enter, "Intro"),
     (Key::Tab, "Tab"),
@@ -286,6 +287,7 @@ const NAMES: [(Key, &str); 25] = [
     (Key::End, "Fin"),
     (Key::Delete, "Supr"),
     (Key::Backspace, "Retroceso"),
+    (Key::F1, "F1"),
     (Key::F2, "F2"),
     (Key::F3, "F3"),
     (Key::F4, "F4"),
@@ -438,7 +440,7 @@ impl App {
     }
     /// What a combination does, if the table sees to it. Those of the user were before (`own_key`).
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
-        let special = matches!(k, Key::F3 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
+        let special = matches!(k, Key::F1 | Key::F3 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
         if !m.ctrl && !special {
             return None;
         }

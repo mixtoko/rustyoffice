@@ -4189,5 +4189,10 @@ Posición y tamaño sin proteger	Position et taille non protégées
 Quitar la protección de posición y tamaño	Ne plus protéger la position et la taille
 Proteger posición y tamaño	Protéger la position et la taille
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} existe déjà et c’est un autre type de fichier : il n’est pas remplacé. Le document vient d’abord, puis le résultat.
+Guía de uso	Guide d'utilisation
+No hay ningún tema con esas palabras	Aucun sujet avec ces mots
+Cierra antes el cuadro que hay debajo	Fermez d'abord la boîte qui est dessous
+Abre antes un documento de {}	Ouvrez d'abord un document {}
+Ahora no se puede: haz antes lo que dicen los pasos	Impossible pour l'instant : faites d'abord ce que disent les étapes
 Suprarrayado	Trait au-dessus
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word n'a pas de trait au-dessus du texte et ne l'affichera pas. En ODT, LibreOffice l'affiche aussi.

@@ -4125,5 +4125,10 @@ Posición y tamaño sin proteger	Posizioa eta tamaina babesik gabe
 Quitar la protección de posición y tamaño	Kendu posizioaren eta tamainaren babesa
 Proteger posición y tamaño	Babestu posizioa eta tamaina
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.
+Guía de uso	Erabilera-gida
+No hay ningún tema con esas palabras	Ez dago hitz horiek dituen gairik
+Cierra antes el cuadro que hay debajo	Itxi lehenago azpian dagoen koadroa
+Abre antes un documento de {}	Ireki lehenago {} dokumentu bat
+Ahora no se puede: haz antes lo que dicen los pasos	Orain ezin da: egin lehenago urratsek diotena
 Suprarrayado	Gainmarratua
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word-ek ez du gainmarrarik eta ez du erakutsiko. ODTn LibreOffice-n ere ikusten da.

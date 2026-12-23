@@ -562,7 +562,7 @@ const TOOLS_SLIDES: &[Row] = &[
 ];
 const TOOLS_EMPTY: &[Row] = &[Rest, Line, KEYS, PREFERENCES];
 const HELP_ROWS: &[Row] = &[
-    Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
+    Always("Guía de uso", "F1", Action::Help(help::Ay::Guide)), Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
     Own("", Action::Help(help::Ay::Donate)), Line,
     Do("Acerca de RustyOffice…", Action::Help(help::Ay::About)),
 ];

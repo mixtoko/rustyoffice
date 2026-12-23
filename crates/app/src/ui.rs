@@ -1,6 +1,7 @@
 //! State of the application and its interface, independent of the window.
 mod file;
 mod help;
+mod guide;
 mod bar;
 mod note;
 mod menus;
@@ -235,6 +236,7 @@ pub enum Key {
     Backspace,
     Delete,
     Tab,
+    F1,
     F2,
     F3,
     F4,

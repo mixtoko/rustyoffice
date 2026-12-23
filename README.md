@@ -145,6 +145,8 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 [Everything the apps share](docs/features.md#in-every-app)
 
+**How do I…?** Press F1 in any app, or [read the guide here](docs/guide.md).
+
 | Dark theme | |
 |---|---|
 | ![RustyWriter in the dark theme](docs/images/writer-dark.png) | ![RustyCalc in the dark theme](docs/images/calc-dark.png) |
