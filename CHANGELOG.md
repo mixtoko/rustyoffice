@@ -100,6 +100,43 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   colour, and lines their round, square or bevelled ends and corners.
 - Slides: text of automatic colour is white over a dark fill, background or picture; text that shrinks to fit has the size and
   spacing LibreOffice gives it; circular gradients have their real radius; paragraphs outside a list have no hanging indent.
+- **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
+  language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
+  those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
+- New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
+  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
+  Errors in a formula are explained in it too, and not always in English.
+- Four more topics in the user guide: a caption for a picture, text into a table, a spreadsheet inside a text or a slide, and moving
+  several objects of a sheet together. The dialogs with lists fit in narrower windows.
+### Fixed
+- A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
+- **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
+  RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
+  version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
+  already saved keep their lines and pages.
+- No capital after the abbreviations of each language ("usw.", "ecc.", "dpto."), "EE. UU." or, in German, Polish and Basque, an
+  ordinal ("am 3. Mai"); and "nº" is not underlined as a mistake.
+- **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
+  open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
+  it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words
+  stay in the header. The same with an ODT that has notes in frames or comments in headers, when it is saved as DOCX; as ODT it
+  keeps them.
+- Text copied with a note takes its note along: before, both marks led to the same one. Pictures, shapes and form controls that are
+  copied have a number of their own, and comments the styles that Word gives them.
+- **ODT keeps the paragraph breaks deleted or inserted with tracking**: opening and saving was enough to lose them, and when the
+  change was rejected the paragraphs came back joined in one. Each keeps its style, also when LibreOffice rejects the change.
+- **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
+- **Typing in the header of a long document no longer jumps to another page.**
+- **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
+  shapes in sheets and of new charts; turned shapes in XLSX and ODS; dates, times and vertical text in ODP; and the lines of
+  justified text in ODT. The `_x000D_` of Excel is not seen in ODS, and scenarios are not printed.
+- In RustyWriter: next and previous comment, in Edit > Comments; accepting or rejecting "this change" away from one goes to
+  the next, instead of deciding on it unseen; F9 no longer moves the page numbers of an index made by LibreOffice; a new footnote
+  looks like those the document has; the first header of a document of LibreOffice is not at the edge of the paper; going to the
+  beginning shows the top of the page; and in German, Italian and Polish the text after "Sehr geehrte Frau Müller," stays in lower case.
+- The headings of our ODT files are the "Heading 1" of LibreOffice, also when they come from Word in another language.
+- The sides of a table no longer stick out a pixel below its last line.
+- With several sheets grouped, the one in view stands out; the arrows of a list start at the choice there is.
 
 ### RustyCalc
 - **Formulas over several sheets, `=SUM(Jan:Dec!B5)`**, are calculated: they kept what the file said, and typed here they showed no

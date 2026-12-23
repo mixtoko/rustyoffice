@@ -14,6 +14,15 @@ pub struct Tag<'a> {
     pub name: &'a str,
     /// Namespace (empty without a prefix), local name, value.
     pub attrs: Vec<(&'a str, &'a str, String)>,
+    /// The namespaces its `mc:Ignorable` or, in an `mc:Choice`, its `Requires` name.
+    pub named: Vec<&'a str>,
+}
+/// What there is in an XML document, in order.
+pub enum Event<'a, 'b> {
+    Open(&'b Tag<'a>),
+    /// Text, unescaped.
+    Text(String),
+    Close,
 }
 impl Tag<'_> {
     /// The value of an attribute, by local name.
@@ -25,6 +34,15 @@ impl Tag<'_> {
 /// Reads a whole XML document as a strict parser would and calls `each` for every start tag.
 /// The error says what is wrong and around where.
 pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
+    events(s, &mut |e| {
+        if let Event::Open(t) = e {
+            each(t)
+        }
+    })
+}
+
+/// The same, with the text and the end tags.
+pub fn events(s: &str, each: &mut dyn FnMut(Event)) -> Result<(), String> {
     let around = |at: usize| {
         let mut a = at.min(s.len());
         while !s.is_char_boundary(a) {
@@ -55,7 +73,10 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
         if text.contains("]]>") {
             return Err(format!("]]> in the text: {}", around(at)));
         }
-        unescape(text).map_err(|e| format!("{e}: {}", around(at)))?;
+        let text = unescape(text).map_err(|e| format!("{e}: {}", around(at)))?;
+        if !open.is_empty() && !text.is_empty() {
+            each(Event::Text(text));
+        }
         at += next;
         let rest = &s[at..];
         let skip = |mark: &str, close: &str| rest[mark.len()..].find(close).map(|i| mark.len() + i + close.len()).ok_or_else(|| format!("not closed: {}", around(at)));
@@ -75,7 +96,9 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
             continue;
         }
         if rest.starts_with("<![CDATA[") && !open.is_empty() {
-            at += skip("<![CDATA[", "]]>")?;
+            let n = skip("<![CDATA[", "]]>")?;
+            each(Event::Text(rest[9..n - 3].to_string()));
+            at += n;
             continue;
         }
         if rest.starts_with("<!DOCTYPE") && roots == 0 {
@@ -89,6 +112,7 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
                 Some((n, k)) if n == name => scope.truncate(k),
                 x => return Err(format!("</{name}> closes {:?}", x.map(|x| x.0))),
             }
+            each(Event::Close);
             at += end + 3;
             continue;
         }
@@ -149,7 +173,7 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
         }
         let of = |p: &str| scope.iter().rev().find(|x| x.0 == p).map(|x| x.1).ok_or_else(|| format!("prefix {p} is not declared: {}", around(at)));
         let (p, local) = name.split_once(':').unwrap_or(("", name));
-        let mut tag = Tag { ns: of(p)?, name: local, attrs: Vec::with_capacity(raw.len()) };
+        let mut tag = Tag { ns: of(p)?, name: local, attrs: Vec::with_capacity(raw.len()), named: vec![] };
         let mut keys = HashSet::new();
         for (k, v) in &raw {
             if !keys.insert(*k) {
@@ -169,7 +193,7 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
             // Word and PowerPoint call the file damaged if one of these is not declared.
             if ns == MC_NS && matches!(n, "Ignorable" | "MustUnderstand") || n == "Requires" && tag.ns == MC_NS {
                 for p in v.split_whitespace() {
-                    of(p)?;
+                    tag.named.push(of(p)?);
                 }
             }
             if let Some(p) = value_prefix(ns, n, &v) {
@@ -177,8 +201,9 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
             }
             tag.attrs.push((ns, n, v));
         }
-        each(&tag);
+        each(Event::Open(&tag));
         if empty {
+            each(Event::Close);
             scope.truncate(before);
         } else {
             open.push((name, before));
