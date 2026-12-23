@@ -382,7 +382,8 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
             let id = b.app.word_objects()[0];
             b.app.choose_object(id);
         } else {
-            b.key(Key::Char('a'), true);
+            let v = b.app.slides().unwrap();
+            v.sel = v.editor.as_mut().unwrap().embedded_objects(0);
         }
         let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied of {odf}") };
         let copy = b.app.take_extra();
@@ -401,10 +402,6 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
         }
         assert_eq!(marked(&mut b), all);
         for to in [Component::Writer, Component::Impress] {
-            // From a slide to a text it goes as a picture.
-            if odf == "b.odp" && to == Component::Writer {
-                continue;
-            }
             let mut other = Bench::new();
             other.app.suite.component = to;
             other.app.open(NEW_DOC.into());

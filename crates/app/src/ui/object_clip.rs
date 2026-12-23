@@ -45,12 +45,19 @@ impl App {
         let object = write(&data, &l);
         Some(Arc::new(Both(Arc::new(Ready(clip::SHAPES, Arc::new(object))), Arc::new(Ready(clip::PNG, Arc::new(l.png))))))
     }
-    /// An object copied in a text. False if that is not what there is.
+    /// An object copied in a text, or alone in a slide to go to a text. False if that is not what
+    /// there is.
     pub(super) fn paste_object(&mut self, b: &[u8]) -> bool {
         if !matches!(self.view(), Some(View::Word(_) | View::Slides(_))) {
             return false;
         }
-        let Some((b, l)) = read(b) else { return false };
+        // From slide to slide it is one more shape.
+        let of_slide = || {
+            let (data, picture, size) = clip::guarded(|| presentation::edit::Editor::object_of_clip(b))?;
+            Some((data, Look { png: render::metafile::any_as_png(&picture)?, size }))
+        };
+        let here = matches!(self.view(), Some(View::Word(_)));
+        let Some((b, l)) = read(b).or_else(|| of_slide().filter(|_| here)) else { return false };
         // What it is comes from what it has.
         let Some(f) = format(&b) else { return false };
         if let Err(e) = self.put_look(b, &f, l) {

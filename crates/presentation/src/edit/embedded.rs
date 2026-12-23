@@ -54,6 +54,32 @@ impl Editor {
         self.q.refresh();
         self.q.part(&part).ok().filter(|b| b.len() <= embedded::MAX_BYTES)
     }
+    /// The picture it is seen with.
+    pub fn embedded_picture(&mut self, i: usize, shape: u32) -> Option<Vec<u8>> {
+        let rels = self.rels(i).ok()?;
+        let d = inside(self.xml(i).ok()?.0.root.find(shape)?)?;
+        let mut id = None;
+        d.walk(&mut |e| if e.is("blip") { id = e.attr("embed").or(id.take()) });
+        let r = rels.get(&id?).filter(|r| !r.external)?;
+        self.q.refresh();
+        self.q.part(&r.target).ok()
+    }
+    /// What there is in copied shapes (by `clip_bytes`) that are only an object: its content, its
+    /// picture and its size in points.
+    pub fn object_of_clip(b: &[u8]) -> Option<(Vec<u8>, Vec<u8>, (f32, f32))> {
+        const NAME: &[u8] = b"oleObj";
+        if !super::transfer::is_clip(b) || !b.windows(NAME.len()).any(|w| w == NAME) {
+            return None;
+        }
+        let mut e = Editor::from_package(super::template::drawing()).ok()?;
+        let (ids, 1) = e.paste_counting(0, b).ok()? else { return None };
+        let id = *ids.first()?;
+        let (data, picture) = (e.embedded_data(0, id)?, e.embedded_picture(0, id)?);
+        let x = &e.xml(0).ok()?.0;
+        let ext = x.root.find(id)?.child("xfrm")?.child("ext")?;
+        let side = |k: &str| ext.attr(k)?.parse::<f32>().ok().map(|v| v / EMU).filter(|v| *v > 0.);
+        Some((data, picture, (side("cx")?, side("cy")?)))
+    }
     /// The objects of a slide.
     pub fn embedded_objects(&mut self, i: usize) -> Vec<u32> {
         let mut v = vec![];
