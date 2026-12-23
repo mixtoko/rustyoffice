@@ -24,6 +24,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The footer of our ODT files is at its height in LibreOffice, sparklines past the last value are printed, and a chart without a
   background keeps its frame.
 
+### In every app
+- **Embedded objects** are kept in ODT, ODP and ODG too, and from one format to another. Opening a document does not wait for the
+  pictures of the objects of LibreOffice: each one is drawn when it is seen, and the original is kept. An object copied in a text is
+  pasted as an object in another text or a slide.
+
 ### Changed
 - **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
   that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal

@@ -347,6 +347,8 @@ pub struct Shape {
     pub glue: Vec<(u32, f64, f64)>,
     /// A picture that is the poster frame of a video or sound.
     pub clip: Option<super::media::Clip>,
+    /// A picture that is that of an embedded object: index into `Pres::objects`, and it.
+    pub object: Option<(usize, std::sync::Arc<crate::objects::Object>)>,
     pub look: super::look::Look,
     /// What a click on it does in the show (`links`).
     pub click: Option<String>,
@@ -357,7 +359,7 @@ pub struct Shape {
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, look: Default::default(), click: None, hidden: false, area: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, object: None, look: Default::default(), click: None, hidden: false, area: None }
     }
 }
 
@@ -709,6 +711,8 @@ pub struct Pres {
     pub slides: Vec<Slide>,
     pub media: Vec<Medium>,
     pub charts: Vec<ChartPart>,
+    /// What the embedded objects have inside.
+    pub objects: Vec<std::sync::Arc<crate::objects::Object>>,
     /// Title, author and the rest of what the document says of itself.
     pub about: crate::text::properties::Data,
     pub warnings: std::collections::BTreeSet<String>,
@@ -773,6 +777,15 @@ impl Pres {
         let ext = if ext == "jpg" { "jpeg".into() } else { ext };
         self.media.push(Medium { origin: origin.into(), ext, name: None });
         self.media.len() - 1
+    }
+    /// Marks the shape, a picture, as that of an object.
+    pub fn set_object(&mut self, f: &mut Shape, o: crate::objects::Object) {
+        let same = self.objects.iter().position(|x| std::sync::Arc::ptr_eq(&x.data, &o.data));
+        let k = same.unwrap_or_else(|| {
+            self.objects.push(std::sync::Arc::new(o));
+            self.objects.len() - 1
+        });
+        f.object = Some((k, self.objects[k].clone()));
     }
     /// A sound of an effect or a transition.
     pub fn sound(&mut self, origin: &str, name: &str) -> usize {

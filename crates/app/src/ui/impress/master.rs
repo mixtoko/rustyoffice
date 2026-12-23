@@ -176,7 +176,7 @@ impl SlidesView {
             let key = show ^ ((wp as u64) << 56);
             if !self.thumbnails.contains_key(&key) {
                 if let Some(p) = self.master_page(r.i, f) {
-                    self.thumbnails.insert(key, Map::from_page(&p, wp, hp, 0xFFFFFF, painter));
+                    self.keep_thumbnail(key, &p, (wp, hp), painter);
                 }
             }
             let selected = r.i == self.current;

@@ -185,7 +185,16 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// Pictures that stand for an object: the one they were, if any, and what they are of.
+    stand_ins: HashMap<ooxml::stand_in::Key, usize>,
+    /// Those with a picture of their own that says nothing here, by the picture and what they are
+    /// of, and what may still be taken by the same picture for others.
+    metafiles: HashMap<(usize, u128), usize>,
+    copies: usize,
     charts: crate::chart::Budget,
+    objects: crate::objects::Objects,
+    /// What the frame just read has inside, besides its picture.
+    object: Option<crate::objects::Object>,
     comments: HashMap<String, usize>,
     /// The names of the comments that say where they end, and the ones of the comments answered.
     ended: Option<HashSet<&'a str>>,
@@ -305,7 +314,12 @@ impl<'a> Reader<'a> {
             last: HashMap::new(),
             next_inst: 1,
             media: HashMap::new(),
+            stand_ins: HashMap::new(),
+            metafiles: HashMap::new(),
+            copies: crate::objects::MAX_COPIES,
             charts: Default::default(),
+            objects: Default::default(),
+            object: None,
             comments: HashMap::new(),
             ended: None,
             answered: vec![],
@@ -1594,6 +1608,7 @@ impl<'a> Reader<'a> {
                         Ins::TextBox(b) if b.anchor.is_none() => b.rise = self.rise_of(x, b.height, &ctx.pc),
                         _ => {}
                     }
+                    o.extend(self.object.take().map(|b| Ins::Object(Box::new(b))));
                     o.push(i);
                 }
             }
@@ -2012,11 +2027,20 @@ impl<'a> Reader<'a> {
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
             return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
         }
-        if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
-            return Some(i);
-        }
-        if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
-            return Some(c.placed(width, height, anchor, description));
+        let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));
+        let href = object.and_then(|o| o.attr("xlink:href"));
+        // Each is read once: a file has a limit of what can be read of it, and the pictures count too.
+        let document = match (href, self.q.as_mut()) {
+            (Some(h), Some(q)) => self.objects.is_document(h, &mut |p| q.part(p).ok()),
+            _ => false,
+        };
+        if !document {
+            if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
+                return Some(i);
+            }
+            if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
+                return Some(c.placed(width, height, anchor, description));
+            }
         }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();
@@ -2024,11 +2048,19 @@ impl<'a> Reader<'a> {
         let svg = imgs.iter().find(|i| path(i).to_ascii_lowercase().ends_with(".svg"));
         let svg = svg.filter(|i| imgs.len() == 1 || self.q.as_mut().and_then(|q| q.part(&path(i)).ok()).is_some_and(|b| render::svg::readable(&b)));
         let img = svg.or(imgs.iter().find(|i| !is_svg(&path(i)))).or(imgs.first()).copied();
-        if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
+        self.object = None;
+        if let (Some(h), Some(q)) = (href, self.q.as_mut()) {
+            self.object = self.objects.at(h, &mut |p| q.part(p).ok());
+        }
+        if object.is_some() && self.object.is_none() {
             super::charts::warn(&mut self.doc, img.is_some());
         }
-        let img = img?;
-        let middle = self.middle(img)?;
+        let middle = img.and_then(|i| self.middle(i));
+        let middle = match (self.object.as_ref().map(|o| o.key((width, height))), middle) {
+            (Some(k), Some(m)) if ooxml::stand_in::is(&self.doc.media[m].1) => self.metafile_of(m, k),
+            (Some(k), None) => self.stand_in(k),
+            (_, m) => m?,
+        };
         let washout = ga("draw:color-mode") == Some("watermark");
         let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };
         // Turned, flipped or with a line around, it is more than a picture.
@@ -2058,6 +2090,37 @@ impl<'a> Reader<'a> {
         Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }))
     }
 
+    /// A picture to be painted from an object that has none.
+    fn stand_in(&mut self, k: ooxml::stand_in::Key) -> usize {
+        if let Some(i) = self.stand_ins.get(&k) {
+            return *i;
+        }
+        let i = self.add_media(ooxml::stand_in::marked(ooxml::stand_in::NO_PICTURE, &k), None);
+        self.stand_ins.insert(k, i);
+        i
+    }
+    /// The same from one whose picture says nothing here. That picture stretches to the size of
+    /// each frame, and so does what is painted: it is there once.
+    fn metafile_of(&mut self, m: usize, k: ooxml::stand_in::Key) -> usize {
+        if let Some(i) = self.metafiles.get(&(m, k.content)) {
+            return *i;
+        }
+        let (b, of) = ooxml::stand_in::split(&self.doc.media[m].1);
+        let i = if of.is_none() {
+            self.doc.media[m].1.extend(ooxml::stand_in::mark(&k));
+            m
+        } else if b.len() <= self.copies {
+            self.copies -= b.len();
+            let b = ooxml::stand_in::marked(b, &k);
+            self.add_media(b, None)
+        } else {
+            // It is still there, for the first one.
+            return self.stand_in(k);
+        };
+        self.metafiles.insert((m, k.content), i);
+        i
+    }
+
     fn middle(&mut self, img: &E) -> Option<usize> {
         if let Some(b) = img.child("office:binary-data") {
             let data = base64(&b.text())?;
@@ -2077,7 +2140,7 @@ impl<'a> Reader<'a> {
         Some(i)
     }
     fn add_media(&mut self, data: Vec<u8>, path: Option<&str>) -> usize {
-        let ext = extension(&data).map(String::from).or_else(|| path.and_then(|r| r.rsplit_once('.')).map(|x| x.1.to_ascii_lowercase())).unwrap_or_else(|| "png".into());
+        let ext = extension(&data).or(crate::objects::is_metafile(&data).then_some(crate::objects::METAFILE_EXT)).map(String::from).or_else(|| path.and_then(|r| r.rsplit_once('.')).map(|x| x.1.to_ascii_lowercase())).unwrap_or_else(|| "png".into());
         let n = self.doc.media.len() + 1;
         self.doc.media.push((format!("imagen{n}.{ext}"), data));
         n - 1

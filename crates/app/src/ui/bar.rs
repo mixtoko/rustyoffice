@@ -840,6 +840,7 @@ impl App {
     // ---------- Questions ----------
 
     pub(super) fn paint_prompt(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        self.tell_lost();
         let at = self.prompt_button();
         let Some(p) = self.prompt.take() else {
             // The next question begins at its first button, also when it says the same.

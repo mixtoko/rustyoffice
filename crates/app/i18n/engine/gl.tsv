@@ -1133,3 +1133,5 @@ la excepción debe ser una sola palabra, sin espacios	a excepción debe ser unha
 todavía no hay notas a las que poner esos signos	aínda non hai notas ás que poñer eses signos
 los signos de las notas son hasta diez, sin letras ni cifras	os signos das notas son dez como máximo, sen letras nin cifras
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un campo, un comentario ou un marcador vai dun a outro: non se poden ordenar
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Algúns obxectos incrustados gárdanse tal cal, sen cambiar de formato: pode que outros programas non os abran.
+Las macros de los objetos incrustados no se guardan.	As macros dos obxectos incrustados non se gardan.

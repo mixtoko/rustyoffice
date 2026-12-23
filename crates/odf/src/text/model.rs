@@ -565,6 +565,8 @@ pub enum Ins {
     BookmarkEnd(String),
     Note { final_: bool, body: Vec<Block>, pc: PropC },
     Image(Image),
+    /// What an embedded object has inside; its picture comes next.
+    Object(Box<crate::objects::Object>),
     Chart(Box<Chart>),
     TextBox(Box<TextBox>),
     Label(Box<Label>),
