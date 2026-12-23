@@ -174,7 +174,7 @@ pub fn painted(b: Vec<u8>) -> Vec<u8> {
     new.unwrap_or(b)
 }
 /// The PNG of a content for a frame of that size: as big as it is, and smaller if it does not fit.
-fn fitted(b: &[u8], f: &Format, (w, h): (f32, f32), fonts: &mut Fonts) -> Result<Vec<u8>, String> {
+pub fn fitted(b: &[u8], f: &Format, (w, h): (f32, f32), fonts: &mut Fonts) -> Result<Vec<u8>, String> {
     let (commands, mut a) = drawn(b, f, None, fonts)?;
     if f.kind == Kind::Text {
         // Its lines are as wide as they are, not as the page.

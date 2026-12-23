@@ -409,21 +409,24 @@ impl App {
         });
         let l = embedded::look(&b, &f, old.as_deref(), &mut self.fonts)?;
         let now = print(&b);
-        let fit = |shown: (f32, f32), most: f32| new_size(shown, size, l.size, most);
-        let png = l.png;
-        let done = match place {
-            Place::Word(id) => self.in_word(|v, fonts| {
-                v.edit(fonts, |e, s| {
-                    let to = e.object_info(id).and_then(|i| fit((i.width, i.height), 470.));
-                    e.set_embedded(s, id, b, &f, png, to)
-                })
-            }).is_some(),
-            Place::Slide(i, id) => self.with_slides(|v, fonts| {
+        let (shown, most) = match place {
+            Place::Word(id) => (self.in_word(|v, _| v.editor_mut().and_then(|e| e.object_info(id)).map(|i| (i.width, i.height)).ok_or_else(String::new)), 470.),
+            Place::Slide(i, id) => (self.with_slides(|v, fonts| {
                 let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                let shown = e.draw(i, fonts)?.1.into_iter().find(|s| s.id == id).map(|s| (s.bbox[2], s.bbox[3]));
-                let to = shown.and_then(|s| fit(s, 900.));
-                e.set_embedded(i, id, b, &f, png, to)
-            }).is_some(),
+                e.draw(i, fonts)?.1.into_iter().find(|s| s.id == id).map(|s| (s.bbox[2], s.bbox[3])).ok_or_else(|| "el objeto ya no está en el documento".into())
+            }), 900.),
+        };
+        // The frames of LibreOffice show more than what is written: there it goes on as it was seen,
+        // not stretched.
+        let frame = shown.filter(|s| f.is_odf() && !(0.97..1.03).contains(&(s.0 * size.1 / (s.1 * size.0))));
+        let png = match frame {
+            Some(s) => embedded::fitted(&b, &f, s, &mut self.fonts)?,
+            None => l.png,
+        };
+        let to = shown.filter(|_| frame.is_none()).and_then(|s| new_size(s, size, l.size, most));
+        let done = match place {
+            Place::Word(id) => self.in_word(|v, fonts| v.edit(fonts, |e, s| e.set_embedded(s, id, b, &f, png, to))).is_some(),
+            Place::Slide(i, id) => self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_embedded(i, id, b, &f, png, to)).is_some(),
         };
         if !done {
             return Err(self.tabs.get(tab).and_then(|p| p.note.clone()).unwrap_or_default());

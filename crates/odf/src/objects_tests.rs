@@ -9,6 +9,10 @@ fn content(body: &str) -> String {
 const SHEET: &str = "<office:spreadsheet><table:table table:name=\"Uno\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>dentro</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>";
 const FRAME: &str = "<draw:frame draw:name=\"Objeto1\" text:anchor-type=\"as-char\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"4cm\"><draw:object xlink:href=\"./Object 1\"/><draw:image xlink:href=\"./ObjectReplacements/Object 1\"/></draw:frame>";
 
+/// The sheet inside, of another version than the document.
+fn sheet() -> String {
+    content(SHEET).replace("office:version=\"1.3\"", "office:version=\"1.4\"")
+}
 /// A document with a sheet inside, with the parts and the manifest LibreOffice gives it.
 fn outer(kind: &str, extra: &[(&str, &str)]) -> Vec<u8> {
     let body = if kind == "text" { format!("<office:text><text:p>uno{FRAME}</text:p></office:text>") } else { format!("<office:presentation><draw:page draw:name=\"a\">{FRAME}</draw:page></office:presentation>") };
@@ -17,7 +21,7 @@ fn outer(kind: &str, extra: &[(&str, &str)]) -> Vec<u8> {
         entries += &format!("<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"text/xml\"/>");
     }
     let manifest = format!("<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"><manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"{TYPE}.{kind}\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"Object 1/\" manifest:media-type=\"{TYPE}.spreadsheet\"/><manifest:file-entry manifest:full-path=\"Object 1/content.xml\" manifest:media-type=\"text/xml\"/>{entries}</manifest:manifest>");
-    let (own, inside) = (content(&body), content(SHEET));
+    let (own, inside) = (content(&body), sheet());
     let mime = format!("{TYPE}.{kind}");
     let mut parts = vec![("mimetype", mime.as_str()), ("content.xml", &own), ("Object 1/content.xml", &inside), ("ObjectReplacements/Object 1", "VCLMTF-lo-que-sea"), ("META-INF/manifest.xml", &manifest)];
     parts.extend(extra);
@@ -48,13 +52,15 @@ fn an_object_of_odf_comes_back_as_it_was() {
         let r = back(&c.bytes).unwrap();
         assert!(r.warnings.is_empty(), "{kind}: {:?}", r.warnings);
         let mut q = package(&r.bytes);
-        assert_eq!(q.part("Object 1/content.xml").unwrap(), content(SHEET).as_bytes());
+        assert_eq!(q.part("Object 1/content.xml").unwrap(), sheet().as_bytes());
         assert_eq!(q.part("Object 1/settings.xml").unwrap(), settings.as_bytes());
         assert_eq!(q.part("Object 1/Object 1/content.xml").unwrap(), b"<nested/>");
         let m = String::from_utf8(q.part("META-INF/manifest.xml").unwrap()).unwrap();
         for e in ["Object 1/\"", "Object 1/content.xml\"", "Object 1/Pictures/Una Foto.png\""] {
             assert_eq!(m.matches(&format!("full-path=\"{e}")).count(), 1, "{kind} {e}: {m}");
         }
+        // LibreOffice does not open an object whose manifest says another version.
+        assert!(m.contains("full-path=\"Object 1/\" manifest:version=\"1.4\""), "{kind}: {m}");
         let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
         assert!(x.contains("<draw:object xlink:href=\"./Object 1\""), "{x}");
         // The picture LibreOffice drew is still there for it.

@@ -107,6 +107,7 @@ impl Objects {
         };
         let mime = all.iter().find(|e| e.0 == folder).map(|e| e.1.clone()).filter(|m| m.starts_with("application/vnd.oasis.opendocument.")).or_else(|| mime_of(&content))?;
         let mut size = content.len();
+        let own = version(&content);
         let mut entries = String::new();
         let mut parts = vec![("mimetype".to_string(), mime.clone().into_bytes()), ("content.xml".to_string(), content)];
         let named = all.iter().filter_map(|(p, m)| Some((p.strip_prefix(&folder)?, m.as_str())));
@@ -116,7 +117,8 @@ impl Objects {
             }
             // An object inside this one says of what it is in the entry of its folder.
             if p.ends_with('/') {
-                let _ = write!(entries, "<manifest:file-entry manifest:full-path=\"{0}\" manifest:media-type=\"{1}\"/>", ooxml::tree::escape(p), ooxml::tree::escape(m));
+                let v = read(&format!("{folder}{p}content.xml")).map(|b| version(&b)).unwrap_or_default();
+                let _ = write!(entries, "<manifest:file-entry manifest:full-path=\"{0}\"{v} manifest:media-type=\"{1}\"/>", ooxml::tree::escape(p), ooxml::tree::escape(m));
                 continue;
             }
             if p != "content.xml" {
@@ -134,11 +136,21 @@ impl Objects {
             }
             let _ = write!(entries, "<manifest:file-entry manifest:full-path=\"{0}\" manifest:media-type=\"{1}\"/>", ooxml::tree::escape(p), ooxml::tree::escape(m));
         }
-        let m = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"{}\"/>{entries}</manifest:manifest>", ooxml::tree::escape(&mime));
+        let m = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\"{own} manifest:media-type=\"{}\"/>{entries}</manifest:manifest>", ooxml::tree::escape(&mime));
         parts.push(("META-INF/manifest.xml".into(), m.into_bytes()));
         let b = crate::text::zip(parts, true).ok();
         self.file(b, "")
     }
+}
+/// The version a `content.xml` says, as its entry of the manifest has to repeat it: LibreOffice does
+/// not open an object whose two versions are not the same.
+fn version(content: &[u8]) -> String {
+    let head = String::from_utf8_lossy(&content[..content.len().min(32 << 10)]);
+    let v = head.split_once("office:version=").and_then(|(_, v)| v.get(1..)).and_then(|v| v.split(['"', '\'']).next()).unwrap_or("");
+    if v.is_empty() || v.len() > 8 || !v.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        return String::new();
+    }
+    format!(" manifest:version=\"{v}\"")
 }
 /// What a `content.xml` is of, when the manifest does not say it.
 fn mime_of(b: &[u8]) -> Option<String> {
@@ -186,7 +198,8 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
     if own.windows(15).any(|w| w == b"encryption-data") {
         return None;
     }
-    let mut out = format!("<manifest:file-entry manifest:full-path=\"{folder}/\" manifest:version=\"1.3\" manifest:media-type=\"{}\"/>", ooxml::tree::escape(mime.trim()));
+    let v = q.part("content.xml").map(|b| version(&b)).unwrap_or_default();
+    let mut out = format!("<manifest:file-entry manifest:full-path=\"{folder}/\"{v} manifest:media-type=\"{}\"/>", ooxml::tree::escape(mime.trim()));
     let mut parts: Parts = vec![];
     let mut size = 0;
     for (p, m) in manifest(&own).into_iter().take(MAX_PARTS) {
@@ -194,6 +207,7 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
             continue;
         }
         let path = format!("{folder}/{p}");
+        let mut v = String::new();
         if !p.ends_with('/') {
             if parts.iter().any(|x| x.0 == path) {
                 continue;
@@ -204,8 +218,10 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
                 return None;
             }
             parts.push((path.clone(), b));
+        } else if let Ok(b) = q.part(&format!("{p}content.xml")) {
+            v = version(&b);
         }
-        let _ = write!(out, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{}\"/>", ooxml::tree::escape(&path), ooxml::tree::escape(&m));
+        let _ = write!(out, "<manifest:file-entry manifest:full-path=\"{}\"{v} manifest:media-type=\"{}\"/>", ooxml::tree::escape(&path), ooxml::tree::escape(&m));
     }
     parts.iter().any(|p| p.0.ends_with("/content.xml")).then_some((parts, out))
 }
