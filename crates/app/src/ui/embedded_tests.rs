@@ -89,10 +89,82 @@ fn an_object_deleted_meanwhile_is_not_lost() {
     assert_eq!(p.buttons[0].1, Action::Shared(shared::Cmd::ObjectLost));
     let Some(WindowCommand::SaveAs { id, purpose: SavePurpose::Object, .. }) = b.app.reply(Action::Shared(shared::Cmd::ObjectLost)) else { panic!() };
     let t = testdir::TempDir::new("object-lost");
+    // Not saving it is not losing it.
+    b.app.handle_event(Event::SaveFor(id, SavePurpose::Object, None));
+    b.paint();
+    let Some(WindowCommand::SaveAs { id, .. }) = b.app.reply(Action::Shared(shared::Cmd::ObjectLost)) else { panic!() };
     // The name typed without its ending gets it.
     b.app.handle_event(Event::SaveFor(id, SavePurpose::Object, Some(t.join("salvado"))));
     let b2 = std::fs::read(t.join("salvado.xlsx")).unwrap();
     assert_eq!(ooxml::embedded::format(&b2).unwrap().kind, Kind::Sheet);
+    b.paint();
+    assert!(b.app.prompt.is_none() && b.app.shared.object.is_none() && b.app.shared.lost.is_empty());
+}
+
+#[test]
+fn what_cannot_go_back_waits_for_its_turn() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    for i in 1..3 {
+        b.app.make(cmd(Op::New(Kind::Sheet)));
+        b.wait();
+        assert_eq!(b.app.tabs.len(), i + 1, "{}", note(&b));
+        b.app.choose(0);
+        b.paint();
+    }
+    for id in b.app.word_objects() {
+        b.app.edit_word(|e, s| e.delete_object(s, id));
+    }
+    // Something else is being asked.
+    b.app.prompt = Some(Prompt { de: None, text: "otra".into(), detail: String::new(), buttons: vec![("Cancelar", Action::Cancelled)] });
+    let files: Vec<PathBuf> = b.app.tabs[1..].iter().map(|t| t.path.clone()).collect();
+    for p in &files {
+        b.app.object_returned(p.clone());
+        assert_eq!(b.app.prompt.as_ref().unwrap().text, "otra");
+    }
+    b.app.reply(Action::Cancelled);
+    assert_eq!(b.app.shared.lost.len(), 2);
+    for left in [1, 0] {
+        b.paint();
+        assert_eq!(b.app.prompt.as_ref().unwrap().buttons[0].1, Action::Shared(shared::Cmd::ObjectLost));
+        b.app.reply(Action::Cancelled);
+        assert_eq!(b.app.shared.lost.len(), left);
+    }
+    b.paint();
+    assert!(b.app.prompt.is_none());
+}
+
+#[test]
+fn an_object_in_an_old_format_says_what_it_will_be() {
+    const DOC: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.doc");
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    let png = crate::clip::encode_png(&image::RgbaImage::new(4, 4)).unwrap();
+    let old = Format { prog: "Word.Document.8", ..ooxml::embedded::by_ext("docx").unwrap() };
+    b.app.edit_word(|e, s| e.insert_embedded(s, DOC.to_vec(), &old, png, (200., 100.)));
+    b.paint();
+    let id = b.app.word_objects()[0];
+    b.app.choose_object(id);
+    b.app.make(cmd(Op::Open));
+    let p = b.app.prompt.as_ref().unwrap();
+    assert!(b.app.tabs.len() == 1 && p.text.ends_with("DOC") && p.detail.contains("DOCX"), "{} {}", p.text, p.detail);
+    // The copy is the original, as it is.
+    let Some(WindowCommand::SaveAs { id: tab, name, .. }) = b.app.reply(cmd(Op::Copy)) else { panic!() };
+    assert!(name.ends_with(".doc"), "{name}");
+    let t = testdir::TempDir::new("object-old");
+    b.app.handle_event(Event::SaveFor(tab, SavePurpose::Object, Some(t.join("a.doc"))));
+    assert!(std::fs::read(t.join("a.doc")).unwrap() == DOC);
+    // Asked again and not saved, it is not kept.
+    b.app.make(cmd(Op::Copy));
+    b.app.handle_event(Event::SaveFor(tab, SavePurpose::Object, None));
+    assert!(b.app.shared.object.is_none());
+    b.app.make(cmd(Op::Open));
+    b.app.reply(cmd(Op::OpenOld));
+    b.wait();
+    assert_eq!(b.app.tabs.len(), 2, "{}", note(&b));
+    assert!(b.app.tabs[1].path.extension().is_some_and(|e| e == "docx"));
 }
 
 #[test]
@@ -195,4 +267,50 @@ fn an_object_keeps_the_scale_it_was_seen_at() {
     // It showed something else.
     assert_eq!(new_size((100., 100.), (200., 100.), (300., 100.), 470.), Some((300., 100.)));
     assert_eq!(new_size((100., 100.), (0., 0.), (300., 100.), 470.), Some((300., 100.)));
+}
+
+#[test]
+fn from_a_format_to_the_other_and_back() {
+    let t = testdir::TempDir::new("object-formats");
+    for (odf, office) in [("a.odt", "a.docx"), ("b.odp", "b.pptx"), ("c.odg", "c.pptx")] {
+        let mut b = Bench::new();
+        if odf == "a.odt" {
+            b.app.make(Action::NewDocument);
+        } else {
+            b.app.suite.component = Component::Impress;
+            b.app.open(NEW_DOC.into());
+        }
+        b.wait();
+        b.paint();
+        // The object stays in this same program.
+        b.app.suite.component = Component::Office;
+        b.app.make(cmd(Op::New(Kind::Sheet)));
+        b.wait();
+        assert_eq!(b.app.tabs.len(), 2, "{}", note(&b));
+        cells(&mut b, &[(0, 0, "Pan"), (1, 0, "=2*21")]);
+        b.app.make(Action::Save);
+        b.app.choose(0);
+        b.paint();
+        for name in [office, odf, office, odf] {
+            let p = t.join(name);
+            let _ = std::fs::remove_file(&p);
+            let id = b.app.tabs[b.app.current].id;
+            b.app.save_to(id, p.clone());
+            b.wait();
+            assert!(p.exists(), "{name}: {}", note(&b));
+            b = Bench::new();
+            b.app.open(p.clone());
+            b.wait();
+            b.paint();
+            eprintln!("{name} {:?} {} {:?}", b.app.current, note(&b), b.app.tabs.iter().map(|t| (t.path.clone(), t.is_loading, std::mem::discriminant(&t.view))).collect::<Vec<_>>());
+            for x in ooxml::Package::open(&p).unwrap().names() { eprintln!("  {x}"); }
+            assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 1, 0)), ("Pan".into(), "42".into()), "{name}");
+            let mut q = ooxml::Package::open(&p).unwrap();
+            if name == odf {
+                assert!(q.part("Object 1/content.xml").is_ok(), "{name}");
+            } else {
+                assert!(q.names().any(|n| n.contains("/embeddings/") && n.ends_with(".xlsx")), "{name}: {:?}", q.names().collect::<Vec<_>>());
+            }
+        }
+    }
 }

@@ -4337,3 +4337,5 @@ Título y objetos	Titolo e contenuto
 Encabezado de sección	Intestazione sezione
 Dos objetos	Due contenuti
 Solo el título	Solo titolo
+Este objeto está en un formato antiguo: {}	Questo oggetto è in un formato vecchio: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Se lo modifichi e lo salvi, il documento lo terrà come {}.

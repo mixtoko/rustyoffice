@@ -833,6 +833,7 @@ impl App {
     // ---------- Questions ----------
 
     pub(super) fn paint_prompt(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        self.tell_lost();
         let Some(p) = self.prompt.take() else { return };
         self.areas.clear();
         o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.35 });

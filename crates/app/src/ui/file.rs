@@ -96,6 +96,9 @@ impl App {
     /// Does what was answered, on the tab the question was about, even if another one is showing now.
     pub(super) fn reply(&mut self, a: Action) -> Option<WindowCommand> {
         let p = self.prompt.take()?;
+        if a == Action::Cancelled {
+            self.lost_dismissed(&p);
+        }
         if let Some(id) = p.de.filter(|_| a != Action::Cancelled) {
             let i = self.tabs.iter().position(|p| p.id == id)?;
             if i != self.current {

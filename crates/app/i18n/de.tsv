@@ -4337,3 +4337,5 @@ Título y objetos	Titel und Inhalt
 Encabezado de sección	Abschnittsüberschrift
 Dos objetos	Zwei Inhalte
 Solo el título	Nur Titel
+Este objeto está en un formato antiguo: {}	Dieses Objekt hat ein altes Format: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Wenn Sie es ändern und speichern, behält das Dokument es als {}.
