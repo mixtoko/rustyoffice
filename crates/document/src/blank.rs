@@ -50,7 +50,7 @@ mod tests {
             assert_eq!(names, ["displayBackgroundShape", "trackRevisions", "compat"]);
             // One saved before, without settings, is still what it was.
             let mut old = super::template();
-let rels = String::from_utf8(old.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+            let rels = String::from_utf8(old.part("word/_rels/document.xml.rels").unwrap()).unwrap();
             old.set("word/_rels/document.xml.rels", rels.replace("/settings\"", "/other\"").into_bytes());
             assert!(!Editor::from_package(old).unwrap().doc.shrink_spaces);
         }
