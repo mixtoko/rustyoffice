@@ -171,8 +171,8 @@ impl Editor {
         } else {
             self.prepare_dump(l)?;
         }
-        for j in 0..count {
-            if !self.lift(&l.sheets[j], j)? {
+        for (j, h) in l.sheets.iter().enumerate() {
+            if !self.lift(h, j)? {
                 return Ok(false);
             }
         }
