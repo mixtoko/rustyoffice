@@ -63,7 +63,7 @@ impl App {
             Am::CellsMenu => {
                 let row = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.table_row(s.p))).flatten());
                 let (header, whole) = row.unwrap_or_default();
-                let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
+                let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                 let mut v = vec![
                     op("Bordes: todos", "", Action::WriterLayout(Am::Cells(0, 0))),
                     op("Bordes: solo el contorno", "", Action::WriterLayout(Am::Cells(0, 1))),
@@ -77,7 +77,7 @@ impl App {
                 let turn = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.cell_text(s.p))).flatten()).map_or(0, |c| c.turn);
                 v.extend([(0, "Texto en horizontal"), (-1i8, "Texto girado hacia arriba"), (1, "Texto girado hacia abajo")].map(|(k, s)| op(mark(turn == k, s), "", Action::WriterLayout(Am::Cells(5, (k + 1) as u8)))));
                 v.extend([rule(), op("Márgenes de las celdas…", "", Action::WriterLayout(Am::CellMargins)), rule()]);
-                v.extend(COLORS.iter().enumerate().map(|(i, c)| op(trf!("Sombreado: {}", c.0.to_lowercase()), "", Action::WriterLayout(Am::Cells(2, i as u8)))));
+                v.extend(COLORS.iter().enumerate().map(|(i, c)| op(trf!("Sombreado: {}", crate::lang::inside(c.0)), "", Action::WriterLayout(Am::Cells(2, i as u8)))));
                 v.push(op("Sombreado: otro color…", "", Action::WriterLayout(Am::ShadeMenu)));
                 v.extend([rule(), op(mark(header, "Repetir como cabecera en cada página"), "", Action::WriterLayout(Am::Cells(3, !header as u8))), op(mark(whole, "No partir la fila entre páginas"), "", Action::WriterLayout(Am::Cells(4, !whole as u8)))]);
                 self.open_menu(self.mouse.0, self.mouse.1, v);

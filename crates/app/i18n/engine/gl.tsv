@@ -1094,7 +1094,6 @@ diapositiva sin formas	diapositiva sen formas
 Son demasiados datos: elige como mucho 200 columnas	Son demasiados datos: escolle como moito 200 columnas
 Son demasiados resultados: caben 20.000	Son demasiados resultados: caben 20.000
 falta cerrar unas comillas	falta pechar unhas comiñas
-{} tiene {} argumentos	{} ten {} argumentos
 tiene elementos calculados	ten elementos calculados
 tiene filtros por etiqueta o por valor	ten filtros por etiqueta ou por valor
 No existe ese escenario	Non existe ese escenario
@@ -1109,3 +1108,12 @@ fila incompleta	fila incompleta
 celda incompleta	cela incompleta
 hoja incompleta	folla incompleta
 Escribe la fórmula, como =Ventas*0,21	Escribe a fórmula, como =Vendas*0,21
+falta content.xml	falta content.xml
+falta /Size	falta /Size
+tiene DOCTYPE	ten un DOCTYPE
+comentario sin cerrar	comentario sen pechar
+CDATA sin cerrar	CDATA sen pechar
+etiqueta sin cerrar	etiqueta sen pechar
+tabla sin padre	táboa sen elemento superior
+{} tiene pocos argumentos	{} ten poucos argumentos
+{} tiene demasiados argumentos	{} ten demasiados argumentos

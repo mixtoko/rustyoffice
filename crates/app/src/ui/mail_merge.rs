@@ -410,7 +410,7 @@ impl App {
                 self.generate_merge(q, None);
                 None
             }
-            What::Pdf | What::Folder => Some(WindowCommand::Merge(Request { id, what: q, name: format!("{base} combinado.pdf"), folder })),
+            What::Pdf | What::Folder => Some(WindowCommand::Merge(Request { id, what: q, name: trf!("{} combinado.pdf", base), folder })),
             What::Mail => {
                 self.open_mail_dialog(&base);
                 None
@@ -513,7 +513,7 @@ impl App {
                         self.add_tab(trf!("Combinado {}", k), View::Word(Box::new(v)));
                         self.password_inherit(id);
                         self.modify_inherit(id);
-                        let s = if n == 1 { "1 copia".to_string() } else { format!("{n} copias") };
+                        let s = if n == 1 { crate::lang::tr("1 copia").to_string() } else { trf!("{} copias", n) };
                         self.notify(trf!("Documento combinado con {}: guárdalo donde quieras", s));
                         self.merge_note(trf!("Hecho: «Combinado {}», {}", k, s));
                     }
@@ -628,7 +628,7 @@ impl App {
         }
         let state = match (&data, loading) {
             (_, true) => "Leyendo los datos…".to_string(),
-            (Some(d), _) => format!("{} registros, {} elegidos", d.rows(), n_selected),
+            (Some(d), _) => trf!("{} registros, {} elegidos", d.rows(), n_selected),
             (None, _) => "La primera fila da los nombres de los campos".to_string(),
         };
         self.clipped(o, &state, xi, y + 9., wi, 13., t.muted);
@@ -773,7 +773,7 @@ impl App {
             o.push(Command::Rect { x: bx[0], y: bx[1], w: bx[2] * h as f32 / total.max(1) as f32, h: bx[3], color: t.accent });
             o.extend(render::frame(bx[0], bx[1], bx[2], bx[3], 1. / self.e, t.line));
             self.button(o, "Cancelar", xi + wi - bw, y, 24., Action::MailMerge(Oc::Cancel), t);
-            let s = if h >= total { "Componiendo las páginas…".to_string() } else { format!("{h} de {total}") };
+            let s = if h >= total { "Componiendo las páginas…".to_string() } else { trf!("{} de {}", h, total) };
             self.clipped(o, &s, xi, y + 22., wi - bw, 12., t.muted);
         }
         self.merge_footer(o, note, xi, wi, y0 + height, t);

@@ -4349,3 +4349,54 @@ no se han guardado las preferencias: {}	les préférences n’ont pas été enre
 no se puede leer la plantilla: {}	impossible de lire le modèle : {}
 Contenido izquierdo	Contenu à gauche
 Contenido derecho	Contenu à droite
+Sumar (Alt+=)	Somme (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Comme pour la première cellule de la plage, par ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un nombre, un texte ou une formule commençant par =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Saisissez les valeurs séparées par des points-virgules, ou une plage comme =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Des dates comme 31/12/2025, ou une formule comme =AUJOURDHUI()
+Números, o una fórmula que empiece por =	Des nombres, ou une formule commençant par =
+no hay escritorio gráfico: {}	il n’y a pas de bureau graphique : {}
+no se puede crear la ventana: {}	impossible de créer la fenêtre : {}
+no se puede ejecutar {}: {}	impossible d’exécuter {} : {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Saisissez, par exemple : {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valeurs séparées par des points-virgules, ou une plage comme =$A$1:$A$9
+entre	entre
+contiene	contient
+hoy	aujourd’hui
+ayer	hier
+duplicados	en double
+superiores	premiers
+inferiores	derniers
+cancelado	annulé
+puntos	points
+lista	prête
+imprimiendo	en cours d’impression
+parada	arrêtée
+Raya ______	Trait ______
+{} copias	{} copies
+{} combinado.pdf	{} fusionné.pdf
+{} registros, {} elegidos	{} enregistrements, {} choisis
+ele	lettre l
+grado	degré
+euro	euro
+libra	livre
+yen	yen
+centavo	centime
+infinito	infini
+sumatorio	somme
+integral	intégrale
+pi	pi
+micro	micro
+alfa	alpha
+beta	bêta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	thêta
+fi	phi
+estrella	étoile
+rombo	losange
+arroba	arobase
+almohadilla	dièse croisillon
+Entero	Entier

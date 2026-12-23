@@ -1094,7 +1094,6 @@ diapositiva sin formas	formarik gabeko diapositiba
 Son demasiados datos: elige como mucho 200 columnas	Datu gehiegi dira: aukeratu gehienez 200 zutabe
 Son demasiados resultados: caben 20.000	Emaitza gehiegi dira: 20.000 sartzen dira
 falta cerrar unas comillas	komatxo batzuk ixteke daude
-{} tiene {} argumentos	{} funtzioak {} argumentu ditu
 tiene elementos calculados	elementu kalkulatuak ditu
 tiene filtros por etiqueta o por valor	etiketa edo balio araberako iragazkiak ditu
 No existe ese escenario	Agertoki hori ez dago
@@ -1109,3 +1108,12 @@ fila incompleta	errenkada osatugabea
 celda incompleta	gelaxka osatugabea
 hoja incompleta	orri osatugabea
 Escribe la fórmula, como =Ventas*0,21	Idatzi formula, adibidez =Salmentak*0,21
+falta content.xml	content.xml falta da
+falta /Size	/Size falta da
+tiene DOCTYPE	DOCTYPE bat du
+comentario sin cerrar	itxi gabeko iruzkina
+CDATA sin cerrar	itxi gabeko CDATA
+etiqueta sin cerrar	itxi gabeko etiketa
+tabla sin padre	goiko elementurik gabeko taula
+{} tiene pocos argumentos	{} funtzioak argumentu gutxiegi ditu
+{} tiene demasiados argumentos	{} funtzioak argumentu gehiegi ditu

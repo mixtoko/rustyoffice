@@ -1094,7 +1094,6 @@ diapositiva sin formas	dia zonder vormen
 Son demasiados datos: elige como mucho 200 columnas	Te veel gegevens: kies hoogstens 200 kolommen
 Son demasiados resultados: caben 20.000	Te veel resultaten: er passen er 20.000
 falta cerrar unas comillas	een aanhalingsteken is niet gesloten
-{} tiene {} argumentos	{} heeft {} argumenten
 tiene elementos calculados	ze heeft berekende items
 tiene filtros por etiqueta o por valor	ze heeft filters op label of waarde
 No existe ese escenario	Dat scenario bestaat niet
@@ -1109,3 +1108,12 @@ fila incompleta	onvolledige rij
 celda incompleta	onvolledige cel
 hoja incompleta	onvolledig blad
 Escribe la fórmula, como =Ventas*0,21	Typ de formule, zoals =Verkoop*0,21
+falta content.xml	content.xml ontbreekt
+falta /Size	/Size ontbreekt
+tiene DOCTYPE	bevat een DOCTYPE
+comentario sin cerrar	niet-afgesloten opmerking
+CDATA sin cerrar	niet-afgesloten CDATA
+etiqueta sin cerrar	niet-afgesloten tag
+tabla sin padre	tabel zonder bovenliggend element
+{} tiene pocos argumentos	{} heeft te weinig argumenten
+{} tiene demasiados argumentos	{} heeft te veel argumenten

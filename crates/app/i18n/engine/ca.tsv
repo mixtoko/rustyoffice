@@ -1114,7 +1114,6 @@ diapositiva sin formas	diapositiva sense formes
 Son demasiados datos: elige como mucho 200 columnas	Són massa dades: tria com a molt 200 columnes
 Son demasiados resultados: caben 20.000	Són massa resultats: n’hi caben 20.000
 falta cerrar unas comillas	falta tancar unes cometes
-{} tiene {} argumentos	{} té {} arguments
 tiene elementos calculados	té elements calculats
 tiene filtros por etiqueta o por valor	té filtres per etiqueta o per valor
 No existe ese escenario	No existeix aquest escenari
@@ -1129,3 +1128,12 @@ fila incompleta	fila incompleta
 celda incompleta	cel·la incompleta
 hoja incompleta	full incomplet
 Escribe la fórmula, como =Ventas*0,21	Escriu la fórmula, com ara =Vendes*0,21
+falta content.xml	falta content.xml
+falta /Size	falta /Size
+tiene DOCTYPE	té un DOCTYPE
+comentario sin cerrar	comentari sense tancar
+CDATA sin cerrar	CDATA sense tancar
+etiqueta sin cerrar	etiqueta sense tancar
+tabla sin padre	taula sense element superior
+{} tiene pocos argumentos	{} té pocs arguments
+{} tiene demasiados argumentos	{} té massa arguments

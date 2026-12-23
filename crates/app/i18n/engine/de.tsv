@@ -1114,7 +1114,6 @@ diapositiva sin formas	Folie ohne Formen
 Son demasiados datos: elige como mucho 200 columnas	Zu viele Daten: Wählen Sie höchstens 200 Spalten
 Son demasiados resultados: caben 20.000	Zu viele Ergebnisse: höchstens 20.000
 falta cerrar unas comillas	ein Anführungszeichen ist nicht geschlossen
-{} tiene {} argumentos	{} hat {} Argumente
 tiene elementos calculados	sie hat berechnete Elemente
 tiene filtros por etiqueta o por valor	sie hat Filter nach Beschriftung oder Wert
 No existe ese escenario	Dieses Szenario gibt es nicht
@@ -1129,3 +1128,12 @@ fila incompleta	unvollständige Zeile
 celda incompleta	unvollständige Zelle
 hoja incompleta	unvollständige Tabelle
 Escribe la fórmula, como =Ventas*0,21	Geben Sie die Formel ein, etwa =Umsatz*0,21
+falta content.xml	content.xml fehlt
+falta /Size	/Size fehlt
+tiene DOCTYPE	enthält ein DOCTYPE
+comentario sin cerrar	Kommentar nicht geschlossen
+CDATA sin cerrar	CDATA nicht geschlossen
+etiqueta sin cerrar	Tag nicht geschlossen
+tabla sin padre	Tabelle ohne übergeordnetes Element
+{} tiene pocos argumentos	{} hat zu wenige Argumente
+{} tiene demasiados argumentos	{} hat zu viele Argumente
