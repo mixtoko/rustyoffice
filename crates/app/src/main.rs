@@ -475,6 +475,7 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
     if pdf {
         keeps_documents(output, &[b"%PDF"])?;
     }
+    remember_fonts();
     let lost = convert(file.as_ref(), output.as_ref(), pdf)?;
     if !lost.is_empty() {
         eprintln!("{}", trf!("Puede faltar algo: {}", formats::joined(&lost)));
@@ -707,6 +708,14 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     save_png(&px, w, h, output)
 }
 
+/// Windows and macOS: what the fonts of the system are called is kept for the next time.
+fn remember_fonts() {
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(d) = libreoffice::cache() {
+        render::remember_fonts_in(d);
+    }
+}
+
 /// Opens what was asked for: the launcher, the files in their components, or a component's window.
 fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<(), String> {
     let mut c = Component::from_program(program);
@@ -727,6 +736,7 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
         }
     }
     IN_DESKTOP_SESSION.store(true, Relaxed);
+    remember_fonts();
     if c == Component::Office {
         if !v.is_empty() {
             // Only dispatches: the launcher is not needed.
