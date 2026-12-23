@@ -67,6 +67,22 @@ that fails can be read, cut by hand and given to `--replay`. Both have a home fo
 in the desktop through it) and an empty `PATH`, so they cannot open a browser, print or download. A panic in any thread
 counts, also one the app would live through. The interface language is part of the script.
 
+### A whole day
+
+```sh
+cargo run --profile fuzz -p fuzz --features typing --bin day -- docx --seed 1 --steps 20000
+```
+
+`day` is not a target: it lives a day with the program open (`crates/app/src/ui/typing/day.rs`), in
+the same way as `typing`. Somebody works on a document (docx, odt, xlsx, ods, pptx, odp or odg)
+that does not grow beyond a size, and meanwhile opens, changes and closes others, searches, prints
+to PDF, saves. Every so many steps it says the heap, the memory of the process, its threads and open
+files, and the instructions of each kind of step (`!`: half as many again as the first time, Linux
+only), so that whatever gets slower or bigger along the day shows. It panics if something is left
+painting or waking up by itself, if undoing everything and doing it again changes the document, or
+if what is saved is not what was seen. `--where` tells which code holds the memory and `--profile`
+where the time goes, as addresses for `addr2line`; `--only type,undo` leaves only those steps.
+
 ## Mutators
 
 - Bytes: bit flips, random and interesting bytes, little-endian integers with extreme values,

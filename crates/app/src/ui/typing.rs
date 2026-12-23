@@ -20,6 +20,9 @@ use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
 
+mod day;
+pub use day::{Plan, Watch};
+
 const SIZE: (usize, usize) = (760, 480);
 /// Longest script, in steps, and longest text of one.
 const MAX_STEPS: usize = 400;

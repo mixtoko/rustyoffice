@@ -7,6 +7,10 @@ repository.workspace=true
 publish=false
 description="Bounded randomized fuzzer for the parsers of untrusted files (stable Rust, no cargo-fuzz)"
 
+[[bin]]
+name="day"
+path="src/day.rs"
+required-features=["typing"]
 [features]
 # The `typing` target: the whole app is compiled for it.
 typing=["dep:app"]
