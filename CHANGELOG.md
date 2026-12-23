@@ -5,17 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
-- **RustyImpress: after an effect, the object can be dimmed with a colour, hidden, or hidden on the next click**, kept in PPTX and
-  ODP.
-- **The slide show settings choose the screen of the show and whether the presenter console appears**, for this computer.
-- **Duplicate (Shift+F3) can make each copy larger or smaller, and go from one colour to another**; Position and Size can count
-  from any corner, side or the centre, and turn the object around them.
-- **Header and Footer has a page for the printed notes and handouts**: header, footer, date (fixed or today's, in any format) and
-  page number. Handouts now show them too, and those of LibreOffice's ODP files are read and saved as it does.
-- **Position and Size sets the middle leg of a connector**, or its distance from the shapes, with a number.
 - **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
   file beside it that LibreOffice leaves. Only looking at it leaves nothing.
-- **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 - **RustyWriter turns pictures and shapes with the mouse**, by the handle over them (Shift, in steps of 15 degrees). What is turned is
   chosen, moved and sized by where it is seen, with a frame that is turned like it.
 - **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
@@ -25,70 +16,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **Slides made with PowerPoint's Designer are seen with their background**: the shape it puts over the whole slide, filled with the
   background, was painted with the colour of its style. The same when saving them as ODP.
-- **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
-  comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
-  brings them back after saving. What an earlier version left in a file stays there, as does a tracked deletion until it is
-  accepted. A PDF has only what is seen.
-- **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed
-  that sheet empty, although nothing was lost. Opening one of those says so, and saving it repairs it.
-- **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
-  merged cells, notes and validations follow. It was refused before.
-- A row or column put inside of what a VLOOKUP, INDEX or MATCH reads recalculates it at once.
-- What is typed in a cell as `+A1*2`, `-B3+4` or `+sum(A1:A3)` is a formula; `25:00` is a time of more than a day, `1e3` a number and
-  `0 1/2` or `3 1/4` a fraction.
-- The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.
-- The sum of several dates, or of dates and amounts, is seen as a number and not as a date.
-- **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
-  file, and a new sheet could get those of the old one. Undoing brings everything back.
-- Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
-- A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
-- Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
-- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
 - `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.
 - A workbook with characters that XML does not allow (U+FFFE and U+FFFF, of a damaged CSV) is saved as an ODS that other programs open.
-- **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
-  of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
-  deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
-  their headers and footers, and a table that is whole inside a selection is deleted with it.
-- A slide show with thousands of effects at once no longer hangs.
-- Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
-- **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
-  of the notes. In HTML, lists inside of others keep their level, one that goes on after a paragraph does not start again at 1, and
-  capitals and small capitals are seen.
-- **A text just opened has its cursor at the start**: the bar says its style, font and size, and the arrows, Shift and the arrows, Page
-  Down or Ctrl+End work from the first key. After scrolling away, the arrows go on from the first line in sight, and what is typed
-  goes to the start, with the view. Opening takes the same: the editor is still made on that key. A document that can only be read
-  goes on scrolling with them.
-- A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it, also when it is
-  another one chosen in Save As. It is not saved on its own meanwhile, and says so. A read-only file is told on opening it too.
-- **A new document saved as text, Markdown, web page, RTF or CSV is that file from then on**: it was left as a copy, and each save
-  asked again where. What the format does not keep is asked about before writing it, also when it is added later, once for each thing. Numbers go in a CSV with all their
-  decimals, also those that are not seen.
-- A text or a page with something that its format does not keep, such as a picture, no longer saves itself without it: there is a
-  recovery copy, and it is saved when it is asked for.
-- An RTF or an old Office file that was opened is no longer written over, or tried to, by automatic saving.
-- Clicking outside the dialog to open a CSV no longer closes it without opening anything.
-- A new document recovered after a crash keeps its name, instead of "Workbook 1 1". Choosing "Formula" in a new conditional
-  formatting rule goes to its field, and a file that is opened again while it is open goes up in the recent ones.
-- **A save that fails is asked about**, with the reason and the way out (another place, or trying again): it was only a line in the bar.
-  Both go on with the password that was chosen, and trying again looks first at whether somebody else has saved the file.
-- When another program has changed the file, Enter no longer saves over it: the first answer is Save As.
-- **A file that is deleted or renamed while it is seen can still be edited and saved** (Linux and macOS), such as the
-  attachments that a mail program removes, also with a password. What is on a disk that can be taken out is not kept open, so that
-  it can be ejected.
-- **The cells of a table in a PDF open in RustyDraw as texts of their own**, instead of one with its letters spread out. The number of
-  a heading stays with it.
-- Text to Columns begins with the separator that the texts have.
-- Empty files (0 bytes) of the old formats open as new documents, and the others say that they are empty.
-- **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
-  RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
-  version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
-  already saved keep their lines and pages.
-- A column hidden in an XLSX that LibreOffice saved stays hidden: it was shown again.
-- A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
-- Straight lines of dashes and dots are drawn as such, on screen and in the PDF: all of them looked like plain dashes.
-- Turned and stacked text is drawn with its underline and its strike, and accounting formats with their strike. Double borders
-  written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
 - **Words around the number of the notes, as in “Note 1:” or “1º”, are seen and kept** in ODT, and can be set where the signs were.
 - HTML pages with a tag of more than a million letters are no longer read as text from there on.
 - An object of a sheet or of a slide (a text, a table…) is pasted in a document, a slide or a sheet as an object, that opens with a
@@ -96,39 +25,85 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - What a shape asks for around it in a line of text, as for its shadow, is kept free, as LibreOffice does, and it is saved in ODT; so is the
   empty part of the box of a group.
 - The text that LibreOffice writes in the shapes of an RTF is read.
-- Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
-- The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
-- The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
-  PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
-- **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file. They
-  and the turned shapes take in the line, and leave free in the text, the place they are seen in, and a click on them finds them. The
-  space around that Word reads follows when their size changes. A group with something turned stays at its height from an ODT.
+- What a format does not keep is asked about before writing the file, also when it is added later, once for each thing.
+- Deleting a comment takes with it what Word says of it in other parts of the file, and its author if nothing else is theirs.
+
+## [0.5.2-alpha] - 2026-12-23
+
+### Fixed
+- **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
+  comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
+  brings them back after saving. What an earlier version left in a file stays there, as does a tracked deletion until it is
+  accepted. A PDF
+  has only what is seen.
+- **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed
+  that sheet empty, although nothing was lost. Opening one of those says so, and saving it repairs it.
+- **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
+  of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
+  deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
+  their headers and footers, and a table that is whole inside a selection is deleted with it.
+- A column hidden in an XLSX that LibreOffice saved stays hidden: it was shown again.
+- An RTF or an old Office file that was opened is no longer written over, or tried to, by automatic saving.
+- A text or a page with something that its format does not keep, such as a picture, no longer saves itself without it: there is a
+  recovery copy, and it is saved when it is asked for.
+- **A new document saved as text, Markdown, web page, RTF or CSV is that file from then on**: it was left as a copy, and each save
+  asked again where. If the format does not keep all of it, it is said before. Numbers go in a CSV with all their
+  decimals, also those that are not seen.
+- **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
+  RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
+  version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
+  already saved keep their lines and pages.
 - **The coloured tables of new DOCX documents keep their colours when LibreOffice saves them**: they carry their theme.
-- In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
-- The footer of our ODT files is at its height in LibreOffice, sparklines past the last value are printed, and a chart without a
-  background keeps its frame.
+- A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
+- When another program has changed the file, Enter no longer saves over it: the first answer is Save As.
+- A new document recovered after a crash keeps its name, instead of "Workbook 1 1". Choosing "Formula" in a new conditional
+  formatting rule goes to its field, and a file that is opened again while it is open goes up in the recent ones.
+- Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
+- A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
+- Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
+- A slide show with thousands of effects at once no longer hangs.
+- Empty files (0 bytes) of the old formats open as new documents, and the others say that they are empty.
+- Clicking outside the dialog to open a CSV no longer closes it without opening anything.
 
 ### In every app
+- **A save that fails is asked about**, with the reason and the way out (another place, or trying again): it was only a line in the bar.
+  Both go on with the password that was chosen, and trying again looks first at whether somebody else has saved the file.
+- A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it, also when it is
+  another one chosen in Save As. It is not saved on its own meanwhile, and says so. A read-only file is told on opening it too.
+- **A file that is deleted or renamed while it is seen can still be edited and saved** (Linux and macOS), such as the
+  attachments that a mail program removes, also with a password. What is on a disk that can be taken out is not kept open, so that
+  it can be ejected.
 - **Embedded objects** are kept in ODT, ODP and ODG too, and from one format to another. Opening a document does not wait for the
   pictures of the objects of LibreOffice: each one is drawn when it is seen, and the original is kept. An object copied in a text is
   pasted as an object in another text or a slide.
-- **RustyCalc can have objects inside too**: Insert > Object puts a text, a presentation, a drawing or another sheet over the cells,
-  new or from a file, and they are kept in XLSX and ODS. Copied cells or a table are pasted in a text, a slide or a sheet as an
-  embedded sheet (Edit > Paste as Embedded Sheet).
-
-### Changed
-- **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
-  that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
-  seek, equations...) are now like the rest.
 - **Every dialog fits in a window of 420 pixels**: tabs, fields and buttons go on in another line, and long paths in messages too.
 - **New documents, sheets and drawings are on Letter paper where the country uses it**: United States, Canada, Mexico, Colombia...
   It is the country of the regional settings, or that of the system if none is chosen. So are sheets that say no paper, notes and
   handouts.
-- The program is 1 MB smaller.
 - Dialogs show decimals with the sign of the regional settings, and take both; lengths are in inches for the United States unless
   another unit is chosen.
+- Turned and stacked text is drawn with its underline and its strike, and accounting formats with their strike. Double borders
+  written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
+- Straight lines of dashes and dots are drawn as such, on screen and in the PDF: all of them looked like plain dashes.
+- The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
+  PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
+- The program is 1 MB smaller.
 
 ### RustyWriter
+- **A text just opened has its cursor at the start**: the bar says its style, font and size, and the arrows, Shift and the arrows, Page
+  Down or Ctrl+End work from the first key. After scrolling away, the arrows go on from the first line in sight, and what is typed
+  goes to the start, with the view. Opening takes the same: the editor is still made on that key. A document that can only be read
+  goes on scrolling with them.
+- **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file. They
+  and the turned shapes take in the line, and leave free in the text, the place they are seen in, and a click on them finds them. The
+  space around that Word reads follows when their size changes. A group with something turned stays at its height from an ODT.
+- Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
+- In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
+- The footer of our ODT files is at its height in LibreOffice, sparklines past the last value are printed, and a chart without a
+  background keeps its frame.
+- **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
+  that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
+  seek, equations...) are now like the rest.
 - **Outline, shadow, relief and width of the letters** are shown on screen and in PDF, and can be chosen in the Character dialog.
 - Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
 - Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
@@ -138,6 +113,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
 
 ### RustyCalc
+- **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
+  merged cells, notes and validations follow. It was refused before.
+- **RustyCalc can have objects inside too**: Insert > Object puts a text, a presentation, a drawing or another sheet over the cells,
+  new or from a file, and they are kept in XLSX and ODS. Copied cells or a table are pasted in a text, a slide or a sheet as an
+  embedded sheet (Edit > Paste as Embedded Sheet).
+- A row or column put inside of what a VLOOKUP, INDEX or MATCH reads recalculates it at once.
+- What is typed in a cell as `+A1*2`, `-B3+4` or `+sum(A1:A3)` is a formula; `25:00` is a time of more than a day, `1e3` a number and
+  `0 1/2` or `3 1/4` a fraction.
+- The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.
+- The sum of several dates, or of dates and amounts, is seen as a number and not as a date.
+- **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
+  file, and a new sheet could get those of the old one. Undoing brings everything back.
+- The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
+- Text to Columns begins with the separator that the texts have.
 - Format Cells: more currencies, the least digits of the whole part (`00123`), the codes the workbook already uses, all the line
   styles of Excel for the borders (hairline, dash and dot, slanted…), and double and accounting underlines. Before, those lines
   were drawn as the nearest one, and an accounting format lost its underline.
@@ -150,6 +139,26 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Charts in every app
 - Colours of the background and the border of a chart and of its data (Elements > More options). Those a file had are drawn: it
   was always white. Any series can be left out of the legend; what a file leaves out is not shown either.
+
+### RustyImpress and RustyDraw
+- **RustyImpress: after an effect, the object can be dimmed with a colour, hidden, or hidden on the next click**, kept in PPTX and
+  ODP.
+- **The slide show settings choose the screen of the show and whether the presenter console appears**, for this computer.
+- **Duplicate (Shift+F3) can make each copy larger or smaller, and go from one colour to another**; Position and Size can count
+  from any corner, side or the centre, and turn the object around them.
+- **Header and Footer has a page for the printed notes and handouts**: header, footer, date (fixed or today's, in any format) and
+  page number. Handouts now show them too, and those of LibreOffice's ODP files are read and saved as it does.
+- **Position and Size sets the middle leg of a connector**, or its distance from the shapes, with a number.
+- Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
+
+### PDF, HTML and other formats
+- **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
+- **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
+  of the notes. In HTML, lists inside of others keep their level, one that goes on after a paragraph does not start again at 1, and
+  capitals and small capitals are seen.
+- **The cells of a table in a PDF open in RustyDraw as texts of their own**, instead of one with its letters spread out. The number of
+  a heading stays with it.
+- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
 
 ## [0.5.1-alpha] - 2026-12-23
 
@@ -874,6 +883,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.5.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.2-alpha
 [0.5.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.1-alpha
 [0.5.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.0-alpha
 [0.4.4-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.4-alpha
