@@ -15,6 +15,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Accepting it no longer reduces a gradient to its first and last colours.
 - Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
 - Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
+- What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
+- New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
+  Spanish.
 
 ## [0.5.0-alpha] - 2026-12-23
 

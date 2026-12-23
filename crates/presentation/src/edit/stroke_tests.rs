@@ -219,3 +219,30 @@ fn group_move_and_ungroup() {
     while e.undo(false) {}
     assert!(e.draw(0, &mut f).unwrap().1.is_empty());
 }
+
+/// How long it takes to move one box of a chart of 60 (`--ignored --nocapture`).
+#[test]
+#[ignore = "it measures"]
+fn time_of_a_box_of_a_chart() {
+    let mut e = Editor::blank_drawing();
+    let u = |shape, position| Some(Union { shape, position });
+    let v: Vec<u32> = (0..60).map(|k| e.insert_geometry(0, "Rectángulo", "rect", [(k % 10) as f32 * 70. + 5., (k / 10) as f32 * 80. + 5., 60., 30.]).unwrap()).collect();
+    let c: Vec<u32> = (10..60).map(|k| e.insertar_conector(0, (0., 0.), (1., 1.), ["none"; 2], [u(v[k - 10], 2 + glue::FIXED), u(v[k], glue::FIXED)], Default::default()).unwrap()).collect();
+    let mut least = [f64::MAX; 3];
+    for i in 0..200 {
+        let t = std::time::Instant::now();
+        e.set_boxes(0, &[(v[25], [355. + (i % 7) as f32, 165., 60., 30.])]).unwrap();
+        least[0] = least[0].min(t.elapsed().as_secs_f64());
+        for (k, fresh) in [(1, &[][..]), (2, &c[..])] {
+            e.make(None, |e| {
+                let x = e.touch(0)?;
+                let t = std::time::Instant::now();
+                reconnect_all_of(&mut x.0, fresh);
+                least[k] = least[k].min(t.elapsed().as_secs_f64());
+                Ok(())
+            })
+            .unwrap();
+        }
+    }
+    println!("move {:.0} us; connectors: none moved {:.0} us, all of them {:.0} us", least[0] * 1e6, least[1] * 1e6, least[2] * 1e6);
+}
