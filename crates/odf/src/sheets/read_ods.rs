@@ -66,6 +66,12 @@ pub fn convert(b: &[u8]) -> ConvResult {
     }
     x.finalize()
 }
+/// Empty rows repeated more than this are not written with the format of their columns.
+const MANY_ROWS: u32 = 4096;
+/// Written by this program.
+fn is_own(meta: &[u8]) -> bool {
+    memchr::memmem::find(meta, b"<meta:generator>RustyOffice<").is_some()
+}
 fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
     let mut x = Ods { structured, ..Default::default() };
     if b.starts_with(b"PK") {
@@ -79,6 +85,7 @@ fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
         if q.exists("styles.xml") && q.with_part("styles.xml", |r| x.document(r, Part::Styles)).is_err() {
             x.warning("Los estilos estaban dañados: se usan los de por defecto.");
         }
+        x.own = q.part("meta.xml").is_ok_and(|b| is_own(&b));
         q.with_part("content.xml", |r| x.document(r, Part::Content)).map_err(|e| e.to_string())?;
         x.read_charts(Some(&mut q));
         x.properties = q.part("meta.xml").map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
@@ -92,6 +99,7 @@ fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
         if !b[begin..].starts_with(b"<") && !b.starts_with(&[0xEF, 0xBB, 0xBF]) {
             return Err("No es una hoja de cálculo de OpenDocument.".into());
         }
+        x.own = is_own(b);
         x.document(b, Part::Flat).map_err(|e| e.to_string())?;
         x.read_charts(None);
         x.properties = crate::text::properties::Data::of_flat(b);
@@ -132,6 +140,7 @@ struct View {
 
 #[derive(Default)]
 struct Ods {
+    own: bool,
     /// Named styles (`office:styles`), by `family/name`.
     common: HashMap<String, Node>,
     /// Automatic styles of `content.xml`.
@@ -550,6 +559,8 @@ struct ReadState {
     plain: bool,
     /// Validation per cell already written: (name, row, c0, c1).
     val: Vec<(String, u32, u32, u32)>,
+    /// The rows say down to where the format of the columns goes.
+    whole: bool,
     y: f64,
     attr: CellAttrs,
     content: Content,
@@ -1272,7 +1283,14 @@ impl Ods {
     }
 
     /// `dxfs` index (conditional formatting) for a named style.
+    /// The style of a rule. LibreOffice names it as people see it: `Style_1` is `Style_5f_1`.
     fn dxf(&mut self, name: &str) -> u32 {
+        if self.style("table-cell", name).is_none() {
+            let seen = |x: &&Node| x.attr("family") == Some("table-cell") && x.attr("display-name") == Some(name);
+            if let Some(n) = self.common.values().find(seen).and_then(|x| x.attr("name")).map(String::from) {
+                return self.dxf(&n);
+            }
+        }
         if let Some(i) = self.dxf_cache.get(name) {
             return *i;
         }
@@ -1440,6 +1458,10 @@ impl Ods {
             h.cols.push(Col { begin: end, end: end + 1, folded: true, ..Default::default() });
         }
         self.flush_pending(&mut h, &mut st, true);
+        // Ours did not write the rows below until 0.5.0.
+        if !st.whole && !self.own {
+            h.cols.iter_mut().for_each(|c| c.xf = 0);
+        }
         if !st.val.is_empty() {
             let mut by: Vec<(String, Vec<(u32, u32, u32, u32)>)> = vec![];
             for (n, f, c0, c1) in st.val.drain(..) {
@@ -1543,6 +1565,10 @@ impl Ods {
                 h.filtered = true;
             }
         }
+        // Below the last row there is nothing, whatever the column says: LibreOffice gives it the
+        // format that most of its cells have. A long run of rows is a column with its own.
+        let many = rep > MANY_ROWS || st.row.saturating_add(rep) >= MAX_ROWS;
+        st.whole |= many;
         let row_xf = default.map(|d| self.xf(&d));
         fmt.xf = row_xf.filter(|x| *x != 0);
         st.n = 0;
@@ -1655,7 +1681,7 @@ impl Ods {
                             Self::set(st, c);
                         }
                         max_col = col + n;
-                    } else if own_xf.is_some_and(|x| x != Self::column_xf(h, col)) {
+                    } else if xf != Self::column_xf(h, col) || xf != 0 && !many {
                         st.gaps.push((col, n, xf));
                     }
                     col += n;

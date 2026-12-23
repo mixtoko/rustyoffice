@@ -70,13 +70,43 @@ fn rows_that_are_written_whole() {
     let l = workbook(&to_xlsx(&sheet(&format!("{columns}{rows}"), "")).unwrap().bytes);
     let h = &l.sheets[0];
     assert_eq!(texts(&l, &[0, 99, 100], 3), ["3||5", "3||5", "||"]);
-    assert!(h.style(60, 1) != 0 && h.style(60, 1) == h.style(500, 1) && h.style(60, 2) != h.style(60, 1));
+    assert!(h.style(60, 1) != 0 && h.style(500, 1) == 0 && h.style(60, 2) != h.style(60, 1));
     let array = row(40, "<table:table-cell/><table:table-cell table:number-matrix-columns-spanned=\"1\" table:number-matrix-rows-spanned=\"1\" table:formula=\"of:=SUM([.A1:.A3]*2)\" office:value-type=\"float\" office:value=\"0\"/>");
     let x = to_xlsx(&sheet(&array, "")).unwrap().bytes;
     assert!(part(&x, "xl/worksheets/sheet1.xml").contains("ref=\"B40:B40\""));
     // Formulas are repeated as they are written, each one in its cell.
     let l = workbook(&to_xlsx(&sheet(&row(40, &format!("{}<table:table-cell table:formula=\"of:=[.$A$1]+1\" office:value-type=\"float\" office:value=\"4\"/>", number(3))), "")).unwrap().bytes);
     assert_eq!((l.sheets[0].formula(39, 1).as_deref(), l.sheets[0].formula(20, 1).as_deref()), (Some("$A$1+1"), Some("$A$1+1")));
+}
+
+/// LibreOffice gives a column the format that most of its cells have, and leaves out the rows
+/// below: a table with borders is not a column with borders. A whole one says all its rows.
+#[test]
+fn the_format_of_a_column_ends_with_its_rows() {
+    let column = "<table:table-column table:number-columns-repeated=\"2\" table:default-cell-style-name=\"ce1\"/>";
+    let rows = format!("{}{}", row(3, &format!("{}<table:table-cell/>", number(3))), row(1, "<table:table-cell table:number-columns-repeated=\"2\"/>"));
+    let fills = |b: &[u8]| {
+        let l = workbook(&to_xlsx(b).unwrap().bytes);
+        [(0, 0), (2, 1), (3, 0), (3, 1), (4, 0), (900_000, 1), (0, 2)].map(|(f, c)| l.sheets[0].style(f, c) != 0)
+    };
+    assert_eq!(fills(&sheet(&format!("{column}{rows}"), "")), [true, true, true, true, false, false, false]);
+    let whole = sheet(&format!("{column}{rows}{}", row(1_048_572, "<table:table-cell table:number-columns-repeated=\"2\"/>")), "");
+    assert_eq!(fills(&whole), [true, true, true, true, true, true, false]);
+    // And that is how it is written, also in the rows with fewer cells than that.
+    let o = from_xlsx(&to_xlsx(&whole).unwrap().bytes).unwrap().bytes;
+    let t = part(&o, "content.xml");
+    assert!(t.contains("table:number-rows-repeated=\"1048572\"><table:table-cell table:number-columns-repeated=\"2\"/>"), "{t}");
+    assert_eq!(fills(&o), [true, true, true, true, true, true, false]);
+}
+
+/// LibreOffice names the style of a condition as it is seen, not as it is kept.
+#[test]
+fn styles_of_conditions_by_the_name_people_see() {
+    let style = "<style:style style:name=\"Bad_5f_1\" style:display-name=\"Bad_1\" style:family=\"table-cell\" style:parent-style-name=\"Default\"><style:table-cell-properties fo:background-color=\"#ffc7ce\"/></style:style>";
+    let rule = "<calcext:conditional-formats><calcext:conditional-format calcext:target-range-address=\"H.A1:H.A3\"><calcext:condition calcext:apply-style-name=\"Bad_1\" calcext:value=\"=3\" calcext:base-cell-address=\"H.A1\"/></calcext:conditional-format></calcext:conditional-formats>";
+    let b = ods(AUTO, &format!("<table:table table:name=\"H\">{}{rule}</table:table>", row(3, &number(3))), style, "");
+    let s = part(&to_xlsx(&b).unwrap().bytes, "xl/styles.xml").to_lowercase();
+    assert!(s.contains("ffc7ce"), "{s}");
 }
 
 /// The header of a table and the source of a pivot table in the middle of the copies.
