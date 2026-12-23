@@ -1088,6 +1088,7 @@ impl Editor {
                             sp.remove("blipFill");
                         }
                         insert(&mut sp, fill, SPPR_ORDER);
+                        s.remove_attr("useBgFill");
                     }
                     *s.child_mut("spPr").expect("spPr") = sp;
                 }

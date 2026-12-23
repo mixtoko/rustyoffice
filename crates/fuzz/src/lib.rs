@@ -4,6 +4,8 @@
 //! (`main.rs`) adds the supervision: panics caught per input, hangs and memory blow-ups
 //! detected, crashing inputs saved. See `docs/fuzzing.md`.
 pub mod cfb;
+#[cfg(feature = "typing")]
+pub mod convert;
 pub mod mutate;
 pub mod redact;
 pub mod rng;
@@ -151,6 +153,11 @@ mod tests {
     #[test]
     fn typing() {
         quick(Target::Typing, 60);
+    }
+    #[cfg(feature = "typing")]
+    #[test]
+    fn convert() {
+        quick(Target::Convert, 60);
     }
     #[test]
     fn signatures() {

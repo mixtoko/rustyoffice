@@ -103,6 +103,8 @@ pub struct ObjectView {
     pub page_idx: usize,
     /// Box on the page, in points.
     pub bbox: [f32; 4],
+    /// The degrees it is turned over the centre of its box, clockwise.
+    pub turn: f32,
 }
 
 impl WordView {
@@ -160,7 +162,7 @@ impl WordView {
         let e = self.editing.as_ref()?;
         let position = TextPos { p: o.source.p, i: o.source.begin };
         let id = e.ed.object_at(position)?;
-        Some(ObjectView { id, position, floating: o.floating, page_idx, bbox: o.bbox })
+        Some(ObjectView { id, position, floating: o.floating, page_idx, bbox: o.bbox, turn: o.turn })
     }
     /// Object under a point of the window; the ones in front first.
     pub fn object_at_point(&self, x: f32, y: f32) -> Option<ObjectView> {
@@ -171,7 +173,7 @@ impl WordView {
     /// An object that was seen before, where it is now. Usually it is where it was; if not, it is
     /// looked for by its element.
     pub fn object_now(&self, e: ObjectView) -> Option<ObjectView> {
-        let same = self.pages.get(e.page_idx).and_then(|g| g.objects.iter().find(|o| o.source.p == e.position.p && o.source.begin == e.position.i)).map(|o| ObjectView { bbox: o.bbox, floating: o.floating, ..e });
+        let same = self.pages.get(e.page_idx).and_then(|g| g.objects.iter().find(|o| o.source.p == e.position.p && o.source.begin == e.position.i)).map(|o| ObjectView { bbox: o.bbox, floating: o.floating, turn: o.turn, ..e });
         same.or_else(|| self.find_object(e.id, e.page_idx))
     }
     /// Where an object is now, after the pages were laid out again.

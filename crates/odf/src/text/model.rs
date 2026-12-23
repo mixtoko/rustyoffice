@@ -497,6 +497,8 @@ pub struct Figure {
     pub shape: crate::slides::model::Shape,
     pub texts: Vec<(u32, Vec<Block>)>,
     pub anchor: Option<Anchor>,
+    /// Room around it when it goes in the line: top, right, bottom and left, in points.
+    pub room: [f32; 4],
 }
 /// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
 #[derive(Clone, Debug, PartialEq)]

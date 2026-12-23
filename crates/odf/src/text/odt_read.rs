@@ -2084,7 +2084,7 @@ impl<'a> Reader<'a> {
             let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
             let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
-            return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
+            return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4] })));
         }
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
         Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }))

@@ -258,7 +258,7 @@ impl App {
             p.redo(decode);
         }
     }
-    pub(super) fn accept_csv(&mut self) {
+    pub fn accept_csv(&mut self) {
         let Some(Panel::Csv(p)) = &mut self.data.panel else { return };
         if !p.output {
             p.redo(false);

@@ -359,6 +359,7 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
         end(self.frames.iter_mut().map(|f| &mut f.app), self.agreed);
+        crate::file_lock::finish();
         if let Some(r) = &self.socket {
             let _ = std::fs::remove_file(r);
         }
