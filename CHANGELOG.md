@@ -19,6 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
   numbered one was number 1. They are headings, with their number.
 - E-mail drafts: "Surname, Name <address>" is taken without quotes too, as Outlook copies it.
+- Adding a sheet, a list or a number format to a file that already uses the highest number there is gave it a wrong one.
 - **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
   where they were, next to other data.
 - **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.

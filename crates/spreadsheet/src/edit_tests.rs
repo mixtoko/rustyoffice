@@ -959,3 +959,20 @@ fn merging_is_one_step() {
     e.undo(&mut l, true).unwrap();
     assert!(centred(&l) && l.sheets[0].merged == [r]);
 }
+
+/// Excel takes numbers of sheets up to 65534: a file may have the last one, or one beyond.
+#[test]
+fn new_sheets_get_a_number_that_is_free() {
+    for (last, next) in [("7", ["8", "9"]), ("65533", ["65534", "1"]), ("4294967295", ["1", "2"])] {
+        let mut q = crate::blank::template("H");
+        let book = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+        q.set("xl/workbook.xml", book.replace("sheetId=\"1\"", &format!("sheetId=\"{last}\"")).into_bytes());
+        let (mut l, mut e) = open(&q.write().unwrap());
+        e.add_sheet(&mut l, 0).unwrap();
+        e.copy_sheet(&mut l, 0).unwrap();
+        let book = String::from_utf8(Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part("xl/workbook.xml").unwrap()).unwrap();
+        let mut ids: Vec<&str> = book.split("sheetId=\"").skip(1).map(|x| x.split('"').next().unwrap()).collect();
+        ids.sort_by_key(|x| (*x != last, x.parse::<u32>().unwrap() < last.parse().unwrap(), x.parse::<u32>().unwrap()));
+        assert_eq!(ids, [last, next[0], next[1]]);
+    }
+}

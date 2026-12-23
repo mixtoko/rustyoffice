@@ -234,7 +234,7 @@ impl Editor {
             return Err("Una tabla no puede tener fórmulas matriciales de varias celdas".into());
         }
         let name = tables::free_name(label("Tabla"), &|n| l.name_taken(n, None));
-        let id = l.sheets.iter().flat_map(|h| h.tables.iter().map(|t| t.id)).max().unwrap_or(0) + 1;
+        let id = ooxml::parts::free_number(l.sheets.iter().flat_map(|h| h.tables.iter().map(|t| t.id as i64)), 1, i32::MAX as i64) as u32;
         let style = style.map(String::from);
         self.whole(l, (i, r), |s, l| {
             let mut r = r;
