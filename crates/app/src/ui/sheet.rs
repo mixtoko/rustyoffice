@@ -1087,9 +1087,24 @@ fn above(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Range> {
     (a < e).then(|| Range { f0: a, c0: c, f1: f - 1, c1: c })
 }
 /// Where the totals of a selection go and what each one adds: in the last row if it is blank,
-/// and otherwise in the first blank one below. Columns without numbers have none.
+/// and otherwise in the first blank one below. Columns without numbers have none. If the last
+/// column is blank, the rows are added there, and with both blank, everything.
 fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Range)> {
     let blank = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).all(|x| x.1.kind == Kind::Blank);
+    if r.c0 < r.c1 && h.in_range(Range { c0: r.c1, ..r }).all(|x| x.1.kind == Kind::Blank) {
+        let data = Range { c1: r.c1 - 1, ..r };
+        let mut rows: Vec<u32> = h.in_range(data).filter(|x| x.1.kind == Kind::Num).map(|x| x.0).collect();
+        rows.dedup();
+        if !rows.is_empty() {
+            let across = |f: u32| (f, r.c1, Range { f0: f, f1: f, ..data });
+            let mut v: Vec<_> = rows.into_iter().map(across).collect();
+            if r.f0 < r.f1 && blank(r.f1) {
+                v.extend(totals(h, data));
+                v.push(across(r.f1));
+            }
+            return v;
+        }
+    }
     if r.f0 == r.f1 && blank(r.f0) {
         return (r.c0..=r.c1).filter_map(|c| Some((r.f0, c, above(h, r.f0, c)?))).collect();
     }
