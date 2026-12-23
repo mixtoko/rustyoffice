@@ -392,30 +392,81 @@ fn what_comes_after_an_effect_survives_odp() {
     assert_eq!((afters(back.bytes.clone()), rows(back.bytes)), (before, was));
 }
 
-#[test]
-fn what_comes_after_an_effect_inside_it_is_read() {
-    // LibreOffice puts them inside the effect in what it converts from PowerPoint.
-    let odp = from_pptx(&animated()).unwrap();
-    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&odp.bytes)).unwrap();
+/// A file with one of its parts changed.
+fn with_part(b: &[u8], part: &str, change: &dyn Fn(String) -> String) -> Vec<u8> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
         let n = f.name().unwrap().to_string();
         let mut b = vec![];
         std::io::Read::read_to_end(&mut f, &mut b).unwrap();
-        if n == "content.xml" {
-            let s = String::from_utf8(b).unwrap();
-            let inside = ["<anim:animateColor smil:dur=\"0.001s\" smil:attributeName=\"dim\" smil:to=\"#112233\"/>", "<anim:set smil:begin=\"id3.end+0s\" smil:attributeName=\"visibility\" smil:to=\"hidden\"/>", "<anim:set smil:dur=\"0.001s\" smil:attributeName=\"visibility\" smil:to=\"hidden\"/>"];
-            let mut parts = s.splitn(4, "smil:to=\"visible\"/>").map(String::from).collect::<Vec<_>>();
-            for (p, x) in parts[1..].iter_mut().zip(inside) {
-                p.insert_str(0, x);
-            }
-            b = parts.join("smil:to=\"visible\"/>").into_bytes();
+        if n == part {
+            b = change(String::from_utf8(b).unwrap()).into_bytes();
         }
         w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
         std::io::Write::write_all(&mut w, &b).unwrap();
     }
-    let v = afters(to_pptx(&w.finish().unwrap().into_inner()).unwrap().bytes);
+    w.finish().unwrap().into_inner()
+}
+
+/// An exit that does not say it is one is not taken for what comes after an effect.
+#[test]
+fn an_exit_without_a_class_is_kept() {
+    let mut e = Editor::blank();
+    for x in [Effect::Appear, Effect::Fade] {
+        let id = e.insert_shape(0, 0, [20., 60., 80., 60.]).unwrap();
+        e.set_effect(0, &[id], Some((x, true))).unwrap();
+    }
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap();
+    let odp = with_part(&odp.bytes, "content.xml", &|s| {
+        let mut s = s.replace(" presentation:preset-class=\"exit\"", "");
+        // The hidden ones do not say when.
+        for k in s.match_indices("smil:to=\"hidden\"").map(|x| x.0).collect::<Vec<_>>().into_iter().rev() {
+            let i = s[..k].rfind("<anim:set").unwrap();
+            let tag = without_begin(&s[i..k]);
+            s.replace_range(i..k, &tag);
+        }
+        s
+    });
+    let back = to_pptx(&odp).unwrap();
+    assert_eq!(rows(back.bytes.clone()).iter().map(|r| r.1).collect::<Vec<_>>(), [true, true]);
+    assert_eq!(afters(back.bytes), [None, None]);
+}
+/// A tag without its `smil:begin`.
+fn without_begin(t: &str) -> String {
+    let Some(i) = t.find(" smil:begin=\"") else { return t.into() };
+    let end = i + 13 + t[i + 13..].find('"').unwrap() + 1;
+    format!("{}{}", &t[..i], &t[end..])
+}
+
+/// ODF dims with the next click and not before: it is said.
+#[test]
+fn dimming_at_the_end_becomes_the_next_click_with_a_warning() {
+    use presentation::anim::options::{After, Options};
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [20., 60., 80., 60.]).unwrap();
+    e.set_effect(0, &[id], Some((Effect::Fade, false))).unwrap();
+    for next in [true, false] {
+        let o = Options { after: Some(After { dim: Some(0x808080), next }), ..Options::default() };
+        e.set_animation_options(0, 0, &o).unwrap();
+        assert_eq!(from_pptx(&e.bytes().unwrap()).unwrap().warnings.len(), !next as usize);
+    }
+}
+
+#[test]
+fn what_comes_after_an_effect_inside_it_is_read() {
+    // LibreOffice puts them inside the effect in what it converts from PowerPoint.
+    let odp = from_pptx(&animated()).unwrap();
+    let odp = with_part(&odp.bytes, "content.xml", &|s| {
+        let inside = ["<anim:animateColor smil:dur=\"0.001s\" smil:attributeName=\"dim\" smil:to=\"#112233\"/>", "<anim:set smil:begin=\"id3.end+0s\" smil:attributeName=\"visibility\" smil:to=\"hidden\"/>", "<anim:set smil:dur=\"0.001s\" smil:attributeName=\"visibility\" smil:to=\"hidden\"/>"];
+        let mut parts = s.splitn(4, "smil:to=\"visible\"/>").map(String::from).collect::<Vec<_>>();
+        for (p, x) in parts[1..].iter_mut().zip(inside) {
+            p.insert_str(0, x);
+        }
+        parts.join("smil:to=\"visible\"/>")
+    });
+    let v = afters(to_pptx(&odp).unwrap().bytes);
     let v: Vec<_> = v.into_iter().take(4).map(|a| a.map(|a| (a.dim, a.next))).collect();
     assert_eq!(v, [Some((Some(0x112233), true)), Some((None, false)), Some((None, true)), None]);
 }

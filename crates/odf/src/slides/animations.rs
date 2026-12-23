@@ -361,6 +361,8 @@ pub fn from_pptx(sld: &Node, src: &mut dyn Source) -> (Vec<Anim>, bool) {
                     }
                     for e in c.child("subTnLst").into_iter().flat_map(|l| &l.children).filter(|e| matches!(&*e.name, "set" | "animClr")).take(MAX_ACTS) {
                         a.after = a.after.or(pptx_after(e, src));
+                        // ODF only dims with the next click.
+                        lost |= a.after.is_some_and(|x| x.dim.is_some() && !x.next);
                         lost |= a.after.is_none();
                     }
                     if let Some(s) = c.child("subTnLst").and_then(|l| l.find("sndTgt")) {
@@ -797,7 +799,9 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                     let mut target = ef.attr("smil:targetElement");
                     let mut acts = vec![];
                     let mut sound = None;
-                    let mut after = None;
+                    let mut after: Option<(After, &El)> = None;
+                    let mut sure = true;
+                    let class_said = ef.attr("presentation:preset-class");
                     for b in ef.elems().take(MAX_ACTS) {
                         if b.is("anim:audio") {
                             sound = b.attr("xlink:href").and_then(|h| Some(((names.sound)(h)?, super::media::file_name(h))));
@@ -807,9 +811,11 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                         target = target.or(b.attr("smil:targetElement"));
                         // An exit hides by itself, at its own time.
                         let begin = b.attr("smil:begin");
-                        if begin.is_none_or(|b| b.contains(".end")) && (b.attr("smil:attributeName") == Some("dim") || ef.attr("presentation:preset-class") != Some("exit") || begin.is_some()) {
+                        if begin.is_none_or(|b| b.contains(".end")) && (b.attr("smil:attributeName") == Some("dim") || class_said != Some("exit") || begin.is_some()) {
                             if let Some(x) = odp_after(b, begin.is_some()) {
-                                after = Some(x);
+                                after = Some((x, b));
+                                // One that does not say what it is may be an exit.
+                                sure = x.dim.is_some() || class_said.is_some() || begin.is_some();
                                 continue;
                             }
                         }
@@ -827,12 +833,20 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                             None => lost = true,
                         }
                     }
+                    // After an effect that does nothing else, it is what the effect does.
+                    sure |= acts.iter().any(|a| matches!(&a.what, What::Set("visibility", v) if v == "visible"));
+                    if let (true, Some((_, b))) = (acts.is_empty() || !sure, after) {
+                        after = None;
+                        acts.extend(odp_act(b));
+                        lost |= acts.is_empty();
+                    }
+                    let after = after.map(|a| a.0);
                     let Some(t) = target.filter(|_| !acts.is_empty()) else { continue };
                     let (target, para) = match (names.para)(t) {
                         Some((shape, k)) => (shape, Some(k)),
                         None => ((names.shape)(t), None),
                     };
-                    let class = match ef.attr("presentation:preset-class") {
+                    let class = match class_said {
                         Some(c) => match Class::of(c) {
                             Some(c) => c,
                             None => {
