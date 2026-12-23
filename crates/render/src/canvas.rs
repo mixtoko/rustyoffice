@@ -4,8 +4,9 @@ use crate::{Color, Command, Dash, Face, Figure, Paint};
 pub use pixels::{greyscale, rgb8, Canvas};
 use pixels::{argb, red, Glyph, Rect, Scaled};
 use ooxml::fast_hash::FastMap;
+use ooxml::stand_in;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Angle, Format, Transform, Vector};
 
@@ -31,11 +32,16 @@ pub struct Painter {
     outlines: Option<Box<crate::letter_look::Outlines>>,
     /// Metafiles this one is inside of.
     depth: u8,
+    /// The pictures of embedded objects that have to be painted first are left for another time
+    /// (`ooxml::stand_in::soon`). Otherwise they are waited for.
+    pub later: bool,
+    /// Some were left: what was painted is not to be kept.
+    pub unfinished: bool,
 }
 
 /// Formats that can be shown.
 pub fn is_supported_image(b: &[u8]) -> bool {
-    image::guess_format(b).is_ok_and(|f| f.reading_enabled()) || crate::metafile::is_metafile(b)
+    image::guess_format(b).is_ok_and(|f| f.reading_enabled()) || stand_in::of(b).is_some() || crate::metafile::is_metafile(b)
 }
 /// Width, height and file extension of an image Word can open.
 pub fn image_size(b: &[u8]) -> Option<(u32, u32, &'static str)> {
@@ -342,6 +348,19 @@ impl Painter {
         if w <= 0 || h <= 0 || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELS as i64 {
             return None;
         }
+        if stand_in::of(d).is_some() {
+            let p = if self.later {
+                let Some(p) = stand_in::soon(d) else {
+                    self.unfinished = true;
+                    static NOTHING: LazyLock<Arc<Vec<u8>>> = LazyLock::new(|| Arc::new(stand_in::NO_PICTURE.to_vec()));
+                    return self.prepare(&NOTHING, w, h, [0.; 4], Filter::default());
+                };
+                p
+            } else {
+                stand_in::now(d)
+            };
+            return self.prepare(&p.filter(|p| stand_in::of(p).is_none())?, w, h, r, look);
+        }
         self.usage += 1;
         let drawn = crate::metafile::is_metafile(d);
         // The colours of a drawing stay as they are.
@@ -520,6 +539,33 @@ mod tests {
         assert_eq!([px[5] & 0xFFFFFF, px[15] & 0xFFFFFF, px[35] & 0xFFFFFF], [0xC86432, y, y]);
         assert!((px[25] & 255).abs_diff(152) < 3, "half of it over white: {:06x}", px[25]);
         assert_eq!(p.images.len(), 3, "the same ones serve the second time");
+    }
+    #[test]
+    fn what_stands_for_an_object_can_wait() {
+        const DATA: &[u8] = b"PK-the object";
+        let red = |b: &[u8], _| (b == DATA).then(|| crate::image_write::png(&[255, 0, 0].repeat(4), 2, 2, image::ExtendedColorType::Rgb8).unwrap());
+        stand_in::PAINT.get_or_init(|| red);
+        let mut q = ooxml::Package::new(&[("[Content_Types].xml", "<Types/>")]);
+        q.set("word/embeddings/a.xlsx", DATA.to_vec());
+        stand_in::open(1, &Arc::new(q.write().unwrap()), &|| false);
+        let d = Arc::new(stand_in::marked(b"VCLMTF", &stand_in::Key::new(stand_in::content(DATA), (10., 10.))));
+        let c = [Command::Image { x: 0., y: 0., w: 10., h: 10., data: d, clip: [0.; 4] }];
+        let mut px = vec![0xFFFFFFu32; 100];
+        let mut p = Painter { later: true, ..Painter::default() };
+        p.paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
+        assert!(p.unfinished);
+        // Other programs have to read it too.
+        let dot = image::load_from_memory(stand_in::NO_PICTURE).unwrap().to_rgba8();
+        assert_eq!((dot.dimensions(), dot.into_raw()), ((1, 1), vec![0; 4]));
+        assert_eq!(px.iter().map(|p| p & 0xFFFFFF).min(), Some(0xFFFFFF), "nothing, not even a cross");
+        // Whoever exports waits.
+        Painter::default().paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
+        assert_eq!(px[55] & 0xFFFFFF, 0xFF0000);
+        px.fill(0xFFFFFF);
+        p.unfinished = false;
+        p.paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
+        assert!(!p.unfinished && px[55] & 0xFFFFFF == 0xFF0000);
+        stand_in::close(1);
     }
 }
 

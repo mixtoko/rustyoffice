@@ -23,7 +23,8 @@ fn cell(b: &mut Bench, r: u32, c: u32) -> String {
         }
     };
     let data = b.app.object_at(b.app.current, place).unwrap().1.unwrap();
-    let Inside::Document(x, _) = content(data) else { panic!() };
+    let Inside::Document(x, f) = content(data) else { panic!() };
+    let x = if f.is_odf() { odf::sheets::to_xlsx(&x).unwrap().bytes } else { x };
     let mut q = ooxml::Package::from_bytes(x).unwrap();
     let l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let h = l.sheets[0].clone();
@@ -89,10 +90,82 @@ fn an_object_deleted_meanwhile_is_not_lost() {
     assert_eq!(p.buttons[0].1, Action::Shared(shared::Cmd::ObjectLost));
     let Some(WindowCommand::SaveAs { id, purpose: SavePurpose::Object, .. }) = b.app.reply(Action::Shared(shared::Cmd::ObjectLost)) else { panic!() };
     let t = testdir::TempDir::new("object-lost");
+    // Not saving it is not losing it.
+    b.app.handle_event(Event::SaveFor(id, SavePurpose::Object, None));
+    b.paint();
+    let Some(WindowCommand::SaveAs { id, .. }) = b.app.reply(Action::Shared(shared::Cmd::ObjectLost)) else { panic!() };
     // The name typed without its ending gets it.
     b.app.handle_event(Event::SaveFor(id, SavePurpose::Object, Some(t.join("salvado"))));
     let b2 = std::fs::read(t.join("salvado.xlsx")).unwrap();
     assert_eq!(ooxml::embedded::format(&b2).unwrap().kind, Kind::Sheet);
+    b.paint();
+    assert!(b.app.prompt.is_none() && b.app.shared.object.is_none() && b.app.shared.lost.is_empty());
+}
+
+#[test]
+fn what_cannot_go_back_waits_for_its_turn() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    for i in 1..3 {
+        b.app.make(cmd(Op::New(Kind::Sheet)));
+        b.wait();
+        assert_eq!(b.app.tabs.len(), i + 1, "{}", note(&b));
+        b.app.choose(0);
+        b.paint();
+    }
+    for id in b.app.word_objects() {
+        b.app.edit_word(|e, s| e.delete_object(s, id));
+    }
+    // Something else is being asked.
+    b.app.prompt = Some(Prompt { de: None, text: "otra".into(), detail: String::new(), buttons: vec![("Cancelar", Action::Cancelled)] });
+    let files: Vec<PathBuf> = b.app.tabs[1..].iter().map(|t| t.path.clone()).collect();
+    for p in &files {
+        b.app.object_returned(p.clone());
+        assert_eq!(b.app.prompt.as_ref().unwrap().text, "otra");
+    }
+    b.app.reply(Action::Cancelled);
+    assert_eq!(b.app.shared.lost.len(), 2);
+    for left in [1, 0] {
+        b.paint();
+        assert_eq!(b.app.prompt.as_ref().unwrap().buttons[0].1, Action::Shared(shared::Cmd::ObjectLost));
+        b.app.reply(Action::Cancelled);
+        assert_eq!(b.app.shared.lost.len(), left);
+    }
+    b.paint();
+    assert!(b.app.prompt.is_none());
+}
+
+#[test]
+fn an_object_in_an_old_format_says_what_it_will_be() {
+    const DOC: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.doc");
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    let png = crate::clip::encode_png(&image::RgbaImage::new(4, 4)).unwrap();
+    let old = Format { prog: "Word.Document.8", ..ooxml::embedded::by_ext("docx").unwrap() };
+    b.app.edit_word(|e, s| e.insert_embedded(s, DOC.to_vec(), &old, png, (200., 100.)));
+    b.paint();
+    let id = b.app.word_objects()[0];
+    b.app.choose_object(id);
+    b.app.make(cmd(Op::Open));
+    let p = b.app.prompt.as_ref().unwrap();
+    assert!(b.app.tabs.len() == 1 && p.text.ends_with("DOC") && p.detail.contains("DOCX"), "{} {}", p.text, p.detail);
+    // The copy is the original, as it is.
+    let Some(WindowCommand::SaveAs { id: tab, name, .. }) = b.app.reply(cmd(Op::Copy)) else { panic!() };
+    assert!(name.ends_with(".doc"), "{name}");
+    let t = testdir::TempDir::new("object-old");
+    b.app.handle_event(Event::SaveFor(tab, SavePurpose::Object, Some(t.join("a.doc"))));
+    assert!(std::fs::read(t.join("a.doc")).unwrap() == DOC);
+    // Asked again and not saved, it is not kept.
+    b.app.make(cmd(Op::Copy));
+    b.app.handle_event(Event::SaveFor(tab, SavePurpose::Object, None));
+    assert!(b.app.shared.object.is_none());
+    b.app.make(cmd(Op::Open));
+    b.app.reply(cmd(Op::OpenOld));
+    b.wait();
+    assert_eq!(b.app.tabs.len(), 2, "{}", note(&b));
+    assert!(b.app.tabs[1].path.extension().is_some_and(|e| e == "docx"));
 }
 
 #[test]
@@ -195,4 +268,243 @@ fn an_object_keeps_the_scale_it_was_seen_at() {
     // It showed something else.
     assert_eq!(new_size((100., 100.), (200., 100.), (300., 100.), 470.), Some((300., 100.)));
     assert_eq!(new_size((100., 100.), (0., 0.), (300., 100.), 470.), Some((300., 100.)));
+}
+
+#[test]
+fn from_a_format_to_the_other_and_back() {
+    let t = testdir::TempDir::new("object-formats");
+    for (odf, office) in [("a.odt", "a.docx"), ("b.odp", "b.pptx"), ("c.odg", "d.odg")] {
+        let mut b = Bench::new();
+        if odf == "a.odt" {
+            b.app.make(Action::NewDocument);
+        } else {
+            b.app.suite.component = if odf == "b.odp" { Component::Impress } else { Component::Draw };
+            b.app.open(NEW_DOC.into());
+        }
+        b.wait();
+        b.paint();
+        // The object stays in this same program.
+        b.app.suite.component = Component::Office;
+        b.app.make(cmd(Op::New(Kind::Sheet)));
+        b.wait();
+        assert_eq!(b.app.tabs.len(), 2, "{}", note(&b));
+        cells(&mut b, &[(0, 0, "Pan"), (1, 0, "=2*21")]);
+        b.app.make(Action::Save);
+        b.app.choose(0);
+        b.paint();
+        for name in [office, odf, office, odf] {
+            let p = t.join(name);
+            let _ = std::fs::remove_file(&p);
+            let id = b.app.tabs[b.app.current].id;
+            b.app.save_to(id, p.clone());
+            b.wait();
+            assert!(p.exists(), "{name}: {}", note(&b));
+            b = Bench::new();
+            b.app.open(p.clone());
+            b.wait();
+            b.paint();
+            assert!(b.app.can_edit(), "{name}: {}", note(&b));
+            assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 1, 0)), ("Pan".into(), "42".into()), "{name}");
+            let mut q = ooxml::Package::open(&p).unwrap();
+            if name.contains(".od") {
+                assert!(q.part("Embedded 1/content.xml").is_ok(), "{name}");
+            } else {
+                assert!(q.names().any(|n| n.contains("/embeddings/") && n.ends_with(".xlsx")), "{name}: {:?}", q.names().collect::<Vec<_>>());
+            }
+        }
+    }
+}
+
+/// All the parts of the document of the tab in view.
+fn parts(b: &mut Bench) -> Vec<(String, Vec<u8>)> {
+    let bytes = match b.app.tabs[b.app.current].view {
+        View::Word(ref mut v) => v.with_editor_mut(|e| e.bytes()).unwrap().unwrap(),
+        _ => b.app.slides().unwrap().editor.as_mut().unwrap().bytes().unwrap(),
+    };
+    testdir::package::parts(&bytes).unwrap()
+}
+fn objects(b: &mut Bench) -> usize {
+    match b.app.tabs[b.app.current].view {
+        View::Word(_) => b.app.word_objects().len(),
+        _ => b.app.slides().unwrap().editor.as_mut().unwrap().embedded_objects(0).len(),
+    }
+}
+/// What LibreOffice paints of an object only it understands: it is painted here when it is seen,
+/// and it is still in the file while the object is the same one.
+#[test]
+fn pictures_of_others_are_painted_when_seen_and_kept() {
+    let t = testdir::TempDir::new("object-pictures");
+    for (odf, office) in [("a.odt", "a.docx"), ("b.odp", "b.pptx")] {
+        let mut b = Bench::new();
+        b.app.suite.component = Component::Impress;
+        if odf == "a.odt" {
+            b.app.make(Action::NewDocument);
+        } else {
+            b.app.open(NEW_DOC.into());
+        }
+        b.wait();
+        b.paint();
+        b.app.suite.component = Component::Office;
+        b.app.make(cmd(Op::New(Kind::Sheet)));
+        b.wait();
+        cells(&mut b, &[(0, 0, "Pan")]);
+        b.app.make(Action::Save);
+        b.app.choose(0);
+        b.paint();
+        let p = t.join(odf);
+        let save = |b: &mut Bench, p: &Path| {
+            let id = b.app.tabs[b.app.current].id;
+            b.app.save_to(id, p.into());
+            b.wait();
+            assert!(p.exists(), "{}", note(b));
+        };
+        save(&mut b, &p);
+        let mut q = ooxml::Package::open(&p).unwrap();
+        let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        let name = x[x.find("<draw:image xlink:href=\"").unwrap() + 24..].split('"').next().unwrap().to_string();
+        q.set("content.xml", x.replace(&name, "./ObjectReplacements/Object 1").into_bytes());
+        q.set("ObjectReplacements/Object 1", b"VCLMTF-de-otro".to_vec());
+        std::fs::write(&p, q.write().unwrap()).unwrap();
+
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        assert!(b.app.can_edit());
+        let marked = |b: &mut Bench| parts(b).into_iter().map(|x| x.1).filter(|x| ooxml::stand_in::of(x).is_some()).collect::<Vec<_>>();
+        let all = marked(&mut b);
+        assert_eq!(all.len(), 1, "{odf}");
+        b.paint();
+        let seen = ooxml::stand_in::now(&all[0]).expect("painted");
+        assert!(seen.starts_with(b"\x89PNG"));
+        let all_marked = all[0].clone();
+        // Copied, it is what anybody can see.
+        if odf == "a.odt" {
+            let id = b.app.word_objects()[0];
+            b.app.choose_object(id);
+        } else {
+            b.key(Key::Char('a'), true);
+        }
+        let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied of {odf}") };
+        let copy = b.app.take_extra();
+        if odf == "b.odp" {
+            b.key(Key::Delete, false);
+        } else {
+            let id = b.app.word_objects()[0];
+            b.app.edit_word(|e, s| e.delete_object(s, id));
+        }
+        b.paint();
+        assert_eq!(objects(&mut b), 0, "{odf}");
+        for (a, n) in [(Action::Undo, 1), (Action::Redo, 0), (Action::Undo, 1)] {
+            b.app.make(a);
+            b.paint();
+            assert_eq!(objects(&mut b), n, "{odf}");
+        }
+        assert_eq!(marked(&mut b), all);
+        for to in [Component::Writer, Component::Impress] {
+            // From a slide to a text it goes as a picture.
+            if odf == "b.odp" && to == Component::Writer {
+                continue;
+            }
+            let mut other = Bench::new();
+            other.app.suite.component = to;
+            other.app.open(NEW_DOC.into());
+            other.wait();
+            other.paint();
+            other.app.paste_from(&mut crate::clip::Memory(Some(crate::clip::Offer::new(s.clone(), copy.clone()))));
+            other.paint();
+            assert_eq!(objects(&mut other), 1, "{odf} {to:?}: {}", note(&other));
+            assert!(marked(&mut other).is_empty());
+            assert_eq!(cell(&mut other, 0, 0), "Pan");
+        }
+        // Saved twice, it is the same one.
+        for _ in 0..2 {
+            if odf == "a.odt" { b.key(Key::Char('x'), false); } else { b.app.make(Action::Impress(Im::New(1))); }
+            save(&mut b, &p);
+            let all = testdir::package::parts(&std::fs::read(&p).unwrap()).unwrap();
+            assert_eq!(all.iter().filter(|x| x.1.starts_with(b"VCLMTF")).map(|x| &x.1[..]).collect::<Vec<_>>(), [b"VCLMTF-de-otro"], "{odf}");
+        }
+        // For others it is a picture they read.
+        save(&mut b, &t.join(office));
+        let all = testdir::package::parts(&std::fs::read(t.join(office)).unwrap()).unwrap();
+        assert!(all.iter().any(|x| x.0.contains("/media/") && x.1 == **seen), "{:?}", all.iter().map(|x| &x.0).collect::<Vec<_>>());
+        assert!(!all.iter().any(|x| x.1.starts_with(b"VCLMTF") || ooxml::stand_in::of(&x.1).is_some()));
+        // It is of Office now: saved again, so is what it has inside, and also from a copy that
+        // comes from no file.
+        b.app.make(Action::Undo);
+        save(&mut b, &t.join(office));
+        let of_office = |p: &Path| {
+            let all = testdir::package::parts(&std::fs::read(p).unwrap()).unwrap();
+            let kinds: Vec<&str> = all.iter().filter(|x| x.0.contains("/embeddings/")).filter_map(|x| ooxml::embedded::format(&x.1)).map(|f| f.ext).collect();
+            assert_eq!(kinds, ["xlsx"], "{odf}");
+        };
+        of_office(&t.join(office));
+        let mut copy = Bench::new();
+        let (held, _) = crate::formats::package(&p).unwrap();
+        let held = { let mut q = held; q.set("docProps/x.txt", b"x".to_vec()); q.write().unwrap() };
+        copy.app.tab_from_bytes("copia".into(), office.rsplit('.').next().unwrap(), held).unwrap();
+        copy.wait();
+        save(&mut copy, &t.join(format!("copia-{office}")));
+        of_office(&t.join(format!("copia-{office}")));
+        // With a password, too.
+        let secret = t.join(format!("clave-{odf}"));
+        b.app.tabs[0].password = Some(crate::encrypted::Protection::new(encryption::Password::take(&mut "clave".to_string()), false));
+        save(&mut b, &secret);
+        let bytes = std::fs::read(&secret).unwrap();
+        assert!(!testdir::package::parts(&bytes).unwrap().iter().any(|x| x.1.starts_with(b"VCLMTF")));
+        let read = testdir::package::parts(&crate::formats::read(&secret).unwrap().0).unwrap();
+        assert!(read.iter().any(|x| x.0.contains("/embeddings/") && ooxml::embedded::format(&x.1).is_some_and(|f| f.kind == Kind::Sheet)));
+        // Nothing keeps the file once it is closed.
+        while !b.app.tabs.is_empty() {
+            b.app.close(0);
+        }
+        drop(copy);
+        assert_eq!(ooxml::stand_in::now(&all_marked), None, "{odf}");
+    }
+}
+
+/// Signed with an object inside: its parts are signed too.
+#[test]
+fn a_signature_covers_the_objects() {
+    const P12: &[u8] = include_bytes!("../../../signatures/tests/data/user-aes.p12");
+    let sheet = crate::formats::blank(odf::Kind::Sheet).unwrap();
+    let docx = crate::formats::blank(odf::Kind::Text).unwrap();
+    let mut e = document::edit::Editor::new(docx).unwrap();
+    let f = ooxml::embedded::format(&sheet).unwrap();
+    let png = crate::ui::clip_io::paint_png(&[], [0., 0., 40., 20.], 72.).unwrap();
+    let at = e.start();
+    e.insert_embedded((at, at), sheet, &f, png, (40., 20.)).unwrap();
+    let odt = odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let (id, now) = (signatures::pkcs12::open(P12, "prueba").unwrap(), signatures::date::now());
+    let signed = signatures::sign(&odt, &id, &signatures::odf::Options { now, ..Default::default() }).unwrap();
+    let status = |b: &[u8]| signatures::verify(b, None, now).signatures.iter().map(|s| s.status.clone()).collect::<Vec<_>>();
+    assert_eq!(status(&signed), [signatures::Status::Valid]);
+    let mut q = ooxml::Package::from_bytes(signed.clone()).unwrap();
+    let list = String::from_utf8(q.part("META-INF/documentsignatures.xml").unwrap()).unwrap();
+    assert!(list.contains("Embedded%201/content.xml") || list.contains("Embedded 1/content.xml"), "{list}");
+    let x = String::from_utf8(q.part("Embedded 1/content.xml").unwrap()).unwrap();
+    q.set("Embedded 1/content.xml", x.replacen("<office:body>", "<office:body><!--x--><a/>", 1).into_bytes());
+    assert_eq!(status(&q.write().unwrap()), [signatures::Status::Changed]);
+    // Opened and written again it keeps the object, and the signature goes.
+    let docx = odf::text::to_docx(&signed).unwrap().bytes;
+    let odt = odf::text::from_docx(&docx).unwrap().bytes;
+    assert!(!signatures::is_signed(&odt) && ooxml::Package::from_bytes(odt).unwrap().exists("Embedded 1/content.xml"));
+}
+
+/// Of a file whose object nobody can paint, it is said, wherever it is read or written.
+#[test]
+fn a_picture_that_stays_unseen_is_said() {
+    const FRAME: &str = "<text:p><draw:frame text:anchor-type=\"as-char\" svg:width=\"200pt\" svg:height=\"100pt\"><draw:object-ole xlink:href=\"./O\"/><draw:image xlink:href=\"Pictures/a.svm\"/></draw:frame></text:p>";
+    let content = format!("<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"><office:body><office:text>{FRAME}</office:text></office:body></office:document-content>");
+    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.text"), ("content.xml", &content), ("Pictures/a.svm", "VCLMTF-x")]);
+    q.set("O", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 algo".to_vec());
+    let t = testdir::TempDir::new("object-unseen");
+    let p = t.join("a.odt");
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    let said = |w: &[String]| w.iter().filter(|w| w.contains("no se ven")).count();
+    let (b, w) = crate::formats::read(&p).unwrap();
+    assert_eq!(said(&w), 1, "{w:?}");
+    for own in [&p, &t.join("a.docx")] {
+        let (_, w) = crate::formats::for_saving(&t.join("a.docx"), own, b.clone()).unwrap();
+        assert_eq!(said(&w), 1, "{w:?}");
+    }
 }

@@ -50,6 +50,7 @@ mod embedded;
 mod sheet;
 mod rich_text;
 mod csv_band;
+mod object_clip;
 mod shape_clip;
 mod sheet_group;
 mod slicers;
@@ -161,6 +162,8 @@ pub enum Event {
     Activate(String),
     /// The installed fonts have been read, for the list of fonts.
     Fonts,
+    /// The picture of an embedded object has been painted.
+    Painted,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// Time for the recovery copy (or autosave).
@@ -289,10 +292,11 @@ pub enum View {
 // A tab let go (closed, or its window) stops what is still being read for it.
 impl Drop for Tab {
     fn drop(&mut self) {
-        self.closed.store(true, Relaxed);
+        self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(c) = &self.conversion {
             c.store(true, Relaxed);
         }
+        crate::embedded::closed(self.id);
     }
 }
 
@@ -744,7 +748,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     };
     match class(path) {
         Class::Sheet => {
-            let (mut q, conv) = crate::formats::package(path)?;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut l = Workbook::from_package(&mut q, &mut |l| {
                 if !closed.load(Relaxed) {
                     sender(Event::Workbook(id, l.clone()))
@@ -776,7 +780,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             Ok(Some(warnings))
         }
         Class::Word => {
-            let (mut q, conv) = crate::formats::package(path)?;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut d = document::Document::from_package(&mut q).map_err(e)?;
             d.field_data.path = Some(path.to_string_lossy().into());
             let mut f = Fonts::default();
@@ -796,7 +800,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             if let Some(p) = crate::pdf_open::first_page(path).and_then(|mut q| presentation::read(&mut q, &mut f, &mut |_| {}).ok()) {
                 sender(Event::Slides(id, p));
             }
-            let (mut q, conv) = crate::formats::package(path)?;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
@@ -1005,7 +1009,9 @@ impl App {
         if p.password.is_none() {
             p.props = None;
         }
+        p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         p.closed = Arc::new(AtomicBool::new(false));
+        ooxml::stand_in::renumbered(p.id, id);
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
@@ -1209,6 +1215,7 @@ impl App {
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
+            Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
             Event::WriterLayout(id) => self.layout_ready(id),
@@ -1219,6 +1226,12 @@ impl App {
     // ---------- Drawing ----------
 
     pub fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        // A show waits for the objects of its slide; so does whatever is exported.
+        self.painter.later = self.show.is_none() && crate::embedded::later();
+        self.paint_window(px, w, h, e);
+        self.painter.later = false;
+    }
+    fn paint_window(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         self.forget_caret();
         self.e = e;
         self.hook_spelling();

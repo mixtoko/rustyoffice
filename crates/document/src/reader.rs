@@ -163,7 +163,8 @@ fn emu(n: &Node, k: &str) -> f32 {
 }
 
 fn compatible(b: &[u8]) -> bool {
-    b.starts_with(b"\x89PNG")
+    ooxml::stand_in::of(b).is_some() ||
+        b.starts_with(b"\x89PNG")
         || b.starts_with(&[0xFF, 0xD8, 0xFF])
         || b.starts_with(b"GIF8")
         || b.starts_with(b"BM")
@@ -984,7 +985,19 @@ impl DocReader<'_> {
         let col = |k: &str, d| s.attr(k).and_then(|c| ooxml::theme::hex(c.split(' ').next()?)).unwrap_or(d);
         if let Some(i) = s.child("imagedata") {
             if let Some(id) = i.rel("id") {
-                return Some(crate::watermark::washed_vml(s, i, self.image(id)));
+                let mut d = self.image(id);
+                if let Drawing::Image { clip, .. } = &mut d {
+                    for (c, k) in clip.iter_mut().zip(["cropleft", "croptop", "cropright", "cropbottom"]) {
+                        let v = i.attr(k).and_then(|v| v.strip_suffix('f').map_or_else(|| v.parse().ok(), |v| v.parse::<f32>().ok().map(|v| v / 65_536.)));
+                        *c = v.filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 0.95);
+                    }
+                    // Around those of the objects, a line.
+                    if embedded && matches!(s.attr("stroked"), Some("t" | "true")) {
+                        let g = VmlStyle(HashMap::from([("w", s.attr("strokeweight").unwrap_or("0.75pt"))])).length("w").unwrap_or(0.75).clamp(0.25, 50.);
+                        return Some(Drawing::Figure { geometry: "rect".into(), background: None, border: Some((g, col("strokecolor", 0))), inside: Some(Box::new(d)) });
+                    }
+                }
+                return Some(crate::watermark::washed_vml(s, i, d));
             }
         }
         if let Some(t) = s.find("txbxContent") {

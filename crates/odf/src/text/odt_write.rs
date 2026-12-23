@@ -147,6 +147,9 @@ struct OdtWriter<'a> {
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
     charts: Vec<String>,
+    objects: crate::objects::Folders,
+    /// The one of the next picture.
+    object: Option<crate::objects::Object>,
     drawings: shapes::Drawings,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
@@ -241,6 +244,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
+        objects: Default::default(),
+        object: None,
         drawings: Default::default(),
         frame_style: false,
         next_table: 1,
@@ -407,12 +412,21 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             Some("wmf") => "image/x-wmf",
             Some("emf") => "image/x-emf",
             Some("webp") => "image/webp",
+            Some(crate::objects::METAFILE_EXT) => crate::objects::METAFILE_KIND,
             _ => "image/png",
         };
+        let (picture, object) = ooxml::stand_in::split(&d.media[*i].1);
+        if object.is_some() && picture == ooxml::stand_in::NO_PICTURE {
+            continue;
+        }
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", xml_escape(path));
-        parts.push((path.clone(), d.media[*i].1.clone()));
+        parts.push((path.clone(), picture.to_vec()));
     }
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
+    for w in std::mem::take(&mut e.objects).into_all() {
+        manifest.push_str(&w.manifest);
+        parts.extend(w.parts);
+    }
     super::charts::odt_parts(std::mem::take(&mut e.charts), &mut manifest, &mut parts);
     manifest.push_str("</manifest:manifest>");
     parts.push(("content.xml".into(), content.into_bytes()));
@@ -1571,6 +1585,28 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                     spacing = false;
+                }
+                Ins::Object(b) => self.object = Some((**b).clone()),
+                x if self.object.is_some() && super::objects::picture(x).is_some() => {
+                    let Some(b) = self.object.take() else { continue };
+                    let from = o.len();
+                    let middle = match x {
+                        Ins::Figure(f) => {
+                            self.figure(f, o);
+                            super::objects::picture(x).map(|i| i.middle)
+                        }
+                        Ins::Image(im) => {
+                            self.image(im, o);
+                            Some(im.middle)
+                        }
+                        _ => None,
+                    };
+                    if let Some(k) = o[from..].find("<draw:image").map(|k| from + k) {
+                        // Without one of its own, that place is for the program that opens it.
+                        let none = middle.and_then(|m| self.d.media.get(m)).is_some_and(|m| ooxml::stand_in::split(&m.1).0 == ooxml::stand_in::NO_PICTURE);
+                        let end = o[k..].find("/>").filter(|_| none).map_or(k, |e| k + e + 2);
+                        o.replace_range(k..end, &self.objects.set(&b));
+                    }
                 }
                 Ins::Image(im) => self.image(im, o),
                 Ins::Chart(c) => {

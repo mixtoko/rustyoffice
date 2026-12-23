@@ -66,6 +66,7 @@ struct L<'b, 'p> {
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
     charts: crate::chart::Budget,
+    objects: crate::objects::Objects,
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
@@ -129,6 +130,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         marks: HashMap::new(),
         media: HashMap::new(),
         charts: Default::default(),
+        objects: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
         theme: None,
@@ -1190,7 +1192,14 @@ impl L<'_, '_> {
                     }
                 }
                 "w:pict" | "w:object" => {
-                    if let Some(i) = self.vml(x) {
+                    if let Some(mut i) = self.vml(x) {
+                        let object = if x.n == "w:object" && super::objects::picture(&i).is_some() { self.object(x) } else { None };
+                        if object.is_some() {
+                            if let (Some(s), Some(im)) = (x.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype"), super::objects::picture(&i)) {
+                                i = super::objects::dressed(s, s.attr("style").unwrap_or(""), im);
+                            }
+                        }
+                        o.extend(object.map(|b| Ins::Object(Box::new(b))));
                         o.push(i);
                     }
                 }
@@ -1439,6 +1448,13 @@ impl L<'_, '_> {
         }
     }
 
+    /// What an object of OLE has inside.
+    fn object(&mut self, x: &E) -> Option<crate::objects::Object> {
+        let o = x.find("o:OLEObject").or_else(|| x.find("w:objectEmbed"))?;
+        let r = self.rels.get(o.attr("r:id")?).filter(|r| !r.external)?;
+        let q = &mut self.q;
+        self.objects.part(&r.target, || q.part(&r.target).ok(), o.attr("ProgID").or(o.attr("w:progId")).unwrap_or(""))
+    }
     fn vml(&mut self, p: &E) -> Option<Ins> {
         // The shape, not the type it is made from (`v:shapetype` goes before it).
         let shape = p.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype")?;
@@ -1464,7 +1480,7 @@ impl L<'_, '_> {
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, rise: 0., name: String::new(), description: String::new(), washout: false, look: Default::default() })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default() })))
     }
 
     // ---------- Tables ----------
@@ -1623,7 +1639,7 @@ impl L<'_, '_> {
 }
 
 /// `#rrggbb`, `#rgb` or one of the usual names, as `RRGGBB`.
-fn vml_color(c: &str) -> Option<String> {
+pub(super) fn vml_color(c: &str) -> Option<String> {
     // A theme colour says its number after it: `#4472c4 [3204]`.
     let c = c.split_whitespace().next()?;
     Some(match c.strip_prefix('#') {
