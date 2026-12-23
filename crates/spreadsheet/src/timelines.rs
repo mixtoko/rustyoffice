@@ -178,10 +178,26 @@ impl Slicer {
         }
         (v, missing)
     }
+    /// The days left in by a filter that is not of the timeline, if they are all those of some steps in
+    /// a row.
+    fn picked(&self) -> Option<Span> {
+        let (Some(t), Source::Pivot { items, .. }) = (&self.time, &self.source) else { return None };
+        if items.iter().all(|e| e.selected) {
+            return None;
+        }
+        let days = || items.iter().filter(|e| e.selected).map(|e| day_of(&e.key));
+        // Something that is not a day is in none of them.
+        let (a, b) = days().try_fold((i64::MAX, 0), |(a, b), d| d.map(|d| (a.min(d), b.max(d))))?;
+        let span = (a <= b).then(|| (step(t.level, a).0, step(t.level, b).1 - 1))?;
+        items.iter().all(|e| e.selected || day_of(&e.key).is_none_or(|d| d < span.0 || d > span.1)).then_some(span)
+    }
     /// What is chosen, in words.
     pub fn span_text(&self) -> String {
         let Some(t) = &self.time else { return String::new() };
-        let Some((a, b)) = t.span else { return crate::labels::label("Todos los periodos").into() };
+        let Some((a, b)) = t.span.or_else(|| self.picked()) else {
+            let all = !matches!(&self.source, Source::Pivot { items, .. } if items.iter().any(|e| !e.selected));
+            return crate::labels::label(if all { "Todos los periodos" } else { "(Varios elementos)" }).into();
+        };
         let short = ooxml::regional::current().months_short;
         let name = |n: i64| {
             let (y, m, d, _) = ooxml::format::date(n, false);

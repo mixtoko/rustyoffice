@@ -381,6 +381,7 @@ impl App {
             Action::Theme => (Some(self.dark), true),
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
+            Action::Shared(shared::Cmd::ImageMap | shared::Cmd::Recolor) => (None, self.look_chosen()),
             Action::Impress(impress::Op::Extra(impress::OpX::MediaOptions)) => (None, self.clip_chosen()),
             Action::Notes => (Some(matches!(self.view(), Some(View::Slides(v)) if !v.without_notes)), true),
             Action::Data(data::DataAction::Tool(data_tools::Tool::BreakView)) => (Some(self.sheet_view().is_some_and(|v| v.overlay.breaks)), true),
@@ -668,7 +669,7 @@ pub(super) fn outline(k: Kind) -> Vec<(&'static str, Vec<Entry>)> {
 }
 
 /// Every order of the menus of an app, with its name in Spanish.
-#[cfg(any(test, feature = "typing"))]
+#[cfg(feature = "typing")]
 pub(super) fn every(k: Kind) -> Vec<(String, Action)> {
     fn of(v: &[Row], o: &mut Vec<(String, Action)>) {
         for r in v {

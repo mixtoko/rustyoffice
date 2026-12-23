@@ -4718,3 +4718,38 @@ Título 1, Título 2 y Título 3	Nagłówek 1, Nagłówek 2 i Nagłówek 3
 Un capítulo por cada	Rozdział dla każdego
 no se ha podido crear el documento maestro	nie udało się utworzyć dokumentu głównego
 Documento maestro ODF	Dokument główny ODF
+Mapa de imagen…	Mapa obrazu…
+Mapa de imagen	Mapa obrazu
+Arrastra sobre la imagen de una esquina a la otra.	Przeciągnij po obrazie od jednego rogu do drugiego.
+Arrastra sobre la imagen desde el centro.	Przeciągnij po obrazie od środka.
+Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Każdy obszar wymaga adresu: strony (https://…), e-maila albo # i nazwy
+Como mucho {} zonas	Najwyżej {} obszarów
+El enlace funciona	Łącze działa
+Elige una forma para dibujar una zona, o arrastra las que hay.	Wybierz kształt, aby narysować obszar, lub przeciągnij istniejące.
+En los formatos de Office, las zonas solo las ve esta suite.	W formatach Office obszary widzi tylko ten pakiet.
+Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Klikaj kolejne rogi; aby zamknąć, kliknij ponownie pierwszy lub kliknij dwukrotnie.
+Una web, un correo o # y el nombre de un marcador.	Strona, e-mail albo # i nazwa zakładki.
+Una web, un correo o # y el nombre de una diapositiva.	Strona, e-mail albo # i nazwa slajdu.
+Versión borrada	Usunięto wersję
+Versión guardada	Zapisano wersję
+Reemplazar colores…	Zamień kolory…
+Reemplazar colores	Zamień kolory
+Versiones…	Wersje…
+Versiones	Wersje
+Ahí la imagen es transparente	W tym miejscu obraz jest przezroczysty
+Color {}	Kolor {}
+Elige antes algún color de la imagen	Najpierw wybierz kolor z obrazu
+La imagen no tiene esos colores	Obraz nie ma tych kolorów
+La tolerancia va de 0 a 100	Tolerancja wynosi od 0 do 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Kliknij na obrazie kolor, który chcesz zmienić. Bez nowego koloru stanie się przezroczysty.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Można zmieniać tylko kolory obrazów rastrowych, takich jak PNG lub JPEG
+Tolerancia (%)	Tolerancja (%)
+Borrar…	Usuń…
+Este documento no tiene versiones guardadas.	Ten dokument nie ma zapisanych wersji.
+Guardar versión	Zapisz wersję
+La versión es el documento tal como está ahora. El documento se guarda con ella.	Wersja to dokument w obecnej postaci. Dokument zostanie zapisany razem z nią.
+No se podrá recuperar.	Nie będzie można jej odzyskać.
+No se podrá recuperar. Se guardan también los cambios del documento.	Nie będzie można jej odzyskać. Zapisane zostaną też zmiany w dokumencie.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Wersje przechowują tylko pliki OpenDocument: najpierw zapisz ten jako .odt, .ods, .odp lub .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Pokazano tylko pierwsze {}; pozostałe są nadal w pliku
+¿Borrar la versión del {}?	Usunąć wersję z {}?

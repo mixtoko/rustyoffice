@@ -101,6 +101,10 @@ impl App {
     pub(in super::super) fn picture_chosen(&mut self) -> bool {
         self.sheet_picture().is_some() || self.chosen_look().is_some()
     }
+    /// The same, in a document or a slide.
+    pub(in super::super) fn look_chosen(&mut self) -> bool {
+        self.chosen_look().is_some()
+    }
     /// The same for a document or a slide, where the rest has its own dialogs.
     fn open_look_form(&mut self) {
         let Some((id, now)) = self.chosen_look() else { return self.warn("Elige antes una imagen") };

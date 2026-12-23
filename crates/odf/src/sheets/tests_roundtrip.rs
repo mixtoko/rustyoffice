@@ -475,3 +475,32 @@ fn turned_shapes() {
         assert!((s.rotation.rem_euclid(360.) - turn).abs() < 0.1, "{turn}: {}", s.rotation);
     }
 }
+
+/// Bent text goes to ODS as fontwork, with its paint, and comes back.
+#[test]
+fn fontwork_of_a_sheet() {
+    use spreadsheet::shapes::{Shadow, Shape, Warp};
+    let mut e = spreadsheet::edit::Editor::new(xlsx("", "<sheetData/>", ""), false).unwrap();
+    let mut l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(xlsx("", "<sheetData/>", "")).unwrap(), &mut |_| {}).unwrap();
+    let shadow = Some(Shadow { color: 0x112233, alpha: 0.4, offset: (4., 4.) });
+    let all = [
+        Warp { fill: Some((0xFFD320, 0xFF8000)), outline: Some((0x7F4000, 1.)), font: Some("Liberation Sans".into()), ..Warp::new("textArchUp") },
+        Warp { fill: Some((0x3465A4, 0x3465A4)), shadow, ..Warp::new("textWave1") },
+        Warp { fill: None, outline: Some((0xFF, 2.)), ..Warp::new("textCircle") },
+    ];
+    for (k, w) in all.iter().enumerate() {
+        let s = Shape { text: format!("Arco {k}"), fill: None, border: None, bold: true, size: 36., warp: Some(w.clone()), ..Shape::new("rect") };
+        e.insert_shape(&mut l, 0, [20., 20. + 200. * k as f64, 160., 160.], &s).unwrap();
+    }
+    let (ods, b, _) = round(&e.bytes(&l).unwrap());
+    has(&part(&ods, "content.xml"), &["draw:type=\"fontwork-arch-up-curve\"", "draw:type=\"fontwork-wave\"", "draw:text-path=\"true\"", "draw:shadow=\"visible\"", "<style:paragraph-properties fo:text-align=\"center\"/><style:text-properties fo:font-size=\"36pt\""]);
+    assert_eq!(part(&ods, "styles.xml").matches("<draw:gradient ").count(), 1);
+    let r = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    for (w, o) in all.iter().zip(&r.sheets[0].objects) {
+        let spreadsheet::Content::Shape(s) = &o.content else { panic!("not a shape") };
+        let v = s.warp.as_ref().unwrap();
+        assert_eq!((&v.preset, v.fill, v.outline.map(|o| (o.0, o.1.round())), s.fill, s.border), (&w.preset, w.fill, w.outline, None, None));
+        assert_eq!(v.shadow.map(|s| (s.color, (s.alpha * 100.).round(), s.offset.0.round())), w.shadow.map(|s| (s.color, 40., 4.)));
+        assert!(s.text.starts_with("Arco") && s.size == 36.);
+    }
+}

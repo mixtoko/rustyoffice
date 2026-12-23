@@ -12,7 +12,7 @@ pub(super) fn picture(i: &Ins) -> Option<Image> {
         Ins::Figure(f) => match f.shape.kind {
             Kind::Image { middle, .. } => {
                 let b = &f.shape.bbox;
-                Some(Image { middle, width: b.w as f32 / 12_700., height: b.h as f32 / 12_700., anchor: f.anchor.clone(), rise: 0., name: f.shape.name.clone(), description: f.shape.description.clone().unwrap_or_default(), washout: false, look: Default::default(), signature: None })
+                Some(Image { middle, width: b.w as f32 / 12_700., height: b.h as f32 / 12_700., anchor: f.anchor.clone(), rise: 0., name: f.shape.name.clone(), description: f.shape.description.clone().unwrap_or_default(), washout: false, look: Default::default(), signature: None, map: None })
             }
             _ => None,
         },

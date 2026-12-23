@@ -85,6 +85,23 @@ fn a_pivot_table_filtered_by_dates() {
     assert!(!part(&mut q, "xl/pivotTables/pivotTable1.xml").contains("<filter"));
 }
 
+/// What another program left filtered, or the pivot table itself, is said as it is.
+#[test]
+fn a_period_that_the_timeline_did_not_choose() {
+    let (mut l, mut e) = bank();
+    let mut d = e.read_pivot(&l, 0, 0).unwrap();
+    let days: Vec<(String, i64)> = d.days(&l, 0).0.iter().filter_map(|x| Some((x.0.key(), day_of(&x.0.key())?))).collect();
+    let mut only = |l: &mut Workbook, e: &mut Editor, keep: &dyn Fn(i64) -> bool| {
+        d.hidden.insert(0, days.iter().filter(|x| !keep(x.1)).map(|x| x.0.clone()).collect());
+        e.change_pivot(l, 0, 0, &d).unwrap();
+        e.time_level(l, 0, 0, Level::Quarters).unwrap();
+        l.slicer(0, 0).unwrap().span_text()
+    };
+    assert_eq!(only(&mut l, &mut e, &|x| (day(2026, 1, 1)..day(2026, 4, 1)).contains(&x)), "T1 2026");
+    let first = days.iter().map(|x| x.1).filter(|x| *x >= day(2026, 1, 1)).min().unwrap();
+    assert_eq!(only(&mut l, &mut e, &|x| x == first), "(Varios elementos)");
+}
+
 /// Its field filtered from the pivot table itself is no longer a span; without the pivot table, or
 /// taken away, nothing of the timeline is left in the file.
 #[test]

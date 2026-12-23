@@ -2131,6 +2131,10 @@ impl<'a> Reader<'a> {
             (Some(k), None) => self.stand_in(k),
             (_, m) => m?,
         };
+        let (map, lost) = crate::image_map::of_text(f, self.doc.media.get(middle).and_then(|m| crate::sheets::natural(&m.1)));
+        if lost {
+            self.doc.warn(ooxml::image_map::LOST);
+        }
         let washout = ga("draw:color-mode") == Some("watermark");
         let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };
         // Turned, flipped or with a line around, it is more than a picture.
@@ -2153,11 +2157,11 @@ impl<'a> Reader<'a> {
             let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
             let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
-            let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
+            let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, map, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4] })));
         }
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
-        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None }))
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map }))
     }
 
     /// A line to sign on. The picture LibreOffice gives it is an SVG, which Word does not show
@@ -2174,7 +2178,7 @@ impl<'a> Reader<'a> {
             }
         };
         let name = super::model::picture_name(f.attr("draw:name").unwrap_or(""));
-        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout: false, look: Default::default(), signature: Some(Box::new(line)) }))
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout: false, look: Default::default(), signature: Some(Box::new(line)), map: None }))
     }
     /// A picture to be painted from an object that has none.
     fn stand_in(&mut self, k: ooxml::stand_in::Key) -> usize {

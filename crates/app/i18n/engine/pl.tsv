@@ -1176,3 +1176,12 @@ el documento no tiene texto	dokument nie ma tekstu
 no hay más capítulos	nie ma więcej rozdziałów
 El documento maestro ha cambiado.	Dokument główny się zmienił.
 El documento no tiene texto.	Dokument nie ma tekstu.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Obszary z łączem w obrazach nie są zapisywane w RTF.
+Esta versión no se puede leer.	Nie można odczytać tej wersji.
+La lista de versiones del documento está dañada.	Lista wersji dokumentu jest uszkodzona.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Wcześniejsze wersje dokumentu są zachowywane tylko w jego własnym formacie OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Nie udało się zachować wersji zapisanych w dokumencie.
+No se ha podido escribir la imagen	Nie udało się zapisać obrazu
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Można zmieniać tylko kolory obrazów rastrowych, takich jak PNG lub JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	niektóre obszary z łączem w obrazie nie są zachowywane: jest ich za dużo lub są niezrozumiałe
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Niektóre obszary z łączem w obrazie nie są zachowywane: jest ich za dużo lub są niezrozumiałe.

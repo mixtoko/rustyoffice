@@ -1006,6 +1006,10 @@ fn picture(b: &[u8]) -> bool {
         // With other colours, which reads it whole and writes it again.
         let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5, clear: Some([255; 3]) };
         let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), look.into());
+        let changes = [Some(0xFF0000), None].map(|to| render::recolor::Change { from: 0x203040, tolerance: 30, to });
+        if let Ok(Some((b, _))) = render::recolor::replace(b, &changes) {
+            assert_eq!(image_read::dimensions(&b), Some((w, h)), "other colours, the same size");
+        }
         // Cropped in a slide, and then in a lighter copy.
         let mut e = presentation::edit::Editor::blank();
         let ext = if b.starts_with(b"\x89PNG") { "png" } else { "jpeg" };
@@ -1108,6 +1112,7 @@ fn odf(b: &[u8]) -> bool {
             let v: Vec<String> = testdir::package::problems(&c.bytes).into_iter().filter(|p| !p.starts_with("Embedded ")).collect();
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
+        versions(b, &c.bytes);
         // The macros of the file go on in the new one, byte by byte: as good as they came.
         if let Ok(m) = odf::macros::carry(std::io::Cursor::new(b), &c.bytes) {
             if testdir::package::problems(b).is_empty() {
@@ -1116,6 +1121,30 @@ fn odf(b: &[u8]) -> bool {
         }
     }
     true
+}
+
+/// The versions a file keeps: read, carried to the new one, and one more and one less.
+fn versions(b: &[u8], new: &[u8]) {
+    use odf::versions::{any, carry, change, list, open, Change, Version};
+    if !any(std::io::Cursor::new(b)) {
+        return;
+    }
+    if let Ok((v, _)) = list(b) {
+        for v in v.iter().take(4) {
+            let _ = open(b, &v.name);
+        }
+    }
+    let Ok(kept) = carry(std::io::Cursor::new(b), new) else { return };
+    let good = testdir::package::problems(b).is_empty();
+    let from = good.then_some(new).unwrap_or(b);
+    whole("ODF with the versions it had", Some(from), &kept);
+    let Ok(more) = change(&kept, &Change::Add(Version { comment: "x".into(), ..Default::default() })) else { return };
+    whole("ODF with one version more", Some(from), &more);
+    let (all, _) = list(&more).expect("the list just written is read");
+    if let Some(v) = all.first() {
+        let less = change(&more, &Change::Remove(v.name.clone())).expect("a version of the list is taken away");
+        whole("ODF with one version less", Some(from), &less);
+    }
 }
 
 /// Text boxes that go on in others: unlinked, linked again and taken away one by one.

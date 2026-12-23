@@ -608,6 +608,8 @@ struct Reader<'a> {
     lost: Lost,
     d: &'a Document,
     room: carried::Room,
+    /// Image maps so far: each has a name.
+    maps: usize,
     /// The text of the boxes and shapes of the paragraph, that goes after it.
     after: Vec<Node>,
     depth: usize,
@@ -686,6 +688,7 @@ impl Reader<'_> {
                     match (self.f == Format::Html).then(|| self.room.tag(p, alt.unwrap_or(""))).flatten() {
                         Some(tag) => {
                             self.lost.touched |= c.touched;
+                            let tag = carried::mapped(tag, o, &c, &mut self.maps);
                             v.push(Run { text: tag, raw: true, ..Default::default() });
                             alt = None;
                         }
@@ -820,7 +823,7 @@ impl Reader<'_> {
 /// The document in the format of the file it came from (`before`), with its encoding and line
 /// breaks, and what is lost.
 pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str) -> (Vec<u8>, Vec<String>) {
-    let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), after: vec![], depth: 0 };
+    let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), maps: 0, after: vec![], depth: 0 };
     let before = before.filter(|b| b.len() <= MAX);
     let (enc, old) = match before {
         // A page in an old encoding goes to UTF-8, and its head says so.

@@ -390,10 +390,12 @@ pub struct Shape {
     pub hidden: bool,
     /// Where the text goes in an outline of its own: what is left on each side, from 0 to 1.
     pub area: Option<Box<[f64; 4]>>,
+    /// Areas of a picture with a link.
+    pub map: Option<Box<ooxml::image_map::ImageMap>>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, object: None, look: Default::default(), click: None, hidden: false, area: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, object: None, look: Default::default(), click: None, hidden: false, area: None, map: None }
     }
 }
 

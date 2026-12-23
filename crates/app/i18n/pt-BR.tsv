@@ -1524,3 +1524,15 @@ Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Cada 
 Creando el documento maestro…	Criando o documento mestre…
 El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	O arquivo mudou: feche esta caixa e abra-a outra vez
 Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Salve primeiro as alterações em outro documento: o mestre é lido de novo ao mudar seus capítulos
+El enlace funciona	O link funciona
+Una web, un correo o # y el nombre de una diapositiva.	Uma página web, um e-mail ou # e o nome de um slide.
+Versión borrada	Versão excluída
+Versión guardada	Versão salva
+Borrar…	Excluir…
+Este documento no tiene versiones guardadas.	Este documento não tem versões salvas.
+Guardar versión	Salvar versão
+La versión es el documento tal como está ahora. El documento se guarda con ella.	A versão é o documento como está agora. O documento é salvo com ela.
+No se podrá recuperar. Se guardan también los cambios del documento.	Não poderá ser recuperada. As alterações do documento também são salvas.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Só os documentos OpenDocument guardam versões: salve antes este como .odt, .ods, .odp ou .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Só são mostradas as primeiras {}; as outras continuam no arquivo
+¿Borrar la versión del {}?	Excluir a versão de {}?

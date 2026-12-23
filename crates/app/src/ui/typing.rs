@@ -21,7 +21,9 @@ use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "typing")]
 mod day;
+#[cfg(feature = "typing")]
 pub use day::{Plan, Watch};
 
 const SIZE: (usize, usize) = (760, 480);

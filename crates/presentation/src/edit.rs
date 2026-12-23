@@ -54,6 +54,7 @@ mod transfer;
 pub use transfer::ClippedChart;
 mod transfer_sheet;
 pub use transfer_sheet::SheetShape;
+mod image_map;
 mod ink;
 mod resize;
 pub(crate) mod page_size;
