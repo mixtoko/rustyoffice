@@ -3,8 +3,9 @@
 # the screen, prints and closes; then looks at what was left in the files. Nothing is installed.
 # Every step is tried even if another failed; the failures are listed at the end.
 # ONLY FOR A MACHINE THAT IS THROWN AWAY. Without asking, it
-#   - closes by force every RustyOffice, Notepad, WSL and "Open with" there is, with what they have
+#   - closes by force every RustyOffice, Notepad and "Open with" there is, with what they have
 #     unsaved, and the first questions of Windows;
+#   - minimises whatever other window comes in front;
 #   - deletes the settings and the recovery copies of RustyOffice;
 #   - changes the clipboard, the keyboard layout, and the size and the scale of the screen;
 #   - adds a printer, "Window test", and leaves it as the default one;
@@ -33,12 +34,48 @@ $shots = 0
 $VK = @{ Ctrl = 0x11; Shift = 0x10; Alt = 0x12; Win = 0x5B; Enter = 0x0D; Esc = 0x1B; Tab = 9; Home = 0x24; End = 0x23; Left = 0x25; Up = 0x26; Right = 0x27; Down = 0x28; Delete = 0x2E; F2 = 0x71; F4 = 0x73 }
 
 [Native]::Ours = @([IO.Path]::GetFileNameWithoutExtension($Exe), 'notepad')
-# What the machine opens by itself: its first questions, offers to install, dialogs of ours.
+# The first questions of Windows, and what this opens.
 function Tidy([string[]]$also = @()) {
-    Get-Process (@('WWAHost', 'wsl', 'OpenWith') + $also) -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-Process (@('WWAHost', 'OpenWith') + $also) -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Host "  closed: $($_.ProcessName)"
         $_ | Stop-Process -Force -ErrorAction SilentlyContinue
     }
+}
+# Our windows and processes, whatever their state; nor does the next one offer to recover it.
+function Stop-Ours {
+    if (-not @(Ours).Count) { return }
+    Ours | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+    foreach ($d in $env:APPDATA, $env:LOCALAPPDATA) { Remove-Item -Recurse -Force (Join-Path $d 'rustyoffice') -ErrorAction SilentlyContinue }
+}
+# Before opening something, away with what came in front by itself: what was not there at the start.
+$script:base = @()
+function Clear-Front {
+    foreach ($n in 1..5) {
+        $f = [Native]::GetForegroundWindow()
+        if ($f -in $script:base -or [Native]::OursInFront() -or [Native]::Front() -eq 'nobody') { return }
+        Write-Host "  moved aside before opening ($n of 5): $([Native]::Front())"
+        if ([Native]::Minimises($f)) { [Native]::ShowWindow($f, 6) | Out-Null }
+        else { foreach ($w in $script:base) { if ([Native]::ClickTitle($w)) { break } } }
+        Start-Sleep -Milliseconds 500
+    }
+}
+# Opens something and says how its window came: 'front' by itself; 'taken' if another program put
+# itself in front meanwhile, which says nothing of ours; or 'behind', which is a fault of ours.
+function Open-Watched([string[]]$a, [string]$title) {
+    Clear-Front
+    $was = [Native]::GetForegroundWindow()
+    [Native]::Watch()
+    try {
+        # Start-Process joins the arguments as they come.
+        $q = @($a | ForEach-Object { "`"$_`"" })
+        if ($q.Count) { Start-Process -FilePath $Exe -ArgumentList $q } else { Start-Process -FilePath $Exe }
+        $w = Get-Window $title
+        Wait { [Native]::GetForegroundWindow() -eq $w.Handle } 5 | Out-Null
+    } finally { $seen = @([Native]::Seen()) }
+    $others = @($seen | Where-Object { $_.Handle -ne $was -and -not $_.Ours -and -not $_.Nobody })
+    $how = if ($seen | Where-Object Handle -eq $w.Handle) { 'front' } elseif ($others.Count) { 'taken' } else { 'behind' }
+    @{ Window = $w; How = $how; Who = ($seen.Name -join ', ') }
 }
 function Capture {
     $size = [Native]::Screen(0, 0) -split 'x'
@@ -70,6 +107,12 @@ function Wait([scriptblock]$what, [double]$seconds = 20) {
     } while ((Get-Date) -lt $end)
     $null
 }
+# Gives the front to a window, as a click on the taskbar.
+function Bring($handle) {
+    [Native]::Last = $handle
+    [Native]::SetForegroundWindow($handle) | Out-Null
+    Wait { [Native]::GetForegroundWindow() -eq $handle } 2 | Out-Null
+}
 function Press([string[]]$keys) {
     [Native]::Chord([uint16[]]($keys | ForEach-Object { if ($VK.ContainsKey($_)) { $VK[$_] } else { [int][char]$_.ToUpper() } }))
     Start-Sleep -Milliseconds 120
@@ -87,10 +130,17 @@ function Get-Window([string]$title, [double]$seconds = 30) {
 }
 # Colours: from how many on there is a document to see, and not only the bars.
 function Start-Office([string[]]$a, [string]$title, [int]$colours = 60) {
-    # Start-Process joins the arguments as they come.
-    $q = @($a | ForEach-Object { "`"$_`"" })
-    if ($q.Count) { Start-Process -FilePath $Exe -ArgumentList $q } else { Start-Process -FilePath $Exe }
-    $w = Get-Window $title
+    foreach ($n in 1..3) {
+        $o = Open-Watched $a $title
+        if ($o.How -ne 'taken') { break }
+        Write-Host "::warning::$($script:step): another program put itself in front while ours opened ($n of 3): $($o.Who)"
+        if ($n -eq 3) { throw "TAKEN: in front, $($o.Who)" }
+        Stop-Ours
+    }
+    $w = $o.Window
+    Check ($o.How -eq 'front') "it comes to the front by itself: $($o.Who)"
+    [Native]::Last = $w.Handle
+    [Native]::Guard()
     # The document is read in another thread, and the first time Windows looks at everything.
     $t = Get-Date
     if (-not (Wait { (Look (Capture) $w).Colours -gt $colours } 20)) { Write-Host "::warning::$($script:step): nothing to see in 20 s" }
@@ -104,19 +154,7 @@ function Start-Office([string[]]$a, [string]$title, [int]$colours = 60) {
         $script:before = $now
         $script:quiet -ge 3
     } 20 | Out-Null
-    if (-not (Wait { [Native]::GetForegroundWindow() -eq $w.Handle } 3)) {
-        Write-Host "::warning::$($script:step): the window did not come to the front by itself, but '$([Native]::Front())'"
-        Tidy
-        # Windows lets nobody take the front, but it does give it to what is restored.
-        [Native]::ShowWindow($w.Handle, 6) | Out-Null; [Native]::ShowWindow($w.Handle, 9) | Out-Null
-        [Native]::SetForegroundWindow($w.Handle) | Out-Null
-        Start-Sleep -Milliseconds 500
-        # Not over the Start menu, which some machines have open: that goes with a click elsewhere.
-        if ([Native]::GetForegroundWindow() -ne $w.Handle) {
-            Write-Host "  a click on its title: $([Native]::ClickTitle($w.Handle))"
-            Start-Sleep -Milliseconds 700
-        }
-    }
+    [Native]::Guard()
     # The keyboard that another step chose stays for the next windows.
     [Native]::UseLayout($w.Handle, '00000409'); Start-Sleep -Milliseconds 300
     $w
@@ -153,6 +191,7 @@ function Look([Drawing.Bitmap]$b, [Win]$w) {
 }
 # The window is painted whole: something other than a flat colour in each part of it.
 function Check-Painted([Win]$w, [string]$name) {
+    [Native]::Guard()
     $l = Look (Shot $name) $w
     Check ($l.Colours -ge 5 -and $l.Black -lt $l.Points / 4) "painted ($($l.Colours) colours, $($l.Black) of $($l.Points) points black)"
 }
@@ -176,14 +215,18 @@ function Step([string]$name, [scriptblock]$what) {
     $script:step = $name
     Write-Host "::group::$name"
     $t = Get-Date
-    try { & $what } catch { Check $false "$_ ($($_.InvocationInfo.ScriptLineNumber))" }
-    # The next one starts clean.
-    Tidy notepad
-    if (@(Ours).Count) {
-        Ours | Stop-Process -Force
-        Start-Sleep -Milliseconds 500
-        # Nor does it offer to recover what this one left.
-        foreach ($d in $env:APPDATA, $env:LOCALAPPDATA) { Remove-Item -Recurse -Force (Join-Path $d 'rustyoffice') -ErrorAction SilentlyContinue }
+    # Again, if the machine did not let it be done. What failed before that still counts.
+    foreach ($n in 1..3) {
+        $again = $false
+        try { & $what } catch {
+            $again = $n -lt 3 -and "$_".Contains('TAKEN:')
+            if ($again) { Write-Host "::warning::$($name): from the start again ($n of 3): $_" }
+            else { Check $false "$_ ($($_.InvocationInfo.ScriptLineNumber))" }
+        }
+        # The next one starts clean.
+        Tidy notepad
+        Stop-Ours
+        if (-not $again) { break }
     }
     Write-Host ("  {0:n1} s" -f ((Get-Date) - $t).TotalSeconds)
     Write-Host '::endgroup::'
@@ -193,6 +236,8 @@ Write-Host "Screen: $([Native]::Screen(0, 0)), then $([Native]::Screen(1920, 108
 Write-Host "In front: $(([Native]::Windows(@()) | Where-Object Handle -eq ([Native]::GetForegroundWindow())).Title)"
 (Shot 'desktop').Dispose()
 Tidy
+Start-Sleep 1
+$script:base = @([Native]::Windows(@()) | Where-Object { $_.Title -and [Native]::Minimises($_.Handle) } | ForEach-Object Handle)
 
 Step 'launcher' {
     $w = Start-Office @() 'RustyOffice'
@@ -308,7 +353,7 @@ Step 'clipboard and save as' {
     $n = Start-Process (Join-Path $env:WINDIR 'System32\notepad.exe') -ArgumentList "`"$note`"" -PassThru
     $nw = Wait { [Native]::Windows(@()) | Where-Object { $_.Class -eq 'Notepad' } | Select-Object -First 1 }
     if (-not $nw) { throw 'Notepad did not open' }
-    [Native]::SetForegroundWindow($nw.Handle) | Out-Null
+    Bring $nw.Handle
     # Its window comes some seconds before its text.
     $ok = Wait { Start-Sleep -Milliseconds 700; Press Ctrl, A; Press Ctrl, C; Start-Sleep -Milliseconds 300; "$(Get-Clipboard -Raw)".Trim() -eq $from } 20
     Check ([bool]$ok) 'Notepad copied'
@@ -321,17 +366,18 @@ Step 'clipboard and save as' {
     Check ($formats -contains 'HTML Format') "and with its format: $($formats -join ', ')"
     $html = [Windows.Forms.Clipboard]::GetText([Windows.Forms.TextDataFormat]::Html)
     Check ($html -match 'StartFragment' -and $html.Contains('Copied from RustyWriter')) "the HTML is whole ($($html.Length))"
-    [Native]::SetForegroundWindow($nw.Handle) | Out-Null; Start-Sleep -Milliseconds 500
+    Bring $nw.Handle; Start-Sleep -Milliseconds 500
     Press Ctrl, End; Press Ctrl, V; Press Ctrl, S; Start-Sleep 1
     Check ((Get-Content -Raw $note).Contains('Copied from RustyWriter')) 'Notepad pastes it'
     # The first time it is saved Windows asks where.
-    [Native]::SetForegroundWindow($w.Handle) | Out-Null; Start-Sleep -Milliseconds 500
+    Bring $w.Handle; Start-Sleep -Milliseconds 500
     Press Ctrl, S
     $d = Wait { [Native]::Windows([uint32[]]@(Ours | ForEach-Object Id)) | Where-Object Class -eq '#32770' | Select-Object -First 1 } 15
     if (-not $d) { throw 'there is no dialog to save' }
     Start-Sleep 1
     (Shot 'save as').Dispose()
     $f = Join-Path $Work 'saved by hand.docx'
+    Remove-Item $f -ErrorAction SilentlyContinue
     # Its name is chosen whole when it opens. The accent has no key here.
     [Native]::Unicode($f); Press Enter
     Get-Window '*saved by hand.docx*RustyWriter' 10 | Out-Null
@@ -372,12 +418,13 @@ Step 'sizes' {
     Check ([Native]::IsIconic($w.Handle)) 'minimised'
     # Opening another file brings it back, in the same window.
     $g = Copy-Sample 'budget.xlsx' 'second.xlsx'
-    Start-Process -FilePath $Exe -ArgumentList "`"$g`""
-    $w = Get-Window '*second.xlsx*' 15
+    $o = Open-Watched $g '*second.xlsx*'
+    $w = $o.Window
     Start-Sleep 1
     Check (@(Windows).Count -eq 1 -and @(Ours).Count -eq 1) 'the second file goes to the same window'
     Check (-not [Native]::IsIconic($w.Handle)) 'it is no longer minimised'
-    Check ([Native]::GetForegroundWindow() -eq $w.Handle) 'and it is in front'
+    if ($o.How -eq 'taken') { Write-Host "::warning::another program took the front, not known if ours would: $($o.Who)" }
+    else { Check ($o.How -eq 'front') "and it is in front: $($o.Who)" }
     Check-Painted $w 'second file'
     Close-Office
 }
@@ -431,8 +478,10 @@ Step 'print' {
     }
     # A printer like it that leaves its file here instead of asking where.
     $pdf = Join-Path ([IO.Path]::GetTempPath()) "printed-$PID.pdf"
-    Add-PrinterPort -Name $pdf
-    Add-Printer -Name 'Window test' -DriverName $driver -PortName $pdf
+    if (-not (Get-Printer -Name 'Window test' -ErrorAction SilentlyContinue)) {
+        Add-PrinterPort -Name $pdf
+        Add-Printer -Name 'Window test' -DriverName $driver -PortName $pdf
+    }
     (New-Object -ComObject WScript.Network).SetDefaultPrinter('Window test')
     $w = Start-Office (Copy-Sample 'report.docx' 'print.docx') '*print.docx*'
     Press Ctrl, P; Start-Sleep 3

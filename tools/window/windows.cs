@@ -50,6 +50,10 @@ public static class Native {
     [DllImport("user32")] static extern uint SendInput(uint n, INPUT[] v, int size);
     [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32")] static extern bool IsWindow(IntPtr w);
+    [DllImport("user32")] static extern IntPtr GetLastActivePopup(IntPtr w);
+    [DllImport("user32")] static extern bool ShowWindowAsync(IntPtr w, int how);
+    [DllImport("user32")] static extern int GetWindowLongW(IntPtr w, int which);
     [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr w, uint which);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr LoadKeyboardLayoutW(string id, uint flags);
     [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint thread);
@@ -99,14 +103,71 @@ public static class Native {
     // The programs that may be typed in. The machine opens windows of its own over ours, with
     // questions that a key would answer.
     public static string[] Ours = new string[0];
-    public static string Front() {
-        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+    // The one of them that was last in front, or that has to be.
+    public static IntPtr Last;
+    static string Name(IntPtr w) {
+        uint pid; GetWindowThreadProcessId(w, out pid);
         try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch (ArgumentException) { return ""; }
     }
-    public static bool OursInFront() { return Array.Exists(Ours, x => string.Equals(x, Front(), StringComparison.OrdinalIgnoreCase)); }
-    static void Guard() {
-        for (int i = 0; i < 30; i++) { if (OursInFront()) return; Thread.Sleep(100); }
-        throw new Exception("nothing is typed: the window in front is of '" + Front() + "'");
+    static string Class(IntPtr w) { var c = new StringBuilder(256); GetClassNameW(w, c, 256); return c.ToString(); }
+    static bool IsOurs(IntPtr w) { string n = Name(w); return Array.Exists(Ours, x => string.Equals(x, n, StringComparison.OrdinalIgnoreCase)); }
+    // Nobody: the desktop, the taskbar or nothing at all.
+    static bool Nobody(IntPtr w) { return w == IntPtr.Zero || Array.IndexOf(new[] { "Progman", "WorkerW", "Shell_TrayWnd" }, Class(w)) >= 0; }
+    // It has a button to minimise it. The Start menu and the like do not.
+    public static bool Minimises(IntPtr w) { return (GetWindowLongW(w, -16) & 0x20000) != 0; }
+    public static bool OursInFront() { return IsOurs(GetForegroundWindow()); }
+    public static string Front() {
+        IntPtr w = GetForegroundWindow();
+        var t = new StringBuilder(256); GetWindowTextW(w, t, 256);
+        return Nobody(w) ? "nobody" : Name(w) + " (" + t + ")";
+    }
+
+    // Who has been in front since Watch(), in order: a look every 10 ms.
+    public class Turn { public IntPtr Handle; public string Name; public bool Ours, Nobody; }
+    static List<Turn> turns; static Thread watcher; static volatile bool watching;
+    public static void Watch() {
+        Seen();
+        turns = new List<Turn>(); watching = true;
+        watcher = new Thread(() => {
+            IntPtr last = IntPtr.Zero;
+            while (watching) {
+                IntPtr w = GetForegroundWindow();
+                if (w != last && w != IntPtr.Zero) turns.Add(new Turn { Handle = w, Name = Front(), Ours = IsOurs(w), Nobody = Nobody(w) });
+                last = w;
+                Thread.Sleep(10);
+            }
+        }) { IsBackground = true };
+        watcher.Start();
+    }
+    public static Turn[] Seen() {
+        if (watcher == null) return new Turn[0];
+        watching = false; watcher.Join(); watcher = null;
+        return turns.ToArray();
+    }
+
+    // Ours has to be in front to be typed in. What the machine puts over it is minimised, a few
+    // times at most, and told. If nobody took its place, that is a fault of ours, and not hidden.
+    public static void Guard() {
+        const int tries = 5;
+        for (int n = 0; ; n++) {
+            for (int i = 0; i < (n == 0 ? 60 : 20); i++) {
+                if (OursInFront()) { Last = GetForegroundWindow(); return; }
+                // Another program: no need to wait for it to go.
+                if (n == 0 && i >= 6 && !Nobody(GetForegroundWindow())) break;
+                Thread.Sleep(50);
+            }
+            IntPtr w = GetForegroundWindow();
+            if (n == 0 && Nobody(w)) throw new Exception("nobody is in front, and our window should be");
+            if (n == tries) throw new Exception("TAKEN: nothing is typed, in front there is still " + Front());
+            Console.WriteLine("  moved aside (" + (n + 1) + " of " + tries + "): " + Front());
+            if (!Nobody(w) && Minimises(w)) { ShowWindowAsync(w, 6); Thread.Sleep(400); }
+            if (OursInFront() || !IsWindow(Last)) continue;
+            // Its dialog, if it has one.
+            IntPtr ours = GetLastActivePopup(Last);
+            SetForegroundWindow(ours); Thread.Sleep(200);
+            // Not over the Start menu: that goes with a click elsewhere.
+            if (!OursInFront()) ClickTitle(ours);
+        }
     }
     static void Send(params INPUT[] v) {
         uint n = SendInput((uint)v.Length, v, Marshal.SizeOf(typeof(INPUT)));
@@ -146,8 +207,8 @@ public static class Native {
     }
     // As the emoji panel and voice typing do: characters without a key.
     public static void Unicode(string s) {
-        Guard();
         foreach (char c in s) foreach (uint up in new uint[] { 0, 2 }) {
+            if (up == 0) Guard();
             var i = new INPUT { Type = 1 };
             i.U.Key = new KEYBDINPUT { Scan = c, Flags = 4 | up };
             Send(i);
