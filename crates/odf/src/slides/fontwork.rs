@@ -90,24 +90,28 @@ fn from_odf(u: Unit, v: f64) -> i64 {
 
 /// The warp of a `draw:enhanced-geometry`, if it is fontwork.
 pub(crate) fn read(g: &El) -> Option<TextWarp> {
-    let kind = g.attr("draw:type").unwrap_or("");
-    if g.attr("draw:text-path") != Some("true") && !kind.starts_with("fontwork") {
+    read_from(&|k| g.attr(&format!("draw:{k}")))
+}
+/// The same from the attributes `draw:…`, by the rest of their name.
+pub(crate) fn read_from<'a>(attr: &dyn Fn(&str) -> Option<&'a str>) -> Option<TextWarp> {
+    let kind = attr("type").unwrap_or("");
+    if attr("text-path") != Some("true") && !kind.starts_with("fontwork") {
         return None;
     }
     let found = TYPES.iter().find(|t| t.1 == kind).map(|t| t.0);
     let preset = found.unwrap_or("textPlain");
     let names: Vec<String> = render::fontwork::defaults(preset).into_iter().map(|a| a.0).collect();
-    let mods: Vec<f64> = g.attr("draw:modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse::<f64>().ok()).filter(|x| x.is_finite()).collect();
+    let mods: Vec<f64> = attr("modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse::<f64>().ok()).filter(|x| x.is_finite()).collect();
     let whole = |m: f64| if preset == "textCircle" && (m + 179.).abs() < 1e-6 { 180. } else { m };
     let adj = if found.is_some() { names.iter().zip(&mods).map(|(n, m)| (n.clone(), from_odf(unit(preset, n), whole(*m)))).collect() } else { vec![] };
-    let keep = |k: &str| g.attr(k).map(String::from);
+    let keep = |k: &str| attr(k).map(String::from);
     Some(TextWarp {
         preset: preset.into(),
         adj,
         odf_type: if found.is_none() && !kind.is_empty() { Some(kind.into()) } else { None },
-        mode: keep("draw:text-path-mode"),
-        scale: keep("draw:text-path-scale"),
-        same_heights: g.attr("draw:text-path-same-letter-heights") == Some("true"),
+        mode: keep("text-path-mode"),
+        scale: keep("text-path-scale"),
+        same_heights: attr("text-path-same-letter-heights") == Some("true"),
     })
 }
 
