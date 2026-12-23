@@ -341,9 +341,13 @@ impl App {
         let mut top = y + 50.;
         if tabs {
             let mut bx = x + 20.;
+            // Closer together when they do not fit.
+            let texts: f32 = Kind::ALL.iter().map(|k| self.width(k.name(), SIZE, false)).sum();
+            let n = Kind::ALL.len() as f32;
+            let pad = ((w - 40. - texts - (n - 1.) * 6.) / (2. * n)).clamp(3., 12.);
             for (i, tp) in Kind::ALL.iter().enumerate() {
                 let s = tp.name();
-                let bw = self.width(s, SIZE, false) + 24.;
+                let bw = self.width(s, SIZE, false) + 2. * pad;
                 let c = [bx, top, bw, 28.];
                 let on = *tp == group;
                 if on || inside(c, self.mouse.0, self.mouse.1) {
@@ -352,7 +356,7 @@ impl App {
                 if on {
                     o.push(Command::Rect { x: c[0], y: c[1] + 26., w: c[2], h: 2., color: t.accent });
                 }
-                self.label(o, s, bx + 12., top + 14., SIZE, t.text, false);
+                self.label(o, s, bx + pad, top + 14., SIZE, t.text, false);
                 self.areas.push((c, Action::Common(Op::Group(i as u8))));
                 bx += bw + 6.;
             }

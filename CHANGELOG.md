@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
+  that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
+  seek, equations...) are now like the rest, and fit in narrow windows.
+
 ## [0.5.1-alpha] - 2026-12-23
 
 ### Fixed

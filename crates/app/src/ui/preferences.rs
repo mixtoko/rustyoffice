@@ -282,7 +282,12 @@ impl App {
         // And the right one the longest check box.
         let checks = ["Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
         let right = checks.iter().map(|s| self.width(s, SIZE, false) + 68.).fold(412f32, f32::max);
-        let (w, h) = (right + col, 56. + if choose_keys { 14. } else { 13. } * ROW_H + 66.);
+        // Without room for both, each label goes over its control.
+        let narrow = right + col > aw - 8.;
+        let above = if narrow { 22. } else { 0. };
+        let col = if narrow { 0. } else { col };
+        const TAGGED: [f32; 9] = [0., 1.4, 3.4, 5.2, 8., 9., 10., 11., 12.];
+        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 14. } else { 13. } * ROW_H + 66. + above * TAGGED.len() as f32);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
         // In a low window the rows scroll, between the title and the buttons.
@@ -295,9 +300,9 @@ impl App {
         if most > 0. {
             o.push(Command::Clip { x: view[0], y: view[1], w: view[2], h: view[3] });
         }
-        let row = |i: f32| y + 56. + i * ROW_H - scroll;
+        let row = |i: f32| y + 56. + i * ROW_H + above * TAGGED.iter().filter(|t| **t <= i).count() as f32 - scroll;
         let tag = |a: &mut App, o: &mut Vec<Command>, s: &str, i: f32| {
-            a.label(o, s, xl, row(i) + 13., SIZE, t.text, false);
+            a.label(o, s, xl, row(i) + 13. - above, SIZE, t.text, false);
         };
         // Who you are.
         tag(self, o, "Tu nombre", 0.);

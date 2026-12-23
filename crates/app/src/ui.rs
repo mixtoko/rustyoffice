@@ -2134,7 +2134,8 @@ impl App {
             FieldId::Common => self.common_field(),
             FieldId::Writer(i) => self.writer_field(i),
             FieldId::Notes => self.slides()?.notes_field.as_mut(),
-            FieldId::Dialog(i) => self.dialog.as_mut().map(|d| d.fields.entry(i).or_default()),
+            FieldId::Dialog(i) if self.dialog.is_some() => self.dialog.as_mut().map(|d| d.fields.entry(i).or_default()),
+            FieldId::Dialog(i) => self.form_field(i),
             FieldId::Picker => self.picker.open.as_mut().map(|p| &mut p.field),
             FieldId::Rect => self.data.bbox.as_mut(),
         }
@@ -2333,9 +2334,11 @@ impl App {
             if let FieldId::Print(k) = c {
                 self.print_focus(k);
             }
-            self.writer_focus(c);
-            if let (FieldId::Dialog(i), Some(d)) = (c, &mut self.dialog) {
-                d.focus = i;
+            if let FieldId::Dialog(i) = c {
+                match &mut self.dialog {
+                    Some(d) => d.focus = i,
+                    None => self.focus_form(i),
+                }
             }
             self.record(c, x, y, m.shift);
             if times >= 2 {
@@ -2587,7 +2590,7 @@ impl App {
         if self.imp.dialog.is_some() {
             return self.print_wheel(dy);
         }
-        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
+        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer_wheel(dy) || self.common_wheel(dy) {
             return;
         }
         if self.shared_wheel(dy) {
