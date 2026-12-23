@@ -14,6 +14,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The 57 preset shapes of PowerPoint that were drawn as rectangles have their own outline, and the area of their text: callouts, curved arrows, ribbons, scrolls, gears, action buttons and the rest.
 - Subject, keywords, description, dates and custom properties of a presentation are kept between PPTX and ODP.
 - Old PPT presentations open with their links, comments, hidden shapes, alternative texts, turned text, patterns, repeated pictures and the brightness, contrast and grey of their pictures. Animations, which are not read, are told.
+- Text turned on its own inside its shape is drawn turned.
+- Enter on a chart of a slide opens it, as a double click does; accepting File > Page as it was changes nothing; and the options of a clip are greyed out when a picture is chosen.
 - Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
 - Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.

@@ -1759,7 +1759,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Quel formato no
 Guardar sin contraseña	Salva senza password
 «{}» se guardará sin contraseña	«{}» verrà salvato senza password
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un documento protetto da password non si può salvare come modello: i modelli non sono cifrati. Rimuovi prima la password.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Quel formato non si può cifrare: chiunque potrà leggerli.
 Hacer los PDF sin contraseña	Crea i PDF senza password
 Los PDF combinados quedarán sin contraseña	I PDF uniti non avranno password
 Conector curvo	Connettore curvo
@@ -4128,3 +4127,6 @@ tecla::Espacio	Spazio
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Trascina sulla pagina per disegnarla. Un clic la inserisce con le dimensioni consuete; Invio permette di scriverle; Esc annulla.
 Aquí no se puede dibujar: empieza dentro de la página	Qui non si può disegnare: inizia dentro la pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per un grafico, scegli colonne con le stesse righe o righe con le stesse colonne
+1 imagen	1 immagine
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Chiunque potrà leggere la copia. Un PDF si protegge con una propria password nella scheda Sicurezza, durante l’esportazione.
+Cualquiera podrá leerlos.	Chiunque potrà leggerli.

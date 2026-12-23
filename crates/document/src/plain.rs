@@ -494,9 +494,20 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     let types = format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{T}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{T}.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{T}.numbering+xml\"/></Types>");
     let root = format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"word/document.xml\"/></Relationships>");
     for (n, x) in [("[Content_Types].xml", types), ("_rels/.rels", root), ("word/_rels/document.xml.rels", rels), ("word/document.xml", document), ("word/styles.xml", styles), ("word/numbering.xml", num)] {
+        if !is_readable(x.as_bytes()) {
+            return Err(TOO_LARGE.into());
+        }
         q.set(n, x.into_bytes());
     }
     q.write().map_err(|e| e.to_string())
+}
+const TOO_LARGE: &str = "El archivo de texto es demasiado grande para abrirlo aquí.";
+/// Whether the part has no more elements and attributes than are read: a table of a few letters
+/// has more than a hundred.
+fn is_readable(x: &[u8]) -> bool {
+    use ooxml::xml::MAX_NODES;
+    // None takes less than four letters.
+    x.len() / 4 < MAX_NODES || x.windows(2).filter(|w| w[0] == b'<' && w[1] != b'/' || w == b"=\"").count() < MAX_NODES
 }
 
 fn defaults(font: &str, size: u32, paragraph: &str) -> String {
@@ -506,7 +517,7 @@ fn defaults(font: &str, size: u32, paragraph: &str) -> String {
 /// The file as a DOCX, and what will be lost if it is saved in its own format.
 pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
     if b.len() > MAX {
-        return Err("El archivo de texto es demasiado grande para abrirlo aquí.".into());
+        return Err(TOO_LARGE.into());
     }
     let s = if f == Format::Html { web::decode(b) } else { decode(b) };
     let mut d = Docx::default();
