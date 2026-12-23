@@ -37,22 +37,46 @@ fn same(name: &str) -> String {
     normal(&String::from_utf8_lossy(&o))
 }
 
-/// Whether some attribute of the part is this identifier. When in doubt, it is.
-fn names(part: &[u8], id: &str) -> bool {
+/// Takes from `ids` those that some attribute of the part is. When in doubt, it is. The part is gone over
+/// once, whatever they are: a sheet may have a link in each row.
+fn take_named(part: &[u8], ids: &mut HashSet<String>) {
     // What would have to be read to know.
-    let plain = !id.is_empty() && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c));
-    if !plain || part.starts_with(&[0xFE, 0xFF]) || part.starts_with(&[0xFF, 0xFE]) || part.iter().take(4).any(|c| *c == 0) {
-        return true;
+    if part.starts_with(&[0xFE, 0xFF]) || part.starts_with(&[0xFF, 0xFE]) || part.iter().take(4).any(|c| *c == 0) {
+        return ids.clear();
     }
-    let quote = |c: &u8| matches!(c, b'"' | b'\'');
-    let has = |q: char| memmem::find(part, format!("{q}{id}{q}").as_bytes()).is_some();
+    ids.retain(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c)));
+    // For a few it is faster to look for each.
+    if ids.len() < 8 {
+        ids.retain(|id| !['"', '\''].iter().any(|q| memmem::find(part, format!("{q}{id}{q}").as_bytes()).is_some()));
+    } else {
+        let longest = ids.iter().map(String::len).max().unwrap_or(0);
+        let mut last = 0;
+        for i in memchr::memchr2_iter(b'"', b'\'', part) {
+            // None has a quote inside.
+            if i > last && i - last - 1 <= longest && part[i] == part[last] {
+                if let Ok(x) = std::str::from_utf8(&part[last + 1..i]) {
+                    ids.remove(x);
+                }
+            }
+            last = i;
+        }
+    }
     // `&#114;Id4` is `rId4` too.
-    let coded = |i: usize| {
+    let quote = |c: &u8| matches!(c, b'"' | b'\'');
+    let mut done = 0;
+    for i in memmem::find_iter(part, b"&#") {
+        if ids.is_empty() {
+            return;
+        }
+        // Several in the same text.
+        if i < done {
+            continue;
+        }
         let (before, after) = (&part[i.saturating_sub(200)..i], &part[i..part.len().min(i + 200)]);
-        let (Some(a), Some(b)) = (before.iter().rposition(quote), after.iter().position(quote)) else { return false };
-        xml::unescape(&[&before[a + 1..], &after[..b]].concat()) == id
-    };
-    has('"') || has('\'') || memmem::find_iter(part, b"&#").any(coded)
+        done = i + after.iter().position(|c| quote(c) || *c == b'<').unwrap_or(after.len());
+        let (Some(a), Some(b)) = (before.iter().rposition(quote), after.iter().position(quote)) else { continue };
+        ids.remove(&*xml::unescape(&[&before[a + 1..], &after[..b]].concat()));
+    }
 }
 
 impl Package {
@@ -145,20 +169,31 @@ impl Package {
                 self.changes = now;
                 let before = before?;
                 out.retain(|x| !before.contains(x));
-                self.forget_relationships(&n, |id, _| out.iter().any(|x| x.0 == id))?;
-            }
-            // The drawing that Office keeps of a diagram is named by the data of the diagram.
-            let rels = self.relationships(&n);
-            if rels.values().any(|r| r.kind == "diagramDrawing") {
-                let data: Vec<Vec<u8>> = rels.values().filter(|r| r.kind == "diagramData" && !r.external).map(|r| self.part(&r.target)).collect::<Result<_, _>>()?;
-                self.forget_relationships(&n, |id, kind| kind == "diagramDrawing" && !data.iter().any(|b| names(b, id)))?;
+                let out: HashSet<String> = out.into_iter().map(|x| x.0).collect();
+                self.forget_relationships(&n, |id, _| out.contains(id))?;
             }
         }
         Ok(())
     }
     /// The relationships of the part that it has to name, and does not: identifier and target.
     fn unnamed(&mut self, part: &str, b: &[u8]) -> HashSet<(String, String)> {
-        self.relationships(part).into_iter().filter(|(id, r)| NAMED.contains(&r.kind.as_str()) && !names(b, id)).map(|(id, r)| (id, r.target)).collect()
+        let rels = self.relationships(part);
+        let of = |kinds: &[&str]| -> HashSet<String> { rels.iter().filter(|(_, r)| kinds.contains(&r.kind.as_str())).map(|(id, _)| id.clone()).collect() };
+        let mut out = of(&NAMED);
+        take_named(b, &mut out);
+        // The drawing that Office keeps of a diagram is named by the data of the diagram.
+        let mut drawings = of(&["diagramDrawing"]);
+        if !drawings.is_empty() {
+            let data: HashSet<&String> = rels.iter().filter(|(id, r)| r.kind == "diagramData" && !r.external && !out.contains(*id)).map(|(_, r)| &r.target).collect();
+            for d in data {
+                match self.part(d) {
+                    Ok(b) => take_named(&b, &mut drawings),
+                    Err(_) => drawings.clear(),
+                }
+            }
+            out.extend(drawings);
+        }
+        out.into_iter().filter_map(|id| rels.get(&id).map(|r| r.target.clone()).map(|t| (id, t))).collect()
     }
     /// The properties of Office repeat the names of the sheets, the titles of the slides and the
     /// addresses of the links as they were when it saved them. It makes them again.
@@ -262,6 +297,41 @@ mod tests {
         let mut q = package("<d a=\"r1\" b=\"r3\"/>", &r, &[("w/d1.xml", "<x relId=\"r2\"/>"), ("w/g1.xml", "1"), ("w/d2.xml", "<x relId=\"r4\"/>"), ("w/g2.xml", "2")]);
         q.set("w/doc.xml", b"<d b=\"r3\"/>".to_vec());
         assert_eq!(left(&mut q).0, ["w/d2.xml", "w/g2.xml"]);
+    }
+    /// The same, one by one or many at a time.
+    #[test]
+    fn named_in_one_pass() {
+        let part = b"<a x='r1' y=\"r2\">it's \"r3\" 'r4\" r5 <b z=\"&#x72;6\" t=\"a&#10;b&#10;c\" w='r7&#8;'/></a>";
+        for more in [0, 50] {
+            let mut ids: HashSet<String> = (1..=8).map(|i| format!("r{i}")).chain((0..more).map(|i| format!("no{i}"))).chain(["\u{f1}".into(), String::new()]).collect();
+            take_named(part, &mut ids);
+            let mut left: Vec<String> = ids.into_iter().filter(|x| !x.starts_with("no")).collect();
+            left.sort();
+            assert_eq!(left, ["r4", "r5", "r7", "r8"], "{more}");
+        }
+    }
+    /// A link in each row, and then none: what has to be gone over does not grow with them.
+    #[test]
+    fn links_by_thousands() {
+        const N: usize = 60_000;
+        let doc: String = (0..N).map(|i| format!("<c r=\"A{i}\" s=\"1\"><v>{i}</v></c>")).chain((0..N).map(|i| format!("<h r:id=\"rId{i}\"/>"))).collect();
+        let r: String = (0..N).map(|i| format!("<Relationship Id=\"rId{i}\" Type=\"t/hyperlink\" Target=\"http://x/{i}\" TargetMode=\"External\"/>")).collect();
+        let mut q = package(&format!("<d>{doc}</d>"), &format!("<Relationships>{r}</Relationships>"), &[]);
+        let count = |q: &mut Package| Package::from_bytes(q.write_linked().unwrap()).unwrap().relationships("w/doc.xml").len();
+        let t = std::time::Instant::now();
+        q.set("w/doc.xml", format!("<d>{doc} </d>").into_bytes());
+        assert_eq!(count(&mut q), N);
+        q.set("w/doc.xml", b"<d r:id=\"rId7\"/>".to_vec());
+        assert_eq!(count(&mut q), 1);
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+    }
+    /// A drawing that the data did not name when it was opened is not of what is deleted here.
+    #[test]
+    fn a_diagram_without_the_name_of_its_drawing() {
+        let r = rels(&[("r1", "diagramData", "d1.xml"), ("r2", "diagramDrawing", "g1.xml")]);
+        let mut q = package("<d a=\"r1\"/>", &r, &[("w/d1.xml", "<x/>"), ("w/g1.xml", "1")]);
+        q.set("w/doc.xml", b"<d a=\"r1\">more</d>".to_vec());
+        assert_eq!(left(&mut q).0, ["w/d1.xml", "w/g1.xml"]);
     }
     /// Relationships in a circle, by thousands, repeated or that cannot be read.
     #[test]
