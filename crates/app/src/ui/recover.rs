@@ -284,12 +284,17 @@ impl App {
     fn saves_itself(&self, p: &Tab) -> bool {
         // Saving closes what is being typed: meanwhile there is a copy.
         let named = !p.path.as_os_str().is_empty() && !is_typing(p) && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
-        // A CSV that would lose formulas or formats is saved when the user says so.
-        let whole = match (&p.view, &p.editor) {
+        // What would lose formulas, formats or pictures is saved when the user says so: a CSV, a text or a page.
+        // An RTF, whoever wrote it, always.
+        let whole = || match (&p.view, &p.editor) {
             (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
+            (View::Word(v), _) => match (crate::formats::plain(&p.path), v.document()) {
+                (Some(f), Some(d)) => document::plain::from_document(d, f, None, "").1.is_empty(),
+                _ => true,
+            },
             _ => true,
         };
-        named && whole && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && !self.not_written(p)
+        named && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && whole()
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];
@@ -808,6 +813,30 @@ mod tests {
         tic(&mut b);
         assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty());
         assert!(std::fs::read(&p).unwrap() == before);
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// A text saves itself while it is only text: what does not fit in it is not thrown away without a word.
+    #[test]
+    fn a_text_with_more_than_text_does_not_save_itself() {
+        let d = folder("auto-txt");
+        let t = testdir::TempDir::new("auto-txt");
+        let p = t.join("a.txt");
+        std::fs::write(&p, "hola\n").unwrap();
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.common.recovery.autosave = Some(true);
+        b.app.open(p.clone());
+        b.wait();
+        let typed = |b: &mut Bench| {
+            b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+            b.paint();
+            tic(b);
+        };
+        typed(&mut b);
+        assert!(!b.app.tabs[0].is_modified() && std::fs::read_to_string(&p).unwrap() == "xhola\n");
+        b.app.make(Action::Bold);
+        typed(&mut b);
+        assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty() && std::fs::read_to_string(&p).unwrap() == "xhola\n");
         std::fs::remove_dir_all(&d).ok();
     }
     #[test]

@@ -252,3 +252,32 @@ fn what_a_text_file_does_not_keep_is_said_before() {
     b.app.save_to(id, p.clone());
     assert!(p.exists() && b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
 }
+
+/// What is seen of a number may be less than what there is: a workbook that is left in a CSV leaves all of it,
+/// from the first time, in the file the later ones go on with.
+#[test]
+fn a_new_workbook_leaves_whole_numbers_in_its_csv() {
+    let d = testdir::TempDir::new("file-whole-numbers");
+    let write = |b: &mut Bench, r: u32, s: &str| b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(r, 0, s.into())])).unwrap();
+    for (name, sep) in [("a.csv", ";"), ("a.tsv", "\t")] {
+        let p = d.join(name);
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        write(&mut b, 0, "3,14159265358979");
+        write(&mut b, 1, "'007");
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(0, 1, "1234,56".into())])).unwrap();
+        b.app.sheet_view().unwrap().go_to_cell(0, 1);
+        b.app.make(Action::Decimals(-1));
+        b.app.make(Action::Decimals(-1));
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, p.clone());
+        assert!(b.app.tabs[0].path == p && !b.app.tabs[0].is_modified());
+        let read = || std::fs::read_to_string(&p).unwrap().trim_start_matches('\u{feff}').to_string();
+        let first = read();
+        assert!(first.contains("3,14159265358979") && first.contains("1234,56") && first.contains(&format!("007{sep}")), "{first}");
+        write(&mut b, 2, "z");
+        b.app.make(Action::Save);
+        assert_eq!(read(), format!("{first}z{sep}\r\n"));
+    }
+}

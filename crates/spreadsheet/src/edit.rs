@@ -1502,6 +1502,10 @@ impl Editor {
     /// The CSV that is on disk, for a workbook that was one (a recovered copy).
     pub fn set_csv(&mut self, b: Vec<u8>, tabs: bool) {
         self.from_csv = Some(csv::Origin::new(b, tabs));
+        // The sheet that goes in it, wherever it is moved to.
+        if !self.parts.contains(&self.fresh_part) {
+            self.fresh_part = self.parts.first().cloned().unwrap_or_default();
+        }
     }
     pub fn was_csv(&self) -> bool {
         self.from_csv.is_some()

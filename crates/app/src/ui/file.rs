@@ -166,7 +166,7 @@ impl App {
         self.write_to(path)
     }
     /// The file of a tab is only read. Not an RTF that was written from here: the document is not a translation of it.
-    pub(super) fn not_written(&self, p: &Tab) -> bool {
+    fn not_written(&self, p: &Tab) -> bool {
         crate::formats::read_only(&p.path) && !self.shared.files.own_rtf.contains(&p.id)
     }
     /// Whether a new document that is saved to `path`, a text, a page or a CSV, becomes that file, as in any other
@@ -467,7 +467,12 @@ impl App {
                     if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
-                        let b = super::import::export(&v.workbook, v.idx, &output);
+                        let mut b = super::import::export(&v.workbook, v.idx, &output);
+                        if becomes {
+                            // A copy has what is seen. This is all there will be: a number goes with all its decimals.
+                            e.set_csv(b, tabs);
+                            b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
+                        }
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(becomes);
                     }

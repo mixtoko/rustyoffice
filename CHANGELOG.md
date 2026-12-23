@@ -38,7 +38,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it, also when it is
   another one chosen in Save As. It is not saved on its own meanwhile, and says so. A read-only file is told on opening it too.
 - **A new document saved as text, Markdown, web page, RTF or CSV is that file from then on**: it was left as a copy, and each save
-  asked again where. If the format does not keep all of it, it is said before.
+  asked again where. If the format does not keep all of it, it is said before. Numbers go in a CSV with all their
+  decimals, also those that are not seen.
+- A text or a page with something that its format does not keep, such as a picture, no longer saves itself without it: there is a
+  recovery copy, and it is saved when it is asked for.
 - An RTF or an old Office file that was opened is no longer written over, or tried to, by automatic saving.
 - Clicking outside the dialog to open a CSV no longer closes it without opening anything.
 - A new document recovered after a crash keeps its name, instead of "Workbook 1 1". Choosing "Formula" in a new conditional
