@@ -4615,8 +4615,17 @@ relleno::Patrón	Patroon
 Ver las filas de este valor	Rijen van deze waarde tonen
 Fondo de los datos	Achtergrond van gegevens
 Mostrar en la leyenda	In de legenda tonen
+El archivo está vacío.	Het bestand is leeg.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Alleen-lezenbestand: gebruik Opslaan als om wijzigingen op te slaan
+Guardar de todos modos	Toch opslaan
+LibreOffice tiene abierto este archivo ({})	LibreOffice heeft dit bestand geopend ({})
+No se ha guardado «{}»	‘{}’ is niet opgeslagen
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Als beide het opslaan, gaat het werk uit een van de twee verloren.
+Guardar lo vuelve a crear donde estaba.	Bij opslaan wordt het opnieuw gemaakt waar het stond.
 Palabras parecidas (Alt+P)	Vergelijkbare woorden (Alt+P)
 El orden nuevo no queda en el registro de cambios.	De nieuwe volgorde wordt niet als wijziging bijgehouden.
 Encabezado y pie	Koptekst en voettekst
 Encuadernación	Inbinden
 Márgenes	Marges
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+No se ha guardado: elige otra vez la contraseña	Niet opgeslagen: kies het wachtwoord opnieuw

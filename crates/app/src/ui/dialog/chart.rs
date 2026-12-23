@@ -9,7 +9,7 @@ use ::spreadsheet::objects::CHARTS;
 use ::spreadsheet::{Content as Object, Range};
 use ooxml::chart::data::{self, Column, Table, Value};
 use ooxml::chart::{book, preset};
-use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Look, Marker, Marks, Pos, Series, Symbol, Ticks, Trend, TrendKind};
+use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Marker, Marks, Pos, Series, Symbol, Ticks, Trend, TrendKind};
 
 const LEGENDS: [(&str, Option<Pos>); 5] = [("Sin leyenda", None), ("Abajo", Some(Pos::Bottom)), ("Arriba", Some(Pos::Top)), ("Izquierda", Some(Pos::Left)), ("Derecha", Some(Pos::Right))];
 const TABS: [&str; 6] = ["Tipo", "Datos", "Elementos", "Ejes", "Series", "Letra"];

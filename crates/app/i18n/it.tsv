@@ -4679,8 +4679,17 @@ relleno::Patrón	Motivo
 Ver las filas de este valor	Mostra le righe di questo valore
 Fondo de los datos	Sfondo dei dati
 Mostrar en la leyenda	Mostra nella legenda
+El archivo está vacío.	Il file è vuoto.
+Archivo de solo lectura: para guardar cambios usa Guardar como	File di sola lettura: per salvare le modifiche usa Salva con nome
+Guardar de todos modos	Salva comunque
+LibreOffice tiene abierto este archivo ({})	LibreOffice ha aperto questo file ({})
+No se ha guardado «{}»	«{}» non è stato salvato
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se lo salvano entrambi, il lavoro fatto in uno dei due va perso.
+Guardar lo vuelve a crear donde estaba.	Salvando viene ricreato dov'era.
 Palabras parecidas (Alt+P)	Parole simili (Alt+P)
 El orden nuevo no queda en el registro de cambios.	Il nuovo ordine non viene registrato come modifica.
 Encabezado y pie	Intestazione e piè di pagina
 Encuadernación	Rilegatura
 Márgenes	Margini
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ha aperto questo file ({}): intanto non viene salvato automaticamente
+No se ha guardado: elige otra vez la contraseña	Non salvato: scegli di nuovo la password

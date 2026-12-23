@@ -10,6 +10,8 @@ pub(in crate::ui) enum Op {
     SaveLighter,
     SaveAll,
     CloseAll,
+    /// Saves over a file that another program has open, already asked.
+    SaveOver,
     /// Reads the file again; if there are changes, asks before losing them.
     Reload,
     /// Already asked.
@@ -31,6 +33,13 @@ pub(in crate::ui) struct State {
     /// The next file is written with lighter pictures; and whether it was, once written.
     pub lighter: Option<super::lighter::Ready>,
     pub lightened: Option<bool>,
+    /// Tabs whose file another program has open, and it has been said on saving.
+    pub shared_told: Vec<u64>,
+    /// The same, for not being saved on their own.
+    pub waiting_told: Vec<u64>,
+    /// A file chosen to save to that another program has open, while it is asked; and once answered.
+    pub over: Option<(u64, SavePurpose, PathBuf)>,
+    pub over_told: bool,
     /// Tab in view when saving all of them began.
     back: Option<u64>,
 }
@@ -73,6 +82,8 @@ impl App {
                 self.shared.files.back = self.tabs.get(self.current).map(|p| p.id);
                 return self.save_all();
             }
+            // Done with the answer (`reply`).
+            Op::SaveOver => {}
             Op::CloseAll => return self.close_all(),
             Op::Reload => self.ask_reload(),
             Op::Revert => self.revert(),
