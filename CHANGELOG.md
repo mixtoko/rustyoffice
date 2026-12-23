@@ -149,9 +149,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
-- **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
+- **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text, a slide or a sheet opens with a double click in its own
   program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
-  new one or takes it from a file. They are kept in DOCX, PPTX, ODT, ODP and ODG, and from one format to another. What is of other
+  new one or takes it from a file. Copied cells can be pasted as an embedded sheet. They are kept in DOCX, PPTX, XLSX, ODT, ODP, ODS and ODG, and from one format to another. What is of other
   programs is never run: RustyOffice says what it is and saves a copy of it.
   Opening a document does not wait for the pictures of the objects of LibreOffice: each one is drawn when it is seen, and the
   original is kept. An object copied in a text is pasted as an object in another text or a slide.

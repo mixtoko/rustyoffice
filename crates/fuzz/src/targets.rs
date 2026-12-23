@@ -542,9 +542,27 @@ fn embedded(b: &[u8]) -> bool {
             whole("a PPTX with another object", Some(b), &saved);
         }
     }
+    if let Ok(q) = Package::from_bytes(b.to_vec()) {
+        let mut r = Package::from_bytes(b.to_vec()).expect("it was read just before");
+        if let (Ok(mut l), Ok(mut e)) = (spreadsheet::Workbook::from_package(&mut r, &mut |_| {}), spreadsheet::edit::Editor::from_package(q)) {
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                let n = l.sheets[i].controls.len().min(20);
+                let all: Vec<usize> = (0..n).filter(|k| e.embedded_data(&l, i, *k).is_some_and(|b| { ok |= inside(b); true })).collect();
+                if let Some(k) = all.first() {
+                    if e.set_embedded(&mut l, i, *k, b"PK-new".to_vec(), new.prog, png.clone(), Some([10., 10., 90., 40.])).is_ok() {
+                        assert_eq!(e.embedded_data(&l, i, *k).as_deref(), Some(&b"PK-new"[..]));
+                    }
+                }
+                let _ = e.insert_embedded(&mut l, i, [5., 5., 60., 30.], b"PK-more".to_vec(), new.prog, png.clone());
+            }
+            if let Ok(saved) = e.bytes(&l) {
+                whole("an XLSX with another object", Some(b), &saved);
+            }
+        }
+    }
     // From ODF, with its pictures made and for other programs, and back.
     type Turn = fn(&[u8]) -> odf::ConvResult;
-    let turns: [(Turn, Turn); 3] = [(odf::text::to_docx, odf::text::from_docx), (odf::slides::to_pptx, odf::slides::from_pptx), (odf::slides::to_pptx, odf::slides::from_pptx_drawing)];
+    let turns: [(Turn, Turn); 4] = [(odf::sheets::to_xlsx, odf::sheets::from_xlsx), (odf::text::to_docx, odf::text::from_docx), (odf::slides::to_pptx, odf::slides::from_pptx), (odf::slides::to_pptx, odf::slides::from_pptx_drawing)];
     for (to, from) in turns {
         let Ok(c) = to(b) else { continue };
         let c = std::sync::Arc::new(c.bytes);

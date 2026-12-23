@@ -109,3 +109,18 @@ fn what_is_lost_inside_is_said_of_the_document() {
         assert!(for_office(&Arc::new(q.write().unwrap())).is_none(), "{kind}");
     }
 }
+
+/// In a sheet, the same as in the others.
+#[test]
+fn one_metafile_of_a_sheet_is_there_once() {
+    let b = ods();
+    let x = text_of(&b, "content.xml");
+    let (i, j) = (x.find("<draw:frame").unwrap(), x.find("</draw:frame>").unwrap() + 13);
+    let all: String = (0..50).map(|n| x[i..j].replace("svg:width=\"6cm\"", &format!("svg:width=\"{}pt\"", 60 + n)).replace(" table:end-cell-address=\"Uno.D6\" table:end-x=\"1cm\" table:end-y=\"0.2cm\"", "")).collect();
+    let svm = [b"VCLMTF".to_vec(), vec![0; 3 << 20]].concat();
+    let b = with(&with(&b, "content.xml", format!("{}{all}{}", &x[..i], &x[j..]).into_bytes()), "ObjectReplacements/Object 1", svm.clone());
+    let c = crate::sheets::to_xlsx(&b).unwrap().bytes;
+    assert_eq!(taken(&c, ".svm"), svm.len() + stand_in::mark(&stand_in::Key::new(0, (1., 1.))).len());
+    let r = crate::sheets::from_xlsx(&c).unwrap().bytes;
+    assert_eq!((text_of(&r, "content.xml").matches("<draw:object ").count(), taken(&r, ".svm")), (50, svm.len()));
+}

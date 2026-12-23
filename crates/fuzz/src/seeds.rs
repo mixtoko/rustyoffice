@@ -964,6 +964,17 @@ pub fn embedded() -> Vec<Vec<u8>> {
         let _ = e.insert_embedded(0, b.clone(), &f, png.clone(), (120., 60.));
     }
     v.extend(e.bytes());
+    let mut q = spreadsheet::blank::template("Datos");
+    if let (Ok(mut l), Ok(mut e)) = (spreadsheet::Workbook::from_package(&mut q, &mut |_| {}), spreadsheet::edit::Editor::from_package(q)) {
+        for (i, (b, ext)) in inside.iter().enumerate() {
+            let Some(f) = by_ext(ext) else { continue };
+            let _ = e.insert_embedded(&mut l, 0, [20., 80. * i as f64, 120., 60.], b.clone(), f.prog, png.clone());
+        }
+        if let Ok(b) = e.bytes(&l) {
+            v.extend(odf::sheets::from_xlsx(&b).map(|c| c.bytes));
+            v.push(b);
+        }
+    }
     // The same in ODF: a text, a presentation and a drawing.
     let odf: Vec<_> = v.iter().flat_map(|b| [odf::text::from_docx(b), odf::slides::from_pptx(b), odf::slides::from_pptx_drawing(b)]).flatten().map(|c| c.bytes).collect();
     v.extend(odf);

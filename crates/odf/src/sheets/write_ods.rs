@@ -12,6 +12,7 @@ use ooxml::xml::{Ev, Reader, Node};
 use ooxml::Package;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Write};
+use std::sync::Arc;
 
 mod cell_styles;
 mod pivots;
@@ -145,6 +146,7 @@ struct Xlsx {
     inside: crate::objects::Folders,
     placed_objects: usize,
     object_pictures: HashMap<u128, String>,
+    last_picture: Option<((usize, usize), u128)>,
     found: crate::objects::Objects,
     warnings: Vec<String>,
     used_dxfs: std::collections::BTreeSet<usize>,
@@ -1252,6 +1254,7 @@ impl Xlsx {
                 self.warning("Algunos objetos incrustados no se ven.");
             }
             let heights = row_heights(&b[begin..end], default_height, default_hidden);
+            self.last_picture = None;
             for (i, c) in v.iter().enumerate() {
                 let (cell, place) = over_cells(c, name, 20_000 + i, &cols, default_width_pt, &heights);
                 if let Some(x) = self.object(q, c) {
@@ -2300,8 +2303,14 @@ impl Xlsx {
         }
         // As it came, and none if there was none.
         let seen = c.picture.as_ref().map(|p| ooxml::stand_in::split(p).0);
-        if let Some(p) = seen.filter(|p| *p != ooxml::stand_in::NO_PICTURE) {
-            let k = ooxml::stand_in::content(p);
+        if let (Some(whole), Some(p)) = (&c.picture, seen.filter(|p| *p != ooxml::stand_in::NO_PICTURE)) {
+            // Those of a sheet that are the same one are in the same place.
+            let at = (Arc::as_ptr(whole) as usize, p.len());
+            let k = match self.last_picture.filter(|l| l.0 == at) {
+                Some(l) => l.1,
+                None => ooxml::stand_in::content(p),
+            };
+            self.last_picture = Some((at, k));
             let known = self.object_pictures.get(&k).cloned();
             let new = known.is_none();
             let name = known.unwrap_or_else(|| format!("Pictures/object{}.{}", self.images.len() + 1, super::objects::extension(p).unwrap_or("png")));

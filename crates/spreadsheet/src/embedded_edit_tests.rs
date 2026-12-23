@@ -71,10 +71,14 @@ fn put_change_and_take_away() {
     assert!(!sheet.contains("oleObject"), "{sheet}");
     while e.undo(&mut l, false).is_some() {}
     assert!(l.sheets[0].controls.is_empty());
-    for _ in 0..5 {
+    // The comment, the three things over the cells, and then the other content.
+    for _ in 0..4 {
         e.undo(&mut l, true).unwrap();
     }
-    assert_eq!(e.embedded_data(&l, 0, 0).unwrap(), one.clone().as_slice()[..].to_vec());
+    assert_eq!(e.embedded_data(&l, 0, 0).unwrap(), one);
+    same(&l, &mut e);
+    e.undo(&mut l, true).unwrap();
+    assert_eq!(e.embedded_data(&l, 0, 0).unwrap(), inside("dos"));
     same(&l, &mut e);
 }
 #[test]

@@ -373,12 +373,13 @@ fn a_sheet_has_them_too() {
     assert!(!missed && v.len() == 2, "{v:?}");
     assert_eq!((v[0].text.as_str(), v[1].text.as_str(), v[0].anchor[2], v[0].anchor[6], v[0].anchor[4]), ("Word.OpenDocumentText.12", "Package", 0, 5, 3));
     // Painted, in the two places where its picture is said.
-    let mut sizes = vec![];
-    let p = stand_in::painted(&Arc::new(c.bytes.clone()), &mut |b, s| {
-        sizes.push((b.len(), s));
+    let sizes = std::sync::Mutex::new(vec![]);
+    let p = stand_in::painted(&Arc::new(c.bytes.clone()), &|b, s| {
+        sizes.lock().unwrap().push((b.len(), s));
         Some(b"\x89PNG pintado".to_vec())
-    })
-    .unwrap();
+    });
+    let (p, mut sizes) = (p.bytes.unwrap(), sizes.into_inner().unwrap());
+    sizes.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0));
     testdir::package::check("painted sheet", &p);
     assert!(sizes.len() == 2 && (sizes[0].1 .0 - 170.).abs() < 2. && (sizes[0].1 .1 - 85.).abs() < 2., "{sizes:?}");
     let mut q = package(&p);
@@ -409,7 +410,7 @@ fn a_sheet_has_them_too() {
     assert_eq!(pictures.len(), 1, "{pictures:?}");
     assert_eq!(q.part(&pictures[0]).unwrap(), b"VCLMTF-lo-que-sea");
     // Office gets a text of its own.
-    let q = for_office(&Arc::new(c.bytes.clone())).unwrap();
+    let q = for_office(&Arc::new(c.bytes.clone())).unwrap().bytes;
     testdir::package::check("sheet for Office", &q);
     let mut q = package(&q);
     assert!(q.exists("xl/embeddings/oleObject1.docx"));

@@ -53,10 +53,13 @@ pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &
     let mut old = None;
     let mut missed = HashSet::new();
     let mut out: Vec<Control> = vec![];
+    // One picture that many show is read once: there is a limit to what is read.
+    let mut pictures: HashMap<String, Option<Arc<Vec<u8>>>> = HashMap::new();
+    let mut ids = HashSet::new();
     for e in found {
         let id = format!("_x0000_s{}", e.attr("shapeId").unwrap_or_default());
         // The same one comes again for the programs that do not know the first.
-        if id.len() > 30 || out.len() >= crate::embedded::MAX_OBJECTS || out.iter().any(|c| c.id == id) {
+        if id.len() > 30 || out.len() >= crate::embedded::MAX_OBJECTS || ids.contains(&id) {
             continue;
         }
         missed.insert(id.clone());
@@ -74,6 +77,11 @@ pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &
         }
         let Some(anchor) = anchor else { continue };
         missed.remove(&id);
+        ids.insert(id.clone());
+        let read = |p: String| {
+            let b = pictures.entry(p).or_insert_with_key(|p| q.part(p).ok().filter(|b| b.len() <= MAX_PICTURE).map(Arc::new));
+            b.clone()
+        };
         out.push(Control {
             kind: Kind::Object,
             anchor,
@@ -81,7 +89,7 @@ pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &
             link: if rel.external { rel.target.chars().take(1_000).collect() } else { String::new() },
             printed: more.and_then(|m| m.attr("print")).is_none_or(|p| p != "0" && p != "false"),
             part: inside(Some(rel)),
-            picture: picture.and_then(|p| q.part(&p).ok()).filter(|b| b.len() <= MAX_PICTURE).map(Arc::new),
+            picture: picture.and_then(read),
             id,
             ..Default::default()
         });

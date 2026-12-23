@@ -8,6 +8,7 @@ use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, local, Ev, Reader, Node};
 use ooxml::Error;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::io::{Cursor, Read, Write};
 
@@ -2503,6 +2504,7 @@ impl Ods {
     fn read_charts(&mut self, mut q: Option<&mut ooxml::Package>) {
         let mut budget = crate::chart::Budget::default();
         let mut objects = crate::objects::Objects::default();
+        let mut seen: HashMap<String, Option<(usize, Arc<Vec<u8>>)>> = HashMap::new();
         for i in 0..self.charts.len() {
             let mut path = None;
             let (node, picture) = match std::mem::replace(&mut self.charts[i], Chart::Lost) {
@@ -2525,7 +2527,11 @@ impl Ods {
             let chart = node.as_ref().is_some_and(crate::chart::is_chart);
             if let (false, Some(p), Some(q)) = (chart, &path, q.as_mut()) {
                 if let Some(object) = objects.at(p, &mut |n| q.part(n).ok()) {
-                    let seen = picture.and_then(|p| q.part(&p).ok()).filter(|b| super::objects::extension(b).is_some()).unwrap_or_else(super::objects::none);
+                    let seen = picture.and_then(|p| {
+                        let n = seen.len();
+                        let read = || q.part(&p).ok().filter(|b| super::objects::extension(b).is_some()).map(|b| (n, Arc::new(b)));
+                        seen.entry(p.clone()).or_insert_with(read).clone()
+                    });
                     self.charts[i] = Chart::Object(Box::new(super::objects::Inside { object, seen, picture: String::new() }));
                     continue;
                 }
@@ -2649,7 +2655,7 @@ impl Ods {
         let mut notes = 0;
         let mut charts = 0;
         let mut embedded = 0;
-        let mut object_pictures: HashMap<u128, String> = HashMap::new();
+        let mut object_pictures = super::objects::Pictures::default();
         let sheets = std::mem::take(&mut self.sheets);
         let sheet_names: Vec<String> = sheets.iter().map(|h| h.name.clone()).collect();
         for (i, mut h) in sheets.into_iter().enumerate() {
@@ -2759,13 +2765,9 @@ impl Ods {
                 match i.map(|i| std::mem::replace(&mut self.charts[i], Chart::Lost)) {
                     None => controls.push(c),
                     Some(Chart::Object(mut o)) => {
-                        // One picture for all those that show the same.
-                        let seen = o.object.picture(Some(&o.seen), (size.0 as f32, size.1 as f32)).map_or_else(|| std::mem::take(&mut o.seen), |x| x.1);
-                        let name = object_pictures.entry(ooxml::stand_in::content(&seen)).or_insert_with_key(|k| format!("xl/media/object-{k:032x}.{}", super::objects::extension(&seen).unwrap_or("png")));
-                        o.picture = name.clone();
-                        if !self.read_images.iter().any(|i| i.0 == *name) {
-                            self.read_images.push((name.clone(), seen));
-                        }
+                        let (name, new) = object_pictures.of(&o, size);
+                        self.read_images.extend(new.map(|b| (name.clone(), b)));
+                        o.picture = name;
                         objects.push((c, size, *o));
                     }
                     Some(_) => {}
