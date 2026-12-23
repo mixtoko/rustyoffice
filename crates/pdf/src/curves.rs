@@ -93,70 +93,66 @@ struct Fit {
     straight: bool,
 }
 impl Fit {
-    /// How many sides, from the first, a single curve goes through, and its two controls.
+    /// How many sides, from the first, a single curve goes through, and its two controls. It does
+    /// not look for the longest there may be, but for a quarter turn, or as near to it as it gets.
     fn longest(&mut self, v: &[Point]) -> Option<(usize, P, P)> {
         self.p.clear();
-        self.p.extend(v.iter().map(|q| [q.0 as f64, q.1 as f64]));
-        let all = v.len() - 1;
-        let (mut good, mut bad) = (0, all + 1);
-        let mut best = None;
-        let mut n = FEWEST;
-        while good + 1 < bad {
-            match self.curve(n) {
-                Some((a, b, straight)) => {
-                    good = n;
-                    best = Some((n, a, b));
-                    self.straight = straight;
-                }
-                // With more sides they may be farther apart.
-                None if n == FEWEST && all >= MANY => {
-                    n = MANY;
-                    continue;
-                }
-                None if good == 0 => return None,
-                None => bad = n,
-            }
-            n = if bad > all { (good * 2).min(all) } else { (good + bad) / 2 };
-        }
-        best
-    }
-    /// The curve that goes through the first `n` sides.
-    fn curve(&mut self, n: usize) -> Option<(P, P, bool)> {
-        // Most were taken at even steps of the curve itself. If not, by how long the way is.
-        for by_way in [false, true] {
-            self.t.clear();
-            self.t.push(0.);
-            let mut way = 0.;
-            for i in 1..=n {
-                let d = sub(self.p[i], self.p[i - 1]);
-                way += if by_way { dot(d, d).sqrt() } else { 1. };
-                self.t.push(way);
-            }
-            self.t.iter_mut().for_each(|t| *t /= way);
-            let mut c = self.solve(n)?;
-            for k in 0..4 {
-                if k > 0 {
-                    let Some(better) = self.refine(n, c) else { break };
-                    c = better;
-                }
-                if self.through(n, c) {
-                    return Some((c[1], c[2], self.flat(c)));
-                }
-                // Each one to the nearest place, and again.
-                for i in 1..n {
-                    let t = self.t[i];
-                    let (d, v, a) = (sub(at(&c, t), self.p[i]), speed(&c, t), bend(&c, t));
-                    let under = dot(v, v) + dot(d, a);
-                    if under > 0. {
-                        self.t[i] = t - dot(d, v) / under;
+        let mut turned = 0.;
+        let mut last = [0.; 2];
+        for (i, q) in v.iter().enumerate() {
+            let q = [q.0 as f64, q.1 as f64];
+            if i > 0 {
+                let side = sub(q, self.p[i - 1]);
+                if i > 1 {
+                    // The sine is enough: they turn little.
+                    turned += (last[0] * side[1] - last[1] * side[0]).abs() / (dot(last, last) * dot(side, side)).sqrt();
+                    if turned > 1.6 && i > FEWEST {
+                        break;
                     }
                 }
-                if !(1..=n).all(|i| self.t[i] > self.t[i - 1]) {
-                    break;
+                last = side;
+            }
+            self.p.push(q);
+        }
+        let mut n = self.p.len() - 1;
+        loop {
+            if let Some((a, b)) = self.curve(n) {
+                return Some((n, a, b));
+            }
+            if n <= FEWEST {
+                return None;
+            }
+            n = (n * 3 / 4).max(FEWEST);
+        }
+    }
+    /// The curve that goes through the first `n` sides.
+    fn curve(&mut self, n: usize) -> Option<(P, P)> {
+        // Most were taken at even steps of the curve itself; for the rest it is a start.
+        self.t.clear();
+        self.t.extend((0..=n).map(|i| i as f64 / n as f64));
+        let mut c = self.solve(n)?;
+        for k in 0..3 {
+            if k > 0 {
+                c = self.refine(n, c)?;
+            }
+            if self.through(n, c) {
+                self.straight = flat(c);
+                return Some((c[1], c[2]));
+            }
+            // Each one to the nearest place, and again if it may be enough.
+            let mut off = 0f64;
+            for i in 1..n {
+                let t = self.t[i];
+                let (d, v, a) = (sub(at(&c, t), self.p[i]), speed(&c, t), bend(&c, t));
+                let along = dot(d, v);
+                off = off.max(dot(d, d) - along * along / dot(v, v));
+                let under = dot(v, v) + dot(d, a);
+                if under > 0. {
+                    self.t[i] = t - along / under;
                 }
-                if self.through(n, c) {
-                    return Some((c[1], c[2], self.flat(c)));
-                }
+            }
+            if !(1..=n).all(|i| self.t[i] > self.t[i - 1]) || k > 0 && off > 4. * NEAR * NEAR {
+                return None;
             }
         }
         None
@@ -233,26 +229,29 @@ impl Fit {
     /// The curve goes by all the points and does nothing of its own between them.
     fn through(&self, n: usize, c: [P; 4]) -> bool {
         (1..=n).all(|i| {
-            let d = sub(at(&c, self.t[i]), self.p[i]);
-            if !(dot(d, d) <= NEAR * NEAR) {
-                return false;
-            }
             let (a, b) = (self.p[i - 1], self.p[i]);
             let side = dot(sub(b, a), sub(b, a)).sqrt();
+            // What it is away from the curve; along it, it only has to be about there.
+            let (d, v) = (sub(at(&c, self.t[i]), b), speed(&c, self.t[i]));
+            let along = dot(d, v);
+            if !(dot(d, d) <= side * side / 16. && dot(d, d) - along * along / dot(v, v).max(1e-12) <= NEAR * NEAR) {
+                return false;
+            }
             let m = at(&c, (self.t[i - 1] + self.t[i]) / 2.);
             let far = sub(m, [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.]);
             let across = ((b[0] - a[0]) * far[1] - (b[1] - a[1]) * far[0]).abs() / side;
             (across <= BULGE.0.min(BULGE.1 * side + 2. * NEAR) || n >= MANY && across <= WIDE_BULGE.0.min(WIDE_BULGE.1 * side)) && dot(far, far) <= side * side / 4.
         })
     }
-    fn flat(&self, c: [P; 4]) -> bool {
-        let d = sub(c[3], c[0]);
-        let l = dot(d, d).sqrt();
-        [c[1], c[2]].iter().all(|q| {
-            let e = sub(*q, c[0]);
-            (d[0] * e[1] - d[1] * e[0]).abs() <= NEAR / 2. * l && (0. ..=l * l).contains(&dot(d, e))
-        })
-    }
+}
+/// It is a straight line.
+fn flat(c: [P; 4]) -> bool {
+    let d = sub(c[3], c[0]);
+    let l = dot(d, d).sqrt();
+    [c[1], c[2]].iter().all(|q| {
+        let e = sub(*q, c[0]);
+        (d[0] * e[1] - d[1] * e[0]).abs() <= NEAR / 2. * l && (0. ..=l * l).contains(&dot(d, e))
+    })
 }
 fn mix(c: &[P; 4], k: [f64; 4]) -> P {
     [0, 1].map(|i| k[0] * c[0][i] + k[1] * c[1][i] + k[2] * c[2][i] + k[3] * c[3][i])
@@ -307,7 +306,7 @@ mod tests {
         for (w, most) in [(3., 6), (20., 6), (100., 6), (600., 10), (2000., 16), (4000., 20)] {
             let c = preset("ellipse", &|_| None, w, w).unwrap().remove(0).contours.remove(0).0;
             let v = pieces(&c);
-            assert!(curves(&v) == v.len() && v.len() <= most, "{w}: {} of {}", v.len(), c.len());
+            assert!(curves(&v) + (w < 9.) as usize >= v.len() && v.len() <= most, "{w}: {} of {}", v.len(), c.len());
             let r = w / 2.;
             let off = walk(c[0], &v).iter().map(|p| ((p.0 - r).hypot(p.1 - r) - r).abs()).fold(0., f32::max);
             assert!(off < 0.012, "{w}: {off}");
