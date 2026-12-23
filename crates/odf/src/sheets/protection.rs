@@ -7,17 +7,22 @@ use super::escaped;
 use ooxml::key::Keys;
 use ooxml::xml::Node;
 
+/// Those that ODF does not have, kept with their name of XLSX in `ro:allowed`.
+const MORE: [&str; 5] = ["formatCells", "formatColumns", "formatRows", "insertHyperlinks", "sort"];
+
 /// Namespaces every translated workbook and sheet declares: `ro` marks a document from ODS.
 pub(super) const NS_XLSX: &str = " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:ro=\"urn:rustyoffice:odf\" mc:Ignorable=\"ro\"";
 
 /// What `loext:table-protection` says and its XLSX attribute; in XLSX, "1" means not allowed.
-const PERMISSIONS: [(&str, &str); 6] = [
+const PERMISSIONS: [(&str, &str); 8] = [
     ("select-protected-cells", "selectLockedCells"),
     ("select-unprotected-cells", "selectUnlockedCells"),
     ("insert-columns", "insertColumns"),
     ("insert-rows", "insertRows"),
     ("delete-columns", "deleteColumns"),
     ("delete-rows", "deleteRows"),
+    ("use-autofilter", "autoFilter"),
+    ("use-pivot", "pivotTables"),
 ];
 
 fn xml(v: Vec<(String, String)>) -> String {
@@ -45,6 +50,14 @@ pub(super) fn sheet_xlsx(keys: &str, permissions: Option<&Node>) -> String {
             (true, false) => o.push_str(&format!(" {xlsx}=\"1\"")),
             (false, true) => o.push_str(&format!(" {xlsx}=\"0\"")),
             _ => {}
+        }
+    }
+    for k in permissions.and_then(|p| p.attr("allowed")).unwrap_or("").split(' ') {
+        if let Some(k) = MORE.iter().find(|m| **m == k) {
+            // Once each: a repeated attribute is not XML.
+            if !o.contains(&format!(" {k}=")) {
+                o.push_str(&format!(" {k}=\"0\""));
+            }
         }
     }
     o.push_str("/>");
@@ -78,6 +91,10 @@ pub(super) fn odf_permissions(p: &Node) -> String {
         if !is_protected {
             o.push_str(&format!(" loext:{odf}=\"true\""));
         }
+    }
+    let more: Vec<&str> = MORE.iter().copied().filter(|k| matches!(p.attr(k), Some("0" | "false"))).collect();
+    if !more.is_empty() {
+        o.push_str(&format!(" ro:allowed=\"{}\"", more.join(" ")));
     }
     o.push_str("/>");
     o

@@ -21,6 +21,7 @@ pub mod lighter;
 pub mod look;
 pub mod orientation;
 pub mod pattern;
+pub mod presets;
 pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};

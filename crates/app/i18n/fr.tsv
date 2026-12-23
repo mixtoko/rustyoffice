@@ -1759,7 +1759,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Ce format ne pe
 Guardar sin contraseña	Enregistrer sans mot de passe
 «{}» se guardará sin contraseña	« {} » sera enregistré sans mot de passe
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un document protégé par mot de passe ne peut pas être enregistré comme modèle : les modèles ne sont pas chiffrés. Supprimez d'abord le mot de passe.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Ce format ne peut pas être chiffré : n'importe qui pourra les lire.
 Hacer los PDF sin contraseña	Créer les PDF sans mot de passe
 Los PDF combinados quedarán sin contraseña	Les PDF fusionnés n'auront pas de mot de passe
 Conector curvo	Connecteur incurvé
@@ -4143,3 +4142,6 @@ tecla::Espacio	Espace
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
 Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Pour un graphique, choisissez des colonnes ayant les mêmes lignes, ou des lignes ayant les mêmes colonnes
+1 imagen	1 image
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	N’importe qui pourra lire la copie. Un PDF se protège avec son propre mot de passe dans l’onglet Sécurité, lors de l’export.
+Cualquiera podrá leerlos.	N’importe qui pourra les lire.

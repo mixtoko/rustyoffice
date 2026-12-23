@@ -1719,7 +1719,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Die indeling ka
 Guardar sin contraseña	Opslaan zonder wachtwoord
 «{}» se guardará sin contraseña	“{}” wordt zonder wachtwoord opgeslagen
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Een document met een wachtwoord kan niet als sjabloon worden opgeslagen: sjablonen worden niet versleuteld. Verwijder eerst het wachtwoord.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Die indeling kan niet worden versleuteld: iedereen zal ze kunnen lezen.
 Hacer los PDF sin contraseña	PDF's zonder wachtwoord maken
 Los PDF combinados quedarán sin contraseña	De samengevoegde PDF's krijgen geen wachtwoord
 Conector curvo	Gebogen verbinding
@@ -4079,3 +4078,6 @@ tecla::Espacio	Spatie
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
+1 imagen	1 afbeelding
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Iedereen kan de kopie lezen. Een pdf beveilig je met een eigen wachtwoord op het tabblad Beveiliging, bij het exporteren.
+Cualquiera podrá leerlos.	Iedereen kan ze lezen.

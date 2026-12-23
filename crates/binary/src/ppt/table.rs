@@ -28,6 +28,8 @@ pub(crate) struct Cell<'a> {
     pub shape: Shape<'a>,
     /// Borders: left, right, top and bottom.
     pub borders: [Line; 4],
+    /// The kind of dash of each one.
+    pub dashes: [u32; 4],
 }
 
 fn edges(mut v: Vec<i64>) -> Vec<i64> {
@@ -77,10 +79,12 @@ pub(crate) fn build(shapes: Vec<Shape>) -> Result<Shape, Vec<Shape>> {
         .map(|(s, (row, column, rows, columns))| {
             let (mx, my) = (s.x + s.w / 2, s.y + s.h / 2);
             let border = |x: i64, y: i64| {
-                lines.iter().rfind(|l| x >= l.x - NEAR && x <= l.x + l.w + NEAR && y >= l.y - NEAR && y <= l.y + l.h + NEAR && (l.w <= NEAR || l.h <= NEAR)).and_then(|l| l.line)
+                lines.iter().rfind(|l| x >= l.x - NEAR && x <= l.x + l.w + NEAR && y >= l.y - NEAR && y <= l.y + l.h + NEAR && (l.w <= NEAR || l.h <= NEAR)).and_then(|l| Some((l.line?, l.art.get(0x1CE).unwrap_or(0))))
             };
-            let borders = [border(s.x, my), border(s.x + s.w, my), border(mx, s.y), border(mx, s.y + s.h)].map(|b| b.or(s.line));
-            Cell { row, column, rows, columns, shape: s, borders }
+            let sides = [border(s.x, my), border(s.x + s.w, my), border(mx, s.y), border(mx, s.y + s.h)];
+            let borders = sides.map(|b| b.map(|b| b.0).or(s.line));
+            let dashes = sides.map(|b| b.map_or(0, |b| b.1));
+            Cell { row, column, rows, columns, shape: s, borders, dashes }
         })
         .collect();
     let widths = |v: &[i64]| v.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>();

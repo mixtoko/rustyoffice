@@ -1719,7 +1719,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Tego formatu ni
 Guardar sin contraseña	Zapisz bez hasła
 «{}» se guardará sin contraseña	„{}” zostanie zapisany bez hasła
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Dokumentu z hasłem nie można zapisać jako szablonu: szablony nie są szyfrowane. Najpierw usuń hasło.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Tego formatu nie można zaszyfrować: każdy będzie mógł odczytać te pliki.
 Hacer los PDF sin contraseña	Utwórz pliki PDF bez hasła
 Los PDF combinados quedarán sin contraseña	Scalone pliki PDF nie będą miały hasła
 Conector curvo	Łącznik zakrzywiony
@@ -4079,3 +4078,6 @@ tecla::Espacio	Spacja
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
 Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
+1 imagen	1 obraz
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Każdy będzie mógł przeczytać kopię. Plik PDF zabezpiecza się własnym hasłem na karcie Bezpieczeństwo podczas eksportu.
+Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.

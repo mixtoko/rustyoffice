@@ -63,6 +63,8 @@ pub struct Gradient {
     /// Direction it advances, as in OOXML: 0 from left to right, 90 from top to bottom.
     pub angle: f32,
     pub radial: bool,
+    /// A radial one that spreads as a rectangle instead of as a circle.
+    pub square: bool,
     /// Centre of a radial one, in fractions of the shape.
     pub center: (f32, f32),
 }
@@ -663,8 +665,8 @@ pub struct Pres {
     pub slides: Vec<Slide>,
     pub media: Vec<Medium>,
     pub charts: Vec<ChartPart>,
-    pub title: Option<String>,
-    pub author: Option<String>,
+    /// Title, author and the rest of what the document says of itself.
+    pub about: crate::text::properties::Data,
     pub warnings: std::collections::BTreeSet<String>,
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,

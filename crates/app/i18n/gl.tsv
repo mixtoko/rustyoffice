@@ -1719,7 +1719,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Ese formato non
 Guardar sin contraseña	Gardar sen contrasinal
 «{}» se guardará sin contraseña	«{}» gardarase sen contrasinal
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un documento con contrasinal non se garda como modelo: os modelos non levan cifrado. Retírelle antes o contrasinal.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Ese formato non se pode cifrar: calquera poderá lelos.
 Hacer los PDF sin contraseña	Facer os PDF sen contrasinal
 Los PDF combinados quedarán sin contraseña	Os PDF combinados quedarán sen contrasinal
 Conector curvo	Conector curvo
@@ -4079,3 +4078,6 @@ tecla::Espacio	Espazo
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, co que escribas; Esc déixao.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí non se pode debuxar: comeza dentro da páxina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para unha gráfica, escolla columnas coas mesmas filas, ou filas coas mesmas columnas
+1 imagen	1 imaxe
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Calquera poderá ler a copia. Un PDF protéxese co seu propio contrasinal na lapela Seguranza, ao exportalo.
+Cualquiera podrá leerlos.	Calquera poderá lelos.

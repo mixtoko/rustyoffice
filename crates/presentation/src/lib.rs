@@ -798,7 +798,7 @@ impl Slide<'_, '_> {
         let mut v: Vec<GeomPath> = match geo {
             Some(c) if c.is("custGeom") => geometry::custom(c, g.w, g.h),
             Some(p) => {
-                let aj = |k: &str| p.child("avLst")?.all_items("gd").find(|d| d.attr("name") == Some(k))?.attr("fmla")?.strip_prefix("val ")?.trim().parse::<f32>().ok().filter(|x| x.is_finite());
+                let aj = |k: &str| adjust_value(p, k);
                 let n = p.attr("prst").unwrap_or("rect");
                 geometry::preset(n, &aj, g.w, g.h).unwrap_or_else(|| {
                     self.m.warnings.insert(format!("la forma {n} se ve como un rectángulo"));
@@ -958,7 +958,7 @@ impl Slide<'_, '_> {
                 }
                 None => match geo.filter(|g| g.is("custGeom")).and_then(|g| geometry::custom_text_area(g, g_size.0, g_size.1)) {
                     Some([l, t, r, b]) => [bbox[0] + l, bbox[1] + t, r - l, b - t],
-                    None => text_box(geo.and_then(|g| g.attr("prst")).unwrap_or("rect"), bbox),
+                    None => text_box(geo, bbox),
                 },
             };
             if let Some(Paint::Solid(c, _)) = fill {
@@ -1106,10 +1106,18 @@ fn level_box([x, y, w, h]: [f32; 4], g: TextPos) -> [f32; 4] {
     let (w, h) = if sin.abs() > cos.abs() { (h, w) } else { (w, h) };
     [px - w / 2., py - h / 2., w, h]
 }
-fn text_box(n: &str, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+fn adjust_value(geo: &Node, k: &str) -> Option<f32> {
+    geo.child("avLst")?.all_items("gd").find(|d| d.attr("name") == Some(k))?.attr("fmla")?.strip_prefix("val ")?.trim().parse().ok().filter(|x: &f32| x.is_finite())
+}
+/// The box where the text of a shape goes.
+fn text_box(geo: Option<&Node>, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let n = geo.and_then(|g| g.attr("prst")).unwrap_or("rect");
+    if let Some([l, t, r, b]) = geo.and_then(|g| render::presets::text_area(n, &|k| adjust_value(g, k), w, h)) {
+        return [x + l, y + t, r - l, b - t];
+    }
     let d = |a: f32, b: f32, c: f32, e: f32| [x + w * a, y + h * b, w * (1. - a - c), h * (1. - b - e)];
     match n {
-        "ellipse" | "flowChartConnector" | "wedgeEllipseCallout" | "donut" | "cloud" | "cloudCallout" => d(0.146, 0.146, 0.146, 0.146),
+        "ellipse" | "flowChartConnector" | "wedgeEllipseCallout" | "donut" | "cloud" => d(0.146, 0.146, 0.146, 0.146),
         "triangle" => d(0.25, 0.5, 0.25, 0.),
         "diamond" | "flowChartDecision" => d(0.25, 0.25, 0.25, 0.25),
         "hexagon" | "octagon" => d(0.1, 0.1, 0.1, 0.1),

@@ -163,7 +163,7 @@ impl Editor {
     pub fn poner_nombre_pagina(&mut self, i: usize, name: &str) -> R<()> {
         let name: String = name.chars().filter(|c| !c.is_control()).take(200).collect();
         let name = name.trim();
-        if name.is_empty() && self.nombre_pagina(i).is_none() {
+        if self.nombre_pagina(i).unwrap_or_default() == name {
             return Ok(());
         }
         let another = (0..self.num()).filter(|k| *k != i).find(|k| !name.is_empty() && self.nombre_pagina(*k).as_deref() == Some(name));

@@ -524,6 +524,16 @@ impl WordView {
         if n > 0 {
             self.which = (self.which as i32 + d).rem_euclid(n) as usize;
             self.show();
+            self.select_match();
+        }
+    }
+    /// The cursor goes to the result it is at, so it stays there once the search is closed.
+    fn select_match(&mut self) {
+        let Some((i, v)) = self.matches.get(self.which) else { return };
+        let (Some(a), Some(b)) = (v.first(), v.last()) else { return };
+        let s = (Pos { page_idx: *i, txt: a.0, byte: a.1 }, Pos { page_idx: *i, txt: b.0, byte: b.2 });
+        if self.position(s.0).is_some() && self.position(s.1).is_some() {
+            self.sel = Some(s);
         }
     }
     fn show(&mut self) {
