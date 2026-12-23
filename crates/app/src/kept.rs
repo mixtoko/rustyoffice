@@ -9,8 +9,6 @@ struct Kept {
     path: PathBuf,
     stamp: Stamp,
     warnings: Vec<String>,
-    /// It had macros when it was read.
-    macros: bool,
     /// The translation, deflated.
     ooxml: Option<Vec<u8>>,
 }
@@ -31,13 +29,11 @@ fn all() -> std::sync::MutexGuard<'static, Vec<Kept>> {
 }
 fn put(path: &Path, stamp: Stamp, warnings: Vec<String>) {
     let mut v = all();
-    // Written from here, it has those it had.
-    let macros = warnings.iter().any(|w| w == odf::macros::NOTICE) || warnings.is_empty() && v.iter().any(|k| k.path == path && k.macros);
     v.retain(|k| k.path != path);
     if v.len() >= MOST {
         v.remove(0);
     }
-    v.push(Kept { path: path.to_path_buf(), stamp, warnings, macros, ooxml: None });
+    v.push(Kept { path: path.to_path_buf(), stamp, warnings, ooxml: None });
 }
 
 /// The file has just been read, being as `before` says when it started; it took `time`.
@@ -76,9 +72,9 @@ pub fn take(path: &Path) -> Option<Vec<u8>> {
 pub fn warnings(path: &Path) -> Option<Vec<String>> {
     all().iter().find(|k| k.path == path && Some(k.stamp) == stamp(path)).map(|k| k.warnings.clone())
 }
-/// Whether it had macros, even if the file is no longer there.
-pub fn had_macros(path: &Path) -> bool {
-    all().iter().any(|k| k.path == path && k.macros)
+/// Whether this was said when the file was read, even if it is another one now or is gone.
+pub fn was_said(path: &Path, warning: &str) -> bool {
+    all().iter().any(|k| k.path == path && k.warnings.iter().any(|w| w == warning))
 }
 /// Only what was said when a file of another format was read.
 pub fn said(path: &Path, before: Option<Stamp>, warnings: &[String]) {

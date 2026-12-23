@@ -19,10 +19,11 @@ const MAX_BYTES: u64 = 64 << 20;
 /// Of the parts that are read whole.
 const MAX_XML: u64 = 512 << 20;
 const MAX_MANIFEST: u64 = 16 << 20;
-/// Of what ties the macros to the document.
-const MAX_LISTENERS: usize = 4 << 20;
-/// Namespaces that a document declares: LibreOffice, some forty.
+/// Of what ties the macros to the document, as it is written: each one with the namespaces it uses.
+const MAX_LISTENERS: usize = 16 << 20;
+/// Namespaces that a document declares, and the longest: LibreOffice, some forty.
 const MAX_SPACES: usize = 200;
+const MAX_SPACE: usize = 300;
 
 /// Whether a part, by its name in any case, is a macro or a dialog. LibreOffice leaves empty lists
 /// of them in files that never had any.
@@ -32,10 +33,16 @@ pub fn is_macro(name: &str) -> bool {
     !list && FOLDERS.iter().any(|f| n.starts_with(&f.to_ascii_lowercase()))
 }
 
-/// Whether a package has macros.
+/// Whether a package has macros. One with a password says it too, unless it goes whole inside
+/// another: see `is_sealed`.
 pub fn any(file: impl Read + Seek + Send) -> bool {
     let file: Box<dyn ooxml::Font> = Box::new(file);
     ooxml::Archive::new(file).is_ok_and(|z| (0..z.len()).any(|i| z.name_for_index(i).is_some_and(|n| n.is_ok_and(|n| is_macro(&n)))))
+}
+
+/// Whether the names of a package cannot be seen without its password.
+pub fn is_sealed(b: &[u8]) -> bool {
+    ooxml::archive(b).is_ok_and(|mut z| z.by_name("encrypted-package").is_ok())
 }
 
 /// A name that stays inside the folder of the document wherever it is written.
@@ -231,7 +238,7 @@ fn ties(x: &str) -> Option<Ties> {
             continue;
         }
         if open.is_empty() && spaces.is_empty() {
-            spaces = t.attributes().filter_map(|(k, v)| Some((k.strip_prefix("xmlns:")?, v))).take(MAX_SPACES).collect();
+            spaces = t.attributes().filter_map(|(k, v)| Some((k.strip_prefix("xmlns:")?, v))).filter(|(k, v)| k.len() + v.len() <= MAX_SPACE).take(MAX_SPACES).collect();
         }
         let whole = t.name == "office:scripts" && open.len() == 1;
         if whole || t.name == "office:event-listeners" {
@@ -248,8 +255,9 @@ fn ties(x: &str) -> Option<Ties> {
             if !whole && !inside.contains("<script:event-listener") {
                 continue;
             }
-            left = left.checked_sub(inside.len())?;
+            left.checked_sub(inside.len())?;
             let text = declared(&x[t.from..end.to], t.name, &spaces)?;
+            left = left.checked_sub(text.len())?;
             if whole {
                 o.whole = Some(text);
             } else if let Some(Some(k)) = open.last() {
