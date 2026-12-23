@@ -1,0 +1,112 @@
+//! Tables on their way to OpenDocument, which only has named ranges: other programs get their look
+//! as formats of the cells and their formulas with references to cells, and next to that goes how
+//! both were, for the file to come back here with its tables.
+use crate::edit::{err, Content, Editor, MAX_CELLS, R};
+use crate::{tables, Name, Range, Table, Workbook};
+use std::collections::HashMap;
+use std::fmt::Write;
+use std::sync::Arc;
+
+/// Where the formulas with references to tables are, for `odf::sheets::from_xlsx`.
+const NOTES: &str = "rustyoffice/structured.xml";
+
+/// Cells of all the tables that get their look as formats. A small file can say that a table is the
+/// whole sheet; the rest of it has its style anyway, that only this program reads.
+const MAX_LOOK: u64 = 2 * MAX_CELLS;
+
+/// The workbook ready for OpenDocument. `None` if it has no tables.
+///
+/// The formats that come from the style of a table say in `roBase` the one the cell had, and the
+/// part `NOTES` has the formulas as they were: `s` for each sheet with an `f` for each cell, and an
+/// `n` for each defined name.
+pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
+    let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
+    if !q.names().any(|n| n.starts_with("xl/tables/")) {
+        return Ok(None);
+    }
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
+    if l.sheets.iter().all(|h| h.tables.is_empty()) {
+        return Ok(None);
+    }
+    let mut e = Editor::from_package(q).map_err(err)?;
+    // Nobody is editing a protected sheet here.
+    let locked: Vec<bool> = l.sheets.iter().map(|h| h.protected).collect();
+    for h in l.sheets.iter_mut().filter(|h| h.protected) {
+        Arc::make_mut(h).protected = false;
+    }
+    let mut left = MAX_LOOK;
+    for i in 0..l.sheets.len() {
+        for k in 0..l.sheets[i].tables.len() {
+            let t = l.sheets[i].tables[k].clone();
+            let r = t.range;
+            // As many rows as can be changed at once.
+            let wide = (r.c1 - r.c0 + 1) as u64;
+            let step = (MAX_CELLS / wide).max(1) as u32;
+            let mut f0 = r.f0;
+            while f0 <= r.f1 {
+                let f1 = r.f1.min(f0.saturating_add(step - 1));
+                let Some(n) = left.checked_sub((f1 - f0 + 1) as u64 * wide) else { break };
+                left = n;
+                e.bake(&mut l, i, &t, Range { f0, f1, ..r }, true)?;
+                f0 = f1 + 1;
+            }
+        }
+    }
+    let notes = e.to_cells(&mut l)?;
+    e.package.set(NOTES, notes.into_bytes());
+    for (h, p) in l.sheets.iter_mut().zip(locked).filter(|x| x.1) {
+        Arc::make_mut(h).protected = p;
+    }
+    e.bytes(&l).map(Some)
+}
+
+impl Editor {
+    /// Writes with references to cells every formula that has some to a table; gives back those
+    /// they had.
+    fn to_cells(&mut self, l: &mut Workbook) -> R<String> {
+        let mut o = String::from("<r>");
+        let mut changes = vec![];
+        let mut names: Vec<Name> = vec![];
+        {
+            let all: HashMap<String, (usize, &Table)> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.tables.iter().map(move |t| (t.name.to_lowercase(), (i, t)))).collect();
+            let cells = |i: usize, at: (u32, u32), f: &str| {
+                tables::all_to_a1(f, at, &|n| {
+                    if n.is_empty() {
+                        return l.sheets.get(i)?.tables.iter().find(|t| t.range.contains(at.0, at.1)).map(|t| (t, None));
+                    }
+                    let (j, t) = all.get(&n.to_lowercase())?;
+                    Some((*t, (*j != i).then(|| l.sheets[*j].name.as_str())))
+                })
+            };
+            for (i, h) in l.sheets.iter().enumerate() {
+                let mut v = vec![];
+                for (row, col, _) in &h.formulas {
+                    let Some(t) = h.formula(*row, *col as u32) else { continue };
+                    let Some(n) = cells(i, (*row, *col as u32), &t) else { continue };
+                    if v.is_empty() {
+                        let _ = write!(o, "<s name=\"{}\">", crate::clip_table::escape(&h.name));
+                    }
+                    let _ = write!(o, "<f r=\"{row}\" c=\"{col}\">{}</f>", crate::clip_table::escape(&t));
+                    v.push((*row, *col as u32, Some(Content::rewritten(n)), None));
+                }
+                if !v.is_empty() {
+                    o.push_str("</s>");
+                    changes.push((i, v));
+                }
+            }
+            for n in l.names.iter() {
+                if let Some(f) = cells(usize::MAX, (0, 0), &n.formula) {
+                    let sheet = n.sheet.map(|s| format!(" s=\"{s}\"")).unwrap_or_default();
+                    let _ = write!(o, "<n name=\"{}\"{sheet}>{}</n>", crate::clip_table::escape(&n.name), crate::clip_table::escape(&n.formula));
+                    names.push(Name { formula: f, ..n.clone() });
+                }
+            }
+        }
+        for n in names {
+            self.write_names(l, Some(&(n.name.clone(), n.sheet)), Some(&n))?;
+        }
+        self.put_rewritten(l, changes)?;
+        o.push_str("</r>");
+        Ok(o)
+    }
+}

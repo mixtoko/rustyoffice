@@ -1075,6 +1075,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
 la tabla es demasiado grande	la taula és massa gran
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Els estils de taula propis del llibre no es desen en ODS: la taula torna sense estil.
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posició està protegida: es treu a Posició, mida i efectes (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la mida està protegida: es treu a Posició, mida i efectes (F4)
 Un campo calculado solo puede ir en los valores	Un camp calculat només pot anar als valors

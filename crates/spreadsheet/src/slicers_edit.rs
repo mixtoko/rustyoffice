@@ -76,12 +76,16 @@ pub(crate) fn add_extension(a: &mut Tree, uri: &str, ns: (&str, &str), list: &st
 }
 /// Takes the entries with that relationship out of the lists of slicers, and what is left empty.
 fn remove_extension(a: &mut Tree, list: &str, rel: &str) {
+    // Wherever they are: what they lead to is not going to be there.
+    a.root.walk_mut(&mut |l| {
+        if l.is(list) {
+            l.children.retain(|s| !matches!(s, Child::E(s) if s.attr("r:id").or_else(|| s.attr("id")).as_deref() == Some(rel)));
+        }
+    });
     let Some(all) = a.root.child_mut("extLst") else { return };
     all.children.retain_mut(|x| {
         let Child::E(x) = x else { return true };
-        let Some(l) = x.child_mut(list) else { return true };
-        l.children.retain(|s| !matches!(s, Child::E(s) if s.attr("r:id").or_else(|| s.attr("id")).as_deref() == Some(rel)));
-        l.elems().next().is_some()
+        x.child(list).is_none_or(|l| l.elems().next().is_some())
     });
     if all.elems().next().is_none() {
         a.root.remove("extLst");

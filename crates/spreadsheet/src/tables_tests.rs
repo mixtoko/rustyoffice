@@ -176,9 +176,10 @@ fn totals_row() {
 #[test]
 fn back_to_a_range() {
     let (mut l, mut e) = sales();
-    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (1, 4, "=Tabla1[[#This Row],[Uds]]*2".into())]).unwrap();
+    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (1, 4, "=Tabla1[[#This Row],[Uds]]*2".into()), (7, 0, "=FILAS(Tabla1)".into())]).unwrap();
     e.table_to_range(&mut l, 0, 0).unwrap();
     assert!(l.sheets[0].tables.is_empty());
+    assert_eq!((l.sheets[0].formula(7, 0).as_deref(), shown(&l, "A8")), (Some("ROWS($A$2:$C$4)"), "3".into()));
     assert_eq!(l.sheets[0].formula(6, 0).as_deref(), Some("SUM($B$2:$B$4)"));
     assert_eq!(shown(&l, "A7"), "6");
     // The look stays as formats.
@@ -394,4 +395,38 @@ fn typing_below_a_big_table() {
     eprintln!("worst keystroke below the table: {worst:?}");
     assert_eq!(l.sheets[0].tables[0].range.f1, n + 20);
     assert_eq!(l.sheets[0].formula(n + 5, 3).as_deref(), Some("Tabla1[[#This Row],[Uds]]*Tabla1[[#This Row],[Precio]]"));
+}
+
+/// The styles are in the file, and in its list of kinds, but the workbook does not point to them:
+/// the new ones take their place, and are not said twice.
+#[test]
+fn styles_that_the_workbook_does_not_name() {
+    let (l, mut e) = sales();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let rels = "xl/_rels/workbook.xml.rels";
+    let x = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    let i = x[..x.find("styles.xml").unwrap()].rfind("<Relationship ").unwrap();
+    let end = i + x[i..].find("/>").unwrap() + 2;
+    q.set(rels, format!("{}{}", &x[..i], &x[end..]).into_bytes());
+    let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    testdir::package::check("without its table", &e.bytes(&l).unwrap());
+}
+/// A relationship with a kind that is not known, but that points to the table.
+#[test]
+fn a_table_with_a_strange_relationship() {
+    let (l, mut e) = sales();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let rels = "xl/worksheets/_rels/sheet1.xml.rels";
+    let x = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    assert!(x.contains("relationships/table\""));
+    q.set(rels, x.replace("http://schemas.openxmlformats.org/officeDocument/2006/relationships/table\"", "strange\"").into_bytes());
+    let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    assert_eq!(l.sheets[0].tables.len(), 1);
+    let mut e = Editor::from_package(q).unwrap();
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    testdir::package::check("without its table", &e.bytes(&l).unwrap());
 }

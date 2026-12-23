@@ -1075,6 +1075,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	le colonne non vanno dentro una tabella: seleziona anche del testo fuori
 la tabla es demasiado grande	la tabella è troppo grande
 las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Gli stili di tabella propri della cartella non vengono salvati in ODS: la tabella torna senza stile.
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posizione è protetta: si toglie in Posizione, dimensione ed effetti (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la dimensione è protetta: si toglie in Posizione, dimensione ed effetti (F4)
 Un campo calculado solo puede ir en los valores	Un campo calcolato può stare solo nei valori

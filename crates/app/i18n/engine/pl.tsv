@@ -1055,6 +1055,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolumny nie mogą być wewnątrz tabeli: zaznacz także tekst poza nią
 la tabla es demasiado grande	tabela jest za duża
 las formas dibujadas en las páginas de notas se pierden	kształty narysowane na stronach notatek zostają utracone
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Własne style tabel skoroszytu nie są zapisywane w ODS: tabela wraca bez stylu.
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	pozycja jest chroniona: wyłącza się to w Pozycja, rozmiar i efekty (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	rozmiar jest chroniony: wyłącza się to w Pozycja, rozmiar i efekty (F4)
 Un campo calculado solo puede ir en los valores	Pole obliczeniowe może być tylko w wartościach

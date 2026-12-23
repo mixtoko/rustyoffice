@@ -181,3 +181,22 @@ fn a_drawing_that_cannot_be_read() {
     assert!(e.insert(&mut l, 0, Axis2::Rows, 0, 1).is_err() && e.rename(&mut l, 1, "Otra").is_err());
     assert_eq!(l.sheets[1].name, "Dos");
 }
+/// A broken file, that calls a thousand sheets to the same part.
+#[test]
+fn many_sheets_that_are_the_same_part() {
+    let (l, mut e) = book("");
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let s = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+    let first = &s[s.find("<sheet ").unwrap()..];
+    let first = &first[..first.find("/>").unwrap() + 2];
+    let id = &first[first.find("r:id=").unwrap()..];
+    let more: String = (0..1000).map(|k| format!("<sheet name=\"S{k}\" sheetId=\"{}\" {id}", k + 50)).collect();
+    q.set("xl/workbook.xml", s.replace("</sheets>", &(more + "</sheets>")).into_bytes());
+    let (mut l, mut e) = open(q.write().unwrap());
+    assert_eq!(l.sheets.len(), 1002);
+    for _ in 0..3 {
+        e.insert(&mut l, 0, Axis2::Rows, 1, 1).unwrap();
+    }
+    // Each control moves once each time.
+    assert_eq!(l.sheets[0].controls[0].anchor[2], 8);
+}

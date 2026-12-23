@@ -1099,6 +1099,17 @@ impl Editor {
         }
         Ok(e)
     }
+    /// Style `s` that also says it comes from `base`.
+    pub(crate) fn marked(&mut self, l: &mut Workbook, memo: &mut Memo, s: u16, base: u16) -> R<u16> {
+        let k = (s, format!("from {base}"));
+        if let Some(y) = memo.get(&k) {
+            return Ok(*y);
+        }
+        let y = self.table_styles()?.marked(s, base)?;
+        self.styles_written(l);
+        memo.insert(k, y);
+        Ok(y)
+    }
     /// The same with the style of each cell said by a function, from the one it has and its place.
     pub(crate) fn style_with(&mut self, l: &mut Workbook, i: usize, r: Range, new: Restyler<'_>) -> R<()> {
         self.table_styles()?;

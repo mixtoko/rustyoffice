@@ -1055,6 +1055,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	zutabeak ez doaz taula baten barruan: hautatu kanpoko testua ere
 la tabla es demasiado grande	taula handiegia da
 las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Liburuaren taula-estilo propioak ez dira ODSn gordetzen: taula estilorik gabe itzultzen da.
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	posizioa babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	tamaina babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
 Un campo calculado solo puede ir en los valores	Eremu kalkulatu bat balioetan bakarrik joan daiteke

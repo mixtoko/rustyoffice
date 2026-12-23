@@ -44,6 +44,9 @@ pub struct Shape {
     pub flip: (bool, bool),
     /// Clockwise, in degrees.
     pub rotation: f32,
+    /// How much more its letters turn, clockwise, and whether they stay level when it turns.
+    pub turn: f32,
+    pub upright: bool,
     /// A line, not something with an inside.
     pub line: bool,
     /// Arrow heads at the start and at the end.
@@ -66,6 +69,8 @@ impl Shape {
             down: Place::Middle,
             flip: (false, false),
             rotation: 0.,
+            turn: 0.,
+            upright: false,
             line,
             heads: (false, false),
         }
@@ -96,6 +101,12 @@ impl Shape {
             _ => Place::Start,
         };
         let f = sp.and_then(|s| s.child("xfrm"));
+        let box_ = body.and_then(|b| b.child("bodyPr"));
+        let vertical = match box_.and_then(|p| p.attr("vert")) {
+            Some("vert" | "eaVert") => 90.,
+            Some("vert270") => 270.,
+            _ => 0.,
+        };
         let turned = |k: &str| f.and_then(|f| f.attr(k)).is_some_and(|v| v == "1" || v == "true");
         let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
         // A gradient or a picture is shown with its first colour.
@@ -114,8 +125,21 @@ impl Shape {
             down: place(body.and_then(|b| b.child("bodyPr")).and_then(|p| p.attr("anchor"))),
             flip: (turned("flipH"), turned("flipV")),
             rotation: f.and_then(|f| f.num::<f32>("rot")).map_or(0., |r| r / 60_000. % 360.),
+            turn: vertical + box_.and_then(|p| p.num::<f32>("rot")).map_or(0., |r| r / 60_000. % 360.),
+            upright: box_.is_some_and(|p| matches!(p.attr("upright"), Some("1" | "true"))),
             line,
             heads: (head("headEnd"), head("tailEnd")),
+        }
+    }
+    /// Degrees its letters are turned, clockwise, and whether their lines go along its height.
+    pub fn letters(&self) -> (f32, bool) {
+        let quarter = |a: f32| (a.rem_euclid(180.) - 90.).abs() < 45.;
+        // Turned over, they are upside down.
+        let own = self.turn + if self.flip.1 { 180. } else { 0. };
+        if self.upright {
+            (own.rem_euclid(360.), quarter(self.turn) != quarter(self.rotation))
+        } else {
+            ((self.rotation + own).rem_euclid(360.), quarter(self.turn))
         }
     }
     fn geometry(&self) -> String {
@@ -257,8 +281,16 @@ impl Editor {
             let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down);
             if letters(&old) != letters(new) && !new.line {
                 let mut body = a.from_text(&new.body());
-                // WordArt stays bent.
-                let warp = x.child("txBody").and_then(|t| t.child("bodyPr")).and_then(|b| b.child("prstTxWarp")).cloned();
+                // WordArt stays bent, and turned letters turned.
+                let was = x.child("txBody").and_then(|t| t.child("bodyPr")).cloned();
+                if let Some(b) = body.child_mut("bodyPr") {
+                    for k in ["rot", "vert", "upright"] {
+                        if let Some(v) = was.as_ref().and_then(|w| w.attr(k)) {
+                            b.set_attr(k, &v);
+                        }
+                    }
+                }
+                let warp = was.and_then(|b| b.child("prstTxWarp").cloned());
                 if let (Some(w), Some(b)) = (warp, body.child_mut("bodyPr")) {
                     b.children.insert(0, Child::E(w));
                 }
@@ -326,6 +358,20 @@ mod tests {
     }
 
     /// WordArt of Excel keeps its text warp when its text changes.
+    #[test]
+    fn turned_letters() {
+        let mut s = Shape::new("rect");
+        assert_eq!(s.letters(), (0., false));
+        s.rotation = 90.;
+        assert_eq!(s.letters(), (90., false));
+        // Level in a shape that lies on its side, they have its height for their lines.
+        s.upright = true;
+        assert_eq!(s.letters(), (0., true));
+        (s.upright, s.rotation, s.turn) = (false, 0., 270.);
+        assert_eq!(s.letters(), (270., true));
+        s.flip.1 = true;
+        assert_eq!(s.letters(), (90., true));
+    }
     #[test]
     fn wordart_keeps_its_warp() {
         let (mut l, mut e) = workbook(&["1"]);
