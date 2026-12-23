@@ -228,6 +228,39 @@ fn shapes_under_it() {
     same("half under it", bent(vec![(150., 115.)], 1, 2), bent(vec![(120., 101.), (199., 129.)], 0xFFFFFF, 0x777777));
 }
 #[test]
+fn a_curve_cut_by_it_stays_out() {
+    // A circle that goes under the area, and another whose hidden part is something else.
+    let ring = |inner: f32| {
+        let v: Vec<(f32, f32)> = (0..90).map(|i| (i as f32 * 4.).to_radians()).map(|t| (150. + 60. * t.cos(), 115. + 60. * t.sin())).collect();
+        let v = v.into_iter().map(|p| if p.0 > 101. && p.0 < 199. && p.1 > 101. && p.1 < 129. { (p.0, 115. + (p.1 - 115.) * inner) } else { p }).collect();
+        vec![Command::Figure(Box::new(Figure { contours: vec![(v, true)], fill: Some(Paint::Solid(5, 1.)), stroke: Some(Stroke { thickness: 1., color: 9, alpha: 1., dash: Dash::Solid }) }))]
+    };
+    let area = [130., 40., 180., 70.];
+    let (page, _, b) = done(ring(1.), &[area], false);
+    assert!(all_said(&b).contains(" c "));
+    let mut curves = 0;
+    for c in page.commands.iter().filter_map(|c| if let Command::Figure(g) = c { Some(&g.contours) } else { None }).flatten() {
+        let mut p = c.0[0];
+        crate::curves::trace(&c.0, |q| {
+            p = match q {
+                crate::curves::Piece::Line(q) => q,
+                crate::curves::Piece::Curve(a, b, q) => {
+                    curves += 1;
+                    for i in 0..=100 {
+                        let (t, u) = (i as f32 / 100., 1. - i as f32 / 100.);
+                        let k = [u * u * u, 3. * u * u * t, 3. * u * t * t, t * t * t];
+                        let (x, y) = (k[0] * p.0 + k[1] * a.0 + k[2] * b.0 + k[3] * q.0, k[0] * p.1 + k[1] * a.1 + k[2] * b.1 + k[3] * q.1);
+                        assert!(!(x > area[0] + 0.4 && x < area[2] - 0.4 && y > area[1] + 0.4 && y < area[3] - 0.4), "{x} {y}");
+                    }
+                    q
+                }
+            }
+        });
+    }
+    assert!(curves > 0);
+    same("a circle", ring(1.), ring(0.5));
+}
+#[test]
 fn a_clip_does_not_say_where_it_ended() {
     let clip = |x1: f32| vec![Command::Clip { x: 50., y: 105., w: x1 - 50., h: 10. }, Command::Rect { x: 40., y: 100., w: 500., h: 30., color: 1 }, Command::EndClip];
     same("a clip", clip(150.), clip(177.));

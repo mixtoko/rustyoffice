@@ -72,7 +72,8 @@ impl Editor {
             let chart = parts::reference(&rel);
             e.put(i, |p, a, _, n| {
                 format!(
-                    "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"Gráfico {n}\"/><{p}:cNvGraphicFramePr/><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{chart}</{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
+                    "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"{} {n}\"/><{p}:cNvGraphicFramePr/><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{chart}</{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
+                    crate::own_name("Gráfico"),
                     emu(c[0]),
                     emu(c[1]),
                     emu(c[2]),

@@ -4270,6 +4270,51 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+Abajo a la derecha	Bottom right
+Abajo a la izquierda	Bottom left
+Arriba a la derecha	Top right
+Arriba a la izquierda	Top left
+Añadir un color	Add a color
+Celosía	Trellis
+Centro (%)	Center (%)
+Colocación	Placement
+Confeti grande	Large confetti
+Confeti pequeño	Small confetti
+Cuadros grandes	Large checks
+Cuadros pequeños	Small checks
+En mosaico	Tiled
+Esferas	Spheres
+Estirada	Stretched
+Hierba	Divots
+Ladrillos	Bricks
+Ladrillos en diagonal	Diagonal bricks
+Llenar sin deformar	Fill without distorting
+Ondas	Waves
+Posición (%)	Position (%)
+Puntos al {} %	Dots at {}%
+Rectangular	Rectangular
+Reflejado	Mirrored
+Rejilla de puntos	Dotted grid
+Rombos	Diamonds
+Rombos de puntos	Dotted diamonds
+Rombos rellenos	Solid diamonds
+Tamaño (%)	Size (%)
+Tejas	Shingles
+Tejido	Weave
+Tela escocesa	Plaid
+Una vez, a su tamaño	Once, at its size
+elige antes una imagen	choose a picture first
+un degradado necesita colores	a gradient needs colors
+Anchura (pt)	Width (pt)
+Bordes suaves	Soft edges
+Centrado a lo ancho	Centered across the width
+Girado a la derecha	Turned right
+Girado a la izquierda	Turned left
+Letras apiladas	Stacked letters
+Reflejo	Reflection
+Resplandor	Glow
+Pasar sola a los segundos:	Go on by itself after (seconds):
+el tiempo tiene que ser un número de segundos	the time has to be a number of seconds
 Abrir el objeto	Open object
 Desde un archivo…	From a file…
 El documento no trae lo que tiene dentro el objeto	The document does not include what the object contains
@@ -4340,3 +4385,20 @@ Dos objetos	Two Content
 Solo el título	Title Only
 Este objeto está en un formato antiguo: {}	This object is in an old format: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	If you change and save it, the document will keep it as {}.
+Subtítulo	Subtitle
+Contenido izquierdo	Left content
+Contenido derecho	Right content
+Imagen de la diapositiva	Slide image
+Título y contenido	Title and Content
+Organizar los objetos	Arrange objects
+Ajustar a la celda	Fit to cell
+Al cambiar las celdas	When cells change
+Algunos objetos no se pueden copiar	Some objects cannot be copied
+Arrastra un recuadro para elegir objetos. Esc para terminar	Drag a box to select objects. Esc to finish
+Elige antes dos objetos o más	Select two or more objects first
+Elige antes tres objetos o más	Select three or more objects first
+Mover con las celdas sin cambiar de tamaño	Move but don’t size with cells
+Mover y cambiar de tamaño con las celdas	Move and size with cells
+No mover ni cambiar con las celdas	Don’t move or size with cells
+Posición y tamaño…	Position and size…
+Seleccionar objetos	Select objects

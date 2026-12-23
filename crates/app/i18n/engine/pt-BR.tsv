@@ -401,7 +401,6 @@ Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmula
 Las fórmulas matriciales no pueden ocupar celdas combinadas	As fórmulas matriciais não podem ocupar células mescladas
 Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Um CSV não salva fórmulas: salve-o como Excel para usá-las
 # Calc: data tools
-Los grupos de formas se guardan en ODS como formas sueltas.	Os grupos de formas são salvos em ODS como formas avulsas.
 Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Um CSV só tem uma planilha: salve-o como Excel ou ODS
 El resultado no cabe en la hoja	O resultado não cabe na planilha
 La fórmula tiene que estar en la esquina de arriba a la izquierda	A fórmula precisa estar no canto superior esquerdo
@@ -559,3 +558,8 @@ los datos no tienen ningún campo «{}»	os dados não têm nenhum campo “{}�
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imagens com cantos arredondados ou outra forma aparecem retangulares em outros programas
 el objeto es demasiado grande	o objeto é grande demais
 el objeto ya no está en el documento	o objeto não está mais no documento
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt são salvos em ODS como grupos de formas.
+Elige antes dos objetos o más	Escolha antes dois ou mais objetos
+Elige antes un grupo pulsando en él	Escolha antes um grupo clicando nele
+Solo se pueden agrupar formas, líneas e imágenes	Só é possível agrupar formas, linhas e imagens
+este grupo no se puede separar	este grupo não pode ser separado

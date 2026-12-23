@@ -503,6 +503,8 @@ pub fn preview(d: &Document, f: &mut Fonts, from: usize, n: usize, h: &Checkpoin
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_comments;
+#[cfg(test)]
 mod tests_relayout;
 #[cfg(test)]
 mod layout_object_tests;

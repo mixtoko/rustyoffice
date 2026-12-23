@@ -4206,6 +4206,51 @@ Modo quiosco	Tryb kiosku
 Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
 escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.
+Abajo a la derecha	U dołu po prawej
+Abajo a la izquierda	U dołu po lewej
+Arriba a la derecha	U góry po prawej
+Arriba a la izquierda	U góry po lewej
+Añadir un color	Dodaj kolor
+Celosía	Krata
+Centro (%)	Środek (%)
+Colocación	Położenie
+Confeti grande	Duże konfetti
+Confeti pequeño	Małe konfetti
+Cuadros grandes	Duża szachownica
+Cuadros pequeños	Mała szachownica
+En mosaico	Sąsiadująco
+Esferas	Kule
+Estirada	Rozciągnięty
+Hierba	Kępki
+Ladrillos	Cegły
+Ladrillos en diagonal	Cegły ukośne
+Llenar sin deformar	Wypełnij bez zniekształcania
+Ondas	Fale
+Posición (%)	Pozycja (%)
+Puntos al {} %	Punkty {}%
+Rectangular	Prostokątny
+Reflejado	Lustrzany
+Rejilla de puntos	Siatka z kropek
+Rombos	Romby
+Rombos de puntos	Romby z kropek
+Rombos rellenos	Pełne romby
+Tamaño (%)	Rozmiar (%)
+Tejas	Dachówki
+Tejido	Splot
+Tela escocesa	Szkocka krata
+Una vez, a su tamaño	Raz, w oryginalnym rozmiarze
+elige antes una imagen	najpierw wybierz obraz
+un degradado necesita colores	gradient potrzebuje kolorów
+Anchura (pt)	Szerokość (pt)
+Bordes suaves	Miękkie krawędzie
+Centrado a lo ancho	Wyśrodkowany na szerokość
+Girado a la derecha	Obrócony w prawo
+Girado a la izquierda	Obrócony w lewo
+Letras apiladas	Litery jedna pod drugą
+Reflejo	Odbicie
+Resplandor	Poświata
+Pasar sola a los segundos:	Przejdź samoczynnie po (sekundach):
+el tiempo tiene que ser un número de segundos	czas musi być liczbą sekund
 Abrir el objeto	Otwórz obiekt
 Desde un archivo…	Z pliku…
 El documento no trae lo que tiene dentro el objeto	Dokument nie zawiera treści obiektu
@@ -4275,3 +4320,20 @@ Dos objetos	Dwie zawartości
 Solo el título	Tylko tytuł
 Este objeto está en un formato antiguo: {}	Ten obiekt jest w starym formacie: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Jeśli go zmienisz i zapiszesz, dokument zachowa go jako {}.
+Subtítulo	Podtytuł
+Contenido izquierdo	Zawartość po lewej
+Contenido derecho	Zawartość po prawej
+Imagen de la diapositiva	Obraz slajdu
+Título y contenido	Tytuł i zawartość
+Organizar los objetos	Rozmieść obiekty
+Ajustar a la celda	Dopasuj do komórki
+Al cambiar las celdas	Gdy komórki się zmieniają
+Algunos objetos no se pueden copiar	Niektórych obiektów nie można skopiować
+Arrastra un recuadro para elegir objetos. Esc para terminar	Przeciągnij ramkę, aby wybrać obiekty. Esc kończy
+Elige antes dos objetos o más	Najpierw wybierz co najmniej dwa obiekty
+Elige antes tres objetos o más	Najpierw wybierz co najmniej trzy obiekty
+Mover con las celdas sin cambiar de tamaño	Przenoś z komórkami bez zmiany rozmiaru
+Mover y cambiar de tamaño con las celdas	Przenoś i zmieniaj rozmiar z komórkami
+No mover ni cambiar con las celdas	Nie przenoś ani nie zmieniaj rozmiaru z komórkami
+Posición y tamaño…	Położenie i rozmiar…
+Seleccionar objetos	Zaznacz obiekty

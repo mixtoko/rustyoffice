@@ -4206,6 +4206,51 @@ Modo quiosco	Kiosko modua
 Vuelve al principio sin uso (s)	Hasierara itzultzen da erabili gabe (s)
 escribe un tiempo entre 1 y {} segundos	idatzi 1 eta {} segundo arteko denbora bat
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Kiosko moduan klikek eta teklek ez dute diapositiba aldatzen: denborek eta estekek bakarrik. Esc sakatuta amaitzen da.
+Abajo a la derecha	Behean eskuinean
+Abajo a la izquierda	Behean ezkerrean
+Arriba a la derecha	Goian eskuinean
+Arriba a la izquierda	Goian ezkerrean
+Añadir un color	Gehitu kolore bat
+Celosía	Sareta
+Centro (%)	Erdigunea (%)
+Colocación	Kokapena
+Confeti grande	Konfeti handia
+Confeti pequeño	Konfeti txikia
+Cuadros grandes	Lauki handiak
+Cuadros pequeños	Lauki txikiak
+En mosaico	Mosaikoan
+Esferas	Esferak
+Estirada	Luzatuta
+Hierba	Belarra
+Ladrillos	Adreiluak
+Ladrillos en diagonal	Adreiluak diagonalean
+Llenar sin deformar	Bete deformatu gabe
+Ondas	Uhinak
+Posición (%)	Kokapena (%)
+Puntos al {} %	Puntuak: % {}
+Rectangular	Laukizuzena
+Reflejado	Islatua
+Rejilla de puntos	Puntuzko sareta
+Rombos	Erronboak
+Rombos de puntos	Puntuzko erronboak
+Rombos rellenos	Erronbo beteak
+Tamaño (%)	Tamaina (%)
+Tejas	Teilak
+Tejido	Ehuna
+Tela escocesa	Eskoziar oihala
+Una vez, a su tamaño	Behin, bere tamainan
+elige antes una imagen	aukeratu irudi bat lehenbizi
+un degradado necesita colores	gradiente batek koloreak behar ditu
+Anchura (pt)	Zabalera (pt)
+Bordes suaves	Ertz leunak
+Centrado a lo ancho	Zabaleran zentratua
+Girado a la derecha	Eskuinera biratua
+Girado a la izquierda	Ezkerrera biratua
+Letras apiladas	Letra pilatuak
+Reflejo	Isla
+Resplandor	Distira
+Pasar sola a los segundos:	Bakarrik aurrera segundo hauek igarota:
+el tiempo tiene que ser un número de segundos	denborak segundo kopuru bat izan behar du
 Abrir el objeto	Ireki objektua
 Desde un archivo…	Fitxategi batetik…
 El documento no trae lo que tiene dentro el objeto	Dokumentuak ez dakar objektuaren edukia
@@ -4275,3 +4320,20 @@ Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
 Este objeto está en un formato antiguo: {}	Objektu hau formatu zahar batean dago: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Aldatu eta gordetzen baduzu, dokumentuak {} gisa gordeko du.
+Subtítulo	Azpititulua
+Contenido izquierdo	Ezkerreko edukia
+Contenido derecho	Eskuineko edukia
+Imagen de la diapositiva	Diapositibaren irudia
+Título y contenido	Titulua eta edukia
+Organizar los objetos	Antolatu objektuak
+Ajustar a la celda	Doitu gelaxkara
+Al cambiar las celdas	Gelaxkak aldatzean
+Algunos objetos no se pueden copiar	Objektu batzuk ezin dira kopiatu
+Arrastra un recuadro para elegir objetos. Esc para terminar	Arrastatu lauki bat objektuak hautatzeko. Esc amaitzeko
+Elige antes dos objetos o más	Hautatu lehenik bi objektu edo gehiago
+Elige antes tres objetos o más	Hautatu lehenik hiru objektu edo gehiago
+Mover con las celdas sin cambiar de tamaño	Mugitu gelaxkekin tamaina aldatu gabe
+Mover y cambiar de tamaño con las celdas	Mugitu eta aldatu tamaina gelaxkekin
+No mover ni cambiar con las celdas	Ez mugitu ez aldatu gelaxkekin
+Posición y tamaño…	Posizioa eta tamaina…
+Seleccionar objetos	Hautatu objektuak

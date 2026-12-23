@@ -60,6 +60,8 @@ pub(super) enum Tool {
     ScrollSlicer(u16, bool),
     /// The settings of the slicer that is chosen.
     SlicerSettings,
+    /// What is done with the objects that are chosen.
+    Objects(super::objects::Ask),
 }
 /// The menus.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -71,6 +73,10 @@ pub(super) enum Group {
     Sparklines,
     Compute,
     Controls,
+    /// Order, groups and the rest of the objects that are chosen; and two menus of that one.
+    Arrange,
+    Align,
+    Hold,
 }
 
 fn cmd(t: Tool) -> Action {
@@ -88,6 +94,7 @@ impl App {
             menu("Calcular y analizar", Group::Compute),
             menu("Insertar forma", Group::Shapes),
             menu("Insertar control", Group::Controls),
+            menu("Organizar los objetos", Group::Arrange),
             menu("Minigráficos", Group::Sparklines),
             menu("Saltos de página", Group::Breaks),
             op("Formato de tabla…", "", cmd(Tool::Autoformat)),
@@ -122,6 +129,7 @@ impl App {
                 v
             }
             Group::Controls => self.control_entries(),
+            Group::Arrange | Group::Align | Group::Hold => self.objects_menu(g),
             Group::Compute => vec![
                 op("Consolidar…", "", cmd(Tool::Consolidate)),
                 op("Escenarios…", "", cmd(Tool::Scenarios)),
@@ -163,6 +171,8 @@ impl App {
             "slicer-settings" => Tool::SlicerSettings,
             "controls-menu" => super::controls::MENU_OF,
             "use-controls" => Tool::UseControls,
+            "arrange-menu" => Tool::Menu(Group::Arrange),
+            "place" => Tool::Objects(super::objects::Ask::Place),
             "compute-menu" => Tool::Menu(Group::Compute),
             _ => return,
         };
@@ -211,6 +221,7 @@ impl App {
             Tool::ClearSlicer(n) => self.clear_slicer(n as usize),
             Tool::Control(_) | Tool::Choose(..) | Tool::NewControl(_) | Tool::EditControl(_) | Tool::RemoveControl(_) | Tool::UseControls => self.control_tool(t),
             Tool::SlicerSettings => self.open_slicer_settings(),
+            Tool::Objects(a) => self.objects_ask(a),
             Tool::ScrollSlicer(n, down) => {
                 if let Some(v) = self.sheet_view() {
                     v.scroll_slicer(n as usize, if down { 1 } else { -1 }, true);

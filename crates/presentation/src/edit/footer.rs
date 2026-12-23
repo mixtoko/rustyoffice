@@ -5,8 +5,9 @@ use super::*;
 /// Date on the slides.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FooterDate {
-    /// Today's date, updated whenever the presentation is shown.
-    Auto,
+    /// Today's date, or the time, updated whenever the presentation is shown: 1 to 13, as
+    /// `datetime1` to `datetime13`.
+    Auto(u8),
     /// A fixed text.
     Fixed(String),
 }
@@ -36,9 +37,13 @@ impl Editor {
                 Some("sldNum") => p.number = true,
                 Some("ftr") => p.text = Some(with_tokens(f)),
                 Some("dt") => {
-                    let mut auto = false;
-                    f.walk(&mut |e| auto |= e.is("fld") && e.attr("type").is_some_and(|t| t.starts_with("datetime")));
-                    p.date = Some(if auto { FooterDate::Auto } else { FooterDate::Fixed(text_of(f)) });
+                    let mut auto = None;
+                    f.walk(&mut |e| {
+                        if let Some(k) = e.attr("type").filter(|_| e.is("fld")).and_then(|t| Some(t.strip_prefix("datetime")?.parse().ok().filter(|k| (1..=13).contains(k)).unwrap_or(1))) {
+                            auto = Some(k);
+                        }
+                    });
+                    p.date = Some(auto.map_or_else(|| FooterDate::Fixed(text_of(f)), FooterDate::Auto));
                 }
                 _ => {}
             }
@@ -84,7 +89,6 @@ impl Editor {
         if self.state.generation > 0 {
             self.synchronize();
         }
-        let today = today_date();
         let n = self.num();
         let slides: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
         self.group(|e| {
@@ -101,6 +105,7 @@ impl Editor {
                     let mut n = next_cnv(&x.0.root);
                     let mut new_items = vec![];
                     let ph = |kind: &str, name: &str, n: u32, body: String| {
+                        let name = crate::own_name(name);
                         let idx = idx.iter().find(|x| x.0 == kind).and_then(|x| x.1.clone()).map_or(String::new(), |k| format!(" idx=\"{k}\""));
                         let size = if kind == "ftr" { "quarter" } else { "half" };
                         format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/><{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")
@@ -108,7 +113,7 @@ impl Editor {
                     let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
                     if let Some(f) = &footer.date {
                         let c = match f {
-                            FooterDate::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{today}</{pa}:t></{pa}:fld>"),
+                            FooterDate::Auto(k) => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime{}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", k.clamp(&1, &13), ooxml::tree::escape(&date_shown(*k))),
                             FooterDate::Fixed(s) => r(s),
                         };
                         new_items.push(ph("dt", "Fecha", n, c));
@@ -208,6 +213,10 @@ fn text_of(f: &Elem) -> String {
 /// Today in numbers, as an automatic date shows it.
 pub fn today_date() -> String {
     crate::dates::shown("datetime1", None).unwrap_or_default()
+}
+/// The same in one of the thirteen formats.
+pub fn date_shown(format: u8) -> String {
+    crate::dates::shown(&format!("datetime{format}"), None).unwrap_or_default()
 }
 /// Year, month and day of a day count from 1970-01-01.
 pub(crate) fn civil(z: i64) -> (i64, u32, u32) {
