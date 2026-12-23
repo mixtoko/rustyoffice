@@ -166,7 +166,7 @@ impl WordView {
     pub fn object_at_point(&self, x: f32, y: f32) -> Option<ObjectView> {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = self.pages.get(page_idx)?;
-        g.objects.iter().rev().filter(|o| o.source.p != 0 && in_box(o.bbox, px, py, 0.)).find_map(|o| self.seen(page_idx, o))
+        g.objects.iter().rev().filter(|o| o.source.p != 0 && o.holds(px, py)).find_map(|o| self.seen(page_idx, o))
     }
     /// An object that was seen before, where it is now. Usually it is where it was; if not, it is
     /// looked for by its element.

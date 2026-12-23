@@ -286,6 +286,12 @@ struct Frame {
     paragraph: f32,
 }
 
+/// The place that the text leaves free for an object in `x`, `y`, with its distances: that of its
+/// turned box.
+fn kept_free(o: &Object, a: &Anchor, x: f32, y: f32) -> [f32; 4] {
+    let (d, (across, down)) = (a.distance, o.overhang());
+    [x - across - d[3], y - down - d[0], o.width + 2. * across + d[1] + d[3], o.height + 2. * down + d[0] + d[2]]
+}
 fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
     locate_axis(a.h, a.v, (o.width, o.height), m)
 }
@@ -434,7 +440,7 @@ impl<'a> Engine<'a> {
         for (from, o) in &boxes {
             if let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::TopAndBottom && a.v.0 == RelativeTo::Text) {
                 let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from };
-                *h = h.max(locate(o, a, &m).1 + o.height + a.distance[2]);
+                *h = h.max(locate(o, a, &m).1 + o.height + o.overhang().1 + a.distance[2]);
             }
         }
         let mut v = vec![];
@@ -449,8 +455,8 @@ impl<'a> Engine<'a> {
                 column: (s.margin[3], w),
                 paragraph: base + from,
             };
-            let ((x, y), d) = (locate(o, a, &m), a.distance);
-            v.push(Excluded { bbox: [x - d[3], y - d[0], o.width + d[1] + d[3], o.height + d[0] + d[2]], whole: false, side: a.side });
+            let (x, y) = locate(o, a, &m);
+            v.push(Excluded { bbox: kept_free(o, a, x, y), whole: false, side: a.side });
         }
         if !v.is_empty() {
             self.story_boxes.insert(k, v);
@@ -689,8 +695,7 @@ impl<'a> Engine<'a> {
             let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before };
             let (x, top) = locate(o, a, &m);
             let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
-            let d = a.distance;
-            boxes.push(Excluded { bbox: [x - d[3], top - d[0], o.width + d[1] + d[3], o.height + d[0] + d[2]], whole: false, side: a.side });
+            boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
             r.push((linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link), x, top - start));
         }
         r
@@ -726,8 +731,9 @@ impl<'a> Engine<'a> {
                     Place::Aligned(k) => (w - o.width) * k,
                     Place::Offset(x) => x.clamp(0., (w - o.width).max(0.)),
                 };
-                let mut q = Piece { height: o.height + 4., floating: true, ..Default::default() };
-                q.d.put(drawing, x, 2.);
+                let down = o.overhang().1;
+                let mut q = Piece { height: o.height + 2. * down + 4., floating: true, ..Default::default() };
+                q.d.put(drawing, x, 2. + down);
                 v.push(q);
             }
         }
@@ -961,12 +967,11 @@ impl<'a> Engine<'a> {
             let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
-            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true });
+            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn: o.drawing.turn() });
             g.in_front.links.extend(a.prop.link.clone().map(|target| crate::PageLink { bbox: [x, y, o.width, o.height], target }));
             if an.fitting != Wrap::Nothing {
-                let k = an.distance;
                 g.exclusions.push(Excluded {
-                    bbox: [x - k[3], y - k[0], o.width + k[1] + k[3], o.height + k[0] + k[2]],
+                    bbox: kept_free(o, an, x, y),
                     whole: an.fitting == Wrap::TopAndBottom,
                     side: an.side,
                 });
@@ -994,7 +999,7 @@ impl<'a> Engine<'a> {
             let Some(an) = o.anchor.as_ref().filter(|an| an.fitting == Wrap::TopAndBottom && an.v.0 == RelativeTo::Text) else { continue };
             let y = locate(o, an, &m).1;
             if (-0.5..1.).contains(&y) {
-                h = h.max(y + o.height + an.distance[2]);
+                h = h.max(y + o.height + o.overhang().1 + an.distance[2]);
             }
         }
         if h < (self.floor - self.ceiling) * 0.8 { h } else { 0. }

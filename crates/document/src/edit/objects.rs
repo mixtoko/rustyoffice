@@ -89,6 +89,49 @@ pub(super) fn figure_mut(m: &mut Elem) -> Option<&mut Elem> {
 pub(super) fn sppr_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.elems_mut().find(|x| x.is("spPr") || x.is("grpSpPr"))
 }
+/// The width, height and turn of a drawing.
+type TurnedBox = (f32, f32, f32);
+fn turned_box(d: &Elem) -> Option<TurnedBox> {
+    let m = frame(d)?;
+    let e = m.child("extent")?;
+    let sp = figure(m)?.elems().find(|x| x.is("spPr") || x.is("grpSpPr"))?;
+    let turn = sp.child("xfrm").and_then(|x| x.attr("rot")).and_then(|r| r.trim().parse::<f32>().ok()).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+    Some((from_emu(e, "cx"), from_emu(e, "cy"), turn))
+}
+/// What sticks out of a turned drawing on the sides and above and below. When it is closer to
+/// lying on its side, Word measures from the box already on its side (`swapped`); others do not.
+fn sticks_out((w, h, turn): TurnedBox, swapped: bool) -> [f32; 2] {
+    let (across, down) = crate::art::turned_size(turn, w, h);
+    let (w, h) = if swapped && (45. ..135.).contains(&turn.rem_euclid(180.)) { (h, w) } else { (w, h) };
+    [((across - w) / 2.).max(0.), ((down - h) / 2.).max(0.)]
+}
+/// Writes in `wp:effectExtent` what sticks out of a drawing that is turned, whose box has changed.
+/// What it had for other things, such as a shadow, stays, and so does its way of measuring.
+pub(super) fn keep_effect(tree: &mut Tree, d: &mut Elem, was: Option<TurnedBox>) {
+    let Some(now) = turned_box(d) else { return };
+    let shape = frame(d).and_then(figure).is_some_and(|f| !f.is("pic"));
+    let Some(m) = frame_mut(d) else { return };
+    let had = m.child("effectExtent").map(|e| ["l", "t", "r", "b"].map(|k| from_emu(e, k).clamp(0., 4000.)));
+    if now.2 % 180. == 0. && was.is_none_or(|w| w.2 % 180. == 0.) {
+        return;
+    }
+    let far = |swapped: bool| {
+        let before = was.map_or([0.; 2], |w| sticks_out(w, swapped));
+        had.map_or(0., |v| (0..4).map(|k| (v[k] - before[k % 2]).abs()).sum::<f32>())
+    };
+    let swapped = if far(shape) <= far(!shape) { shape } else { !shape };
+    let (before, after) = (was.map_or([0.; 2], |w| sticks_out(w, swapped)), sticks_out(now, swapped));
+    let v = [0, 1, 2, 3].map(|k| emu(after[k % 2] + had.map_or(0., |v| (v[k] - before[k % 2]).clamp(0., 500.))));
+    if m.child("effectExtent").is_none() {
+        let e = tree.from_text(&format!("<{}:effectExtent/>", m.prefix()));
+        insert(m, e, ANCHOR_ORDER);
+    }
+    if let Some(e) = m.child_mut("effectExtent") {
+        for (k, v) in ["l", "t", "r", "b"].iter().zip(&v) {
+            e.set_attr(k, v);
+        }
+    }
+}
 fn wrapper_of(m: &Elem) -> Wrapper {
     if m.is("inline") {
         return Wrapper::Inline;
@@ -202,7 +245,12 @@ impl Editor {
     /// Changes a drawing, or an object with a document inside as if it were a picture.
     pub(super) fn change_drawing(&mut self, d: &mut Elem, f: impl FnOnce(&mut Editor, &mut Elem) -> R<()>) -> R<()> {
         if d.is("drawing") {
-            return f(self, d);
+            let was = turned_box(d);
+            f(self, d)?;
+            if turned_box(d) != was {
+                keep_effect(&mut self.tree, d, was);
+            }
+            return Ok(());
         }
         let was = embedded::as_drawing(d).ok_or("ese objeto no se puede cambiar aquí")?;
         let mut now = was.clone();

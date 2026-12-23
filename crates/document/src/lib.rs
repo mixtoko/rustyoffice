@@ -628,6 +628,25 @@ pub struct Object {
     /// Alternative text, for readers that cannot see it.
     pub alt: String,
 }
+impl Object {
+    /// How much more than its own box it takes on each side, to the left and right and above and
+    /// below, if it is turned. It may be less than nothing: one lying down that stands up.
+    pub fn overhang(&self) -> (f32, f32) {
+        let (w, h) = art::turned_size(self.drawing.turn(), self.width, self.height);
+        ((w - self.width) / 2., (h - self.height) / 2.)
+    }
+}
+impl Drawing {
+    /// The degrees it is turned over its centre, clockwise.
+    pub fn turn(&self) -> f32 {
+        match self {
+            Drawing::Placed(_, turn, _) => *turn,
+            Drawing::Art(a) => a.rotation,
+            Drawing::Grows(d) | Drawing::Washout(d) => d.turn(),
+            _ => 0.,
+        }
+    }
+}
 /// The place of a text box among those whose text goes on from one to the next. The first one has
 /// all the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
