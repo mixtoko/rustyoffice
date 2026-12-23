@@ -102,11 +102,49 @@ fn a_side_chosen_by_hand_is_kept() {
     e.write(0, c, 0, BodyPos::default(), BodyPos::default(), "x", &[]).unwrap();
     assert_eq!(e.joins(0, c), v);
     let s = xml(&mut e, 0);
-    assert!(s.contains("sides=\"1,1\"") && !s.contains("joins="), "{s}");
+    assert!(!s.contains("sides=") && !s.contains("joins="), "{s}");
     // One end is let choose again.
     e.set_ends(0, c, (450., 100.), (750., 220.), [v[0], u(b, 0)]).unwrap();
     e.set_boxes(0, &[(b, [700., 40., 100., 50.])]).unwrap();
     assert_eq!(e.joins(0, c), [v[0], u(b, 1)]);
+}
+
+#[test]
+fn connectors_of_another_program_keep_their_sides() {
+    let mut e = Editor::blank_drawing();
+    let top = e.insert_geometry(0, "Rectángulo", "rect", [400., 50., 100., 50.]).unwrap();
+    let boxes: Vec<u32> = [50., 400., 700.].iter().map(|x| e.insert_geometry(0, "Rectángulo", "rect", [*x, 200., 100., 50.]).unwrap()).collect();
+    let u = |shape, position| Some(Union { shape, position });
+    let v: Vec<u32> = boxes.iter().map(|b| e.insertar_conector(0, (0., 0.), (1., 1.), ["none"; 2], [u(top, 2 + glue::FIXED), u(*b, glue::FIXED)], Default::default()).unwrap()).collect();
+    let was: Vec<_> = v.iter().map(|c| ends(&mut e, 0, *c)).collect();
+    // As that file says it, with a leg that somebody moved.
+    let s = xml(&mut e, 0);
+    assert!(s.contains("stCxn") && !s.contains("sides="), "{s}");
+    e.make(None, |e| {
+        let x = e.touch(0)?;
+        let pa = prefix(&mut x.0.root, A, "a");
+        let mut f = Editor::shape_mut(&mut x.0, v[0])?.clone();
+        connector::set_bend(&mut x.0, &mut f, 20_000, &pa);
+        *Editor::shape_mut(&mut x.0, v[0])? = f;
+        Ok(())
+    })
+    .unwrap();
+    let bent = xml(&mut e, 0);
+    // Something else on the page changes: they do not.
+    let other = e.insert_geometry(0, "Rectángulo", "rect", [10., 500., 20., 20.]).unwrap();
+    assert!(xml(&mut e, 0).contains("20000"));
+    e.delete_shapes(0, &[other]).unwrap();
+    assert_eq!(xml(&mut e, 0), bent);
+    // One box moves: its connector follows from the same sides, and the others stay.
+    e.set_boxes(0, &[(boxes[2], [700., 90., 100., 50.])]).unwrap();
+    assert_eq!([ends(&mut e, 0, v[0]), ends(&mut e, 0, v[1])], [was[0], was[1]]);
+    let [p, q] = ends(&mut e, 0, v[2]);
+    assert!(near(p, (450., 100.)) && near(q, (750., 90.)), "{p:?} {q:?}");
+    // All of them together: the same drawing somewhere else.
+    e.set_boxes(0, &[(top, [410., 60., 100., 50.]), (boxes[0], [60., 210., 100., 50.])]).unwrap();
+    let [p, q] = ends(&mut e, 0, v[0]);
+    assert!(near(p, (460., 110.)) && near(q, (110., 210.)), "{p:?} {q:?}");
+    assert!(xml(&mut e, 0).contains("20000"));
 }
 
 #[test]
