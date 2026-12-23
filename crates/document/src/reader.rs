@@ -676,7 +676,13 @@ impl DocReader<'_> {
         }
     }
 
+    /// A picture as its box says: turned or mirrored.
     fn pic(&mut self, n: &Node) -> Drawing {
+        let d = self.upright_pic(n);
+        let (turn, flip) = crate::art::placed(n.child("spPr"));
+        if turn == 0. && flip == (false, false) || matches!(d, Drawing::Stub(_)) { d } else { Drawing::Placed(Box::new(d), turn, flip) }
+    }
+    fn upright_pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
         let blip = f.and_then(|f| f.child("blip"));
         let svg = blip.and_then(ooxml::parts::svg_blip);
@@ -733,7 +739,7 @@ impl DocReader<'_> {
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
         let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
-        let art = sp.filter(|s| crate::art::needed(s, &t));
+        let art = sp.filter(|s| crate::art::needed(s, &t, style("lnRef").is_some()));
         let is_line = ooxml::shapes::is_line(geo);
         if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
@@ -784,7 +790,7 @@ impl DocReader<'_> {
                     _ => None,
                 })
             };
-            let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)));
+            let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)), style("lnRef").is_some());
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
             return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));

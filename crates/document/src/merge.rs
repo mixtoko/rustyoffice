@@ -445,7 +445,7 @@ pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, 
     fn drawing(d: &mut Drawing, c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
         match d {
             Drawing::Rect { blocks, .. } => replace_blocks(blocks, c),
-            Drawing::Turned(d, _) | Drawing::Grows(d) => drawing(d, c),
+            Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => drawing(d, c),
             Drawing::Group(v) => v.iter_mut().for_each(|x| drawing(&mut x.1, c)),
             _ => {}
         }

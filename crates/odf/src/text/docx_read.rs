@@ -1160,7 +1160,12 @@ impl L<'_, '_> {
                     }
                 }
                 "w:drawing" => {
-                    if let Some(i) = self.drawing(x) {
+                    if let Some(mut i) = self.drawing(x) {
+                        match (&mut i, pc.raise) {
+                            (Ins::Image(m), Some(v)) if m.anchor.is_none() => m.rise = v,
+                            (Ins::TextBox(b), Some(v)) if b.anchor.is_none() => b.rise = v,
+                            _ => {}
+                        }
                         // Its own link, instead of that of the text around it.
                         let own = x.elems().find_map(|f| f.path(&["wp:docPr", "a:hlinkClick"])).and_then(|h| h.attr("r:id")).and_then(|r| self.rels.get(r)).map(|r| r.target.clone()).filter(|t| !t.is_empty());
                         let around = own.as_ref().and(self.in_link.clone());
@@ -1329,7 +1334,7 @@ impl L<'_, '_> {
                     return Some(f);
                 }
             }
-            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., description, washout, look }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             let text = w.path(&["wps:txbx", "w:txbxContent"]);
@@ -1349,7 +1354,7 @@ impl L<'_, '_> {
                 });
                 let inset = |k: &str, d: f32| w.child("wps:bodyPr").and_then(|b| b.attr(k)).and_then(emu).unwrap_or(d).clamp(0., 1000.);
                 let padding = [inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6), inset("lIns", 7.2)];
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
             }
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
@@ -1363,7 +1368,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false, look: Default::default() }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., description, washout: false, look: Default::default() }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1444,11 +1449,11 @@ impl L<'_, '_> {
             let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
             let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
             let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, padding, blocks, grows: false, link: None })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false, look: Default::default() })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, rise: 0., description: String::new(), washout: false, look: Default::default() })))
     }
 
     // ---------- Tables ----------
@@ -1761,7 +1766,7 @@ pub(super) const FORMAT_CHANGES: &str = "Los cambios de formato registrados se g
 /// The format of a date.
 fn picture(instr: &str) -> Option<String> {
     let w = ooxml::word_fields::words(instr);
-    w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).cloned()
+    w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).map(|p| ooxml::word_fields::date_picture(p))
 }
 fn field_kind(instr: &str) -> Option<Field> {
     if let Some(f) = instr.trim_start().strip_prefix('=') {

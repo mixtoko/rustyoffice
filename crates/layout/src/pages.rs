@@ -782,6 +782,7 @@ impl<'a> Engine<'a> {
                 r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
             }
             Drawing::Grows(d) => r = self.object(d, w, h),
+            Drawing::Placed(d, turn, flip) => r = self.object(d, w, h).placed(*turn, *flip, w, h),
             Drawing::Turned(d, turn) => r = self.object(d, h, w).turned(*turn, h, w),
             Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
             Drawing::Line { thickness, color, rise } => {
@@ -812,7 +813,7 @@ impl<'a> Engine<'a> {
                     .into_iter()
                     .map(|t| render::Figure {
                         fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(t.tint(c), 1.)),
-                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }),
+                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: render::LineJoin::SHARP }),
                         contours: t.contours,
                     })
                     .collect();

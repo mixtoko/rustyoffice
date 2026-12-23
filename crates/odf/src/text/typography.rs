@@ -308,7 +308,8 @@ pub fn odt_word_letters(p: &mut Paragraph) {
 /// `text:linenumbering-configuration` from `office:styles`.
 pub fn odt_line_numbering(styles: &E) -> Option<LineNumbering> {
     let l = styles.child("text:linenumbering-configuration")?;
-    if l.attr("text:number-lines") != Some("true") {
+    // Without saying it they are numbered, and so LibreOffice does not say it.
+    if l.attr("text:number-lines") == Some("false") {
         return None;
     }
     Some(LineNumbering {

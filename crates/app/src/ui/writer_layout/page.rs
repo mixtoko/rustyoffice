@@ -1,6 +1,7 @@
 //! Page layout options of RustyWriter: the page dialog, columns and their line, page borders,
 //! page colour, watermark, and odd and even headers.
-use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value, COLORS};
+use super::dialog::{length, chosen_color, pick_color, Dialog, Line, Target, Value, COLORS};
+use super::super::dialog::mailings::Sketch;
 use super::*;
 use document::edit::{NewField, PageSetup, Watermark, NUMBER_FORMATS};
 use document::{Side, BorderStyle, Vertical};
@@ -11,6 +12,48 @@ const CUSTOM: &str = "Personalizado";
 const VERTICAL: [&str; 3] = ["Arriba", "Centro", "Abajo"];
 const BORDER_STYLES: [(&str, BorderStyle); 4] = [("Continuo", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
 const WATERMARK_FONTS: [&str; 4] = ["Carlito", "Caladea", "Liberation Sans", "Liberation Serif"];
+
+const PAGE_LINES: [Line; 13] = [
+    Line::Group("Papel"),
+    Line::Of(&[0, 3]),
+    Line::Of(&[1, 2]),
+    Line::Group("Márgenes"),
+    Line::Of(&[4, 5]),
+    Line::Of(&[6, 7]),
+    Line::Of(&[12]),
+    Line::Group("Encabezado y pie"),
+    Line::Of(&[8, 9]),
+    Line::Of(&[10, 11]),
+    Line::Group("Encuadernación"),
+    Line::Of(&[13]),
+    Line::Of(&[14]),
+];
+
+impl Dialog {
+    /// The page as the form says, to scale: its margins, some text, and the header and the footer.
+    pub(super) fn page_sketch(&self) -> Option<Sketch> {
+        if !matches!(self.para, Target::Page(_)) {
+            return None;
+        }
+        let mm = |i: usize| self.length(i, 0. ..=200. * CM).map_or(0., |v| v as f64 * 25.4 / 72.);
+        let (w, h) = (mm(1).max(1.), mm(2).max(1.));
+        let gutter = mm(13);
+        let (top, bottom, left, right) = (mm(4), mm(5), mm(6) + gutter, mm(7));
+        let (tw, th) = (w - left - right, h - top - bottom);
+        let mut lines = vec![];
+        if tw > 0. && th > 0. {
+            let step = (h / 38.).max(1.);
+            let n = ((th / step) as usize).min(60);
+            // Not full, so that the vertical alignment is seen.
+            let n = if self.selected(12) == 0 { n } else { n / 2 };
+            let from = top + (th - n as f64 * step) * [0., 0.5, 1.][self.selected(12).min(2)];
+            lines.extend((0..n).map(|i| [left, from + (i as f64 + 0.5) * step, if i % 6 == 5 { tw * 0.6 } else { tw }]));
+            lines.push([left, mm(8), tw * 0.4]);
+            lines.push([left, h - mm(9), tw * 0.4]);
+        }
+        Some(Sketch { width: 150., height: 190., paper: (w, h), boxes: vec![[left, top, tw.max(0.), th.max(0.)]], lines })
+    }
+}
 
 fn text(s: String) -> Value {
     Value::Text(TextField::new(&s))
@@ -144,7 +187,43 @@ impl App {
             ("Márgenes simétricos, para imprimir a dos caras", Value::Check(mirrored)),
         ];
         let tab = self.layout_tab();
-        self.open_layout_dialog(Dialog::new("Formato de página", Target::Page(Box::new(d)), fields, tab));
+        let mut d = Dialog::new("Formato de página", Target::Page(Box::new(d)), fields, tab);
+        d.lines = PAGE_LINES.to_vec();
+        d.sketch = true;
+        d.chosen = (d.selected(0), d.selected(3));
+        self.open_layout_dialog(d);
+    }
+    /// Choosing a paper or its orientation changes its sides, and typing them, the paper.
+    pub(super) fn refresh_page_dialog(&mut self) {
+        use ooxml::paper::{paper, PAPERS};
+        let Some(d) = self.writer_layout.dialog.as_mut().filter(|d| matches!(d.para, Target::Page(_))) else { return };
+        let any = -200. * CM..=200. * CM;
+        let (Ok(w), Ok(h)) = (d.length(1, any.clone()), d.length(2, any)) else { return };
+        let now = (d.selected(0), d.selected(3));
+        let was = std::mem::replace(&mut d.chosen, now);
+        let of = |w: f32, h: f32| paper(w, h).map_or(PAPERS.len(), |i| i as usize);
+        let (mut to, landscape) = ((w, h), now.1 == 1);
+        if now.0 != was.0 {
+            if let Some(p) = PAPERS.get(now.0) {
+                to = (p.1 as f32 / 20., p.2 as f32 / 20.);
+            }
+        }
+        if now != was {
+            if (to.0 > to.1) != landscape {
+                to = (to.1, to.0);
+            }
+            if to != (w, h) {
+                (d.fields[1].1, d.fields[2].1) = (length(to.0), length(to.1));
+            }
+            return;
+        }
+        let now = (of(w, h), if w == h { now.1 } else { (w > h) as usize });
+        for (i, n) in [(0, now.0), (3, now.1)] {
+            if let Value::Choose(k, _) = &mut d.fields[i].1 {
+                *k = n;
+            }
+        }
+        d.chosen = now;
     }
 
     fn page_borders_dialog(&mut self) {

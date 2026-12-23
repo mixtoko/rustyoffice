@@ -1,4 +1,5 @@
 //! What several crates need to know of the preset shapes.
+use crate::xml::Node;
 
 /// Whether a preset shape is only a line. Some boxes of the flowcharts are also called connectors.
 pub fn is_line(prst: &str) -> bool {
@@ -83,6 +84,51 @@ pub fn site_at(sites: &[(f64, f64)], p: (f64, f64)) -> Option<usize> {
 /// Whether a point is the middle of a side, or almost.
 pub fn is_middle(p: (f64, f64)) -> bool {
     SIDES.iter().any(|q| (q.0 - p.0).hypot(q.1 - p.1) < 0.15)
+}
+
+/// How the corners of a line are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LineJoin {
+    /// In a point, if it is not longer than so many hundredths of the width of the line.
+    Miter(u16),
+    Round,
+    Bevel,
+}
+/// Corners sharper than a right one are cut.
+impl Default for LineJoin {
+    fn default() -> LineJoin {
+        LineJoin::Miter(150)
+    }
+}
+impl LineJoin {
+    /// The points of Office when nothing else is said.
+    pub const SHARP: LineJoin = LineJoin::Miter(800);
+    /// With points of up to so many times the width.
+    pub fn miter(limit: f64) -> LineJoin {
+        LineJoin::Miter((limit.clamp(1., 100.) * 100.).round() as u16)
+    }
+    /// What an `a:ln` says.
+    pub fn read(ln: &Node) -> Option<LineJoin> {
+        ln.children.iter().find_map(|c| match &*c.name {
+            "round" => Some(LineJoin::Round),
+            "bevel" => Some(LineJoin::Bevel),
+            "miter" => Some(c.num::<f64>("lim").filter(|v| *v > 0.).map_or(LineJoin::SHARP, |v| LineJoin::miter(v / 1e5))),
+            _ => None,
+        })
+    }
+    /// That of a shape: `styled` is whether it takes its line from the theme, whose corners are sharp.
+    /// Otherwise they are round.
+    pub fn of_shape(ln: Option<&Node>, styled: bool) -> LineJoin {
+        ln.and_then(LineJoin::read).unwrap_or(if styled { LineJoin::SHARP } else { LineJoin::Round })
+    }
+    /// Its place in the list of PDF: pointed, round, bevelled.
+    pub fn index(self) -> usize {
+        match self {
+            LineJoin::Miter(_) => 0,
+            LineJoin::Round => 1,
+            LineJoin::Bevel => 2,
+        }
+    }
 }
 
 #[cfg(test)]

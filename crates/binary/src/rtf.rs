@@ -873,8 +873,7 @@ impl<'a> Reader<'a> {
                 t.rows.push(RowDone { def, cells });
             }
             let mut o = String::new();
-            let nested = !self.story().tables.is_empty();
-            self.table(&mut o, &t.rows, nested);
+            self.table(&mut o, &t.rows);
             let s = self.story();
             match s.tables.last_mut() {
                 Some(l) => l.cell.push_str(&o),

@@ -339,6 +339,8 @@ pub struct Chart {
     pub warnings: Vec<String>,
     /// Does not paint its white background.
     pub transparent: bool,
+    /// The colour of its frame when it has no background: with one, it always has a grey frame.
+    pub outline: Option<Color>,
     /// That of all the texts that do not say theirs.
     pub font: Font,
     /// Pivot table it shows, as `pivotSource` names it (`[Book]Sheet!Name`).
@@ -629,6 +631,7 @@ fn axes_of<'a>(area: &'a Node, group: &Node, xy: bool) -> (Option<&'a Node>, Opt
 pub fn read(n: &Node, theme: &Theme) -> Chart {
     let mut g = Chart { colors: theme.colors[4..10].to_vec(), ..Default::default() };
     g.transparent = n.child("spPr").is_some_and(|s| s.child("noFill").is_some());
+    g.outline = n.path(&["spPr", "ln", "solidFill"]).filter(|_| g.transparent).and_then(|f| theme.color_dml(f));
     g.pivot = n.path(&["pivotSource", "name"]).map(|x| x.text.trim().to_string()).filter(|x| !x.is_empty());
     g.font = Font::of(n, theme);
     // Lines that do not say it are smooth, except in the files of Office 2007 and those that

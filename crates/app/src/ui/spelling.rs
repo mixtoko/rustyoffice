@@ -655,7 +655,7 @@ impl App {
         // Under the find box.
         let find = if self.query.is_none() { 0. } else if self.replacement.is_some() { 80. } else { 46. };
         let n = word.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
-        let height = if word.is_some() { 170. + n as f32 * 24. } else { 96. };
+        let height = if word.is_some() { 176. + n as f32 * 24. } else { 96. };
         let (x, y) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10. + find);
         // What lands on the panel does not reach the document.
         self.areas.push(([x, y, WIDTH, height], Action::Spell(Oo::Nothing)));
@@ -675,7 +675,7 @@ impl App {
         self.areas.push((q, Action::Spell(Oo::Close)));
         let Some((w, _, sugg)) = word else {
             self.label(o, message.unwrap_or(FINISHED), x + 12., y + 50., SIZE, t.muted, false);
-            self.button(o, "Cerrar", x + WIDTH - 80., y + 62., 28., Action::Spell(Oo::Close), t);
+            self.framed_button(o, "Cerrar", x + WIDTH - 80., y + 62., 28., Action::Spell(Oo::Close), t);
             return;
         };
         self.label(o, "No está en el diccionario:", x + 12., y + 44., 13., t.muted, false);
@@ -709,13 +709,13 @@ impl App {
         let any = sugg.as_ref().is_some_and(|s| !s.is_empty());
         let mut bx = x + 8.;
         if any {
-            bx += self.button(o, "Cambiar", bx, yb, 28., Action::Spell(Oo::Change(selected as u8)), t) + 2.;
+            bx += self.framed_button(o, "Cambiar", bx, yb, 28., Action::Spell(Oo::Change(selected as u8)), t) + 6.;
         }
-        bx += self.button(o, "Ignorar", bx, yb, 28., Action::Spell(Oo::Ignore), t) + 2.;
-        self.button(o, "Ignorar todo", bx, yb, 28., Action::Spell(Oo::IgnoreAll), t);
-        self.button(o, "Añadir al diccionario", x + 8., yb + 30., 28., Action::Spell(Oo::Add), t);
+        bx += self.framed_button(o, "Ignorar", bx, yb, 28., Action::Spell(Oo::Ignore), t) + 6.;
+        self.framed_button(o, "Ignorar todo", bx, yb, 28., Action::Spell(Oo::IgnoreAll), t);
+        self.framed_button(o, "Añadir al diccionario", x + 8., yb + 34., 28., Action::Spell(Oo::Add), t);
         let w = self.width("Cerrar", SIZE, false) + 20.;
-        self.button(o, "Cerrar", x + WIDTH - w - 8., yb + 30., 28., Action::Spell(Oo::Close), t);
+        self.framed_button(o, "Cerrar", x + WIDTH - w - 8., yb + 34., 28., Action::Spell(Oo::Close), t);
     }
     /// For screenshots: dictionaries or suggestions are on their way.
     pub fn checking(&self) -> bool {

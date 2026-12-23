@@ -8,6 +8,26 @@ fn turn_box([x, y, w, h]: [f32; 4], turn: i8, length: f32, across: f32) -> [f32;
     if turn < 0 { [y, length - x - w, h, w] } else { [across - y - h, x, h, w] }
 }
 impl DrawList {
+    /// A picture of `w` × `h` with its frame, mirrored and turned over its centre.
+    pub(crate) fn placed(mut self, turn: f32, flip: (bool, bool), w: f32, h: f32) -> DrawList {
+        let place = crate::art::placed(turn, flip, w, h);
+        for c in &mut self.cmds {
+            let (b, fill) = match c {
+                Command::Figure(f) => {
+                    f.transform(&place);
+                    continue;
+                }
+                Command::Image { x, y, w, h, data, clip } => ([*x, *y, *w, *h], Paint::Image { data: data.clone(), clip: *clip, m: [*w, 0., 0., *h, *x, *y], alpha: 1., look: Default::default() }),
+                Command::Overlay { x, y, w, h, color, alpha } => ([*x, *y, *w, *h], Paint::Solid(*color, *alpha)),
+                _ => continue,
+            };
+            let [x, y, w, h] = b;
+            let mut f = Figure { contours: vec![(vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)], true)], fill: Some(fill), stroke: None };
+            f.transform(&place);
+            *c = Command::Figure(f.into());
+        }
+        self
+    }
     /// What was laid out in lines of `length`, one below another up to `across`, turned a quarter:
     /// clockwise (1) or anticlockwise (-1). It takes `across` by `length`.
     pub(crate) fn turned(mut self, turn: i8, length: f32, across: f32) -> DrawList {

@@ -693,7 +693,14 @@ fn loose_lines_are_those_the_file_says() {
     assert_eq!(of(kept.clone()), Some(true));
     // And both ways survive a trip.
     assert_eq!(of(from_docx(&to_docx(&kept).unwrap().bytes).unwrap().bytes), Some(true));
-    assert_eq!(of(from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes), Some(false));
+    let loose = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+    assert_eq!(of(loose.clone()), Some(false));
+    // Ours up to 0.5.0 did not say that there were none.
+    let mut q = ooxml::Package::from_bytes(loose).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    assert!(s.contains(r#" fo:widows="0" fo:orphans="0""#), "{s}");
+    q.set("styles.xml", s.replace(r#" fo:widows="0" fo:orphans="0""#, "").into_bytes());
+    assert_eq!(of(q.write().unwrap()), Some(true));
 }
 
 /// Two tables in a row are not joined in Word, and are again in a row on the way back.
@@ -736,4 +743,39 @@ fn a_table_from_margin_to_margin_does_not_leave_the_page() {
     let (grid, text) = table("margins");
     assert!((grid[0] - text / 4.).abs() < 1. && (grid[1] - text * 3. / 4.).abs() < 1., "{grid:?} {text}");
     assert!(table("left").0[1] > 1000.);
+}
+
+/// LibreOffice writes only in `styles.xml` the format of a date that a header also has, and of a
+/// formula of a table.
+#[test]
+fn formats_written_only_with_the_headers() {
+    let body = "<text:p>Hoy <text:date style:data-style-name=\"N9\">x</text:date></text:p><table:table table:name=\"T\"><table:table-column/><table:table-row><table:table-cell table:style-name=\"c\" office:value-type=\"float\" office:value=\"3\" table:formula=\"ooow:1+2\"><text:p>3,00</text:p></table:table-cell></table:table-row></table:table>";
+    let autos = "<style:style style:name=\"c\" style:family=\"table-cell\" style:data-style-name=\"N2\"/>";
+    let formats = "<office:automatic-styles><number:date-style style:name=\"N9\"><number:day number:style=\"long\"/><number:text>.</number:text><number:month number:style=\"long\"/></number:date-style><number:number-style style:name=\"N2\"><number:number number:decimal-places=\"2\" number:min-decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style>";
+    let mut q = ooxml::Package::from_bytes(odt("", autos, body, "")).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    assert!(s.contains("<office:automatic-styles>"), "{s}");
+    q.set("styles.xml", s.replacen("<office:automatic-styles>", formats, 1).into_bytes());
+    let doc = part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/document.xml");
+    assert!(doc.contains("dd.MM") && doc.contains("0.00"), "{doc}");
+}
+
+#[test]
+fn what_is_in_a_line_keeps_its_height_over_it() {
+    // A line 2 pt tall with its top 20 pt over the letters, one that hangs from them, one in the middle
+    // of them, and two that stand on them.
+    let style = |n: &str, p: &str| format!(r#"<style:style style:name="{n}" style:family="graphic"><style:graphic-properties {p}/></style:style>"#);
+    let autos = style("up", r#"style:vertical-pos="from-top""#) + &style("mid", r#"style:vertical-pos="middle" style:vertical-rel="baseline""#) + &style("on", r#"style:vertical-pos="top" style:vertical-rel="baseline""#);
+    let frame = |s: &str, y: &str, h: &str| format!(r#"<text:p>a<draw:frame draw:style-name="{s}" text:anchor-type="as-char"{y} svg:width="50pt" svg:height="{h}"><draw:text-box><text:p>b</text:p></draw:text-box></draw:frame></text:p>"#);
+    let body = frame("up", r#" svg:y="-20pt""#, "2pt") + &frame("up", r#" svg:y="0pt""#, "30pt") + &frame("mid", "", "30pt") + &frame("on", "", "30pt") + &frame("up", "", "30pt") + &frame("up", r#" svg:y="1e30pt""#, "30pt");
+    let positions = |d: &[u8]| {
+        let x = String::from_utf8(ooxml::Package::from_bytes(d.to_vec()).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+        x.split("<w:position w:val=\"").skip(1).map(|p| p[..p.find('"').unwrap()].parse::<i32>().unwrap()).collect::<Vec<_>>()
+    };
+    let docx = to_docx(&odt("", &autos, &body, "")).unwrap().bytes;
+    let v = positions(&docx);
+    assert_eq!(v[..3], [36, -60, -30]);
+    assert!(v.len() <= 4 && v.iter().all(|p| p.abs() <= 3200), "{v:?}");
+    // And back.
+    assert_eq!(positions(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes), v);
 }

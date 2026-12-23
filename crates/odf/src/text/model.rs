@@ -437,6 +437,8 @@ pub struct Image {
     pub height: f32,
     /// `None` sits inline with the text.
     pub anchor: Option<Anchor>,
+    /// In a line of text, how far its bottom is over where the letters stand, in points.
+    pub rise: f32,
     pub description: String,
     /// Washed out, as a picture watermark.
     pub washout: bool,
@@ -459,6 +461,8 @@ pub struct TextBox {
     pub width: f32,
     pub height: f32,
     pub anchor: Option<Anchor>,
+    /// In a line of text, how far its bottom is over where the letters stand, in points.
+    pub rise: f32,
     pub background: Option<String>,
     pub border: Option<Border>,
     /// Between its edge and its text: top, right, bottom and left.

@@ -173,7 +173,7 @@ pub(in crate::ui) fn preview(o: &mut Vec<Command>, prst: &str, c: Rect, fill: u3
         let fill = t.tint(fill);
         let contours = t.contours.into_iter().map(|(p, closed)| (p.into_iter().map(|q| (c[0] + q.0, c[1] + q.1)).collect(), closed)).collect();
         let fill = t.fill.then_some(Paint::Solid(fill, 1.));
-        let stroke = t.line.then_some(Stroke { thickness: 1., color: line, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
+        let stroke = t.line.then_some(Stroke { thickness: 1., color: line, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: render::LineJoin::SHARP });
         o.push(Command::Figure(Box::new(Figure { contours, fill, stroke })));
     }
 }

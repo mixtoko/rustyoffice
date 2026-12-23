@@ -1761,7 +1761,7 @@ impl App {
         if preview && !no_printer {
             xb += self.button(o, "Abrir en el visor", xb, yb, 30., Action::PrintDialog(Press::Visor), t) + 4.;
         }
-        self.button(o, "Cancelar", xb, yb, 30., Action::PrintDialog(Press::Cancel), t);
+        self.dialog_button(o, "Cancelar", xb, yb, false, Action::PrintDialog(Press::Cancel), t);
         if preview && width > left + 120. {
             self.paint_preview_pane(o, &mut d, [x + left, y + 12., width - left - 12., height - 24.], t);
         }

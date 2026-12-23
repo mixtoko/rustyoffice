@@ -353,12 +353,13 @@ fn docx(body: &str, font: &str, size: f32, language: &str) -> Package {
     let levels: String = (0..9).map(|l| format!("<w:lvl w:ilvl=\"{l}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"{}\" w:hanging=\"360\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\"/></w:rPr></w:lvl>", ["•", "–"][l % 2], 720 + 360 * l)).collect();
     let numbering = format!("{X}<w:numbering xmlns:w=\"{W}\"><w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"hybridMultilevel\"/>{levels}</w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num></w:numbering>");
     Package::new(&[
-        ("[Content_Types].xml", &format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{t}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{t}.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{t}.numbering+xml\"/></Types>")),
+        ("[Content_Types].xml", &format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{t}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{t}.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"{t}.settings+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{t}.numbering+xml\"/></Types>")),
         ("_rels/.rels", &format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"word/document.xml\"/></Relationships>")),
-        ("word/_rels/document.xml.rels", &format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"{R}/numbering\" Target=\"numbering.xml\"/></Relationships>")),
+        ("word/_rels/document.xml.rels", &format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"{R}/numbering\" Target=\"numbering.xml\"/><Relationship Id=\"rId3\" Type=\"{R}/settings\" Target=\"settings.xml\"/></Relationships>")),
         ("word/document.xml", &format!("{X}<w:document xmlns:w=\"{W}\" xmlns:r=\"{R}\"><w:body>{body}<w:sectPr><w:pgSz w:w=\"{page_w}\" w:h=\"{page_h}\"/><w:pgMar w:top=\"1417\" w:right=\"1417\" w:bottom=\"1417\" w:left=\"1417\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>")),
         ("word/styles.xml", &format!("{X}<w:styles xmlns:w=\"{W}\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\" w:eastAsia=\"{f}\" w:cs=\"{f}\"/><w:sz w:val=\"{sz}\"/><w:szCs w:val=\"{sz}\"/><w:lang w:val=\"{language}\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>{styles}</w:styles>")),
         ("word/numbering.xml", &numbering),
+        ("word/settings.xml", &document::blank::settings()),
     ])
 }
 
@@ -907,5 +908,27 @@ mod tests {
         assert_eq!(civil(20_805), (2026, 12, 18));
         assert_eq!(civil(-1), (1969, 12, 31));
         assert_eq!(civil(11_016), (2000, 2, 29));
+    }
+
+    /// What the templates have changes with the language: names of sheets, formulas, dates.
+    #[test]
+    fn office_opens_them_in_every_language() {
+        let mut bad = vec![];
+        for l in crate::lang::Lang::ALL {
+            crate::lang::set_global(l);
+            for a in [Settings::default(), settings()] {
+                let blank = [("a blank document", blank_document(&a)), ("a blank workbook", blank_workbook(&a))].map(|(n, mut q)| (n, q.write().unwrap()));
+                for (n, b) in blank.into_iter().chain(BUILTIN.iter().map(|b| (b.name, builtin(b.sketch, &a)))) {
+                    bad.extend(interop::strict::problems(&b).into_iter().map(|e| format!("{n} in {l:?}: {e}")));
+                    // Without it Word opens them in compatibility mode.
+                    let mut q = Package::from_bytes(b).unwrap();
+                    if q.exists("word/document.xml") && !q.part("word/settings.xml").is_ok_and(|x| String::from_utf8_lossy(&x).contains("compatibilityMode")) {
+                        bad.push(format!("{n} in {l:?}: of no version of Word"));
+                    }
+                }
+            }
+        }
+        crate::lang::set_global(crate::lang::Lang::Es);
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 }

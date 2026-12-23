@@ -379,6 +379,22 @@ pub fn word_to_lo(f: &str, row: usize, col: usize, rows: usize, cols: usize) -> 
     (!o.is_empty()).then_some(o)
 }
 
+/// The picture of a date (`dd\/MM`) with each escaped character as it is shown: between quotes
+/// if it is a letter, which would be a part of the date.
+pub fn date_picture(p: &str) -> String {
+    let mut o = String::with_capacity(p.len());
+    let mut it = p.chars();
+    while let Some(c) = it.next() {
+        match if c == '\\' { it.next() } else { None } {
+            Some(x) if x.is_ascii_alphabetic() => o.extend(['\'', x, '\'']),
+            Some(x) => o.push(x),
+            None if c == '\\' => {}
+            None => o.push(c),
+        }
+    }
+    o
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
