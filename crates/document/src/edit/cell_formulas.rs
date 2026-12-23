@@ -199,14 +199,19 @@ fn set_instruction(x: &mut Elem, instr: &str) {
 }
 
 impl Editor {
-    /// Table, row and grid column of the cell of a paragraph.
-    fn cell_of(&self, p: u32) -> Option<(u32, usize, usize)> {
+    /// Table, row and cell of a paragraph.
+    fn around(&self, p: u32) -> Option<(&Elem, &Elem, &Elem)> {
         let r = self.root(p);
-        let path = r.path(p)?;
-        let k = (1..path.len()).rev().find(|n| r.at_path(&path[..*n]).is_some_and(|x| x.is("tc")))?;
+        let path = self.path(p)?;
+        let k = (2..path.len()).rev().find(|n| r.at_path(&path[..*n]).is_some_and(|x| x.is("tc")))?;
         let tc = r.at_path(&path[..k])?;
         let tr = r.at_path(&path[..k - 1]).filter(|x| x.is("tr"))?;
         let tbl = r.at_path(&path[..k - 2]).filter(|x| x.is("tbl"))?;
+        Some((tbl, tr, tc))
+    }
+    /// Table, row and grid column of the cell of a paragraph.
+    fn cell_of(&self, p: u32) -> Option<(u32, usize, usize)> {
+        let (tbl, tr, tc) = self.around(p)?;
         let row = tbl.elems().filter(|x| x.is("tr")).position(|x| x.id == tr.id)?;
         let col = row_cells(tr).into_iter().find(|c| c.1.id == tc.id)?.0;
         Some((tbl.id, row, col))
@@ -263,17 +268,24 @@ impl Editor {
     }
     /// The same, and how many gave something else.
     pub(super) fn work_out_formulas(&mut self, sel: Selection) -> R<(Selection, usize, usize)> {
-        // Paragraphs with a formula field, by table.
-        let mut jobs: Vec<(u32, Vec<u32>)> = vec![];
+        // Paragraphs with a formula field and their cell, by table.
+        let mut jobs: Vec<(u32, Vec<(u32, usize, usize)>)> = vec![];
+        // Where each table is in `jobs`, and which one each row is: both are counted only once.
+        let (mut tables, mut rows) = (HashMap::new(), HashMap::new());
         for p in self.ids.clone() {
             let Ok((_, _, x)) = self.place(p) else { continue };
             if !has_formula(&x) {
                 continue;
             }
-            let Some((tbl, _, _)) = self.cell_of(p) else { continue };
-            match jobs.iter_mut().find(|j| j.0 == tbl) {
-                Some(j) => j.1.push(p),
-                None => jobs.push((tbl, vec![p])),
+            let Some((tbl, tr, tc)) = self.around(p) else { continue };
+            let k = *tables.entry(tbl.id).or_insert_with(|| {
+                rows.extend(tbl.elems().filter(|x| x.is("tr")).enumerate().map(|(i, x)| (x.id, i)));
+                jobs.push((tbl.id, vec![]));
+                jobs.len() - 1
+            });
+            let col = row_cells(tr).into_iter().find(|c| c.1.id == tc.id).map(|c| c.0);
+            if let (Some(row), Some(col)) = (rows.get(&tr.id), col) {
+                jobs[k].1.push((p, *row, col));
             }
         }
         if jobs.is_empty() {
@@ -283,12 +295,11 @@ impl Editor {
         let r = self.step(sel, false, |e| {
             for (tbl, paragraphs) in jobs {
                 // Read once: a table may have a formula in each of its rows.
-                let Some(first) = paragraphs.first().copied() else { continue };
-                let Some(t) = e.root(first).find(tbl) else { continue };
+                let Some((first, ..)) = paragraphs.first().copied() else { continue };
+                let Some(t) = e.around(first).map(|x| x.0).filter(|t| t.id == tbl) else { continue };
                 let mut g = grid_of(t, e.decimal_at(first));
                 let comma = g.comma;
-                for p in paragraphs {
-                    let Some((_, row, col)) = e.cell_of(p) else { continue };
+                for (p, row, col) in paragraphs {
                     let (pp, i, mut x) = e.place(p)?;
                     let mut value = |instr: &str| {
                         let (f, pic) = parse_instruction(instr)?;
@@ -301,7 +312,7 @@ impl Editor {
                         changed += 1;
                         e.set_paragraph(pp, i, x);
                         // The next formulas see this result.
-                        let now = e.root(p).find(tbl).and_then(|t| t.elems().filter(|x| x.is("tr")).nth(row)).and_then(|tr| Some(cell_text(row_cells(tr).into_iter().find(|c| c.0 == col)?.1)));
+                        let now = e.around(p).map(|x| cell_text(x.2));
                         if let Some(x) = g.rows.get_mut(row).and_then(|r| r.get_mut(col)) {
                             *x = now.and_then(|t| parse_number_in(t.trim(), if comma { ',' } else { '.' }));
                         }
