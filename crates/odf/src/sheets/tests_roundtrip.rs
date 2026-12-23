@@ -142,9 +142,12 @@ fn links_protection_and_totals() {
 }
 
 #[test]
-fn an_average_with_deviations_is_a_formula() {
-    let (_, x, _) = sheet("<sheetData/><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"aboveAverage\" priority=\"1\" aboveAverage=\"0\" stdDev=\"2\"/></conditionalFormatting>");
-    has(&x, &["B2&lt;AVERAGE($B$2:$B$9)-2*STDEVP($B$2:$B$9)"]);
+fn an_average_with_deviations_is_a_formula_only_in_odf() {
+    let rule = |r: &str| sheet(&format!("<sheetData/><conditionalFormatting sqref=\"{r}\"><cfRule type=\"aboveAverage\" priority=\"1\" aboveAverage=\"0\" stdDev=\"2\"/></conditionalFormatting>"));
+    let (o, x, _) = rule("B2:B9");
+    has(&part(&o, "content.xml"), &["formula-is(AND(ISNUMBER([.B2]);[.B2]&lt;AVERAGE([.$B$2:.$B$9])-2*STDEVP([.$B$2:.$B$9])))"]);
+    has(&x, &["type=\"aboveAverage\" aboveAverage=\"0\" stdDev=\"2\""]);
+    has(&rule("C3 E5:F6").1, &["sqref=\"C3 E5:F6\"", "stdDev=\"2\""]);
 }
 
 #[test]
@@ -190,4 +193,24 @@ fn shapes_mirrored_and_turned() {
         has(&o, &[sign]);
         has(&x, &[&format!("<a:xfrm{f}>")]);
     }
+}
+
+/// Each line of a cell has its link, unless they are long ones and thousands of lines.
+#[test]
+fn links_of_many_lines() {
+    let make = |long: usize, lines: usize| {
+        let link = format!("S!B2{}", "x".repeat(long));
+        let cell = |r: u32, t: &str| format!("<row r=\"{r}\"><c r=\"A{r}\" t=\"inlineStr\"><is>{t}</is></c></row>");
+        let text = "a\n".repeat(lines);
+        let (o, _, _) = sheet(&format!(
+            "<sheetData>{}{}</sheetData><hyperlinks><hyperlink ref=\"A1\" location=\"S!B2\" tooltip=\"{link}\"/><hyperlink ref=\"A2\" location=\"S!B2\" tooltip=\"{link}\"/></hyperlinks>",
+            cell(1, &format!("<t>{text}b</t>")),
+            cell(2, &format!("<r><rPr><b/></rPr><t>{text}</t></r><r><t>b</t></r>"))
+        ));
+        let x = part(&o, "content.xml");
+        (x.len(), x.matches("<text:a ").count())
+    };
+    assert_eq!(make(0, 2).1, 6);
+    let (size, n) = make(100_000, 5000);
+    assert!(size < 3_000_000 && n == 2, "{size} {n}");
 }

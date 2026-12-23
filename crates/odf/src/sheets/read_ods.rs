@@ -3037,7 +3037,7 @@ impl Ods {
                         let Some(v) = c.attr("value") else { continue };
                         let dxf = c.attr("apply-style-name").map(|s| self.dxf(s));
                         let dxf = dxf.map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
-                        match condition_xml(v, &first_line) {
+                        match deviations(v, &sqref).or_else(|| condition_xml(v, &first_line)) {
                             Some((attr, inside)) => r = format!("<cfRule{attr}{stop}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
                             None => self.warning("Algún formato condicional no se pudo traducir."),
                         }
@@ -3230,6 +3230,23 @@ fn arguments(s: &str) -> Vec<String> {
 
 fn fx(s: &str) -> Option<String> {
     formulas::to_excel(&format!("of:={}", s.trim())).ok()
+}
+
+/// The formula of the cells so many deviations away from the average, for each cell and all of
+/// them: ODF has no other way to say it.
+pub(super) fn away_from_average(cell: &str, all: &str, above: bool, n: u32) -> String {
+    let (than, sign) = if above { ('>', '+') } else { ('<', '-') };
+    format!("formula-is(AND(ISNUMBER({cell});{cell}{than}AVERAGE({all}){sign}{n}*STDEVP({all})))")
+}
+/// The rule of such a formula, if it is of the cells in `sqref`: as a rule, the average is worked out once.
+fn deviations(v: &str, sqref: &[String]) -> Option<(String, String)> {
+    let (_, n) = v.rsplit_once("*STDEVP(")?.0.rsplit_once(['+', '-'])?;
+    let n: u32 = n.parse().ok().filter(|n| *n > 0)?;
+    let fixed = |c: &str| c.find(|c: char| c.is_ascii_digit()).map(|k| format!(".${}${}", &c[..k], &c[k..]));
+    let all: Vec<String> = sqref.iter().map(|r| r.split_once(':').unwrap_or((r, r))).map(|(a, b)| Some(format!("[{}:{}]", fixed(a)?, fixed(b)?))).collect::<Option<_>>()?;
+    let first = format!("[.{}]", sqref.first()?.split(':').next()?);
+    let above = v.contains('>');
+    (v == away_from_average(&first, &all.join("~"), above, n)).then(|| (format!(" type=\"aboveAverage\"{} stdDev=\"{n}\"", if above { "" } else { " aboveAverage=\"0\"" }), String::new()))
 }
 
 /// `calcext:condition` condition to `cfRule` attributes and content.

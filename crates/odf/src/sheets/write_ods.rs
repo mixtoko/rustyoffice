@@ -93,6 +93,8 @@ struct Xlsx {
     /// Sheet being written, and the arrays of all of them if any is dynamic.
     current: String,
     arrays: HashMap<String, super::arrays::Ranges>,
+    /// How much of `MAX_LINKS` is taken.
+    links_again: std::cell::Cell<usize>,
     /// Rich texts: index → runs (text, text style).
     rich_runs: HashMap<u32, Vec<(String, Option<String>)>>,
     text_styles: HashMap<String, String>,
@@ -163,9 +165,14 @@ fn cm(pt: f64) -> String {
     format!("{}cm", short(pt / 72. * 2.54))
 }
 
-/// Text of a cell as ODF paragraphs, with consecutive spaces and tabs. `link`: the attributes of its link.
-fn paragraphs(o: &mut String, t: &str, link: Option<&str>) {
-    for line in t.split('\n') {
+/// How much the links of cells of several lines take when each line has its own.
+const MAX_LINKS: usize = 32 << 20;
+
+/// Text of a cell as ODF paragraphs, with consecutive spaces and tabs. `link`: the attributes of its
+/// link, and whether every line has it or only the first.
+fn paragraphs(o: &mut String, t: &str, link: Option<(&str, bool)>) {
+    for (i, line) in t.split('\n').enumerate() {
+        let link = link.filter(|l| i == 0 || l.1).map(|l| l.0);
         o.push_str("<text:p>");
         if let Some(e) = link {
             o.push_str("<text:a");
@@ -376,6 +383,15 @@ struct C {
 }
 
 impl Xlsx {
+    /// Whether a link also goes in that many lines more. With megabytes of links, only in the first.
+    fn links_fit(&self, link: &str, lines: usize) -> bool {
+        let all = self.links_again.get().saturating_add(link.len().saturating_mul(lines));
+        let fit = all <= MAX_LINKS;
+        if fit {
+            self.links_again.set(all);
+        }
+        fit
+    }
     fn warning(&mut self, s: &str) {
         if self.warnings.len() < MAX_WARNINGS && !self.warnings.iter().any(|a| a == s) {
             self.warnings.push(s.into());
@@ -1878,17 +1894,21 @@ impl Xlsx {
         match (rich, text) {
             (Some(r), _) => {
                 // Rich text runs: one paragraph per line.
-                let (open, close) = match link {
+                let of = |l: Option<&str>| match l {
                     Some(l) => (format!("<text:p><text:a{l} xlink:type=\"simple\">"), "</text:a></text:p>"),
                     None => ("<text:p>".into(), "</text:p>"),
                 };
+                let every = link.is_some_and(|l| self.links_fit(l, r.iter().map(|x| x.0.matches('\n').count()).sum()));
+                let (open, mut close) = of(link);
+                let next = of(link.filter(|_| every));
                 t.push_str(&open);
                 for (x, s) in r {
                     let parts: Vec<&str> = x.split('\n').collect();
                     for (i, p) in parts.iter().enumerate() {
                         if i > 0 {
                             t.push_str(close);
-                            t.push_str(&open);
+                            t.push_str(&next.0);
+                            close = next.1;
                         }
                         if p.is_empty() {
                             continue;
@@ -1905,7 +1925,7 @@ impl Xlsx {
                 }
                 t.push_str(close);
             }
-            (None, Some(x)) => paragraphs(t, &x, link),
+            (None, Some(x)) => paragraphs(t, &x, link.map(|l| (l, self.links_fit(l, x.matches('\n').count())))),
             _ => {}
         }
         t.push_str(if covered { "</table:covered-table-cell>" } else { "</table:table-cell>" });
@@ -2069,8 +2089,7 @@ impl Xlsx {
                             let c = format!("[.{}{}]", col_letters(ranges[0].1), ranges[0].0 + 1);
                             let all: Vec<String> = ranges.iter().map(|r| format!("[.${}${}:.${}${}]", col_letters(r.1), r.0 + 1, col_letters(r.3), r.2 + 1)).collect();
                             let all = all.join("~");
-                            let (than, sign) = if top { ('>', '+') } else { ('<', '-') };
-                            break 'rule Some(cond(format!("formula-is(AND(ISNUMBER({c});{c}{than}AVERAGE({all}){sign}{n}*STDEVP({all})))")));
+                            break 'rule Some(cond(super::read_ods::away_from_average(&c, &all, top, n)));
                         }
                         let same = r.attr("equalAverage").is_some_and(|x| x == "1" || x == "true");
                         Some(cond(match (top, same) {
