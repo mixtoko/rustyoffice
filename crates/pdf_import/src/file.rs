@@ -974,7 +974,12 @@ fn trailer_part(d: Dict) -> Dict {
         }
         // What came out counts, also when it failed.
         let mut used = 0;
-        let r = filters::decode_counting(&s.raw, &s.dict, filters::MAX_OUTPUT.min(left), &mut used).ok();
+        let r = filters::decode_counting(&s.raw, &s.dict, filters::plain_limit(s.raw.len()).min(left), &mut used);
+        if r == Err(filters::Error::TooLarge) {
+            // It is left out: that is told.
+            self.exhausted.set(true);
+        }
+        let r = r.ok();
         self.inflated.set(self.inflated.get().saturating_add(used));
         r
     }

@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	tem um valor de um campo que não exist
 usa una función que no se conoce aquí	usa uma função que aqui não se conhece
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
+ahí no se puede marcar	aí não é possível marcar
+hay una marca de censura cuyo sitio no se sabe	há uma marca de ocultação cujo lugar não se conhece
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram guardadas: em conjunto ocupam demasiado.
 El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as células de uma tabela não é guardado em ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto à volta são guardadas no seu lugar do texto, sem texto à volta.
@@ -1067,10 +1069,14 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Os ícones escolhidos um a um num formato condicional são guardados em ODS como os do seu conjunto.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos com permissão de uma folha protegida não são guardados em ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer numa folha protegida é guardado em ODS só em parte: ordenar, formatar e os intervalos com permissão não.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algumas letras do PDF veem-se, mas o ficheiro não diz quais são: não se podem procurar nem corrigir
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	faltam letras do PDF: o ficheiro não traz o seu desenho nem diz quais são
 la selección coge solo una parte de una sección con nombre: selecciónala entera	a seleção abrange só uma parte de uma secção com nome: selecione-a inteira
 las columnas no van dentro de una tabla: selecciona también texto de fuera	as colunas não vão dentro de uma tabela: selecione também texto de fora
 la tabla es demasiado grande	a tabela é demasiado grande
 las formas dibujadas en las páginas de notas se pierden	as formas desenhadas nas páginas de notas perdem-se
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	a posição está protegida: retira-se em Posição, tamanho e efeitos (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	o tamanho está protegido: retira-se em Posição, tamanho e efeitos (F4)
 Un campo calculado solo puede ir en los valores	Um campo calculado só pode ficar nos valores
 Escribe el nombre del campo	Escreva o nome do campo
 Ese campo no es calculado	Esse campo não é calculado

@@ -156,12 +156,23 @@ pub struct Font {
     pub matrix: [f64; 6],
     /// Ascent and descent as fractions of the size.
     pub ascent: f32,
-    /// The font is Type 3: its size is guessed from its matrix.
     pub type3: bool,
+    /// The size of its letters at size 1: 1, but in Type 3 fonts, where it is a guess.
+    pub em: f64,
+    /// How a Type 3 font draws each letter.
+    pub drawings: Option<Drawings>,
     /// The program in the file, if there is one.
     pub source: Option<Source>,
     /// The code of each character.
     codes: OnceCell<HashMap<char, u32>>,
+}
+
+/// The contents that draw the letters of a Type 3 font.
+#[derive(Debug)]
+pub struct Drawings {
+    /// By code: references to streams.
+    pub letters: HashMap<u8, Obj>,
+    pub resources: Option<Rc<Dict>>,
 }
 
 /// Codes to characters, as a simple font keeps them.
@@ -276,6 +287,8 @@ impl Font {
             matrix: [0.001, 0., 0., 0.001, 0., 0.],
             ascent: 0.905,
             type3: false,
+            em: 1.,
+            drawings: None,
             source: None,
             codes: OnceCell::new(),
         }
@@ -358,7 +371,7 @@ impl Font {
             }
             // Reading the widths is work, like playing a content.
             f.spend((widths.len() + w_items) * 8);
-            return Font { kind: Kind::Cid { cmap, text: to_unicode.map(|m| m.text).unwrap_or_default(), widths, dw }, style, matrix: [0.001, 0., 0., 0.001, 0., 0.], ascent, type3: false, source, codes: OnceCell::new() };
+            return Font { kind: Kind::Cid { cmap, text: to_unicode.map(|m| m.text).unwrap_or_default(), widths, dw }, style, matrix: [0.001, 0., 0., 0.001, 0., 0.], ascent, type3: false, em: 1., drawings: None, source, codes: OnceCell::new() };
         }
 
         // Simple fonts.
@@ -435,6 +448,13 @@ impl Font {
                 }
             }
         }
+        let procs = d.get(b"CharProcs").filter(|_| type3).map(|x| f.resolve(x));
+        let drawings = procs.as_ref().and_then(|p| p.as_dict()).filter(|p| f.spend(p.0.len().saturating_mul(16))).map(|p| {
+            let by_name: HashMap<&[u8], &Obj> = p.0.iter().filter(|x| matches!(x.1, Obj::Ref(..))).map(|x| (&x.0[..], &x.1)).collect();
+            let letters = names.iter().filter_map(|(c, n)| Some((*c, (*by_name.get(&n[..])?).clone()))).collect();
+            let resources = d.get(b"Resources").map(|x| f.resolve(x)).and_then(|x| x.as_dict().cloned()).map(Rc::new);
+            Drawings { letters, resources }
+        });
         let source = desc_dict.as_ref().filter(|_| !type3).and_then(|x| embed::file(f, x)).map(|file| {
             let enc = text.iter().map(|t| t.as_deref().and_then(|t| t.chars().next())).collect();
             Source { file, name: without_tag(&base_font).into(), codes: Codes::Simple { names, enc, given, symbolic, guess: vec![] } }
@@ -479,6 +499,10 @@ impl Font {
                 *w = m as f32;
             }
         }
+        if type3 {
+            // What is not said takes no room.
+            widths = [missing.unwrap_or(0.) as f32; 256];
+        }
         if let Some(ws) = d.get(b"Widths").map(|x| f.resolve(x)) {
             let first = num(d.get(b"FirstChar")).unwrap_or(0.) as i64;
             for (k, w) in ws.as_array().unwrap_or(&[]).iter().take(512).enumerate() {
@@ -493,18 +517,22 @@ impl Font {
         for w in widths.iter_mut() {
             *w = *w / 1000. * scale;
         }
+        let mut em = if type3 { (matrix[3].abs() * 1000.).clamp(0.01, 100.) } else { 1. };
         if type3 {
             // Their bounding box is the closest thing to an em.
             let bb: Vec<f64> = d.get(b"FontBBox").map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect())).unwrap_or_default();
             if bb.len() == 4 {
-                let em = 1. / (matrix[3].abs() * 1000.);
-                let h = (bb[3] - bb[1]).abs() / 1000. / em.max(1e-9);
+                let h = (bb[3] - bb[1]).abs() * matrix[3].abs();
+                if h > 1e-6 && h.is_finite() {
+                    // A box somewhat larger or smaller than the letters is usual.
+                    em = if (0.3..3.).contains(&h) { 1. } else { h.clamp(0.01, 5000.) };
+                }
                 if h > 0.05 && h < 20. {
                     ascent = (bb[3].max(0.) * matrix[3].abs()) as f32;
                 }
             }
         }
-        Font { kind: Kind::Simple { text: shared(text), widths }, style, matrix, ascent: ascent.clamp(0.3, 1.5), type3, source, codes: OnceCell::new() }
+        Font { kind: Kind::Simple { text: shared(text), widths }, style, matrix, ascent: ascent.clamp(0.3, 1.5), type3, em, drawings, source, codes: OnceCell::new() }
     }
 
     /// Advance of a code, at size 1.

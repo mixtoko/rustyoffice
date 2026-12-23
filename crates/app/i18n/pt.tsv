@@ -4097,6 +4097,21 @@ Fecha (MDA)	Data (MDA)
 ese archivo está abierto en otra ventana	esse ficheiro está aberto noutra janela
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arraste sobre o que deve ser ocultado; Esc para terminar
+El texto de las imágenes no se busca: márcalo arrastrando	O texto das imagens não é procurado: marque-o arrastando
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Há marcas de ocultação num modelo global: retire-as de lá e ponha-as nas páginas
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	As zonas marcadas para ocultar não tapam nada: o que está por baixo vê-se e pode ser copiado
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	O que foi tapado ainda se lê noutras linhas ou ligações: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Páginas que vão como imagem, porque algo não podia ser retirado com segurança: {}
+Zona marcada para censurar: no tapa nada	Zona marcada para ocultar: não tapa nada
+no se puede censurar	não é possível ocultar
+Censurar	Ocultar
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Exportar um PDF com texto ocultado, com as páginas marcadas como imagem…
+Marcar zonas arrastrando	Marcar zonas arrastando
+Ese archivo está abierto: elige otro para el PDF censurado	Esse ficheiro está aberto: escolha outro para o PDF com texto ocultado
+En el archivo se ve y se puede copiar.	No ficheiro vê-se e pode ser copiado.
+Enviar igualmente	Enviar mesmo assim
+Hay zonas marcadas para censurar	Há zonas marcadas para ocultar
 Cambiar…	Alterar…
 Asignar	Atribuir
 Cambiar los atajos de teclado	Alterar os atalhos de teclado
@@ -4127,6 +4142,11 @@ tecla::Espacio	Espaço
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arraste na página para a desenhar. Um clique coloca-a com o tamanho normal; Enter permite escrever o tamanho; Esc cancela.
 Aquí no se puede dibujar: empieza dentro de la página	Não é possível desenhar aqui: comece dentro da página
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para um gráfico, escolha colunas com as mesmas linhas, ou linhas com as mesmas colunas
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	o tipo de letra {} do PDF não tem «{}»: essa linha é escrita com {}, que é parecido
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	O original não é alterado. Um novo PDF leva o que corrigiu; um desenho ODG, além disso, pode continuar a ser editado.
+Guardar como ODG…	Guardar como ODG…
+{} corregido	{} corrigido
+¿Cómo quieres guardar este PDF?	Como quer guardar este PDF?
 Apellidos	Apelido
 Código postal	Código postal
 Elegir archivo…	Escolher ficheiro…
@@ -4182,10 +4202,21 @@ Este objeto solo se puede copiar como imagen: no se ha cortado	Este objeto só p
 1 imagen	1 imagem
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualquer pessoa poderá ler a cópia. Um PDF protege-se com a sua própria palavra-passe no separador Segurança, ao exportá-lo.
 Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.
+Proteger el tamaño	Proteger o tamanho
+Proteger la posición	Proteger a posição
+Posición y tamaño protegidos	Posição e tamanho protegidos
+Posición y tamaño sin proteger	Posição e tamanho sem proteção
+Quitar la protección de posición y tamaño	Retirar a proteção da posição e do tamanho
+Proteger posición y tamaño	Proteger posição e tamanho
 Campo calculado…	Campo calculado…
 Campo calculado	Campo calculado
 Cambiar la fórmula…	Alterar a fórmula…
 Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	É calculado com as somas dos outros campos em cada célula da tabela. Um nome com espaços pode ficar entre plicas.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} já existe e é outro tipo de ficheiro: não é substituído. O documento vem primeiro e o resultado depois.
+Guía de uso	Guia de utilização
+No hay ningún tema con esas palabras	Não há nenhum tema com essas palavras
+Cierra antes el cuadro que hay debajo	Feche antes a janela que está por baixo
+Abre antes un documento de {}	Abra antes um documento do {}
+Ahora no se puede: haz antes lo que dicen los pasos	Agora não é possível: faça antes o que dizem os passos
 Suprarrayado	Linha por cima
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	O Word não tem linha por cima e não a mostrará. Em ODT vê-se também no LibreOffice.

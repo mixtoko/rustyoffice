@@ -42,8 +42,8 @@ impl SlidesView {
         if self.sel.len() != 1 || self.text.is_some() {
             return None;
         }
-        // Lines are moved by their ends, not by a box.
-        let f = self.shape(self.sel[0]).filter(|f| !f.line)?;
+        // Lines are moved by their ends, not by a box. What is protected is not held by any.
+        let f = self.shape(self.sel[0]).filter(|f| !f.line && !f.lock.size)?;
         if self.rotation_handle(f).is_some_and(|p| (p.0 - x).abs() <= 7. && (p.1 - y).abs() <= 7.) {
             return Some((f.id, ROTATION_HANDLE));
         }
@@ -86,6 +86,7 @@ impl SlidesView {
         }
         match self.shape_at(sx, sy).and_then(|id| self.shape(id)) {
             Some(f) if !f.track.is_empty() => Cursor::Text,
+            Some(f) if f.lock.place => Cursor::Arrow,
             Some(_) => Cursor::Hand,
             None => match self.guide_grab(x, y) {
                 Some(Gesture::Guide { vertical, .. }) => if vertical { Cursor::ColResize } else { Cursor::RowResize },
@@ -405,6 +406,12 @@ impl App {
         let Some((v, _)) = self.slides_view() else { return (false, Cursor::Arrow) };
         let (sx, sy) = v.to_slide(x, y);
         let c = match v.gesture.clone() {
+            // With Ctrl it is a copy that moves.
+            Gesture::Move { .. } if !still && !v.extra.mods.ctrl && v.held() => {
+                v.gesture = Gesture::Nothing;
+                self.notify(super::protect::HELD);
+                return (true, Cursor::Arrow);
+            }
             Gesture::Move { from, write, .. } => {
                 let shift = v.extra.mods.shift;
                 let d = if still { (0., 0.) } else { (sx - from.0, sy - from.1) };

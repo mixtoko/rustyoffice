@@ -9,7 +9,7 @@ use std::collections::{BTreeSet, HashMap};
 
 /// What Excel lets be typed in a cell.
 const MAX_FORMULA: usize = 8_192;
-/// Bytes of all the formulas times the cells they are computed in.
+/// Bytes of all the formulas, and fields of the table, times the cells they are computed in.
 const MAX_WORK: usize = 400_000_000;
 const UNKNOWN: &str = "La fórmula de un campo calculado usa algo que no es un campo de la tabla";
 
@@ -159,7 +159,7 @@ impl Program {
     }
     /// That it can be computed in so many cells.
     pub fn check(&self, cells: usize) -> Result<(), String> {
-        if cells.saturating_mul(self.bytes) > MAX_WORK { Err("La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas".into()) } else { Ok(()) }
+        if self.bytes > 0 && cells.saturating_mul(self.bytes + self.size) > MAX_WORK { Err("La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas".into()) } else { Ok(()) }
     }
     /// The value of a field, with the sums of [`Program::columns`].
     pub fn value(&self, l: &Workbook, sheet: usize, field: usize, sums: &dyn Fn(usize) -> f64) -> Value {

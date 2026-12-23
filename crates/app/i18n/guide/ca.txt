@@ -1,0 +1,158 @@
+= writer
+* Posar una capçalera amb el logotip | paper amb membret, encapçalament
+Escriu el nom i l'adreça.
+Si és només per a la primera pàgina, marca {}.
+* Numerar les pàgines | número de pàgina, peu de pàgina
+Tria {} o {}.
+* Numerar des de la segona pàgina | portada sense número, desplaçament de pàgina
+Posa el número al peu.
+Marca {}: la portada es queda sense número.
+Perquè la segona sigui la 1, escriu 0 a {}.
+* Fer un índex | taula de continguts, sumari
+Dona a cada títol el seu estil: {} 1, {} 2…
+Posa el cursor on va i tria {}.
+Quan canviïs els títols, actualitza'l.
+* Numerar els títols | esquema de numeració, llista multinivell, 1.1
+Dona a cada títol el seu estil: {} 1, {} 2…
+* Posar una pàgina en horitzontal | apaïsada, orientació, estil de pàgina
+Selecciona el que va en aquesta pàgina.
+Tria {}.
+* Escriure en columnes | diari, butlletí
+Per continuar a la columna següent:
+* Fer cartes per a moltes persones | combinar correspondència, circular, camps de base de dades
+Prem {} i busca el full de càlcul amb les dades.
+Posa el cursor al text i prem els camps que hi van.
+A {}, tria si vols un document o PDF.
+* Imprimir etiquetes o targetes | adhesius, targetes de visita
+* Corregir entre diverses persones | control de canvis, revisió, comentaris
+Des d'aquí, el que es canvia queda marcat.
+Per dir alguna cosa sense canviar el text:
+Accepta o rebutja cada canvi.
+* Comparar dues versions | diferències entre documents
+Obre la versió nova i tria després l'antiga.
+* Posar una nota al peu | nota final, referència
+Posa el cursor darrere de la paraula.
+Per canviar els números o el lloc:
+* Repetir els títols d'una taula | capçalera de taula a cada pàgina
+Posa el cursor a la taula.
+Marca {}.
+* Envoltar una imatge amb text | ajust de línia, ancoratge, disseny
+Prem la imatge amb el botó dret i tria {}.
+Tria {} i arrossega la imatge al seu lloc.
+* Enganxar sense colors ni tipus de lletra | treure el format directe, text sense format
+Si ja està enganxat, selecciona'l.
+* Tapar dades abans d'enviar | censura, anonimitzar
+Selecciona la dada i tria {}.
+Al mateix menú, tria {}.
+= calc
+* Fixar la fila de títols | immobilitzar subfinestres, congelar
+Per fixar més, ves a la primera cel·la que es mou.
+* Imprimir en una pàgina | ajustar, escala, reduir
+Tria {} i escriu 1 a {}.
+Deixa {} buit si la llista és llarga.
+* Repetir els títols en imprimir | files per repetir, imprimir títols
+A {} escriu 1:1.
+* Imprimir només una part | àrea, interval d'impressió
+Selecciona les cel·les.
+* Veure només algunes files | filtre automàtic, autofiltre
+Ves a la llista.
+Prem la fletxa d'una columna i deixa marcat el que vols veure.
+* Ordenar una llista | alfabèticament, per data
+Ves a la llista.
+Marca {} i tria la columna.
+* Acolorir segons el valor | format condicional, semàfors
+Selecciona les cel·les.
+Tria la condició i el color.
+* Triar d'una llista a la cel·la | desplegable, validesa, validació
+Selecciona les cel·les.
+A {} tria {}.
+A {} escriu els valors o l'interval on són.
+* Buscar una dada en una altra taula | {}, {}, {}
+Busca {}: demana la dada, la columna on buscar-la i la columna del resultat.
+* Resumir una llista | taula dinàmica, pilot de dades
+Ves a la llista.
+Arrossega els camps a {}, {} i {}.
+* Fer un gràfic | diagrama, barres, línies
+Selecciona les dades amb els seus títols.
+Fes doble clic al gràfic per canviar-lo.
+* Conservar els zeros del davant | codi postal, telèfon, format de text
+Selecciona les cel·les abans d'escriure.
+Tria {}.
+* Separar nom i cognoms | text en columnes, dividir
+Selecciona la columna.
+Marca el que els separa.
+* Treure les files repetides | duplicats, únics
+Ves a la llista.
+* Protegir les fórmules | bloquejar cel·les, contrasenya de full
+Selecciona les cel·les que sí que es poden canviar.
+A {}, desmarca {}.
+= impress
+* Escriure notes per a qui presenta | notes de l'orador, pàgina de notes
+Escriu a sota de la diapositiva.
+Per imprimir-les, tria {} a {}.
+* Llegir les notes mentre es presenta | consola del presentador, dues pantalles
+Prem C: es veuen les notes, el rellotge i la diapositiva que ve.
+* Numerar les diapositives | número, data, peu de pàgina
+Marca {} i prem {}.
+* Canviar l'aspecte de totes | tema, plantilla, fons
+Per canviar només els colors o la lletra:
+* Posar el logotip a totes | patró, diapositiva mestra
+Per tornar a les diapositives:
+* Fer que alguna cosa aparegui en prémer | animació, efecte d'entrada
+Selecciona l'objecte i tria l'efecte.
+* Animar el pas d'una a l'altra | transició, esvaïment
+Tria l'efecte i després {}.
+* Presentar sense tocar res | automàtica, quiosc, bucle, temporitzador
+Passa les diapositives al teu ritme: es desa el temps de cadascuna.
+Marca {}.
+* Posar un vídeo o música | àudio, multimèdia, pel·lícula
+Amb l'objecte triat, digues quan comença i quan s'atura.
+* Portar diapositives d'una altra presentació | importar, reutilitzar
+Tria {}.
+* Saltar a una altra diapositiva | botó, interacció, hiperenllaç
+Selecciona l'objecte que farà de botó.
+Tria {}.
+* Canviar de 16:9 a 4:3 | mida, format de diapositiva
+Tria la mida i marca {}.
+* Imprimir-ne diverses a cada full | fullets, documents
+A {} tria quantes en van a cada pàgina.
+* Saltar-se algunes diapositives | amagar, presentació personalitzada
+Per tenir diverses versions de la mateixa:
+* Canviar l'ordre | moure diapositives, vista general
+Arrossega-les al seu lloc.
+= draw
+* Unir dues formes amb una línia | connector, organigrama, diagrama de flux
+Arrossega d'una forma a l'altra: la línia les segueix quan es mouen.
+* Emplenar un PDF | formulari
+* Unir diversos PDF o treure pàgines | combinar, fusionar, dividir
+Obre el primer.
+Per treure la que es veu:
+* Signar un PDF | signatura digital, certificat
+* Desar com a imatge | PNG, JPG, SVG
+* Alinear i repartir formes | distribuir, espaiat
+Selecciona'n diverses, prement amb Maj.
+* Posar una cosa davant o darrere | ordre, portar al davant
+* Moure diverses formes alhora | agrupar
+Selecciona-les, prement amb Maj.
+Per canviar-ne una de sola:
+* Escriure en una forma | text, etiqueta
+Fes doble clic a la forma i escriu.
+* Emplenar amb un degradat o una imatge | àrea, trama, transparència
+Selecciona la forma.
+* Dibuixar a escala | cotes, mides, plànol
+A {} escriu, per exemple, 1 : 100.
+Arrossega per mesurar.
+* Canviar el paper | mida, A3, horitzontal
+* Treballar amb capes | amagar, bloquejar
+* Col·locar amb precisió | graella, guies, posició i mida
+* Sumar o retallar formes | unir, restar, intersecar
+Selecciona'n dues i tria {} o {}.
+= writer calc impress draw
+* Desar com a PDF | exportar, PDF/A
+Tria les pàgines i prem {}.
+* Cercar i reemplaçar | substituir
+* Posar una contrasenya | xifrar, protegir el fitxer
+Apunta-la: si s'oblida, el fitxer no es pot obrir.
+* Revisar l'ortografia | corrector, diccionari, idioma
+Si falta l'idioma, baixa'l.
+* Trobar una ordre o canviar-ne la drecera | personalitzar el teclat

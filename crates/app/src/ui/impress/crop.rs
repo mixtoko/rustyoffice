@@ -169,6 +169,7 @@ impl App {
         let Some(v) = self.slides() else { return };
         v.leave_text();
         match v.sel[..] {
+            [id] if v.shape(id).is_some_and(|f| f.look.crop.is_some() && f.lock.size) => self.notify(super::protect::SIZED),
             [id] if v.shape(id).is_some_and(|f| f.look.crop.is_some()) => v.extra.crop = Some(id),
             _ => self.notify("Elige antes una imagen para recortarla"),
         }

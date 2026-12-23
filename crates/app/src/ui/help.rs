@@ -6,6 +6,8 @@ use crate::component::Component;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Ay {
     Menu,
+    /// What people want to do, step by step (F1).
+    Guide,
     About,
     Donate,
     Code,
@@ -55,6 +57,7 @@ impl App {
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, options(donate));
             }
+            Ay::Guide => self.open_guide(),
             Ay::About => self.prompt = Some(about(self.suite.component, donate)),
             Ay::Donate => return donate.map(|u| WindowCommand::OpenExternal(u.into())),
             Ay::Code => return support::link(support::REPOSITORY).map(|u| WindowCommand::OpenExternal(u.into())),

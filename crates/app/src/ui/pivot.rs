@@ -622,7 +622,7 @@ impl App {
         for k in 0..4u8 {
             let bx = cx + (k % 2) as f32 * (cw + 8.);
             let by = ly + (k / 2) as f32 * (ch + 10.);
-            self.label(o, BOXES[k as usize], bx, by + 8., SIZE, t.muted, false);
+            self.label(o, crate::lang::trc("menú", BOXES[k as usize]), bx, by + 8., SIZE, t.muted, false);
             let c = [bx, by + 20., cw, ch - 20.];
             let over = inside(c, self.mouse.0, self.mouse.1);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over && grabbed.is_some() { t.active_header } else { t.field } });

@@ -1,10 +1,14 @@
 //! What a click does: web pages, other slides and moves of the show, in texts and whole shapes.
 //! The model has them as text: an address, `#slide:` and a position from zero, or `#show:` and
-//! the name PowerPoint gives to the move.
+//! the name PowerPoint gives to the move. The text shown while the pointer is over it, if there is
+//! one, goes after a `TIP`.
 use super::dom::{xml_escape, El};
 use super::model::Pres;
 use ooxml::xml::Node;
 
+const TIP: char = '\u{1f}';
+/// Most letters of that text.
+const MAX_TIP: usize = 500;
 const SLIDE: &str = "#slide:";
 const SHOW: &str = "#show:";
 const ACTION: &str = "#action?jump=";
@@ -18,9 +22,22 @@ fn jump(s: &str) -> Option<(&'static str, &'static str)> {
 fn slide(s: &str) -> Option<usize> {
     s.strip_prefix(SLIDE)?.parse().ok()
 }
+/// Where a link leads and the text it shows.
+fn split(link: &str) -> (&str, Option<&str>) {
+    link.split_once(TIP).map_or((link, None), |(l, t)| (l, Some(t)))
+}
+fn with_tip(link: String, tip: Option<&str>) -> String {
+    match tip.map(str::trim).filter(|t| !t.is_empty()) {
+        Some(t) => link + &format!("{TIP}{}", t.chars().filter(|c| *c != TIP).take(MAX_TIP).collect::<String>()),
+        None => link,
+    }
+}
 /// An `a:hlinkClick`; `rel` gives the target of a relationship and whether it is external, and
 /// `place` the position of the slide in a part.
 pub fn from_pptx(h: &Node, rel: impl Fn(&str) -> Option<(String, bool)>, place: impl Fn(&str) -> Option<usize>) -> Option<String> {
+    bare_from_pptx(h, rel, place).map(|l| with_tip(l, h.attr("tooltip")))
+}
+fn bare_from_pptx(h: &Node, rel: impl Fn(&str) -> Option<(String, bool)>, place: impl Fn(&str) -> Option<usize>) -> Option<String> {
     let a = h.attr("action").unwrap_or("").trim().to_ascii_lowercase();
     if let Some(j) = a.strip_prefix("ppaction://hlinkshowjump?jump=") {
         return MOVES.iter().find(|m| m.0 == j).map(|m| format!("{SHOW}{}", m.0));
@@ -33,7 +50,15 @@ pub fn from_pptx(h: &Node, rel: impl Fn(&str) -> Option<(String, bool)>, place: 
     (external && known && (ooxml::is_safe_link(&target) || ooxml::is_file_link(&target))).then_some(target)
 }
 /// `a:hlinkClick` for a link; `rel` adds a relationship (type, target, external) and gives its id.
-pub fn to_pptx(link: &str, slides: usize, mut rel: impl FnMut(&str, &str, bool) -> String) -> Option<String> {
+pub fn to_pptx(link: &str, slides: usize, rel: impl FnMut(&str, &str, bool) -> String) -> Option<String> {
+    let (link, tip) = split(link);
+    let x = bare_to_pptx(link, slides, rel)?;
+    Some(match tip {
+        Some(t) => format!("{} tooltip=\"{}\"/>", x.trim_end_matches("/>"), xml_escape(t)),
+        None => x,
+    })
+}
+fn bare_to_pptx(link: &str, slides: usize, mut rel: impl FnMut(&str, &str, bool) -> String) -> Option<String> {
     if let Some(j) = jump(link) {
         return Some(format!("<a:hlinkClick r:id=\"\" action=\"ppaction://hlinkshowjump?jump={}\"/>", j.0));
     }
@@ -67,6 +92,7 @@ pub fn page_name(p: &Pres, k: usize) -> Option<String> {
 }
 /// The address of a text link.
 pub fn odf_href(link: &str, p: &Pres) -> Option<String> {
+    let link = split(link).0;
     if let Some(k) = slide(link) {
         return Some(format!("#{}", page_name(p, k)?));
     }
@@ -79,11 +105,21 @@ pub fn odf_href(link: &str, p: &Pres) -> Option<String> {
     }
     ooxml::is_file_link(link).then(|| odf_file(link))
 }
+/// Its text while the pointer is over it, as an attribute after a space: `office:title` in a
+/// link, and one of our own where ODF has no place for it.
+pub fn odf_tip(link: &str, name: &str) -> String {
+    split(link).1.map_or(String::new(), |t| format!(" {name}=\"{}\"", xml_escape(t)))
+}
+/// The address of a link of ODF with its text.
+pub fn from_a(e: &El, pages: &[String]) -> Option<String> {
+    from_href(e.attr("xlink:href")?, pages).map(|l| with_tip(l, e.attr("office:title")))
+}
 /// What goes inside a shape that is clicked.
 pub fn odf_listener(link: Option<&String>, p: &Pres) -> String {
-    let one = |a: &str| format!("<office:event-listeners><presentation:event-listener script:event-name=\"dom:click\" presentation:action=\"{a}/></office:event-listeners>");
     let Some(link) = link else { return String::new() };
-    if let Some(j) = jump(link) {
+    let tip = odf_tip(link, "ro:tooltip");
+    let one = |a: &str| format!("<office:event-listeners><presentation:event-listener script:event-name=\"dom:click\"{tip} presentation:action=\"{a}/></office:event-listeners>");
+    if let Some(j) = jump(split(link).0) {
         return one(&format!("{}\"", j.1));
     }
     odf_href(link, p).map_or(String::new(), |h| one(&format!("show\" xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onRequest\"", xml_escape(&h))))
@@ -115,8 +151,9 @@ pub fn from_href(h: &str, pages: &[String]) -> Option<String> {
 /// What a click on a shape does, from its event listeners.
 pub fn from_listeners(e: &El, pages: &[String]) -> Option<String> {
     let l = e.child("office:event-listeners")?.all_items("presentation:event-listener").find(|l| l.attr("script:event-name").is_some_and(|n| n.ends_with("click")))?;
-    match l.attr("presentation:action")? {
+    let link = match l.attr("presentation:action")? {
         "show" => from_href(l.attr("xlink:href")?, pages),
         a => MOVES.iter().find(|m| m.1 == a).map(|m| format!("{SHOW}{}", m.0)),
-    }
+    };
+    link.map(|k| with_tip(k, l.attr("ro:tooltip")))
 }

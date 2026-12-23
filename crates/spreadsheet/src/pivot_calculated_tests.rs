@@ -142,3 +142,17 @@ fn many_that_use_the_one_before() {
     d.extra[0].by = By::Formula(deep);
     let _ = crate::pivot::compute(&l, &d);
 }
+/// Choosing the biggest ones computes the formula for all of them, few as those left may be.
+#[test]
+fn too_much_to_put_in_order() {
+    let rows: Vec<String> = std::iter::once("Cliente;Producto;Ventas;Unidades".to_string()).chain((0..2_000).map(|i| format!("c{i};x;{i};1"))).collect();
+    let (l, _) = workbook(&rows.iter().map(|r| r.as_str()).collect::<Vec<_>>());
+    let mut d = Definition { origin: Range::read("A1:D2001").unwrap(), ..def() };
+    d.extra.push(Extra { name: "x".into(), base: usize::MAX, by: By::Formula("Ventas".into()) });
+    d.values = vec![Data::new(4, Function::Sum)];
+    d.top.insert(0, Top { count: 2, smallest: false, by: 0 });
+    let c = crate::pivot::compute(&l, &d).unwrap();
+    assert!(c.cells.iter().any(|x| x.2 == Value::Num(1_999.)));
+    d.extra[0].by = By::Formula(format!("Ventas{}+1", " ".repeat(300_000)));
+    assert!(crate::pivot::compute(&l, &d).is_err());
+}

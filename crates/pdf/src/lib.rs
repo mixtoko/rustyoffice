@@ -1,6 +1,7 @@
 //! Writes already laid-out pages into a PDF with text that can be searched and copied.
 mod archive;
 mod options;
+pub mod redact;
 mod fonts;
 pub mod tags;
 pub mod forms;
@@ -601,6 +602,45 @@ impl State<'_> {
                 }
                 s.push_str("Q\n");
             }
+            Some(Paint::Rectangular { m, focus, stops }) if !stops.is_empty() => {
+                s.push_str("q ");
+                path(s);
+                s.push_str("W* n ");
+                let same = stops.iter().all(|q| q.2 == stops[0].2);
+                let bands = if same { 1 } else { 16 };
+                let opaque = same && stops[0].2 >= 1.;
+                let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
+                for i in 0..bands {
+                    let (t0, t1) = (i as f32 / bands as f32, (i + 1) as f32 / bands as f32);
+                    if i == 0 && focus[2] > focus[0] && focus[3] > focus[1] {
+                        // Inside, all of the first colour.
+                        let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
+                        s.push_str("q ");
+                        overlay(s, stops[0].2);
+                        paint_at(s, stops[0].1, false, self.w.grey);
+                        s.push(' ');
+                        for (k, q) in [at(focus[0], focus[1]), at(focus[2], focus[1]), at(focus[2], focus[3]), at(focus[0], focus[3])].into_iter().enumerate() {
+                            digits(s, &[q.0, q.1]);
+                            s.push_str(if k == 0 { "m " } else { "l " });
+                        }
+                        s.push_str("f Q ");
+                    }
+                    let function = self.function(stops);
+                    for (v, a, b) in Paint::sides(m, focus, t0, t1, opaque) {
+                        let o = self.w.object(&format!("<</ShadingType 2/ColorSpace/{space}/Coords[{} {} {} {}]/Function {function}/Extend[true true]>>", n(a.0), n(h - a.1), n(b.0), n(h - b.1)));
+                        shadows.push(o);
+                        s.push_str("q ");
+                        for (k, q) in v.iter().enumerate() {
+                            digits(s, &[q.0, h - q.1]);
+                            s.push_str(if k == 0 { "m " } else { "l " });
+                        }
+                        s.push_str("W n ");
+                        overlay(s, render::figure::color_at(stops, (t0 + t1) / 2.).1);
+                        let _ = write!(s, "/S{o} sh Q ");
+                    }
+                }
+                s.push_str("Q\n");
+            }
             Some(Paint::Image { data, clip, m, alpha, look }) => {
                 let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
                 let r = clip.map(|v| v.clamp(0., 0.99));
@@ -684,7 +724,7 @@ impl State<'_> {
                 last.1
             } else {
                 let k = *self.by_key.entry(face.key).or_insert_with(|| {
-                    self.fonts.push(Font::fresh(face, &mut self.w));
+                    self.fonts.push(Font::fresh(face, &mut self.w, self.op.only_seen));
                     self.fonts.len() - 1
                 });
                 last = (face.key, k);
@@ -798,6 +838,12 @@ impl State<'_> {
         self.images.insert(k, (d.clone(), i));
         i
     }
+    /// Pixels that are not seen at all still have a colour in the file.
+    fn unseen_pixels(&self, p: &mut [u8]) {
+        if self.op.only_seen {
+            p.chunks_exact_mut(4).filter(|p| p[3] == 0).for_each(|p| p.fill(0));
+        }
+    }
     #[allow(clippy::too_many_arguments)]
     fn new_image(&mut self, d: &[u8], (iw, ih, colors): (u32, u32, image::ExtendedColorType), r: [f32; 4], pw: u32, ph: u32, direct: bool, look: Filter) -> Option<(usize, bool)> {
         use image::{DynamicImage, ExtendedColorType as C};
@@ -824,7 +870,8 @@ impl State<'_> {
             Quality::Lossless => ((self.w.grey || !look.is_plain()) && d.starts_with(&[0xFF, 0xD8])).then_some(92),
         };
         if direct {
-            let p = im.into_rgba8();
+            let mut p = im.into_rgba8();
+            self.unseen_pixels(&mut p);
             return Some((self.w.image_rgba(iw, ih, &p, quality), true));
         }
         let c = |v: f32, n: u32| (v * n as f32) as u32;
@@ -836,6 +883,7 @@ impl State<'_> {
         }
         let mut p = im.into_rgba8();
         look.apply_rgba(&mut p);
+        self.unseen_pixels(&mut p);
         Some((self.w.image_rgba(p.width(), p.height(), &p, quality), false))
     }
 }

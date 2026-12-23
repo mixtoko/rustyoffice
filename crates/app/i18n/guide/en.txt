@@ -1,0 +1,158 @@
+= writer
+* Add a letterhead | header, logo
+Type the name and the address.
+If it is only for the first page, tick {}.
+* Number the pages | page number, footer
+Choose {} or {}.
+* Start numbering on the second page | cover without a number, page offset
+Put the number in the footer.
+Tick {}: the cover is left without a number.
+To make the second page number 1, type 0 in {}.
+* Make a table of contents | TOC, index
+Give each heading its style: {} 1, {} 2…
+Put the cursor where it goes and choose {}.
+When you change the headings, update it.
+* Number the headings | outline numbering, multilevel list, 1.1
+Give each heading its style: {} 1, {} 2…
+* Turn one page sideways | landscape, orientation, page style
+Select what goes on that page.
+Choose {}.
+* Write in columns | newspaper, newsletter
+To go on in the next column:
+* Write one letter to many people | mail merge, form letter, database fields
+Press {} and find the spreadsheet with the data.
+Put the cursor in the text and press the fields it needs.
+Under {}, choose whether you want a document or PDF.
+* Print labels or cards | stickers, business cards
+* Work on a text with others | track changes, review, comments
+From here on, whatever changes is marked.
+To say something without changing the text:
+Accept or reject each change.
+* Compare two versions | differences between documents
+Open the new version, then choose the old one.
+* Add a footnote | endnote, reference
+Put the cursor after the word.
+To change the numbers or where they go:
+* Repeat the headings of a table | table header on every page
+Put the cursor in the table.
+Tick {}.
+* Wrap text around a picture | text wrapping, anchor, layout
+Right-click the picture and choose {}.
+Choose {} and drag the picture into place.
+* Paste without colours or fonts | clear direct formatting, unformatted text
+If it is already pasted, select it.
+* Black out data before sending | redact, anonymise
+Select it and choose {}.
+In the same menu, choose {}.
+= calc
+* Keep the headings in view | freeze panes, freeze top row
+To freeze more, go to the first cell that should move.
+* Print on one page | fit to width, scale, shrink
+Choose {} and type 1 in {}.
+Leave {} empty if the list is long.
+* Repeat the headings when printing | rows to repeat, print titles
+In {} type 1:1.
+* Print only a part | print area, print range
+Select the cells.
+* See only some rows | AutoFilter
+Go to the list.
+Press the arrow of a column and leave ticked what you want to see.
+* Sort a list | alphabetically, by date
+Go to the list.
+Tick {} and choose the column.
+* Colour cells by their value | conditional formatting, traffic lights
+Select the cells.
+Choose the condition and the colour.
+* Choose from a list in a cell | drop-down, validity, data validation
+Select the cells.
+In {} choose {}.
+In {} type the values, or the range they are in.
+* Look something up in another table | {}, {}, {}
+Look for {}: it asks for the value, the column to find it in and the column with the result.
+* Summarise a list | pivot table
+Go to the list.
+Drag the fields to {}, {} and {}.
+* Make a chart | graph, diagram, bars, lines
+Select the data with its headings.
+Double-click the chart to change it.
+* Keep leading zeros | postcode, phone number, text format
+Select the cells before typing.
+Choose {}.
+* Split first and last names | text to columns
+Select the column.
+Tick what separates them.
+* Remove repeated rows | duplicates, unique
+Go to the list.
+* Protect the formulas | lock cells, sheet password
+Select the cells that may be changed.
+In {}, untick {}.
+= impress
+* Write notes for the speaker | speaker notes, notes page
+Type below the slide.
+To print them, choose {} in {}.
+* Read the notes while presenting | presenter view, presenter console, two screens
+Press C: you see the notes, the clock and the next slide.
+* Number the slides | date, footer
+Tick {} and press {}.
+* Change how all the slides look | theme, template, background
+To change only the colours or the fonts:
+* Put the logo on every slide | slide master
+To go back to the slides:
+* Make something appear on a click | animation, entrance effect
+Select the object and choose the effect.
+* Animate the change of slide | transition, fade
+Choose the effect and then {}.
+* Let it run by itself | automatic, kiosk, loop, timings
+Go through the slides at your pace: the time of each one is saved.
+Tick {}.
+* Add a video or music | audio, media, film
+With the object selected, say when it starts and stops.
+* Bring slides from another presentation | import, reuse slides
+Choose {}.
+* Jump to another slide | button, interaction, hyperlink
+Select the object that will be the button.
+Choose {}.
+* Change from 16:9 to 4:3 | slide size
+Choose the size and tick {}.
+* Print several on each sheet | handouts
+In {} choose how many go on each page.
+* Skip some slides | hide, custom slide show
+To keep several versions of it:
+* Change the order | move slides, overview
+Drag them into place.
+= draw
+* Join two shapes with a line | connector, organisation chart, flowchart
+Drag from one shape to the other: the line follows them when they move.
+* Fill in a PDF | form
+* Join PDFs or remove pages | merge, combine, split
+Open the first one.
+To remove the one you see:
+* Sign a PDF | digital signature, certificate
+* Save as a picture | PNG, JPG, SVG
+* Align and space out shapes | distribute
+Select several with Shift and a click.
+* Put something in front or behind | order, bring to front
+* Move several shapes together | group
+Select them with Shift and a click.
+To change only one:
+* Write in a shape | text, label
+Double-click the shape and type.
+* Fill with a gradient or a picture | area, hatching, transparency
+Select the shape.
+* Draw to scale | dimensions, measurements, plan
+In {} type, for instance, 1 : 100.
+Drag to measure.
+* Change the paper | size, A3, landscape
+* Work with layers | hide, lock
+* Place things exactly | grid, guides, position and size
+* Add or cut out shapes | merge, union, subtract, intersect
+Select two and choose {} or {}.
+= writer calc impress draw
+* Save as PDF | export, PDF/A
+Choose the pages and press {}.
+* Find and replace | substitute
+* Set a password | encrypt, protect the file
+Write it down: without it the file cannot be opened.
+* Check the spelling | spell checker, dictionary, language
+If the language is missing, download it.
+* Find a command or change its shortcut | customise the keyboard

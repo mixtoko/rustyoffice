@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	té un valor d'un camp que no existeix
 usa una función que no se conoce aquí	fa servir una funció que aquí no es coneix
 Una tabla dinámica admite 256 valores como mucho	Una taula dinàmica admet 256 valors com a màxim
 tiene más de 256 valores	té més de 256 valors
+ahí no se puede marcar	aquí no es pot marcar
+hay una marca de censura cuyo sitio no se sabe	hi ha una marca de censura que no se sap on és
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alguna imatge de les capçaleres no s’ha desat: entre totes ocupen massa.
 El espacio entre las celdas de una tabla no se guarda en ODT.	L'espai entre les cel·les d'una taula no es desa en ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les taules amb text al voltant es desen al seu lloc del text, sense text al voltant.
@@ -1067,10 +1069,14 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algunes lletres del PDF es veuen, però el fitxer no diu quines són: no es poden cercar ni corregir
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	falten lletres del PDF: el fitxer no en porta el dibuix ni diu quines són
 la selección coge solo una parte de una sección con nombre: selecciónala entera	la selecció només agafa una part d'una secció amb nom: selecciona-la sencera
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
 la tabla es demasiado grande	la taula és massa gran
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posició està protegida: es treu a Posició, mida i efectes (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la mida està protegida: es treu a Posició, mida i efectes (F4)
 Un campo calculado solo puede ir en los valores	Un camp calculat només pot anar als valors
 Escribe el nombre del campo	Escriu el nom del camp
 Ese campo no es calculado	Aquest camp no és calculat

@@ -5,6 +5,7 @@
 //! detected, crashing inputs saved. See `docs/fuzzing.md`.
 pub mod cfb;
 pub mod mutate;
+pub mod redact;
 pub mod rng;
 pub mod seeds;
 pub mod targets;
@@ -137,6 +138,10 @@ mod tests {
     #[test]
     fn pdf() {
         quick(Target::Pdf, 300);
+    }
+    #[test]
+    fn redact() {
+        quick(Target::Redact, 100);
     }
     #[cfg(feature = "typing")]
     #[test]

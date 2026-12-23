@@ -22,7 +22,8 @@ fn bytes(odg: &[u8], name: &str) -> Vec<u8> {
 #[test]
 fn text_with_the_fonts_of_the_file() {
     let (c, x, _) = read(embedded_font(&squares(30), "FontFile2", "", EMBEDDED));
-    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    // One letter in a few is not known, and that is told.
+    assert!(matches!(&c.warnings[..], [w] if w.contains("no dice cuáles son")), "{:?}", c.warnings);
     assert!(x.contains("Squares (PDF)") && x.contains(">abc abc<"), "{x}");
     // The two subsets are one font, with the letters of both.
     let f = bytes(&c.odg, "Fonts/1.ttf");
@@ -205,4 +206,16 @@ fn letters_without_room_use_an_installed_font() {
     // The characters the PDF says, not private ones.
     assert_eq!(g.iter().map(|g| (&*g.text, g.variant)).collect::<Vec<_>>(), [("A", crate::embed::NONE), ("fi", crate::embed::NONE)]);
     assert!(e.borrow().full);
+}
+
+#[test]
+fn the_styles_of_a_family_with_one_name_are_apart() {
+    // Bold in the font itself, and the same name.
+    let mut bold = squares(12);
+    let tables = u16::from_be_bytes([bold[4], bold[5]]) as usize;
+    let head = (0..tables).map(|k| 12 + 16 * k).find(|r| &bold[*r..r + 4] == b"head").unwrap();
+    let head = u32::from_be_bytes(bold[head + 8..head + 12].try_into().unwrap()) as usize;
+    bold[head + 45] |= 1;
+    let (_, x, _) = read(embedded_font(&bold, "FontFile2", "", b"BT /F 20 Tf 50 700 Td (abc) Tj ET"));
+    assert!(x.contains("fo:font-weight=\"bold\"") && x.contains("Squares (PDF)"), "{x}");
 }

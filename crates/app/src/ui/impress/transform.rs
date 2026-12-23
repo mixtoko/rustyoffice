@@ -72,7 +72,7 @@ impl SlidesView {
     }
     /// Taking a handle of the box around several shapes, at a point of the screen.
     pub(super) fn together_grip(&self, x: f32, y: f32) -> Option<Gesture> {
-        let box0 = self.box_of_all()?;
+        let box0 = self.box_of_all().filter(|_| !self.all_held())?;
         let k = self.box_handles(box0).iter().position(|p| (p.0 - x).abs() <= 6. && (p.1 - y).abs() <= 6.)?;
         if k == 8 {
             return self.all_turn().then_some(Gesture::TurnAll { box0, g: 0. });
@@ -139,6 +139,9 @@ impl SlidesView {
             Gesture::Nothing | Gesture::Move { .. } => {
                 let Some(c) = self.box_of_all() else { return };
                 let hs = self.box_handles([c[0] + d.0, c[1] + d.1, c[2], c[3]]);
+                if self.all_held() {
+                    return protect::marks(o, &hs[..8], t);
+                }
                 for (px, py) in &hs[..8] {
                     o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
                     o.push(Command::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });

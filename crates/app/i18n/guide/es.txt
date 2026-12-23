@@ -1,0 +1,210 @@
+# The guide of the program (F1): short topics on what people want to do.
+#
+# This is the source, in Spanish. The other languages have the same topics and the same
+# sentences, in the same order (tools/i18n_extract.py and a test check it).
+#   = kinds           the programs that show the topics below
+#   * Title | other names for it, from LibreOffice and Word, to find it by
+#   sentence <TAB> Menu > Order      a step, and the order that does it
+#   <TAB> Menu > Order               a step that is only an order: not in the other languages
+# Orders are the names of src/ui/menus/table.rs, and what is in braces the texts of the program:
+# both are shown as the interface has them, so they are written {} in the other languages.
+# {=NAME} is a function of RustyCalc, by its English name.
+= writer
+* Poner un membrete | encabezado, logotipo, cabecera
+	Insertar > Encabezado…
+Escribe el nombre y la dirección.
+Si es solo para la primera página, marca {Primera página distinta}.	Insertar > Campos y primera página…
+* Numerar las páginas | número de página, pie de página
+	Insertar > Pie y número de página…
+Elige {Número de página} o {Página X de Y}.	Insertar > Campos y primera página…
+* Numerar desde la segunda página | portada sin número, desplazamiento de página
+Pon el número en el pie.	Insertar > Pie y número de página…
+Marca {Primera página distinta}: la portada se queda sin número.	Insertar > Campos y primera página…
+Para que la segunda sea la 1, escribe 0 en {Empezar en (vacío: seguir)}.	Formato > Formato de página…
+* Hacer un índice | tabla de contenido, sumario
+Da a cada título su estilo: {nivel::Título} 1, {nivel::Título} 2…	Formato > Estilo del párrafo
+Pon el cursor donde va y elige {Índice…}.	Insertar > Índices, referencias y citas…
+Cuando cambies los títulos, actualízalo.	Herramientas > Actualizar índices y referencias
+* Numerar los títulos | esquema de numeración, lista multinivel, 1.1
+Da a cada título su estilo: {nivel::Título} 1, {nivel::Título} 2…	Formato > Estilo del párrafo
+	Herramientas > Numerar los títulos…
+* Poner una página en horizontal | apaisada, orientación, estilo de página
+Selecciona lo que va en esa página.
+Elige {Girar la página de la selección}.	Formato > Configurar página…
+* Escribir en columnas | periódico, boletín
+	Formato > Columnas…
+Para seguir en la columna siguiente:	Insertar > Salto de columna
+* Hacer cartas para muchas personas | combinar correspondencia, circular, campos de base de datos
+	Herramientas > Combinar correspondencia…
+Pulsa {Elegir…} y busca la hoja de cálculo con los datos.
+Pon el cursor en el texto y pulsa los campos que lleva.
+En {Generar}, elige si quieres un documento o PDF.
+* Imprimir etiquetas o tarjetas | adhesivos, tarjetas de visita
+	Archivo > Nuevas etiquetas…
+	Archivo > Nuevas tarjetas de visita…
+* Corregir entre varias personas | control de cambios, revisión, comentarios
+Desde aquí, lo que se cambia queda marcado.	Editar > Control de cambios > Registrar cambios
+Para decir algo sin cambiar el texto:	Editar > Comentarios > Nuevo comentario…
+Acepta o rechaza cada cambio.	Editar > Control de cambios > Lista de cambios
+* Comparar dos versiones | diferencias entre documentos
+Abre la versión nueva y elige después la antigua.	Archivo > Comparar documento…
+* Poner una nota al pie | nota final, referencia
+Pon el cursor detrás de la palabra.	Insertar > Nota al pie
+Para cambiar los números o el sitio:	Herramientas > Numeración de las notas…
+* Repetir los títulos de una tabla | encabezado de tabla en cada página
+Pon el cursor en la tabla.
+Marca {Repetir la primera fila en cada página}.	Tabla > Propiedades de la tabla…
+* Rodear una imagen con texto | ajuste de línea, anclaje, diseño
+Pulsa la imagen con el botón derecho y elige {Ajuste del texto…}.
+Elige {Cuadrado} y arrastra la imagen a su sitio.
+* Pegar sin colores ni tipos de letra | quitar el formato directo, texto sin formato
+	Editar > Pegar sin formato
+Si ya está pegado, selecciónalo.	Formato > Quitar formato
+* Tapar datos antes de enviar | censura, anonimizar
+Selecciona el dato y elige {Marcar o desmarcar la selección}.	Herramientas > Censurar…
+En el mismo menú, elige {Exportar un PDF censurado…}.
+= calc
+* Fijar la fila de títulos | inmovilizar paneles, congelar
+	Ver > Inmovilizar la primera fila
+Para fijar más, ponte en la primera celda que se mueve.	Ver > Inmovilizar hasta aquí
+* Imprimir en una página | ajustar, escala, reducir
+	Formato > Impresión de la hoja…
+Elige {Ajustar a páginas} y escribe 1 en {Páginas de ancho}.
+Deja {Páginas de alto} vacío si la lista es larga.
+* Repetir los títulos al imprimir | filas que repetir, imprimir títulos
+	Formato > Impresión de la hoja…
+En {Filas que se repiten} escribe 1:1.
+* Imprimir solo una parte | área, rango de impresión
+Selecciona las celdas.	Formato > Definir área de impresión
+* Ver solo algunas filas | filtro automático, autofiltro
+Ponte en la lista.	Datos > Filtrar
+Pulsa la flecha de una columna y deja marcado lo que quieres ver.
+* Ordenar una lista | alfabéticamente, por fecha
+Ponte en la lista.	Datos > Ordenar…
+Marca {La primera fila es el encabezado} y elige la columna.
+* Colorear según el valor | formato condicional, semáforos
+Selecciona las celdas.	Formato > Nueva regla condicional…
+Elige la condición y el color.
+* Elegir de una lista en la celda | desplegable, validez, validación
+Selecciona las celdas.	Datos > Validación de datos…
+En {Permitir} elige {Lista}.
+En {Origen} escribe los valores o el rango donde están.
+* Buscar un dato en otra tabla | {=VLOOKUP}, {=INDEX}, {=MATCH}
+	Insertar > Asistente de funciones…
+Busca {=XLOOKUP}: pide el dato, la columna donde buscarlo y la columna del resultado.
+* Resumir una lista | tabla dinámica, piloto de datos
+Ponte en la lista.	Insertar > Tabla dinámica…
+Arrastra los campos a {Filas}, {menú::Columnas} y {Valores}.
+* Hacer un gráfico | diagrama, barras, líneas
+Selecciona los datos con sus títulos.	Insertar > Gráfico
+Pulsa dos veces el gráfico para cambiarlo.
+* Conservar los ceros de delante | código postal, teléfono, formato de texto
+Selecciona las celdas antes de escribir.
+Elige {Texto}.	Formato > Formato de número
+* Separar nombre y apellidos | texto en columnas, dividir
+Selecciona la columna.	Datos > Texto en columnas…
+Marca lo que los separa.
+* Quitar las filas repetidas | duplicados, únicos
+Ponte en la lista.	Datos > Quitar duplicados…
+* Proteger las fórmulas | bloquear celdas, contraseña de hoja
+Selecciona las celdas que sí se pueden cambiar.
+En {Protección}, desmarca {Bloqueada}.	Formato > Formato de celdas…
+	Herramientas > Proteger hoja…
+= impress
+* Escribir notas para quien presenta | notas del orador, página de notas
+	Ver > Notas
+Escribe debajo de la diapositiva.
+Para imprimirlas, elige {Diapositivas con notas} en {Contenido}.	Archivo > Imprimir…
+* Leer las notas mientras se presenta | consola del presentador, vista del moderador, dos pantallas
+	Presentación > Desde el principio
+Pulsa C: se ven las notas, el reloj y la diapositiva que viene.
+* Numerar las diapositivas | número, fecha, pie de página
+	Insertar > Encabezado y pie de página…
+Marca {Número de diapositiva} y pulsa {Aplicar a todas}.
+* Cambiar el aspecto de todas | tema, plantilla, fondo
+	Diapositiva > Diseños de diapositiva…
+Para cambiar solo los colores o la letra:	Diapositiva > Colores y fuentes…
+* Poner el logotipo en todas | patrón, diapositiva maestra
+	Ver > Patrón de diapositivas
+	Insertar > Imagen…
+Para volver a las diapositivas:	Ver > Normal
+* Hacer que algo aparezca al pulsar | animación, efecto de entrada
+Selecciona el objeto y elige el efecto.	Diapositiva > Animación
+* Animar el paso de una a otra | transición, fundido
+Elige el efecto y después {Aplicar a todas}.	Diapositiva > Transición
+* Presentar sin tocar nada | automática, quiosco, bucle, temporizador
+Pasa las diapositivas a tu ritmo: se guarda el tiempo de cada una.	Presentación > Ensayar los tiempos
+Marca {Repetir hasta pulsar Esc}.	Presentación > Configuración de la presentación…
+* Poner un vídeo o música | audio, multimedia, película
+	Insertar > Audio o vídeo…
+Con el objeto elegido, di cuándo empieza y cuándo se para.	Formato > Reproducción del audio o vídeo…
+* Traer diapositivas de otra presentación | importar, reutilizar
+Elige {Importar diapositivas…}.	Diapositiva > Diapositiva nueva
+* Saltar a otra diapositiva | botón, interacción, hipervínculo
+Selecciona el objeto que hará de botón.
+Elige {Una diapositiva}.	Formato > Acción al hacer clic…
+* Cambiar de 16:9 a 4:3 | tamaño, formato de diapositiva
+	Diapositiva > Propiedades de la diapositiva…
+Elige el tamaño y marca {Ajustar el contenido al tamaño nuevo}.
+* Imprimir varias en cada hoja | folletos, documentos
+En {Contenido} elige cuántas van en cada página.	Archivo > Imprimir…
+* Saltarse algunas diapositivas | ocultar, presentación personalizada
+	Diapositiva > Mostrar u ocultar
+Para tener varias versiones de la misma:	Presentación > Presentaciones personalizadas…
+* Cambiar el orden | mover diapositivas, vista general
+Arrástralas a su sitio.	Ver > Clasificador de diapositivas
+= draw
+* Unir dos formas con una línea | conector, organigrama, diagrama de flujo
+	Insertar > Conector > Conector
+Arrastra de una forma a la otra: la línea las sigue cuando se mueven.
+* Rellenar un PDF | formulario
+	Archivo > Abrir…
+	Archivo > Rellenar el formulario del PDF…
+* Unir varios PDF o quitar páginas | combinar, fusionar, dividir
+Abre el primero.	Archivo > Abrir…
+	Página > Insertar páginas de un archivo…
+Para quitar la que se ve:	Página > Eliminar página
+	Archivo > Exportar a PDF…
+* Firmar un PDF | firma digital, certificado
+	Archivo > Exportar como PDF firmado…
+* Guardar como imagen | PNG, JPG, SVG
+	Archivo > Exportar como imagen > Exportar como imagen…
+* Alinear y repartir formas | distribuir, espaciado
+Selecciona varias, pulsando con Mayús.	Formato > Alinear y distribuir…
+* Poner algo delante o detrás | orden, traer al frente
+	Formato > Organizar > Traer al frente
+	Formato > Organizar > Enviar al fondo
+* Mover varias formas a la vez | agrupar
+Selecciónalas, pulsando con Mayús.	Formato > Grupo > Agrupar
+Para cambiar una sola:	Formato > Grupo > Entrar en el grupo
+* Escribir en una forma | texto, etiqueta
+Pulsa dos veces la forma y escribe.
+* Rellenar con un degradado o una imagen | área, trama, transparencia
+Selecciona la forma.	Formato > Área > Área…
+* Dibujar a escala | cotas, medidas, plano
+En {Escala} escribe, por ejemplo, 1 : 100.	Página > Página…
+Arrastra para medir.	Insertar > Líneas > Línea de cota
+* Cambiar el papel | tamaño, A3, horizontal
+	Página > Página…
+* Trabajar con capas | ocultar, bloquear
+	Página > Capas…
+* Colocar con precisión | rejilla, guías, posición y tamaño
+	Ver > Rejilla y guías…
+	Formato > Posición, tamaño y efectos…
+* Sumar o recortar formas | unir, restar, intersecar
+Selecciona dos y elige {Unir} o {Restar}.	Formato > Curvas y puntos…
+= writer calc impress draw
+* Guardar como PDF | exportar, PDF/A
+	Archivo > Exportar a PDF…
+Elige las páginas y pulsa {Exportar…}.
+* Buscar y reemplazar | sustituir
+	Editar > Reemplazar
+* Poner una contraseña | cifrar, proteger el archivo
+	Archivo > Guardar con contraseña…
+Apúntala: si se olvida, el archivo no se puede abrir.
+* Revisar la ortografía | corrector, diccionario, idioma
+	Herramientas > Ortografía…
+Si falta el idioma, descárgalo.	Herramientas > Idioma > Idiomas y diccionarios…
+* Encontrar una orden o cambiar su atajo | comandos, personalizar teclado
+	Ayuda > Buscar una orden…
+	Herramientas > Cambiar los atajos de teclado…

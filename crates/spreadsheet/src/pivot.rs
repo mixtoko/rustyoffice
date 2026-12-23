@@ -614,6 +614,10 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         }
         (v.into_iter().map(|x| x.0).collect::<Vec<_>>(), new)
     };
+    // To put them in order the calculated fields are computed for each one.
+    if !d.order.is_empty() || !d.top.is_empty() {
+        program.check(row_leaves.len().max(col_leaves.len()))?;
+    }
     let before = even_pages.len();
     let (row_paths, nf) = sort(row_leaves, &d.rows, &mut even_pages, |p| p.0);
     if even_pages.len() < before {
