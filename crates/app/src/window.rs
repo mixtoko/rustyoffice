@@ -943,7 +943,10 @@ impl<P: Screen> Frame<P> {
                 self.app.wheel(dx, dy, self.mods);
                 self.redraw();
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            // Not the keys that were already down when the window comes to the front, which winit
+            // tells as pressed on Windows and X11: the Enter that closes the system's dialog to
+            // save would replace what is selected, before it is saved.
+            WindowEvent::KeyboardInput { event, is_synthetic: false, .. } if event.state == ElementState::Pressed => {
                 let k = match &event.logical_key {
                     WinitKey::Named(n) => match n {
                         NamedKey::ArrowLeft => Key::Left,
