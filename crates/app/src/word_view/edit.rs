@@ -449,17 +449,15 @@ impl WordView {
             let q = v.first().ok_or("sin resultados")?;
             Some(self.position(Pos { page_idx: *i, txt: q.0, byte: q.1 }).ok_or("los encabezados, pies y notas no se editan aquí")?)
         };
+        let cursor = self.selection().map(|s| s.1).ok();
         let e = self.editing.as_mut().ok_or("sin editor")?;
+        let s = only.or(cursor).unwrap_or(e.ed.start());
         e.ed.search = self.search;
         e.ed.format = self.format.clone();
         e.ed.new_format = look.clone();
-        let s = only.unwrap_or(e.ed.start());
         let (n, s) = e.ed.replace(de, a, only, (s, s))?;
-        let (x, y, sel) = (self.x, self.y, self.sel);
+        let (x, y) = (self.x, self.y);
         self.redo(f, s);
-        if all {
-            self.sel = sel.filter(|s| s.0 == s.1).and_then(|_| None);
-        }
         self.scroll_to(false, x);
         self.scroll_to(true, y);
         Ok(n)
@@ -585,9 +583,12 @@ impl WordView {
     fn vertical(&self, p: Pos, x: f32, d: i32) -> Option<Pos> {
         let t = self.pages.get(p.page_idx)?.texts.get(p.txt)?;
         let m = t.y + t.h / 2.;
+        // From the body it never falls into a note, a header or a footer, nor out of them.
+        let ed = self.editing.as_ref().map(|e| &e.ed);
+        let here = |q: u32| q != 0 && ed.is_none_or(|e| e.same_text(q, t.source.p));
         let best = |page_idx: usize, from: Option<f32>, same: Option<u32>| {
             let v = &self.pages[page_idx].texts;
-            let c = || v.iter().enumerate().filter(|(_, o)| o.source.p != 0 && same.is_none_or(|q| q == o.source.p)).map(|(i, o)| (i, o, (o.y + o.h / 2.) * d as f32)).filter(|o| from.is_none_or(|m| o.2 > m * d as f32 + t.h.min(o.1.h) / 2.));
+            let c = || v.iter().enumerate().filter(|(_, o)| here(o.source.p) && same.is_none_or(|q| q == o.source.p)).map(|(i, o)| (i, o, (o.y + o.h / 2.) * d as f32)).filter(|o| from.is_none_or(|m| o.2 > m * d as f32 + t.h.min(o.1.h) / 2.));
             let near = c().map(|o| o.2).min_by(f32::total_cmp)?;
             let far = |o: &PageText| if x < o.x { o.x - x } else { (x - o.x - o.w).max(0.) };
             c().filter(|o| o.2 < near + 2.).min_by(|a, b| far(a.1).total_cmp(&far(b.1))).map(|o| o.0)
@@ -596,6 +597,10 @@ impl WordView {
             .or_else(|| best(p.page_idx, Some(m), None))
             .map(|i| (p.page_idx, i))
             .or_else(|| {
+                // The same header is on every page.
+                if ed.is_some_and(|e| e.in_story(t.source.p)) {
+                    return None;
+                }
                 let mut g = p.page_idx as i32 + d;
                 while let Some(q) = usize::try_from(g).ok().filter(|q| *q < self.pages.len()) {
                     if let Some(i) = best(q, None, None) {
@@ -653,8 +658,9 @@ impl WordView {
                     let (ox, _) = self.origin(b.page_idx);
                     let y = oy + (t.y + t.h / 2.) * self.k() + d as f32 * self.area[3] * 0.9;
                     // The rest of the page may have no text: then it goes on line by line, to the next page.
+                    let same = |p: Pos| self.pages[p.page_idx].texts.get(p.txt).is_some_and(|o| e.ed.same_text(o.source.p, t.source.p));
                     let height = |p: Pos| self.pages[p.page_idx].texts.get(p.txt).map_or(0., |t| t.y + t.h / 2.) * d as f32;
-                    self.editable_pos(ox + x * self.k(), y).filter(|p| p.page_idx != b.page_idx || height(*p) > height(b) + 1.).or_else(|| {
+                    self.editable_pos(ox + x * self.k(), y).filter(|p| same(*p) && (p.page_idx != b.page_idx || height(*p) > height(b) + 1.)).or_else(|| {
                         let mut last = None;
                         while let Some(p) = self.vertical(last.unwrap_or(b), x, d) {
                             last = Some(p);

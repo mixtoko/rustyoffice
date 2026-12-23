@@ -2225,13 +2225,17 @@ impl Xlsx {
         };
         let landscape = p.and_then(|p| p.attr("orientation")) == Some("landscape");
         let (an, al) = if landscape { (al, an) } else { (an, al) };
+        let hf = w.child("headerFooter");
+        let hf = super::header_footer::Texts::read(hf);
+        // The margin of ODF reaches the header, and the body where there is none.
+        let (over, under) = (if hf.any(0) { header } else { up }, if hf.any(1) { footer } else { bottom });
         let mut props = format!(
             "fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"",
             cm(an),
             cm(al),
             if landscape { "landscape" } else { "portrait" },
-            cm(header),
-            cm(footer),
+            cm(over),
+            cm(under),
             cm(left),
             cm(right)
         );
@@ -2264,8 +2268,6 @@ impl Xlsx {
             (false, true) => props.push_str(" style:table-centering=\"vertical\""),
             _ => {}
         }
-        let hf = w.child("headerFooter");
-        let hf = super::header_footer::Texts::read(hf);
         // Header height: the distance from the header margin to the body margin.
         let header_height = (up - header).max(0.);
         let footer_height = (bottom - footer).max(0.);

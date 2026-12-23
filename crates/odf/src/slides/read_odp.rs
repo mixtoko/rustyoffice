@@ -69,6 +69,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         p.guides = super::guides::from_odf(&s);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
+    if z.names.iter().any(|n| n.starts_with("Basic/") || n.starts_with("Scripts/")) {
+        p.warnings.insert("Las macros no se ejecutan ni se conservan al guardar.".into());
+    }
     Ok(p)
 }
 
