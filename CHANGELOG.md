@@ -233,6 +233,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The menu of a link also opens it and copies its address; in RustyImpress and RustyDraw too.
 - A new index takes the place of the selected text, instead of going before it.
 - The fields of labels and business cards are chosen from a list, which can come from the file with the data.
+- Overline, of the same kinds and with its own colour as the underline (Format > Character…). It is kept between ODT and DOCX, although Word has
+  none and does not show it, which is told.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.

@@ -552,10 +552,14 @@ impl<'a> Reader<'a> {
         c.size = a("fo:font-size").and_then(|s| size(s, base));
         c.bold = a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600));
         c.italic = a("fo:font-style").map(|s| s == "italic" || s == "oblique");
-        c.underline = super::looks::odf_underline(t);
+        c.underline = super::looks::odf_line(t, "underline");
+        c.overline = super::looks::odf_line(t, "overline");
         super::looks::from_odf(t, &mut c);
         if let Some(u) = a("style:text-underline-color").filter(|_| c.underline.is_some_and(|u| u != Sub::No)) {
             c.underline_color = hex(u);
+        }
+        if let Some(u) = a("style:text-overline-color").filter(|_| c.overline.is_some_and(|u| u != Sub::No)) {
+            c.overline_color = hex(u);
         }
         if let Some(s) = a("style:text-line-through-style") {
             c.strike = Some(if s == "none" { 0 } else if a("style:text-line-through-type") == Some("double") { 2 } else { 1 });

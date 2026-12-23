@@ -34,6 +34,8 @@ pub(super) struct Letters {
     pub underline: Option<Underline>,
     /// `None`, that of the text.
     pub underline_color: Option<u32>,
+    /// The line above and its colour, as the underline; `None` where there is none to choose.
+    pub overline: Option<Option<(Underline, Option<u32>)>>,
     /// 0 none, 1 single, 2 double.
     pub strike: u8,
     pub color: Option<u32>,
@@ -56,6 +58,7 @@ pub(super) enum Change {
     Bold(bool),
     Italic(bool),
     Underline(Option<Underline>, Option<u32>),
+    Overline(Option<(Underline, Option<u32>)>),
     Strike(u8),
     Color(Option<u32>),
     Fill(Option<u32>),
@@ -80,6 +83,7 @@ impl Letters {
         add(self.bold != to.bold, Change::Bold(to.bold));
         add(self.italic != to.italic, Change::Italic(to.italic));
         add((self.underline, self.underline_color) != (to.underline, to.underline_color), Change::Underline(to.underline, to.underline_color));
+        add(self.overline != to.overline, Change::Overline(to.overline.flatten()));
         add(self.strike != to.strike, Change::Strike(to.strike));
         add(self.color != to.color, Change::Color(to.color));
         add(self.fill != to.fill, Change::Fill(to.fill));
@@ -100,6 +104,7 @@ fn of_document(c: &document::PropC) -> Letters {
         italic: c.italic,
         underline: c.underline,
         underline_color: c.underline_color,
+        overline: Some(c.overline),
         strike: if c.double_strike { 2 } else { c.strike as u8 },
         color: c.color,
         fill: c.background,
@@ -117,6 +122,7 @@ fn for_document(c: &Change) -> CharFormat {
         Change::Bold(b) => CharFormat::Bold(b),
         Change::Italic(b) => CharFormat::Italic(b),
         Change::Underline(u, c) => CharFormat::UnderlineKind(u, c),
+        Change::Overline(l) => CharFormat::Overline(l),
         Change::Strike(2) => CharFormat::DoubleStrike(true),
         Change::Strike(n) => CharFormat::Strike(n == 1),
         Change::Color(c) => CharFormat::Color(c),
@@ -155,8 +161,13 @@ impl App {
             return;
         }
         if let Some(View::Word(_)) = self.view() {
+            let odt = self.tabs.get(self.current).and_then(|p| p.path.extension()).is_some_and(|e| ["odt", "ott"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+            let unseen = !odt && v.iter().any(|c| matches!(c, Change::Overline(Some(_))));
             let v: Vec<CharFormat> = v.iter().map(for_document).collect();
             self.in_word(|w, f| w.format_values(f, &v));
+            if unseen {
+                self.notify("Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.");
+            }
         } else if self.is_presentation() {
             self.change_slide_letters(v);
         } else {
@@ -275,18 +286,21 @@ impl App {
         }
         let g = (full / 16.).max(1.);
         let mut line = |y: f32, thickness: f32, color: u32, dash: render::Dash| o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
-        let y = base + full * 0.12;
-        let k = l.underline_color.unwrap_or(color);
-        match l.underline {
-            None => {}
-            Some(Underline::Double) => {
-                line(y, g, k, render::Dash::Solid);
-                line(y + 2. * g, g, k, render::Dash::Solid);
+        // Each one, away from the letters.
+        let over = l.overline.flatten();
+        for (kind, c, y, away) in [(l.underline, l.underline_color, base + full * 0.12, g), (over.map(|x| x.0), over.and_then(|x| x.1), base - rise - full * small * 0.9, -g)] {
+            let k = c.unwrap_or(color);
+            match kind {
+                None => {}
+                Some(Underline::Double) => {
+                    line(y, g, k, render::Dash::Solid);
+                    line(y + 2. * away, g, k, render::Dash::Solid);
+                }
+                Some(Underline::Thick) => line(y + away / 2., g * 2., k, render::Dash::Solid),
+                Some(Underline::Points) => line(y, g, k, render::Dash::Points),
+                Some(Underline::Dashed) => line(y, g, k, render::Dash::Dashed),
+                Some(_) => line(y, g, k, render::Dash::Solid),
             }
-            Some(Underline::Thick) => line(y + g / 2., g * 2., k, render::Dash::Solid),
-            Some(Underline::Points) => line(y, g, k, render::Dash::Points),
-            Some(Underline::Dashed) => line(y, g, k, render::Dash::Dashed),
-            Some(_) => line(y, g, k, render::Dash::Solid),
         }
         let y = base - rise - full * small * 0.26;
         match l.strike {
@@ -320,6 +334,22 @@ mod tests {
         p.chunks.iter().filter_map(|c| if let document::RunContent::Text(t) = &c.content { Some((t.to_string(), c.prop.as_ref().clone())) } else { None }).collect()
     }
 
+    #[test]
+    fn overline_from_the_dialog() {
+        use dialog::Act;
+        let mut b = writer("agua");
+        b.key(Key::Char('a'), true);
+        b.app.make(Action::Letters(Op::Dialog));
+        b.app.make(Action::Dialog(Act::Choose(dialog::LETTERS_OVERLINE, 2)));
+        b.paint();
+        b.app.make(Action::Dialog(Act::Accept));
+        b.paint();
+        assert_eq!(chunks(&b)[0].1.overline, Some((Underline::Double, None)));
+        // A DOCX: Word will not show it.
+        assert!(b.app.tabs[0].note.as_ref().unwrap().contains("Word"));
+        b.app.make(Action::Undo);
+        assert_eq!(chunks(&b)[0].1.overline, None);
+    }
     #[test]
     fn positions_and_capitals() {
         let mut b = writer("agua");

@@ -124,6 +124,8 @@ pub enum CharFormat {
     Background(Option<u32>),
     /// Kind of underline and its own colour, if it has one.
     UnderlineKind(Option<Underline>, Option<u32>),
+    /// Kind of line above the letters and its own colour, if it has one.
+    Overline(Option<(Underline, Option<u32>)>),
     DoubleStrike(bool),
     Caps(bool),
     SmallCaps(bool),
@@ -398,6 +400,30 @@ const R_ORDER: &[&str] = &[
     "webHidden", "color", "spacing", "w", "kern", "position", "sz", "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText", "vertAlign", "rtl", "cs", "em", "lang",
     "eastAsianLayout", "specVanish", "oMath", "rPrChange",
 ];
+/// Word's name of a kind of line.
+fn line_name(k: Underline) -> &'static str {
+    match k {
+        Underline::Simple => "single",
+        Underline::Double => "double",
+        Underline::Points => "dotted",
+        Underline::Dashed => "dash",
+        Underline::Thick => "thick",
+        Underline::Wave => "wave",
+    }
+}
+/// Other programs can go without what is of a namespace, if it is there.
+fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
+    if root.attr(&format!("xmlns:{prefix}")).is_none() {
+        root.set_attr(&format!("xmlns:{prefix}"), uri);
+    }
+    if root.attr("xmlns:mc").is_none() {
+        root.set_attr("xmlns:mc", "http://schemas.openxmlformats.org/markup-compatibility/2006");
+    }
+    let v = root.attr("Ignorable").unwrap_or_default();
+    if !v.split_whitespace().any(|x| x == prefix) {
+        root.set_attr("mc:Ignorable", format!("{v} {prefix}").trim());
+    }
+}
 const PPR_ORDER: &[&str] = &[
     "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku",
     "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
@@ -1328,6 +1354,11 @@ impl Editor {
         let mut m = crate::reader::Parts::new();
         for p in &mut self.others {
             if std::mem::take(&mut p.dirty) {
+                let mut overline = false;
+                p.tree.root.walk(&mut |x| overline |= x.is("overline"));
+                if overline {
+                    ignorable(&mut p.tree.root, "ro", ooxml::chart::ODF_URI);
+                }
                 self.q.set(&p.name, p.tree.write());
             }
             m.insert(p.name.clone(), p.tree.root.to_node());
@@ -2401,16 +2432,18 @@ impl Editor {
                     set(&["strike"], &[("val", "0")]);
                 }
                 CharFormat::UnderlineKind(None, _) => set(&["u"], &[("val", "none")]),
-                CharFormat::UnderlineKind(Some(k), c) => {
-                    let k = match k {
-                        Underline::Simple => "single",
-                        Underline::Double => "double",
-                        Underline::Points => "dotted",
-                        Underline::Dashed => "dash",
-                        Underline::Thick => "thick",
-                        Underline::Wave => "wave",
-                    };
-                    set(&["u"], &[("val", k), ("color", &c.map_or("auto".into(), |c| format!("{c:06X}")))])
+                CharFormat::UnderlineKind(Some(k), c) => set(&["u"], &[("val", line_name(*k)), ("color", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
+                CharFormat::Overline(l) => {
+                    r.remove("overline");
+                    let (k, c) = l.map_or(("none", None), |l| (line_name(l.0), l.1));
+                    let mut e = self.tree.new("ro:overline");
+                    // Declared here, so that it can go to any other document.
+                    e.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                    e.set_attr(&format!("{}:val", self.pre), k);
+                    if let Some(c) = c {
+                        e.set_attr(&format!("{}:color", self.pre), &format!("{c:06X}"));
+                    }
+                    insert(r, e, R_ORDER);
                 }
                 // One rules out the other.
                 CharFormat::Caps(b) => {
@@ -3069,11 +3102,16 @@ impl Editor {
         self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;
+        let mut overline = false;
         self.tree.root.walk_mut(&mut |x| {
+            overline |= x.is("overline");
             if x.is("AlternateContent") && touched.iter().any(|t| x.find(*t).is_some()) {
                 x.remove("Fallback");
             }
         });
+        if overline {
+            ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
+        }
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
