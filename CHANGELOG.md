@@ -13,6 +13,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   nothing but a background are not printed.
 - Slides: text of automatic colour is white over a dark fill, background or picture; text that shrinks to fit has the size and
   spacing LibreOffice gives it; circular gradients have their real radius; paragraphs outside a list have no hanging indent.
+- **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
+  language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
+  those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
+- New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
+  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
@@ -34,6 +39,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
   align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
 - Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
+- **LibreOffice calculates the captions and the table formulas of our ODT files**: it showed every caption with the number 0 and the totals as a wrong expression. The plain text is also its default style, and not one more.
+- Changing the format of everything in a long document (bold, alignment, spacing, lists), undoing it, replacing a word everywhere
+  and cutting it all no longer take longer the longer the document: at 1,000 pages, over ten times less.
+- Inserting and deleting rows and columns in sheets with formulas or tables takes about half as long. Numbers are written faster
+  too: copying, searching and exporting big sheets.
 
 ## [0.5.0-alpha] - 2026-12-23
 

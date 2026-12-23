@@ -83,6 +83,34 @@ fn libreoffice_reads_what_we_write() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The captions were all number 0, the total of a table was an error and the plain text had
+/// a style of its own.
+#[test]
+fn libreoffice_calculates_what_we_write() {
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-calc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let field = |i: &str, v: &str| format!(r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>{v}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#);
+    let caption = |v: &str| format!(r#"<w:p><w:r><w:t xml:space="preserve">Tabla </w:t></w:r>{}</w:p>"#, field("SEQ Tabla \\* ARABIC", v));
+    let row = |x: String| format!("<w:tr><w:tc><w:p>{x}</w:p></w:tc></w:tr>");
+    let number = |n: u32| row(format!("<w:r><w:t>{n}</w:t></w:r>"));
+    let table = format!("<w:tbl>{}{}{}</w:tbl>", number(12), number(9), row(field("=SUM(ABOVE)", "21")));
+    let mut q = document::blank::template();
+    q.set("word/document.xml", format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}{}{table}<w:p/></w:body></w:document>"#, caption("1"), caption("2")).into_bytes());
+    let own = dir.join("propio.odt");
+    std::fs::write(&own, odf::text::from_docx(&q.write().unwrap()).unwrap().bytes).unwrap();
+    let txt = lines(&convert(&dir, "txt:Text (encoded):UTF8", &[&own]).remove(0));
+    assert_eq!(txt, ["Tabla 1", "Tabla 2", "12", "9", "21"]);
+    // It gives back one plain style, not its own and another with the name of ours.
+    let back = std::fs::read_to_string(convert(&dir, "fodt:OpenDocument Text Flat XML", &[&own]).remove(0)).unwrap();
+    assert!(back.contains("style:name=\"Standard\"") && !back.contains("Default_20_Paragraph_20_Style"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A two-page ODG with text, shapes, a line with an arrow and a connector glued to two shapes.
 fn sample_drawing() -> Vec<u8> {
     use std::io::Write;

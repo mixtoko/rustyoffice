@@ -3,7 +3,7 @@
 //! where each group of keys starts, the tag of each key and the entry it is (see
 //! `src/lang_key.rs`). Each language is the list of its texts, in the order of the entries, a
 //! zero after each one: English as it is, the others deflated.
-//! The guide goes on its own (see `guide`).
+//! The guide and the texts of the templates go on their own (see `whole`).
 //! Writes `$OUT_DIR/i18n_tables.rs` with the constants that include them.
 //!
 //! The program itself is linked by the `rustyoffice` package (crates/rustyoffice).
@@ -114,21 +114,22 @@ fn main() {
         index.push_str(&format!("    ({code:?}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/i18n-{code}.z\"))),\n"));
     }
     write("i18n_tables.rs", (index + "];\n").as_bytes());
-    let (z, codes) = guide();
-    write("guide.z", &z);
-    write("guide_langs.rs", format!("&{codes:?}").as_bytes());
+    write("guide.z", &whole("guide"));
+    write("templates.z", &whole("templates"));
+    write("guide_langs.rs", format!("&{ORDER:?}").as_bytes());
 }
 
-/// The guide (`i18n/guide/<lang>.txt`), without comments: every language one after another in a
-/// single stream, a zero between them. Each goes beside those it looks like, as what is in
-/// the last 32 KB is written again for next to nothing.
-fn guide() -> (Vec<u8>, Vec<&'static str>) {
-    const ORDER: [&str; 12] = ["es", "gl", "pt", "pt-BR", "ca", "it", "fr", "en", "nl", "de", "pl", "eu"];
+/// Each beside those it looks like, as what is in the last 32 KB is written again for next to
+/// nothing.
+const ORDER: [&str; 12] = ["es", "gl", "pt", "pt-BR", "ca", "it", "fr", "en", "nl", "de", "pl", "eu"];
+/// The guide (`i18n/guide/<lang>.txt`) or the templates, without comments: every language one
+/// after another in a single stream, a zero between them.
+fn whole(folder: &str) -> Vec<u8> {
     let texts = ORDER.map(|code| {
-        let f = format!("i18n/guide/{code}.txt");
+        let f = format!("i18n/{folder}/{code}.txt");
         println!("cargo:rerun-if-changed={f}");
         let s = std::fs::read_to_string(&f).unwrap_or_else(|e| panic!("{f}: {e}"));
         s.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).collect::<Vec<_>>().join("\n")
     });
-    (deflate(&list(texts.iter().map(|s| s.as_str()))), ORDER.to_vec())
+    deflate(&list(texts.iter().map(|s| s.as_str())))
 }

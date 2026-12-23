@@ -62,7 +62,7 @@ def captura(b, f, tmp, guion=None):
     m = re.search(r"read (\S+), first draw (\S+)", out)
     if m and not guion:
         r["read_ms"], r["first_draw_ms"] = ms(m.group(1)), ms(m.group(2))
-    m = re.search(r"repetido (\S+)", out)
+    m = re.search(r"(?:repetido|again) (\S+)", out)
     if m and not guion:
         r["redraw_ms"] = ms(m.group(1))
     m = re.search(r"steps \d+, mean ([\d.]+) ms, max ([\d.]+) ms", out)

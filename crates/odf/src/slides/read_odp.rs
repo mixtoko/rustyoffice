@@ -161,7 +161,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     if p.masters.is_empty() {
         let master_def = o.master(&El::new("style:master-page"), &mut p);
-        p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
+        p.masters.push(Master { name: ooxml::word("Predeterminado").into(), ..master_def });
     }
     // As LibreOffice: A4 for a drawing.
     let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
@@ -679,7 +679,7 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 
     fn master(&self, m: &El, p: &mut Pres) -> Master {
-        let name = m.attr("style:name").unwrap_or("Predeterminado");
+        let name = m.attr("style:name").unwrap_or(ooxml::word("Predeterminado"));
         let visible = m.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(name));
         let mut master_def = Master { name: visible, ..Default::default() };
         if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {

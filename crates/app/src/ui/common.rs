@@ -179,12 +179,12 @@ impl App {
             None => {}
         }
     }
-    /// A command from `--script` (`o:templates`, `o:preferences`, `o:save-plantilla`).
+    /// A command from `--script` (`o:templates`, `o:preferences`, `o:save-template`).
     pub fn common_cmd(&mut self, s: &str) -> Option<WindowCommand> {
         let o = match s.trim() {
-            "plantillas" => Op::Templates,
-            "preferencias" => Op::Preferences,
-            "guardar-plantilla" => Op::SaveTemplate,
+            "templates" | "plantillas" => Op::Templates,
+            "preferences" | "preferencias" => Op::Preferences,
+            "save-template" | "guardar-plantilla" => Op::SaveTemplate,
             "envelope" | "labels" | "cards" => {
                 self.open_mailing(s.trim());
                 return None;
@@ -321,7 +321,7 @@ impl App {
     }
     /// Opens a template (or a document used as a base) as a new untitled document.
     pub(super) fn from_template(&mut self, path: &Path) {
-        let base = path.file_stem().map_or("Sin título".into(), |s| s.to_string_lossy().into_owned());
+        let base = path.file_stem().map_or(crate::lang::tr("Sin título").into(), |s| s.to_string_lossy().into_owned());
         let title = self.free_title(&base);
         let r = templates::read(path).and_then(|(b, ext)| self.tab_from_bytes(title.clone(), ext, b));
         if let Err(e) = r {
