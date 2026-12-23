@@ -17,7 +17,7 @@ const URI: &str = crate::chart::ODF_URI;
 const STRIPS: f32 = 16.;
 const STRIP: f32 = 6.;
 const MAX_LINKS: usize = 10_000;
-pub const TOO_MANY: &str = "Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.";
+pub const LOST: &str = "Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Zone {

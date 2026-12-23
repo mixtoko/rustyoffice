@@ -1011,11 +1011,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     if e.child("draw:image-map").is_some() {
                         let own = self.zip.borrow_mut().natural_size(&h).map(|(w, h)| (w as f64 / 12_700., h as f64 / 12_700.));
-                        if let Some((m, over)) = crate::image_map::of_slide(e, own) {
-                            f.map = Some(m);
-                            if over {
-                                p.warnings.insert("alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras".into());
-                            }
+                        let (map, lost) = crate::image_map::of_slide(e, own);
+                        f.map = map;
+                        if lost {
+                            p.warnings.insert("hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden".into());
                         }
                     }
                     let clip = prop(&string, "style:graphic-properties", "fo:clip").and_then(|c| self.clip(c, &h)).unwrap_or([0.; 4]);

@@ -1176,8 +1176,6 @@ el documento no tiene texto	o documento non ten texto
 no hay más capítulos	non hai máis capítulos
 El documento maestro ha cambiado.	O documento mestre cambiou.
 El documento no tiene texto.	O documento non ten texto.
-alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	algunha imaxe ten demasiadas zonas con ligazón: só se conservan as primeiras
-Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Algunha imaxe ten demasiadas zonas con ligazón: só se conservan as primeiras.
 Las zonas con enlace de las imágenes no se guardan en RTF.	As zonas con ligazón das imaxes non se gardan en RTF.
 Esta versión no se puede leer.	Esta versión non se pode ler.
 La lista de versiones del documento está dañada.	A lista de versións do documento está danada.
@@ -1185,3 +1183,5 @@ Las versiones anteriores que guarda el documento solo se conservan en su mismo f
 Las versiones que guarda el documento no se han podido conservar.	As versións que garda o documento non se puideron conservar.
 No se ha podido escribir la imagen	Non se puido escribir a imaxe
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Só se cambian as cores das imaxes de puntos, como as PNG ou as JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden.

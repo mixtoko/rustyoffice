@@ -1196,8 +1196,6 @@ el documento no tiene texto	el document no té text
 no hay más capítulos	no hi ha més capítols
 El documento maestro ha cambiado.	El document mestre ha canviat.
 El documento no tiene texto.	El document no té text.
-alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	alguna imatge té massa zones amb enllaç: només es conserven les primeres
-Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Alguna imatge té massa zones amb enllaç: només es conserven les primeres.
 Las zonas con enlace de las imágenes no se guardan en RTF.	Les zones amb enllaç de les imatges no es desen en RTF.
 Esta versión no se puede leer.	Aquesta versió no es pot llegir.
 La lista de versiones del documento está dañada.	La llista de versions del document està malmesa.
@@ -1205,3 +1203,5 @@ Las versiones anteriores que guarda el documento solo se conservan en su mismo f
 Las versiones que guarda el documento no se han podido conservar.	Les versions que desa el document no s'han pogut conservar.
 No se ha podido escribir la imagen	No s'ha pogut escriure la imatge
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Només es canvien els colors de les imatges de punts, com les PNG o les JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen.

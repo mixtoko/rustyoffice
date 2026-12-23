@@ -6,14 +6,16 @@ use crate::text::dom::E;
 
 macro_rules! read {
     ($name:ident, $t:ty) => {
-        /// The map of a frame, and whether it had too many areas.
-        pub(crate) fn $name(frame: &$t, natural: Option<(f64, f64)>) -> Option<(Box<ImageMap>, bool)> {
-            let map = frame.child("draw:image-map")?;
+        /// The map of a frame, and whether some area is lost: there are too many, one has too many corners or cannot be understood.
+        pub(crate) fn $name(frame: &$t, natural: Option<(f64, f64)>) -> (Option<Box<ImageMap>>, bool) {
+            let Some(map) = frame.child("draw:image-map") else { return (None, false) };
             // Without knowing the size of the picture, an area says nothing.
-            let natural = natural.filter(|n| n.0 > 0. && n.1 > 0.)?;
+            let Some(natural) = natural.filter(|n| n.0 > 0. && n.1 > 0.) else { return (None, true) };
             let text = |a: &$t, k: &str| a.child(k).map(|t| t.text()).unwrap_or_default();
-            let (m, over) = ImageMap::tidy(map.elems().filter_map(|a| ImageMap::odf_area(&a.n, |k| a.attr(k), text(a, "svg:title"), text(a, "svg:desc"), natural)));
-            (!m.0.is_empty()).then(|| (Box::new(m), over))
+            let all = map.elems().filter(|a| a.n.starts_with("draw:area-")).count();
+            let (m, _) = ImageMap::tidy(map.elems().filter_map(|a| ImageMap::odf_area(&a.n, |k| a.attr(k), text(a, "svg:title"), text(a, "svg:desc"), natural)));
+            let lost = m.0.len() < all;
+            ((!m.0.is_empty()).then(|| Box::new(m)), lost)
         }
     };
 }
@@ -74,6 +76,19 @@ mod tests {
             let back = if drawing { crate::slides::from_pptx_drawing(&x.bytes) } else { crate::slides::from_pptx(&x.bytes) }.unwrap();
             let o = part(&back.bytes, "content.xml");
             assert!(o.contains(MAP), "{o}");
+        }
+    }
+    #[test]
+    fn what_is_lost_is_said() {
+        let points = |n: usize| (0..n).map(|i| format!("{},{}", i % 90, i % 70)).collect::<Vec<_>>().join(" ");
+        for (n, lost) in [(1_000, false), (1_001, true)] {
+            let area = format!("<draw:area-polygon xlink:href=\"#a\" svg:x=\"0cm\" svg:y=\"0cm\" svg:width=\"1cm\" svg:height=\"1cm\" svg:viewBox=\"0 0 100 100\" draw:points=\"{}\"/>", points(n));
+            let b = with_picture(crate::text::tests::odt("", "", "<text:p>Pic: END</text:p>", ""), "text:anchor-type=\"as-char\"");
+            let mut q = ooxml::Package::from_bytes(b).unwrap();
+            let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap().replacen("</draw:image-map>", &format!("{area}</draw:image-map>"), 1);
+            q.set("content.xml", x.into_bytes());
+            let w = crate::text::to_docx(&q.write().unwrap()).unwrap().warnings;
+            assert_eq!(w.iter().any(|w| w == ooxml::image_map::LOST), lost, "{n}: {w:?}");
         }
     }
 }

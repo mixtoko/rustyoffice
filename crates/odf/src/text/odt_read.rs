@@ -2131,11 +2131,10 @@ impl<'a> Reader<'a> {
             (Some(k), None) => self.stand_in(k),
             (_, m) => m?,
         };
-        let map = crate::image_map::of_text(f, self.doc.media.get(middle).and_then(|m| crate::sheets::natural(&m.1)));
-        if map.as_ref().is_some_and(|m| m.1) {
-            self.doc.warn(ooxml::image_map::TOO_MANY);
+        let (map, lost) = crate::image_map::of_text(f, self.doc.media.get(middle).and_then(|m| crate::sheets::natural(&m.1)));
+        if lost {
+            self.doc.warn(ooxml::image_map::LOST);
         }
-        let map = map.map(|m| m.0);
         let washout = ga("draw:color-mode") == Some("watermark");
         let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };
         // Turned, flipped or with a line around, it is more than a picture.

@@ -1176,8 +1176,6 @@ el documento no tiene texto	het document heeft geen tekst
 no hay más capítulos	er zijn geen hoofdstukken meer
 El documento maestro ha cambiado.	Het hoofddocument is gewijzigd.
 El documento no tiene texto.	Het document heeft geen tekst.
-alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	een afbeelding heeft te veel gebieden met een koppeling: alleen de eerste blijven bewaard
-Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Een afbeelding heeft te veel gebieden met een koppeling: alleen de eerste blijven bewaard.
 Las zonas con enlace de las imágenes no se guardan en RTF.	De gebieden met een koppeling van de afbeeldingen worden niet in RTF opgeslagen.
 Esta versión no se puede leer.	Deze versie kan niet worden gelezen.
 La lista de versiones del documento está dañada.	De versielijst van het document is beschadigd.
@@ -1185,3 +1183,5 @@ Las versiones anteriores que guarda el documento solo se conservan en su mismo f
 Las versiones que guarda el documento no se han podido conservar.	De versies in het document konden niet bewaard blijven.
 No se ha podido escribir la imagen	De afbeelding kon niet worden geschreven
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Alleen de kleuren van pixelafbeeldingen, zoals PNG of JPEG, kunnen worden gewijzigd
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen.
