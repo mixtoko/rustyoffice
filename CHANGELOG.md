@@ -18,6 +18,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - A slide show with thousands of effects at once no longer hangs.
 - Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
+- **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
+  of the notes. In HTML, lists inside of others keep their level, one that goes on after a paragraph does not start again at 1, and
+  capitals and small capitals are seen.
 - **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
   RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
   version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
