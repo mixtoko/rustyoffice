@@ -4,6 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
+
 ## [0.6.2-alpha] - 2026-12-24
 
 ### Fixed first

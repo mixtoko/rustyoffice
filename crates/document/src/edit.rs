@@ -3464,6 +3464,10 @@ impl Editor {
     }
     /// List number for some paragraphs: continues the one above or starts one.
     fn list(&mut self, numbered: bool, p: Option<u32>) -> R<i64> {
+        self.list_from(numbered, p, 1)
+    }
+    /// The same; a new one begins at `start`.
+    fn list_from(&mut self, numbered: bool, p: Option<u32>, start: u16) -> R<i64> {
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"{W}\"/>");
         let (part, mut a) = self.read_part("numbering", "numbering", &is_blank)?;
         let val = |e: &Elem, n: &str| e.child(n).and_then(|x| x.attr("val"));
@@ -3509,7 +3513,7 @@ impl Editor {
             }
         };
         let n = ooxml::parts::free_number(nums.keys().filter_map(|x| x.parse().ok()), 1, i32::MAX as i64);
-        let starts = if numbered { "<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride>" } else { "" };
+        let starts = if numbered { format!("<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"{start}\"/></w:lvlOverride>") } else { String::new() };
         let x = a.from_text(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{n}\"><w:abstractNumId w:val=\"{selected}\"/>{starts}</w:num>"));
         insert(&mut a.root, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
         self.pending.all = true;
