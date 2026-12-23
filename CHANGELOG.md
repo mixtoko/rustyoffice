@@ -4,6 +4,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyWriter
+- **Modify Style has everything** that the Paragraph and Character dialogs have: underlines, borders, tab stops, text flow, outline
+  level and the rest, and not only fourteen fields.
+- **Find and Replace** looks only in the selection (Alt+L; by itself when several paragraphs are selected) and can ignore accents
+  (Alt+A, in every app). **Select All** in the list of results selects them in the text or in the sheet, to format or delete them at once.
+- Table properties: several heading rows, width as a percentage, whole table on one page and table with the next paragraph. Tables
+  that Word or LibreOffice keep together are now also laid out together.
+- Text to table with semicolons, commas or any other separator, and a heading row; table to text with a separator, or with a
+  paragraph for each cell.
+
 ## [0.5.0-alpha] - 2026-12-23
 
 Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form

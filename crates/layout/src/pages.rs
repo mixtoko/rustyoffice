@@ -1046,7 +1046,31 @@ impl<'a> Engine<'a> {
         h
     }
 
-    fn table(&mut self, t: &Table) {
+    /// The height of the rows that stay together from `i` on, with the start of what follows the
+    /// table if the last one stays with it; 0 if none does or they do not fit a page.
+    fn rows_together(&mut self, t: &crate::table::LaidTable, i: usize, rest: &[Block]) -> f32 {
+        let (mut h, max) = (0., (self.floor - self.ceiling) * 0.95);
+        for f in &t.rows[i..] {
+            h += f.height;
+            if h > max {
+                return 0.;
+            }
+            if !f.keep {
+                return h;
+            }
+        }
+        let next = match rest.first() {
+            Some(Block::Paragraph(q)) => {
+                let mut v = vec![];
+                self.stack_paragraph(q, None, None, self.col_width(), f32::INFINITY, &mut v);
+                v.iter().filter(|z| !z.floating).take(2).map(|z| z.height).sum()
+            }
+            _ => 0.,
+        };
+        if h + next > max { 0. } else { h + next }
+    }
+
+    fn table(&mut self, t: &Table, rest: &[Block]) {
         // A page break in the first paragraph of the table goes before the table, as in Word
         // and LibreOffice.
         let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first());
@@ -1067,6 +1091,24 @@ impl<'a> Engine<'a> {
         while i < t.rows.len() {
             let stub = self.background() - self.y;
             let mut height = t.rows[i].height;
+            // Looked at once for all those that stay together.
+            if t.rows[i].keep && (i == 0 || !t.rows[i - 1].keep) && !self.is_blank {
+                let h = self.rows_together(&t, i, rest);
+                if h > stub + 0.1 {
+                    self.page_idx().body.cmds.append(&mut borders);
+                    if self.page_list.len() >= MAX_PAGES {
+                        return;
+                    }
+                    self.next_column();
+                    if repeat_header && i >= header {
+                        for k in 0..header {
+                            self.row(&mut t, k, &mut borders, true);
+                        }
+                        self.is_blank = true;
+                    }
+                    continue;
+                }
+            }
             if i < header {
                 // The heading is not left alone at the bottom.
                 height = header_height + t.rows.get(header).map_or(0., |f| f.height.min(40.));
@@ -1225,7 +1267,7 @@ impl<'a> Engine<'a> {
                     if !self.is_blank {
                         self.y += above;
                     }
-                    self.table(t);
+                    self.table(t, &b[i + 1..]);
                     self.y += below;
                     ant = None;
                 }

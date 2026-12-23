@@ -125,7 +125,7 @@ fn baht(x: f64) -> String {
 
 fn pattern(t: &str, caps: bool) -> Result<Pattern, u8> {
     let (t, caps) = t.strip_prefix("(?i)").map_or((t, caps), |r| (r, false));
-    Pattern::new(t, Options { caps, word: false, regex: true }).map_err(|_| VALUE)
+    Pattern::new(t, Options { caps, regex: true, ..Default::default() }).map_err(|_| VALUE)
 }
 /// The replacement as our engine reads it: there `&` is the match, and `\n` a line break.
 fn replacement(t: &str) -> String {

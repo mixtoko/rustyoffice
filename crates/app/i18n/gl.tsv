@@ -2113,7 +2113,6 @@ Opciones de separación silábica	Opcións de guionización
 Zona de separación (cm)	Zona de guionización (cm)
 Opciones de separación silábica…	Opcións de guionización…
 Actualizar fórmulas	Actualizar fórmulas
-Ancho (cm; vacío: automático)	Largura (cm; baleiro: automática)
 Dividir tabla	Dividir táboa
 Formato del número	Formato numérico
 Fórmula…	Fórmula…
@@ -2122,7 +2121,6 @@ Permitir que las filas se partan entre páginas	Permitir que as filas se partan 
 Pon el cursor en una celda de una tabla	Poña o cursor nunha cela dunha táboa
 Propiedades de la tabla	Propiedades da táboa
 Propiedades de la tabla…	Propiedades da táboa…
-Repetir la primera fila en cada página	Repetir a primeira fila en cada páxina
 Sangría desde la izquierda (cm)	Sangrado desde a esquerda (cm)
 Unir con la tabla siguiente	Unir coa táboa seguinte
 Sencilla	Simple
@@ -4204,3 +4202,21 @@ Modo quiosco	Modo quiosco
 Vuelve al principio sin uso (s)	Volve ao principio sen uso (s)
 escribe un tiempo entre 1 y {} segundos	escribe un tempo entre 1 e {} segundos
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo quiosco non se cambia de diapositiva con clics nin teclas: só cos tempos e as ligazóns. Esc remata.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	O que se cambia aquí cambia en todo o texto que leva o estilo.
+Convertir tabla en texto…	Converter táboa en texto…
+Convertir texto en tabla…	Converter texto en táboa…
+Buscar solo en lo elegido (Alt+L)	Buscar só na selección (Alt+L)
+Elegir todos	Seleccionar todos
+No distinguir los acentos (Alt+A)	Ignorar os acentos (Alt+A)
+Ancho (cm o %; vacío: automático)	Largura (cm ou %; baleiro: automática)
+El ancho va del 1 al 100 %	A largura vai do 1 ao 100 %
+Filas de título, que se repiten en cada página	Filas de título, que se repiten en cada páxina
+Junto al párrafo siguiente	Xunto ao parágrafo seguinte
+Las filas de título van de 0 a 100	As filas de título van de 0 a 100
+Toda la tabla en una página, si cabe	Toda a táboa nunha páxina, se cabe
+Escribe la separación	Escribe a separación
+La primera fila son los títulos	A primeira fila son os títulos
+Otra separación	Outra separación
+Separación entre celdas	Separación entre celas
+Un párrafo por celda	Un parágrafo por cela
+Repetir la primera fila en cada página	Repetir a primeira fila en cada páxina

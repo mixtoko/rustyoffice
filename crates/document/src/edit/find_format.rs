@@ -124,6 +124,33 @@ impl Editor {
         let ok = self.paragraph(p).map(|p| stretches(p, &self.format)).unwrap_or_default();
         v.retain(|x| covers(&ok, x.0 as u32, x.1 as u32));
     }
+    /// The stretches of each paragraph that some selections take, to look only there. What reaches
+    /// the end of a paragraph has no end: it goes on being so whatever is typed or undone.
+    pub fn stretches_of(&self, v: &[Selection]) -> HashMap<u32, Vec<(u32, u32)>> {
+        let mut o: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
+        for (p, parts) in v.iter().flat_map(|s| self.pieces(*s)) {
+            let n = self.len(p);
+            o.entry(p).or_default().extend(parts.iter().map(|x| (x.0, if x.1 >= n { u32::MAX } else { x.1 })).filter(|x| x.0 < x.1.min(n)));
+        }
+        o
+    }
+    /// Only what is inside `within`; a stretch looked for by its format alone is cut to it.
+    pub(super) fn keep_within(&self, p: u32, v: &mut Vec<(usize, usize, String)>, by_format: bool) {
+        let Some(w) = &self.within else { return };
+        let w = w.get(&p).map_or(&[][..], |w| w);
+        if !by_format {
+            return v.retain(|x| covers(w, x.0 as u32, x.1 as u32));
+        }
+        *v = v.iter().flat_map(|x| w.iter().map(|w| (x.0.max(w.0 as usize), x.1.min(w.1 as usize), x.2.clone()))).filter(|x| x.0 < x.1).collect();
+    }
+    /// What is replaced makes longer or shorter the stretches it is in.
+    pub(super) fn move_within(&mut self, p: u32, v: &[(usize, usize, String)]) {
+        let Some(w) = self.within.as_mut().and_then(|w| w.get_mut(&p)) else { return };
+        for at in w.iter_mut().flat_map(|x| [&mut x.0, &mut x.1]).filter(|x| **x != u32::MAX) {
+            let d: i64 = v.iter().filter(|x| x.1 as u32 <= *at).map(|x| x.2.len() as i64 - (x.1 - x.0) as i64).sum();
+            *at = (*at as i64 + d).max(0) as u32;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -144,6 +171,31 @@ mod tests {
         let s = e.start();
         let (n, _) = e.replace("gato", "perro", None, (s, s)).unwrap();
         assert_eq!((n, e.logical(p).as_str()), (1, "gato perro gato"));
+    }
+    #[test]
+    fn only_in_the_selection() {
+        let mut e = Editor::blank();
+        let mut s = (e.start(), e.start());
+        for (i, t) in ["gato gato gato", "gato", "gato"].iter().enumerate() {
+            s = if i > 0 { e.split(s).unwrap() } else { s };
+            s = e.write(s, t, &[]).unwrap();
+        }
+        let z = s.1;
+        let a = e.start();
+        // From the second one of the first paragraph to the whole second one.
+        let second = *e.order.keys().find(|p| **p != a.p && **p != z.p && e.logical(**p) == "gato").unwrap();
+        let w = e.stretches_of(&[(TextPos { p: a.p, i: 5 }, TextPos { p: second, i: 4 })]);
+        assert_eq!((w.len(), &w[&a.p]), (2, &vec![(5, u32::MAX)]));
+        // A piece in the middle follows what grows inside it and before it.
+        e.within = Some([(a.p, vec![(5, 9)])].into());
+        for (by, n, t) in [("un perro", 1, "gato un perro gato"), ("x", 0, "gato un perro gato")] {
+            assert_eq!(e.replace("gato", by, None, (a, a)).unwrap().0, n);
+            assert_eq!(e.logical(a.p), t);
+            assert_eq!(e.within.as_ref().unwrap()[&a.p], [(5, 13)]);
+        }
+        e.within = Some(w);
+        assert_eq!(e.replace("gato", "pez", None, (a, a)).unwrap().0, 2);
+        assert_eq!((e.logical(a.p), e.logical(second), e.logical(z.p)), ("gato un perro pez".into(), "pez".into(), "gato".into()));
     }
     #[test]
     fn replaces_the_look() {

@@ -25,6 +25,8 @@ pub(crate) struct LaidRow {
     exact: bool,
     pub header: bool,
     pub cant_split: bool,
+    /// Its paragraphs stay with the next row, or with what follows the table.
+    pub keep: bool,
     /// The last one of the table: the rule below takes its place inside.
     last: bool,
     cells: Vec<LaidCell>,
@@ -38,6 +40,11 @@ pub(crate) struct LaidTable {
     pub p: u32,
     /// Its first column is on the right: the edges count from there.
     pub rtl: bool,
+}
+
+/// Whether a row stays with the next one: every cell begins with a paragraph that does.
+fn keeps(f: &Row) -> bool {
+    !f.cells.is_empty() && f.cells.iter().all(|c| c.union == UnionV::Continue || matches!(c.blocks.first(), Some(Block::Paragraph(p)) if p.prop.keep_next))
 }
 
 impl LaidTable {
@@ -130,7 +137,7 @@ impl LaidTable {
         if f.exact || f.cant_split || f.cells.iter().any(|c| c.union != UnionV::No) || f.cells.iter().all(|c| c.pieces.len() < 2 && c.pieces.iter().all(|p| p.row.is_none())) {
             return None;
         }
-        let row = LaidRow { height: f.height, exact: false, header: false, cant_split: false, last: f.last, cells: std::mem::take(&mut f.cells) };
+        let row = LaidRow { height: f.height, exact: false, header: false, cant_split: false, keep: false, last: f.last, cells: std::mem::take(&mut f.cells) };
         Some(LaidTable { x: self.x, rows: vec![row], borders: vec![], p: 0, rtl: self.rtl })
     }
 }
@@ -183,7 +190,7 @@ impl Engine<'_> {
             let below = if r + 1 == shown.len() { rule(Some(f), 2) } else { 0. };
             let mut c = f.before;
             let mut cx: f32 = an.iter().take(c).sum();
-            let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, last: r + 1 == shown.len(), cells: vec![] };
+            let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, keep: keeps(f), last: r + 1 == shown.len(), cells: vec![] };
             for k in &f.cells {
                 let margin = [k.margin[0] + above, k.margin[1], k.margin[2] + below, k.margin[3]];
                 let w: f32 = an.iter().skip(c).take(k.columns).sum();
@@ -470,7 +477,7 @@ impl Engine<'_> {
 
     /// Takes out of the row what fits, without copying what stays.
     fn take(f: &mut LaidRow, fit: Fit) -> LaidRow {
-        let mut part = LaidRow { height: fit.height, exact: false, header: false, cant_split: false, last: false, cells: vec![] };
+        let mut part = LaidRow { height: fit.height, exact: false, header: false, cant_split: false, keep: false, last: false, cells: vec![] };
         let mut rest = 0f32;
         for (c, (n, _, inner)) in f.cells.iter_mut().zip(fit.cells) {
             let mut pieces: VecDeque<Piece> = c.pieces.drain(..n).collect();

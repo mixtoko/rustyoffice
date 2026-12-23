@@ -171,15 +171,22 @@ fn table_properties_styles_split_and_join() {
     let mut e = editor_with(&format!("{}{}", table_xml(&[&["A", "B"], &["1", "2"], &["3", "4"]]), p("fin")));
     let c = cells(&e);
     let props = e.table_props(c[0]).unwrap();
-    assert_eq!(props, TableProps { width: None, align: crate::Align::Left, indent: 0., header: false, rows_split: true });
-    let new = TableProps { width: Some(300.), align: crate::Align::Center, indent: 0., header: true, rows_split: false };
+    assert_eq!(props, TableProps { width: None, share: None, align: crate::Align::Left, indent: 0., header: 0, rows_split: true, whole: false, with_next: false });
+    let new = TableProps { width: Some(300.), share: None, align: crate::Align::Center, indent: 0., header: 2, rows_split: false, whole: true, with_next: true };
     e.set_table_props(at(c[2], 0), &new).unwrap();
     assert_eq!(e.table_props(c[2]).unwrap(), new);
     // The columns follow the width: 2000 + 2000 twips become 3000 + 3000.
     let x = part(&mut e, "word/document.xml");
     assert_eq!(x.matches("w:gridCol w:w=\"3000\"").count(), 2, "{x}");
     let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
-    assert!(t.rows[0].header && t.rows[2].cant_split && t.align == crate::Align::Center);
+    assert!(t.rows[0].header && t.rows[1].header && !t.rows[2].header && t.rows[2].cant_split && t.align == crate::Align::Center);
+    // A share of the text, and nothing left of what is taken away.
+    let other = TableProps { width: None, share: Some(0.5), header: 0, whole: false, with_next: false, ..new.clone() };
+    e.set_table_props(at(c[2], 0), &other).unwrap();
+    assert_eq!(e.table_props(c[2]).unwrap(), other);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("w:w=\"2500\" w:type=\"pct\"") && !x.contains("keepNext") && !x.contains("tblHeader"), "{x}");
+    e.set_table_props(at(c[2], 0), &new).unwrap();
     // Split before the third row, then join again.
     let c = cells(&e);
     e.split_table(at(c[4], 0)).unwrap();

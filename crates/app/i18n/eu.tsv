@@ -2113,7 +2113,6 @@ Opciones de separación silábica	Hitz-zatiketaren aukerak
 Zona de separación (cm)	Hitz-zatiketaren eremua (cm)
 Opciones de separación silábica…	Hitz-zatiketaren aukerak…
 Actualizar fórmulas	Eguneratu formulak
-Ancho (cm; vacío: automático)	Zabalera (cm; hutsik: automatikoa)
 Dividir tabla	Zatitu taula
 Formato del número	Zenbakiaren formatua
 Fórmula…	Formula…
@@ -2122,7 +2121,6 @@ Permitir que las filas se partan entre páginas	Baimendu errenkadak orrien artea
 Pon el cursor en una celda de una tabla	Jarri kurtsorea taula bateko gelaxka batean
 Propiedades de la tabla	Taularen propietateak
 Propiedades de la tabla…	Taularen propietateak…
-Repetir la primera fila en cada página	Errepikatu lehen errenkada orri bakoitzean
 Sangría desde la izquierda (cm)	Koska ezkerretik (cm)
 Unir con la tabla siguiente	Batu hurrengo taularekin
 Sencilla	Bakuna
@@ -4204,3 +4202,21 @@ Modo quiosco	Kiosko modua
 Vuelve al principio sin uso (s)	Hasierara itzultzen da erabili gabe (s)
 escribe un tiempo entre 1 y {} segundos	idatzi 1 eta {} segundo arteko denbora bat
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Kiosko moduan klikek eta teklek ez dute diapositiba aldatzen: denborek eta estekek bakarrik. Esc sakatuta amaitzen da.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Hemen aldatzen dena estilo hau duen testu guztian aldatzen da.
+Convertir tabla en texto…	Bihurtu taula testua…
+Convertir texto en tabla…	Bihurtu testua taula…
+Buscar solo en lo elegido (Alt+L)	Bilatu hautapenean bakarrik (Alt+L)
+Elegir todos	Hautatu guztiak
+No distinguir los acentos (Alt+A)	Ez ikusi azentuei (Alt+A)
+Ancho (cm o %; vacío: automático)	Zabalera (cm edo %; hutsik: automatikoa)
+El ancho va del 1 al 100 %	Zabalera 1 eta 100 % artekoa da
+Filas de título, que se repiten en cada página	Izenburu-errenkadak, orri bakoitzean errepikatuak
+Junto al párrafo siguiente	Mantendu hurrengo paragrafoarekin
+Las filas de título van de 0 a 100	Izenburu-errenkadak 0 eta 100 artekoak dira
+Toda la tabla en una página, si cabe	Taula osoa orri batean, sartzen bada
+Escribe la separación	Idatzi bereizlea
+La primera fila son los títulos	Lehen errenkada izenburuak dira
+Otra separación	Beste bereizle bat
+Separación entre celdas	Gelaxken arteko bereizlea
+Un párrafo por celda	Paragrafo bat gelaxkako
+Repetir la primera fila en cada página	Errepikatu lehen errenkada orri bakoitzean

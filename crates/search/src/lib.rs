@@ -21,6 +21,8 @@ pub struct Options {
     pub word: bool,
     /// Regular expression.
     pub regex: bool,
+    /// A letter with an accent is the same as without it; ñ is a letter of its own.
+    pub accents: bool,
 }
 
 /// Why a regular expression is not valid.
@@ -55,15 +57,29 @@ pub fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// One character without case, the same width as the original (one character).
-fn fold(c: char, shift: bool) -> char {
-    let c = if c == '\u{a0}' { ' ' } else { c };
-    if shift {
+/// One character as it is compared, the same width as the original (one character).
+fn fold(c: char, o: Options) -> char {
+    let c = match c {
+        '\u{a0}' => ' ',
+        '\u{c0}'..='\u{17f}' if o.accents => plain(c),
+        c => c,
+    };
+    if o.caps {
         c
     } else if c.is_ascii() {
         c.to_ascii_lowercase()
     } else {
         c.to_lowercase().next().unwrap_or(c)
+    }
+}
+/// The letter without its accent.
+fn plain(c: char) -> char {
+    // From À to ÿ and from Ā to ſ, in order; a dot, one that stays as it is.
+    const LATIN: &str = "AAAAAA.CEEEEIIII..OOOOO..UUUUY..aaaaaa.ceeeeiiii..ooooo..uuuuy.y\
+        AaAaAaCcCcCcCcDd..EeEeEeEeEeGgGgGgGgHh..IiIiIiIiI...JjKk.LlLlLl....NnNnNn...OoOoOo..RrRrRrSsSsSsSsTtTt..UuUuUuUuUuUuWwYyYZzZzZz.";
+    match LATIN.as_bytes().get((c as usize).wrapping_sub(0xC0)) {
+        None | Some(b'.') => c,
+        Some(b) => *b as char,
     }
 }
 
@@ -334,7 +350,7 @@ impl Pattern {
     pub fn new(what: &str, o: Options) -> Result<Pattern, RegexError> {
         let mut p = Pattern { o, literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
         if !o.regex {
-            p.literal = what.chars().map(|c| fold(c, o.caps)).collect();
+            p.literal = what.chars().map(|c| fold(c, o)).collect();
             return Ok(p);
         }
         if what.chars().count() > MAX_PATTERN {
@@ -384,7 +400,7 @@ impl Pattern {
     fn emit(&mut self, n: &Node) -> Result<(), RegexError> {
         match n {
             Node::Char(c) => {
-                self.set(Ins::Char(fold(*c, self.o.caps)))?;
+                self.set(Ins::Char(fold(*c, self.o)))?;
             }
             Node::Point => {
                 self.set(Ins::Point)?;
@@ -495,7 +511,7 @@ impl Pattern {
         if !self.o.regex {
             return by.to_string();
         }
-        let x = Text::new(t, self.o.caps);
+        let x = Text::new(t, self.o);
         let Some(i) = x.b.iter().position(|p| *p == a) else { return by.to_string() };
         let mut m = Machine::fresh(self, &x);
         match m.attempt(self, &x, i) {
@@ -546,7 +562,7 @@ impl Pattern {
         }
         if !self.o.regex {
             // Without copying the text: this runs on every cell of a sheet at each key.
-            let (a, m) = (&self.literal, self.o.caps);
+            let (a, m) = (&self.literal, self.o);
             let (mut before, mut from) = (None, 0);
             for (i, c) in t.char_indices() {
                 if i >= from && fold(c, m) == a[0] {
@@ -572,7 +588,7 @@ impl Pattern {
             }
             return r;
         }
-        let x = Text::new(t, self.o.caps);
+        let x = Text::new(t, self.o);
         let n = x.c.len();
         let mut m = Machine::fresh(self, &x);
         let mut from = 0;
@@ -610,10 +626,10 @@ struct Text {
     end: usize,
 }
 impl Text {
-    fn new(t: &str, shift: bool) -> Text {
+    fn new(t: &str, o: Options) -> Text {
         let mut x = Text { c: vec![], o: vec![], b: vec![], end: t.len() };
         for (i, c) in t.char_indices() {
-            x.c.push(fold(c, shift));
+            x.c.push(fold(c, o));
             x.o.push(c);
             x.b.push(i);
         }
@@ -696,7 +712,7 @@ impl Machine {
                 let continues = match p.prog[pc] {
                     Ins::Char(c) => pos < n && x.c[pos] == c,
                     Ins::Point => pos < n && Class::dot_matches(x.o[pos]),
-                    Ins::Class(k) => pos < n && p.classes[k].contains(x.o[pos], p.o.caps),
+                    Ins::Class(k) => pos < n && (p.classes[k].contains(x.o[pos], p.o.caps) || p.o.accents && p.classes[k].contains(x.c[pos], p.o.caps)),
                     Ins::Split(a, b) => {
                         self.stack.push(Step::GoTo(b, pos));
                         pc = a;

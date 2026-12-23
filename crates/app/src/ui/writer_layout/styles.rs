@@ -1,9 +1,8 @@
 //! Styles panel (F11): the document's paragraph and character styles, the ones in use first.
 use ooxml::light_sort::LightSort as _;
-use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
+use super::dialog::{Dialog, Target, Value};
 use super::*;
-use document::edit::{display_name, StyleProps, ParaFormat, StyleInfo};
-use document::{Align, LineRule};
+use document::edit::{display_name, CharFormat, ParaChange, ParaFormat, StyleInfo};
 
 pub(super) struct Panel {
     pub from: usize,
@@ -17,8 +16,6 @@ enum Row {
     Collapse(usize),
     Style(usize),
 }
-const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
-const LINE_SPACINGS: [(&str, f32); 5] = [("Sencillo", 1.), ("1,15", 1.15), ("1,5 líneas", 1.5), ("Doble", 2.), ("Triple", 3.)];
 
 impl App {
     pub(in crate::ui) fn toggle_styles(&mut self) {
@@ -163,8 +160,7 @@ impl App {
             }
             Am::Modify(i) => {
                 let Some(e) = info(i) else { return };
-                let d = self.style_dialog(&e);
-                self.open_layout_dialog(d);
+                self.style_dialog(&e);
             }
             _ => {}
         }
@@ -173,52 +169,22 @@ impl App {
     pub(super) fn default_style(&mut self) -> Option<String> {
         self.vw_layout()?.with_editor_mut(|e| e.list_styles().into_iter().find(|s| s.default && !s.character).map(|s| s.id)).flatten()
     }
-    fn style_dialog(&self, e: &StyleInfo) -> Dialog {
-        let x = &e.data;
-        // Bases and following styles: the others of the same kind.
-        let other_ones: Vec<&StyleInfo> = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == e.character && o.id != e.id && !o.id.starts_with('+')).collect();
-        let mut bases = vec!["(ninguno)".to_string()];
-        bases.extend(other_ones.iter().map(|o| display_name(&o.data.name)));
-        let bi = other_ones.iter().position(|o| o.id == x.based).map_or(0, |i| i + 1);
-        let mut v = vec![
-            ("Nombre", Value::Text(TextField::new(&display_name(&x.name)))),
-            ("Fuente", Value::Combo(TextField::new(&x.font), picker::Kind::Font)),
-            ("Tamaño (pt)", Value::Combo(TextField::new(&format!("{}", x.size).replace('.', ",")), picker::Kind::Size)),
-            ("Color", pick_color(x.color)),
-            ("Negrita", Value::Check(x.bold)),
-            ("Cursiva", Value::Check(x.italic)),
-            ("Basado en", Value::Choose(bi, bases)),
-        ];
-        if !e.character {
-            let ai = ALIGNMENTS.iter().position(|a| a.1 == x.align).unwrap_or(0);
-            let mut lines: Vec<String> = LINE_SPACINGS.iter().map(|l| l.0.to_string()).collect();
-            let li = match x.line_spacing {
-                LineRule::Multiple(m) => LINE_SPACINGS.iter().position(|l| (l.1 - m).abs() < 0.01),
-                _ => None,
-            }
-            .unwrap_or_else(|| {
-                lines.push(match x.line_spacing {
-                    LineRule::Multiple(m) => format!("{m:.2} veces").replace('.', ","),
-                    LineRule::AtLeast(p) => format!("Mínimo {p} pt"),
-                    LineRule::Exact(p) => format!("Exacto {p} pt"),
-                });
-                lines.len() - 1
-            });
-            let mut next = vec!["(el mismo)".to_string()];
-            next.extend(other_ones.iter().map(|o| display_name(&o.data.name)));
-            let on = other_ones.iter().position(|o| o.id == x.next).map_or(0, |i| i + 1);
-            v.extend([
-                ("Alineación", Value::Choose(ai, ALIGNMENTS.iter().map(|a| a.0.to_string()).collect())),
-                ("Sangría izquierda (cm)", length(x.left)),
-                ("Sangría derecha (cm)", length(x.right)),
-                ("Primera línea (cm)", length(x.first_line)),
-                ("Espacio antes (pt)", Value::Text(TextField::new(&format!("{}", x.before).replace('.', ",")))),
-                ("Espacio después (pt)", Value::Text(TextField::new(&format!("{}", x.after).replace('.', ",")))),
-                ("Interlineado", Value::Choose(li, lines)),
-                ("Estilo siguiente", Value::Choose(on, next)),
-            ]);
+    /// Its base and its next style are chosen among the others of the same kind.
+    fn style_dialog(&mut self, e: &StyleInfo) {
+        let others = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == e.character && o.id != e.id && !o.id.starts_with('+')).map(|o| (o.id.clone(), display_name(&o.data.name))).collect();
+        self.open_style_form(e, others);
+    }
+    /// What the dialog of a style says, all over the document.
+    pub(in crate::ui) fn change_style(&mut self, id: &str, names: [&str; 3], p: &ParaChange, c: &[CharFormat]) -> Result<(), String> {
+        // The visible pages first, the rest in another thread.
+        if !self.edit_in_background(|e, s| e.change_style(s, id, names, p, c)) {
+            return Err(self.tabs.get_mut(self.current).and_then(|p| p.note.take()).unwrap_or_default());
         }
-        Dialog::new(&trf!("Modificar el estilo «{}»", display_name(&x.name)), Target::ModifyStyle(e.id.clone(), e.character), v, self.layout_tab())
+        if let Some(v) = self.vw_layout() {
+            v.refresh_styles();
+        }
+        self.refresh_styles_panel();
+        Ok(())
     }
     pub(super) fn accept_style(&mut self, d: &Dialog) -> Result<(), String> {
         match &d.para {
@@ -232,50 +198,6 @@ impl App {
                     return Err("Ya hay un estilo con ese nombre".into());
                 }
                 self.edit_word(|e, s| e.new_style(s, &n, character).map(|r| r.0));
-            }
-            Target::ModifyStyle(id, character) => {
-                let Some(before) = self.writer_layout.styles.iter().flat_map(|p| &p.list).find(|x| &x.id == id).map(|x| x.data.clone()) else { return Ok(()) };
-                let other_ones: Vec<String> = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == *character && &o.id != id && !o.id.starts_with('+')).map(|o| o.id.clone()).collect();
-                let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
-                let name = d.text(0).trim().to_string();
-                if name.is_empty() {
-                    return Err("El estilo necesita un nombre".into());
-                }
-                let font = Some(d.text(1).trim().to_string()).filter(|f| !f.is_empty()).unwrap_or(before.font.clone());
-                let size = num(2, "Tamaño")?;
-                if !(1. ..=1638.).contains(&size) {
-                    return Err("El tamaño va de 1 a 1638 puntos".into());
-                }
-                let mut n = StyleProps {
-                    // The visible name stays as it was if it was only translated here.
-                    name: if name == display_name(&before.name) { before.name.clone() } else { name },
-                    font,
-                    size,
-                    color: chosen_color(&d.fields[3].1, before.color),
-                    bold: d.is_checked(4),
-                    italic: d.is_checked(5),
-                    based: d.selected(6).checked_sub(1).and_then(|i| other_ones.get(i).cloned()).unwrap_or_default(),
-                    ..before.clone()
-                };
-                if !character {
-                    n.align = ALIGNMENTS.get(d.selected(7)).map_or(before.align, |a| a.1);
-                    n.left = d.length(8, -50. * CM..=50. * CM)?;
-                    n.right = d.length(9, -50. * CM..=50. * CM)?;
-                    n.first_line = d.length(10, -50. * CM..=50. * CM)?;
-                    n.before = num(11, "Espacio antes")?.max(0.);
-                    n.after = num(12, "Espacio después")?.max(0.);
-                    n.line_spacing = LINE_SPACINGS.get(d.selected(13)).map_or(before.line_spacing, |l| LineRule::Multiple(l.1));
-                    n.next = d.selected(14).checked_sub(1).and_then(|i| other_ones.get(i).cloned()).unwrap_or_default();
-                }
-                if n == before {
-                    return Ok(());
-                }
-                let id = id.clone();
-                // Used all over the document: the visible pages first, the rest in another thread.
-                if !self.edit_in_background(|e, s| e.modify_style(s, &id, &n)) {
-                    let e = self.tabs.get_mut(self.current).and_then(|p| p.note.take()).unwrap_or_default();
-                    return Err(e);
-                }
             }
             _ => {}
         }

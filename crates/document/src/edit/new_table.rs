@@ -39,7 +39,7 @@ mod tests {
         let look = TableLook { style: look.style, parts: [true, false, false, false, true, false] };
         let s = e.insert_table_as((at, at), 30, 12, true, Some(&look)).unwrap();
         assert_eq!(table(&e), (30, 12, true));
-        assert!(e.table_props(s.1.p).unwrap().header);
+        assert!(e.table_props(s.1.p).unwrap().header == 1);
         let b = e.bytes().unwrap();
         let mut q = ooxml::Package::from_bytes(b).unwrap();
         let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();

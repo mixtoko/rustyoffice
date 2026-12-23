@@ -1,4 +1,4 @@
-//! Table properties (width, alignment, indent, header row, rows split between pages), and
+//! Table properties (width, alignment, indent, header rows, how it is split between pages), and
 //! splitting and joining tables.
 use super::*;
 
@@ -13,17 +13,39 @@ const TRPR_ORDER: &[&str] = &["cnfStyle", "divId", "gridBefore", "gridAfter", "w
 pub struct TableProps {
     /// Width in points; `None` fits the columns.
     pub width: Option<f32>,
+    /// The width as a share of the text, from 0 to 1, if it is said that way.
+    pub share: Option<f32>,
     pub align: Align,
     /// From the left margin, in points.
     pub indent: f32,
-    /// The first row repeats at the top of each page.
-    pub header: bool,
+    /// The first rows that repeat at the top of each page.
+    pub header: u32,
     /// Rows may be split between pages.
     pub rows_split: bool,
+    /// All of it on one page, if it fits.
+    pub whole: bool,
+    /// On the page of the paragraph after it.
+    pub with_next: bool,
 }
 
 fn twips(v: f32) -> String {
     ((v * 20.).round() as i64).to_string()
+}
+fn is_on(f: &Elem, n: &str) -> bool {
+    f.child(n).is_some_and(|h| !matches!(h.attr("val").as_deref(), Some("0" | "false" | "off")))
+}
+/// Whether a row stays with the next one: the first paragraph of all its cells does.
+fn stays(f: &Elem) -> bool {
+    let first = |c: &Elem| c.elems().find(|x| !x.is("tcPr")).is_some_and(|p| p.is("p") && p.child("pPr").is_some_and(|q| is_on(q, "keepNext")));
+    f.elems().any(|c| c.is("tc")) && f.elems().filter(|c| c.is("tc")).all(first)
+}
+/// A share of the text as Word writes it: in fiftieths of a percent, or with its sign.
+fn share_of(w: &str) -> Option<f32> {
+    let v = match w.strip_suffix('%') {
+        Some(p) => p.parse::<f32>().ok()? / 100.,
+        None => w.parse::<f32>().ok()? / 5000.,
+    };
+    (v > 0. && v <= 3.).then_some(v)
 }
 fn rows_of(t: &Elem) -> Vec<usize> {
     t.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is("tr"))).map(|(i, _)| i).collect()
@@ -47,6 +69,7 @@ impl Editor {
             (Some("dxa") | None, Some(w)) if w > 0. => Some(w / 20.),
             _ => None,
         };
+        let share = attr("tblW", "w").filter(|_| attr("tblW", "type").as_deref() == Some("pct")).and_then(|w| share_of(&w));
         let align = match attr("jc", "val").as_deref() {
             Some("center") => Align::Center,
             Some("right" | "end") => Align::Right,
@@ -54,9 +77,12 @@ impl Editor {
         };
         let indent = attr("tblInd", "w").and_then(|w| w.parse::<f32>().ok()).map_or(0., |w| w / 20.);
         let rows: Vec<&Elem> = t.elems().filter(|x| x.is("tr")).collect();
-        let header = rows.first().and_then(|f| f.child("trPr")).and_then(|p| p.child("tblHeader")).is_some_and(|h| h.attr("val").as_deref() != Some("0") && h.attr("val").as_deref() != Some("false"));
-        let rows_split = !rows.iter().any(|f| f.child("trPr").and_then(|p| p.child("cantSplit")).is_some_and(|h| h.attr("val").as_deref() != Some("0") && h.attr("val").as_deref() != Some("false")));
-        Some(TableProps { width, align, indent, header, rows_split })
+        let on = |f: &&Elem, n: &str| f.child("trPr").is_some_and(|p| is_on(p, n));
+        let header = rows.iter().take_while(|f| on(f, "tblHeader")).count() as u32;
+        let rows_split = !rows.iter().any(|f| on(f, "cantSplit"));
+        let (last, others) = rows.split_last()?;
+        let whole = !others.is_empty() && others.iter().all(|f| stays(f));
+        Some(TableProps { width, share, align, indent, header, rows_split, whole, with_next: stays(last) })
     }
 
     fn trpr_mut<'a>(&mut self, f: &'a mut Elem) -> &'a mut Elem {
@@ -66,6 +92,23 @@ impl Editor {
             f.children.insert(j, Child::E(x));
         }
         f.child_mut("trPr").expect("recién puesto")
+    }
+    /// The paragraphs of a row stay with the next one, or no longer do.
+    fn stay(&mut self, f: &mut Elem, on: bool) {
+        for p in f.elems_mut().filter(|c| c.is("tc")).flat_map(|c| c.elems_mut()).filter(|p| p.is("p")) {
+            if p.child("pPr").is_none() {
+                if !on {
+                    continue;
+                }
+                let x = self.e("pPr", &[]);
+                p.children.insert(0, Child::E(x));
+            }
+            let q = p.child_mut("pPr").expect("recién puesto");
+            q.remove("keepNext");
+            if on {
+                self.put(q, "keepNext", &[], PPR_ORDER);
+            }
+        }
     }
     fn put(&mut self, parent: &mut Elem, n: &str, attrs: &[(&str, &str)], order: &[&str]) {
         parent.remove(n);
@@ -83,6 +126,7 @@ impl Editor {
             Some(w) if total > 0. && w > 0. => (w / total).clamp(0.05, 20.),
             _ => 1.,
         };
+        let was = self.table_props(sel.1.p).ok_or("el cursor no está en una tabla")?;
         let p = p.clone();
         self.step(sel, false, |e| {
             if t.child("tblPr").is_none() {
@@ -90,7 +134,11 @@ impl Editor {
                 t.children.insert(0, Child::E(x));
             }
             let pr = t.child_mut("tblPr").expect("recién puesto");
-            match p.width {
+            match p.width.filter(|_| p.share.is_none()) {
+                None if p.share.is_some() => {
+                    let k = (p.share.unwrap_or(1.).clamp(0.01, 3.) * 5000.).round() as i64;
+                    e.put(pr, "tblW", &[("w", &k.to_string()), ("type", "pct")], TBLPR_ORDER)
+                }
                 Some(w) => e.put(pr, "tblW", &[("w", &twips(w.clamp(10., 5000.))), ("type", "dxa")], TBLPR_ORDER),
                 None => e.put(pr, "tblW", &[("w", "0"), ("type", "auto")], TBLPR_ORDER),
             }
@@ -116,12 +164,18 @@ impl Editor {
                     }
                 });
             }
-            for (n, k) in rows_of(&t).into_iter().enumerate() {
-                let Child::E(f) = &mut t.children[k] else { continue };
+            let rs = rows_of(&t);
+            for (n, k) in rs.iter().enumerate() {
+                let Child::E(f) = &mut t.children[*k] else { continue };
+                // Only what changes: a row may stay with the next one on its own.
+                let last = n + 1 == rs.len();
+                if last && p.with_next != was.with_next || !last && p.whole != was.whole {
+                    e.stay(f, if last { p.with_next } else { p.whole });
+                }
                 let tr = e.trpr_mut(f);
-                if n == 0 && p.header {
+                if n < p.header as usize {
                     e.put(tr, "tblHeader", &[], TRPR_ORDER);
-                } else if n == 0 {
+                } else {
                     tr.remove("tblHeader");
                 }
                 if p.rows_split {

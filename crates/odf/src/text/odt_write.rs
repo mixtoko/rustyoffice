@@ -1787,6 +1787,15 @@ impl OdtWriter<'_> {
         if t.rtl {
             props.push_str(" style:writing-mode=\"rl-tb\"");
         }
+        if let Some((last, others)) = t.rows.split_last() {
+            let stays = |f: &Row| !f.cells.is_empty() && f.cells.iter().all(|c| matches!(c.blocks.first(), Some(Block::P(p)) if p.pp.keep_next == Some(true)));
+            if !others.is_empty() && others.iter().all(stays) {
+                props.push_str(" style:may-break-between-rows=\"false\"");
+            }
+            if stays(last) {
+                props.push_str(" fo:keep-with-next=\"always\"");
+            }
+        }
         // A break in the first paragraph of the table (as Word has it) is the table's.
         let first = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first());
         let inside = matches!(first, Some(Block::P(p)) if p.pp.page_break_before == Some(true));

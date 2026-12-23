@@ -154,6 +154,34 @@ fn row_taller_than_page() {
         assert!(s.matches("CAB").count() >= p.len() - 1);
     }
 }
+/// A table that stays together goes whole to the next page, and with the paragraph after it.
+#[test]
+fn table_kept_on_a_page() {
+    let line = |t: &str, keep_next| {
+        let mut p = para(t);
+        p.prop.keep_next = keep_next;
+        Block::Paragraph(p)
+    };
+    // How many rows (and whether the paragraph after them) are on each page.
+    let pages = |before: usize, rows: usize, whole: bool, next: bool| -> Vec<(usize, bool)> {
+        let mut v: Vec<Block> = (0..before).map(|_| line("antes", false)).collect();
+        let row = |i| Row { cells: vec![cell(vec![line("fila", if i + 1 == rows { next } else { whole })])], ..Default::default() };
+        v.extend([Block::Table(table((0..rows).map(row).collect())), line("detras", false)]);
+        build(&doc(v)).iter().map(|p| (p.texts.iter().filter(|t| &*t.shape.text == "fila").count(), p.texts.iter().any(|t| &*t.shape.text == "detras"))).collect()
+    };
+    // As many lines as fit a page.
+    let n = (1..200).find(|n| pages(*n, 1, false, false).len() > 1).unwrap() - 1;
+    assert!(pages(n - 3, 6, false, false)[0].0 > 0);
+    assert_eq!(pages(n - 3, 6, true, false), [(0, false), (6, true)]);
+    // Only the last row goes with what follows, or all of it does.
+    let end = (1..n).rev().map(|k| pages(k, 3, true, false)).find(|p| p[0].0 == 3).unwrap();
+    assert_eq!(end, [(3, false), (0, true)]);
+    let k = (1..n).rev().find(|k| pages(*k, 3, true, false)[0].0 == 3).unwrap();
+    assert_eq!(pages(k, 3, true, true), [(0, false), (3, true)]);
+    // One that does not fit a page is cut as always, and nothing is lost.
+    let long = pages(5, n * 2, true, true);
+    assert!(long[0].0 > 0 && long.iter().map(|p| p.0).sum::<usize>() == n * 2, "{long:?}");
+}
 #[test]
 fn huge_and_floating_object() {
     let o = |anchor| {

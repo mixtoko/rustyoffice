@@ -2163,7 +2163,6 @@ Opciones de separación silábica	Hyphenation Options
 Zona de separación (cm)	Hyphenation zone (cm)
 Opciones de separación silábica…	Hyphenation Options…
 Actualizar fórmulas	Update Formulas
-Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
 Dividir tabla	Split Table
 Formato del número	Number format
 Fórmula…	Formula…
@@ -2172,7 +2171,6 @@ Permitir que las filas se partan entre páginas	Allow rows to break across pages
 Pon el cursor en una celda de una tabla	Put the cursor in a table cell
 Propiedades de la tabla	Table Properties
 Propiedades de la tabla…	Table Properties…
-Repetir la primera fila en cada página	Repeat the first row on each page
 Sangría desde la izquierda (cm)	Indent from the left (cm)
 Unir con la tabla siguiente	Join with the Next Table
 Sencilla	Simple
@@ -4268,3 +4266,21 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	What is changed here changes in all the text that has the style.
+Convertir tabla en texto…	Convert Table to Text…
+Convertir texto en tabla…	Convert Text to Table…
+Buscar solo en lo elegido (Alt+L)	Search only the selection (Alt+L)
+Elegir todos	Select All
+No distinguir los acentos (Alt+A)	Ignore accents (Alt+A)
+Ancho (cm o %; vacío: automático)	Width (cm or %; empty: automatic)
+El ancho va del 1 al 100 %	The width goes from 1 to 100 %
+Filas de título, que se repiten en cada página	Heading rows, repeated on each page
+Junto al párrafo siguiente	Keep with the next paragraph
+Las filas de título van de 0 a 100	The heading rows go from 0 to 100
+Toda la tabla en una página, si cabe	Whole table on one page, if it fits
+Escribe la separación	Enter the separator
+La primera fila son los títulos	The first row is the heading
+Otra separación	Other separator
+Separación entre celdas	Separator between cells
+Un párrafo por celda	One paragraph per cell
+Repetir la primera fila en cada página	Repeat the first row on each page

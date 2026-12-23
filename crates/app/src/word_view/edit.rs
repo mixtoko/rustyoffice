@@ -459,7 +459,10 @@ impl WordView {
         e.ed.search = self.search;
         e.ed.format = self.format.clone();
         e.ed.new_format = look.clone();
-        let (n, s) = e.ed.replace(de, a, only, (s, s))?;
+        e.ed.within = self.within.take();
+        let r = e.ed.replace(de, a, only, (s, s));
+        self.within = e.ed.within.take();
+        let (n, s) = r?;
         let (x, y) = (self.x, self.y);
         self.redo(f, s);
         self.scroll_to(false, x);

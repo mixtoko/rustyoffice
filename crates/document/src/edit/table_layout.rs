@@ -436,20 +436,38 @@ impl Editor {
             Ok((cur, cur))
         })
     }
-    /// The table becomes paragraphs, one per row, with tabs between the cells.
-    pub fn table_to_text(&mut self, cur: TextPos) -> R<Selection> {
+    /// The table becomes paragraphs, one per row, with a tab or another text between the cells; or
+    /// one per paragraph of each cell, if what goes between them is a line break.
+    pub fn table_to_text(&mut self, cur: TextPos, between: &str) -> R<Selection> {
+        let between: String = between.chars().filter(|c| !c.is_control() || matches!(c, '\t' | '\n')).take(20).collect();
         let t = self.in_table_of(cur.p)?;
         self.step((cur, cur), false, |e| {
             let InTable { parent, i, table, .. } = t;
             let mut v = vec![];
             let mut target = None;
+            if between == "\n" {
+                for q in rows(&table).flat_map(|(_, f)| cells(f)).flat_map(|c| c.elems()).filter(|x| !x.is("tcPr")) {
+                    let q = e.tree.copy(q);
+                    target = target.or(q.is("p").then_some(q.id));
+                    v.push(Child::E(q));
+                }
+                e.subst(parent, i, 1, v);
+                return e.near(cur, target);
+            }
             for (_, f) in rows(&table) {
                 let mut p = e.e("p", &[]);
                 let mut ppr = None;
                 for (j, c) in cells(f).enumerate() {
                     if j > 0 {
                         let mut r = e.e("r", &[]);
-                        r.children.push(Child::E(e.e("tab", &[])));
+                        if between == "\t" {
+                            r.children.push(Child::E(e.e("tab", &[])));
+                        } else {
+                            let mut w = e.e("t", &[]);
+                            w.children.push(Child::T(between.as_str().into()));
+                            w.set_attr("xml:space", "preserve");
+                            r.children.push(Child::E(w));
+                        }
                         p.children.push(Child::E(r));
                     }
                     for (k, q) in c.elems().filter(|x| x.is("p")).enumerate() {
@@ -481,8 +499,12 @@ impl Editor {
             e.near(cur, target)
         })
     }
-    /// Chosen paragraphs of the body become a table; the tabs separate the cells.
-    pub fn text_to_table(&mut self, sel: Selection) -> R<Selection> {
+    /// Chosen paragraphs of the body become a table; `between` separates the cells, and the first row
+    /// may be the heading.
+    pub fn text_to_table(&mut self, sel: Selection, between: &str, header: bool) -> R<Selection> {
+        if between.is_empty() {
+            return Err("falta lo que separa las celdas".into());
+        }
         let (a, b) = self.normalized(sel);
         let body = self.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
         let pos = |p: u32| body.children.iter().position(|h| matches!(h, Child::E(x) if x.id == p));
@@ -492,7 +514,7 @@ impl Editor {
             return Err("en lo elegido hay algo que no es un párrafo de texto".into());
         }
         // Each paragraph, cut at its tabs.
-        let parts: Vec<Vec<Vec<Child>>> = ps.iter().map(split_at_tabs).collect();
+        let parts: Vec<Vec<Vec<Child>>> = ps.iter().map(|p| split_at(p, between)).collect();
         let n = parts.iter().map(Vec::len).max().unwrap_or(1).clamp(1, 63);
         let s = &self.doc.sections[self.section_of(a.p).min(self.doc.sections.len().saturating_sub(1))];
         let useful = (s.width - s.margin[1] - s.margin[3]).max(72.);
@@ -517,6 +539,11 @@ impl Editor {
             let mut target = None;
             for (p, cells) in ps.iter().zip(parts) {
                 let mut f = e.e("tr", &[]);
+                if header && target.is_none() {
+                    let mut pr = e.e("trPr", &[]);
+                    pr.children.push(Child::E(e.e("tblHeader", &[])));
+                    f.children.push(Child::E(pr));
+                }
                 let ppr = p.child("pPr").cloned();
                 for k in 0..n {
                     let mut c = e.e("tc", &[]);
@@ -551,13 +578,46 @@ impl Editor {
     }
 }
 
-/// The content of a paragraph cut at its tabs: runs before the first, between them and after.
-fn split_at_tabs(p: &Elem) -> Vec<Vec<Child>> {
+/// The content of a paragraph cut at its tabs, or at another text: runs before the first one, between
+/// them and after.
+fn split_at(p: &Elem, between: &str) -> Vec<Vec<Child>> {
+    if between == "\t" {
+        return split_at_marks(p, "tab");
+    }
+    let mut p = p.clone();
+    for r in p.elems_mut().filter(|r| r.is("r")) {
+        for h in std::mem::take(&mut r.children) {
+            match h {
+                Child::E(t) if t.is("t") && text_of(&t).contains(between) => {
+                    for (k, s) in text_of(&t).split(between).enumerate() {
+                        if k > 0 {
+                            let mut m = t.childless();
+                            m.name = CUT.into();
+                            r.children.push(Child::E(m));
+                        }
+                        // The space after the sign is not of the cell.
+                        let s = if k > 0 { s.trim_start_matches(' ') } else { s };
+                        if !s.is_empty() {
+                            let mut x = t.childless();
+                            set_t(&mut x, s);
+                            r.children.push(Child::E(x));
+                        }
+                    }
+                }
+                h => r.children.push(h),
+            }
+        }
+    }
+    split_at_marks(&p, CUT)
+}
+/// Where a cell ends, only while it is worked out.
+const CUT: &str = "cut";
+fn split_at_marks(p: &Elem, mark: &str) -> Vec<Vec<Child>> {
     let mut v: Vec<Vec<Child>> = vec![vec![]];
     for h in &p.children {
         match h {
             Child::E(x) if x.is("pPr") => {}
-            Child::E(r) if r.is("r") && r.elems().any(|y| y.is("tab")) => {
+            Child::E(r) if r.is("r") && r.elems().any(|y| y.is(mark)) => {
                 let rpr = r.child("rPr").cloned();
                 let fresh = |children: Vec<Child>| {
                     let mut n = r.childless();
@@ -569,7 +629,7 @@ fn split_at_tabs(p: &Elem) -> Vec<Vec<Child>> {
                 for y in &r.children {
                     match y {
                         Child::E(z) if z.is("rPr") => {}
-                        Child::E(z) if z.is("tab") => {
+                        Child::E(z) if z.is(mark) => {
                             if !current.is_empty() {
                                 v.last_mut().expect("hay una").push(Child::E(fresh(std::mem::take(&mut current))));
                             }

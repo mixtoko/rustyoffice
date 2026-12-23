@@ -200,6 +200,8 @@ pub struct Editor {
     pub search: Search,
     /// Replaces only where the text has this format.
     pub format: search::Format,
+    /// Replaces only inside these stretches of each paragraph, which follow what changes in them.
+    pub within: Option<HashMap<u32, Vec<(u32, u32)>>>,
     /// How what is replaced ends up looking.
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
@@ -922,6 +924,7 @@ impl Editor {
             search: Search::default(),
             format: Default::default(),
             new_format: Default::default(),
+            within: None,
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -2371,6 +2374,7 @@ impl Editor {
                 let t = e.logical(p);
                 // Each place with its own replacement: `$1` and `&` differ from one to the next.
                 let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
+                e.keep_within(p, &mut v, pattern.no_text());
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -2381,6 +2385,9 @@ impl Editor {
                 let mut f = e.fonts(p);
                 let (pp, i, mut x) = e.place(p)?;
                 let only_look = a.is_empty() && !look.is_empty();
+                if !only_look && !(a.is_empty() && e.doc.track_changes) {
+                    e.move_within(p, &v);
+                }
                 e.put_look(&mut x, &mut f, &v, &look);
                 if only_look {
                     n += v.len();

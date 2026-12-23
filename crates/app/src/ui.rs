@@ -1676,7 +1676,7 @@ impl App {
         // Beside the side panels, if there is room.
         let c = self.content;
         let (left, right) = if c[2] > 480. { (c[0], c[0] + c[2] + SCROLLBAR_WIDTH) } else { (0., aw) };
-        let w = 580f32.min(right - left - 32.);
+        let w = 640f32.min(right - left - 32.);
         let (x, y, h) = (right - w - 24., y + 8., if changes.is_some() { 72. } else { 38. });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
@@ -1866,7 +1866,10 @@ impl App {
         for p in &mut self.tabs {
             match &mut p.view {
                 View::Sheet(v) => v.matches.clear(),
-                View::Word(v) => v.matches.clear(),
+                View::Word(v) => {
+                    v.matches.clear();
+                    v.within = None;
+                }
                 View::Slides(v) => v.extra.matches.clear(),
                 _ => {}
             }
@@ -1974,6 +1977,9 @@ impl App {
             Action::Open => return Some(WindowCommand::Dialog),
             Action::Find => {
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && self.confirm_cell(0, 0) {
+                    if self.query.is_none() {
+                        self.search_what_is_selected();
+                    }
                     self.query.get_or_insert_default().all();
                     self.focus = Some(FieldId::Search);
                 }

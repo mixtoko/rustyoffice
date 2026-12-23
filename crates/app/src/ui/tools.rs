@@ -12,10 +12,13 @@ mod keyboard;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Hr {
-    /// Find option: match case (0), whole words (1), regular expression (2) or all the sheets (3).
+    /// Find option: match case (0), whole words (1), regular expression (2), all the sheets (3),
+    /// accents aside (4) or only in what is selected (5).
     Choice(u8),
     /// Shows or hides the list of every result.
     FindAll,
+    /// Selects everything found.
+    SelectAll,
     /// A row of that list.
     Hit(u32),
     /// File > Properties.
@@ -104,6 +107,8 @@ impl App {
             Hr::Choice(i) => {
                 let o = &mut self.herr.options;
                 match i {
+                    4 => o.accents = !o.accents,
+                    5 => self.only_selected(),
                     3 => self.herr.everywhere = !self.herr.everywhere,
                     0 => o.caps = !o.caps,
                     1 => o.word = !o.word,
@@ -121,6 +126,7 @@ impl App {
                 }
             }
             Hr::Hit(k) => self.go_to_result(k as usize),
+            Hr::SelectAll => self.select_all_found(),
             Hr::Properties => self.open_properties(),
             Hr::Nothing => {}
             Hr::SpecialChars => self.open_special_chars(),
@@ -135,6 +141,42 @@ impl App {
     }
     fn several_sheets(&self) -> bool {
         matches!(self.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().filter(|h| !h.hidden).count() > 1)
+    }
+    /// Whether the search is only in what was selected; none if there is nothing to choose.
+    fn selection_to_search(&self) -> Option<bool> {
+        match self.view() {
+            Some(View::Word(v)) if v.slides.is_none() => (v.within.is_some() || v.selects_paragraphs()).then_some(v.within.is_some()),
+            _ => None,
+        }
+    }
+    /// The search opened over several selected paragraphs is only in them.
+    pub(super) fn search_what_is_selected(&mut self) {
+        if self.selection_to_search() == Some(false) {
+            self.only_selected();
+        }
+    }
+    fn only_selected(&mut self) {
+        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            let on = v.within.is_none();
+            v.search_selection(on);
+        }
+    }
+    /// Selects all the results at once and leaves the search, so that a format or a key is for them.
+    fn select_all_found(&mut self) {
+        let n = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) => v.select_matches(),
+            Some(View::Sheet(v)) => {
+                let i = v.idx;
+                let r: Vec<_> = v.matches.iter().filter(|m| m.0 == i).map(|m| ::spreadsheet::Range::single(m.1, m.2)).collect();
+                v.choose_many(&r);
+                v.selections().len().min(r.len())
+            }
+            _ => 0,
+        };
+        if n > 0 {
+            self.close_search();
+            self.notify(if n == 1 { crate::lang::tr("1 resultado").to_string() } else { trf!("{} resultados", n) });
+        }
     }
     fn go_to_result(&mut self, k: usize) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -194,6 +236,8 @@ impl App {
                 Key::Char('c') => Hr::Choice(0),
                 Key::Char('w') => Hr::Choice(1),
                 Key::Char('r') => Hr::Choice(2),
+                Key::Char('a') => Hr::Choice(4),
+                Key::Char('l') if self.selection_to_search().is_some() => Hr::Choice(5),
                 Key::Char('s') if self.several_sheets() => Hr::Choice(3),
                 Key::Enter => Hr::FindAll,
                 Key::Char('f') => return Some(self.shared_cmd(shared::Cmd::FindFormat)),
@@ -236,14 +280,24 @@ impl App {
     pub(super) fn option_buttons(&mut self, o: &mut Vec<Command>, right: f32, y: f32, t: &Theme) -> f32 {
         let b = self.herr.options;
         let format = !self.shared.format.empty();
-        let mut buttons = vec![("Aa", b.caps, "Distinguir mayúsculas (Alt+C)"), ("«ab»", b.word, "Solo palabras completas (Alt+W)"), (".*", b.regex, "Expresiones regulares (Alt+R)"), ("A¶", format, "Buscar por formato y estilo (Alt+F)")];
+        let choice = |i| Action::Herr(Hr::Choice(i));
+        let mut buttons = vec![
+            ("Aa", b.caps, "Distinguir mayúsculas (Alt+C)", choice(0)),
+            ("á=a", b.accents, "No distinguir los acentos (Alt+A)", choice(4)),
+            ("«ab»", b.word, "Solo palabras completas (Alt+W)", choice(1)),
+            (".*", b.regex, "Expresiones regulares (Alt+R)", choice(2)),
+            ("A¶", format, "Buscar por formato y estilo (Alt+F)", Action::Shared(shared::Cmd::FindFormat)),
+        ];
         if self.several_sheets() {
-            buttons.push((crate::lang::tr("Hojas"), self.herr.everywhere, "Buscar en todas las hojas (Alt+S)"));
+            buttons.push((crate::lang::tr("Hojas"), self.herr.everywhere, "Buscar en todas las hojas (Alt+S)", choice(3)));
+        }
+        if let Some(on) = self.selection_to_search() {
+            buttons.push((crate::lang::tr("Selección"), on, "Buscar solo en lo elegido (Alt+L)", choice(5)));
         }
         let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
         let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
         let mut bx = right - total;
-        for (i, ((s, on, help), w)) in buttons.into_iter().zip(widths).enumerate() {
+        for ((s, on, help, action), w) in buttons.into_iter().zip(widths) {
             let c = [bx, y, w, 26.];
             let over = inside(c, self.mouse.0, self.mouse.1);
             if on || over {
@@ -256,11 +310,7 @@ impl App {
                 self.help = Some((help, self.mouse.0, self.mouse.1));
             }
             self.raw_label(o, s, bx + 6., y + 13., 13., t.text, false);
-            self.areas.push((c, match i {
-                3 => Action::Shared(shared::Cmd::FindFormat),
-                4 => Action::Herr(Hr::Choice(3)),
-                _ => Action::Herr(Hr::Choice(i as u8)),
-            }));
+            self.areas.push((c, action));
             bx += w + 2.;
         }
         total
@@ -282,6 +332,10 @@ impl App {
             n => trf!("{} resultados", n),
         };
         self.raw_label(o, &title, x + 10., y + 14., 13., t.muted, false);
+        if n > 0 && matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
+            let w2 = self.width("Elegir todos", SIZE, false) + 20.;
+            self.button(o, "Elegir todos", x + w - w2 - 4., y + 2., 24., Action::Herr(Hr::SelectAll), t);
+        }
         let from = from.min(n.saturating_sub(LIST_ROWS));
         let mut yy = y + 28.;
         for k in from..(from + LIST_ROWS).min(n) {
@@ -576,6 +630,36 @@ mod tests {
         let mut t = vec![];
         document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| t.push(p.text()));
         assert_eq!(t, ["uno [12] dos [345]", "tres [6]"]);
+    }
+
+    #[test]
+    fn found_in_the_selection_and_all_chosen() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "camion camión\nCamión rojo\ncamión");
+        let editor = |b: &mut Bench, f: &mut dyn FnMut(&mut document::edit::Editor)| match &mut b.app.tabs[0].view {
+            View::Word(v) => v.with_editor_mut(|e| f(e)).unwrap(),
+            _ => panic!(),
+        };
+        // Several paragraphs selected: it starts by looking only there.
+        b.key(Key::Home, true);
+        b.app.key(Key::Down, Mods { shift: true, ..Default::default() }, None);
+        b.app.key(Key::End, Mods { shift: true, ..Default::default() }, None);
+        b.paint();
+        find(&mut b, "camión");
+        assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 2));
+        alt(&mut b, Key::Char('a'));
+        assert_eq!(b.app.match_count().0, 3, "accents aside");
+        alt(&mut b, Key::Char('l'));
+        assert_eq!(b.app.match_count().0, 4, "everywhere");
+        // All of them chosen, and what is done next is for all.
+        alt(&mut b, Key::Enter);
+        b.action(Action::Herr(Hr::SelectAll));
+        assert!(b.app.query.is_none());
+        b.key(Key::Char('b'), true);
+        let mut bold = vec![];
+        editor(&mut b, &mut |e| document::paragraphs(&e.doc.sections[0].blocks, &mut |p| bold.extend(p.chunks.iter().filter(|c| c.prop.bold).filter_map(|c| if let document::RunContent::Text(t) = &c.content { Some(t.clone()) } else { None }))));
+        assert_eq!(bold, ["camion", "camión", "Camión", "camión"]);
     }
 
     #[test]

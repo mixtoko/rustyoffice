@@ -350,13 +350,26 @@ fn tables_props_sort_and_convert() {
     assert_eq!(grid(&r), grid(&e));
     // Table to text and back.
     let c = pos_at(&e, 0, 0);
-    e.table_to_text(c).unwrap();
+    e.table_to_text(c, "\t").unwrap();
     assert_eq!(texts(&e)[..2], ["Nombre\tEdad", "Luis\t30"]);
     let (a, b) = (pos_at(&e, 0, 0), pos_at(&e, 3, 0));
-    e.text_to_table((a, b)).unwrap();
+    e.text_to_table((a, b), "\t", false).unwrap();
     assert_eq!(grid(&e), [["Nombre", "Edad"], ["Luis", "30"], ["Eva", "12"], ["Ana", "4"]]);
     let (r, _) = reread(&mut e, "word/document.xml");
     assert_eq!(grid(&r), grid(&e));
+    // With another sign between the cells, and the first row as the heading.
+    let whole = grid(&e);
+    e.table_to_text(pos_at(&e, 0, 0), "; ").unwrap();
+    assert_eq!(texts(&e)[..2], ["Nombre; Edad", "Luis; 30"]);
+    let (a, b) = (pos_at(&e, 0, 0), pos_at(&e, 3, 0));
+    assert!(e.text_to_table((a, b), "", true).is_err());
+    e.text_to_table((a, b), ";", true).unwrap();
+    assert_eq!(grid(&e), whole);
+    let (r, x) = reread(&mut e, "word/document.xml");
+    assert_eq!((grid(&r), x.matches("<w:tblHeader").count(), x.contains("cut")), (whole, 1, false));
+    // A paragraph for each cell.
+    e.table_to_text(pos_at(&e, 0, 0), "\n").unwrap();
+    assert_eq!(texts(&e)[..3], ["Nombre", "Edad", "Luis"]);
 }
 
 #[test]

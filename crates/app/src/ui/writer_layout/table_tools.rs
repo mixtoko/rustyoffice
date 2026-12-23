@@ -72,21 +72,29 @@ impl App {
             _ => 0,
         };
         let fields = vec![
-            ("Ancho (cm; vacío: automático)", length(p.width)),
+            ("Ancho (cm o %; vacío: automático)", p.share.map_or_else(|| length(p.width), |k| Value::Text(TextField::new(&format!("{} %", (k * 100.).round()))))),
             ("Alineación", Value::Choose(align, vec!["Izquierda".into(), "Centrada".into(), "Derecha".into()])),
             ("Sangría desde la izquierda (cm)", length(p.indent)),
-            ("Repetir la primera fila en cada página", Value::Check(p.header)),
+            ("Filas de título, que se repiten en cada página", Value::Text(TextField::new(&p.header.to_string()))),
             ("Permitir que las filas se partan entre páginas", Value::Check(p.rows_split)),
+            ("Toda la tabla en una página, si cabe", Value::Check(p.whole)),
+            ("Junto al párrafo siguiente", Value::Check(p.with_next)),
         ];
         let tab = self.layout_tab();
         self.open_layout_dialog(Dialog::new("Propiedades de la tabla", Target::TableProps, fields, tab));
     }
 
     pub(super) fn accept_table_props(&mut self, d: &Dialog) -> Result<(), String> {
-        let width = if d.text(0).trim().is_empty() { None } else { Some(d.length(0, 0.5 * CM..=100. * CM)?) };
+        let typed = d.text(0);
+        let share = match typed.trim().strip_suffix('%') {
+            Some(n) => Some(n.trim().replace(',', ".").parse::<f32>().ok().filter(|n| (1. ..=100.).contains(n)).ok_or_else(|| crate::lang::tr("El ancho va del 1 al 100 %"))? / 100.),
+            None => None,
+        };
+        let width = if typed.trim().is_empty() || share.is_some() { None } else { Some(d.length(0, 0.5 * CM..=100. * CM)?) };
+        let header = d.text(3).trim().parse::<u32>().ok().filter(|n| *n <= 100).ok_or_else(|| crate::lang::tr("Las filas de título van de 0 a 100"))?;
         let indent = d.length(2, -20. * CM..=50. * CM)?;
         let align = [Align::Left, Align::Center, Align::Right][d.selected(1).min(2)];
-        let p = TableProps { width, align, indent, header: d.is_checked(3), rows_split: d.is_checked(4) };
+        let p = TableProps { width, share, align, indent, header, rows_split: d.is_checked(4), whole: d.is_checked(5), with_next: d.is_checked(6) };
         self.edit_word(|e, s| e.set_table_props(s, &p));
         Ok(())
     }

@@ -16,6 +16,47 @@ impl WordView {
             ok.get(&t.source.p).is_some_and(|v| search::covers(v, t.position(*a), t.position(*b)))
         }) && any
     }
+    /// Looks only in what is selected now, or again everywhere. Says if there was something selected.
+    pub fn search_selection(&mut self, on: bool) -> bool {
+        self.within = None;
+        if on {
+            let v = [self.more_texts(), self.selection().into_iter().collect()].concat();
+            self.within = self.editing.as_ref().map(|e| e.ed.stretches_of(&v)).filter(|w| w.values().any(|v| !v.is_empty()));
+        }
+        self.within.is_some() || !on
+    }
+    /// What is selected goes on from one paragraph to another.
+    pub fn selects_paragraphs(&self) -> bool {
+        self.selection().is_ok_and(|s| s.0.p != s.1.p)
+    }
+    pub(super) fn cut_to_within(&self, mut ok: Ranges) -> Ranges {
+        let Some(w) = &self.within else { return ok };
+        ok.retain(|p, v| {
+            let w = w.get(p).map_or(&[][..], |w| w);
+            *v = v.iter().flat_map(|x| w.iter().map(|w| (x.0.max(w.0), x.1.min(w.1)))).filter(|x| x.0 < x.1).collect();
+            !v.is_empty()
+        });
+        ok
+    }
+    /// Selects everything found, to give it a format or delete it. Returns how many.
+    pub fn select_matches(&mut self) -> usize {
+        let mut v: Vec<(Pos, Pos)> = vec![];
+        for (i, m) in &self.matches {
+            let (Some(a), Some(b)) = (m.first(), m.last()) else { continue };
+            let s = (Pos { page_idx: *i, txt: a.0, byte: a.1 }, Pos { page_idx: *i, txt: b.0, byte: b.2 });
+            // All in the same story: what is in a header or a note is not selected along with the text.
+            let here = |p: Pos| self.position(p).is_some_and(|p| self.accepts(p.p));
+            if here(s.0) && here(s.1) {
+                v.push(s);
+            }
+        }
+        let n = v.len();
+        if let Some(last) = v.pop() {
+            self.sel = Some(last);
+            self.set_ranges(v, None);
+        }
+        n
+    }
     /// Everything that has the format: a result for each stretch in a paragraph and page.
     pub(super) fn find_ranges(&mut self, ok: &Ranges) {
         for (i, g) in self.pages.iter().enumerate() {

@@ -1977,6 +1977,19 @@ impl<'a> Reader<'a> {
             let rest = (r.width.unwrap_or(useful) - given).max(missing * 20.) / missing.max(1.);
             r.columns.iter_mut().filter(|c| **c <= 0.).for_each(|c| *c = rest);
         }
+        // Word has them in the paragraphs of each row.
+        let said = |k: &str, v: &str| ts.and_then(|p| p.attr(k)) == Some(v);
+        let (whole, next) = (said("style:may-break-between-rows", "false"), said("fo:keep-with-next", "always"));
+        if whole || next {
+            let n = r.rows.len();
+            for (_, f) in r.rows.iter_mut().enumerate().filter(|(i, _)| if i + 1 == n { next } else { whole }) {
+                for b in f.cells.iter_mut().filter_map(|c| c.blocks.first_mut()) {
+                    if let Block::P(p) = b {
+                        p.pp.keep_next = Some(true);
+                    }
+                }
+            }
+        }
         // Word has no break before a table: it goes in the first paragraph of the table.
         if break_before {
             if let Some(Block::P(p)) = r.rows.first_mut().and_then(|f| f.cells.first_mut()).and_then(|c| c.blocks.first_mut()) {

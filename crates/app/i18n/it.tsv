@@ -2163,7 +2163,6 @@ Opciones de separación silábica	Opzioni di sillabazione
 Zona de separación (cm)	Zona di sillabazione (cm)
 Opciones de separación silábica…	Opzioni di sillabazione…
 Actualizar fórmulas	Aggiorna formule
-Ancho (cm; vacío: automático)	Larghezza (cm; vuoto: automatica)
 Dividir tabla	Dividi tabella
 Formato del número	Formato numerico
 Fórmula…	Formula…
@@ -2172,7 +2171,6 @@ Permitir que las filas se partan entre páginas	Consenti la divisione delle righ
 Pon el cursor en una celda de una tabla	Posiziona il cursore in una cella di una tabella
 Propiedades de la tabla	Proprietà tabella
 Propiedades de la tabla…	Proprietà tabella…
-Repetir la primera fila en cada página	Ripeti la prima riga su ogni pagina
 Sangría desde la izquierda (cm)	Rientro da sinistra (cm)
 Unir con la tabla siguiente	Unisci con la tabella successiva
 Sencilla	Semplice
@@ -4268,3 +4266,21 @@ Modo quiosco	Modalità chiosco
 Vuelve al principio sin uso (s)	Ricomincia se inattiva (s)
 escribe un tiempo entre 1 y {} segundos	scrivi un tempo tra 1 e {} secondi
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In modalità chiosco i clic e i tasti non cambiano diapositiva: solo i tempi e i collegamenti. Esc termina.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Ciò che si modifica qui cambia in tutto il testo con questo stile.
+Convertir tabla en texto…	Converti tabella in testo…
+Convertir texto en tabla…	Converti testo in tabella…
+Buscar solo en lo elegido (Alt+L)	Cerca solo nella selezione (Alt+L)
+Elegir todos	Seleziona tutti
+No distinguir los acentos (Alt+A)	Ignora gli accenti (Alt+A)
+Ancho (cm o %; vacío: automático)	Larghezza (cm o %; vuoto: automatica)
+El ancho va del 1 al 100 %	La larghezza va da 1 a 100 %
+Filas de título, que se repiten en cada página	Righe di intestazione, ripetute in ogni pagina
+Junto al párrafo siguiente	Tieni con il paragrafo successivo
+Las filas de título van de 0 a 100	Le righe di intestazione vanno da 0 a 100
+Toda la tabla en una página, si cabe	Tutta la tabella in una pagina, se ci sta
+Escribe la separación	Immettere il separatore
+La primera fila son los títulos	La prima riga è l'intestazione
+Otra separación	Altro separatore
+Separación entre celdas	Separatore tra le celle
+Un párrafo por celda	Un paragrafo per cella
+Repetir la primera fila en cada página	Ripeti la prima riga su ogni pagina
