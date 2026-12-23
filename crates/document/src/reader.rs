@@ -154,6 +154,8 @@ struct DocReader<'a> {
     section_ends: Vec<(usize, Node)>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
     indent_of_text: bool,
+    /// `w:gutterAtTop`.
+    gutter_top: bool,
 }
 
 fn emu(n: &Node, k: &str) -> f32 {
@@ -590,7 +592,8 @@ impl DocReader<'_> {
                 "drawing" => {
                     for a in &x.children {
                         if let Some(o) = self.drawing(a) {
-                            self.put(v, c, RunContent::Object(o.into()), x.id, false);
+                            let own = self.link_of_drawing(a).map(|l| Arc::new(PropC { link: Some(l), ..PropC::clone(c) }));
+                            self.put(v, own.as_ref().unwrap_or(c), RunContent::Object(o.into()), x.id, false);
                         }
                     }
                 }
@@ -873,6 +876,11 @@ impl DocReader<'_> {
         }
     }
 
+    /// The link of a whole picture or shape, which is not that of its run.
+    fn link_of_drawing(&self, a: &Node) -> Option<Arc<str>> {
+        let to = &self.rels.get(a.path(&["docPr", "hlinkClick"])?.rel("id")?)?.target;
+        (!to.is_empty()).then(|| to.as_str().into())
+    }
     fn drawing(&mut self, a: &Node) -> Option<Object> {
         let anchored = match &*a.name {
             "inline" => false,
@@ -1276,7 +1284,8 @@ impl DocReader<'_> {
             for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
                 s.margin[i] = twips(m, k).unwrap_or(72.).abs();
             }
-            s.margin[3] += g;
+            (s.gutter, s.gutter_top) = (g, self.gutter_top);
+            s.margin[if g > 0. && self.gutter_top { 0 } else { 3 }] += g;
             s.header_dist = twips(m, "header").unwrap_or(36.).max(0.);
             s.footer_dist = twips(m, "footer").unwrap_or(36.).max(0.);
         }
@@ -1284,10 +1293,12 @@ impl DocReader<'_> {
         if s.margin[1] + s.margin[3] > s.width - 20. {
             s.margin[1] = 10f32.min(s.width / 10.);
             s.margin[3] = s.margin[1];
+            s.gutter = if s.gutter_top { s.gutter } else { 0. };
         }
         if s.margin[0] + s.margin[2] > s.height - 20. {
             s.margin[0] = 10f32.min(s.height / 10.);
             s.margin[2] = s.margin[0];
+            s.gutter = if s.gutter_top { 0. } else { s.gutter };
         }
         s.rtl = n.child("bidi").is_some_and(|b| b.active());
         if let Some(c) = n.child("cols") {
@@ -1650,6 +1661,7 @@ impl Document {
             sections: vec![],
             section_ends: vec![],
             indent_of_text: false,
+            gutter_top: aj.as_ref().and_then(|a| a.child("gutterAtTop")).is_some_and(|x| x.active()),
         };
         let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
         // The mode of Word 2013 on, unless a document that came from ODF says otherwise.
@@ -1670,6 +1682,7 @@ impl Document {
             show_changes: true,
             track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
             even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
+            mirrored: aj.as_ref().and_then(|a| a.child("mirrorMargins")).is_some_and(|x| x.active()),
             add_spacing: compat("doNotUseHTMLParagraphAutoSpacing"),
             no_expand_break: compat("doNotExpandShiftReturn"),
             hyphenation: aj.as_ref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),

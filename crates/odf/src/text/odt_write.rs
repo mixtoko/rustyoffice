@@ -1180,7 +1180,10 @@ impl OdtWriter<'_> {
         let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
-                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}{marker}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
+                // With chapters numbered, LibreOffice numbers every heading, also a paragraph that only
+                // has a level. In the headings themselves the list is that of their style.
+                let bare = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) || p.list.is_none() && self.outline.is_some() && p.style.as_ref().is_none_or(|s| !self.in_lists.contains(s));
+                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}{marker}>", xml_escape(&name), if bare { " text:is-list-header=\"true\"" } else { "" });
             }
             None => {
                 let _ = write!(o, "<text:p text:style-name=\"{}\"{marker}>", xml_escape(&name));
@@ -1464,6 +1467,13 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                 }
+                // One of a whole picture or shape.
+                Ins::LinkStart(d) if matches!(ins.get(i..i + 2), Some([Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_), Ins::LinkEnd])) => {
+                    open.close(o, "</text:a>");
+                    open.add("</draw:a>");
+                    let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                }
+                Ins::LinkEnd if i >= 3 && matches!(ins[i - 2], Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_)) && matches!(ins[i - 3], Ins::LinkStart(_)) => open.close(o, "</draw:a>"),
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");

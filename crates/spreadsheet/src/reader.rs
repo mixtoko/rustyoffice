@@ -15,33 +15,6 @@ fn large_range() -> Error {
     Error::Large
 }
 
-/// Undoes Excel's `_x000D_` escapes.
-fn escapes(s: &mut String) {
-    if !s.contains("_x") {
-        return;
-    }
-    let mut o = String::with_capacity(s.len());
-    let mut r = s.as_str();
-    while let Some(i) = r.find("_x") {
-        o.push_str(&r[..i]);
-        let h = r.get(i + 2..i + 6).filter(|_| r.as_bytes().get(i + 6) == Some(&b'_'));
-        match h.and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32) {
-            Some(c) => {
-                if c != '\r' {
-                    o.push(c);
-                }
-                r = &r[i + 7..];
-            }
-            None => {
-                o.push_str("_x");
-                r = &r[i + 2..];
-            }
-        }
-    }
-    o.push_str(r);
-    *s = o;
-}
-
 /// Text of `on` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
 fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
@@ -50,7 +23,7 @@ fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result
             Ev::Open => match l.name() {
                 b"t" => {
                     let mut x = l.text_until_end()?;
-                    escapes(&mut x);
+                    ooxml::unescape(&mut x);
                     t.push_str(&x);
                 }
                 b"r" => {
@@ -65,7 +38,7 @@ fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result
                     }
                     if let Some(x) = n.child("t") {
                         let mut x = x.text.clone();
-                        escapes(&mut x);
+                        ooxml::unescape(&mut x);
                         t.push_str(&x);
                     }
                 }
@@ -397,7 +370,7 @@ impl ReadState<'_> {
                                         },
                                         b"str" | b"inlineStr" => {
                                             let mut x = String::from_utf8_lossy(&value).into_owned();
-                                            escapes(&mut x);
+                                            ooxml::unescape(&mut x);
                                             put(h, &x)?
                                         }
                                         b"b" => (Kind::Bool, (es == "1" || es == "true") as u64),
@@ -519,6 +492,7 @@ impl ReadState<'_> {
                 let Some(q) = c.attr("ref").and_then(cell_ref) else { continue };
                 let mut t = String::new();
                 c.walk(&mut |x| if x.is("t") { t.push_str(&x.text) });
+                ooxml::unescape(&mut t);
                 let author = c.num::<usize>("authorId").and_then(|i| authors.get(i)).copied().unwrap_or("");
                 // Excel usually repeats the author at the start of the text.
                 if !author.is_empty() && !t.trim_start().starts_with(author) && !author.starts_with("tc=") {
@@ -926,19 +900,19 @@ pub(crate) fn parts(q: &mut Package, workbook: &str) -> Result<Vec<String>, Erro
 
 fn reorder(h: &mut Sheet) {
     let (mut rows, cells) = (std::mem::take(&mut h.rows), std::mem::take(&mut h.cells));
-    rows.sort_by_key(|x| x.num);
+    rows.light_sort_by_key(|x| x.num);
     let mut c: Vec<Cell> = vec![];
     for same in rows.chunk_by(|a, b| a.num == b.num) {
         c.clear();
         same.iter().for_each(|r| c.extend_from_slice(&cells[r.range()]));
-        c.sort_by_key(|x| x.col);
+        c.light_sort_by_key(|x| x.col);
         c.dedup_by_key(|x| x.col);
         h.rows.push(Row::new(same[0].num, h.cells.len() as u32, same[0].style()));
         h.cells.extend_from_slice(&c);
         h.end_row();
         h.share_row();
     }
-    h.formulas.sort_by_key(|x| (x.0, x.1));
+    h.formulas.light_sort_by_key(|x| (x.0, x.1));
 }
 
 use ooxml::shared_parts::SharedParts as Pictures;
@@ -981,10 +955,26 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     let anchor = match &*a.name {
         "twoCellAnchor" => match (point("from"), point("to")) {
             (Some(x), Some(y)) => {
-                let both = Anchor::TwoCell(x, y);
-                let [left, top, w, al] = crate::objects::bbox(h, &both);
+                let mut both = Anchor::TwoCell(x, y);
+                let mut seen = crate::objects::bbox(h, &both);
+                let drawn = a.children.iter().find(|e| ["sp", "cxnSp", "pic", "grpSp"].iter().any(|n| e.is(n)));
+                let frame = drawn.and_then(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm"));
+                let turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+                // Our versions before 0.5.1 said the cells of the shape as if it was not turned: then
+                // they are wide when it is wide, and tall when it is tall.
+                let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)).is_some_and(|d| d * (seen[2] - seen[3]) > 0.);
+                if ooxml::on_its_side(turn) && !as_it_is {
+                    seen = crate::objects_many::on_its_side(seen);
+                    let [x, y, w, t] = seen;
+                    // Tall and near an edge, its box is partly out of the sheet.
+                    both = if x < 0. || y < 0. { Anchor::Absolute(x, y, w, t) } else { Anchor::TwoCell(crate::objects::point(h, x, y), crate::objects::point(h, x + w, y + t)) };
+                }
+                let [left, top, w, al] = seen;
                 match a.attr("editAs") {
-                    Some("oneCell") => Anchor::OneCell(x, w.max(0.), al.max(0.)),
+                    Some("oneCell") => match both {
+                        Anchor::TwoCell(x, _) => Anchor::OneCell(x, w.max(0.), al.max(0.)),
+                        both => both,
+                    },
                     Some("absolute") => Anchor::Absolute(left, top, w.max(0.), al.max(0.)),
                     _ => both,
                 }
@@ -1360,7 +1350,15 @@ pub(crate) mod tests {
     #[test]
     fn excel_escapes() {
         let mut s = "a_x000D__x000A_b_x1".to_string();
-        escapes(&mut s);
+        ooxml::unescape(&mut s);
         assert_eq!(s, "a\nb_x1");
+        // And the other way round, the same comes back.
+        for t in ["_x0041_", "d_x000D_", "_x005F_x0041_", "_x_x0041_", "_x00é_", "\u{1}_x", "_xZZZZ_", "plain"] {
+            let mut s = ooxml::escape_x(t).into_owned();
+            assert!(!s.contains('\u{1}'));
+            ooxml::unescape(&mut s);
+            assert_eq!(s, t);
+        }
+        assert_eq!(ooxml::escape_x("d_x000D_"), "d_x005F_x000D_");
     }
 }

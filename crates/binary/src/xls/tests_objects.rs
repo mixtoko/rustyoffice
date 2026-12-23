@@ -80,3 +80,14 @@ fn pieces_and_sizes_that_lie() {
     r.start(&[0xFF; 14]);
     assert!(r.rule(&mut l.clone(), &[1, 1, 0xFF, 0xFF, 0xFF, 0xFF]).is_none());
 }
+
+#[test]
+fn a_chart_that_shows_what_is_hidden() {
+    let l = Workbook { biff8: true, palette: PALETTE.to_vec(), ..Default::default() };
+    for (flags, seen) in [(0x0A, "1"), (0x08, "0")] {
+        // Chart, begin, ShtProps, end.
+        let w = [&[0x02, 0x10, 0, 0, 0x33, 0x10, 0, 0, 0x44, 0x10, 4, 0, flags, 0, 0, 0, 0x34, 0x10, 0, 0][..], &[0x0A, 0, 0, 0]].concat();
+        let x = chart::read(&l, &mut Records::new(&w)).unwrap().xml(&l);
+        assert!(x.contains(&format!("<c:plotVisOnly val=\"{seen}\"/>")), "{flags}: {x}");
+    }
+}

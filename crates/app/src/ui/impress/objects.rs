@@ -179,7 +179,7 @@ impl App {
             return o;
         }
         if f.look.crop.is_none() {
-            o.extend(super::stroke::draw_style::items(f.line));
+            o.extend(super::stroke::draw_style::items(f.line, f.measure.is_some()));
         }
         if v.sel.len() > 1 {
             o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));

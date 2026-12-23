@@ -3,6 +3,7 @@
 //!
 //! They are kept in the settings, one per line (`atajo_01=textos|Ctrl+Mayús+L|Writer(Link)`).
 //! What is not understood, such as an order of a later version, is left alone there.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::settings::Settings;
 use std::cell::{Cell, RefCell};
@@ -204,7 +205,7 @@ impl List {
         let Some(key) = parse(e.1) else { return };
         self.list.retain(|x| (x.entry.0, x.entry.1) != (e.0, e.1));
         self.list.push(Mine { entry: e, key });
-        self.list.sort_by_key(|x| x.entry.0 == All);
+        self.list.light_sort_by_key(|x| x.entry.0 == All);
     }
     fn factory(place: At, keys: &str, libre: bool) -> Option<Entry> {
         tables(libre).find(|e| e.1 == keys && fits(e.0, place)).copied()

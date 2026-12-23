@@ -753,7 +753,7 @@ impl W<'_> {
         let Some(k) = val(t, "trendlineType").and_then(|k| to_left(TRENDS, k)) else { return };
         let mut p = format!(" chart:regression-type=\"{k}\"");
         if let Some(n) = t.child("name").map(|n| n.text.trim()).filter(|n| !n.is_empty()) {
-            let _ = write!(p, " loext:regression-curve-name=\"{}\"", escaped(n));
+            let _ = write!(p, " chart:regression-name=\"{}\"", escaped(n));
         }
         for (e, a) in [("order", "max-degree"), ("period", "period"), ("forward", "extrapolate-forward"), ("backward", "extrapolate-backward")] {
             if let Some(v) = finite(val(t, e)) {

@@ -1564,10 +1564,12 @@ impl<'a> Reader<'a> {
                 }
             }
             "draw:a" => {
-                // Image with a link: the image is kept.
+                let to = x.attr("xlink:href").filter(|h| !h.is_empty());
+                o.extend(to.map(|h| Ins::LinkStart(h.into())));
                 for y in x.elems() {
                     self.element(y, ctx, o, spacing);
                 }
+                o.extend(to.map(|_| Ins::LinkEnd));
             }
             "draw:custom-shape" if is_watermark(x) => o.push(Ins::Label(Box::new(self.label(x)))),
             n if is_shape(n) => {

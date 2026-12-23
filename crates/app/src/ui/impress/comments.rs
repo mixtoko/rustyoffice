@@ -34,7 +34,7 @@ fn when(d: &str) -> String {
 }
 
 impl SlidesView {
-    pub(super) fn comments_of(&mut self, i: usize) -> Arc<Vec<Comment>> {
+    pub(in crate::ui) fn comments_of(&mut self, i: usize) -> Arc<Vec<Comment>> {
         match &mut self.editor {
             Some(e) => e.comments(i),
             None => self.read_comments.get(i).cloned().unwrap_or_default(),
