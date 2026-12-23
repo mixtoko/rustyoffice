@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### In every app
+- **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
+  program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
+  new one or takes it from a file. What is of other programs is never run: RustyOffice says what it is and saves a copy of it.
+
 ## [0.5.0-alpha] - 2026-12-23
 
 Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form

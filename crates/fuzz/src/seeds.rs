@@ -914,6 +914,42 @@ pub fn docx() -> Vec<Vec<u8>> {
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
 /// the same with a password.
+/// Documents with others inside, and the containers of OLE they may come in.
+pub fn embedded() -> Vec<Vec<u8>> {
+    use ooxml::embedded::by_ext;
+    let mut v = vec![];
+    let mut q = spreadsheet::blank::template("Datos");
+    let (Ok(xlsx), Ok(docx)) = (q.write(), document::edit::Editor::blank().bytes()) else { return v };
+    let Ok(odt) = odf::text::from_docx(&docx).map(|c| c.bytes) else { return v };
+    let native = {
+        let mut r = vec![2, 0];
+        r.extend(b"nota.txt\0C:\\nota.txt\0\0\0\x03\0\x03\0\0\0C:\0\x04\0\0\0hola");
+        let mut b = (r.len() as u32).to_le_bytes().to_vec();
+        b.extend(r);
+        b
+    };
+    let ole = [("Package", xlsx.clone()), ("EmbeddedOdf", odt.clone()), ("\u{1}Ole10Native", native), ("CONTENTS", b"%PDF-1.4 nada".to_vec())].map(|(n, b)| crate::cfb::write(&[("\u{1}CompObj".into(), vec![0; 40]), (n.into(), b)]));
+    let png = z(&[("x", String::new())]);
+    let inside = [(xlsx, "xlsx"), (odt, "odt"), (ole[2].clone(), "docx")];
+    let mut e = document::edit::Editor::blank();
+    let mut s = (e.start(), e.start());
+    for (b, ext) in &inside {
+        let Some(f) = by_ext(ext) else { continue };
+        if let Ok(n) = e.insert_embedded(s, b.clone(), &f, png.clone(), (120., 60.)) {
+            s = n;
+        }
+    }
+    v.extend(e.bytes());
+    let mut e = presentation::edit::Editor::blank();
+    for (b, ext) in &inside {
+        let Some(f) = by_ext(ext) else { continue };
+        let _ = e.insert_embedded(0, b.clone(), &f, png.clone(), (120., 60.));
+    }
+    v.extend(e.bytes());
+    v.extend(ole);
+    v
+}
+
 pub fn binary() -> Vec<Vec<u8>> {
     let mut v = vec![
         include_bytes!("../../binary/tests/fixtures/mixed.doc").to_vec(),
