@@ -1013,6 +1013,15 @@ mod tests {
     }
     /// The lid of a cylinder is lighter, and a brace is filled without joining its ends.
     #[test]
+    fn the_ends_of_a_terminator_are_a_part_of_its_width() {
+        for h in [50., 200.] {
+            let v = preset("flowChartTerminator", &|_| None, 216., h).unwrap();
+            let top: Vec<f32> = v[0].contours[0].0.iter().filter(|p| p.1.abs() < 0.01).map(|p| p.0).collect();
+            let (a, b) = (top.iter().copied().fold(f32::MAX, f32::min), top.iter().copied().fold(0., f32::max));
+            assert!((a - 34.75).abs() < 0.1 && (b - 181.25).abs() < 0.1, "{h}: {a} {b}");
+        }
+    }
+    #[test]
     fn faces_have_their_shade() {
         let shades = |n: &str| preset(n, &|_| None, 200., 100.).unwrap().iter().filter(|g| g.fill && g.shade != 0.).map(|g| g.shade > 0.).collect::<Vec<_>>();
         assert_eq!(shades("can"), [true]);

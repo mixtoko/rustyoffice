@@ -371,7 +371,7 @@ fn layers_are_renamed_removed_and_drawn_on() {
     b.app.dialog_action(Act::Accept);
     let app = &mut b.app;
     let View::Slides(v) = &mut app.tabs[0].view else { panic!() };
-    let (seen, printed) = (v.page(0, &mut app.fonts).unwrap().commands.len(), v.every(&mut app.fonts)[0].commands.len());
+    let (seen, printed) = (v.page(0, &mut app.fonts).unwrap().commands.len(), v.every(false, &mut app.fonts)[0].commands.len());
     assert!(printed < seen, "{printed} {seen}");
     // Taken away: the shape stays, on the default one. One step.
     open(&mut b);

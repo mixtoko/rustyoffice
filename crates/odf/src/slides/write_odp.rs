@@ -1409,7 +1409,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
 
 /// One of the oldest shapes of LibreOffice, that came as such and still is: its element, and its corners or
 /// its angles.
-fn plain_shape(f: &Shape) -> Option<(&'static str, String)> {
+pub(super) fn plain_shape(f: &Shape) -> Option<(&'static str, String)> {
     super::extras::get(&f.extras, super::extras::PLAIN)?;
     // They do not wrap their text, nor turn it by itself.
     let (Kind::Geom { prst, aj }, false, false) = (&f.kind, f.bbox.fh, f.bbox.fv) else { return None };
@@ -1420,7 +1420,7 @@ fn plain_shape(f: &Shape) -> Option<(&'static str, String)> {
     let kind = match prst.as_str() {
         "rect" => return Some(("draw:rect", String::new())),
         "roundRect" => {
-            let r = n("adj").unwrap_or(16_667).clamp(0, 50_000) * f.bbox.w.min(f.bbox.h) / 100_000;
+            let r = (n("adj").unwrap_or(16_667).clamp(0, 50_000) as f64 / 100_000. * f.bbox.w.min(f.bbox.h) as f64) as Emu;
             return Some(("draw:rect", format!(" draw:corner-radius=\"{}\"", cm(r))));
         }
         "ellipse" => return Some(("draw:ellipse", String::new())),
@@ -1525,10 +1525,7 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
     }
     // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
     let areas = |prst: &str, w: f64, h: f64, aj: &dyn Fn(&str) -> Option<f32>| {
-        let a = render::presets::text_area(prst, aj, w as f32, h as f32).map(|a| a.map(f64::from)).unwrap_or_else(|| {
-            let [l, t, r, b] = ooxml::shapes::text_area(prst).map(|v| v as f64);
-            [w * l, h * t, w * (1. - r), h * (1. - b)]
-        });
+        let a = render::presets::text_box(prst, aj, w as f32, h as f32);
         format!(" draw:text-areas=\"{} {} {} {}\"", a[0].round(), a[1].round(), a[2].round(), a[3].round())
     };
     // Hundredths of a millimetre.

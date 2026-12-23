@@ -1,6 +1,7 @@
 //! What LibreOffice writes for its own shapes and that others have no reason to: paths without a box,
 //! corners that do not stretch, faces with a shade, and old shapes that never wrap their text.
 use super::draw_tests::{odg, part, round_trip};
+use super::model::{Kind, Rect, Shape};
 
 const RED: &str = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff0000"/></style:style>"##;
 
@@ -73,6 +74,15 @@ fn old_shapes_keep_their_corners_and_their_angles() {
     let angle = |k: &str| -> f64 { back.split_once(&format!("draw:{k}-angle=\"")).unwrap().1.split("deg").next().unwrap().parse().unwrap() };
     assert!(back.contains("<draw:ellipse draw:name=\"F\"") && back.contains("draw:kind=\"section\""), "{back}");
     assert!((angle("start") - 30.).abs() < 0.1 && (angle("end") - 200.).abs() < 0.1, "{back}");
+}
+
+/// A size as big as a file can say does not stop the program.
+#[test]
+fn an_enormous_rounded_rectangle_is_written() {
+    let mut f = Shape::fresh(Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), i64::MAX)] });
+    f.bbox = Rect { w: i64::MAX, h: i64::MAX, ..Default::default() };
+    f.extras.push((super::extras::PLAIN.into(), "1".into()));
+    assert!(super::write_odp::plain_shape(&f).is_some_and(|p| p.0 == "draw:rect"));
 }
 
 #[test]

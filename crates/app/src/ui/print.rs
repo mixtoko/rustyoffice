@@ -860,7 +860,7 @@ impl App {
             self.notify("Espera a que termine de leerse");
             return;
         }
-        self.load_drawing();
+        self.load_to_print(mode == Mode::Print);
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
         let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);
@@ -872,7 +872,7 @@ impl App {
             View::Slides(v) => {
                 drawing = v.is_drawing();
                 has_hidden = v.shown().len() < v.num();
-                let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, false, &mut self.fonts);
+                let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, false, mode == Mode::Print, &mut self.fonts);
                 has_comments = (0..v.num()).any(|i| !v.comments_of(i).is_empty());
                 topics = s.topics;
                 (numbers, shows) = (s.numbers, s.shows);

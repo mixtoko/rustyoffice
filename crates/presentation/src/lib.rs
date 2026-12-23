@@ -785,7 +785,7 @@ impl Slide<'_, '_> {
             if bookmarks && self.m.only.is_some_and(|i| if own { i != s.id } else { depth < level && self.m.scope[depth] != s.id }) {
                 continue;
             }
-            let hidden = s.children.first().and_then(|n| n.child("cNvPr")).is_some_and(|c| is_true(c.attr("hidden")));
+            let hidden = self.m.layers.hides(s);
             let (shown, editable) = self.m.layers.of(s);
             if hidden || !shown {
                 continue;
@@ -1283,17 +1283,9 @@ fn adjust_value(geo: &Node, k: &str) -> Option<f32> {
 }
 /// The box where the text of a shape goes.
 fn text_box(geo: Option<&Node>, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
-    let n = geo.and_then(|g| g.attr("prst")).unwrap_or("rect");
-    if let Some([l, t, r, b]) = geo.and_then(|g| render::presets::text_area(n, &|k| adjust_value(g, k), w, h)) {
-        return [x + l, y + t, r - l, b - t];
-    }
-    let d = |a: f32, b: f32, c: f32, e: f32| [x + w * a, y + h * b, w * (1. - a - c), h * (1. - b - e)];
-    if n == "roundRect" {
-        let r = w.min(h) * geo.and_then(|g| adjust_value(g, "adj")).unwrap_or(16_667.).clamp(0., 50_000.) / 100_000. * 0.29289;
-        return [x + r, y + r, w - 2. * r, h - 2. * r];
-    }
-    let [l, t, r, b] = ooxml::shapes::text_area(n);
-    d(l, t, r, b)
+    let Some(g) = geo else { return [x, y, w, h] };
+    let [l, t, r, b] = render::presets::text_box(g.attr("prst").unwrap_or("rect"), &|k| adjust_value(g, k), w, h);
+    [x + l, y + t, r - l, b - t]
 }
 
 /// Mirrors a whole group. Letters are not turned back to front.
@@ -1742,6 +1734,19 @@ mod tile_tests {
         let left = |x: &str| drawn(x).0.iter().filter_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).fold(f32::MAX, f32::min);
         assert!(left(&body("none")) < -10., "{}", left(&body("none")));
         assert!(left(&body("square")) >= 0.);
+    }
+    /// How far to the right a margin and an indent (hundredths of a millimetre) move the first line of a
+    /// centred block, measured in LibreOffice 26.8.
+    #[test]
+    fn a_centred_block_with_indents_falls_where_in_libreoffice() {
+        let left = |m: f64, i: f64| {
+            let x = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr marL=\"{}\" indent=\"{}\"/><a:r><a:t>Uno</a:t></a:r></a:p>", m * 360., i * 360.)).replace("<a:bodyPr", "<a:bodyPr wrap=\"none\" anchorCtr=\"1\"");
+            drawn(&x).0.iter().find_map(|c| if let Command::Text { x, .. } = c { Some(*x as f64 * 2540. / 72.) } else { None }).unwrap()
+        };
+        for (m, i, wanted) in [(1000., 0., 500.), (1000., -1000., -1000.), (1500., -500., 0.), (3000., -2000., -1500.), (0., 1000., 1000.), (1000., 1000., 2000.), (500., 2500., 2750.)] {
+            let moved = left(m, i) - left(0., 0.);
+            assert!((moved - wanted).abs() < 30., "{m} {i}: {moved}, {wanted}");
+        }
     }
     const GRADIENT: &str = "<a:prstGeom prst=\"rect\"/><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:path path=\"rect\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path></a:gradFill>";
 

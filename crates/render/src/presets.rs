@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 const TABLE: &str = include_str!("presets.txt");
+/// Where the text of the other shapes goes, in lines like those of `presets.txt` without the paths.
+const AREAS: &str = include_str!("areas.txt");
 
 struct Preset {
     area: &'static str,
@@ -17,13 +19,23 @@ struct Preset {
     guides: Vec<f64>,
     size: (f64, f64),
 }
+fn lines(table: &'static str) -> HashMap<&'static str, &'static str> {
+    table.lines().filter_map(|l| l.split_once('|')).collect()
+}
 impl Preset {
     fn new(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<Preset> {
         // Every shape that is drawn asks, and most are not here.
         static LINES: OnceLock<HashMap<&str, &str>> = OnceLock::new();
-        let line = LINES.get_or_init(|| TABLE.lines().filter_map(|l| l.split_once('|')).collect()).get(name)?;
+        Self::of_line(LINES.get_or_init(|| lines(TABLE)).get(name)?, aj, w, h)
+    }
+    /// Only where its text goes, for one that is drawn without the table.
+    fn area(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<Preset> {
+        static LINES: OnceLock<HashMap<&str, &str>> = OnceLock::new();
+        Self::of_line(LINES.get_or_init(|| lines(AREAS)).get(name)?, aj, w, h)
+    }
+    fn of_line(line: &'static str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<Preset> {
         let mut t = line.splitn(4, '|');
-        let (adjust, formulas, area, paths) = (t.next()?, t.next()?, t.next()?, t.next()?);
+        let (adjust, formulas, area, paths) = (t.next()?, t.next()?, t.next()?, t.next().unwrap_or(""));
         let adjust = adjust.split(',').filter_map(|a| a.split_once(' ')).map(|(k, v)| {
             let own = aj(k).filter(|x| x.is_finite()).map(f64::from);
             own.or_else(|| v.parse().ok()).unwrap_or(0.)
@@ -98,63 +110,39 @@ pub(crate) fn paths(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32
 }
 /// Where the text goes (left, top, right and bottom), if the shape is in the table and has room.
 pub fn text_area(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<[f32; 4]> {
-    if let Some(a) = common_area(name, aj, w, h) {
-        return Some(a);
+    if matches!(name, "arc" | "blockArc") {
+        return Some(arc_area(name == "blockArc", aj, w, h));
     }
-    let p = Preset::new(name, aj, w, h)?;
+    let p = Preset::area(name, aj, w, h).or_else(|| Preset::new(name, aj, w, h))?;
     let mut n = p.area.split(' ').map(|t| p.value(t) as f32);
     let a = [n.next()?, n.next()?, n.next()?, n.next()?];
     let inside = |x: f32, top: f32| (-top..=2. * top).contains(&x);
     (a[2] - a[0] > 1. && a[3] - a[1] > 1. && inside(a[0], w) && inside(a[2], w) && inside(a[1], h) && inside(a[3], h)).then_some(a)
 }
 
-/// That of the shapes that are drawn without the table, as Office has it.
-fn common_area(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<[f32; 4]> {
-    let s = w.min(h);
-    if s <= 0. {
-        return None;
+/// The box around an arc, or around the ring of a block arc.
+fn arc_area(ring: bool, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> [f32; 4] {
+    let angle = |k: &str, usual: f32| aj(k).filter(|v| v.is_finite()).unwrap_or(usual).clamp(0., 21_599_999.) / 60_000.;
+    let (from, to) = if ring { (angle("adj1", 10_800_000.), angle("adj2", 0.)) } else { (angle("adj1", 16_200_000.), angle("adj2", 0.)) };
+    let thick = if ring { w.min(h) * aj("adj3").filter(|v| v.is_finite()).unwrap_or(25_000.).clamp(0., 50_000.) / 100_000. } else { 0. };
+    let sweep = (to - from).rem_euclid(360.);
+    let mut o = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for (rx, ry) in [(w / 2., h / 2.), (w / 2. - thick, h / 2. - thick)] {
+        let corners = [0f32, 90., 180., 270.].into_iter().filter(|a| (a - from).rem_euclid(360.) <= sweep);
+        for a in corners.chain([from, to]) {
+            // An angle is as it is seen, not that of the circle before it was squashed.
+            let (sin, cos) = a.to_radians().sin_cos();
+            let t = (rx * sin).atan2(ry * cos);
+            let (x, y) = (w / 2. + rx * t.cos(), h / 2. + ry * t.sin());
+            o = [o[0].min(x), o[1].min(y), o[2].max(x), o[3].max(y)];
+        }
     }
-    let a = |k: &str, usual: f32, most: f32| aj(k).or(if k == "adj1" { aj("adj") } else { None }).unwrap_or(usual).clamp(0., most) / 100_000.;
-    let one = |usual: f32, most: f32| a("adj1", usual, most) * s;
-    // The same on the four sides.
-    let all = |m: f32| [m, m, w - m, h - m];
-    // Parts of the box: left, top, right and bottom.
-    let part = |l: f32, t: f32, r: f32, b: f32| [w * l, h * t, w * r, h * b];
-    // An arrow to the right, `l` long and `t` thick: where its text ends.
-    let arrow = |l: f32, t: f32| {
-        let (thick, head) = (a("adj1", 50_000., 100_000.), a("adj2", 50_000., 100_000. * l / s) * s);
-        (t * (1. - thick) / 2., l - head + head * thick)
-    };
-    Some(match name {
-        "octagon" => all(one(29_289., 50_000.) / 2.),
-        "plus" => all(one(25_000., 50_000.)),
-        "bevel" | "frame" => all(one(12_500., 50_000.)),
-        "plaque" => all(one(16_667., 50_000.) * 0.70711),
-        "cube" => { let d = one(25_000., 100_000.); [0., d, w - d, h] }
-        "can" => { let d = one(25_000., 50_000. * h / s); [0., d, w, h - d / 2.] }
-        "foldedCorner" => [0., 0., w, h - one(16_667., 50_000.)],
-        "homePlate" => [0., 0., w - one(50_000., 100_000. * w / s) / 2., h],
-        "rightArrow" => { let (t, r) = arrow(w, h); [0., t, r, h - t] }
-        "leftArrow" => { let (t, r) = arrow(w, h); [w - r, t, w, h - t] }
-        "downArrow" => { let (l, b) = arrow(h, w); [l, 0., w - l, b] }
-        "upArrow" => { let (l, b) = arrow(h, w); [l, h - b, w - l, h] }
-        "pentagon" => part(0.191, 0.236, 0.809, 1.),
-        "star4" if aj("adj").is_none() => part(0.4116, 0.4116, 0.5884, 0.5884),
-        "star5" if aj("adj").is_none() => part(0.309, 0.382, 0.691, 0.764),
-        "star6" if aj("adj").is_none() => part(0.167, 0.25, 0.833, 0.75),
-        "sun" | "flowChartSort" | "flowChartCollate" => part(0.25, 0.25, 0.75, 0.75),
-        "lightningBolt" => part(0.405, 0.344, 0.644, 0.661),
-        "flowChartManualOperation" => part(0.2, 0., 0.8, 1.),
-        "flowChartOffpageConnector" => part(0., 0., 1., 0.8),
-        "flowChartPunchedCard" => part(0., 0.2, 1., 1.),
-        "flowChartPunchedTape" => part(0., 0.2, 1., 0.8),
-        "flowChartInternalStorage" => part(0.125, 0.125, 1., 1.),
-        "flowChartOnlineStorage" | "flowChartDisplay" => part(0.167, 0., 0.833, 1.),
-        "flowChartMagneticDisk" => part(0., 0.333, 1., 0.833),
-        "flowChartMagneticDrum" => part(0.167, 0., 0.667, 1.),
-        "flowChartOr" | "flowChartSummingJunction" | "flowChartMagneticTape" | "noSmoking" => part(0.146, 0.146, 0.854, 0.854),
-        _ => return None,
-    })
+    o
+}
+
+/// Where the text goes in any preset, `w` by `h`: left, top, right and bottom.
+pub fn text_box(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> [f32; 4] {
+    text_area(name, aj, w, h).unwrap_or([0., 0., w, h])
 }
 
 #[cfg(test)]
@@ -178,6 +166,13 @@ mod tests {
     }
     #[test]
     fn odd_sizes_and_values_do_no_harm() {
+        for n in AREAS.lines().filter_map(|l| l.split('|').next()).chain(["arc", "blockArc"]) {
+            for (w, h) in [(0., 0.), (0., 50.), (1e6, 1.), (1., 1e6)] {
+                for a in [-9e9, 0., 9e9, f32::NAN] {
+                    assert!(text_box(n, &|_| Some(a), w, h).iter().all(|v| v.is_finite()), "{n}");
+                }
+            }
+        }
         for n in names() {
             for (w, h) in [(0., 0.), (0., 50.), (1e6, 1.), (1., 1e6)] {
                 for a in [-9e9, 0., 9e9] {
@@ -186,6 +181,37 @@ mod tests {
                     text_area(n, &|_| Some(a), w, h);
                 }
             }
+        }
+    }
+    /// As parts of the box, as LibreOffice writes them for the presets of Office (`draw:text-areas`).
+    #[test]
+    fn text_goes_where_libreoffice_says() {
+        let wide = (300., 150.);
+        let tall = (150., 300.);
+        for (name, values, (w, h), wanted) in [
+            ("rightArrow", "adj1=80000,adj2=50000", wide, [0., 0.1, 0.8, 0.9]),
+            ("rightArrow", "adj1=20000,adj2=50000", wide, [0., 0.4, 0.95, 0.6]),
+            ("leftArrow", "adj1=80000,adj2=80000", wide, [0.32, 0.1, 1., 0.9]),
+            ("downArrow", "adj1=20000,adj2=20000", wide, [0.4, 0., 0.6, 0.96]),
+            ("upArrow", "adj1=80000,adj2=80000", wide, [0.1, 0.64, 0.9, 1.]),
+            ("plus", "adj=10000", wide, [0., 0.1, 1., 0.9]),
+            ("plus", "adj=10000", tall, [0.1, 0., 0.9, 1.]),
+            ("sun", "", wide, [0.323, 0.323, 0.677, 0.677]),
+            ("sun", "adj=10000", wide, [0.235, 0.235, 0.765, 0.765]),
+            ("hexagon", "", wide, [0.125, 0.125, 0.875, 0.875]),
+            ("hexagon", "", tall, [0.167, 0.167, 0.833, 0.833]),
+            ("star5", "adj=7639", wide, [0.424, 0.484, 0.576, 0.637]),
+            ("triangle", "adj=80000", wide, [0.4, 0.5, 0.9, 1.]),
+            ("roundRect", "adj=16667", wide, [0.024, 0.049, 0.976, 0.951]),
+            ("leftRightArrow", "", wide, [0.125, 0.25, 0.875, 0.75]),
+            ("rightArrowCallout", "", wide, [0., 0., 0.65, 1.]),
+            ("arc", "", wide, [0.5, 0., 1., 0.5]),
+            ("blockArc", "adj1=17280000,adj2=0,adj3=40000", wide, [0.516, 0.006, 1., 0.5]),
+        ] {
+            let adjust = |k: &str| values.split(',').filter_map(|a| a.split_once('=')).find(|a| a.0 == k).and_then(|a| a.1.parse().ok());
+            let a = text_box(name, &adjust, w, h);
+            let a = [a[0] / w, a[1] / h, a[2] / w, a[3] / h];
+            assert!(a.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 0.004), "{name} {values} {w}: {a:?}, {wanted:?}");
         }
     }
     #[test]

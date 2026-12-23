@@ -97,17 +97,17 @@ impl App {
     }
     /// The plain job: every page (in a workbook, the visible sheets or the one in view).
     pub(super) fn basic_job(&mut self, target: Target) -> Option<Job> {
-        self.load_drawing();
+        let prints = !matches!(target, Target::File(_));
+        self.load_to_print(prints);
         let p = self.tabs.get_mut(self.current)?;
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
-        let prints = !matches!(target, Target::File(_));
         let mut op = pdf::Options::with_title(&base);
         let (origin, notes) = match &mut p.view {
             View::Word(v) => (Origin::Pages(Arc::new(v.pages.clone()), vec![]), Arc::default()),
             View::Slides(v) => {
                 let shown = v.shown();
                 op.show = super::print::extras::shows(v, &shown);
-                (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new(shown.into_iter().map(|i| v.rich_notes_of(i)).collect()))
+                (Origin::Pages(Arc::new(v.every(prints, &mut self.fonts)), vec![]), Arc::new(shown.into_iter().map(|i| v.rich_notes_of(i)).collect()))
             }
             View::Sheet(v) => {
                 let visible = (0..v.workbook.sheets.len()).filter(|i| !v.workbook.sheets[*i].hidden).collect();

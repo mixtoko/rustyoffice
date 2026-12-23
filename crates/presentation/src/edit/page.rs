@@ -57,7 +57,7 @@ impl Editor {
         (self.reader.width, self.reader.height) = (w, h);
         self.reader.first = self.state.doc.as_ref().and_then(|d| d.first).unwrap_or_else(|| self.pres.root.attr("firstSlideNum").and_then(|v| v.parse().ok()).unwrap_or(1));
         let l = self.layers();
-        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect(), scale: self.scale(), no_marks: false };
+        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect(), scale: self.scale(), no_marks: false, paper: false };
     }
     /// Writes the state's settings into a copy of `presentation.xml` that is being saved.
     pub(crate) fn apply_doc(&self, pres: &mut Tree) {
