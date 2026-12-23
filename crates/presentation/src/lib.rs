@@ -18,11 +18,11 @@ mod link;
 use ooxml::light_sort::LightSort as _;
 pub use link::{ClickAction, JUMPS};
 mod look;
-pub use look::{FillLook, LineLook};
+pub use look::{sample, FillLook, Gradient, LineLook, Spread, Stops, MAX_STOPS};
 mod dates;
 mod effects;
 mod shadow;
-pub use shadow::{Look, Shadow};
+pub use shadow::{Look, Shadow, Shine};
 pub use layers::LayerState;
 pub mod template;
 mod table;
@@ -191,9 +191,24 @@ pub struct TextFrame {
     pub wrap: bool,
     /// 0 top, 1 middle, 2 bottom.
     pub anchor: u8,
+    /// The text goes to the middle of the width as a block.
+    pub centered: bool,
+    pub way: Way,
     pub columns: u8,
     /// Between columns, in points.
     pub gap: f32,
+}
+/// Which way the text of a shape runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Way {
+    #[default]
+    Level,
+    /// Turned to the right.
+    Down,
+    /// Turned to the left.
+    Up,
+    /// The letters one under another.
+    Stacked,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Fit {
@@ -206,7 +221,7 @@ pub enum Fit {
 }
 impl Default for TextFrame {
     fn default() -> Self {
-        TextFrame { insets: [7.2, 3.6, 7.2, 3.6], fit: Fit::None, wrap: true, anchor: 0, columns: 1, gap: 0. }
+        TextFrame { insets: [7.2, 3.6, 7.2, 3.6], fit: Fit::None, wrap: true, anchor: 0, centered: false, way: Way::Level, columns: 1, gap: 0. }
     }
 }
 #[derive(Clone, Debug)]
@@ -566,7 +581,6 @@ impl Slide<'_, '_> {
                 if v.is_empty() {
                     return Some(None);
                 }
-                let (cx, cy) = (x + w / 2., y + h / 2.);
                 Some(if let Some(p) = f.child("path") {
                     let r = |k: &str| p.child("fillToRect").and_then(|r| r.num::<f32>(k)).unwrap_or(0.).clamp(0., 100_000.) / 100_000.;
                     let center = (x + w * (r("l") + 1. - r("r")) / 2., y + h * (r("t") + 1. - r("b")) / 2.);
@@ -580,9 +594,7 @@ impl Slide<'_, '_> {
                     Paint::Radial { center, radio: radio.max(1.), stops: v }
                 } else {
                     let a = f.child("lin").and_then(|l| l.num::<f32>("ang")).unwrap_or(0.);
-                    let (s, c) = (a / 60_000.).to_radians().sin_cos();
-                    let m = ((w * c).abs() + (h * s).abs()) / 2.;
-                    Paint::Linear { a: (cx - c * m, cy - s * m), b: (cx + c * m, cy + s * m), stops: v }
+                    look::linear([x, y, w, h], a / 60_000., v)
                 })
             }
             "blipFill" => {
@@ -881,6 +893,7 @@ impl Slide<'_, '_> {
             let picture = s.child("blipFill").or_else(|| sp.first()?.child("blipFill"));
             self.look = Look {
                 shadow,
+                shine: shadow::Shine { glow: effects.glow, soft: effects.soft, mirror: effects.mirror.is_some() },
                 corner: shadow::corner(geo, g.w, g.h).filter(|_| !s.is("cxnSp")),
                 transparency: fill.as_ref().map(|f| 1. - match f {
                     Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
@@ -888,7 +901,7 @@ impl Slide<'_, '_> {
                 }),
                 crop: picture.map(shadow::crop),
                 line: look::line(stroke),
-                fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref()),
+                fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref(), |n| self.theme.color_dml(n)),
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
         }

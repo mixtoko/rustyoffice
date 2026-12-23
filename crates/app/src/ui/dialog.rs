@@ -156,6 +156,8 @@ pub(super) enum Control {
     Fontwork(u8),
     /// Two slides of a design of RustyImpress.
     Design(u8),
+    /// A box filled that way, and its size.
+    Area(Box<presentation::FillLook>, (f32, f32)),
     /// A table style, and what the table shows of it (`calc_tables`).
     TableStyle(u8, u8),
     /// How the cells of a table look, row by row.
@@ -743,6 +745,7 @@ impl App {
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
             Control::Design(_) => super::impress::designs::SAMPLE.1,
+            Control::Area(_, s) => s.1,
             Control::Fontwork(_) | Control::TableStyle(..) | Control::TableSample(_) | Control::SlicerStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
@@ -877,6 +880,7 @@ impl App {
             Control::Preview(m) => m.width + 8.,
             Control::Figure { side, .. } => side + 8.,
             Control::Design(_) => super::impress::designs::SAMPLE.0 + 8.,
+            Control::Area(_, s) => s.0 + 8.,
             Control::Fontwork(_) => 308.,
             Control::TableStyle(..) | Control::TableSample(_) => 268.,
             Control::SlicerStyle(..) => 198.,
@@ -1214,6 +1218,13 @@ impl App {
             Control::Design(k) => {
                 let (w, h) = super::impress::designs::SAMPLE;
                 self.paint_design(o, k as usize, [xx, yy, w, h], t);
+                w + 8.
+            }
+            Control::Area(look, (w, h)) => {
+                let c = [xx, yy, w, h];
+                o.push(Command::Rect { x: xx, y: yy, w, h, color: 0xFFFFFF });
+                o.extend(presentation::sample(&look, 0., c));
+                o.extend(render::frame(xx, yy, w, h, 1., t.line));
                 w + 8.
             }
             Control::Fontwork(k) => {

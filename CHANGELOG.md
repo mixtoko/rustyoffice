@@ -9,6 +9,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Typing in the header of a long document no longer jumps to another page.**
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
   however much they are enlarged. A drawing with 3,000 ellipses makes a PDF four times smaller.
+### RustyImpress and RustyDraw
+- The Area dialog edits gradients of up to ten colours, each with its transparency and its place, straight, mirrored, radial or
+  rectangular and from any centre; patterns of two colours; and pictures stretched, filling without distortion, tiled or once.
+  Accepting it no longer reduces a gradient to its first and last colours.
+- Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
+- Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
 
 ## [0.5.0-alpha] - 2026-12-23
 

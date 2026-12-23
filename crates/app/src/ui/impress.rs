@@ -1190,6 +1190,10 @@ impl App {
                     return None;
                 }
                 self.slides()?.extra.change_picture = None;
+                // What was asked for before and given up.
+                if let Some(v) = self.slides() {
+                    (v.extra.fill_ask, v.extra.fill_picture, v.extra.background_image, v.extra.change_picture) = (None, vec![], false, None);
+                }
                 return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
             Action::Table(f, c) => {
