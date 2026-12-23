@@ -83,8 +83,20 @@ fn page_color(d: &Doc) -> Option<&String> {
     d.sections.iter().find_map(|s| s.page.background.as_ref())
 }
 
+/// Where the text being written is: a DOCX for other programs has notes only in the text, and no
+/// comments in its headers and notes.
+#[derive(Clone, Copy, PartialEq)]
+enum Inside {
+    Text,
+    Box,
+    Apart,
+}
 struct DocxWriter<'a> {
     d: &'a Doc,
+    inside: Inside,
+    /// There are notes or comments where other programs do not have them: it is said in the settings,
+    /// for whoever writes the DOCX to a file.
+    anywhere: bool,
     /// The styles that give a list.
     in_lists: std::collections::HashSet<String>,
     ids: HashMap<String, String>,
@@ -124,6 +136,8 @@ struct DocxWriter<'a> {
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = DocxWriter {
         d,
+        inside: Inside::Text,
+        anywhere: false,
         in_lists: d.styles_in_lists(),
         ids: HashMap::new(),
         nums: String::new(),
@@ -450,6 +464,9 @@ impl DocxWriter<'_> {
         }
         if self.d.endnotes_apart {
             o.push_str("<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>");
+        }
+        if self.anywhere {
+            let _ = write!(o, "<w:compatSetting w:name=\"{}\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>", ooxml::NOTES_ANYWHERE);
         }
         // To be there if it is saved as an ODT again.
         for (k, v) in &self.d.rules {
@@ -924,6 +941,7 @@ impl DocxWriter<'_> {
                     }
                 }
                 Ins::Note { final_, body, pc } => {
+                    self.anywhere |= self.inside != Inside::Text;
                     let (n, tag) = if *final_ {
                         self.n_endnotes += 1;
                         (self.n_endnotes, "endnote")
@@ -941,7 +959,9 @@ impl DocxWriter<'_> {
                     self.prefix = Some(format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{mark}/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>"));
                     let mut b = String::new();
                     let mut nrels = std::mem::take(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels });
+                    let was = std::mem::replace(&mut self.inside, Inside::Apart);
                     self.blocks(body, &mut b, &mut nrels);
+                    self.inside = was;
                     *(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels }) = nrels;
                     if let Some(x) = self.prefix.take() {
                         let _ = write!(b, "<w:p>{x}</w:p>");
@@ -975,6 +995,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::Formula(e) => o.push_str(&super::formulas::to_omml(e)),
                 Ins::CommentStart(i) => {
+                    self.anywhere |= self.inside == Inside::Apart;
                     let _ = write!(o, "<w:commentRangeStart w:id=\"{i}\"/>");
                 }
                 Ins::CommentEnd(i) => {
@@ -1052,7 +1073,12 @@ impl DocxWriter<'_> {
         let (cx, cy) = (emu(c.width), emu(c.height));
         let mut b = String::new();
         let saved = self.change.take();
+        let was = self.inside;
+        if was == Inside::Text {
+            self.inside = Inside::Box;
+        }
         self.blocks(&c.blocks, &mut b, rels);
+        self.inside = was;
         self.change = saved;
         if !b.ends_with("</w:p>") {
             b.push_str("<w:p/>");
@@ -1320,7 +1346,9 @@ impl DocxWriter<'_> {
         let mut r = Rels::default();
         let mut x = String::new();
         let saved = self.change.take();
+        let was = std::mem::replace(&mut self.inside, Inside::Apart);
         self.blocks(b, &mut x, &mut r);
+        self.inside = was;
         self.change = saved;
         if !x.ends_with("</w:p>") {
             x.push_str("<w:p/>");

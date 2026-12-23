@@ -1148,5 +1148,6 @@ Elige antes dos objetos o más	Select two or more objects first
 Elige antes un grupo pulsando en él	Select a group first by clicking it
 Solo se pueden agrupar formas, líneas e imágenes	Only shapes, lines and pictures can be grouped
 este grupo no se puede separar	this group cannot be ungrouped
+los comentarios solo se ponen en el texto del documento	comments can only go in the document text
 hay demasiadas excepciones	there are too many exceptions
 la excepción debe ser una sola palabra, sin espacios	the exception must be a single word, without spaces

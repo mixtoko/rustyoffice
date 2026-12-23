@@ -4521,6 +4521,7 @@ Mover y cambiar de tamaño con las celdas	Met cellen verplaatsen en formaat wijz
 No mover ni cambiar con las celdas	Niet met cellen verplaatsen of wijzigen
 Posición y tamaño…	Positie en grootte…
 Seleccionar objetos	Objecten selecteren
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	een DOCX heeft geen noten in kopteksten, voetteksten en tekstvakken, en geen opmerkingen in kop- en voetteksten: wat erin stond, staat in de tekst
 Margen interior (cm)	Binnenmarge (cm)
 Margen exterior (cm)	Buitenmarge (cm)
 Margen de encuadernación (cm)	Bindmarge (cm)

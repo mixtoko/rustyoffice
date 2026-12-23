@@ -67,6 +67,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles. Errors in a formula are
   explained in it too, and not always in English.
 ### Fixed
+- **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
+  open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
+  it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words
+  stay in the header. The same with an ODT that has notes in frames or comments in headers, when it is saved as DOCX; as ODT it
+  keeps them.
+- Text copied with a note takes its note along: before, both marks led to the same one. Pictures, shapes and form controls that are
+  copied have a number of their own, and comments the styles that Word gives them.
 - **ODT keeps the paragraph breaks deleted or inserted with tracking**: opening and saving was enough to lose them, and when the
   change was rejected the paragraphs came back joined in one. Each keeps its style, also when LibreOffice rejects the change.
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
