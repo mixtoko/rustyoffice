@@ -723,6 +723,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Unha táboa dinámica está danada: en ODS gárdase como datos normais.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Unha táboa dinámica toma os seus datos de fóra do libro: en ODS gárdase como datos normais.
 Alguna forma de dibujo no se guarda en ODT.	Algunha forma de debuxo non se garda en ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algún salto de parágrafo eliminado queda no ODT sen marcar como eliminado.
 Alguna forma de un grupo no se guarda en ODT.	Algunha forma dun grupo non se garda en ODT.
 Alguna forma de dibujo no se ve.	Algunha forma de debuxo non se ve.
 El documento tiene demasiadas formas: algunas no se ven.	O documento ten demasiadas formas: algunhas non se ven.

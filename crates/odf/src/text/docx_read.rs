@@ -839,6 +839,11 @@ impl L<'_, '_> {
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
+                let of = |names: [&str; 2], kind| {
+                    let x = names.iter().find_map(|n| m.child(n))?;
+                    Some(Box::new(Mark { kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
+                };
+                r.mark = of(["w:del", "w:moveFrom"], ChangeKind::Deleted).or_else(|| of(["w:ins", "w:moveTo"], ChangeKind::Insertion));
                 if m.child("w:rPrChange").is_some() {
                     self.doc.warn(FORMAT_CHANGES);
                 }
