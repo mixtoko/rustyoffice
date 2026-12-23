@@ -4118,6 +4118,12 @@ Este objeto solo se puede copiar como imagen: no se ha cortado	Ten obiekt można
 1 imagen	1 obraz
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Każdy będzie mógł przeczytać kopię. Plik PDF zabezpiecza się własnym hasłem na karcie Bezpieczeństwo podczas eksportu.
 Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.
+Proteger el tamaño	Chroń rozmiar
+Proteger la posición	Chroń pozycję
+Posición y tamaño protegidos	Pozycja i rozmiar chronione
+Posición y tamaño sin proteger	Pozycja i rozmiar bez ochrony
+Quitar la protección de posición y tamaño	Usuń ochronę pozycji i rozmiaru
+Proteger posición y tamaño	Chroń pozycję i rozmiar
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} już istnieje i jest plikiem innego rodzaju: nie zostanie zastąpiony. Najpierw podaje się dokument, a potem wynik.
 Suprarrayado	Nadkreślenie
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word nie ma nadkreślenia i go nie pokaże. W ODT widać je także w LibreOffice.

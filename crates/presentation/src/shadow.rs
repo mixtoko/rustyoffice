@@ -62,15 +62,7 @@ pub(crate) fn crop(blip_fill: &Node) -> [f32; 4] {
 impl Slide<'_, '_> {
     /// The shadow of a shape turned `rotation` degrees: its own, inherited or from its style.
     pub(crate) fn shadow(&self, sp: &[&Node], s: &Node, rotation: f32) -> Option<Shadow> {
-        let own = sp.iter().find_map(|p| p.child("effectLst").or(p.child("effectDag")));
-        let (list, ph) = match own {
-            Some(l) => (l, None),
-            None => {
-                let r = s.path(&["style", "effectRef"])?;
-                let i = r.num::<usize>("idx").filter(|i| *i > 0)?;
-                (self.format("effectStyleLst", i - 1)?.child("effectLst")?, self.theme.color_dml(r))
-            }
-        };
+        let (list, ph) = self.effect_list(sp, s)?;
         let n = list.child("outerShdw")?;
         let (color, alpha) = self.theme.color_alpha(n, ph)?;
         let length = |k: &str| n.num::<f32>(k).filter(|v| v.is_finite()).map_or(0., |v| (v / crate::EMU).clamp(0., 1000.));

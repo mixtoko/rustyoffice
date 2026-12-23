@@ -1072,3 +1072,5 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	columns do not go inside a table: select text outside it too
 la tabla es demasiado grande	the table is too large
 las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	the position is protected: this is turned off in Position, size and effects (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	the size is protected: this is turned off in Position, size and effects (F4)

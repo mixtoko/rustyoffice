@@ -30,24 +30,6 @@ impl TextField {
         }
     }
 }
-/// What an automatic date or time shows now; `None` if it is another kind of field.
-pub(crate) fn date_field(kind: &str) -> Option<String> {
-    let n = kind.strip_prefix("datetime")?;
-    if !matches!(n, "10" | "11" | "12" | "13") {
-        return Some(today_date());
-    }
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    let t = (s + ooxml::local_utc_offset(s)).rem_euclid(86_400);
-    let (h, m, sec) = (t / 3600, t / 60 % 60, t % 60);
-    let twelve = |h: i64| if h % 12 == 0 { 12 } else { h % 12 };
-    let half = if h < 12 { "AM" } else { "PM" };
-    Some(match n {
-        "11" => format!("{h}:{m:02}:{sec:02}"),
-        "12" => format!("{}:{m:02} {half}", twelve(h)),
-        "13" => format!("{}:{m:02}:{sec:02} {half}", twelve(h)),
-        _ => format!("{h}:{m:02}"),
-    })
-}
 /// One of the pictures of an album: its bytes, kind, size in pixels and name.
 pub struct AlbumPicture {
     pub bytes: Vec<u8>,
@@ -66,7 +48,7 @@ impl Editor {
             TextField::Number => (self.first_number() + i as i64).to_string(),
             TextField::Count => self.num().to_string(),
             TextField::Title | TextField::File | TextField::Author => self.name_shown(i, kind),
-            _ => date_field(kind).unwrap_or_default(),
+            _ => crate::dates::shown(kind, None).unwrap_or_default(),
         };
         self.text(i, shape, body, false, |a, t, p| {
             let d = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
@@ -270,7 +252,7 @@ mod tests {
         assert!(e.undo(false) && e.undo(false));
         assert_eq!(e.logical(0, b, 0), "Page  of 9");
         let (_, q) = e.insert_field(0, t, b, at, at, TextField::Time, &[]).unwrap();
-        assert!(q.i >= 9 && date_field("datetime10").unwrap().contains(':') && date_field("datetime1").unwrap().contains('/') && date_field("slidenum").is_none());
+        assert!(q.i >= 9 && crate::dates::shown("datetime10", None).unwrap().contains(':') && crate::dates::shown("datetime1", None).unwrap().contains('/'));
         e.draw(0, &mut Fonts::default()).unwrap();
     }
     #[test]

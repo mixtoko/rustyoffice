@@ -209,6 +209,10 @@ impl SlidesView {
             }
             if fv.line && !type_text {
                 // A line is taken by its ends.
+                if fv.lock.any() {
+                    protect::marks(o, &self.screen_endpoints(fv), t);
+                    continue;
+                }
                 for (px, py) in self.screen_endpoints(fv) {
                     let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
                     o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
@@ -228,7 +232,11 @@ impl SlidesView {
             if self.extra.crop == Some(fv.id) {
                 continue;
             }
-            if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
+            if fv.lock.size && !type_text {
+                if self.sel.len() == 1 {
+                    protect::marks(o, &self.handles(fv), t);
+                }
+            } else if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
                 for (px, py) in self.handles(fv).into_iter().filter(|_| self.sel.len() == 1) {
                     let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
                     o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
@@ -304,7 +312,7 @@ impl SlidesView {
     }
     /// Handle to turn a shape, above its top side. Tables do not turn.
     pub(in crate::ui) fn rotation_handle(&self, fv: &ShapeView) -> Option<(f32, f32)> {
-        if !fv.cells.is_empty() || fv.line || self.text.is_some() {
+        if !fv.cells.is_empty() || fv.line || fv.lock.any() || self.text.is_some() {
             return None;
         }
         let [x, y, w, _] = fv.bbox;

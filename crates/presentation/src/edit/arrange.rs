@@ -143,10 +143,10 @@ impl Editor {
                 ids = e.paste(i, &clip)?;
                 let k = k as f32;
                 let moved: Vec<(u32, [f32; 4])> = ids.iter().zip(&found).map(|(id, s)| (*id, [s.1[0] + d.0 * k, s.1[1] + d.1 * k, s.1[2], s.1[3]])).collect();
-                e.set_boxes(i, &moved)?;
+                e.put_boxes(i, &moved)?;
                 if turn != 0. {
                     let turned: Vec<(u32, [f32; 4], f32)> = moved.iter().zip(&found).map(|(m, s)| (m.0, m.1, s.2 + turn * k)).collect();
-                    e.rotate_shapes(i, &turned)?;
+                    e.turn(i, &turned)?;
                 }
             }
             Ok(ids)

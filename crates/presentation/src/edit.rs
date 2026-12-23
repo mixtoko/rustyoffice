@@ -41,7 +41,6 @@ mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
 mod expand;
 use crate::NotesPage;
-pub(crate) use insert::date_field;
 pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide, FIXED};
@@ -62,6 +61,8 @@ pub(crate) mod adjust;
 pub(crate) mod layers;
 mod inside;
 mod lines;
+pub(crate) mod locks;
+pub use locks::{Lock, HELD, SIZED};
 mod paint;
 pub use paint::LineChange;
 mod arrange;
@@ -73,6 +74,7 @@ mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
+pub(crate) use footer::civil;
 pub use footer::{today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
 
@@ -924,6 +926,11 @@ impl Editor {
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
+        self.free_for(i, bboxes)?;
+        self.put_boxes(i, bboxes)
+    }
+    /// The same, also for what is protected.
+    fn put_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -941,6 +948,11 @@ impl Editor {
         })
     }
     pub fn delete_shapes(&mut self, i: usize, ids: &[u32]) -> R<()> {
+        self.free_to_move(i, ids)?;
+        self.take_out(i, ids)
+    }
+    /// The same, also for what is protected: an empty placeholder that something else replaces.
+    pub fn take_out(&mut self, i: usize, ids: &[u32]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;

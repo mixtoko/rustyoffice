@@ -28,6 +28,8 @@ pub struct Look {
     pub outline: Option<(String, Vec<(String, i64)>)>,
     /// Said by itself: pictures keep their proportions and the rest do not.
     pub ratio: Option<bool>,
+    /// Its place and its size are protected.
+    pub held: [bool; 2],
 }
 /// Most text columns of a shape, as in PowerPoint.
 const MAX_COLUMNS: u32 = 16;
@@ -56,6 +58,7 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
     if locks != picture {
         o.ratio = Some(locks);
     }
+    o.held = locks_of(nv);
     if picture {
         o.seen = s.path(&["blipFill", "blip"]).map(ooxml::picture::Look::of).unwrap_or_default();
         if let Some(g) = pr.and_then(|p| p.child("prstGeom")) {
@@ -64,6 +67,26 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
         }
     }
     o
+}
+/// Whether the place and the size are protected, in the non-visual properties of any object.
+pub fn locks_of(nv: &Node) -> [bool; 2] {
+    ["noMove", "noResize"].map(|k| nv.children.iter().flat_map(|c| &c.children).any(|l| l.name.ends_with("Locks") && matches!(l.attr(k), Some("1" | "true"))))
+}
+/// The same as attributes of `a:spLocks` and the like, each after a space.
+pub fn pptx_locks(l: &Look) -> String {
+    [" noMove=\"1\"", " noResize=\"1\""].into_iter().zip(l.held).filter(|k| k.1).map(|k| k.0).collect()
+}
+/// The same in `style:graphic-properties`.
+pub fn odf_locks(l: &Look) -> &'static str {
+    match l.held {
+        [true, true] => " style:protect=\"position size\"",
+        [true, false] => " style:protect=\"position\"",
+        [false, true] => " style:protect=\"size\"",
+        _ => "",
+    }
+}
+pub fn held_from_odf(protect: Option<&str>) -> [bool; 2] {
+    ["position", "size"].map(|k| protect.is_some_and(|p| p.split_ascii_whitespace().take(8).any(|w| w == k)))
 }
 /// Whether a shape has an effect there is not in ODF, or that is not read.
 pub fn loses(s: &Node) -> bool {
@@ -116,6 +139,7 @@ pub fn odf_style(l: &Look, picture: bool) -> String {
     if let Some(r) = &l.soft {
         let _ = write!(o, " loext:softedge-radius=\"{}\"", cm(*r));
     }
+    o.push_str(odf_locks(l));
     if picture {
         o.push_str(&l.seen.odf());
     }
@@ -145,6 +169,7 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
     o.glow = Some(length("loext:glow-radius")).filter(|r| *r > 0).map(|r| (Color { rgb: prop("loext:glow-color").and_then(super::read_odp::color).unwrap_or(0), alpha: 1. - percent("loext:glow-transparency").unwrap_or(0.) }, r));
     o.soft = Some(length("loext:softedge-radius")).filter(|r| *r > 0);
     o.seen = ooxml::picture::Look::from_odf(&prop);
+    o.held = held_from_odf(prop("style:protect"));
     o.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
     o.outline = e.attr("ro:outline").and_then(|s| {
         let word = |s: &str| !s.is_empty() && s.len() <= 40 && s.bytes().all(|b| b.is_ascii_alphanumeric());

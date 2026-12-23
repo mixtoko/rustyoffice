@@ -1071,3 +1071,5 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
 la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la position est protégée : cela se retire dans Position, taille et effets (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la taille est protégée : cela se retire dans Position, taille et effets (F4)
