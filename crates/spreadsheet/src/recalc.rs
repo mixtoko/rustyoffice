@@ -84,11 +84,11 @@ impl Read {
 
 /// Computes dependencies without repeating the analysis of shared formulas.
 #[derive(Default)]
-struct Reader {
+pub(crate) struct Reader {
     templates: HashMap<(usize, u32), Option<Deps>>,
 }
 impl Reader {
-    fn read(&mut self, l: &Workbook, (h, f, c): Pos) -> (Vec<Read>, bool) {
+    pub(crate) fn read(&mut self, l: &Workbook, (h, f, c): Pos) -> (Vec<Read>, bool) {
         let sheet = &l.sheets[h];
         let k = sheet.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
         let de = |d: &Deps, df: i64, dc: i64| {

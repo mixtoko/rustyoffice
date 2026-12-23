@@ -4717,6 +4717,14 @@ Subir la sección	Move section up
 Bajar la sección	Move section down
 Quitar la sección sin sus diapositivas	Remove section, keep its slides
 Eliminar la sección y sus diapositivas	Delete section and its slides
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	The current filter does not fit here: accepting replaces it with this one.
+Elige al menos una columna y su condición	Choose at least one column and its condition
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel will see these rows but not the conditions: it cannot join several columns this way
+Mostrar si	Show if
+Quitar todas las condiciones	Remove all conditions
+Sigue también lo elegido en los botones de: {}.	What is chosen in these buttons still applies: {}.
+{} filas cumplen las condiciones	{} rows meet the conditions
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	“And” goes before “or”: “A and B, or C” shows what meets both A and B, and what meets C.
 ya no se puede comprobar si el archivo original tenía algo más	it is no longer possible to check whether the original file had anything else
 Lo que estabas escribiendo	What you were writing
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	You had not accepted it, so it is not in the document. Copy it from here if you want it.

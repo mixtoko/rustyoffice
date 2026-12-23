@@ -4716,6 +4716,14 @@ Subir la sección	Sposta su la sezione
 Bajar la sección	Sposta giù la sezione
 Quitar la sección sin sus diapositivas	Rimuovi la sezione, non le diapositive
 Eliminar la sección y sus diapositivas	Elimina la sezione e le sue diapositive
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Il filtro attuale non entra qui: confermando viene sostituito da questo.
+Elige al menos una columna y su condición	Scegli almeno una colonna e la sua condizione
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel vedrà queste righe, ma non le condizioni: non sa unire così più colonne
+Mostrar si	Mostra se
+Quitar todas las condiciones	Rimuovi tutte le condizioni
+Sigue también lo elegido en los botones de: {}.	Vale ancora ciò che è scelto nei pulsanti di: {}.
+{} filas cumplen las condiciones	{} righe soddisfano le condizioni
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	«E» viene prima di «oppure»: «A e B, oppure C» mostra ciò che soddisfa A e B, e ciò che soddisfa C.
 ya no se puede comprobar si el archivo original tenía algo más	non è più possibile verificare se il file originale conteneva altro
 Lo que estabas escribiendo	Quello che stavi scrivendo
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Non lo avevi ancora accettato, quindi non è nel documento. Copialo da qui se ti serve.

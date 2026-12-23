@@ -4652,6 +4652,14 @@ Subir la sección	Przesuń sekcję w górę
 Bajar la sección	Przesuń sekcję w dół
 Quitar la sección sin sus diapositivas	Usuń sekcję, zachowaj slajdy
 Eliminar la sección y sus diapositivas	Usuń sekcję wraz ze slajdami
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Obecny filtr się tu nie mieści: zatwierdzenie zastąpi go tym filtrem.
+Elige al menos una columna y su condición	Wybierz co najmniej jedną kolumnę i jej warunek
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel zobaczy te wiersze, ale nie warunki: nie potrafi tak łączyć kilku kolumn
+Mostrar si	Pokaż, jeśli
+Quitar todas las condiciones	Usuń wszystkie warunki
+Sigue también lo elegido en los botones de: {}.	Nadal obowiązuje wybór w przyciskach: {}.
+{} filas cumplen las condiciones	Liczba wierszy spełniających warunki: {}
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	„Oraz” ma pierwszeństwo przed „lub”: „A oraz B, lub C” pokazuje to, co spełnia A i B, oraz to, co spełnia C.
 ya no se puede comprobar si el archivo original tenía algo más	nie można już sprawdzić, czy oryginalny plik zawierał coś jeszcze
 Lo que estabas escribiendo	To, co było właśnie pisane
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Nie zostało zatwierdzone, więc nie ma tego w dokumencie. Skopiuj to stąd, jeśli jest potrzebne.

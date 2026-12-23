@@ -273,7 +273,7 @@ impl Editor {
                 first_column: false,
                 last_column: false,
                 style,
-                filter: Some(Filter { range: r, criteria: Default::default() }),
+                filter: Some(Filter::new(r)),
                 part: part.clone(),
             };
             let sheet = s.parts[i].clone();
@@ -541,11 +541,11 @@ impl Editor {
             n.name = name.clone();
             n.style = x.style.clone();
             (n.banded_rows, n.banded_columns, n.first_column, n.last_column) = (x.banded_rows, x.banded_columns, x.first_column, x.last_column);
-            let filtered = n.filter.as_ref().is_some_and(|g| !g.criteria.is_empty());
+            let filtered = n.filter.as_ref().is_some_and(|g| g.active());
             // The buttons are in the header.
             n.filter = match (x.filter_buttons && x.header, n.filter.take()) {
                 (true, Some(g)) => Some(g),
-                (true, None) => Some(Filter { range: n.range, criteria: Default::default() }),
+                (true, None) => Some(Filter::new(n.range)),
                 (false, _) => None,
             };
             s.swap_tables(l, i, v);
@@ -594,7 +594,7 @@ impl Editor {
             let names = n.columns.iter().enumerate().map(|(j, c)| (n.range.f0, n.range.c0 + j as u32, text(c))).collect();
             self.put(l, i, names)?;
         } else {
-            if t.filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
+            if t.filter.as_ref().is_some_and(|g| g.active()) {
                 self.show_table_rows(l, i, k);
             }
             let row = Range { f1: t.range.f0, ..t.range };
@@ -734,7 +734,7 @@ impl Editor {
             n.range = Range { f1: r.f1 - t.totals as u32, ..r };
             if let Some(g) = &mut n.filter {
                 g.range = n.range;
-                g.criteria.retain(|c, _| *c >= r.c0 && *c <= r.c1);
+                g.move_columns(|c| (c >= r.c0 && c <= r.c1).then_some(c));
             }
             let mut v = l.sheets[i].tables.clone();
             v[k] = n;
@@ -753,7 +753,7 @@ impl Editor {
         let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
         let sheet = l.sheets[i].name.clone();
         self.whole(l, (i, t.range), |s, l| {
-            if t.filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
+            if t.filter.as_ref().is_some_and(|g| g.active()) {
                 s.show_table_rows(l, i, k);
             }
             s.bake(l, i, &t, t.range, false)?;
@@ -837,7 +837,7 @@ impl Editor {
         let Some(t) = l.sheets[i].tables.get(k).cloned() else { return };
         let mut v = l.sheets[i].tables.clone();
         if let Some(g) = &mut v[k].filter {
-            g.criteria.clear();
+            g.clear();
         }
         self.swap_tables(l, i, v);
         self.shown_or_hidden(l, i, (t.range.f0 + 1, t.range.f1), &|_| true);
@@ -875,7 +875,13 @@ impl Editor {
         if g.criteria.values().any(|x| matches!(x, Criterion::Other)) {
             return Err("Hay otra columna con un filtro especial que aquí no se sabe aplicar".into());
         }
-        self.whole(l, (i, Range { f1: t.range.f0, ..t.range }), |s, l| {
+        self.set_table_filter(l, i, k, g)
+    }
+    /// Gives a table that filter, and shows the rows it lets through.
+    pub(crate) fn set_table_filter(&mut self, l: &mut Workbook, i: usize, k: usize, g: Filter) -> R<()> {
+        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
+        let r = l.sheets[i].tables.get(k).ok_or("Esa tabla ya no existe")?.range;
+        self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
             let mut v = l.sheets[i].tables.clone();
             v[k].filter = Some(g.clone());
             s.swap_tables(l, i, v);
@@ -936,16 +942,11 @@ fn cut(t: &Table, en: u32, n: i64) -> Option<Cut> {
     let mut refilter = false;
     if let Some(g) = &mut x.filter {
         g.range = Range { c0: x.range.c0, c1: x.range.c1, ..g.range };
-        g.criteria = ooxml::light_sort::small_map(std::mem::take(&mut g.criteria)
-            .into_iter()
-            .filter_map(|(c, y)| {
-                if n > 0 {
-                    return Some((if c >= en { c + k } else { c }, y));
-                }
-                let gone = c >= en && c < en + k;
-                refilter |= gone;
-                (!gone).then_some((if c >= en { c - k } else { c }, y))
-            }));
+        refilter = g.move_columns(|c| match n > 0 {
+            true => Some(if c >= en { c + k } else { c }),
+            false if c >= en && c < en + k => None,
+            false => Some(if c >= en { c - k } else { c }),
+        });
     }
     Some(Cut { table: x, new, refilter })
 }

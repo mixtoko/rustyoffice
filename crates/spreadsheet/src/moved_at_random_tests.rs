@@ -279,6 +279,58 @@ fn as_reading_it_again() {
     }
 }
 
+/// The rows laid again at once are those put cell by cell: what is seen, what is saved and what is undone.
+#[test]
+fn laid_rows_are_the_same() {
+    let of = |n: &str, usual| std::env::var(n).map_or(usual, |n| n.parse().unwrap());
+    let mut done = 0;
+    // Undoing the last one left a cell twice beside an array.
+    for seed in (of("FROM", 0)..of("UNTIL", 300u64)).chain([6355]) {
+        let mut d = Dice(seed.wrapping_mul(104_729) + 11);
+        let b = book(&mut d, 1);
+        let one = || {
+            let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+            let mut e = Editor::new(b.clone(), false).unwrap();
+            e.recalculate_all(&mut l).unwrap();
+            (l, e)
+        };
+        let ((mut l, mut e), (mut l2, mut e2)) = (one(), one());
+        let (before, steps) = (seen(&l), e.done.len());
+        for _ in 0..2 {
+            let i = d.roll(3);
+            let (c0, f0) = (d.roll(4) as u32, d.roll(3) as u32);
+            let r = Range { f0, c0, f1: f0 + 3 + d.roll(12) as u32, c1: c0 + d.roll(5) as u32 };
+            let rows: Vec<u32> = (r.f0..=r.f1).filter(|_| d.roll(9) > 0).collect();
+            let mut from = rows.clone();
+            for k in (1..from.len()).rev() {
+                from.swap(k, d.roll(k + 1));
+            }
+            if d.roll(4) == 0 {
+                from.sort_unstable();
+                from.retain(|_| d.roll(3) > 0);
+            }
+            // Neither can put them over a part of an array.
+            let other = e2.put_cells(&mut l2, i, r, &rows, &from);
+            if e.lay_rows(&mut l, i, r, &rows, &from) == Ok(true) {
+                done += 1;
+                assert_eq!(other, Ok(()));
+            } else {
+                assert_eq!(e.put_cells(&mut l, i, r, &rows, &from), other);
+            }
+            same(&seen(&l2), &seen(&l), &format!("seed {seed}"));
+        }
+        let (b, b2) = (saved(&mut e, &l), saved(&mut e2, &l2));
+        let read = |b: Vec<u8>| Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        crate::in_place::check(&l, &read(b), true);
+        crate::in_place::check(&l, &read(b2), true);
+        while e.done.len() > steps {
+            e.undo(&mut l, false);
+        }
+        same(&before, &seen(&l), &format!("undone, seed {seed}"));
+    }
+    assert!(done > 100, "{done}");
+}
+
 fn with(rows: &str, cols: &str) -> (Workbook, Editor) {
     let mut q = Package::from_bytes(crate::blank::template("H").write().unwrap()).unwrap();
     let part = "xl/worksheets/sheet1.xml";

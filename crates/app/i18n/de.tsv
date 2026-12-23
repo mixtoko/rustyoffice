@@ -4716,6 +4716,14 @@ Subir la sección	Abschnitt nach oben
 Bajar la sección	Abschnitt nach unten
 Quitar la sección sin sus diapositivas	Abschnitt entfernen, Folien behalten
 Eliminar la sección y sus diapositivas	Abschnitt samt Folien löschen
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Der vorhandene Filter passt nicht hierher: Beim Bestätigen wird er durch diesen ersetzt.
+Elige al menos una columna y su condición	Wählen Sie mindestens eine Spalte und ihre Bedingung
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel sieht diese Zeilen, aber nicht die Bedingungen: Mehrere Spalten kann es so nicht verknüpfen
+Mostrar si	Anzeigen, wenn
+Quitar todas las condiciones	Alle Bedingungen entfernen
+Sigue también lo elegido en los botones de: {}.	Die Auswahl in diesen Schaltflächen gilt weiterhin: {}.
+{} filas cumplen las condiciones	{} Zeilen erfüllen die Bedingungen
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	„Und“ geht vor „oder“: „A und B, oder C“ zeigt, was A und B erfüllt, und was C erfüllt.
 ya no se puede comprobar si el archivo original tenía algo más	es lässt sich nicht mehr prüfen, ob die ursprüngliche Datei noch etwas anderes enthielt
 Lo que estabas escribiendo	Was Sie gerade geschrieben haben
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Sie hatten es noch nicht bestätigt, daher steht es nicht im Dokument. Kopieren Sie es von hier, wenn Sie es brauchen.

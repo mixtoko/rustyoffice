@@ -697,8 +697,13 @@ fn merging_asks_what_stays() {
     assert!(b.app.prompt.is_some() && b.sheet().sheet().unwrap().merged.is_empty());
     b.app.make(Action::MergeNow(true));
     assert_eq!((b.value("A1"), b.sheet().sheet().unwrap().merged.len()), ("Recreo largo".into(), 1));
-    // Pressed again, it unmerges without asking.
+    // It is a single step to undo.
     b.app.prompt = None;
+    b.key(Key::Char('z'), true);
+    assert_eq!((b.value("A1"), b.value("A2"), b.sheet().sheet().unwrap().merged.len()), ("Recreo".into(), "largo".into(), 0));
+    b.key(Key::Char('y'), true);
+    assert_eq!((b.value("A1"), b.sheet().sheet().unwrap().merged.len()), ("Recreo largo".into(), 1));
+    // Pressed again, it unmerges without asking.
     b.action(Action::Merge);
     assert!(b.app.prompt.is_none() && b.sheet().sheet().unwrap().merged.is_empty());
 }

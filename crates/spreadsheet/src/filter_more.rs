@@ -5,7 +5,7 @@ use crate::eval::{cell_value, Ctx, Value};
 use crate::filter::{Comparison, Condition, Criterion, Filter};
 use ooxml::theme::Color;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
 /// Most colours offered for a column.
 const MAX_COLORS: usize = 24;
@@ -167,40 +167,44 @@ impl Editor {
                 crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
                 self.show_only(l, i, (data.f0 + 1, last), &|f| rows.binary_search(&f).is_ok())?;
             }
-            Destination::Copy(j, f0, c0) => {
-                let h = &l.sheets[i];
-                let title = |i: usize, f: u32, c: u32| cell_value(l, &l.sheets[i], f, c).txt().trim().to_lowercase();
-                // Titles already there say which columns, and in what order.
-                let there: Vec<u32> = (c0..MAX_COLS).map(|c| title(j, f0, c)).take_while(|t| !t.is_empty()).map_while(|t| (data.c0..=data.c1).find(|c| title(i, data.f0, *c) == t)).collect();
-                let cols: Vec<u32> = if there.is_empty() { (data.c0..=data.c1).collect() } else { there };
-                if f0 as usize + n >= MAX_ROWS as usize || c0 as usize + cols.len() > MAX_COLS as usize {
-                    return Err("No cabe en la hoja a partir de esa celda".into());
-                }
-                if (n as u64 + 1) * cols.len() as u64 > MAX_CELLS as u64 {
-                    return Err("Son demasiadas celdas de una vez".into());
-                }
-                let dest = Range { f0, c0, f1: f0 + n as u32, c1: c0 + cols.len() as u32 - 1 };
-                if i == j && dest.f0 <= data.f1 && dest.f1 >= data.f0 && dest.c0 <= data.c1 && dest.c1 >= data.c0 {
-                    return Err("La copia no puede caer encima de los datos".into());
-                }
-                let mut v = vec![];
-                for (k, f) in std::iter::once(&data.f0).chain(&rows).enumerate() {
-                    for (m, c) in cols.iter().enumerate() {
-                        // Values, as Excel does: a formula would point somewhere else.
-                        let x = Content::from_value(cell_value(l, h, *f, *c));
-                        v.push((f0 + k as u32, c0 + m as u32, Some(x), Some(h.style(*f, *c))));
-                    }
-                }
-                self.change(l, j, v, dest)?;
-            }
+            Destination::Copy(j, f0, c0) => self.copy_rows(l, i, data, &rows, (j, f0, c0))?,
         }
         Ok(n)
     }
+    /// Copies the values of the titles of `data` and of those rows to a cell of sheet `j`. If there are
+    /// titles there, only those columns.
+    pub(crate) fn copy_rows(&mut self, l: &mut Workbook, i: usize, data: Range, rows: &[u32], (j, f0, c0): (usize, u32, u32)) -> R<()> {
+        let n = rows.len();
+        let h = &l.sheets[i];
+        let title = |i: usize, f: u32, c: u32| cell_value(l, &l.sheets[i], f, c).txt().trim().to_lowercase();
+        // Titles already there say which columns, and in what order.
+        let there: Vec<u32> = (c0..MAX_COLS).map(|c| title(j, f0, c)).take_while(|t| !t.is_empty()).map_while(|t| (data.c0..=data.c1).find(|c| title(i, data.f0, *c) == t)).collect();
+        let cols: Vec<u32> = if there.is_empty() { (data.c0..=data.c1).collect() } else { there };
+        if f0 as usize + n >= MAX_ROWS as usize || c0 as usize + cols.len() > MAX_COLS as usize {
+            return Err("No cabe en la hoja a partir de esa celda".into());
+        }
+        if (n as u64 + 1) * cols.len() as u64 > MAX_CELLS as u64 {
+            return Err("Son demasiadas celdas de una vez".into());
+        }
+        let dest = Range { f0, c0, f1: f0 + n as u32, c1: c0 + cols.len() as u32 - 1 };
+        if i == j && dest.f0 <= data.f1 && dest.f1 >= data.f0 && dest.c0 <= data.c1 && dest.c1 >= data.c0 {
+            return Err("La copia no puede caer encima de los datos".into());
+        }
+        let mut v = vec![];
+        for (k, f) in std::iter::once(&data.f0).chain(rows).enumerate() {
+            for (m, c) in cols.iter().enumerate() {
+                // Values, as Excel does: a formula would point somewhere else.
+                let x = Content::from_value(cell_value(l, h, *f, *c));
+                v.push((f0 + k as u32, c0 + m as u32, Some(x), Some(h.style(*f, *c))));
+            }
+        }
+        self.change(l, j, v, dest)
+    }
     /// Shows every row of the used part of a sheet again: what a filter hid, and by hand.
     pub fn show_all_rows(&mut self, l: &mut Workbook, i: usize) -> R<()> {
-        if l.sheets[i].filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
+        if l.sheets[i].filter.as_ref().is_some_and(|g| g.active()) {
             let r = l.sheets[i].filter.as_ref().map(|g| g.range);
-            return self.with_filter(l, i, |_| Ok(r.map(|range| Filter { range, criteria: BTreeMap::new() })));
+            return self.with_filter(l, i, |_| Ok(r.map(|range| Filter::new(range))));
         }
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
         let last = l.sheets[i].used.0.saturating_sub(1);

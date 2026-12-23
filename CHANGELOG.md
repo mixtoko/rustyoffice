@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: the Standard Filter has up to eight conditions, on any of the columns, joined by AND and OR**, and can copy the rows
+  to another place, without the repeated ones. It was of a single column. It works in tables too, and is read from ODS and saved
+  in it as in LibreOffice. Excel has no words for conditions of several columns joined by OR: in XLSX it sees the same rows, and the
+  conditions are kept for RustyCalc, which says so.
 - **RustyImpress has sections** (Slide > Section, and the right button in the panel of slides): stretches of slides with a name, over the
   first slide of each. They are chosen, renamed, moved and deleted with their slides, and come from and go to PPTX and ODP, those of
   LibreOffice included.
@@ -26,6 +30,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **ODS: a filter with conditions of several columns joined by OR, or with more than two on a column, hid other rows** or lost part of
+  them when opened, and was saved like that.
+- **RustyCalc: sorting a big sheet that comes from a file takes a sixth of the time** when it has formulas, and less than half when it
+  does not. So does removing its repeated rows.
+- **RustyCalc: undoing a sort beside an array formula could leave a cell twice**, and the file would be saved like that.
+- **RustyCalc: merging cells, or copying a sheet to another position, is undone at once.** It took two times.
+- **RustyCalc: a filter could be put in a sheet over a table that has its own**, and Excel would not open the file.
 - **Adding, moving or deleting slides keeps the sections of a PPTX right.** The list was left as it came, with slides that were gone and
   without the new ones.
 - **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done

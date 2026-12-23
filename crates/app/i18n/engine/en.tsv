@@ -1170,6 +1170,7 @@ El texto que rodea el número de las notas es demasiado largo o tiene cifras jun
 Hay demasiados objetos sobre las celdas: faltan algunos.	There are too many objects over the cells: some are missing.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	There are too many objects over the cells: some will be missing when the ODS is opened again.
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	A font inside the document is compressed in a way that is not read: it is not saved with it.
+Son demasiadas condiciones	Too many conditions
 Hay texto eliminado que no se ha podido leer.	There is deleted text that could not be read.
 Una sección con columnas se queda en una sola columna.	A section with columns is left with a single column.
 ahí ya empieza una sección	a section already starts there

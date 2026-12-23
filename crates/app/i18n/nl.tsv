@@ -4652,6 +4652,14 @@ Subir la sección	Sectie omhoog
 Bajar la sección	Sectie omlaag
 Quitar la sección sin sus diapositivas	Sectie verwijderen, dia’s behouden
 Eliminar la sección y sus diapositivas	Sectie met dia’s verwijderen
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Het huidige filter past hier niet: bij bevestigen wordt het door dit filter vervangen.
+Elige al menos una columna y su condición	Kies minstens één kolom en de voorwaarde ervan
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel ziet deze rijen wel, maar de voorwaarden niet: het kan kolommen niet zo combineren
+Mostrar si	Weergeven als
+Quitar todas las condiciones	Alle voorwaarden verwijderen
+Sigue también lo elegido en los botones de: {}.	Wat in deze knoppen is gekozen, blijft gelden: {}.
+{} filas cumplen las condiciones	{} rijen voldoen aan de voorwaarden
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	‘En’ gaat voor ‘of’: ‘A en B, of C’ toont wat aan A en B voldoet, en wat aan C voldoet.
 ya no se puede comprobar si el archivo original tenía algo más	er kan niet meer worden nagegaan of het oorspronkelijke bestand nog iets anders bevatte
 Lo que estabas escribiendo	Wat u aan het schrijven was
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	U had het nog niet geaccepteerd, dus het staat niet in het document. Kopieer het hier als u het wilt houden.

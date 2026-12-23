@@ -78,6 +78,8 @@ impl App {
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
         let (before, version) = (v.names(), e.version());
         let r = f(e, v);
+        // Whatever it takes, it is undone at once.
+        e.join_since(version);
         if e.version() != version || r.is_ok() {
             v.after_edit(&before);
         }
