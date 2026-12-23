@@ -287,7 +287,8 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     let mut op = t.op;
     // What the slides do, by the pages that come out.
     op.show = match t.content {
-        Content::Pages => selected.iter().map(|i| op.show.get(*i).copied().unwrap_or_default()).collect(),
+        // The pages of the comments on their own are no slides.
+        Content::Pages if t.comments != Comments::Only => selected.iter().map(|i| op.show.get(*i).copied().unwrap_or_default()).collect(),
         _ => vec![],
     };
     match t.marks {

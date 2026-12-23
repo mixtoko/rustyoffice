@@ -92,7 +92,7 @@ pub(in crate::ui) fn shows(v: &mut crate::ui::impress::SlidesView, slides: &[usi
             Kind::Blinds | Kind::Comb | Kind::Bars => Some(Entry::Blinds { vertical }),
             Kind::Strips => Some(Entry::Glitter(315)),
         };
-        let after = v.editor.as_mut().and_then(|e| e.advance(i)).map(|ms| ms as f32 / 1000.);
+        let after = v.advance(i).map(|ms| ms as f32 / 1000.);
         pdf::PageShow { entry: entry.filter(|_| t.ms > 0).map(|e| (e, t.ms as f32 / 1000.)), after }
     };
     let shows: Vec<_> = slides.iter().map(|i| of(v, *i)).collect();

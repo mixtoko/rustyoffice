@@ -128,19 +128,24 @@ fn how_pages_come_in() {
         (Entry::Wipe(180), "/S/Wipe/Di 180"),
         (Entry::Dissolve, "/S/Dissolve"),
         (Entry::Glitter(315), "/S/Glitter/Di 315"),
-        (Entry::Push(90), "/S/Push/Di 90"),
+        (Entry::Push(270), "/S/Push/Di 270"),
+        // PDF does not have these.
+        (Entry::Push(90), "/S/Wipe/Di 90"),
+        (Entry::Cover(90), "/S/Wipe/Di 90"),
+        (Entry::Uncover(180), "/S/Wipe/Di 180"),
         (Entry::Cover(0), "/S/Cover/Di 0"),
         (Entry::Uncover(270), "/S/Uncover/Di 270"),
         (Entry::Fade, "/S/Fade"),
     ];
     let show: Vec<PageShow> = ways.iter().map(|w| PageShow { entry: Some((w.0, 0.5)), after: None }).chain([PageShow { entry: None, after: Some(12.) }, PageShow::default()]).collect();
     // One page more than there are ways.
-    let b = create_with(&pages(13), &Options { show, ..Default::default() }, &AtomicBool::new(false)).unwrap();
+    let b = create_with(&pages(16), &Options { show, ..Default::default() }, &AtomicBool::new(false)).unwrap();
     let t = String::from_utf8_lossy(&b).into_owned();
     for (_, w) in ways {
-        assert_eq!(t.matches(&format!("/Trans<</Type/Trans/D 0.5{w}>>")).count() + t.matches(&format!("/Trans<</Type/Trans/D .5{w}>>")).count(), 1, "{w}");
+        let times = ways.iter().filter(|x| x.1 == w).count();
+        assert_eq!(t.matches(&format!("/Trans<</Type/Trans/D 0.5{w}>>")).count() + t.matches(&format!("/Trans<</Type/Trans/D .5{w}>>")).count(), times, "{w}");
     }
-    assert!(t.matches("/Dur 12").count() == 1 && t.matches("/Trans<<").count() == 10);
+    assert!(t.matches("/Dur 12").count() == 1 && t.matches("/Trans<<").count() == 13);
     if let Some(s) = tool("qpdf", &b, &["--check"]) {
         assert!(!s.contains("rror"), "{s}");
     }

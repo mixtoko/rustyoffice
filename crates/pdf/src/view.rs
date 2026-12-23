@@ -42,7 +42,8 @@ pub struct View {
 }
 
 /// How a page comes in when the document is shown in full screen. The angles are the way it moves:
-/// 0 to the right, 90 up, 180 to the left and 270 down.
+/// 0 to the right, 90 up, 180 to the left and 270 down. PDF only has up and to the left for `Wipe`:
+/// what pushes or covers that way becomes one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Entry {
     Split { vertical: bool, inwards: bool },
@@ -77,6 +78,7 @@ impl PageShow {
                 Entry::Wipe(d) => format!("Wipe/Di {d}"),
                 Entry::Dissolve => "Dissolve".into(),
                 Entry::Glitter(d) => format!("Glitter/Di {d}"),
+                Entry::Push(d @ (90 | 180)) | Entry::Cover(d @ (90 | 180)) | Entry::Uncover(d @ (90 | 180)) => format!("Wipe/Di {d}"),
                 Entry::Push(d) => format!("Push/Di {d}"),
                 Entry::Cover(d) => format!("Cover/Di {d}"),
                 Entry::Uncover(d) => format!("Uncover/Di {d}"),
