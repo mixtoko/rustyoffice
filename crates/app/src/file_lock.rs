@@ -34,7 +34,7 @@ impl Holder {
 pub fn holder(path: &Path) -> Option<Holder> {
     let lock = beside(path)?;
     let v = fields(&content(&lock)?);
-    if mine(&v) || matches!(owner(&lock, &v), Owner::Nobody(_)) {
+    if mine(&v) || matches!(owner(&lock, &v, false), Owner::Nobody(_)) {
         return None;
     }
     said(&v).map(|who| Holder { who, ours: v.get(4).is_some_and(|p| p.contains(OURS)) })
@@ -124,13 +124,28 @@ enum Owner {
     /// Its process is not there any more. The file is held, if it can be, so that nobody else takes it for theirs.
     Nobody(std::fs::File),
 }
-/// While a document is edited its file is held, so what can be held has been left behind, wherever its process
-/// was: each start of a sandbox counts its processes again. Shared, as in some folders of the network, and in
-/// Windows, holding it whole does not let others read it.
-fn hold(f: &std::fs::File) -> bool {
-    cfg!(unix) && f.try_lock_shared().is_ok()
+/// While a document is edited its file is held, so what can be held whole has been left behind, wherever its
+/// process was: each start of a sandbox counts its processes again. Shared, as in some folders of the network
+/// (and in Windows, where nothing is held) holding it whole does not let others read it. There not even the one
+/// that holds it can write in it: it is written before.
+fn hold(f: &std::fs::File) {
+    // Whoever is looking at it lets go at once. Where it cannot be held it stays as it is.
+    if cfg!(unix) {
+        let _ = patient(true, || f.try_lock_shared());
+    }
 }
-fn owner(lock: &Path, v: &[String]) -> Owner {
+/// Tries again for a moment while somebody else has it.
+fn patient(wait: bool, take: impl Fn() -> Result<(), std::fs::TryLockError>) -> Result<(), std::fs::TryLockError> {
+    for _ in 0..if wait { 50 } else { 0 } {
+        match take() {
+            Err(std::fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(5)),
+            r => return r,
+        }
+    }
+    take()
+}
+/// `wait`: somebody may be only looking at it.
+fn owner(lock: &Path, v: &[String], wait: bool) -> Owner {
     let (Some(who), Some(at), Some(p)) = (v.get(1), v.get(2), v.get(4)) else { return Owner::Somebody };
     if *who != login() || *at != crate::platform::host_name() || at.is_empty() {
         return Owner::Somebody;
@@ -144,7 +159,7 @@ fn owner(lock: &Path, v: &[String]) -> Owner {
     // Some folders only let hold what can be written.
     let Ok(f) = std::fs::OpenOptions::new().read(true).write(true).open(lock).or_else(|_| std::fs::File::open(lock)) else { return Owner::Somebody };
     if cfg!(unix) {
-        match f.try_lock() {
+        match patient(wait, || f.try_lock()) {
             Ok(()) => return Owner::Nobody(f),
             Err(std::fs::TryLockError::WouldBlock) => return Owner::Somebody,
             // Nothing can be held there: by the process, if its number means the same here.
@@ -180,45 +195,84 @@ struct Put {
     /// Open and held while it is there.
     file: std::fs::File,
 }
+impl Put {
+    fn is_there(&self) -> bool {
+        still(&self.lock, &self.file, &self.text)
+    }
+}
 fn create(lock: &Path) -> std::io::Result<std::fs::File> {
     std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(lock)
 }
-/// A new one in the place of one that says `text`, if that was left behind.
-fn replace(lock: &Path, text: &str) -> Option<std::fs::File> {
-    let Owner::Nobody(old) = owner(lock, &fields(text)) else { return None };
-    remove_if(lock, &old, text).then(|| create(lock).ok()).flatten()
+/// Deletes the one that says `text`, if it was left behind. What was open is closed when it is over: in some
+/// folders of the network, until then nobody can make another one with its name.
+fn clear(lock: &Path, text: &str) -> bool {
+    matches!(owner(lock, &fields(text), true), Owner::Nobody(old) if remove_if(lock, &old, text))
 }
 /// Puts ours beside a document, unless somebody else has theirs.
 fn put(path: &Path) -> Option<Put> {
+    put_as(beside(path)?, &ours())
+}
+fn put_as(lock: PathBuf, text: &str) -> Option<Put> {
     use std::io::Write;
-    let lock = beside(path)?;
-    let mut file = match create(&lock) {
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-            let text = content(&lock)?;
-            let v = fields(&text);
-            if mine(&v) {
-                // Of this process, or of one that had its number: from now on, it is this one.
-                let file = std::fs::OpenOptions::new().read(true).write(true).open(&lock).ok()?;
-                hold(&file);
-                return Some(Put { lock, text, file });
+    const TRIES: usize = 6;
+    let of = |v: &[String]| v.get(4).cloned();
+    let own = of(&fields(text));
+    for n in 1..=TRIES {
+        let (file, text) = match create(&lock) {
+            Ok(mut f) => {
+                if f.write_all(text.as_bytes()).is_err() {
+                    drop(f);
+                    let _ = std::fs::remove_file(&lock);
+                    return None;
+                }
+                (f, text.to_string())
             }
-            replace(&lock, &text)?
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                // Somebody may have just taken it away.
+                let Some(there) = content(&lock) else { continue };
+                if of(&fields(&there)) != own {
+                    // What is deleted here is always put again.
+                    if n == TRIES || !clear(&lock, &there) {
+                        return None;
+                    }
+                    continue;
+                }
+                // Of this process, or of one that had its number: from now on, it is this one.
+                let Ok(f) = std::fs::OpenOptions::new().read(true).write(true).open(&lock) else { continue };
+                (f, there)
+            }
+            Err(_) => return None,
+        };
+        hold(&file);
+        // Until it was held, somebody could take it for one left behind.
+        let x = Put { lock: lock.clone(), text, file };
+        if x.is_there() {
+            return Some(x);
         }
-        f => f.ok()?,
-    };
-    // Held before saying whose it is: until then it is nobody's, and nobody touches it.
-    hold(&file);
-    let text = ours();
-    if file.write_all(text.as_bytes()).is_err() {
-        let _ = std::fs::remove_file(&lock);
-        return None;
     }
-    Some(Put { lock, text, file })
+    None
 }
 /// Deletes a file by its name if that is still the one that was opened, with the same text. Another process may
 /// have changed it for its own meanwhile.
 fn remove_if(lock: &Path, open: &std::fs::File, text: &str) -> bool {
-    same(lock, open) && content(lock).is_some_and(|s| s == *text) && std::fs::remove_file(lock).is_ok()
+    still(lock, open, text) && std::fs::remove_file(lock).is_ok()
+}
+fn still(lock: &Path, open: &std::fs::File, text: &str) -> bool {
+    same(lock, open) && says(lock, open).is_some_and(|s| s == *text)
+}
+/// Read by the same way it is held: in some folders of the network, by another one it would not be let.
+#[cfg(unix)]
+fn says(_: &Path, mut open: &std::fs::File) -> Option<String> {
+    use std::io::{Seek, SeekFrom};
+    let mut b = vec![];
+    open.seek(SeekFrom::Start(0)).ok()?;
+    open.take(MOST).read_to_end(&mut b).ok()?;
+    Some(String::from_utf8_lossy(&b).into_owned())
+}
+/// Nothing says that what is open is what has the name: it is read again.
+#[cfg(not(unix))]
+fn says(lock: &Path, _: &std::fs::File) -> Option<String> {
+    content(lock)
 }
 #[cfg(unix)]
 fn same(p: &Path, f: &std::fs::File) -> bool {
@@ -412,16 +466,79 @@ mod tests {
         let now = std::fs::File::open(&lock).unwrap();
         assert!(!remove_if(&lock, &now, "other") && lock.exists());
         assert!(remove_if(&lock, &now, "old") && !lock.exists());
-        // Many at once with one left behind: only one gets it.
-        let p = d.join("a.odt");
+    }
+    /// As another process of this computer would write it.
+    #[cfg(unix)]
+    fn of(pid: u32) -> String {
+        ours().replace(&token(std::process::id()), &format!("{pid}-1-{:x}-77", computer()))
+    }
+    /// Many at once with one left behind, and somebody looking at it all the time: only one gets it.
+    #[test]
+    #[cfg(unix)]
+    fn only_one_takes_the_place_of_one_left_behind() {
+        let d = testdir::TempDir::new("file-lock-many");
+        let (p, lock) = (d.join("a.odt"), d.join(".~lock.a.odt#"));
         std::fs::write(&p, "x").unwrap();
-        for _ in 0..30 {
-            let text = ours().replace(&token(std::process::id()), &format!("3-1-{:x}-77", computer()));
+        let over = AtomicBool::new(false);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                while !over.load(SeqCst) {
+                    let _ = holder(&p);
+                }
+            });
+            // Whatever fails, the one that looks ends.
+            struct End<'a>(&'a AtomicBool);
+            impl Drop for End<'_> {
+                fn drop(&mut self) {
+                    self.0.store(true, SeqCst);
+                }
+            }
+            let _end = End(&over);
+            for _ in 0..10 {
+                std::fs::write(&lock, of(3)).unwrap();
+                let all = std::sync::Barrier::new(6);
+                let (all, lock) = (&all, &lock);
+                let got: Vec<Put> = std::thread::scope(|s| {
+                    let v: Vec<_> = (10..16)
+                        .map(|n| {
+                            s.spawn(move || {
+                                all.wait();
+                                put_as(lock.clone(), &of(n))
+                            })
+                        })
+                        .collect();
+                    v.into_iter().filter_map(|h| h.join().unwrap()).collect()
+                });
+                assert_eq!(got.len(), 1);
+                assert!(got[0].is_there() && holder(&p).is_some());
+                take_away(&got[0]);
+                assert!(!lock.exists());
+            }
+        });
+    }
+    /// Somebody looking at it holds it whole for an instant.
+    #[test]
+    #[cfg(unix)]
+    fn one_that_is_being_looked_at_is_waited_for() {
+        let d = testdir::TempDir::new("file-lock-looked-at");
+        let lock = d.join(".~lock.a.odt#");
+        // One left behind, and one of this same process.
+        for text in [of(3), of(7)] {
             std::fs::write(&lock, &text).unwrap();
-            let got: Vec<_> = std::thread::scope(|s| (0..6).map(|_| s.spawn(|| replace(&lock, &text))).collect::<Vec<_>>().into_iter().filter_map(|h| h.join().unwrap()).collect());
-            assert_eq!(got.len(), 1);
-            assert!(lock.exists());
-            std::fs::remove_file(&lock).unwrap();
+            let other = std::fs::File::open(&lock).unwrap();
+            other.try_lock().unwrap();
+            let x = std::thread::scope(|s| {
+                let h = s.spawn(|| put_as(lock.clone(), &of(7)));
+                std::thread::sleep(Duration::from_millis(30));
+                drop(other);
+                h.join().unwrap()
+            });
+            let x = x.unwrap();
+            assert!(x.is_there() && x.text.contains(&format!("{OURS}7-1-")));
+            // It is held: nobody takes it for one left behind.
+            assert!(std::fs::File::open(&lock).unwrap().try_lock().is_err() && !clear(&lock, &x.text));
+            take_away(&x);
+            assert!(!lock.exists());
         }
     }
     #[test]
