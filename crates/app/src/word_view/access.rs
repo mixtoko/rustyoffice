@@ -89,6 +89,7 @@ impl WordView {
             let (ox, oy) = self.origin(b.page_idx);
             Some((ox + (t.x + super::edit::x_of(t, b.byte)) * k, oy + (t.y + t.h * 0.5) * k))
         });
+        let caret = caret.or_else(|| self.waiting_cursor().map(|(i, c)| (self.origin(i).0 + c[0] * k, self.origin(i).1 + (c[1] + c[3] * 0.5) * k)));
         Some(PageText { page, pages: self.pages.len(), lines, sel, editable: self.editing.is_some(), caret })
     }
     /// Outline level (0 is Heading 1) of every heading paragraph. It walks the document once,

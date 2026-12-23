@@ -96,6 +96,16 @@ pub fn display_name(n: &str, own: bool) -> String {
     NAMES.iter().chain(LIBREOFFICE_NAMES.iter().filter(|_| !own)).find(|x| x.0 == l).map_or_else(|| n.to_string(), |x| x.1.to_string())
 }
 
+/// Name of a paragraph style as `Editor::style_names` gives it, and whether it is the document's own.
+pub(crate) fn shown_style(styles: Option<&Node>, id: &str) -> (String, bool) {
+    let s = styles.and_then(|n| n.all_items("style").find(|s| s.attr("type") == Some("paragraph") && s.attr("styleId") == Some(id)));
+    let Some((s, name)) = s.and_then(|s| Some((s, s.child("name")?.attr("val")?))) else { return (if id.is_empty() { "Normal" } else { id }.into(), false) };
+    match super::STYLES.iter().find(|x| name.eq_ignore_ascii_case(x.0)) {
+        Some(x) => (x.1.into(), false),
+        None => (display_name(name, is_own(s)), is_own(s)),
+    }
+}
+
 pub(super) fn is_own(s: &Node) -> bool {
     matches!(s.attr("customStyle"), Some("1" | "true"))
 }

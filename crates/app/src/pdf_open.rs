@@ -74,7 +74,7 @@ pub fn read(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     let path = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
     {
         let last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(l) = last.as_ref().filter(|l| l.path == path && l.stamp == now) {
+        if let Some(l) = last.as_ref().filter(|l| now.0.is_some() && l.path == path && l.stamp == now) {
             return Ok((l.pptx.clone(), l.warnings.clone()));
         }
     }

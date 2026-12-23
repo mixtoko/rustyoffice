@@ -4615,8 +4615,17 @@ relleno::Patrón	Deseń
 Ver las filas de este valor	Pokaż wiersze tej wartości
 Fondo de los datos	Tło danych
 Mostrar en la leyenda	Pokaż w legendzie
+El archivo está vacío.	Plik jest pusty.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Plik tylko do odczytu: aby zapisać zmiany, użyj Zapisz jako
+Guardar de todos modos	Zapisz mimo to
+LibreOffice tiene abierto este archivo ({})	LibreOffice ma otwarty ten plik ({})
+No se ha guardado «{}»	Nie zapisano „{}”
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Jeśli zapiszą go oba programy, praca z jednego z nich przepadnie.
+Guardar lo vuelve a crear donde estaba.	Zapisanie utworzy go ponownie tam, gdzie był.
 Palabras parecidas (Alt+P)	Podobne słowa (Alt+P)
 El orden nuevo no queda en el registro de cambios.	Nowa kolejność nie jest rejestrowana jako zmiana.
 Encabezado y pie	Nagłówek i stopka
 Encuadernación	Oprawa
 Márgenes	Marginesy
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
+No se ha guardado: elige otra vez la contraseña	Nie zapisano: wybierz hasło ponownie
