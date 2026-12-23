@@ -50,10 +50,22 @@ pub struct Child {
     path: PathBuf,
     tab: u64,
     place: Place,
+    /// What tells it apart in its document, if it has not been read again since.
+    mark: Option<String>,
+    /// Those of all the objects there were when it was opened.
+    others: Vec<String>,
     /// What it has had inside: undoing brings any of them back, and it is found by them.
     known: Vec<u64>,
     /// How big the last one is drawn on its own, in points.
     size: (f32, f32),
+}
+
+/// What is known of an object to find it.
+struct Sought {
+    place: Place,
+    mark: Option<String>,
+    others: Vec<String>,
+    known: Vec<u64>,
 }
 
 fn print(b: &[u8]) -> u64 {
@@ -250,8 +262,10 @@ impl App {
             return None;
         };
         let was = print(&data);
+        let marks = self.object_places(self.current);
+        let mark = marks.iter().find(|m| m.0 == place).map(|m| m.1.clone());
         // It is open already, with what the document has now.
-        let open = self.program.objects.borrow().iter().find(|c| c.tab == id && c.place == place && c.known.last() == Some(&was) && embedded::holder(&c.path).is_some()).map(|c| c.path.clone());
+        let open = self.program.objects.borrow().iter().find(|c| c.tab == id && (c.place == place || c.mark.is_some()) && (c.mark == mark || c.mark.is_none()) && c.known.last() == Some(&was) && embedded::holder(&c.path).is_some()).map(|c| c.path.clone());
         if let Some(p) = open {
             self.show_object(p);
             return None;
@@ -271,7 +285,7 @@ impl App {
                 let size = embedded::look(&b, &f, None, &mut self.fonts).map(|l| l.size).unwrap_or_default();
                 match embedded::leave(&b, &f, &title, self.suite.component) {
                     Ok(path) => {
-                        self.program.objects.borrow_mut().push(Child { path: path.clone(), tab: id, place, known: vec![was], size });
+                        self.program.objects.borrow_mut().push(Child { path: path.clone(), tab: id, place, mark, others: marks.into_iter().map(|m| m.1).collect(), known: vec![was], size });
                         self.show_object(path);
                     }
                     Err(e) => self.notify(trf!("No se puede abrir: {}", e)),
@@ -448,18 +462,18 @@ impl App {
         }
         let b = std::fs::read(path).map_err(|e| e.to_string())?;
         let f = ooxml::embedded::format(&b).ok_or("no se puede poner un archivo con contraseña o de otro formato")?;
-        let (at, known, size) = {
+        let (at, size) = {
             let v = self.program.objects.borrow();
             let c = v.iter().find(|c| c.path == path).ok_or("el objeto ya no está en el documento")?;
-            (c.place, c.known.clone(), c.size)
+            (Sought { place: c.place, mark: c.mark.clone(), others: c.others.clone(), known: c.known.clone() }, c.size)
         };
-        if known.last() == Some(&print(&b)) && self.find_object(tab, at, &known[known.len() - 1..]).is_some() {
+        if at.known.last() == Some(&print(&b)) && self.find_object(tab, &at, 1).is_some() {
             return Ok(());
         }
         if !self.can_edit() {
             return Err(self.tabs.get(tab).and_then(|p| p.note.clone()).unwrap_or_default());
         }
-        let place = self.find_object(tab, at, &known).ok_or("el objeto ya no está en el documento")?;
+        let place = self.find_object(tab, &at, usize::MAX).ok_or("el objeto ya no está en el documento")?;
         let old = self.object_at(tab, place).and_then(|o| o.1).and_then(|d| match content(d) {
             Inside::Document(b, _) | Inside::Old { document: b, .. } => Some(b),
             Inside::File { .. } => None,
@@ -501,40 +515,57 @@ impl App {
         if !done {
             return Err(self.tabs.get(tab).and_then(|p| p.note.clone()).unwrap_or_default());
         }
+        let marks = self.object_places(tab);
+        let mark = marks.iter().find(|m| m.0 == place).map(|m| m.1.clone());
         if let Some(c) = self.program.objects.borrow_mut().iter_mut().find(|c| c.path == path) {
             c.known.push(now);
             (c.place, c.size) = (place, l.size);
+            // After reading the document again, it is known once more.
+            if c.mark.is_none() {
+                (c.mark, c.others) = (mark, marks.into_iter().map(|m| m.1).collect());
+            }
         }
         self.note_on(self.tabs[tab].id, crate::lang::tr("Objeto actualizado").into());
         Ok(())
     }
-    /// Where the object is now: where it was if it has one of the contents it is known by, or
-    /// anywhere else with one of them.
-    fn find_object(&mut self, tab: usize, at: Place, known: &[u64]) -> Option<Place> {
-        let own = |b: Option<Vec<u8>>| b.is_some_and(|b| known.contains(&print(&b)));
-        let t = self.tabs.get_mut(tab)?;
-        match (&mut t.view, at) {
-            (View::Sheet(v), Place::Sheet(i, k)) => {
-                let e = t.editor.as_mut()?;
-                if own(e.embedded_data(&v.workbook, i, k)) {
-                    return Some(at);
-                }
-                let all: Vec<(usize, usize)> = v.workbook.sheets.iter().enumerate().flat_map(|(i, s)| (0..s.controls.len()).map(move |k| (i, k))).collect();
-                all.into_iter().find(|(i, k)| own(e.embedded_data(&v.workbook, *i, *k))).map(|(i, k)| Place::Sheet(i, k))
+    /// Where the objects of a tab are, and what tells each one apart.
+    fn object_places(&mut self, tab: usize) -> Vec<(Place, String)> {
+        let Some(t) = self.tabs.get_mut(tab) else { return vec![] };
+        match &mut t.view {
+            View::Sheet(v) => {
+                let Some(e) = &t.editor else { return vec![] };
+                let all = v.workbook.sheets.iter().enumerate().flat_map(|(i, s)| (0..s.controls.len()).map(move |k| (i, k)));
+                all.filter_map(|(i, k)| Some((Place::Sheet(i, k), e.embedded_mark(&v.workbook, i, k)?))).collect()
             }
-            (View::Word(v), Place::Word(id)) => {
-                let e = v.editor_mut()?;
-                let all = e.embedded_objects();
-                all.iter().copied().filter(|x| *x == id).chain(all.iter().copied()).find(|x| own(e.embedded_data(*x))).map(Place::Word)
+            View::Word(v) => v.editor_mut().map(|e| e.embedded_objects().into_iter().map(|id| (Place::Word(id), id.to_string())).collect()).unwrap_or_default(),
+            View::Slides(v) => {
+                let Some(e) = v.editor.as_mut() else { return vec![] };
+                (0..e.num()).flat_map(|i| e.embedded_objects(i).into_iter().filter_map(|id| Some((Place::Slide(i, id), e.embedded_mark(i, id)?))).collect::<Vec<_>>()).collect()
             }
-            (View::Slides(v), Place::Slide(i, id)) => {
-                let e = v.editor.as_mut()?;
-                if i < e.num() && own(e.embedded_data(i, id)) {
-                    return Some(at);
-                }
-                (0..e.num()).find_map(|i| e.embedded_objects(i).into_iter().find(|x| own(e.embedded_data(i, *x))).map(|id| Place::Slide(i, id)))
+            _ => vec![],
+        }
+    }
+    /// Where the object is now: the one that is told apart as it was, if it has one of the `last`
+    /// contents it is known by. Without it, one that was not there before and is the only one that
+    /// has them, as when it was cut and pasted: never one that was already a copy of it.
+    fn find_object(&mut self, tab: usize, o: &Sought, last: usize) -> Option<Place> {
+        let known = &o.known[o.known.len().saturating_sub(last)..];
+        let all = self.object_places(tab);
+        let mut own = |p: Place| self.object_at(tab, p).and_then(|x| x.1).is_some_and(|b| known.contains(&print(&b)));
+        if let Some(m) = &o.mark {
+            if let Some(x) = all.iter().find(|x| x.1 == *m) {
+                return Some(x.0).filter(|p| own(*p));
             }
-            _ => None,
+        } else if own(o.place) {
+            return Some(o.place);
+        }
+        let mut new = all.into_iter().filter(|x| !o.others.contains(&x.1) && own(x.0));
+        new.next().filter(|_| new.next().is_none()).map(|x| x.0)
+    }
+    /// A document is read again, and its tab has another number: what is told apart in it changes.
+    pub(in crate::ui) fn objects_renumbered(&mut self, old: u64, new: u64) {
+        for c in self.program.objects.borrow_mut().iter_mut().filter(|c| c.tab == old) {
+            (c.tab, c.mark, c.others) = (new, None, vec![]);
         }
     }
 }
