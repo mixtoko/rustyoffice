@@ -521,3 +521,32 @@ fn mirrored_margins_turn_the_even_pages() {
     assert_eq!((p[0].margin, p[1].margin), ([20., 30., 20., 80.], [20., 80., 20., 30.]));
     assert!(p[1].texts.iter().all(|t| t.x < 35.), "{:?}", p[1].texts.iter().map(|t| t.x).collect::<Vec<_>>());
 }
+/// The header that says the same in all the pages is laid out once; the one with the number, in each.
+#[test]
+fn only_what_is_the_same_in_all_the_pages_is_laid_out_once() {
+    let mut d = doc((0..60).map(|i| Block::Paragraph(para(&format!("texto {i}")))).collect());
+    let mut number = para("hoja ");
+    push_run(&mut number, RunContent::PageNum);
+    let mut left = para("");
+    left.chunks = vec![Run { prop: left.end.clone(), content: RunContent::PageNum }].into_iter().collect();
+    let inside = table(vec![Row { cells: vec![cell(vec![Block::Paragraph(left)])], ..Default::default() }]);
+    let head = |b: Vec<Block>| Some(Arc::new(b));
+    d.sections[0].headers[0] = head(vec![Block::Paragraph(para("igual"))]);
+    d.sections[0].footers[0] = head(vec![Block::Paragraph(number)]);
+    let p = build(&d);
+    assert!(p.len() > 3);
+    for (i, p) in p.iter().enumerate() {
+        let t = p.text();
+        assert!(t.contains("igual") && t.contains(&format!("hoja {}", i + 1)), "{i}: {t}");
+    }
+    // Also when only a cell of it has the number.
+    d.sections[0].footers[0] = head(vec![Block::Table(inside)]);
+    for (i, p) in build(&d).iter().enumerate() {
+        assert!(p.text().split_whitespace().any(|w| w == (i + 1).to_string()), "{i}: {}", p.text());
+    }
+    // And the first page may have another.
+    d.sections[0].title_page = true;
+    d.sections[0].headers[1] = head(vec![Block::Paragraph(para("portada"))]);
+    let v: Vec<bool> = build(&d).iter().map(|p| p.text().contains("igual")).collect();
+    assert!(!v[0] && v[1..].iter().all(|x| *x), "{v:?}");
+}
