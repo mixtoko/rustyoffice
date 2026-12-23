@@ -185,6 +185,9 @@ pub enum Event {
     /// The system asks to quit (the Dock of a Mac): with changes, the window asks first.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Quit,
+    /// Text that no key says: from the emoji panel, dictation or another program (Windows, macOS).
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+    Typed(String),
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
     /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
@@ -708,6 +711,8 @@ pub struct App {
     pub suite: suite::Suite,
     /// Donate banner of this session, and the donate link (`None`: no donate entries).
     warning: bool,
+    /// Where the bars above the document end: the banner goes there, above the ruler.
+    bars_end: f32,
     donate: Option<&'static str>,
     spell: spelling::Spelling,
     common: common::Common,
@@ -958,6 +963,7 @@ impl App {
             writer: writer::Writer::default(),
             suite: Default::default(),
             warning: crate::support::banner_at_start(),
+            bars_end: 0.,
             donate: crate::support::link(crate::support::DONATE_URL),
             spell,
             common: Default::default(),
@@ -1286,7 +1292,7 @@ impl App {
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Books(m) => self.books_event(m),
             Event::Shared(m) => self.shared_event(m),
-            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
+            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit | Event::Typed(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
@@ -1336,6 +1342,7 @@ impl App {
         if full {
             y = 0.;
         }
+        self.bars_end = y;
         y += self.notice_height(aw);
         let footer = if self.tabs.is_empty() { 0. } else { FOOTER_HEIGHT };
         let side = self.mail_merge_width(aw);

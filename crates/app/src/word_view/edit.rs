@@ -183,8 +183,9 @@ impl WordView {
         self.sel = sel;
         self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0 }));
         if self.sel.is_none() && at_start {
+            // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
-            s.into_iter().for_each(|s| self.set_sel((s, s)));
+            self.sel = s.and_then(|s| self.pos_of(s)).map(|p| (p, p));
         }
         if self.sel.is_none() {
             self.start_here();
