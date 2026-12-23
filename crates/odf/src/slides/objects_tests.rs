@@ -7,7 +7,7 @@ use presentation::{ClickAction, Fit, Shadow, ShapeView, Spacing, JUMPS};
 /// 2x2 pixels.
 const PNG64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=";
 
-const LOOK: ooxml::picture::Look = ooxml::picture::Look { bright: -0.1, contrast: 0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
+const LOOK: ooxml::picture::Look = ooxml::picture::Look { bright: -0.1, contrast: 0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5, clear: None };
 
 pub fn sample() -> Vec<u8> {
     let mut e = Editor::blank();
@@ -118,6 +118,33 @@ fn cell_xml(b: &[u8]) -> Vec<bool> {
     s.split("<a:tcPr").skip(1).map(|c| c.split("</a:tcPr>").next().unwrap().ends_with("Fill>")).collect()
 }
 
+#[test]
+fn a_transparent_colour_goes_to_odp() {
+    let mut e = Editor::blank();
+    for clear in [Some([255; 3]), Some([9; 3]), None] {
+        let p = e.insert_image(0, crate::two_pixels(), "png", 200, 100).unwrap();
+        e.set_picture_look(0, &[p], ooxml::picture::Look { clear, ..Default::default() }).unwrap();
+    }
+    let o = from_pptx(&e.bytes().unwrap()).unwrap();
+    assert_eq!(crate::first_pixels(&o.bytes), [0, 255, 255]);
+}
+/// What is behind a table in a themed style goes to its cells, tinged by their bands.
+#[test]
+fn a_themed_table_goes_to_odp() {
+    let mut e = Editor::blank();
+    let t = e.insert_table(0, 3, 2).unwrap();
+    let style = "{D113A9D2-9D6B-4929-AA2D-F23B5EE8CBE7}";
+    e.set_table_look(0, t, &TableLook { style: style.into(), flags: [true, false, true, false, false, false] }, true).unwrap();
+    let o = from_pptx(&e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(ooxml::Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert_eq!(x.matches("<table:table-cell").count(), 6);
+    let cells = x.split("<style:style ").filter(|s| s.contains("style:family=\"table-cell\"") && (s.contains("draw:fill=\"solid\"") || s.contains("draw:fill=\"gradient\""))).count();
+    assert!(cells >= 2, "header, band and none: {cells} {x}");
+    // And back it is the same style again, that other programs find in the file.
+    let mut e = Editor::new(to_pptx(&o.bytes).unwrap().bytes).unwrap();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1.last().unwrap().id;
+    assert_eq!(e.table_look(0, id).unwrap().style, style);
+}
 #[test]
 fn objects_go_to_odp_and_back() {
     let a = sample();

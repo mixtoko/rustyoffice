@@ -14,6 +14,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyImpress: tables with one of the styles PowerPoint brings are seen with it.** The file only says which one it is, and all but a
+  few were seen without colours or lines. Also in PDF, and when saved as ODP.
+- **A picture with a transparent colour, set in Office, is seen without that colour**, in the three programs, in PDF and when saved as
+  ODF.
+- The lighter and darker versions of the colours of a theme are those of Office: those of tables and outlines were too pale or too dark.
 - **Slides made with PowerPoint's Designer are seen with their background**: the shape it puts over the whole slide, filled with the
   background, was painted with the colour of its style. The same when saving them as ODP.
 - `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.

@@ -91,7 +91,10 @@ impl Slide<'_, '_> {
         if let Some(l) = sp.iter().find_map(|p| p.child("effectLst").or(p.child("effectDag"))) {
             return Some((l, None));
         }
-        let r = s.path(&["style", "effectRef"])?;
+        self.effects_of_theme(s.path(&["style", "effectRef"])?)
+    }
+    /// Those of the theme that an `effectRef` asks for, with its colour.
+    pub(crate) fn effects_of_theme(&self, r: &Node) -> Option<(&Node, Option<Color>)> {
         let i = r.num::<usize>("idx").filter(|i| *i > 0)?;
         Some((self.format("effectStyleLst", i - 1)?.child("effectLst")?, self.theme.color_dml(r)))
     }

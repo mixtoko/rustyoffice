@@ -39,7 +39,7 @@ fn typed(v: &Values, id: u8, now: f32, least: f32) -> Result<f32, String> {
 }
 fn look_of(v: &Values, now: &Look) -> Result<Look, String> {
     let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite][v.choice(3).min(2)];
-    Ok(Look { bright: typed(v, 1, now.bright, -1.)?, contrast: typed(v, 2, now.contrast, -1.)?, tone, alpha: 1. - typed(v, 4, 1. - now.alpha, 0.)? })
+    Ok(Look { bright: typed(v, 1, now.bright, -1.)?, contrast: typed(v, 2, now.contrast, -1.)?, tone, alpha: 1. - typed(v, 4, 1. - now.alpha, 0.)?, ..*now })
 }
 
 impl App {
@@ -267,7 +267,7 @@ mod tests {
         assert!(b.app.dialog.is_none());
         let p = picture(&mut b);
         assert_eq!((p.crop, p.description.as_str()), ([0.25, 0., 0., 0.], "Una casa"));
-        assert_eq!(p.look, Look { bright: 0.2, contrast: 0., tone: Tone::Grey, alpha: 0.5 });
+        assert_eq!(p.look, Look { bright: 0.2, contrast: 0., tone: Tone::Grey, alpha: 0.5, clear: None });
         b.paint();
         // Another in its place.
         let Some(WindowCommand::Image(id)) = b.app.make(Action::Dialog(Act::Open(Open::ReplacePicture))) else { panic!("asks for a file") };
