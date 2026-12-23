@@ -1,7 +1,7 @@
 //! The fonts a text says something of: their kind, and the ones it carries inside, which are
 //! `style:font-face` in ODT and `word/fontTable.xml` in DOCX. Their files are copied as they are.
 use super::dom::{xml_escape, E};
-use crate::slides::embedded::Class;
+use crate::slides::embedded::{usable, Class, BROKEN};
 use ooxml::font_table::{obfuscated, FontTable, Kind};
 use ooxml::Package;
 use std::fmt::Write as _;
@@ -35,20 +35,6 @@ pub fn carried(v: &[Font]) -> bool {
     v.iter().any(Font::carried)
 }
 
-/// One that could not be read.
-const BROKEN: &str = "Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.";
-/// One whose owner does not let it go inside documents.
-const RESTRICTED: &str = "Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.";
-
-/// A TrueType or OpenType font, not wrapped for the web, that may go in another document.
-fn usable(b: &[u8]) -> Result<(), &'static str> {
-    match b.get(..4) {
-        Some([0, 1, 0, 0] | b"true" | b"OTTO") if fontfile::may_be_carried(b) => Ok(()),
-        Some([0, 1, 0, 0] | b"true" | b"OTTO") => Err(RESTRICTED),
-        _ => Err(BROKEN),
-    }
-}
-
 /// The fonts of the declarations in `roots`, and what there is to tell about the ones left out.
 pub fn from_odt<'a>(roots: impl Iterator<Item = &'a E>, mut q: Option<&mut Package>) -> (Vec<Font>, Vec<&'static str>) {
     let (mut v, mut told): (Vec<Font>, Vec<&str>) = (vec![], vec![]);
@@ -74,7 +60,7 @@ pub fn from_odt<'a>(roots: impl Iterator<Item = &'a E>, mut q: Option<&mut Packa
             if place.is_none() && seen.len() < MAX_FONTS {
                 let read = || {
                     let b = q.small_part(h.trim_start_matches("./"), fontfile::MAX_FONT, &mut left).ok_or(BROKEN);
-                    match b.and_then(|b| usable(&b).map(|_| b)) {
+                    match b.and_then(usable) {
                         Ok(b) => Some(Arc::new(b)),
                         Err(e) => {
                             told.push(e);
@@ -99,7 +85,7 @@ pub fn from_docx(t: &FontTable) -> (Vec<Font>, Vec<&'static str>) {
     let one = |d: &ooxml::font_table::Described| {
         let files = [0, 1, 2, 3].map(|k| {
             let b = d.carried[k].as_ref()?.bytes(fontfile::MAX_FONT, &mut left).ok_or(BROKEN);
-            match b.and_then(|b| usable(&b).map(|_| b)) {
+            match b.and_then(usable) {
                 Ok(b) => Some(Arc::new(b)),
                 Err(e) => {
                     told.push(e);
@@ -194,6 +180,7 @@ pub fn to_docx(fonts: &[Font], namespaces: &str) -> Vec<(String, Vec<u8>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::slides::embedded::RESTRICTED;
 
     /// A font that is only a header: nothing here opens it.
     fn font(n: u8) -> Vec<u8> {

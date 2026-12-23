@@ -72,7 +72,7 @@ pub fn to_pptx(odf: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(odf)?;
     let p = read_odp::read(&mut z)?;
     let bytes = write_pptx::write(&p, &mut z)?;
-    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
+    Ok(Converted { bytes, warnings: told(p) })
 }
 
 /// Said of pictures cut with a shape: kept, but only seen by RustyOffice.
@@ -89,7 +89,7 @@ pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let mut p = read_pptx::read(&mut z)?;
     fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, false)?;
-    Ok(Converted { bytes, warnings: work.with_lost(p.warnings.into_iter().map(capitalize).collect()) })
+    Ok(Converted { bytes, warnings: work.with_lost(told(p)) })
 }
 
 /// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
@@ -100,7 +100,7 @@ pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
     drawing_warnings(&mut p);
     fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, true)?;
-    Ok(Converted { bytes, warnings: work.with_lost(p.warnings.into_iter().map(capitalize).collect()) })
+    Ok(Converted { bytes, warnings: work.with_lost(told(p)) })
 }
 
 /// What a drawing lacks and is lost when going from slides to pages.
@@ -163,7 +163,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
     let bytes = write_pptx::write(&p, &mut z)?;
-    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
+    Ok(Converted { bytes, warnings: told(p) })
 }
 
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
@@ -189,6 +189,11 @@ pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u
         }
     }
     Ok(())
+}
+
+/// All that is said of a conversion.
+fn told(p: model::Pres) -> Vec<String> {
+    p.warnings.into_iter().map(capitalize).chain(p.fonts_told.into_iter().map(String::from)).collect()
 }
 
 fn capitalize(s: String) -> String {

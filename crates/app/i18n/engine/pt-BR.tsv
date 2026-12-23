@@ -593,5 +593,6 @@ las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	as 
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodeia o número das notas é longo demais ou tem algarismos ao lado: não é lido.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há objetos demais sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há objetos demais sobre as células: ao abrir o ODS novamente, faltarão alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Uma fonte contida no documento está compactada de uma forma que não é lida: ela não é salva com ele.
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Uma fonte contida no documento está danificada ou é grande demais: ela não é salva com ele.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Uma fonte contida no documento não permite incorporação: ela não é salva com ele.

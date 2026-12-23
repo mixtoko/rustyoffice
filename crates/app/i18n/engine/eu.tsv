@@ -1148,5 +1148,6 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Oharren zenbakiaren inguruko testua luzeegia da edo zifrak ditu ondoan: ez da irakurtzen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Objektu gehiegi daude gelaxken gainean: batzuk falta dira.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Objektu gehiegi daude gelaxken gainean: ODSa berriro irekitzean batzuk faltako dira.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat irakurtzen ez den modu batean konprimituta dago: ez da harekin gordetzen.
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat hondatuta dago edo handiegia da: ez da harekin gordetzen.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen batek ez du kapsulatzea onartzen: ez da harekin gordetzen.

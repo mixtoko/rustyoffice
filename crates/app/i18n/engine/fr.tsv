@@ -1168,5 +1168,6 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Le texte qui entoure le numéro des notes est trop long ou a des chiffres à côté : il n'est pas lu.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Il y a trop d'objets sur les cellules : certains manquent.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Il y a trop d'objets sur les cellules : certains manqueront à la réouverture de l'ODS.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Une police contenue dans le document est compressée d'une façon qui n'est pas lue : elle n'est pas enregistrée avec lui.
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Une police contenue dans le document est endommagée ou trop volumineuse : elle n'est pas enregistrée avec lui.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Une police contenue dans le document n'autorise pas l'incorporation : elle n'est pas enregistrée avec lui.
