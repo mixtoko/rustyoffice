@@ -281,3 +281,38 @@ fn a_new_workbook_leaves_whole_numbers_in_its_csv() {
         assert_eq!(read(), format!("{first}z{sep}\r\n"));
     }
 }
+
+/// 0.5.0 and 0.5.1 wrote twice the attribute of the sheet in front in the workbooks of LibreOffice: it
+/// shows that sheet empty. Opening one says so, and saving it, although nothing has changed, mends it.
+#[test]
+fn saving_mends_a_workbook_with_an_attribute_twice() {
+    let d = testdir::TempDir::new("mend-sheet");
+    let p = d.join("a.xlsx");
+    let sheet = "xl/worksheets/sheet1.xml";
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    edited(&mut b);
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, p.clone());
+    let mut q = ooxml::Package::from_bytes(std::fs::read(&p).unwrap()).unwrap();
+    let x = String::from_utf8(q.part(sheet).unwrap()).unwrap();
+    let x = x.replacen("tabSelected=\"1\"", "", 1).replacen("<sheetView ", "<sheetView tabSelected=\"1\" showZeros=\"true\" tabSelected=\"false\" ", 1);
+    assert_eq!(x.matches("tabSelected").count(), 2);
+    q.set(sheet, x.into_bytes());
+    let damaged = q.write().unwrap();
+    assert!(!testdir::package::problems(&damaged).is_empty());
+    std::fs::write(&p, &damaged).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [::spreadsheet::DAMAGED]);
+    b.app.make(Action::Save);
+    assert!(b.app.tabs[0].warnings.is_empty() && b.app.prompt.is_none(), "{:?}", b.app.tabs[0].note);
+    let saved = std::fs::read(&p).unwrap();
+    testdir::package::check("mended", &saved);
+    let text = String::from_utf8(ooxml::Package::from_bytes(saved).unwrap().part(sheet).unwrap()).unwrap();
+    assert!(text.contains("tabSelected=\"1\"") && text.contains("showZeros=\"true\"") && text.contains("78"));
+    b.app.make(Action::Save);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
+}

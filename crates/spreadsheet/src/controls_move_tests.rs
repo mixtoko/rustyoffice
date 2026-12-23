@@ -151,8 +151,12 @@ fn cells_that_move() {
     assert_eq!(l.control_state(0, 0), State::On);
     e.undo(&mut l, false).unwrap();
     assert_eq!(said(&l, &mut e)[0], row(5, 7, "$D$4", ""));
-    // To another sheet it cannot follow.
-    assert!(e.paste(&mut l, 1, Range::single(0, 6), &what, false).is_err());
+    // To another sheet too.
+    e.paste(&mut l, 1, Range::single(0, 6), &what, false).unwrap();
+    assert_eq!(said(&l, &mut e)[0], row(5, 7, "'Dos'!$G$1", ""));
+    assert_eq!(l.control_state(0, 0), State::On);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(said(&l, &mut e)[0], row(5, 7, "$D$4", ""));
     // The cells of its columns go down, and it with them.
     e.insert_cells(&mut l, 0, Range { f0: 4, c0: 1, f1: 5, c1: 3 }, Axis2::Rows).unwrap();
     assert_eq!(said(&l, &mut e), [row(7, 9, "$D$4", ""), row(10, 12, "Dos!$B$2", LIST)]);
