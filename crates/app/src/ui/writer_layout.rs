@@ -102,6 +102,7 @@ pub(super) enum Am {
     Border,
     Fill,
     AltText,
+    ObjectLink,
     ShapeText,
     DeleteObject,
     /// The text of the box goes on in another one, or no longer.

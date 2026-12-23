@@ -48,6 +48,8 @@ pub(super) struct Letters {
     /// Points above the baseline and hidden text; `None` where they do not exist.
     pub raise: Option<f32>,
     pub hidden: Option<bool>,
+    /// Language, by its Windows number; `None` where it is not chosen by letters.
+    pub lang: Option<u16>,
 }
 
 /// What to change in some letters; the rest stays, also where the selection is mixed.
@@ -67,6 +69,7 @@ pub(super) enum Change {
     Spacing(f32),
     Raise(f32),
     Hidden(bool),
+    Language(u16),
 }
 
 impl Letters {
@@ -92,6 +95,7 @@ impl Letters {
         add(self.spacing != to.spacing, Change::Spacing(to.spacing));
         add(self.raise != to.raise, Change::Raise(to.raise.unwrap_or(0.)));
         add(self.hidden != to.hidden, Change::Hidden(to.hidden.unwrap_or(false)));
+        add(self.lang != to.lang, Change::Language(to.lang.unwrap_or(0)));
         v
     }
 }
@@ -113,6 +117,7 @@ pub(super) fn of_document(c: &document::PropC) -> Letters {
         spacing: c.char_spacing,
         raise: Some(c.raise),
         hidden: Some(c.hidden),
+        lang: Some(c.lang),
     }
 }
 pub(super) fn for_document(c: &Change) -> CharFormat {
@@ -133,6 +138,8 @@ pub(super) fn for_document(c: &Change) -> CharFormat {
         Change::Spacing(p) => CharFormat::Spacing(p),
         Change::Raise(p) => CharFormat::Raise(p),
         Change::Hidden(b) => CharFormat::Hidden(b),
+        Change::Language(document::lang::NO_PROOFING) => CharFormat::Language("zxx".into()),
+        Change::Language(l) => CharFormat::Language(document::lang::name(l).unwrap_or_default()),
     }
 }
 

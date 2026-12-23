@@ -106,10 +106,16 @@ impl App {
         }
     }
 
+    fn has_mirrored_margins(&mut self) -> bool {
+        matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.mirrored))
+    }
+
     fn page_dialog(&mut self) {
         use ooxml::paper::{paper, PAPERS};
         let Some(s) = self.current_section() else { return };
         let d = PageSetup::from_section(&s);
+        let mirrored = self.has_mirrored_margins();
+        let sides = if mirrored { ["Margen interior (cm)", "Margen exterior (cm)"] } else { ["Margen izquierdo (cm)", "Margen derecho (cm)"] };
         let mut papers: Vec<&str> = PAPERS.iter().map(|p| p.0).collect();
         papers.push(CUSTOM);
         let p = paper(d.width, d.height).map_or(papers.len() - 1, |i| i as usize);
@@ -127,13 +133,15 @@ impl App {
             ("Orientación", Value::Choose((d.width > d.height) as usize, vec![crate::lang::trc("papel", "Vertical").to_string(), crate::lang::trc("papel", "Horizontal").to_string()])),
             ("Margen superior (cm)", length(d.margin[0])),
             ("Margen inferior (cm)", length(d.margin[2])),
-            ("Margen izquierdo (cm)", length(d.margin[3])),
-            ("Margen derecho (cm)", length(d.margin[1])),
+            (sides[0], length(d.margin[3])),
+            (sides[1], length(d.margin[1])),
             ("Encabezado desde el borde (cm)", length(d.header_dist)),
             ("Pie desde el borde (cm)", length(d.footer_dist)),
             ("Números de página", choose(fmt, &fmts)),
             ("Empezar en (vacío: seguir)", text(d.page_num_start.map(|n| n.to_string()).unwrap_or_default())),
             ("Alineación vertical", choose(vertical, &VERTICAL)),
+            ("Margen de encuadernación (cm)", length(d.gutter)),
+            ("Márgenes simétricos, para imprimir a dos caras", Value::Check(mirrored)),
         ];
         let tab = self.layout_tab();
         self.open_layout_dialog(Dialog::new("Formato de página", Target::Page(Box::new(d)), fields, tab));
@@ -206,10 +214,25 @@ impl App {
                     t => Some(t.parse::<i64>().ok().filter(|n| (0..=99_999).contains(n)).ok_or("El número de la primera página va de 0 a 99999")?),
                 };
                 p.vertical = [Vertical::Top, Vertical::Center, Vertical::Bottom][d.selected(12).min(2)];
-                if p == **before {
+                p.gutter = size(13)?;
+                let mirrored = d.is_checked(14);
+                let turned = mirrored != self.has_mirrored_margins();
+                let same = p == **before;
+                if same && !turned {
                     return Ok(());
                 }
-                if self.edit_in_background(|e, s| e.page_format(s, &p)) {
+                let change = |e: &mut document::edit::Editor, s| {
+                    let s = if same { s } else { e.page_format(s, &p)? };
+                    if !turned {
+                        return Ok(s);
+                    }
+                    let s = e.mirror_margins(s, mirrored)?;
+                    if !same {
+                        e.merge_undo_steps();
+                    }
+                    Ok(s)
+                };
+                if self.edit_in_background(change) {
                     Ok(())
                 } else {
                     Err(self.current_note().unwrap_or_else(|| "No se pudo cambiar la página".into()))

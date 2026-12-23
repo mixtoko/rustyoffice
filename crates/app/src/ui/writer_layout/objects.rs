@@ -371,7 +371,7 @@ impl App {
         m.extend(Self::object_tools(i.image, i.shape, i.wrapper));
         m.extend([rule(), op("Tamaño…", "", Action::WriterLayout(Am::Size))]);
         if i.wrapper != Wrapper::Inline {
-            m.push(op("Posición…", "", Action::WriterLayout(Am::FramePosition)));
+            m.push(op("Posición y separación…", "", Action::WriterLayout(Am::FramePosition)));
         }
         if i.image {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
@@ -390,7 +390,7 @@ impl App {
             m.push(rule());
             m.extend(groups);
         }
-        m.extend([op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
+        m.extend([op("Enlace…", "", Action::WriterLayout(Am::ObjectLink)), op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
         m.splice(0..0, inside);
         self.menu_pos = (x, y);
         self.open_menu(x, y, m);
@@ -497,6 +497,11 @@ impl App {
                 let d = Dialog::new("Texto alternativo", Target::AltText(id), vec![("Descripción", Value::Text(TextField::new(&i.alt_text)))], tab);
                 self.open_layout_dialog(d);
             }
+            Am::ObjectLink => {
+                let l = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_link(id))).flatten().unwrap_or_default();
+                let d = Dialog::new("Enlace", Target::ObjectLink(id), vec![("Dirección (vacía: sin enlace)", Value::Text(TextField::new(&l)))], tab);
+                self.open_layout_dialog(d);
+            }
             Am::ShapeText => {
                 let s = self.vw_layout().and_then(|v| v.with_editor(|e| e.shape_text(id))).flatten().unwrap_or_default();
                 let d = Dialog::new("Texto de la forma (Mayús+Intro: otra línea)", Target::ShapeText(id), vec![("Texto", Value::Lines(TextField::new(&s)))], tab);
@@ -555,6 +560,14 @@ impl App {
             Target::AltText(id) => {
                 let t = d.text(0);
                 self.edit_word(|e, s| e.set_alt_text(s, id, &t));
+            }
+            Target::ObjectLink(id) => {
+                let t = d.text(0);
+                let t = t.trim();
+                if !t.is_empty() && document::edit::is_valid_target(t).is_none() {
+                    return Err("Esa dirección no vale: pon una web (https://…), un correo o #marcador".into());
+                }
+                self.edit_word(|e, s| e.set_object_link(s, id, (!t.is_empty()).then_some(t)));
             }
             Target::ShapeText(id) => {
                 let t = d.text(0);

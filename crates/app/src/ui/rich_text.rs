@@ -298,6 +298,7 @@ impl App {
             spacing: 0.,
             raise: None,
             hidden: None,
+            lang: None,
         })
     }
     pub(super) fn change_cell_letters(&mut self, v: &[letters::Change]) {

@@ -2185,7 +2185,6 @@ Margen	Margem
 Solo antes (a la izquierda)	Só antes (à esquerda)
 Solo después (a la derecha)	Só depois (à direita)
 Vertical: desde	Vertical: a partir de
-Posición…	Posição…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Ao clicar em {}
 Como un objeto	Como um objeto
@@ -4451,3 +4450,23 @@ Mover y cambiar de tamaño con las celdas	Mover e mudar de tamanho com as célul
 No mover ni cambiar con las celdas	Não mover nem mudar com as células
 Posición y tamaño…	Posição e tamanho…
 Seleccionar objetos	Selecionar objetos
+Margen interior (cm)	Margem interior (cm)
+Margen exterior (cm)	Margem exterior (cm)
+Margen de encuadernación (cm)	Margem de encadernação (cm)
+Márgenes simétricos, para imprimir a dos caras	Margens simétricas, para imprimir nos dois lados
+Posición y separación…	Posição e espaçamento…
+Posición y separación	Posição e espaçamento
+Separación por arriba (cm)	Espaço acima (cm)
+Separación por abajo (cm)	Espaço abaixo (cm)
+Separación por la izquierda (cm)	Espaço à esquerda (cm)
+Separación por la derecha (cm)	Espaço à direita (cm)
+Dirección (vacía: sin enlace)	Endereço (vazio: sem ligação)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Esse endereço não é válido: escreva um site (https://…), um e-mail ou #marcador
+Enlace…	Ligação…
+Enlace	Ligação
+Abreviaturas: no empieza frase detrás	Abreviaturas: depois não começa uma frase
+Comillas dobles	Aspas duplas
+Comillas simples	Aspas simples
+Comillas y excepciones	Aspas e exceções
+Las del idioma ({} {})	As do idioma ({} {})
+Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas

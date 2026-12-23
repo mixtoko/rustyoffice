@@ -66,6 +66,7 @@ impl SlidesView {
             spacing: g.spacing,
             raise: None,
             hidden: None,
+            lang: None,
         };
         self.text.iter().flat_map(|t| &t.pending).for_each(|f| apply(&mut l, f));
         Some(l)

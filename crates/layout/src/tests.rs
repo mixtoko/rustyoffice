@@ -468,3 +468,21 @@ fn caption_goes_with_the_table_that_moves() {
         }
     }
 }
+
+/// Everything of an even page goes by its own margins: text, header, table and notes.
+#[test]
+fn mirrored_margins_turn_the_even_pages() {
+    let mut a = para("uno");
+    push_run(&mut a, RunContent::PageBreak);
+    let mut d = doc(vec![Block::Paragraph(a), Block::Paragraph(para("dos")), Block::Table(table(vec![Row { cells: vec![cell(vec![Block::Paragraph(para("tres"))])], ..Default::default() }]))]);
+    d.sections[0].margin = [20., 30., 20., 80.];
+    d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(para("cabecera"))]));
+    let left = |p: &Page| p.texts.iter().filter(|t| t.w > 0.).map(|t| t.x).fold(f32::MAX, f32::min);
+    let p = build(&d);
+    assert_eq!((left(&p[0]), left(&p[1])), (80., 80.));
+    d.mirrored = true;
+    let p = build(&d);
+    assert_eq!((left(&p[0]), left(&p[1])), (80., 30.));
+    assert_eq!((p[0].margin, p[1].margin), ([20., 30., 20., 80.], [20., 80., 20., 30.]));
+    assert!(p[1].texts.iter().all(|t| t.x < 35.), "{:?}", p[1].texts.iter().map(|t| t.x).collect::<Vec<_>>());
+}

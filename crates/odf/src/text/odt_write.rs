@@ -1394,6 +1394,13 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                 }
+                // One of a whole picture or shape.
+                Ins::LinkStart(d) if matches!(ins.get(i..i + 2), Some([Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_), Ins::LinkEnd])) => {
+                    open.close(o, "</text:a>");
+                    open.add("</draw:a>");
+                    let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                }
+                Ins::LinkEnd if i >= 3 && matches!(ins[i - 2], Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_)) && matches!(ins[i - 3], Ins::LinkStart(_)) => open.close(o, "</draw:a>"),
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");

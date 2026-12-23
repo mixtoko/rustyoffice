@@ -13,7 +13,7 @@ mod letter_case;
 pub use letter_case::LetterCase;
 mod brush;
 mod lists;
-pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels};
+pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels, MarkLook};
 pub use brush::Brush;
 mod compare;
 mod comments;

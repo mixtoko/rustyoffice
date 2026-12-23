@@ -155,6 +155,10 @@ fn text_box_position_and_side() {
         ("Vertical: desde", Value::Choose(2, vec!["Página".into(), "Margen".into(), "Párrafo".into()])),
         ("Distancia vertical (cm)", Value::Text(TextField::new("x"))),
         ("El texto va", Value::Choose(2, vec![])),
+        ("Separación por arriba (cm)", Value::Text(TextField::new("0"))),
+        ("Separación por abajo (cm)", Value::Text(TextField::new("0,5"))),
+        ("Separación por la izquierda (cm)", Value::Text(TextField::new("1"))),
+        ("Separación por la derecha (cm)", Value::Text(TextField::new("2"))),
     ];
     b.app.writer_layout.dialog = Some(d(fields));
     b.app.writer_layout_cmd(Am::Accept);
@@ -164,4 +168,14 @@ fn text_box_position_and_side() {
     let f = vw(&mut b).editor().unwrap().frame_position(id).unwrap();
     assert_eq!((f.h.0, f.v.0, f.side), (document::RelativeTo::Page, document::RelativeTo::Text, document::WrapSide::Right));
     assert!((f.h.1 - 3. * CM).abs() < 0.1);
+    assert!(f.distance.iter().zip([0., 2., 0.5, 1.]).all(|(a, b)| (a - b * CM).abs() < 0.1), "{f:?}");
+    // The link of the whole box: its place is one that can be clicked.
+    b.app.writer_layout.dialog = Some(super::dialog::Dialog::new("Enlace", super::dialog::Target::ObjectLink(id), vec![("Dirección", Value::Text(TextField::new("nada")))], tab));
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, "example.com");
+    accept(&mut b);
+    let v = vw(&mut b);
+    let (l, o) = (&v.pages[0].links, &v.pages[0].objects);
+    assert!(l.iter().any(|l| &*l.target == "https://example.com" && l.bbox == o[0].bbox), "{:?}", l.len());
 }

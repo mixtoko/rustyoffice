@@ -2135,7 +2135,6 @@ Margen	Marge
 Solo antes (a la izquierda)	Alleen ervoor (links)
 Solo después (a la derecha)	Alleen erna (rechts)
 Vertical: desde	Verticaal: vanaf
-Posición…	Positie…
 Al hacer clic en {}	Bij klikken op {}
 Como un objeto	Als één object
 Con la secuencia de clics	In de klikvolgorde
@@ -4387,3 +4386,23 @@ Mover y cambiar de tamaño con las celdas	Met cellen verplaatsen en formaat wijz
 No mover ni cambiar con las celdas	Niet met cellen verplaatsen of wijzigen
 Posición y tamaño…	Positie en grootte…
 Seleccionar objetos	Objecten selecteren
+Margen interior (cm)	Binnenmarge (cm)
+Margen exterior (cm)	Buitenmarge (cm)
+Margen de encuadernación (cm)	Bindmarge (cm)
+Márgenes simétricos, para imprimir a dos caras	Gespiegelde marges, voor dubbelzijdig afdrukken
+Posición y separación…	Positie en afstand…
+Posición y separación	Positie en afstand
+Separación por arriba (cm)	Afstand boven (cm)
+Separación por abajo (cm)	Afstand onder (cm)
+Separación por la izquierda (cm)	Afstand links (cm)
+Separación por la derecha (cm)	Afstand rechts (cm)
+Dirección (vacía: sin enlace)	Adres (leeg: geen koppeling)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Dat adres is ongeldig: typ een website (https://…), een e-mailadres of #bladwijzer
+Enlace…	Koppeling…
+Enlace	Koppeling
+Abreviaturas: no empieza frase detrás	Afkortingen: daarna begint geen zin
+Comillas dobles	Dubbele aanhalingstekens
+Comillas simples	Enkele aanhalingstekens
+Comillas y excepciones	Aanhalingstekens en uitzonderingen
+Las del idioma ({} {})	Die van de taal ({} {})
+Palabras con DOs MAyúsculas	Woorden met TWee HOofdletters

@@ -211,7 +211,7 @@ fn frame_position_and_wrap_side() {
     let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.side, WrapSide::Both);
-    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left };
+    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left, distance: [9., 18., 0., 27.] };
     e.set_frame_position(s, id, &new).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.h.0, RelativeTo::Margin);

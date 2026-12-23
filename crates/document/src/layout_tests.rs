@@ -168,7 +168,7 @@ fn objects_size_wrap_and_position() {
     let other = pos_at(&e, 1, 0).p;
     e.move_object(s, id, 50., other, 0.).unwrap();
     assert!(e.paragraph(other).unwrap().chunks.iter().any(|t| matches!(t.content, RunContent::Object(_))));
-    assert_eq!(texts(&e)[0], "uno ");
+    assert_eq!(texts(&e)[0], "uno \u{1}");
     e.set_alt_text(s, id, "Un gato").unwrap();
     e.object_border(s, id, Some((2., 0xFF0000))).unwrap();
     e.crop_object(s, id, [0.1, 0., 0.1, 0.]).unwrap();
@@ -479,4 +479,49 @@ fn table_to_text_loses_nothing() {
 }
 fn part_of(e: &mut Editor) -> String {
     reread(e, "word/document.xml").1
+}
+
+#[test]
+fn link_of_a_picture() {
+    let link = |e: &Editor| {
+        let mut l = None;
+        for b in &e.doc.sections[0].blocks {
+            if let Block::Paragraph(p) = b {
+                l = l.or(p.chunks.iter().find(|r| matches!(r.content, RunContent::Object(_))).and_then(|r| r.prop.link.clone()));
+            }
+        }
+        l
+    };
+    let mut e = Editor::blank();
+    let s = e.start();
+    let s = e.write((s, s), "uno ", &[]).unwrap();
+    let png = b"\x89PNG\r\n\x1a\nnada".to_vec();
+    e.insert_image(s, png, "png", 100, 50).unwrap();
+    let at = (pos_at(&e, 0, 4), pos_at(&e, 0, 4));
+    let id = e.object_at(at.0).unwrap();
+    assert_eq!(e.object_link(id), None);
+    e.set_object_link(at, id, Some("example.com")).unwrap();
+    assert_eq!((e.object_link(id).as_deref(), link(&e).as_deref()), (Some("https://example.com"), Some("https://example.com")));
+    e.set_object_link(at, id, Some("#capitulo")).unwrap();
+    e.wrap(at, id, Wrapper::Square).unwrap();
+    let id = e.object_at(at.0).unwrap();
+    assert_eq!(e.object_link(id).as_deref(), Some("#capitulo"));
+    assert!(e.set_object_link(at, id, Some("javascript:alert(1)")).is_err());
+    let (r, x) = reread(&mut e, "word/document.xml");
+    assert_eq!((x.matches("hlinkClick").count(), link(&r).as_deref()), (1, Some("#capitulo")));
+    e.set_object_link(at, id, None).unwrap();
+    assert_eq!(e.object_link(id), None);
+    e.undo(false);
+    assert_eq!(e.object_link(id).as_deref(), Some("#capitulo"));
+    e.undo(true);
+    // One that came inside the link of a text: its own wins, and taking it away takes both.
+    let after = TextPos { i: at.0.i + 1, ..at.0 };
+    e.set_link((at.0, after), "https://a.es", "").unwrap();
+    let id = e.object_at(at.0).unwrap();
+    assert_eq!(e.object_link(id).as_deref(), Some("https://a.es"));
+    e.set_object_link(at, id, Some("https://b.es")).unwrap();
+    assert_eq!(e.object_link(id).as_deref(), Some("https://b.es"));
+    e.set_object_link(at, id, None).unwrap();
+    assert_eq!((e.object_link(id), link(&e)), (None, None));
+    assert_eq!(texts(&e)[0], "uno \u{1}");
 }
