@@ -2228,6 +2228,10 @@ Opciones de la transición…	Opcje przejścia…
 Dibujar…	Rysuj…
 Otra	Inna
 Repetición, texto y sonido…	Powtarzanie, tekst i dźwięk…
+Después de la animación	Po animacji
+No cambia	Bez zmian
+Atenuar con un color	Przyciemnij kolorem
+Ocultar con el siguiente clic	Ukryj przy następnym kliknięciu
 Trayectoria	Ścieżka ruchu
 10 veces	10 razy
 2 veces	2 razy
@@ -4385,6 +4389,7 @@ Encabezado de sección	Nagłówek sekcji
 Dos objetos	Dwie zawartości
 Solo el título	Tylko tytuł
 A pantalla completa	Na pełnym ekranie
+Transiciones y tiempos de las diapositivas	Przejścia i czasy slajdów
 Al abrirlo	Po otwarciu
 De dos en dos	Po dwie
 De dos en dos, con la primera sola	Po dwie, pierwsza osobno
@@ -4424,6 +4429,24 @@ Redondos	Okrągłe
 Sin punta	Bez grotu
 Pasar de diapositiva también con un clic	Zmieniaj slajdy także kliknięciem
 Puntero del ratón	Wskaźnik myszy
+Desvío del tramo central del conector (cm)	Przesunięcie środkowego odcinka łącznika (cm)
+Separación entre el conector y las formas (cm)	Odstęp między łącznikiem a kształtami (cm)
+Arriba en el centro	U góry pośrodku
+Centro a la izquierda	Pośrodku z lewej
+Centro a la derecha	Pośrodku z prawej
+Abajo en el centro	U dołu pośrodku
+Punto de base	Punkt bazowy
+Alrededor de	Wokół
+Aumento del ancho (cm)	Przyrost szerokości (cm)
+Aumento del alto (cm)	Przyrost wysokości (cm)
+Cambiar el color de una copia a otra	Zmieniaj kolor z kopii na kopię
+Del color	Od koloru
+al color	do koloru
+Notas y documentos	Notatki i materiały
+Se ven al imprimir las notas y los documentos para el público.	Widoczne przy drukowaniu notatek i materiałów dla publiczności.
+Pantalla de la presentación	Ekran prezentacji
+Consola del presentador en la otra pantalla	Konsola prezentera na drugim ekranie
+{} (no conectada)	{} (niepodłączony)
 Se ve al moverlo	Widoczny podczas ruchu
 Se ve siempre	Zawsze widoczny
 No se ve	Niewidoczny

@@ -4,6 +4,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyImpress: after an effect, the object can be dimmed with a colour, hidden, or hidden on the next click**, kept in PPTX and
+  ODP.
+- **The slide show settings choose the screen of the show and whether the presenter console appears**, for this computer.
+- **Duplicate (Shift+F3) can make each copy larger or smaller, and go from one colour to another**; Position and Size can count
+  from any corner, side or the centre, and turn the object around them.
+- **Header and Footer has a page for the printed notes and handouts**: header, footer, date (fixed or today's, in any format) and
+  page number. Handouts now show them too, and those of LibreOffice's ODP files are read and saved as it does.
+- **Position and Size sets the middle leg of a connector**, or its distance from the shapes, with a number.
+- **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
+
 ## [0.5.1-alpha] - 2026-12-23
 
 ### Fixed

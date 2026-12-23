@@ -2228,6 +2228,10 @@ Opciones de la transición…	Overgangsopties…
 Dibujar…	Tekenen…
 Otra	Andere
 Repetición, texto y sonido…	Herhaling, tekst en geluid…
+Después de la animación	Na de animatie
+No cambia	Geen wijziging
+Atenuar con un color	Dimmen met kleur
+Ocultar con el siguiente clic	Verbergen bij volgende klik
 Trayectoria	Bewegingspad
 10 veces	10 keer
 2 veces	2 keer
@@ -4385,6 +4389,7 @@ Encabezado de sección	Sectiekop
 Dos objetos	Twee inhouden
 Solo el título	Alleen titel
 A pantalla completa	Volledig scherm
+Transiciones y tiempos de las diapositivas	Dia-overgangen en tijden
 Al abrirlo	Bij openen
 De dos en dos	Twee aan twee
 De dos en dos, con la primera sola	Twee aan twee, de eerste alleen
@@ -4424,6 +4429,24 @@ Redondos	Rond
 Sin punta	Geen punt
 Pasar de diapositiva también con un clic	Ook met een klik van dia wisselen
 Puntero del ratón	Muisaanwijzer
+Desvío del tramo central del conector (cm)	Verschuiving van het middelste deel van de verbindingslijn (cm)
+Separación entre el conector y las formas (cm)	Afstand tussen de verbindingslijn en de vormen (cm)
+Arriba en el centro	Middenboven
+Centro a la izquierda	Midden links
+Centro a la derecha	Midden rechts
+Abajo en el centro	Middenonder
+Punto de base	Basispunt
+Alrededor de	Rond
+Aumento del ancho (cm)	Toename van de breedte (cm)
+Aumento del alto (cm)	Toename van de hoogte (cm)
+Cambiar el color de una copia a otra	Kleur van kopie tot kopie wijzigen
+Del color	Van kleur
+al color	naar kleur
+Notas y documentos	Notities en hand-outs
+Se ven al imprimir las notas y los documentos para el público.	Te zien bij het afdrukken van de notities en de hand-outs voor het publiek.
+Pantalla de la presentación	Scherm van de presentatie
+Consola del presentador en la otra pantalla	Presentatieconsole op het andere scherm
+{} (no conectada)	{} (niet aangesloten)
 Se ve al moverlo	Zichtbaar bij bewegen
 Se ve siempre	Altijd zichtbaar
 No se ve	Niet zichtbaar

@@ -1,5 +1,6 @@
 //! What the notes master says of a printed notes page: where the slide and the notes go, their
 //! letters, and the header, footer, date and page number.
+use crate::edit::FooterDate;
 use crate::{emu, placeholder};
 use ooxml::xml::Node;
 
@@ -14,7 +15,7 @@ pub struct NotesPage {
     pub letters: f32,
     pub header: String,
     pub footer: String,
-    pub date: bool,
+    pub date: Option<FooterDate>,
     pub number: bool,
     /// Number of the first slide.
     pub first: i64,
@@ -23,7 +24,7 @@ pub struct NotesPage {
 }
 impl Default for NotesPage {
     fn default() -> Self {
-        NotesPage { size: (540., 720.), slide: [54., 90., 432., 243.], body: [54., 346.5, 432., 283.5], font: None, letters: 12., header: String::new(), footer: String::new(), date: false, number: false, first: 1, numbers: vec![] }
+        NotesPage { size: (540., 720.), slide: [54., 90., 432., 243.], body: [54., 346.5, 432., 283.5], font: None, letters: 12., header: String::new(), footer: String::new(), date: None, number: false, first: 1, numbers: vec![] }
     }
 }
 
@@ -51,7 +52,7 @@ pub(crate) fn read(n: &Node, size: Option<(f32, f32)>) -> NotesPage {
             "body" => o.body = place.unwrap_or(o.body),
             "hdr" if !hidden("hdr") => o.header = text(),
             "ftr" if !hidden("ftr") => o.footer = text(),
-            "dt" if !hidden("dt") => o.date = true,
+            "dt" if !hidden("dt") => o.date = Some(date_of(s).unwrap_or_else(|| FooterDate::Fixed(text()))),
             "sldNum" if !hidden("sldNum") => o.number = true,
             _ => {}
         }
@@ -61,6 +62,13 @@ pub(crate) fn read(n: &Node, size: Option<(f32, f32)>) -> NotesPage {
         o.font = d.child("latin").and_then(|l| l.attr("typeface")).filter(|t| !t.is_empty() && !t.starts_with('+')).map(String::from);
     }
     o
+}
+
+/// The format of the first date that is always today's in a shape.
+fn date_of(s: &Node) -> Option<FooterDate> {
+    let fields = s.child("txBody").into_iter().flat_map(|b| b.all_items("p")).flat_map(|p| p.all_items("fld"));
+    let kind = fields.filter_map(|f| f.attr("type")?.strip_prefix("datetime")).next()?;
+    Some(FooterDate::Auto(kind.parse().ok().filter(|k| (1..=13).contains(k)).unwrap_or(1)))
 }
 
 /// That of a package, or how it is by default.

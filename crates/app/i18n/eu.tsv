@@ -2228,6 +2228,10 @@ Opciones de la transición…	Trantsizioaren aukerak…
 Dibujar…	Marraztu…
 Otra	Beste bat
 Repetición, texto y sonido…	Errepikapena, testua eta soinua…
+Después de la animación	Animazioaren ondoren
+No cambia	Ez da aldatzen
+Atenuar con un color	Ilundu kolore batekin
+Ocultar con el siguiente clic	Ezkutatu hurrengo klikean
 Trayectoria	Ibilbidea
 10 veces	10 aldiz
 2 veces	2 aldiz
@@ -4385,6 +4389,7 @@ Encabezado de sección	Sekzioaren goiburua
 Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
 A pantalla completa	Pantaila osoan
+Transiciones y tiempos de las diapositivas	Diapositiben trantsizioak eta denborak
 Al abrirlo	Irekitzean
 De dos en dos	Binaka
 De dos en dos, con la primera sola	Binaka, lehenengoa bakarrik
@@ -4424,6 +4429,24 @@ Redondos	Biribilak
 Sin punta	Puntarik gabe
 Pasar de diapositiva también con un clic	Aldatu diapositiba klik batekin ere
 Puntero del ratón	Saguaren erakuslea
+Desvío del tramo central del conector (cm)	Konektorearen erdiko zatiaren desbideratzea (cm)
+Separación entre el conector y las formas (cm)	Konektorearen eta formen arteko tartea (cm)
+Arriba en el centro	Goian erdian
+Centro a la izquierda	Erdian ezkerrean
+Centro a la derecha	Erdian eskuinean
+Abajo en el centro	Behean erdian
+Punto de base	Oinarri-puntua
+Alrededor de	Honen inguruan
+Aumento del ancho (cm)	Zabaleraren igoera (cm)
+Aumento del alto (cm)	Altueraren igoera (cm)
+Cambiar el color de una copia a otra	Aldatu kolorea kopia batetik bestera
+Del color	Kolore honetatik
+al color	kolore honetara
+Notas y documentos	Oharrak eta eskuorriak
+Se ven al imprimir las notas y los documentos para el público.	Oharrak eta publikoarentzako eskuorriak inprimatzean ikusten dira.
+Pantalla de la presentación	Aurkezpenaren pantaila
+Consola del presentador en la otra pantalla	Aurkezlearen kontsola beste pantailan
+{} (no conectada)	{} (konektatu gabe)
 Se ve al moverlo	Mugitzean ikusten da
 Se ve siempre	Beti ikusten da
 No se ve	Ez da ikusten

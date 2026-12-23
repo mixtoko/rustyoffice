@@ -2281,6 +2281,10 @@ Opciones de la transición…	Opções da transição…
 Dibujar…	Desenhar…
 Otra	Outra
 Repetición, texto y sonido…	Repetição, texto e som…
+Después de la animación	Depois da animação
+No cambia	Não muda
+Atenuar con un color	Esbater com uma cor
+Ocultar con el siguiente clic	Ocultar no clique seguinte
 Trayectoria	Trajetória
 10 veces	10 vezes
 2 veces	2 vezes
@@ -4449,6 +4453,7 @@ Encabezado de sección	Cabeçalho da secção
 Dos objetos	Dois conteúdos
 Solo el título	Só o título
 A pantalla completa	Em ecrã inteiro
+Transiciones y tiempos de las diapositivas	Transições e tempos dos diapositivos
 Al abrirlo	Ao abrir
 De dos en dos	Duas a duas
 De dos en dos, con la primera sola	Duas a duas, com a primeira sozinha
@@ -4488,6 +4493,24 @@ Redondos	Redondas
 Sin punta	Sem ponta
 Pasar de diapositiva también con un clic	Mudar de diapositivo também com um clique
 Puntero del ratón	Ponteiro do rato
+Desvío del tramo central del conector (cm)	Desvio do troço central do conector (cm)
+Separación entre el conector y las formas (cm)	Espaço entre o conector e as formas (cm)
+Arriba en el centro	Em cima ao centro
+Centro a la izquierda	Ao centro à esquerda
+Centro a la derecha	Ao centro à direita
+Abajo en el centro	Em baixo ao centro
+Punto de base	Ponto base
+Alrededor de	À volta de
+Aumento del ancho (cm)	Aumento da largura (cm)
+Aumento del alto (cm)	Aumento da altura (cm)
+Cambiar el color de una copia a otra	Mudar a cor de uma cópia para outra
+Del color	Da cor
+al color	à cor
+Notas y documentos	Notas e folhetos
+Se ven al imprimir las notas y los documentos para el público.	Vêem-se ao imprimir as notas e os folhetos para o público.
+Pantalla de la presentación	Ecrã da apresentação
+Consola del presentador en la otra pantalla	Consola do apresentador no outro ecrã
+{} (no conectada)	{} (não ligado)
 Se ve al moverlo	Vê-se ao mover
 Se ve siempre	Vê-se sempre
 No se ve	Não se vê

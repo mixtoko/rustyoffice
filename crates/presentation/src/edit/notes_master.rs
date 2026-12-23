@@ -59,7 +59,7 @@ impl Editor {
         // Header, footer, date and number: their places, in the corners.
         let (w, h) = x.size;
         let (cw, ch) = (w * 0.433, h * 0.05);
-        let places = [("hdr", !x.header.is_empty(), [0., 0., cw, ch], "l"), ("dt", x.date, [w - cw, 0., cw, ch], "r"), ("ftr", !x.footer.is_empty(), [0., h - ch, cw, ch], "l"), ("sldNum", x.number, [w - cw, h - ch, cw, ch], "r")];
+        let places = [("hdr", !x.header.is_empty(), [0., 0., cw, ch], "l"), ("dt", x.date.is_some(), [w - cw, 0., cw, ch], "r"), ("ftr", !x.footer.is_empty(), [0., h - ch, cw, ch], "l"), ("sldNum", x.number, [w - cw, h - ch, cw, ch], "r")];
         let mut flags = vec![];
         for (kind, on, place, side) in places {
             flags.push((kind, on));
@@ -78,15 +78,20 @@ impl Editor {
                 }
                 continue;
             }
+            let run = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
             let field = |id: &str, kind: &str, t: &str| format!("<{pa}:fld id=\"{{{id}}}\" type=\"{kind}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{t}</{pa}:t></{pa}:fld>");
             let body = match kind {
-                "dt" => field("1D8BD707-D9CF-40AE-B4C6-C98DA3205C09", "datetime1", &today_date()),
+                "dt" => match &x.date {
+                    Some(FooterDate::Fixed(s)) => run(s),
+                    Some(FooterDate::Auto(k)) => field("1D8BD707-D9CF-40AE-B4C6-C98DA3205C09", &format!("datetime{}", k.clamp(&1, &13)), &ooxml::tree::escape(&date_shown(*k))),
+                    None => String::new(),
+                },
                 "sldNum" => field("B6F15528-21DE-4FAA-801E-634DDDAF4B2B", "slidenum", "‹#›"),
-                _ => format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(text)),
+                _ => run(text),
             };
             let paragraph = format!("<{pa}:p>{body}</{pa}:p>");
             match has {
-                Some(id) if matches!(kind, "hdr" | "ftr") => {
+                Some(id) if matches!(kind, "hdr" | "ftr") || kind == "dt" && now.date != x.date => {
                     let p = a.from_text(&paragraph);
                     if let Some(b) = a.root.find_mut(id).and_then(|e| e.child_mut("txBody")) {
                         b.children.retain(|c| !matches!(c, Child::E(e) if e.is("p")));
@@ -153,13 +158,13 @@ mod tests {
         let before = e.notes_page();
         assert_eq!((before.letters, before.number, before.header.as_str()), (12., false, ""));
         let mut x = before.clone();
-        (x.letters, x.header, x.footer, x.number, x.date) = (18., "Course <1>".into(), "Foot".into(), true, true);
+        (x.letters, x.header, x.footer, x.number, x.date) = (18., "Course <1>".into(), "Foot".into(), true, Some(FooterDate::Auto(4)));
         x.slide = [100., 80., 340., 191.];
         x.font = Some("Georgia".into());
         e.set_notes_page(&x).unwrap();
         let same = |a: &NotesPage, b: &NotesPage| {
             assert!(a.slide.iter().zip(&b.slide).all(|(p, q)| (p - q).abs() < 0.1));
-            assert_eq!((a.letters, &a.font, &a.header, &a.footer, a.number, a.date), (b.letters, &b.font, &b.header, &b.footer, b.number, b.date));
+            assert_eq!((a.letters, &a.font, &a.header, &a.footer, a.number, &a.date), (b.letters, &b.font, &b.header, &b.footer, b.number, &b.date));
         };
         same(&e.notes_page(), &x);
         e.set_notes(0, "note").unwrap();
@@ -168,7 +173,7 @@ mod tests {
         same(&g.notes_page(), &x);
         same(&notes_page::of_package(&mut Package::from_bytes(b).unwrap()), &x);
         let mut y = g.notes_page();
-        (y.header, y.number) = (String::new(), false);
+        (y.header, y.number, y.date) = (String::new(), false, Some(FooterDate::Fixed("May & June".into())));
         g.set_notes_page(&y).unwrap();
         let mut h = Editor::new(g.bytes().unwrap()).unwrap();
         same(&h.notes_page(), &y);
