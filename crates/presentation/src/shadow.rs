@@ -73,6 +73,10 @@ impl Slide<'_, '_> {
     /// The shadow of a shape turned `rotation` degrees: its own, inherited or from its style.
     pub(crate) fn shadow(&self, sp: &[&Node], s: &Node, rotation: f32) -> Option<Shadow> {
         let (list, ph) = self.effect_list(sp, s)?;
+        self.shadow_in(list, ph, rotation)
+    }
+    /// That of a list of effects.
+    pub(crate) fn shadow_in(&self, list: &Node, ph: Option<Color>, rotation: f32) -> Option<Shadow> {
         let n = list.child("outerShdw")?;
         let (color, alpha) = self.theme.color_alpha(n, ph)?;
         let length = |k: &str| n.num::<f32>(k).filter(|v| v.is_finite()).map_or(0., |v| (v / crate::EMU).clamp(0., 1000.));

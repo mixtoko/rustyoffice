@@ -207,6 +207,7 @@ pub(crate) struct Zip<'b> {
     /// Pictures that were not in it, by a name that no entry of a file can have.
     made: HashMap<String, Made>,
     patterns: usize,
+    clearing: render::look::Clearing,
     /// Of those that stand for an object, what they are: whether they say nothing here, their size
     /// and their extension. And what may still be taken by the same one for several objects.
     stands: HashMap<String, Stand>,
@@ -240,7 +241,7 @@ impl<'b> Zip<'b> {
                 names.push(n.to_string());
             }
         }
-        Ok(Zip { z, names, remaining: 2 << 30, made: HashMap::new(), patterns: 0, stands: HashMap::new(), copies: crate::objects::MAX_COPIES, lower: None })
+        Ok(Zip { z, names, remaining: 2 << 30, made: HashMap::new(), patterns: 0, clearing: Default::default(), stands: HashMap::new(), copies: crate::objects::MAX_COPIES, lower: None })
     }
     /// The pattern as a picture to repeat, and the name it goes by from here on.
     pub fn pattern(&mut self, prst: &str, front: render::Color, behind: Option<render::Color>) -> Option<String> {
@@ -250,6 +251,15 @@ impl<'b> Zip<'b> {
             let b = render::pattern::picture(prst, front, behind).filter(|_| self.patterns < MAX_MADE)?;
             self.patterns += 1;
             self.made.insert(name.clone(), Made::Whole(b.to_vec()));
+        }
+        Some(name)
+    }
+    /// A picture without its transparent colour, and the name it goes by from here on.
+    pub fn cleared(&mut self, part: &str, colour: [u8; 3]) -> Option<String> {
+        let name = format!("\0clear {colour:02x?} {part}.png");
+        if !self.made.contains_key(&name) {
+            let b = self.read(part)?;
+            self.made.insert(name.clone(), Made::Whole(self.clearing.of(&b, colour)?));
         }
         Some(name)
     }

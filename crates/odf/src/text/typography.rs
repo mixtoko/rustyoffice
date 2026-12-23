@@ -429,7 +429,7 @@ pub fn settle_hyphenation(d: &mut Doc) {
 pub const DML_WASHOUT: &str = "<a:lum bright=\"70000\" contrast=\"-70000\"/>";
 /// Brightness, colours and transparency of an `a:blip`.
 pub fn dml_look(blip: &E) -> ooxml::picture::Look {
-    ooxml::picture::Look::said(|e, k| blip.child(&format!("a:{e}")).map(|e| e.attr(k).unwrap_or("").to_string()))
+    ooxml::picture::Look::said(|e, k| e.split('/').try_fold(blip, |n, e| n.child(&format!("a:{e}"))).map(|e| e.attr(k).unwrap_or("").to_string()))
 }
 /// A VML picture: Word's picture watermark sits behind the text, centred on the page.
 pub fn vml_picture(shape: &E, style: &str, mut im: Image) -> Image {
