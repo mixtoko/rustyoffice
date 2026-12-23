@@ -23,6 +23,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
+  the index already had.
+- **RustyWriter: a text box, a picture, an equation or a note put beside a list or date of a form went inside it** and spoiled it. Now it goes
+  next to it, and text can be typed before one that starts its paragraph. Lists and dates say what to do: "Choose an option", "Choose a date".
+- **RustyCalc: in a workbook with manual calculation, F9 did nothing after opening it** if its results were out of date.
+- ODT: an envelope saved as ODT had an empty page after it when it was opened again.
+- **Text from right to left in dialogs, comments and speaker notes** is typed, chosen and clicked where it is seen, as in the page. The arrows
+  and Home and End go by rows in the notes of a slide, and a double click selects a word there. Hebrew is no longer marked as misspelt.
+- RustyWriter: the list of styles was empty in a document just opened until something was typed, and undoing the loading of styles from
+  another file left them in the list.
+- RustyCalc: the actions of a pivot table, its charts and its timelines are in the menus, next to the slicers.
+- A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
+  take its protection away.
 - **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
   its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
 - **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges

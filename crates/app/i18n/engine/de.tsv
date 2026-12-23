@@ -187,7 +187,7 @@ forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
 tabla flotante colocada en el texto	schwebende Tabelle im Text platziert
 no se pudo leer una cabecera o un pie	eine Kopf- oder Fußzeile konnte nicht gelesen werden
-las macros no se ejecutan	Makros werden nicht ausgeführt
+las macros no se ejecutan; se conservan al guardar en este formato	Makros werden nicht ausgeführt; beim Speichern in diesem Format bleiben sie erhalten
 número no válido: {}	ungültige Zahl: {}
 celda no válida: {}	ungültige Zelle: {}
 {} necesita un valor	{} benötigt einen Wert
@@ -821,7 +821,7 @@ los objetos tienen que estar en el mismo texto	die Objekte müssen im selben Tex
 solo se agrupan formas e imágenes	nur Formen und Bilder lassen sich gruppieren
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	dort gibt es einen ausgeblendeten oder geschützten Bereich: blenden Sie ihn erst ein oder heben Sie den Schutz auf
 aquí no se puede poner una sección	hier kann kein Bereich stehen
-el texto está en una sección protegida	der Text steht in einem geschützten Bereich
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	der Text steht in einem geschützten Bereich: Schutz aufheben unter Einfügen > Benannte Bereiche
 esa sección ya no está	diesen Bereich gibt es nicht mehr
 la sección necesita un nombre	der Bereich braucht einen Namen
 la selección corta un índice o un campo: cógelo entero	die Auswahl zerschneidet ein Verzeichnis oder ein Feld: wählen Sie es ganz aus

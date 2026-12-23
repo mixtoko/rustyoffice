@@ -1651,7 +1651,7 @@ impl Document {
         let xml_of = |q: &mut Package, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
         let (comments, list) = read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended"));
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
-            warnings.insert("las macros no se ejecutan".into());
+            warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
         let e = Styles::read(est.as_ref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();

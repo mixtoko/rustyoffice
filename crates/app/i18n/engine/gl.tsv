@@ -183,7 +183,7 @@ forma antigua no visible	forma antiga non visible
 control de cambios mostrado como aceptado	control de cambios mostrado como aceptado
 tabla flotante colocada en el texto	táboa flotante colocada no texto
 no se pudo leer una cabecera o un pie	non se puido ler unha cabeceira ou un rodapé
-las macros no se ejecutan	as macros non se executan
+las macros no se ejecutan; se conservan al guardar en este formato	as macros non se executan; consérvanse ao gardar neste formato
 número no válido: {}	número non válido: {}
 celda no válida: {}	cela non válida: {}
 {} necesita un valor	{} precisa un valor
@@ -804,7 +804,7 @@ los objetos tienen que estar en el mismo texto	os obxectos teñen que estar no m
 solo se agrupan formas e imágenes	só se agrupan formas e imaxes
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aí hai unha sección agochada ou protexida: amósea ou desprotéxaa antes
 aquí no se puede poner una sección	aquí non se pode poñer unha sección
-el texto está en una sección protegida	o texto está nunha sección protexida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	o texto está nunha sección protexida: quítalle a protección en Inserir > Seccións con nome
 esa sección ya no está	esa sección xa non está
 la sección necesita un nombre	a sección precisa un nome
 la selección corta un índice o un campo: cógelo entero	a selección corta un índice ou un campo: cóllao enteiro

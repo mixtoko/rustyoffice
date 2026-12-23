@@ -1446,11 +1446,15 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         return Err(Error::Corrupt("no es una presentación".into()));
     }
     let rels = q.relationships(&primary);
+    let macros = q.names().any(|n| n.ends_with("vbaproject.bin"));
     let mut l = Reader::new(q, &x, &rels);
     let document = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     m.layers = l.layers.clone();
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
+    if macros {
+        m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
+    }
     let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let mut repeats = ooxml::Repeats::default();

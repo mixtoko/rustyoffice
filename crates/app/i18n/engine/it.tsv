@@ -187,7 +187,7 @@ forma antigua no visible	vecchia forma non mostrata
 control de cambios mostrado como aceptado	modifiche registrate mostrate come accettate
 tabla flotante colocada en el texto	tabella mobile inserita nel testo
 no se pudo leer una cabecera o un pie	un'intestazione o un piè di pagina non è stato letto
-las macros no se ejecutan	le macro non vengono eseguite
+las macros no se ejecutan; se conservan al guardar en este formato	le macro non vengono eseguite; si conservano salvando in questo formato
 número no válido: {}	numero non valido: {}
 celda no válida: {}	cella non valida: {}
 {} necesita un valor	{} richiede un valore
@@ -821,7 +821,7 @@ los objetos tienen que estar en el mismo texto	gli oggetti devono essere nello s
 solo se agrupan formas e imágenes	si raggruppano solo forme e immagini
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	lì c’è una sezione nascosta o protetta: prima mostrala o togli la protezione
 aquí no se puede poner una sección	qui non si può mettere una sezione
-el texto está en una sección protegida	il testo è in una sezione protetta
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	il testo è in una sezione protetta: togli la protezione in Inserisci > Sezioni con nome
 esa sección ya no está	quella sezione non c’è più
 la sección necesita un nombre	la sezione ha bisogno di un nome
 la selección corta un índice o un campo: cógelo entero	la selezione taglia un indice o un campo: prendilo per intero

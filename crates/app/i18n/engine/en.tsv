@@ -188,7 +188,7 @@ forma antigua no visible	old shape not shown
 control de cambios mostrado como aceptado	tracked changes shown as accepted
 tabla flotante colocada en el texto	floating table placed in the text
 no se pudo leer una cabecera o un pie	a header or footer could not be read
-las macros no se ejecutan	macros do not run
+las macros no se ejecutan; se conservan al guardar en este formato	macros do not run; they are kept when saving in this format
 número no válido: {}	invalid number: {}
 celda no válida: {}	invalid cell: {}
 {} necesita un valor	{} needs a value
@@ -822,7 +822,7 @@ los objetos tienen que estar en el mismo texto	the objects have to be in the sam
 solo se agrupan formas e imágenes	only shapes and pictures can be grouped
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	there is a hidden or protected section there: show it or unprotect it first
 aquí no se puede poner una sección	a section cannot go here
-el texto está en una sección protegida	the text is in a protected section
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	the text is in a protected section: remove the protection in Insert > Named Sections
 esa sección ya no está	that section is no longer there
 la sección necesita un nombre	the section needs a name
 la selección corta un índice o un campo: cógelo entero	the selection cuts an index or a field: take it whole

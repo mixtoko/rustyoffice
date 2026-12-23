@@ -187,7 +187,7 @@ forma antigua no visible	forma antiga que no es veu
 control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
 tabla flotante colocada en el texto	taula flotant posada al text
 no se pudo leer una cabecera o un pie	no s'ha pogut llegir una capçalera o un peu de pàgina
-las macros no se ejecutan	les macros no s'executen
+las macros no se ejecutan; se conservan al guardar en este formato	les macros no s'executen; es conserven en desar en aquest format
 número no válido: {}	número no vàlid: {}
 celda no válida: {}	cel·la no vàlida: {}
 {} necesita un valor	{} necessita un valor
@@ -821,7 +821,7 @@ los objetos tienen que estar en el mismo texto	els objectes han de ser al mateix
 solo se agrupan formas e imágenes	només s’agrupen formes i imatges
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aquí hi ha una secció amagada o protegida: mostreu-la o desprotegiu-la abans
 aquí no se puede poner una sección	aquí no es pot posar una secció
-el texto está en una sección protegida	el text és en una secció protegida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	el text és en una secció protegida: traieu la protecció a Insereix > Seccions amb nom
 esa sección ya no está	aquesta secció ja no hi és
 la sección necesita un nombre	la secció necessita un nom
 la selección corta un índice o un campo: cógelo entero	la selecció talla un índex o un camp: agafeu-lo sencer

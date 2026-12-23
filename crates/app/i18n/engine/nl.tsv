@@ -183,7 +183,7 @@ forma antigua no visible	oude vorm niet weergegeven
 control de cambios mostrado como aceptado	bijgehouden wijzigingen als geaccepteerd weergegeven
 tabla flotante colocada en el texto	zwevende tabel in de tekst geplaatst
 no se pudo leer una cabecera o un pie	een kop- of voettekst kon niet worden gelezen
-las macros no se ejecutan	macro's worden niet uitgevoerd
+las macros no se ejecutan; se conservan al guardar en este formato	macro's worden niet uitgevoerd; ze blijven behouden bij opslaan in deze indeling
 número no válido: {}	ongeldig getal: {}
 celda no válida: {}	ongeldige cel: {}
 {} necesita un valor	{} heeft een waarde nodig
@@ -804,7 +804,7 @@ los objetos tienen que estar en el mismo texto	de objecten moeten in dezelfde te
 solo se agrupan formas e imágenes	alleen vormen en afbeeldingen kunnen worden gegroepeerd
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	daar is een verborgen of beveiligde sectie: geef deze eerst weer of hef de beveiliging op
 aquí no se puede poner una sección	hier kan geen sectie worden geplaatst
-el texto está en una sección protegida	de tekst staat in een beveiligde sectie
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	de tekst staat in een beveiligde sectie: verwijder de beveiliging via Invoegen > Benoemde secties
 esa sección ya no está	die sectie is er niet meer
 la sección necesita un nombre	de sectie heeft een naam nodig
 la selección corta un índice o un campo: cógelo entero	de selectie doorsnijdt een index of een veld: selecteer het in zijn geheel

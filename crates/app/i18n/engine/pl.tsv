@@ -183,7 +183,7 @@ forma antigua no visible	dawny kształt niewidoczny
 control de cambios mostrado como aceptado	zarejestrowane zmiany pokazano jako zaakceptowane
 tabla flotante colocada en el texto	pływającą tabelę umieszczono w tekście
 no se pudo leer una cabecera o un pie	nie udało się odczytać główki lub stopki
-las macros no se ejecutan	makra nie są uruchamiane
+las macros no se ejecutan; se conservan al guardar en este formato	makra nie są uruchamiane; zostają zachowane przy zapisie w tym formacie
 número no válido: {}	nieprawidłowa liczba: {}
 celda no válida: {}	nieprawidłowa komórka: {}
 {} necesita un valor	{} wymaga wartości
@@ -804,7 +804,7 @@ los objetos tienen que estar en el mismo texto	obiekty muszą znajdować się w 
 solo se agrupan formas e imágenes	grupować można tylko kształty i obrazy
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	jest tam ukryta lub chroniona sekcja: najpierw ją pokaż lub usuń jej ochronę
 aquí no se puede poner una sección	nie można tutaj umieścić sekcji
-el texto está en una sección protegida	tekst znajduje się w chronionej sekcji
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	tekst znajduje się w chronionej sekcji: usuń ochronę w Wstaw > Nazwane sekcje
 esa sección ya no está	tej sekcji już nie ma
 la sección necesita un nombre	sekcja musi mieć nazwę
 la selección corta un índice o un campo: cógelo entero	zaznaczenie przecina spis lub pole: zaznacz całość
