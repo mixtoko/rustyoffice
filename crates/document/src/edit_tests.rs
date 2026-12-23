@@ -769,6 +769,39 @@ fn copied_text_takes_its_comments() {
     assert_eq!(all(&e), two);
 }
 #[test]
+fn copying_thousands_of_comments() {
+    const N: usize = 6000;
+    let mut e = editor_with(&p("uno dos"));
+    e.set_comment((pos_at(&e, 0, 0), pos_at(&e, 0, 3)), "nota").unwrap();
+    e.resolve_comment((e.start(), e.start()), 0, true).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let text = |q: &mut ooxml::Package, n: &str| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap();
+    let id = e.doc.comments[0].id.clone();
+    let again = |s: &str, from: &str, to: &str, new: &dyn Fn(usize, &str) -> String| {
+        let (i, j) = (s.find(from).unwrap(), s.rfind(to).unwrap() + to.len());
+        format!("{}{}{}", &s[..i], (0..N).map(|k| new(k, &s[i..j])).collect::<String>(), &s[j..])
+    };
+    let numbered = |k: usize, x: &str| x.replace(&format!("w:id=\"{id}\""), &format!("w:id=\"{}\"", k + 10));
+    let body = again(&text(&mut q, "word/document.xml"), "<w:p>", "</w:p>", &numbered);
+    q.set("word/document.xml", body.into_bytes());
+    let all = text(&mut q, "word/comments.xml");
+    let i = all.find("paraId=\"").unwrap() + 8;
+    let para = all[i..i + 8].to_string();
+    let own = |k: usize, x: &str| x.replace(&para, &format!("{:08X}", k + 1));
+    q.set("word/comments.xml", again(&all, "<w:comment ", "</w:comment>", &|k, x| own(k, &numbered(k, x))).into_bytes());
+    let ext = text(&mut q, "word/commentsExtended.xml");
+    q.set("word/commentsExtended.xml", again(&ext, "<w15:commentEx ", "/>", &own).into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    assert_eq!((e.doc.comments.len(), e.doc.comments.iter().filter(|c| c.resolved).count()), (N, N));
+    let whole = e.whole_text(e.start().p).unwrap();
+    let t = testdir::CpuTimer::start();
+    let clip = e.copy(whole).unwrap();
+    e.paste((whole.1, whole.1), &clip).unwrap();
+    let d = t.elapsed();
+    assert_eq!((e.doc.comments.len(), e.doc.comments.iter().filter(|c| c.resolved).count()), (2 * N, 2 * N));
+    assert!(d.as_secs_f32() < 2., "{d:?}");
+}
+#[test]
 fn copying_part_of_an_index_with_text() {
     let field = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
     let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/></w:docPartObj></w:sdtPr><w:sdtContent><w:p><w:pPr><w:pStyle w:val=\"T1\"/></w:pPr>{}<w:r><w:instrText>TOC \\h</w:instrText></w:r>{}<w:r><w:t>capa</w:t></w:r></w:p><w:p><w:r><w:t>capb</w:t></w:r>{}</w:p></w:sdtContent></w:sdt>", field("begin"), field("separate"), field("end"));

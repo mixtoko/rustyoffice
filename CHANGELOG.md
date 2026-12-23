@@ -20,6 +20,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the actions of a pivot table, its charts and its timelines are in the menus, next to the slicers.
 - A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
   take its protection away.
+- ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
 
 ## [0.6.0-alpha] - 2026-12-23
 
@@ -63,9 +64,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A file that was opened and then deleted, renamed or taken away can be edited and saved elsewhere** also on Windows and when it was
   in a memory stick or another disk that can be taken out, which is not kept busy: what is kept is a copy.
 - What a format does not keep is asked about before writing the file, also when it is added later, once for each thing.
-- **The emoji panel, dictation, the touch keyboard and programs that expand abbreviations write in the document** on Windows.
-  They wrote nothing, and neither did the same accent pressed twice (`´´`, `^^`). On macOS it is made in the same way, but has not been
-  seen working yet.
+- **The emoji panel, dictation, the touch keyboard and programs that expand abbreviations write in the document** on Windows and macOS.
+  They wrote nothing. On Windows, neither did the same accent pressed twice (`´´`, `^^`).
 - **Windows: windows have the icon of their application** in the title bar, the taskbar and Alt+Tab.
 - **Windows and macOS: a new window fits on the screen**: on a laptop at 150 %, its bottom was under the taskbar.
 - **Shortcuts work with Greek, Cyrillic, Arabic and Hebrew keyboards**: Ctrl+S did nothing with them.

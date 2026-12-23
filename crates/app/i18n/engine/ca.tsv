@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Una tau
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Una taula dinàmica pren les dades de fora del llibre: en ODS es guarda com a dades normals.
 Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda en ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algun salt de paràgraf suprimit queda a l'ODT sense marcar com a suprimit.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Els canvis de format registrats dins de text suprimit no es desen a l'ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
