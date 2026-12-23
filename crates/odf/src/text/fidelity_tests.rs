@@ -693,7 +693,14 @@ fn loose_lines_are_those_the_file_says() {
     assert_eq!(of(kept.clone()), Some(true));
     // And both ways survive a trip.
     assert_eq!(of(from_docx(&to_docx(&kept).unwrap().bytes).unwrap().bytes), Some(true));
-    assert_eq!(of(from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes), Some(false));
+    let loose = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+    assert_eq!(of(loose.clone()), Some(false));
+    // Ours up to 0.5.0 did not say that there were none.
+    let mut q = ooxml::Package::from_bytes(loose).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    assert!(s.contains(r#" fo:widows="0" fo:orphans="0""#), "{s}");
+    q.set("styles.xml", s.replace(r#" fo:widows="0" fo:orphans="0""#, "").into_bytes());
+    assert_eq!(of(q.write().unwrap()), Some(true));
 }
 
 /// Two tables in a row are not joined in Word, and are again in a row on the way back.

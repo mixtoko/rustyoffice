@@ -458,8 +458,11 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
         }
-        // Word does not leave loose lines unless told to, and ODF does.
-        self.doc.default_pp.widow_control.get_or_insert(false);
+        // Word does not leave loose lines unless told to, and ODF does. Ours always say it since 0.5.1:
+        // one that does not is older, and was made without loose lines.
+        let meta = self.meta.child("office:meta").unwrap_or(self.meta);
+        let ours = meta.child("meta:generator").is_some_and(|g| g.text().trim().starts_with("RustyOffice"));
+        self.doc.default_pp.widow_control.get_or_insert(ours);
         // Without a direction of its own, a paragraph has that of the page.
         let page = self.master_page("Standard").or(self.master_pages.first().copied()).and_then(|m| m.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         if self.doc.default_pp.rtl.is_none() && page.and_then(|l| l.child("style:page-layout-properties")).is_some_and(right_to_left) {
