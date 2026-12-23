@@ -45,6 +45,22 @@ fn the_fill_of_a_group_is_that_of_its_shapes() {
     kept(&g, &["draw:fill-color=\"#12ab34\""], &["<a:srgbClr val=\"12AB34\""]);
 }
 
+/// As those that PowerPoint's Designer puts under a slide: they have the colour of the background, not that of their style.
+#[test]
+fn a_shape_filled_with_the_background_has_its_colour() {
+    let style = r#"</p:spPr><p:style><a:lnRef idx="0"><a:srgbClr val="AB12CD"/></a:lnRef><a:fillRef idx="1"><a:srgbClr val="AB12CD"/></a:fillRef><a:effectRef idx="0"><a:srgbClr val="AB12CD"/></a:effectRef><a:fontRef idx="minor"><a:srgbClr val="AB12CD"/></a:fontRef></p:style>"#;
+    let s = shape("", RECT, "", "").replacen("</p:spPr>", style, 1);
+    let odp = |bg: &str, s: &str| {
+        let b = relayout(&deck(s), &|n, x| if n == "ppt/slides/slide1.xml" { x.replacen("<p:cSld>", &format!("<p:cSld>{bg}"), 1) } else { x });
+        part(&super::from_pptx(&b).unwrap().bytes, "content.xml")
+    };
+    let bg = r#"<p:bg><p:bgPr><a:solidFill><a:srgbClr val="12AB34"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"#;
+    let with = s.replacen("<p:sp>", r#"<p:sp useBgFill="1">"#, 1);
+    let (plain, own) = (odp(bg, &s), odp(bg, &with));
+    assert!(plain.contains("draw:fill-color=\"#ab12cd\""), "{plain}");
+    assert!(!own.contains("draw:fill-color=\"#ab12cd\"") && own.matches("draw:fill-color=\"#12ab34\"").count() > plain.matches("draw:fill-color=\"#12ab34\"").count(), "{own}");
+}
+
 #[test]
 fn hidden_shapes_and_groups_stay_hidden() {
     kept(&shape(r#" hidden="1""#, RECT, "", ""), &["draw:name=\"S\" drawooo:display=\"none\""], &["name=\"S\" hidden=\"1\""]);

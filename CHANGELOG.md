@@ -21,11 +21,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **Slides made with PowerPoint's Designer are seen with their background**: the shape it puts over the whole slide, filled with the
+  background, was painted with the colour of its style. The same when saving them as ODP.
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
   comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
   brings them back after saving. What an earlier version left in a file stays there, as does a tracked deletion until it is
-  accepted. A PDF
-  has only what is seen.
+  accepted. A PDF has only what is seen.
 - **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed
   that sheet empty, although nothing was lost. Opening one of those says so, and saving it repairs it.
 - **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
