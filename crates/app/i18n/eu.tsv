@@ -4612,6 +4612,8 @@ Celdas enteras	Gelaxka osoak
 En las fórmulas	Formuletan
 Celdas enteras o en las fórmulas	Gelaxka osoak edo formuletan
 relleno::Patrón	Eredua
+no hay celdas ni una tabla en el portapapeles	arbelean ez dago ez gelaxkarik ez taularik
+Pegar como hoja incrustada	Itsatsi kapsulatutako orri gisa
 Ver las filas de este valor	Ikusi balio honen errenkadak
 Fondo de los datos	Datuen atzeko planoa
 Mostrar en la leyenda	Erakutsi legendan
@@ -4629,3 +4631,5 @@ Encuadernación	Koadernaketa
 Márgenes	Marjinak
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
 No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro pasahitza
+«{}» no guardará todo lo que tiene el documento	«{}» fitxategiak ez du dokumentuak duen guztia gordeko
+Imprimir los comentarios al final	Inprimatu iruzkinak amaieran

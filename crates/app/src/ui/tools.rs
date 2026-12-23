@@ -935,7 +935,7 @@ mod tests {
     }
 
     #[test]
-    fn text_to_rtf_is_a_copy() {
+    fn a_new_text_is_the_rtf_it_is_saved_as() {
         let d = testdir::TempDir::new("rtf");
         std::fs::create_dir_all(&d).unwrap();
         let mut b = Bench::new();
@@ -947,7 +947,14 @@ mod tests {
         b.app.save_to(id, d.join("a.rtf"));
         let r = std::fs::read_to_string(d.join("a.rtf")).unwrap();
         assert!(r.starts_with("{\\rtf1") && r.contains("A\\u241?o \\{1\\}"), "{r}");
-        assert!(b.app.tabs[b.app.current].is_modified(), "the document is still the unsaved one");
+        let p = &b.app.tabs[b.app.current];
+        assert!(!p.is_modified() && p.path == d.join("a.rtf"));
+        // One that has its own file leaves a copy, and goes on with it.
+        b.app.save_to(id, d.join("b.docx"));
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.app.save_to(id, d.join("c.rtf"));
+        let p = &b.app.tabs[b.app.current];
+        assert!(p.is_modified() && p.path == d.join("b.docx") && d.join("c.rtf").exists());
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

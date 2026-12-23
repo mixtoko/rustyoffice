@@ -183,3 +183,101 @@ fn empty_files_open_as_new_ones() {
         assert!(matches!(b.app.view(), Some(View::Error(e)) if e == "El archivo está vacío."), "{name}");
     }
 }
+
+/// A new document saved as a text, a page or a CSV is that file from then on.
+#[test]
+fn a_new_document_becomes_the_text_file_it_is_saved_as() {
+    let d = testdir::TempDir::new("file-becomes");
+    for (name, new) in [("a.txt", App::new_document as fn(&mut App)), ("a.md", App::new_document), ("a.html", App::new_document), ("a.rtf", App::new_document), ("a.csv", App::new_workbook), ("a.tsv", App::new_workbook)] {
+        let p = d.join(name);
+        let mut b = Bench::new();
+        new(&mut b.app);
+        b.wait();
+        edited(&mut b);
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, p.clone());
+        let t = &b.app.tabs[0];
+        assert!(b.app.prompt.is_none() && t.path == p && t.title == name && !t.is_modified(), "{name}: {:?} {:?}", t.note, b.app.prompt.as_ref().map(|p| &p.detail));
+        let before = std::fs::read(&p).unwrap();
+        // Saved again, twice, with nothing to ask.
+        for _ in 0..2 {
+            edited(&mut b);
+            assert!(b.app.tabs[0].is_modified());
+            assert!(b.app.make(Action::Save).is_none() && b.app.prompt.is_none(), "{name}");
+            assert!(!b.app.tabs[0].is_modified(), "{name}: {:?}", b.app.tabs[0].note);
+        }
+        let after = std::fs::read(&p).unwrap();
+        assert!(after.len() > before.len(), "{name}");
+        // And it is read back.
+        let mut c = Bench::new();
+        c.app.open(p.clone());
+        c.wait();
+        assert!(matches!(c.app.view(), Some(View::Word(_) | View::Sheet(_))), "{name}");
+        // An RTF that was opened is still not written over.
+        if name == "a.rtf" {
+            edited(&mut c);
+            assert!(matches!(c.app.make(Action::Save), Some(WindowCommand::SaveAs { .. })));
+            assert_eq!(std::fs::read(&p).unwrap(), after);
+        }
+    }
+}
+
+#[test]
+fn what_a_text_file_does_not_keep_is_said_before() {
+    let d = testdir::TempDir::new("file-becomes-less");
+    let p = d.join("a.txt");
+    let mut b = Bench::new();
+    b.app.new_document();
+    b.wait();
+    edited(&mut b);
+    b.app.make(Action::Bold);
+    edited(&mut b);
+    let i = b.app.current;
+    let id = b.app.tabs[i].id;
+    b.app.save_to(id, p.clone());
+    let q = b.app.prompt.as_ref().unwrap();
+    assert!(q.detail.contains("sin formato") && !p.exists(), "{}", q.detail);
+    b.app.reply(Action::Cancelled);
+    assert!(b.app.tabs[i].is_modified() && b.app.tabs[i].path.as_os_str().is_empty());
+    b.app.save_to(id, p.clone());
+    b.app.reply(answers(&b)[1]);
+    assert!(p.exists() && b.app.tabs[i].path == p && !b.app.tabs[i].is_modified());
+    // A workbook with more sheets than fit is still another thing: a copy.
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    edited(&mut b);
+    b.app.make(Action::NewSheet);
+    let (id, p) = (b.app.tabs[0].id, d.join("b.csv"));
+    b.app.save_to(id, p.clone());
+    assert!(p.exists() && b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
+}
+
+/// What is seen of a number may be less than what there is: a workbook that is left in a CSV leaves all of it,
+/// from the first time, in the file the later ones go on with.
+#[test]
+fn a_new_workbook_leaves_whole_numbers_in_its_csv() {
+    let d = testdir::TempDir::new("file-whole-numbers");
+    let write = |b: &mut Bench, r: u32, s: &str| b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(r, 0, s.into())])).unwrap();
+    for (name, sep) in [("a.csv", ";"), ("a.tsv", "\t")] {
+        let p = d.join(name);
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        write(&mut b, 0, "3,14159265358979");
+        write(&mut b, 1, "'007");
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(0, 1, "1234,56".into())])).unwrap();
+        b.app.sheet_view().unwrap().go_to_cell(0, 1);
+        b.app.make(Action::Decimals(-1));
+        b.app.make(Action::Decimals(-1));
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, p.clone());
+        assert!(b.app.tabs[0].path == p && !b.app.tabs[0].is_modified());
+        let read = || std::fs::read_to_string(&p).unwrap().trim_start_matches('\u{feff}').to_string();
+        let first = read();
+        assert!(first.contains("3,14159265358979") && first.contains("1234,56") && first.contains(&format!("007{sep}")), "{first}");
+        write(&mut b, 2, "z");
+        b.app.make(Action::Save);
+        assert_eq!(read(), format!("{first}z{sep}\r\n"));
+    }
+}

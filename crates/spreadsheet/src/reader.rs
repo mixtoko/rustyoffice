@@ -133,6 +133,28 @@ struct ReadState<'a> {
     logos: &'a std::cell::RefCell<ooxml::header_pictures::Known>,
     /// And the other ones.
     pictures: &'a std::cell::RefCell<Pictures>,
+    /// The pivot tables already read, by their part.
+    pivots: &'a std::cell::RefCell<std::collections::HashMap<String, PivotPart>>,
+}
+
+/// What a sheet keeps of the part of a pivot table. In a damaged file many sheets can have the
+/// same one, that may be large.
+#[derive(Clone, Default)]
+struct PivotPart {
+    range: Option<Range>,
+    layout: Option<Arc<crate::pivot_layout::Layout>>,
+    buttons: Option<(String, String, Vec<String>)>,
+}
+impl PivotPart {
+    /// `charts`: with the names of the fields, that only the buttons of pivot charts need.
+    fn read(p: &mut Package, part: &str, charts: bool) -> PivotPart {
+        let Ok(t) = p.xml(part) else { return PivotPart::default() };
+        let range = t.child("location").and_then(|n| Range::read(n.attr("ref")?));
+        let mut fields = vec![];
+        let layout = range.and_then(|g| crate::pivot_layout::read(p, part, &t, g, charts.then_some(&mut fields))).map(Arc::new);
+        let buttons = charts.then(|| crate::pivot_charts::buttons(part, &t, &fields));
+        PivotPart { range, layout, buttons }
+    }
 }
 
 impl ReadState<'_> {
@@ -248,6 +270,8 @@ impl ReadState<'_> {
                         }
                     }
                     let (formulas, rich) = (h.formulas.len(), self.rich.borrow().len());
+                    // Not at all, or until the row ends.
+                    #[allow(clippy::while_immutable_condition)]
                     while !repeated {
                         match l.next()? {
                             Ev::Open if l.name() == b"c" => {
@@ -531,7 +555,7 @@ impl ReadState<'_> {
     }
     fn sheet(&self, p: &mut Package, part: &str, h: &mut Sheet) -> Result<(), Error> {
         let (mut drawing, mut logos) = (None, None);
-        let (mut notes, mut controls) = (None, None);
+        let (mut notes, mut controls, mut objects) = (None, None, None);
         let mut tables = vec![];
         p.with_part(part, |r| {
             let mut l = Reader::new(r)?;
@@ -586,6 +610,7 @@ impl ReadState<'_> {
                             }
                             b"pageSetup" => {
                                 h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
+                                h.print.comments = n.attr("cellComments") == Some("atEnd");
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
@@ -707,10 +732,11 @@ impl ReadState<'_> {
                                     h.warnings.push("regla de formato condicional no compatible".into());
                                 }
                             }
-                            b"oleObjects" => h.warnings.push("controles u objetos incrustados no visibles".into()),
+                            b"oleObjects" => objects = Some(n),
                             b"controls" => controls = Some(n),
                             // As Excel wraps them.
                             b"AlternateContent" if n.find("controls").is_some() => controls = Some(n),
+                            b"AlternateContent" if n.find("oleObjects").is_some() => objects = Some(n),
                             b"legacyDrawing" => notes = n.rel("id").map(String::from),
                             _ => {}
                         }
@@ -729,8 +755,22 @@ impl ReadState<'_> {
         if let Some(id) = logos {
             h.print.logos = Arc::new(crate::logos::read(p, &mut self.logos.borrow_mut(), &self.rels, &id));
         }
-        if let Some(r) = notes.and_then(|i| self.rels.get(&i)).filter(|r| !r.external) {
+        let drawn = notes.and_then(|i| self.rels.get(&i)).filter(|r| !r.external);
+        if let Some(r) = drawn {
             h.controls = Arc::new(ooxml::form_controls::read(p, &r.target, &self.rels, controls.as_ref()).unwrap_or_default());
+        }
+        if let Some(n) = objects {
+            let found = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n, &mut self.pictures.borrow_mut());
+            let v = found.objects;
+            if found.missed {
+                h.warnings.push("controles u objetos incrustados no visibles".into());
+            }
+            let all = Arc::make_mut(&mut h.controls);
+            let mixed = !all.is_empty() && !v.is_empty();
+            all.extend(v);
+            if let Some(r) = drawn.filter(|_| mixed) {
+                ooxml::sheet_objects::sort(p, &r.target, all);
+            }
         }
         // The ActiveX ones are not among them.
         if let Some(n) = controls {
@@ -748,17 +788,11 @@ impl ReadState<'_> {
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
             tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
+                let t = self.pivots.borrow_mut().entry(r.target.clone()).or_insert_with(|| PivotPart::read(p, &r.target, charts)).clone();
+                h.pivot_layouts.extend(t.layout);
+                h.pivot_buttons.extend(t.buttons);
                 // If it is not known where it is, the whole sheet is protected.
-                let table = p.xml(&r.target).ok();
-                let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
-                let mut fields = vec![];
-                if let (Some(t), Some(g)) = (&table, g) {
-                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g, charts.then_some(&mut fields)).map(Arc::new));
-                }
-                if let Some(t) = table.as_ref().filter(|_| charts) {
-                    h.pivot_buttons.push(crate::pivot_charts::buttons(&r.target, t, &fields));
-                }
-                h.pivots.push(g.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
+                h.pivots.push(t.range.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());
             }
         }
@@ -1119,11 +1153,12 @@ impl Workbook {
         let mut repeats = ooxml::Repeats::default();
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
         let pictures = std::cell::RefCell::new(Pictures::new(MAX_PICTURES));
+        let pivots = Default::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {

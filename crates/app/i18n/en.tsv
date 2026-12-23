@@ -4677,6 +4677,8 @@ Celdas enteras	Entire cells
 En las fórmulas	In formulas
 Celdas enteras o en las fórmulas	Entire cells or in formulas
 relleno::Patrón	Pattern
+no hay celdas ni una tabla en el portapapeles	there are no cells or table on the clipboard
+Pegar como hoja incrustada	Paste as Embedded Sheet
 Ver las filas de este valor	Show the Rows of This Value
 Fondo de los datos	Plot Area Fill
 Mostrar en la leyenda	Show in the Legend
@@ -4694,3 +4696,5 @@ Encuadernación	Binding
 Márgenes	Margins
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice has this file open ({}): meanwhile it is not saved automatically
 No se ha guardado: elige otra vez la contraseña	Not saved: choose the password again
+«{}» no guardará todo lo que tiene el documento	“{}” will not keep everything the document has
+Imprimir los comentarios al final	Print the comments at the end
