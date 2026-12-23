@@ -462,7 +462,7 @@ impl Engine<'_> {
     }
     fn image_part(&mut self, target: &str) -> Option<Arc<Vec<u8>>> {
         if !self.images.contains_key(target) {
-            let b = self.q.part(target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining).map(Arc::new);
+            let b = self.q.shared(target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining);
             self.remaining -= b.as_ref().map_or(0, |b| b.len());
             if b.is_none() {
                 let ext = target.rsplit('.').next().unwrap_or("").to_uppercase();

@@ -206,7 +206,8 @@ impl Editor {
         let (mut a, mut b) = self.normalized(sel);
         if a == b {
             let t = self.logical(a.p);
-            a.i = skip(&t, (a.i as usize + 1).min(t.len()), -1, true) as u32;
+            let i = a.i as usize;
+            a.i = skip(&t, i + t[i..].chars().next().map_or(0, char::len_utf8), -1, true) as u32;
             b.i = skip(&t, a.i as usize, 1, true) as u32;
             while b.i > a.i && t[..b.i as usize].ends_with(' ') {
                 b.i -= 1;

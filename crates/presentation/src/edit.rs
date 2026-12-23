@@ -95,6 +95,8 @@ const P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU: f32 = 12_700.;
 const MAX_SLIDES: usize = 5000;
+/// Bytes that what can be undone may take.
+const MAX_WEIGHT: usize = 128 << 20;
 /// Slide and relationship identifiers left free for what an editing session adds.
 const ID_ROOM: u32 = 1 << 20;
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
@@ -145,6 +147,10 @@ struct State {
     fonts: Arc<Vec<Arc<carry_fonts::Family>>>,
 }
 impl Slide {
+    fn weight(&self) -> usize {
+        let trees = self.x.as_ref().map_or(0, |x| x.0.root.weight() + x.1.root.weight());
+        std::mem::size_of::<Slide>() + trees + self.notes.as_ref().map_or(0, |n| n.root.weight())
+    }
     fn same(&self, o: &Slide) -> bool {
         let read = match (&self.x, &o.x) {
             (Some(a), Some(b)) => a.0.root == b.0.root && a.1.root == b.1.root,
@@ -157,6 +163,22 @@ fn kept<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
     a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr)
 }
 impl State {
+    /// Bytes of its slides that `o` does not have.
+    fn weight_without(&self, o: &State) -> usize {
+        let alone = |a: &[Arc<Slide>], b: &[Arc<Slide>]| {
+            let mut b_has = None;
+            let mut n = 0;
+            for (_, d) in a.iter().enumerate().filter(|(i, d)| !b.get(*i).is_some_and(|x| Arc::ptr_eq(x, d))) {
+                // They moved: a slide that went in or out.
+                let has = b_has.get_or_insert_with(|| b.iter().map(Arc::as_ptr).collect::<HashSet<_>>());
+                if !has.contains(&Arc::as_ptr(d)) {
+                    n += d.weight();
+                }
+            }
+            n
+        };
+        alone(&self.slides, &o.slides) + alone(&self.masters, &o.masters)
+    }
     /// Whether nothing is different, though something was written again.
     fn same(&self, o: &State) -> bool {
         let all = |a: &[Arc<Slide>], b: &[Arc<Slide>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b) || a.same(b));
@@ -175,6 +197,8 @@ struct Step {
     before: State,
     /// Typing in this body: what is typed next is merged.
     opened: Option<(u64, u32)>,
+    /// Bytes of what only it keeps: known when there is another step after it.
+    weight: usize,
 }
 /// Master layout for new slides.
 #[derive(Clone, Debug)]
@@ -211,6 +235,8 @@ pub struct Editor {
     kinds: Tree,
     state: State,
     done: Vec<Step>,
+    /// Inside operations made of several steps, one inside another.
+    gathering: usize,
     undone: Vec<Step>,
     next: u64,
     base: u64,
@@ -417,6 +443,7 @@ impl Editor {
             kinds,
             state: State { slides, ..Default::default() },
             done: vec![],
+            gathering: 0,
             undone: vec![],
             next: 1,
             base: 0,
@@ -666,12 +693,32 @@ impl Editor {
             self.next += 1;
             return;
         }
-        self.done.push(Step { id: self.next, before: self.state.clone(), opened: key });
+        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, weight: 0 });
         self.next += 1;
-        // Many slides and many steps take room: fewer are kept.
+        self.forget_old_steps(MAX_WEIGHT);
+    }
+    fn push_step(&mut self, p: Step) {
+        if let Some(u) = self.done.last_mut() {
+            u.weight = u.before.weight_without(&p.before);
+        }
+        self.done.push(p);
+    }
+    /// Many slides and many steps take room, and so do slides with a lot in them: fewer steps are
+    /// kept. In the middle of an operation all are: it may have to be undone.
+    fn forget_old_steps(&mut self, most: usize) {
+        if self.gathering > 0 {
+            return;
+        }
         let max = (200_000 / self.state.slides.len().max(1)).clamp(20, 500);
-        while self.done.len() > max {
-            self.base = self.done.remove(0).id;
+        let mut total: usize = self.done.iter().map(|p| p.weight).sum();
+        let old = self.done.iter().enumerate().take_while(|(i, p)| {
+            let more = self.done.len() - i > max || total > most && i + 1 < self.done.len();
+            total -= p.weight;
+            more
+        });
+        let n = old.count();
+        if let Some(p) = self.done.drain(..n).last() {
+            self.base = p.id;
         }
     }
     /// Makes a whole change; if it fails, everything stays as it was.
@@ -714,13 +761,16 @@ impl Editor {
     /// Several changes undone at once.
     pub fn group<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
         self.close_group();
-        let n = self.done.len();
+        // By their number: how many there are does not change once the oldest ones go.
+        let mark = self.next;
+        self.gathering += 1;
         let r = f(self);
-        if self.done.len() > n + 1 {
-            let last = self.done.last().map_or(0, |p| p.id);
-            self.done.truncate(n + 1);
-            self.done[n].id = last;
+        self.gathering -= 1;
+        if let (Some(first), Some(last)) = (self.done.iter().position(|p| p.id >= mark), self.done.last().map(|p| p.id)) {
+            self.done.truncate(first + 1);
+            self.done[first].id = last;
         }
+        self.forget_old_steps(MAX_WEIGHT);
         self.close_group();
         r
     }
@@ -758,7 +808,7 @@ impl Editor {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let now = self.raw_state();
         let state = std::mem::replace(&mut self.state, p.before);
-        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None };
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, weight: 0 };
         self.sync_doc();
         self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
@@ -771,7 +821,7 @@ impl Editor {
         }
         // The step saves the state of the other side and keeps its number.
         if redo {
-            self.done.push(Step { id: p.id, ..other });
+            self.push_step(other);
         } else {
             self.undone.push(other);
         }
@@ -1559,14 +1609,15 @@ impl Editor {
         let name = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };
         let outside: HashSet<String> = deleted.iter().chain(&orphans).map(|b| key(b)).collect();
         kinds.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| outside.contains(&key(&n)))));
+        // Every picture there has been is here: the list is looked at once, not for each.
+        let by_ext: HashSet<(String, String)> = kinds.root.elems().filter(|e| e.is("Default")).filter_map(|e| Some((e.attr("Extension")?.to_ascii_lowercase(), e.attr("ContentType")?))).collect();
+        let mut own: HashSet<String> = kinds.root.elems().filter(|e| e.is("Override")).filter_map(|e| Some(key(&e.attr("PartName")?))).collect();
         for (p, t) in new_ct {
             if outside.contains(&key(&p)) {
                 continue;
             }
             let ext = p.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-            let by_ext = kinds.root.elems().any(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(&ext)) && e.attr("ContentType").as_deref() == Some(t.as_str()));
-            let already = kinds.root.elems().any(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == key(&p)));
-            if !by_ext && !already {
+            if !by_ext.contains(&(ext, t.clone())) && own.insert(key(&p)) {
                 let mut e = kinds.new(&name("Override"));
                 e.set_attr("PartName", &format!("/{p}"));
                 e.set_attr("ContentType", &t);

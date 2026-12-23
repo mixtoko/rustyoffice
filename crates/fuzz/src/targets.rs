@@ -453,10 +453,10 @@ impl Target {
 /// The home of who types: neither the settings nor the dictionaries, templates and recovery
 /// copies of whoever runs the fuzzer, nor a way to their desktop.
 #[cfg(feature = "typing")]
-pub(crate) struct Home(pub std::path::PathBuf);
+pub struct Home(pub std::path::PathBuf);
 #[cfg(feature = "typing")]
 impl Home {
-    pub(crate) fn new() -> Home {
+    pub fn new() -> Home {
         static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         // In memory if possible: each document is written to the disk for good.
         let shm = std::path::PathBuf::from("/dev/shm");
