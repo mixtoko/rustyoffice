@@ -99,6 +99,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [0.6.0-alpha] - 2026-12-23
 
+Never released: its tag was put on the code of 0.5.2 by mistake. All of this came out in 0.6.1.
+
 ### Fixed first
 - **RustyWriter: in 0.5.2, the first click after scrolling a document just opened went back to its first page**, with the cursor somewhere
   else. The click is where it was made now.

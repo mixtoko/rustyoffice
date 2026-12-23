@@ -64,8 +64,8 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `
 
 | Tamaño | RustyOffice 0.6.1-alpha | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 17,0 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 34,7 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 17,1 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 34,9 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
