@@ -6,7 +6,7 @@ use crate::notes::{difference, theme_of, Notes};
 /// Longest notes that can be written, in letters.
 const MAX_LETTERS: usize = 100_000;
 /// Stands for the notes among the bodies being typed in: no element has it.
-const TYPED: u32 = u32::MAX - 1;
+const TYPED: u32 = Match::NOTES;
 
 /// The text body of the notes placeholder; made if there is none.
 fn body_id(a: &mut Tree) -> Option<u32> {
@@ -77,6 +77,40 @@ impl Editor {
     }
     pub fn notes(&mut self, i: usize) -> String {
         self.rich_notes(i).text
+    }
+    /// Only their text, kept while they are not changed: looking for something asks for all of them
+    /// at every letter.
+    pub(super) fn notes_text(&mut self, i: usize) -> Arc<str> {
+        let part = match self.state.slides.get(i) {
+            Some(d) if d.notes.is_none() => self.notes_part(i),
+            Some(_) => return self.notes(i).into(),
+            None => None,
+        };
+        let Some(part) = part else { return "".into() };
+        if let Some(t) = self.note_texts.get(&part) {
+            return t.clone();
+        }
+        let t: Arc<str> = self.notes(i).into();
+        self.note_texts.insert(part, t.clone());
+        t
+    }
+    /// Another text, another look or both for something found in the notes.
+    pub(super) fn replace_in_notes(&mut self, x: &Match, by: Option<&str>, format: &[TextFormat]) -> R<()> {
+        let mut text = self.notes_text(x.slide).to_string();
+        let line: usize = text.split('\n').take(x.from.p).map(|l| l.len() + 1).sum();
+        let mut r = line + x.from.i..line + x.until.i;
+        if text.get(r.clone()).is_none() {
+            return Err("las notas han cambiado".into());
+        }
+        if let Some(by) = by {
+            text.replace_range(r.clone(), by);
+            self.set_notes(x.slide, &text)?;
+            r.end = r.start + by.len();
+        }
+        if !r.is_empty() {
+            format.iter().try_for_each(|f| self.format_notes(x.slide, r.clone(), f))?;
+        }
+        Ok(())
     }
     /// The notes part of a slide as it is now, or a new one.
     fn notes_tree(&mut self, i: usize) -> R<Arc<Tree>> {

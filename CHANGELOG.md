@@ -5,6 +5,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyImpress and RustyDraw: Find and Replace look inside groups too, and in the speaker notes.** What was there stayed unchanged after
+  Replace All, without a word.
+- **RustyImpress: with the cursor in a cell of a table, the menu of another cell acted on the one with the cursor**, so Delete Row could take
+  away another row. After inserting or deleting rows and columns, typing goes on in the same cell, and not in the first one.
+- RustyImpress: typing in a PowerPoint text box with an equation changed only the picture it keeps for other programs, and PowerPoint did not
+  see it. The box can be moved, but not written in.
+- **RustyImpress and RustyDraw: End, and a click past the end of a line that goes on in the next one, leave the cursor in that line.** What was
+  typed there went to the beginning of the next, and Home and End did nothing at the first letter of a line.
+- ODG and ODP: shapes with a graphic style that has no parent and does not say whether it has a fill or a line are painted with both, as in
+  LibreOffice. They were not seen.
+- **RustyDraw: the borders of tables and boxes of many PDFs came and went with the zoom.** They are drawn in the file as boxes thinner than a
+  pixel.
+- RustyImpress: Tab at the start of a line of a title writes a tab. It made the line a second level, in small letters.
+- RustyDraw: tables have the row, column and cell commands in their context menu.
+- ODG and ODP: the length of a dimension line has a space before its unit in LibreOffice.
 - **Windows: the Enter that accepts the system's dialog to save could also reach the document**, and put a new line in place of what was
   selected, before it was saved. Keys that were already down when the window comes to the front are no longer typed, however long they
   are held, also with X11.
