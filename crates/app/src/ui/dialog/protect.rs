@@ -166,7 +166,7 @@ impl App {
             "desproteger-hoja" => Open::Unprotect(self.sheet_view().map(|v| v.idx as u16)),
             "proteger-libro" => Open::Protect(None),
             "nombres" => Open::Names,
-            "filtro-estandar" => Open::Standard(u16::MAX),
+            "filtro-estandar" => Open::Standard(u32::MAX),
             "impresion-hoja" => Open::SheetPrint,
             _ => return self.calc_order(s),
         };

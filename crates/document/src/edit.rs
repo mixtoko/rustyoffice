@@ -36,6 +36,8 @@ pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
 mod own_copies;
+mod stories;
+mod anchors;
 mod paragraph;
 mod clipboard;
 mod excerpt;
@@ -48,11 +50,15 @@ pub(crate) use doc_styles::shown_style;
 mod ranges;
 mod redact_marks;
 pub use redact_marks::MAX_PLACES as MAX_REDACTIONS;
+mod image_map;
 mod import_styles;
 pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
 pub mod embedded;
+pub mod signature_line;
+mod split_document;
+pub use split_document::Chapters;
 mod linked;
 mod join;
 pub use linked::BoxLinks;
@@ -78,6 +84,8 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod whole_text;
+#[cfg(test)]
+mod tracked_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
@@ -112,6 +120,11 @@ fn err(e: Error) -> String {
     e.to_string()
 }
 pub(crate) const MAX_STEPS: usize = 500;
+/// Bytes that what can be undone may take: replacing a word all over a long document, or deleting
+/// it all, keeps a copy of it each time.
+pub(crate) const MAX_WEIGHT: usize = 128 << 20;
+/// Tables inside others that can be made here. The reader goes a little further.
+const MAX_TABLES_INSIDE: usize = 20;
 
 /// Position in a paragraph, in bytes of `Paragraph::logical`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -185,11 +198,17 @@ struct Step {
     opened: bool,
     /// Where it was looked for in what it replaced, before and after.
     within: Vec<find_format::Moved>,
+    /// Bytes that `changes` takes.
+    weight: usize,
+}
+fn weight(v: &[Subst]) -> usize {
+    v.iter().flat_map(|s| &s.new_ones).map(Child::weight).sum()
 }
 /// Paragraphs copied with their format, and the part they come from: pictures and links are named
-/// in its relationships.
+/// in its relationships. Last, whether what was copied stops inside its last paragraph: its format is
+/// not what was copied then, and the text goes into the paragraph where it is pasted.
 #[derive(Clone, Debug)]
-pub struct Clip(pub(crate) Vec<Elem>, pub(crate) String);
+pub struct Clip(pub(crate) Vec<Elem>, pub(crate) String, pub(crate) bool);
 
 /// Another part edited together with the document: notes, comments, headers and footers.
 /// Its elements carry identifiers from the same main tree, so they are not repeated.
@@ -225,6 +244,9 @@ pub struct Editor {
     /// Prefix of the Word elements.
     pre: String,
     images: Images,
+    /// Styles, lists, settings and theme as last read, with what the package had: they are looked
+    /// at with every letter typed.
+    apart: HashMap<String, (Option<std::sync::Arc<Vec<u8>>>, ooxml::xml::Node)>,
     pub doc: Document,
     /// Editable paragraphs, in order.
     ids: Vec<u32>,
@@ -235,6 +257,8 @@ pub struct Editor {
     forms_only: bool,
     /// What an empty form field shows, in the language of the program.
     pub form_hint: String,
+    /// The same in a list and in a date, where something is chosen.
+    pub pick_hints: [String; 2],
     /// A field is being filled in.
     filling: bool,
     /// The change is to the sections themselves, not to what they hold.
@@ -247,6 +271,8 @@ pub struct Editor {
     /// It put or took away some linked text box.
     links_touched: bool,
     done: Vec<Step>,
+    /// Inside operations made of several steps, one inside another.
+    gathering: usize,
     undone: Vec<Step>,
     next: u64,
     /// State the document is left in when everything is undone.
@@ -267,6 +293,8 @@ pub struct Editor {
     page_labels: Vec<String>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
+    /// The last selection asked for, of which version, and with its tables: see [`Self::spread`].
+    wide: std::sync::Mutex<Option<(u64, Selection, Selection)>>,
 }
 /// A paragraph: where it is in the tree of its part, and its section and block in the document.
 #[derive(Default)]
@@ -390,6 +418,10 @@ fn marks<'a>(e: &'a Elem, v: &mut Vec<Mark<'a>>) {
 /// Whether nothing opened in it stays open for what follows, or closes what was open before: the
 /// fields and the ranges of the comments.
 fn closed(e: &Elem) -> bool {
+    closed_but(e, false)
+}
+/// The same, but for the comments with `spans`.
+fn closed_but(e: &Elem, spans: bool) -> bool {
     let (mut good, mut fields, mut open) = (true, 0, vec![]);
     e.walk(&mut |x| match x.local() {
         "sectPr" | "footnoteRef" | "endnoteRef" => good = false,
@@ -401,8 +433,8 @@ fn closed(e: &Elem) -> bool {
             }
             _ => {}
         },
-        "commentRangeStart" => open.push(x.attr("id")),
-        "commentRangeEnd" => {
+        "commentRangeStart" if !spans => open.push(x.attr("id")),
+        "commentRangeEnd" if !spans => {
             let id = x.attr("id");
             let n = open.len();
             open.retain(|o| *o != id);
@@ -415,13 +447,23 @@ fn closed(e: &Elem) -> bool {
 /// Whether from one to the other only text changes, and nothing outside depends on it: comments,
 /// fields and pictures are the same, and each one is whole in it.
 fn only_text(old: &Elem, new: &Elem) -> bool {
+    only_text_but(old, new, false)
+}
+fn only_text_but(old: &Elem, new: &Elem, spans: bool) -> bool {
     if !depends_but_notes(old) && !depends_but_notes(new) {
         return true;
     }
     let (mut a, mut b) = (vec![], vec![]);
     marks(old, &mut a);
     marks(new, &mut b);
-    a == b && closed(old) && closed(new)
+    a == b && closed_but(old, spans) && closed_but(new, spans)
+}
+/// The comments that some text of a paragraph has.
+fn commented(p: &Paragraph) -> Vec<&str> {
+    let mut v: Vec<&str> = p.chunks.iter().filter_map(|r| r.prop.comment.as_deref()).flat_map(|c| c.split(' ')).collect();
+    v.light_sort();
+    v.dedup();
+    v
 }
 /// The notes that some blocks refer to, in order.
 fn notes_of(b: &[Block]) -> Vec<usize> {
@@ -571,6 +613,7 @@ fn fields(p: &Elem) -> Vec<Field> {
                         z.depth = z.depth.saturating_sub(1);
                         if let Some(c) = z.v.last_mut().filter(|_| z.depth == 0) {
                             c.end = Some(x.id);
+                            c.inside.insert(x.id);
                             c.marks.push(x.id);
                         }
                     }
@@ -660,16 +703,73 @@ fn open_at(p: &mut Elem, f: &[Font], i: u32) {
         open_alternate(p, x.id);
     }
 }
+/// What a page number, a date and the like are made of, for the element that stands for them in the
+/// text: the end of the field, or what is inside a simple one. Nothing for any other element.
+fn shown_field(p: &Elem, id: u32) -> Vec<u32> {
+    fn inspect(e: &Elem, id: u32, v: &mut Vec<u32>, begins: &mut Vec<usize>) -> bool {
+        for x in e.elems().filter(|x| !matches!(x.local(), "txbxContent" | "pPr" | "rPr")) {
+            if x.is("r") {
+                for y in x.elems().filter(|y| !y.is("rPr")) {
+                    let kind = if y.is("fldChar") { y.attr("fldCharType") } else { None };
+                    if kind.as_deref() == Some("begin") {
+                        begins.push(v.len());
+                    }
+                    v.push(y.id);
+                    if kind.as_deref() == Some("end") {
+                        let begin = begins.pop();
+                        if y.id == id {
+                            // It may have begun in another paragraph.
+                            v.drain(..begin.unwrap_or(v.len() - 1));
+                            return true;
+                        }
+                    }
+                }
+            } else if x.is("fldSimple") && x.find(id).is_some() {
+                *v = vec![x.id];
+                return true;
+            } else if inspect(x, id, v, begins) {
+                return true;
+            }
+        }
+        false
+    }
+    let mut v = vec![];
+    if inspect(p, id, &mut v, &mut vec![]) { v } else { vec![] }
+}
+/// The runs of a piece of the text: one, but all of its own for a field.
+fn runs_of(p: &Elem, x: &Font) -> Vec<u32> {
+    let run = |id: u32| {
+        let c = path(p, id)?;
+        Some(p.at_path(&c[..c.len() - 1]).filter(|r| r.is("r"))?.id)
+    };
+    let field = if x.text { vec![] } else { shown_field(p, x.id) };
+    match field[..] {
+        [] => run(x.id).into_iter().collect(),
+        [simple] if simple != x.id => {
+            let mut v = vec![];
+            p.find(simple).into_iter().for_each(|e| e.walk(&mut |r| v.extend(r.is("r").then_some(r.id))));
+            v
+        }
+        _ => {
+            let mut v: Vec<u32> = field.iter().filter_map(|id| run(*id)).collect();
+            v.dedup();
+            v
+        }
+    }
+}
 fn delete_in(p: &mut Elem, f: &[Font], a: u32, b: u32) {
     let rpr = format_at(p, f, a + 1);
     // With no result, the whole field goes.
     let mut marks = vec![];
-    for c in fields(p).into_iter().filter(|c| !c.simple && c.begin.is_some() && c.end.is_some()) {
+    let all = fields(p);
+    let any = !all.is_empty();
+    for c in all.into_iter().filter(|c| !c.simple && c.begin.is_some() && c.end.is_some()) {
         let mut v = runs(f).filter(|(_, x)| x.len > 0 && c.inside.contains(&x.id)).peekable();
         if v.peek().is_some() && v.all(|(i, x)| i >= a && i + x.len <= b) {
             marks.extend(c.marks);
         }
     }
+    marks.extend(runs(f).filter(|(i, x)| any && x.id != 0 && !x.text && x.len > 0 && *i >= a && i + x.len <= b).flat_map(|(_, x)| shown_field(p, x.id)));
     for (_, x) in runs(f).filter(|(i, x)| x.id != 0 && a.max(*i) < b.min(i + x.len)) {
         // Drawings are removed with both versions; a text, or what comes from the fallback, is opened.
         if x.text || alternate(p, x.id).is_some_and(|(c, k)| p.at_path(&c).and_then(|e| e.children.get(k)).is_some_and(|h| matches!(h, Child::E(e) if e.is("Fallback")))) {
@@ -724,7 +824,11 @@ fn clear_changes(e: &mut Elem) {
 }
 /// Format that will be used to type in the empty paragraph.
 fn set_mark(p: &mut Elem, rpr: Option<Elem>) {
-    let (Some(r), Some(pp)) = (rpr, p.child_mut("pPr")) else { return };
+    let (Some(mut r), Some(pp)) = (rpr, p.child_mut("pPr")) else { return };
+    // That it was inserted or deleted is not format.
+    let changed = changes::marks_of(Some(pp));
+    r.children.retain(|h| !matches!(h, Child::E(m) if changes::is_rev(m)));
+    r.children.splice(0..0, changed);
     pp.remove("rPr");
     insert(pp, r, PPR_ORDER);
 }
@@ -839,7 +943,8 @@ fn point(p: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, Cut)> {
         return Some((path(p, x.id)?, Cut::After));
     }
     let right = runs(f).find(|(a, x)| x.id != 0 && *a >= i);
-    right.and_then(|(_, x)| Some((path(p, x.id)?, Cut::Before)))
+    // What stands for a field in the text is its end: before it is before where it begins.
+    right.and_then(|(_, x)| Some((path(p, shown_field(p, x.id).first().copied().filter(|_| !x.text).unwrap_or(x.id))?, Cut::Before)))
 }
 /// Separates the runs so that a position falls exactly between two.
 fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
@@ -954,12 +1059,14 @@ impl Editor {
             next_rev: 0,
             pre,
             images: Default::default(),
+            apart: Default::default(),
             doc: Document::default(),
             ids: vec![],
             order: HashMap::new(),
             linked: false,
             forms_only,
             form_hint: "Escribe aquí".into(),
+            pick_hints: ["Elige una opción".into(), "Elige una fecha".into()],
             filling: false,
             on_sections: false,
             refused: None,
@@ -967,6 +1074,7 @@ impl Editor {
             links_touched: false,
             moved_marks: false,
             done: vec![],
+            gathering: 0,
             undone: vec![],
             next: 1,
             base: 0,
@@ -981,6 +1089,7 @@ impl Editor {
             ranges: Default::default(),
             page_labels: vec![],
             last: Default::default(),
+            wide: Default::default(),
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
         e.load_parts();
@@ -1004,6 +1113,13 @@ impl Editor {
     /// that the document has as the numbers in `notes`; their text is not read. It also says
     /// whether there are changes in them.
     fn read_alone(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize]) -> Option<(std::vec::IntoIter<Block>, bool)> {
+        if before.iter().chain(after).any(|x| self.doc.spans.contains_key(&x.id)) {
+            return None;
+        }
+        self.read_alone_inside(before, after, notes, Default::default())
+    }
+    /// The same, inside the comments that begin before.
+    fn read_alone_inside(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize], spans: crate::reader::Spans) -> Option<(std::vec::IntoIter<Block>, bool)> {
         // `notes` does not count those of a text box, as in what comes from an ODT.
         if before.iter().chain(after).any(|x| own_copies::notes_in_text(x).1) {
             return None;
@@ -1027,7 +1143,7 @@ impl Editor {
         }
         let mut root = self.tree.root.childless();
         root.children.push(Child::E(body));
-        let mut parts = crate::reader::Parts::new();
+        let mut parts = self.parts_apart(&root, spans.values().any(|s| !s.is_empty()))?;
         for r in self.q.relationships(&self.part).into_values() {
             let end = r.kind == "endnotes";
             if end || r.kind == "footnotes" {
@@ -1035,7 +1151,11 @@ impl Editor {
                 parts.insert(r.target, ooxml::xml::Node::read(format!("<v>{empty}</v>").as_bytes()).ok()?);
             }
         }
-        let mut d = Document::read_with(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts).ok()?;
+        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, Some(spans));
+        for (k, x) in &mut self.apart {
+            x.1 = parts.remove(k).unwrap_or_default();
+        }
+        let mut d = d.ok()?;
         if d.notes.len() != 2 * n {
             return None;
         }
@@ -1051,6 +1171,34 @@ impl Editor {
         }
         Some((v.into_iter(), d.has_changes))
     }
+    /// The parts that say how paragraphs look, read only when they are others: `read_alone` puts
+    /// them back in `apart`. The comments, that may be many, only if there is one in `root`.
+    fn parts_apart(&mut self, root: &Elem, inside: bool) -> Option<crate::reader::Parts> {
+        let mut commented = inside;
+        root.walk(&mut |x| commented |= x.local().starts_with("comment"));
+        let mut old = std::mem::take(&mut self.apart);
+        let mut parts = crate::reader::Parts::new();
+        for r in self.q.relationships(&self.part).into_values() {
+            if !commented && matches!(r.kind.as_str(), "comments" | "commentsExtended") {
+                parts.insert(r.target, ooxml::xml::Node::read(b"<v/>").ok()?);
+                continue;
+            }
+            if r.external || !matches!(r.kind.as_str(), "styles" | "numbering" | "settings" | "theme") {
+                continue;
+            }
+            let now = self.q.changed(&r.target);
+            let x = match old.remove(&r.target) {
+                Some((b, x)) if b.as_ref().map(std::sync::Arc::as_ptr) == now.as_ref().map(std::sync::Arc::as_ptr) && !x.name.is_empty() => x,
+                _ => match self.q.xml(&r.target) {
+                    Ok(x) => x,
+                    Err(_) => continue,
+                },
+            };
+            self.apart.insert(r.target.clone(), (now, Default::default()));
+            parts.insert(r.target, x);
+        }
+        Some(parts)
+    }
     /// Reads a single paragraph again if it does not affect the rest. The normal case when typing.
     fn reread_paragraph(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
         let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
@@ -1064,12 +1212,14 @@ impl Editor {
             e
         };
         let (old, new) = (&own(old), &own(new));
-        if !only_text(old, new) {
+        // A comment may begin before the paragraph or end after it.
+        if !only_text_but(old, new, true) {
             return None;
         }
+        let spans = [(new.id, self.doc.spans.get(&new.id).cloned().unwrap_or_default())].into_iter().collect();
         let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == new.id))?)))?;
         let notes = notes_of(&self.doc.sections[s].blocks[b..=b]);
-        let (mut v, changes) = self.read_alone(&[old], &[new], &notes)?;
+        let (mut v, changes) = self.read_alone_inside(&[old], &[new], &notes, spans)?;
         let (Some(Block::Paragraph(mut a)), Some(Block::Paragraph(mut n)), None) = (v.next(), v.next(), v.next()) else { return None };
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
@@ -1079,6 +1229,10 @@ impl Editor {
             return None;
         }
         if format!("{a:?}") != format!("{current:?}") {
+            return None;
+        }
+        // What follows is shown in another way if a comment had no text and now it has, or not any more.
+        if commented(&a) != commented(&n) {
             return None;
         }
         n.mark = current.mark.take();
@@ -1243,6 +1397,10 @@ impl Editor {
         let (mut v, changes) = self.read_alone(&[old], &[a, b], &notes)?;
         let (Some(Block::Paragraph(mut v0)), Some(Block::Paragraph(pa)), Some(Block::Paragraph(pb)), None) = (v.next(), v.next(), v.next(), v.next()) else { return None };
         let Block::Paragraph(current) = &self.doc.sections[s].blocks[k] else { return None };
+        // As in `reread_paragraph`: empty, it does not say that it is inside a form field.
+        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == old.id)) {
+            return None;
+        }
         // Lists count from what comes before: their marks need the whole document.
         if current.mark.is_some() || pa.mark.is_some() || pb.mark.is_some() || current.prop.num.is_some() || pb.prop.num.is_some() {
             return None;
@@ -1306,7 +1464,15 @@ impl Editor {
         }
         let linked = |e: &Elem| {
             let mut v = vec![];
-            e.walk(&mut |x| if x.id != e.id && depends(x) && !x.elems().any(depends) { v.push(format!("{:?}", x.to_node())) });
+            e.walk(&mut |x| {
+                // A note that is struck out has no number any more.
+                if crate::compare::resolve::deletes(x) && x.elems().any(depends) {
+                    v.push("del".into());
+                }
+                if x.id != e.id && depends(x) && !x.elems().any(depends) {
+                    v.push(format!("{:?}", x.to_node()));
+                }
+            });
             v
         };
         if linked(old) != linked(new) || new.child("pPr").is_some_and(|q| q.elems().any(|x| !x.is("sectPr") && depends(x))) || pp(old) != pp(new) && new.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {
@@ -1870,11 +2036,9 @@ impl Editor {
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed, within });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, within });
                 self.next += 1;
-                if self.done.len() > MAX_STEPS {
-                    self.base = self.done.remove(0).id;
-                }
+                self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
             }
             Err(e) => {
@@ -1883,6 +2047,23 @@ impl Editor {
                 self.reread()?;
                 Err(e)
             }
+        }
+    }
+    /// Only so many steps can be undone, and so many bytes of them. In the middle of an operation
+    /// all are kept: it may have to be undone.
+    pub(crate) fn forget_old_steps(&mut self, most: usize) {
+        if self.gathering > 0 {
+            return;
+        }
+        let mut total: usize = self.done.iter().map(|p| p.weight).sum();
+        let old = self.done.iter().enumerate().take_while(|(i, p)| {
+            let more = self.done.len() - i > MAX_STEPS || total > most && i + 1 < self.done.len();
+            total -= p.weight;
+            more
+        });
+        let n = old.count();
+        if let Some(p) = self.done.drain(..n).last() {
+            self.base = p.id;
         }
     }
     pub fn undo(&mut self, redo: bool) -> Option<Selection> {
@@ -1894,7 +2075,7 @@ impl Editor {
         let sel = if redo { p.after } else { p.before };
         // Back to where it was, or to where it was left.
         let moved = if redo { p.within.clone() } else { p.within.iter().rev().map(|(p, a, b)| (*p, b.clone(), a.clone())).collect() };
-        let q = Step { changes: other_ones, opened: false, ..p };
+        let q = Step { weight: weight(&other_ones), changes: other_ones, opened: false, ..p };
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
         self.follow_within(moved);
@@ -2139,16 +2320,18 @@ impl Editor {
     }
     fn delete_sel(&mut self, s: Selection) -> R<TextPos> {
         if self.doc.track_changes {
-            return self.delete_tracked(s);
+            return self.delete_tracked(s).map(|s| s.0);
         }
-        let (a, b) = self.reach(s);
+        let (a, b) = self.but_floats(self.reach(s));
         if a == b {
             return Ok(a);
         }
         let (fa, fb) = (self.fonts(a.p), self.fonts(b.p));
         let (pa, ia, mut ea) = self.place(a.p)?;
+        let mut empty = anchors::empty_anchors(&ea);
         if a.p == b.p {
             delete_in(&mut ea, &fa, a.i, b.i);
+            anchors::drop_emptied(&mut ea, &empty);
             self.set_paragraph(pa, ia, ea);
             return Ok(a);
         }
@@ -2157,7 +2340,10 @@ impl Editor {
             delete_in(&mut ea, &fa, a.i, len(&fa));
             delete_in(&mut eb, &fb, 0, b.i);
             let (allowed, vb) = (a.i == 0, b.i >= len(&fb));
+            empty.extend(anchors::empty_anchors(&eb));
+            ea.children.extend(self.root(pa).find(pa).map(|x| anchors::half_anchors(&x.children[ia + 1..ib])).unwrap_or_default());
             self.join_at(&mut ea, &mut eb, allowed, vb);
+            anchors::drop_emptied(&mut ea, &empty);
             self.touched.insert(ea.id);
             self.subst(pa, ia, ib - ia + 1, vec![Child::E(ea)]);
             return Ok(a);
@@ -2171,11 +2357,24 @@ impl Editor {
             let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { len(&f) });
             if d < h {
                 let (pp, i, mut e) = self.place(p)?;
+                let empty = anchors::empty_anchors(&e);
                 delete_in(&mut e, &f, d, h);
+                anchors::drop_emptied(&mut e, &empty);
                 self.set_paragraph(pp, i, e);
             }
         }
         Ok(a)
+    }
+    /// Deletes what something else is going to replace. What stays struck out is before it.
+    fn delete_before(&mut self, s: Selection) -> R<TextPos> {
+        if self.doc.track_changes { self.delete_tracked(s).map(|s| s.1) } else { self.delete_sel(s) }
+    }
+    /// Deletes forwards: as [`Self::delete`], but the cursor passes what stays struck out.
+    pub fn delete_onwards(&mut self, s: Selection) -> R<Selection> {
+        if !self.doc.track_changes || self.ranges_of(s).is_some() || self.typing_form(s.1, true).is_some() {
+            return self.delete(s);
+        }
+        self.step(s, false, |e| e.delete_before(s).map(|x| (x, x)))
     }
     pub fn delete(&mut self, s: Selection) -> R<Selection> {
         if let Some(r) = self.type_in_form(s, "") {
@@ -2188,14 +2387,18 @@ impl Editor {
     }
     /// Deletes a character or a word backwards (-1) or forwards (1).
     pub fn delete_forward(&mut self, s: TextPos, d: i32, word: bool) -> R<Selection> {
+        let s = self.past_floats(s, d);
         let t = self.logical(s.p);
         let i = s.i as usize;
         if d < 0 && i == 0 || d > 0 && i >= t.len() {
             if d < 0 && self.paragraph(s.p).is_some_and(|p| p.prop.num.is_some()) {
-                return self.paragraphs_with((s, s), &ParaFormat::List(None));
+                return self.leave_list(s);
+            }
+            if let Some(d) = self.indent_to_lose(s.p).filter(|_| d < 0) {
+                return self.paragraphs_with((s, s), &ParaFormat::Change(Box::new(d)));
             }
             // Going back from the top of a page or a column removes the break first.
-            let before = self.neighbor(s.p, -1).filter(|_| d < 0 && self.in_body(s.p));
+            let before = self.story_neighbor(s.p, -1).filter(|_| d < 0 && self.in_body(s.p));
             if let Some(q) = before.filter(|q| self.logical(*q).ends_with(['\u{b}', '\u{c}'])) {
                 let n = self.len(q);
                 return self.step((s, s), false, |e| e.delete_sel((TextPos { p: q, i: n - 1 }, TextPos { p: q, i: n })).map(|_| (s, s)));
@@ -2210,7 +2413,7 @@ impl Editor {
                     Ok((s, s))
                 });
             }
-            let Some(other) = self.neighbor(s.p, d) else { return Ok((s, s)) };
+            let Some(other) = self.story_neighbor(s.p, d) else { return Ok((s, s)) };
             let (a, b) = if d < 0 { (other, s.p) } else { (s.p, other) };
             let ((pa, ia, _), (pb, ib, _)) = (self.place(a)?, self.place(b)?);
             // Only if they are next to each other: a table in between separates them.
@@ -2252,14 +2455,22 @@ impl Editor {
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
         self.step(sel, typed, |e| {
-            let (mut a, b) = e.reach(sel);
+            let (mut a, mut b) = e.reach(sel);
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
-                e.replace_in(&mut x, &f, a.i, b.i, s);
+                // With the changes tracked only what the author had just written is really gone.
+                let tracks = e.doc.track_changes;
+                let before = if tracks { anchors::empty_anchors(&x) } else { anchors::emptied_by(&x, &f, a.i, b.i) };
+                let gone = e.replace_in(&mut x, &f, a.i, b.i, s);
+                if tracks { anchors::drop_emptied(&mut x, &before) } else { anchors::drop_anchors(&mut x, &before) }
                 e.set_paragraph(pp, i, x);
+                if e.doc.track_changes {
+                    b.i -= gone;
+                    a = b;
+                }
             } else {
-                a = e.delete_sel(sel)?;
+                a = e.delete_before(sel)?;
                 e.reread()?;
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
@@ -2284,7 +2495,7 @@ impl Editor {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.paste_text(d, &s)));
         }
         self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
@@ -2293,7 +2504,7 @@ impl Editor {
             let mut end = e.split_at_pos(&mut x, &f, a.i);
             let mut new_ones = vec![];
             if !v[0].is_empty() {
-                let t = e.run(v[0], rpr.as_ref());
+                let t = e.pasted_run(v[0], rpr.as_ref());
                 x.children.push(Child::E(t));
             }
             for l in &v[1..v.len() - 1] {
@@ -2303,17 +2514,23 @@ impl Editor {
                     n.children.push(Child::E(q));
                 }
                 if !l.is_empty() {
-                    let t = e.run(l, rpr.as_ref());
+                    let t = e.pasted_run(l, rpr.as_ref());
                     n.children.push(Child::E(t));
+                }
+                if e.doc.track_changes {
+                    e.mark_paragraph(&mut n, "ins");
                 }
                 new_ones.push(Child::E(n));
             }
             let u = v[v.len() - 1];
             if !u.is_empty() {
-                let t = e.run(u, rpr.as_ref());
+                let t = e.pasted_run(u, rpr.as_ref());
                 end.children.insert(after_ppr(&end), Child::E(t));
             }
             let d = TextPos { p: end.id, i: u.len() as u32 };
+            if e.doc.track_changes {
+                e.mark_paragraph(&mut x, "ins");
+            }
             e.touched.insert(x.id);
             new_ones.insert(0, Child::E(x));
             new_ones.push(Child::E(end));
@@ -2323,6 +2540,9 @@ impl Editor {
     }
     /// Enter: splits the paragraph, or leaves the list if it is empty.
     pub fn split(&mut self, sel: Selection) -> R<Selection> {
+        // At the start of the text, what floats beside it goes on with it.
+        let start = self.past_floats(sel.0, -1);
+        let sel = if sel.0 == sel.1 && start.i == 0 && sel.0.i < self.len(sel.0.p) { (start, start) } else { sel };
         if sel.0 == sel.1 && self.len(sel.0.p) == 0 && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
             return self.paragraphs_with(sel, &ParaFormat::List(None));
         }
@@ -2338,7 +2558,7 @@ impl Editor {
     }
     fn split_into(&mut self, sel: Selection, page: bool) -> R<Selection> {
         self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let mut at = a.i;
             if page {
@@ -2361,10 +2581,16 @@ impl Editor {
             if a.i > 0 && at >= len(&f) {
                 if let Some(next) = e.next_style(&style) {
                     let sect_pr = d.child("pPr").and_then(|p| p.child("sectPr")).cloned();
+                    let marks = changes::marks_of(d.child("pPr"));
                     d.remove("pPr");
                     let mut q = e.e("pPr", &[]);
                     let s = e.e("pStyle", &[("val", &next)]);
                     q.children.push(Child::E(s));
+                    if !marks.is_empty() {
+                        let mut r = e.e("rPr", &[]);
+                        r.children = marks;
+                        q.children.push(Child::E(r));
+                    }
                     q.children.extend(sect_pr.map(Child::E));
                     d.children.insert(0, Child::E(q));
                 }
@@ -2381,10 +2607,16 @@ impl Editor {
     /// Copies the selection with its format, if it is all in one place.
     pub fn copy(&self, sel: Selection) -> Option<Clip> {
         let mut r = self.copy_verbatim(sel)?;
+        for p in [sel.0.p, sel.1.p] {
+            if let (Some(e), Ok((_, _, was))) = (r.0.iter_mut().find(|e| e.id == p), self.place(p)) {
+                comments::whole_comments(&was, e);
+            }
+        }
         // Deleted text is not copied, and inserted text becomes normal text.
         for e in &mut r.0 {
             clear_changes(e);
         }
+        whole_text::whole_fields(&mut r.0);
         Some(r)
     }
     fn copy_verbatim(&self, sel: Selection) -> Option<Clip> {
@@ -2394,10 +2626,10 @@ impl Editor {
         if a.p == b.p {
             delete_in(&mut ea, &fa, b.i, len(&fa));
             delete_in(&mut ea, &fa, 0, a.i);
-            return Some(Clip(vec![ea], self.part_at(a.p)));
+            return Some(Clip(vec![ea], self.part_at(a.p), a.i > 0 || b.i < len(&fa)));
         }
         if pa != pb {
-            return self.copy_cells(sel);
+            return self.copy_cells(sel).or_else(|| self.copy_across(a, b));
         }
         delete_in(&mut ea, &fa, 0, a.i);
         delete_in(&mut eb, &fb, b.i, len(&fb));
@@ -2405,7 +2637,7 @@ impl Editor {
         let mut v = vec![ea];
         v.extend(middle);
         v.push(eb);
-        Some(Clip(v, self.part_at(a.p)))
+        Some(Clip(v, self.part_at(a.p), true))
     }
     pub fn paste(&mut self, sel: Selection, r: &Clip) -> R<Selection> {
         if self.ranges_of(sel).is_some() {
@@ -2425,20 +2657,33 @@ impl Editor {
             }
         }
         self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
             e.make_own(&mut v, a.p)?;
+            if e.doc.track_changes {
+                let open = v.len() == 1 || v.last().is_some_and(|x| x.is("p"));
+                e.mark_pasted(&mut v, open);
+            }
             let mut end = e.split_at_pos(&mut x, &f, a.i);
             e.touched.insert(x.id);
             let n = v.len();
             let mut last = v.pop().ok_or("no hay nada que pegar")?;
             if n == 1 {
                 // Within the same paragraph.
+                let format = last.child("pPr").cloned().filter(|_| !r.2 && f.is_empty());
                 last.remove("pPr");
                 x.children.append(&mut last.children);
+                if let Some(mut q) = format {
+                    // A whole paragraph on an empty line is still a heading, or of its list.
+                    q.remove("sectPr");
+                    let old = x.child("pPr").cloned();
+                    x.remove("pPr");
+                    x.children.insert(0, Child::E(q));
+                    e.same_mark(&mut x, old);
+                }
                 let mark = x.id;
                 let empty = a.i >= len(&f);
                 let mut one = x;
@@ -2451,10 +2696,21 @@ impl Editor {
             let mut first = v.remove(0);
             let empty = a.i == 0;
             e.join_at(&mut x, &mut first, empty, false);
+            if e.doc.track_changes {
+                e.mark_paragraph(&mut x, "ins");
+            }
             let mark = last.id;
             let remaining = len(&f) - a.i;
-            e.join_at(&mut last, &mut end, false, remaining == 0);
-            let mut new_ones = vec![Child::E(x)];
+            // Without its mark, the last one joins the one it falls in, unless there was nothing there.
+            let joins = r.2 && len(&f) > 0;
+            let old = end.child("pPr").cloned();
+            e.join_at(&mut last, &mut end, joins, !joins && remaining == 0);
+            e.same_mark(&mut last, old);
+            // A table goes where the empty line was, and not after it.
+            // But two tables with nothing between them would be one.
+            let below_table = i > 0 && matches!(e.root(pp).find(pp).and_then(|q| q.children.get(i - 1)), Some(Child::E(t)) if t.is("tbl"));
+            let bare = a.i == 0 && !below_table && v.first().is_some_and(|t| t.is("tbl")) && !x.elems().any(|e| !e.is("pPr"));
+            let mut new_ones = if bare { vec![] } else { vec![Child::E(x)] };
             new_ones.extend(v.into_iter().map(Child::E));
             new_ones.push(Child::E(last));
             e.subst(pp, i, 1, new_ones);
@@ -2630,7 +2886,7 @@ impl Editor {
                         }
                     }
                 }
-                CharFormat::Clear => r.children.retain(|h| matches!(h, Child::E(e) if matches!(e.local(), "lang" | "rtl" | "cs"))),
+                CharFormat::Clear => r.children.retain(|h| matches!(h, Child::E(e) if matches!(e.local(), "lang" | "rtl" | "cs" | "rPrChange" | "ins" | "del" | "moveFrom" | "moveTo"))),
             }
         }
     }
@@ -2648,15 +2904,21 @@ impl Editor {
                 isolate(&mut self.tree, &mut e, &mut f, n.min(*h));
             }
             let mut finished = HashSet::new();
+            let records = if self.doc.track_changes { self.not_own(&e) } else { HashSet::new() };
             for (begin, x) in runs(&f) {
                 if x.id == 0 || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
                     continue;
                 }
-                let Some(c) = path(&e, x.id) else { continue };
-                let Some(r) = e.at_path_mut(&c[..c.len() - 1]).filter(|r| finished.insert(r.id)) else { continue };
-                self.rpr(r, &[]);
-                if let Some(k) = r.child_mut("rPr") {
-                    change(self, k);
+                for r in runs_of(&e, &x) {
+                    let Some(r) = e.find_mut(r).filter(|r| finished.insert(r.id)) else { continue };
+                    self.rpr(r, &[]);
+                    let old = r.child("rPr").filter(|_| records.contains(&r.id)).cloned();
+                    if let Some(k) = r.child_mut("rPr") {
+                        change(self, k);
+                        if let Some(old) = old {
+                            self.note_format(k, old);
+                        }
+                    }
                 }
             }
             // The paragraph mark, if the whole paragraph is selected.
@@ -2828,6 +3090,7 @@ impl Editor {
                     let q = e.e("pPr", &[]);
                     x.children.insert(0, Child::E(q));
                 }
+                let old = x.child("pPr").filter(|_| e.doc.track_changes && !e.is_new(&x)).cloned();
                 let Some(q) = x.child_mut("pPr") else { continue };
                 match f {
                     ParaFormat::Align(a) => {
@@ -2882,6 +3145,9 @@ impl Editor {
                         k.set_attr(&format!("{}:lineRule", e.pre), "auto");
                         insert(q, k, PPR_ORDER);
                     }
+                }
+                if let Some((q, old)) = x.child_mut("pPr").zip(old) {
+                    e.note_format(q, old);
                 }
                 e.set_paragraph(pp, i, x);
             }
@@ -3014,7 +3280,7 @@ impl Editor {
         let selected = match abs.iter().min() {
             Some(x) => x.clone(),
             None => {
-                let id = a.root.elems().filter_map(|x| x.attr("abstractNumId")?.parse::<i64>().ok()).max().unwrap_or(-1) + 1;
+                let id = ooxml::parts::free_number(a.root.elems().filter_map(|x| x.attr("abstractNumId")?.parse().ok()), 0, i32::MAX as i64);
                 let mut s = format!("<w:abstractNum xmlns:w=\"{W}\" w:abstractNumId=\"{id}\"><w:multiLevelType w:val=\"hybridMultilevel\"/>");
                 for l in 0..9 {
                     let (f, t) = match (numbered, l % 3) {
@@ -3032,7 +3298,7 @@ impl Editor {
                 id.to_string()
             }
         };
-        let n = nums.keys().filter_map(|x| x.parse::<i64>().ok()).max().unwrap_or(0) + 1;
+        let n = ooxml::parts::free_number(nums.keys().filter_map(|x| x.parse().ok()), 1, i32::MAX as i64);
         let starts = if numbered { "<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride>" } else { "" };
         let x = a.from_text(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{n}\"><w:abstractNumId w:val=\"{selected}\"/>{starts}</w:num>"));
         insert(&mut a.root, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
@@ -3060,10 +3326,20 @@ impl Editor {
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
-            let cell = format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>");
+            let (pp, i, now) = e.place(cur.p)?;
+            // Deeper than what is read there would be no cell where the cursor could be.
+            let root = e.root(pp);
+            let path = root.path(pp).unwrap_or_default();
+            if (0..=path.len()).filter(|n| root.at_path(&path[..*n]).is_some_and(|x| x.is("tbl"))).count() >= MAX_TABLES_INSIDE {
+                return Err("contenido demasiado anidado, no visible".into());
+            }
+            // In a right-to-left paragraph the first column is on the right, and its cells are written that way.
+            let rtl = now.child("pPr").is_some_and(|p| table_tools::is_on(p, "bidi"));
+            let (visual, bidi) = if rtl { ("<w:bidiVisual/>", "<w:bidi/>") } else { ("", "") };
+            let cell = format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr>{bidi}<w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>");
             let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
             let t = format!(
-                "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
+                "<w:tbl><w:tblPr>{visual}<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
                 format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols),
                 (0..rows).map(|r| format!("<w:tr>{}{}</w:tr>", if header && r == 0 { "<w:trPr><w:tblHeader/></w:trPr>" } else { "" }, cell.repeat(cols))).collect::<String>()
             );
@@ -3074,7 +3350,6 @@ impl Editor {
                     first = x.id
                 }
             });
-            let (pp, i, _) = e.place(cur.p)?;
             // At the start of a paragraph it goes before it, as in Word and LibreOffice.
             let before = cur.i == 0 && e.len(cur.p) > 0;
             let empty = e.len(cur.p) == 0;
@@ -3240,12 +3515,12 @@ impl Editor {
         let (cx, cy) = ((aw * k * 12700.) as i64, (ah * k * 12700.) as i64);
         const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
         self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             // A marker is written and replaced with the image.
-            e.insert_at(&mut x, &f, a.i, "\t");
+            let at = e.insert_mark(&mut x, &f, a.i);
             let mut tab = None;
             let old: HashSet<u32> = f.iter().map(|y| y.id).collect();
             x.walk(&mut |y| {
@@ -3261,7 +3536,7 @@ impl Editor {
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner la imagen aquí")?;
             *t = d;
             e.set_paragraph(pp, i, x);
-            let s = TextPos { p: a.p, i: a.i + 1 };
+            let s = TextPos { p: a.p, i: at + 1 };
             Ok((s, s))
         })
     }
@@ -3273,7 +3548,8 @@ impl Editor {
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
         let had = self.q.changes.clone();
-        self.leave_out_unmarked();
+        self.write_notes();
+        self.leave_out_said_of_comments();
         self.without_old_charts();
         self.without_old_objects();
         let b = self.q.write_linked().map_err(err);
@@ -3339,6 +3615,10 @@ pub fn system_author() -> String {
 /// Position after moving forwards or backwards one character or one word.
 pub fn skip(t: &str, i: usize, d: i32, word: bool) -> usize {
     let letter = |c: char| c.is_alphanumeric() || c == '_';
+    // A picture, a note or a field is a word on its own.
+    if word && (d < 0 && t[..i].ends_with('\u{1}') || d > 0 && t[i..].starts_with('\u{1}')) {
+        return if d < 0 { i - 1 } else { i + 1 };
+    }
     // Stray accents and joiners go with their letter.
     let is_joiner = |c: char| matches!(c as u32, 0x300..=0x36F | 0x200D | 0xFE00..=0xFE0F | 0x1F3FB..=0x1F3FF | 0x20D0..=0x20FF);
     if d < 0 {
@@ -3346,7 +3626,7 @@ pub fn skip(t: &str, i: usize, d: i32, word: bool) -> usize {
         let mut inside = false;
         for (k, c) in t[..i].char_indices().rev() {
             if word {
-                if inside && !letter(c) {
+                if inside && !letter(c) || c == '\u{1}' {
                     break;
                 }
                 inside |= letter(c);
@@ -3368,7 +3648,7 @@ pub fn skip(t: &str, i: usize, d: i32, word: bool) -> usize {
     outside |= !letter(c);
     for (k, c) in v {
         if word {
-            if outside && letter(c) {
+            if outside && letter(c) || c == '\u{1}' {
                 return i + k;
             }
             outside |= !letter(c);

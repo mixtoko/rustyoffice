@@ -179,6 +179,29 @@ fn the_box_of_a_group_has_its_turned_shapes() {
     assert_eq!(read(5_400_000), [270., 100., 30.]);
 }
 
+/// What a shape asks for around it (its shadow) and the empty part of a group are kept in the line:
+/// in ODT, as margins.
+#[test]
+fn the_room_around_what_goes_in_the_line() {
+    let shape = |x: u32, y: u32, w: u32, h: u32| format!("<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"/><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp>");
+    let line = |kind: &str, x: &str| format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:effectExtent l=\"127000\" t=\"254000\" r=\"381000\" b=\"508000\"/><wp:docPr id=\"1\" name=\"G\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessing{kind}\">{x}</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+    let group = format!("<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"1270000\" cy=\"635000\"/></a:xfrm></wpg:grpSpPr>{}</wpg:wgp>", shape(254_000, 381_000, 1_016_000, 254_000));
+    for (x, size, extra) in [(line("Shape", &shape(0, 0, 1_270_000, 635_000)), (100., 50.), [20., 30., 40., 10.]), (line("Group", &group), (80., 20.), [50., 30., 40., 30.])] {
+        let (odt, back, _) = body(&x);
+        for (k, v) in ["top", "right", "bottom", "left"].iter().zip(extra) {
+            let m = odt.split("<style:graphic-properties").find_map(|s| s.split('>').next()?.split(&format!("fo:margin-{k}=\"")).nth(1)).unwrap_or_else(|| panic!("{k}: {odt}"));
+            assert!((m.split("pt\"").next().unwrap().parse::<f32>().unwrap() - v).abs() < 0.1, "{k} {odt}");
+        }
+        // The line is as wide and as high as it was.
+        let n = |t: &str, k: &str| t.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f32>().unwrap() / 12_700.;
+        let (e, r) = (back.split("<wp:extent").nth(1).unwrap(), back.split("<wp:effectExtent").nth(1).unwrap());
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 0.2, "{a} {b}: {back}");
+        near(n(e, "cx"), size.0);
+        near(n(e, "cy"), size.1);
+        ["t", "r", "b", "l"].iter().zip(extra).for_each(|(k, v)| near(n(r, k), v));
+    }
+}
+
 #[test]
 fn a_turned_picture_with_its_line_and_an_old_box() {
     let autos = r##"<style:style style:name="f" style:family="graphic"><style:graphic-properties fo:border="2pt solid #c00000" style:mirror="horizontal"/></style:style>"##;
@@ -187,6 +210,16 @@ fn a_turned_picture_with_its_line_and_an_old_box() {
     has(&part(&d, "word/document.xml"), &["rot=\"1800000\" flipH=\"1\"", "<a:ln w=\"25400\"", "C00000"]);
     let old = r##"<w:p><w:r><w:pict><v:rect style="width:120pt;height:40pt" fillcolor="#fc0" strokecolor="#003366 [1]"><v:textbox><w:txbxContent><w:p><w:r><w:t>Old</w:t></w:r></w:p></w:txbxContent></v:textbox></v:rect></w:pict></w:r></w:p>"##;
     has(&body(old).0, &["#FFCC00", "#003366", "Old"]);
+}
+
+/// With a style that hangs from nothing LibreOffice reads it as a drawing.
+#[test]
+fn a_picture_is_a_picture_for_libreoffice() {
+    let b = r#"<text:p><draw:frame text:anchor-type="as-char" svg:width="4cm" svg:height="2cm"><draw:image xlink:href="Pictures/a.png"/></draw:frame></text:p>"#;
+    let d = to_docx(&super::tests::odt("", "", b, "")).unwrap().bytes;
+    let o = from_docx(&d).unwrap().bytes;
+    has(&part(&o, "content.xml"), &["style:parent-style-name=\"Graphics\"", "<draw:image"]);
+    has(&part(&o, "styles.xml"), &["style:name=\"Graphics\""]);
 }
 
 #[test]
@@ -255,15 +288,29 @@ fn tracked_changes_of_format() {
     let d = part(&d, "word/document.xml");
     has(&d, &[ANA, "<w:rPr></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">one two</w:t>", "<w:i/><w:iCs/></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">three</w:t>"]);
     has(&d, &["<w:jc w:val=\"center\"/>", "<w:pPr><w:pStyle w:val=\"Q", "<w:jc w:val=\"right\"/></w:pPr></w:pPrChange></w:pPr>"]);
-    // In a deletion there is no format to change, and a field is not cut in the middle.
+    // In a deletion there is no place for it, and a field is not cut in the middle.
     let (_, d, w) = body(&format!(r#"<w:p><w:del w:id="3" {ANA}><w:r><w:rPr><w:b/><w:rPrChange w:id="1" {ANA}><w:rPr/></w:rPrChange></w:rPr><w:delText>gone</w:delText></w:r></w:del></w:p>"#));
-    assert!(d.contains("<w:delText") && !d.contains("rPrChange") && w.is_empty());
+    assert!(d.contains("<w:delText") && !d.contains("rPrChange") && w.len() == 1, "{w:?}");
     // Those of a mark, a table or a section are told.
     for x in [format!("<w:p><w:pPr><w:rPr><w:b/><w:rPrChange {ANA}/></w:rPr></w:pPr></w:p>"), format!("<w:tbl><w:tblPr><w:tblPrChange {ANA}/></w:tblPr>{CELLS}</w:tbl><w:p/>"), format!("<w:p/><w:sectPr><w:sectPrChange {ANA}/></w:sectPr>")] {
         assert_eq!(body(&x).2, [super::docx_read::FORMAT_CHANGES], "{x}");
     }
     let (_, _, w) = body(&format!(r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#, r("<w:b/>", "", "1")));
     assert_eq!(w, [super::docx_read::FORMAT_CHANGES]);
+}
+/// LibreOffice loses the changes inside another one: what is deleted would be there again.
+#[test]
+fn a_change_of_format_of_a_paragraph_with_other_changes() {
+    let r = |t: &str| format!(r#"<w:r><w:t xml:space="preserve">{t}</w:t></w:r>"#);
+    let gone = format!(r#"<w:del w:id="3" {ANA}><w:r><w:delText>gone</w:delText></w:r></w:del>"#);
+    let changed = format!(r#"<w:pPr><w:jc w:val="center"/><w:pPrChange w:id="2" {ANA}><w:pPr/></w:pPrChange></w:pPr>"#);
+    for (b, start) in [(format!("<w:p>{changed}{}{gone}{}</w:p>", r("one "), r(" two")), "one <text:change-end"), (format!("<w:p>{changed}{gone}{}</w:p>", r("two")), "<text:change-end")] {
+        let (c, d, w) = body(&b);
+        assert!(w.is_empty(), "{w:?}");
+        let (end, other) = (c.find("<text:change-end").unwrap(), c.find("<text:change text:").unwrap());
+        assert!(end < other && c.contains(start), "{c}");
+        has(&d, &["<w:jc w:val=\"center\"/>", "<w:pPrChange", "<w:delText"]);
+    }
 }
 /// LibreOffice does not always say what the format was, and a change may go over several paragraphs.
 #[test]
@@ -327,4 +374,39 @@ fn tables_that_stay_together() {
         assert_eq!((c.contains("style:may-break-between-rows=\"false\""), c.contains("<style:table-properties") && c.split("<style:table-properties").nth(1).unwrap().split('>').next().unwrap().contains("fo:keep-with-next=\"always\"")), (whole, next), "{c}");
         assert_eq!(d.matches("<w:keepNext/>").count(), v.iter().filter(|k| **k).count(), "{d}");
     }
+}
+
+/// The last paragraph with the section in it, and nothing after it: there is no other paragraph.
+#[test]
+fn a_section_that_ends_the_document() {
+    let last = |after: &str| body(&format!("<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:pgSz w:w=\"8000\" w:h=\"9000\"/></w:sectPr></w:pPr><w:r><w:t>two</w:t></w:r></w:p>{after}"));
+    for after in ["", "<w:sectPr/>"] {
+        let (_, d, _) = last(after);
+        assert!(d.contains("w:w=\"8000\""), "{d}");
+        // With the settings of one more section, that one has its paragraph.
+        assert!(d.contains("two") && d.matches("<w:p>").count() + d.matches("<w:p ").count() == if after.is_empty() { 2 } else { 3 }, "{d}");
+    }
+}
+
+/// What was changed of the format of deleted text has no place in ODF: it is said, and only then.
+#[test]
+fn a_change_of_format_in_deleted_text_is_said() {
+    let who = "w:id=\"1\" w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"";
+    let format = format!("<w:rPr><w:b/><w:rPrChange {who}><w:rPr/></w:rPrChange></w:rPr>");
+    let said = |b: &str| {
+        let (c, _, w) = body(b);
+        (c.matches("<text:format-change").count(), w.iter().any(|w| w.contains("cambios de formato")))
+    };
+    let del = |pr: &str| format!("<w:del {who}><w:r>{pr}<w:delText>gone</w:delText></w:r></w:del>");
+    assert_eq!(said(&format!("<w:p><w:r>{format}<w:t>one</w:t></w:r>{}</w:p>", del(""))), (1, false));
+    assert_eq!(said(&format!("<w:p><w:r><w:t>one</w:t></w:r>{}</w:p>", del(&format))), (0, true));
+    let before = format!("<w:pPrChange {who}><w:pPr/></w:pPrChange>");
+    let deleted = format!("<w:rPr><w:del {who}/></w:rPr>");
+    let two = |a: &str, b: &str| format!("<w:p><w:pPr><w:jc w:val=\"center\"/>{a}</w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val=\"center\"/>{b}</w:pPr><w:r><w:t>two</w:t></w:r></w:p>");
+    assert_eq!(said(&two(&before, &before)), (2, false));
+    assert_eq!(said(&two(&(deleted.clone() + &before), "")), (1, false));
+    assert_eq!(said(&two(&deleted, &before)), (1, false));
+    let table = |row: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr>{row}<w:tc>{}</w:tc></w:tr></w:tbl><w:p/>", format_args!("<w:p><w:r>{format}<w:t>one</w:t></w:r></w:p>"));
+    assert_eq!(said(&table("")), (1, false));
+    assert!(said(&table(&format!("<w:trPr><w:del {who}/></w:trPr>"))).1);
 }

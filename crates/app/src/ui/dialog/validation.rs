@@ -29,6 +29,9 @@ const OPERATORS: [(&str, &str); 8] = [
 ];
 const ALERTS: [(&str, Warning); 3] = [("Detener", Warning::Stop), ("Advertencia", Warning::Warn), ("Información", Warning::Inform)];
 
+/// The values of a list that its menu shows.
+const MOST: usize = 500;
+
 const V1: u8 = 1;
 const V2: u8 = 2;
 const SOURCE: u8 = 3;
@@ -410,7 +413,7 @@ impl App {
             }
         }
     }
-    /// Opens the list of the active cell.
+    /// Opens the list of the active cell. More than [`MOST`] would not be read in a menu.
     pub(in super::super) fn drop_down_list(&mut self) {
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
@@ -421,7 +424,10 @@ impl App {
         if ops.is_empty() {
             return self.warn("La lista de esta celda está vacía");
         }
-        let v: Vec<bar::Choice> = ops.into_iter().take(500).enumerate().map(|(k, s)| op(s, "", Action::Dialog(Act::Value(k as u16)))).collect();
+        if ops.len() > MOST {
+            self.notify(trf!("La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda", ops.len(), MOST));
+        }
+        let v: Vec<bar::Choice> = ops.into_iter().take(MOST).enumerate().map(|(k, s)| op(s, "", Action::Dialog(Act::Value(k as u16)))).collect();
         self.open_menu(bbox[0], bbox[1] + bbox[3] + 1., v);
     }
     /// Writes the value `k` of its list into the active cell.

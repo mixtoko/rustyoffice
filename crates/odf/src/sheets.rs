@@ -7,7 +7,7 @@
 use crate::ConvResult;
 
 /// What a picture measures by itself, in points: `fo:clip` is said in that size.
-fn natural(b: &[u8]) -> Option<(f64, f64)> {
+pub(crate) fn natural(b: &[u8]) -> Option<(f64, f64)> {
     match crate::slides::dimensions(b) {
         Some((w, h, x, y)) => Some((w as f64 / x * 72., h as f64 / y * 72.)),
         None => render::metafile::size(b).map(|(w, h)| (w as f64 * 0.75, h as f64 * 0.75)),
@@ -37,8 +37,10 @@ mod scenarios;
 mod tables;
 mod tables_kept;
 pub(crate) mod numbers;
+/// Said when a filter has more than what is read or written.
+const TOO_MANY_CONDITIONS: &str = "Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.";
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod regional_tests;
 #[cfg(test)]
@@ -49,6 +51,8 @@ mod data_tools_tests;
 mod tests_pivots;
 #[cfg(test)]
 mod tests_repeats;
+#[cfg(test)]
+mod tests_filters;
 #[cfg(test)]
 mod tests_books;
 #[cfg(test)]
@@ -121,7 +125,8 @@ pub(crate) fn push_num(o: &mut String, n: u32) {
 
 /// Appends `s` escaped for XML (also valid inside attributes).
 pub(crate) fn xml_escape(o: &mut String, s: &str) {
-    if !s.bytes().any(|b| matches!(b, b'&' | b'<' | b'>' | b'"' | b'\n' | b'\r' | b'\t') || b < 32) {
+    // U+FFFE and U+FFFF, which XML does not allow, start with 0xEF.
+    if !s.bytes().any(|b| matches!(b, b'&' | b'<' | b'>' | b'"' | b'\n' | b'\r' | b'\t' | 0xEF) || b < 32) {
         o.push_str(s);
         return;
     }
@@ -219,5 +224,11 @@ mod common {
         let mut s = String::new();
         cell(&mut s, 9, 27);
         assert_eq!(s, "AB10");
+    }
+    /// Also in a text with nothing else to escape.
+    #[test]
+    fn characters_that_xml_does_not_allow() {
+        assert_eq!(escaped("a\u{FFFF}b\u{FFFE}ñ\u{FFFD}"), "abñ\u{FFFD}");
+        assert_eq!(escaped("<\u{FFFF}\u{1}>"), "&lt;&gt;");
     }
 }

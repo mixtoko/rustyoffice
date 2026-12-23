@@ -143,17 +143,19 @@ struct ReadState<'a> {
 struct PivotPart {
     range: Option<Range>,
     layout: Option<Arc<crate::pivot_layout::Layout>>,
+    look: Option<Arc<crate::pivot_styles::PivotLook>>,
     buttons: Option<(String, String, Vec<String>)>,
 }
 impl PivotPart {
     /// `charts`: with the names of the fields, that only the buttons of pivot charts need.
-    fn read(p: &mut Package, part: &str, charts: bool) -> PivotPart {
+    fn read(p: &mut Package, part: &str, charts: bool, theme: &ooxml::theme::Theme) -> PivotPart {
         let Ok(t) = p.xml(part) else { return PivotPart::default() };
         let range = t.child("location").and_then(|n| Range::read(n.attr("ref")?));
         let mut fields = vec![];
         let layout = range.and_then(|g| crate::pivot_layout::read(p, part, &t, g, charts.then_some(&mut fields))).map(Arc::new);
         let buttons = charts.then(|| crate::pivot_charts::buttons(part, &t, &fields));
-        PivotPart { range, layout, buttons }
+        let look = range.and_then(|g| crate::pivot_styles::PivotLook::read(&t, g, theme)).map(Arc::new);
+        PivotPart { range, layout, look, buttons }
     }
 }
 
@@ -390,7 +392,7 @@ impl ReadState<'_> {
                                 } else {
                                     match txt_kind {
                                         b"s" => match es.parse::<usize>() {
-                                            Ok(i) if i < self.texts.end.len() => (Kind::SharedStr, i as u64),
+                                            Ok(i) if i < self.texts.file as usize => (Kind::SharedStr, i as u64),
                                             _ => (Kind::Blank, 0),
                                         },
                                         b"str" | b"inlineStr" => {
@@ -420,7 +422,8 @@ impl ReadState<'_> {
                                 if let Some(x) = formula {
                                     h.formulas.push((n, c as u16, x));
                                 }
-                                if kind == Kind::Blank && style == 0 && !with_formula {
+                                // One without a style where its row or its column has one says so.
+                                if kind == Kind::Blank && style == 0 && !with_formula && h.style_in(h.rows.last(), c) == 0 {
                                     continue;
                                 }
                                 if h.cells.len() >= u32::MAX as usize {
@@ -553,11 +556,14 @@ impl ReadState<'_> {
         }
         h.comments.extend(threads);
     }
-    fn sheet(&self, p: &mut Package, part: &str, h: &mut Sheet) -> Result<(), Error> {
+    /// With `kept`, its cells are those and only what is around them is read.
+    fn sheet(&self, p: &mut Package, part: &str, h: &mut Sheet, kept: Option<Arc<Sheet>>) -> Result<(), Error> {
         let (mut drawing, mut logos) = (None, None);
         let (mut notes, mut controls, mut objects) = (None, None, None);
         let mut tables = vec![];
-        p.with_part(part, |r| {
+        let head = kept.as_ref().and_then(|_| crate::in_place::without_cells(p, part));
+        let kept = kept.filter(|_| head.is_some());
+        let read = |r: &mut dyn std::io::Read| {
             let mut l = Reader::new(r)?;
             let (mut heights, mut autos) = (vec![], vec![]);
             let mut default_width = 64f64;
@@ -575,7 +581,7 @@ impl ReadState<'_> {
                         }
                         if !matches!(
                             &name[..],
-                            b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
+                            b"sheetPr" | b"sheetProtection" | b"protectedRanges" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
                                 | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension" | b"AlternateContent"
@@ -631,6 +637,7 @@ impl ReadState<'_> {
                                 h.permissions = crate::protection::Permissions::read(&attr);
                                 h.keys = crate::protection::read_keys(&attr, false);
                             }
+                            b"protectedRanges" => h.open_ranges = crate::protection::open_ranges(&n),
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
                                 // As versions 0.5.0 and 0.5.1 left the sheet in front of some workbooks of LibreOffice.
@@ -729,6 +736,9 @@ impl ReadState<'_> {
                                 if n.find("sparklineGroup").is_some() {
                                     h.sparklines = crate::sparklines::read(&n, &|c| self.e.color(c));
                                 }
+                                if let Some(g) = &mut h.filter {
+                                    g.read_any(&n, &self.e.dxf);
+                                }
                                 conditional::extended(&n, &mut h.conditional, &|c| self.e.color(c));
                                 let mut others = false;
                                 n.walk(&mut |x| others |= x.is("cfRule") && x.attr("type").is_some_and(|t| t != "dataBar"));
@@ -748,13 +758,22 @@ impl ReadState<'_> {
                     _ => {}
                 }
             }
+            if let Some(old) = kept {
+                h.adopt(old);
+                self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
+                return Ok(());
+            }
             if !h.merged.is_empty() && !autos.is_empty() {
                 autos.sort_unstable();
                 self.merged_heights(h, &mut heights, &autos);
             }
             h.height = Axis::new(h.height.default, heights);
             Ok(())
-        })?;
+        };
+        match head {
+            Some(b) => read(&mut b.as_bytes())?,
+            None => p.with_part(part, read)?,
+        }
         conditional::sort(&mut h.conditional);
         if let Some(id) = logos {
             h.print.logos = Arc::new(crate::logos::read(p, &mut self.logos.borrow_mut(), &self.rels, &id));
@@ -792,9 +811,10 @@ impl ReadState<'_> {
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
             tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
-                let t = self.pivots.borrow_mut().entry(r.target.clone()).or_insert_with(|| PivotPart::read(p, &r.target, charts)).clone();
+                let t = self.pivots.borrow_mut().entry(r.target.clone()).or_insert_with(|| PivotPart::read(p, &r.target, charts, &self.e.theme)).clone();
                 h.pivot_layouts.extend(t.layout);
                 h.pivot_buttons.extend(t.buttons);
+                h.pivot_looks.push(t.look);
                 // If it is not known where it is, the whole sheet is protected.
                 h.pivots.push(t.range.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());
@@ -868,22 +888,8 @@ pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: 
     (lines as f32 * pitch + 2.).max(if lines > 0 { line } else { 0. }).min(546.)
 }
 
-/// Widths of the printable ASCII letters in Arial, in thousandths of the size.
-#[rustfmt::skip]
-const WIDTHS: [u16; 95] = [
-    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
-    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
-    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
-];
-fn letter_width(c: char) -> f32 {
-    match c as u32 {
-        k @ 32..=126 => WIDTHS[k as usize - 32] as f32 / 1000.,
-        0x1100.. if c as u32 >= 0x2E80 || (c as u32) < 0x1200 => 1.,
-        _ => 0.556,
-    }
-}
 fn text_width(s: &str) -> f32 {
-    s.chars().take(2000).map(letter_width).sum()
+    s.chars().take(2000).map(ooxml::widths::letter).sum()
 }
 /// Whole pixels a text takes in the letter of a new workbook: capitals need more than digits.
 pub(crate) fn pixels(s: &str) -> f32 {
@@ -1089,6 +1095,10 @@ impl Workbook {
         Self::from_package(&mut Package::open(p)?, advance)
     }
     pub fn from_package(q: &mut Package, advance: &mut dyn FnMut(&Workbook)) -> Result<Workbook, Error> {
+        Self::read_again(q, advance, Default::default())
+    }
+    /// The same when the cells of some sheets are already known.
+    pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept) -> Result<Workbook, Error> {
         let part = q.primary()?;
         let n = q.xml(&part)?;
         if !n.is("workbook") {
@@ -1113,7 +1123,9 @@ impl Workbook {
         if e.unknown > 0 {
             l.warnings.push("formato de número no reconocido".into());
         }
-        if let Some(s) = de("sharedStrings") {
+        if let Some(t) = kept.texts {
+            l.texts = t;
+        } else if let Some(s) = de("sharedStrings") {
             match read_shared_strings(q, &s, &e) {
                 Ok(t) => l.texts = Arc::new(t),
                 Err(Error::Large) => return Err(Error::Large),
@@ -1122,7 +1134,7 @@ impl Workbook {
         }
         l.styles = Arc::new(e);
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
-            l.warnings.push("las macros no se ejecutan".into());
+            l.warnings.push("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
         l.books = Arc::new(crate::books::read(q, &n, &rels));
         let mut parts = vec![];
@@ -1163,7 +1175,7 @@ impl Workbook {
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
             let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots };
-            let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
+            let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h, kept.sheets.remove(part)) };
             h.truncated = r.is_err();
             if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {
                 h.warnings.remove(k);
@@ -1206,6 +1218,13 @@ impl Workbook {
         if !sin.is_empty() {
             let before: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
             let photos = recalc::complete(&mut l, &sin);
+            let full = |c: Option<&Cell>| c.is_some_and(|c| c.kind != Kind::Blank);
+            for f in photos.iter().filter(|f| f.formula.is_none() && full(f.cell.as_ref())) {
+                let (i, f, c) = f.pos;
+                if !full(l.sheets[i].cell(f, c)) {
+                    Arc::make_mut(&mut l.sheets[i]).arrays.left.insert((f, c));
+                }
+            }
             let mut last: Option<(usize, Range)> = None;
             for f in photos.iter().filter(|f| !l.sheets[f.pos.0].arrays.is_empty()).map(|f| f.pos).collect::<Vec<_>>() {
                 // The cells of an array come one after the other.

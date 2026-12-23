@@ -1464,6 +1464,9 @@ Raya y punto inclinados	Traço e ponto inclinados
 Celdas enteras	Células inteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Células inteiras ou nas fórmulas
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	O que foi copiado não cabe na planilha: só uma parte foi colada
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	A lista tem {} valores e os primeiros {} são exibidos: os outros podem ser digitados na célula
+La de cada hoja	A de cada planilha
 Ver las filas de este valor	Ver as linhas deste valor
 Fondo de los datos	Fundo dos dados
 Mostrar en la leyenda	Mostrar na legenda
@@ -1472,3 +1475,77 @@ No se ha guardado: elige otra vez la contraseña	Não foi salvo: escolha a senha
 LibreOffice tiene abierto este archivo ({})	O LibreOffice está com este arquivo aberto ({})
 «{}» no guardará todo lo que tiene el documento	“{}” não vai guardar tudo o que o documento tem
 Imprimir los comentarios al final	Imprimir os comentários no final
+RustyOffice tiene abierto este archivo ({})	O RustyOffice está com este arquivo aberto ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O RustyOffice está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
+Guardar como imagen…	Salvar como imagem…
+Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Há formatações condicionais ou validações em pedaços demais: elas não foram com as células.
+menú::Sección	Seção
+Añadir una sección…	Adicionar seção…
+Sección nueva	Nova seção
+Sección predeterminada	Seção padrão
+Sección sin título	Seção sem título
+ahí ya empieza una sección	já começa aí uma seção
+esta diapositiva no está en ninguna sección	este slide não está em nenhuma seção
+Subir la sección	Mover seção para cima
+Bajar la sección	Mover seção para baixo
+Quitar la sección sin sus diapositivas	Remover seção, manter slides
+Eliminar la sección y sus diapositivas	Excluir seção e seus slides
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	O filtro atual não cabe aqui: ao aceitar, ele é trocado por este.
+Elige al menos una columna y su condición	Escolha pelo menos uma coluna e a sua condição
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	O Excel verá estas linhas, mas não as condições: ele não sabe unir várias colunas assim
+Mostrar si	Mostrar se
+Quitar todas las condiciones	Remover todas as condições
+Sigue también lo elegido en los botones de: {}.	Continua valendo o que está escolhido nos botões de: {}.
+{} filas cumplen las condiciones	{} linhas atendem às condições
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	“E” vem antes de “ou”: “A e B, ou C” mostra o que atende a A e B, e o que atende a C.
+ya no se puede comprobar si el archivo original tenía algo más	não é mais possível verificar se o arquivo original tinha mais alguma coisa
+Lo que estabas escribiendo	O que você estava escrevendo
+No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Você não chegou a aceitá-lo, por isso não está no documento. Copie-o daqui se quiser.
+Estás escribiendo algo en «{}» y no lo has aceptado	Você está escrevendo algo em “{}” e não o aceitou
+Si cierras ahora, se pierde.	Se fechar agora, ele se perde.
+Elige una opción	Escolha uma opção
+Elige una fecha	Escolha uma data
+Tabla {}	Tabela {}
+Diapositivas sin título	Slides sem título
+Orden de lectura distinto	Ordem de leitura diferente
+ese texto ya no está	esse texto não está mais aí
+Color de fondo, primero	Cor de fundo, primeiro
+Color de fondo, al final	Cor de fundo, no final
+Color de letra, primero	Cor da fonte, primeiro
+Color de letra, al final	Cor da fonte, no final
+Solo se ofrecen los 24 primeros colores	Só são oferecidas as 24 primeiras cores
+Todas las celdas de ahí se ven del mismo color	Todas as células dali têm a mesma cor
+El nombre de ese archivo no se puede escribir en un documento maestro	O nome desse arquivo não pode ser escrito em um documento mestre
+Ese archivo no es un documento de texto	Esse arquivo não é um documento de texto
+No se encuentra ese archivo	Esse arquivo não foi encontrado
+Acepta antes los cambios	Aceite primeiro as alterações
+Al quitar uno, su archivo se queda donde está.	Ao remover um, o arquivo dele fica onde está.
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Cada capítulo é salvo em seu próprio arquivo, junto ao documento mestre.
+Creando el documento maestro…	Criando o documento mestre…
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	O arquivo mudou: feche esta caixa e abra-a outra vez
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Salve primeiro as alterações em outro documento: o mestre é lido de novo ao mudar seus capítulos
+El enlace funciona	O link funciona
+Una web, un correo o # y el nombre de una diapositiva.	Uma página web, um e-mail ou # e o nome de um slide.
+Versión borrada	Versão excluída
+Versión guardada	Versão salva
+Borrar…	Excluir…
+Este documento no tiene versiones guardadas.	Este documento não tem versões salvas.
+Guardar versión	Salvar versão
+La versión es el documento tal como está ahora. El documento se guarda con ella.	A versão é o documento como está agora. O documento é salvo com ela.
+No se podrá recuperar. Se guardan también los cambios del documento.	Não poderá ser recuperada. As alterações do documento também são salvas.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Só os documentos OpenDocument guardam versões: salve antes este como .odt, .ods, .odp ou .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Só são mostradas as primeiras {}; as outras continuam no arquivo
+¿Borrar la versión del {}?	Excluir a versão de {}?
+Plegar la sección	Recolher a seção
+Desplegar la sección	Expandir a seção
+Plegar todas las secciones	Recolher todas as seções
+Desplegar todas las secciones	Expandir todas as seções
+Plegar o desplegar la sección	Recolher ou expandir a seção
+La sección «{}» tiene contraseña	A seção “{}” tem senha
+Contraseña de la sección «{}»	Senha da seção “{}”
+Con contraseña	Com senha
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Esta senha é de um tipo desconhecido: remova-a com o programa que a colocou
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	É pedida para alterar a seção ou remover a proteção. Não criptografa o texto.
+En un DOCX solo la pide este programa.	Em um DOCX só este programa a pede.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	um DOCX não tem onde pôr a senha de uma seção protegida: só este programa a pede
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	a senha de uma planilha ou da estrutura da pasta de trabalho é de um tipo que o Excel não entende: nele a proteção é removida sem ela

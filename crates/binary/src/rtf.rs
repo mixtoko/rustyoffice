@@ -480,6 +480,8 @@ struct Reader<'a> {
     /// Shapes being read: one, or a group and what it has inside.
     shapes: Vec<shape::Shp>,
     shape_count: usize,
+    /// Lines and letters written for the words of the shapes, in the whole document.
+    shape_words: (usize, usize),
     /// Name and value.
     property: (String, String),
     row: Rc<RowDef>,
@@ -505,6 +507,20 @@ struct Reader<'a> {
     comment: (Option<String>, Option<String>),
     equation: math::Equation,
     warnings: Vec<String>,
+    /// What nobody misses on reading, but would if the file were written again.
+    left_out: Vec<&'static str>,
+}
+
+/// What the document has that is lost if it is read and written again, besides what the writer says.
+pub fn losses(b: &[u8]) -> Vec<String> {
+    if !is_rtf(b) || b.len() > crate::MAX_FILE {
+        return vec![];
+    }
+    let mut r = Reader::new(b);
+    r.read();
+    let left = std::mem::take(&mut r.left_out);
+    left.into_iter().for_each(|x| r.warn(x));
+    r.warnings
 }
 
 /// Translates an RTF document to DOCX.
@@ -563,6 +579,7 @@ impl<'a> Reader<'a> {
             picture: Picture::default(),
             shapes: vec![],
             shape_count: 0,
+            shape_words: (0, 0),
             property: Default::default(),
             row: Rc::new(RowDef::default()),
             nested_row: Rc::new(RowDef::default()),
@@ -584,6 +601,7 @@ impl<'a> Reader<'a> {
             comment: Default::default(),
             equation: Default::default(),
             warnings: vec![],
+            left_out: vec![],
         }
     }
     fn warn(&mut self, a: &str) {
@@ -1931,7 +1949,12 @@ impl<'a> Reader<'a> {
             }
             "pict" if text => self.start_picture(),
             "shppict" => {}
-            "shp" | "shpgrp" if text => self.open_shape(w == "shpgrp"),
+            "shp" | "shpgrp" if text => {
+                if w == "shpgrp" {
+                    self.leave_out(w, false);
+                }
+                self.open_shape(w == "shpgrp");
+            }
             "shpinst" if text => self.state.dest = Dest::Shape,
             "pn" if text => {
                 self.state.dest = Dest::Old;
@@ -1966,8 +1989,11 @@ impl<'a> Reader<'a> {
                 self.before_upr = self.state.dest;
                 self.state.dest = Dest::Skip;
             }
-            _ if star => self.state.dest = Dest::Skip,
-            _ => {}
+            _ if star => {
+                self.leave_out(w, true);
+                self.state.dest = Dest::Skip;
+            }
+            _ => self.leave_out(w, false),
         }
     }
     /// The default font, known once the font table is read.

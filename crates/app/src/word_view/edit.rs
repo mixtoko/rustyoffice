@@ -33,9 +33,47 @@ pub(super) fn look_of(p: &document::Paragraph, c: &PropC) -> Appearance {
         },
         rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
         // The headings of LibreOffice are in a list whose marker is nothing.
-        list: p.mark.as_ref().filter(|m| p.prop.num.is_some() && !m.text.trim().is_empty()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
+        list: list_of(p),
         paragraph: Some(p.prop.style.clone()),
         ..Default::default()
+    }
+}
+/// 1 if it is in a list of bullets, and 2 in a numbered one.
+fn list_of(p: &document::Paragraph) -> u8 {
+    p.mark.as_ref().filter(|m| p.prop.num.is_some() && !m.text.trim().is_empty()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 })
+}
+/// Whether all the selection is bold, italic, underlined and struck out, and in a list like that.
+#[derive(Clone, Copy)]
+struct Every {
+    looks: [bool; 4],
+    list: bool,
+}
+impl EditState {
+    /// Of letters that are like `looks` where the selection begins, and in that list.
+    fn every(&self, s: Selection, looks: [bool; 4], list: u8) -> Every {
+        if let Some((v, of, e)) = self.every.get().filter(|_| !self.ed.has_ranges()) {
+            if v == self.ed.version() && of == s {
+                return e;
+            }
+        }
+        let fs: [fn(&PropC) -> bool; 4] = [|c| c.bold, |c| c.italic, |c| c.underline.is_some(), |c| c.strike || c.double_strike];
+        let mut e = Every { looks, list: list == 0 || self.ed.every_paragraph(s, |p| list_of(p) == list) };
+        for (on, f) in e.looks.iter_mut().zip(fs) {
+            *on = *on && self.ed.every_letter(s, f) != Some(false);
+        }
+        self.every.set(Some((self.ed.version(), s, e)));
+        e
+    }
+}
+/// Whether the keys go to a paragraph from this one. Of many pieces in a row of the same one, it is
+/// looked up once.
+fn same_story_as(ed: Option<&Editor>, p: u32) -> impl Fn(u32) -> bool + '_ {
+    let last = std::cell::Cell::new((p, true));
+    move |q| {
+        if q != last.get().0 {
+            last.set((q, q != 0 && ed.is_none_or(|e| e.same_story(q, p))));
+        }
+        last.get().1
     }
 }
 /// A change of the document: it is given the selection and says the new one.
@@ -56,6 +94,8 @@ pub(super) struct EditState {
     checkpoints: layout::Checkpoints,
     /// Layout in another thread and changes for the navigator.
     background: writer_layout::Background,
+    /// What all the selection is, of this version of the document.
+    every: std::cell::Cell<Option<(u64, Selection, Every)>>,
     /// Page of the cursor, to start looking there for the text that has it now.
     near: usize,
 }
@@ -131,6 +171,7 @@ impl WordView {
         ed.take_change();
         sign(&mut ed, &crate::settings::user_name());
         ed.form_hint = crate::lang::tr("Escribe aquí").into();
+        ed.pick_hints = [crate::lang::tr("Elige una opción").into(), crate::lang::tr("Elige una fecha").into()];
         let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());
         let sel = self.sel.filter(|_| equal);
         let matches = std::mem::take(&mut self.matches);
@@ -140,10 +181,11 @@ impl WordView {
         }
         let styles = ed.style_names();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), near: 0 }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0 }));
         if self.sel.is_none() && at_start {
+            // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
-            s.into_iter().for_each(|s| self.set_sel((s, s)));
+            self.sel = s.and_then(|s| self.pos_of(s)).map(|p| (p, p));
         }
         if self.sel.is_none() {
             self.start_here();
@@ -304,7 +346,13 @@ impl WordView {
         }
         best.map(|m| m.1)
     }
+    /// What is selected. From the text to inside a table, or the other way round, all the table.
     pub(super) fn selection(&self) -> Result<Selection, String> {
+        let s = self.ends()?;
+        Ok(self.editing.as_ref().map_or(s, |e| e.ed.spread(s)))
+    }
+    /// Where the selection was begun and where the cursor is.
+    fn ends(&self) -> Result<Selection, String> {
         const M: &str = "Pon el cursor en el texto del documento";
         let (a, b) = self.sel.ok_or(M)?;
         if a == b {
@@ -489,6 +537,8 @@ impl WordView {
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
         let Some(s) = self.editing.as_mut().and_then(|e| e.ed.undo(redo)) else { return false };
         self.redo(f, s);
+        // It may have brought or taken away some.
+        self.refresh_styles();
         true
     }
     pub fn refresh_styles(&mut self) {
@@ -537,7 +587,13 @@ impl WordView {
         self.editing.as_ref().is_some_and(|e| e.ed.in_table(s.1.p))
     }
     pub fn in_list(&self) -> bool {
-        self.prop(|p, _| p.prop.num.is_some() && p.mark.is_some()).unwrap_or(false)
+        // The headings of LibreOffice are in one whose marker is nothing.
+        self.prop(|p, _| p.prop.num.is_some() && p.mark.as_ref().is_some_and(|m| !m.text.trim().is_empty())).unwrap_or(false)
+    }
+    /// Several items are selected, and nothing else.
+    pub fn over_items(&self) -> bool {
+        let Some((e, s)) = self.editing.as_ref().zip(self.selection().ok()) else { return false };
+        s.0.p != s.1.p && e.ed.every_paragraph(s, |p| list_of(p) != 0)
     }
     /// At the start of a paragraph, with nothing selected.
     pub fn at_line_start(&self) -> bool {
@@ -612,6 +668,12 @@ impl WordView {
             .prop(|p, _| look_of(p, &c))
             .unwrap_or_default();
         a.paragraph.get_or_insert_default();
+        // With only a part of the selection like that, it is not: the button puts it on all of it.
+        if let Some((e, s)) = self.editing.as_ref().zip(self.selection().ok()).filter(|x| x.1.0 != x.1.1) {
+            let every = e.every(s, [a.bold, a.italic, a.underline, a.strike], a.list);
+            [a.bold, a.italic, a.underline, a.strike] = every.looks;
+            a.list = if every.list { a.list } else { 0 };
+        }
         if let Some(e) = &self.editing {
             a.can = e.ed.can();
             let k = a.paragraph.take().unwrap_or_default();
@@ -637,7 +699,7 @@ impl WordView {
         let m = t.y + t.h / 2.;
         // From the body it never falls into a note, a header or a footer, nor out of them.
         let ed = self.editing.as_ref().map(|e| &e.ed);
-        let here = |q: u32| q != 0 && ed.is_none_or(|e| e.same_text(q, t.source.p));
+        let here = same_story_as(ed, t.source.p);
         let best = |page_idx: usize, from: Option<f32>, same: Option<u32>| {
             let v = &self.pages[page_idx].texts;
             let c = || v.iter().enumerate().filter(|(_, o)| here(o.source.p) && same.is_none_or(|q| q == o.source.p)).map(|(i, o)| (i, o, (o.y + o.h / 2.) * d as f32)).filter(|o| from.is_none_or(|m| o.2 > m * d as f32 + t.h.min(o.1.h) / 2.));
@@ -664,19 +726,46 @@ impl WordView {
             })?;
         Some(Pos { page_idx, txt, byte: self.byte_at(&self.pages[page_idx].texts[txt], x, m) })
     }
+    /// The line that comes next in the text when it is in the other column: its top, or its bottom
+    /// going up. With the place across that there corresponds to `x`.
+    fn other_column(&self, p: Pos, x: f32, d: i32) -> Option<(Pos, f32)> {
+        let g = &self.pages[p.page_idx];
+        let line = self.line(p);
+        let t = &g.texts[p.txt];
+        if self.beside_table(p.page_idx, t) {
+            return None;
+        }
+        let here = same_story_as(self.editing.as_ref().map(|e| &e.ed), t.source.p);
+        let is = |i: &usize| here(g.texts[*i].source.p) && !line.contains(i);
+        let next = if d > 0 { (*line.last()? + 1..g.texts.len()).find(is)? } else { (0..*line.first()?).rev().find(is)? };
+        let n = &g.texts[next];
+        // The usual one is the line below, or the one above. At the same height it is in the other column.
+        let on = ((n.y + n.h / 2.) - (t.y + t.h / 2.)) * d as f32;
+        if on > 1. || self.beside_table(p.page_idx, n) {
+            return None;
+        }
+        let to = self.line(Pos { txt: next, ..p });
+        let left = |v: &[usize]| v.iter().map(|i| g.texts[*i].x).fold(f32::MAX, f32::min);
+        let x = x - left(&line) + left(&to);
+        let far = |t: &PageText| if x < t.x { t.x - x } else { (x - t.x - t.w).max(0.) };
+        let txt = to.iter().copied().min_by(|a, b| far(&g.texts[*a]).total_cmp(&far(&g.texts[*b])))?;
+        let t = &g.texts[txt];
+        Some((Pos { page_idx: p.page_idx, txt, byte: self.byte_at(t, x, t.y + t.h / 2.) }, x))
+    }
     /// Moves the cursor. Returns whether the key was a movement key.
     pub fn move_cursor(&mut self, k: Key, extend: bool, ctrl: bool) -> bool {
-        let Ok(sel) = self.selection() else { return false };
+        let Ok(sel) = self.ends() else { return false };
         let Some((a, b)) = self.sel else { return false };
         let Some(e) = &self.editing else { return false };
         let col = e.column;
         let falls = |s: TextPos, d: i32| -> TextPos {
+            let s = e.ed.past_floats(s, d);
             let t = e.ed.logical(s.p);
             if d < 0 && s.i == 0 {
-                return e.ed.neighbor(s.p, -1).map_or(s, |p| TextPos { p, i: e.ed.len(p) });
+                return e.ed.story_neighbor(s.p, -1).map_or(s, |p| TextPos { p, i: e.ed.len(p) });
             }
             if d > 0 && s.i as usize >= t.len() {
-                return e.ed.neighbor(s.p, 1).map_or(s, |p| TextPos { p, i: 0 });
+                return e.ed.story_neighbor(s.p, 1).map_or(s, |p| TextPos { p, i: 0 });
             }
             TextPos { p: s.p, i: document::edit::skip(&t, s.i as usize, d, ctrl) as u32 }
         };
@@ -688,7 +777,7 @@ impl WordView {
                 let d = if (k == Key::Left) != rtl { -1 } else { 1 };
                 // With something selected, it goes to its edge.
                 let s = if sel.0 != sel.1 && !extend {
-                    let o = e.ed.normalized(sel);
+                    let o = e.ed.normalized(e.ed.spread(sel));
                     if d < 0 { o.0 } else { o.1 }
                 } else {
                     falls(sel.1, d)
@@ -697,7 +786,7 @@ impl WordView {
             }
             Key::Up | Key::Down if ctrl => {
                 let d = if k == Key::Up { -1 } else { 1 };
-                let s = if d < 0 && sel.1.i > 0 { TextPos { i: 0, ..sel.1 } } else { e.ed.neighbor(sel.1.p, d).map_or(sel.1, |p| TextPos { p, i: 0 }) };
+                let s = if d < 0 && sel.1.i > 0 { TextPos { i: 0, ..sel.1 } } else { e.ed.story_neighbor(sel.1.p, d).map_or(sel.1, |p| TextPos { p, i: 0 }) };
                 self.pos_of(s)
             }
             Key::Up | Key::Down | Key::PageUp | Key::PageDown => {
@@ -710,7 +799,7 @@ impl WordView {
                     let (ox, _) = self.origin(b.page_idx);
                     let y = oy + (t.y + t.h / 2.) * self.k() + d as f32 * self.area[3] * 0.9;
                     // The rest of the page may have no text: then it goes on line by line, to the next page.
-                    let same = |p: Pos| self.pages[p.page_idx].texts.get(p.txt).is_some_and(|o| e.ed.same_text(o.source.p, t.source.p));
+                    let same = |p: Pos| self.pages[p.page_idx].texts.get(p.txt).is_some_and(|o| e.ed.same_story(o.source.p, t.source.p));
                     let height = |p: Pos| self.pages[p.page_idx].texts.get(p.txt).map_or(0., |t| t.y + t.h / 2.) * d as f32;
                     self.editable_pos(ox + x * self.k(), y).filter(|p| same(*p) && (p.page_idx != b.page_idx || height(*p) > height(b) + 1.)).or_else(|| {
                         let mut last = None;
@@ -722,7 +811,7 @@ impl WordView {
                         }
                         last
                     })
-                } else if let Some((p, x)) = self.linked_line(b, x, d) {
+                } else if let Some((p, x)) = self.linked_line(b, x, d).or_else(|| self.other_column(b, x, d)) {
                     new_col = Some(x);
                     Some(p)
                 } else {
@@ -731,8 +820,9 @@ impl WordView {
                 .or(Some(b))
             }
             Key::Home | Key::End if ctrl => {
-                let s = if k == Key::Home { e.ed.start() } else { e.ed.end_of(self.position(b).map_or(0, |s| s.p)) };
-                self.pos_of(s)
+                // From the edge of a note or a box, to that of the text it is in.
+                let edge = |p: u32| e.ed.whole_text(p).map(|t| if k == Key::Home { t.0 } else { t.1 });
+                edge(sel.1.p).and_then(|s| if s == sel.1 && sel.0 == s && !extend { edge(e.ed.start().p) } else { Some(s) }).and_then(|s| self.pos_of(s))
             }
             Key::Home => self.line(b).first().map(|i| Pos { txt: *i, byte: 0, ..b }),
             Key::End => {
@@ -747,6 +837,27 @@ impl WordView {
             _ => return false,
         };
         let Some(p) = pos else { return true };
+        // Selecting past the first line or the last one takes what is left of it.
+        if extend && !ctrl && p == b && matches!(k, Key::Up | Key::Down | Key::PageUp | Key::PageDown) {
+            return self.move_cursor(if matches!(k, Key::Up | Key::PageUp) { Key::Home } else { Key::End }, true, false);
+        }
+        // A table that is gone into while selecting is taken whole, and the next key goes past it.
+        let past = self.position(p).filter(|_| extend).and_then(|s| {
+            let t = e.ed.table_away(s.p, sel.0.p)?;
+            let forwards = e.ed.normalized((sel.1, s)) == (sel.1, s);
+            // Coming back to where it was begun, it is left behind.
+            let away = e.ed.normalized((sel.0, s)) == (sel.0, s);
+            let d = if forwards { 1 } else { -1 };
+            let edge = if forwards { t.1 } else { t.0 };
+            if away == forwards {
+                return self.pos_of(edge);
+            }
+            match new_col {
+                Some(x) => self.vertical(self.pos_of(edge)?, x, d),
+                None => e.ed.neighbor(edge.p, d).and_then(|p| self.pos_of(TextPos { p, i: if d < 0 { e.ed.len(p) } else { 0 } })),
+            }
+        });
+        let p = past.unwrap_or(p);
         self.sel = Some((if extend { a } else { p }, p));
         if let Some(e) = &mut self.editing {
             (e.column, e.pending) = (new_col, vec![]);

@@ -66,7 +66,7 @@ fn text_on_one_side_of_a_frame() {
     // A box in a 260 pt column: the text goes on the side asked for.
     let sides = |side| {
         let an = Anchor { h: (RelativeTo::Text, Place::Offset(80.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side, behind: false, depth: 0, distance: [0.; 4] };
-        let o = Object { alt: String::new(), width: 60., height: 60., anchor: Some(an), drawing: Drawing::Stub("x".into()) };
+        let o = Object { around: [0.; 4], map: None, alt: String::new(), width: 60., height: 60., anchor: Some(an), drawing: Drawing::Stub("x".into()) };
         let mut p = par_in(&"palabra ".repeat(20), 0);
         p.chunks.insert(0, Run { prop: p.end.clone(), content: RunContent::Object(Arc::new(o)) });
         let pages = layout(&doc(vec![Block::Paragraph(p)]), &mut Fonts::default());

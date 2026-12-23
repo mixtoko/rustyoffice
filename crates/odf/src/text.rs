@@ -2,10 +2,12 @@
 //!
 //! Both formats are read into a neutral model (`model`) and written from it.
 mod charts;
+mod deletions;
 mod docx_write;
 mod docx_read;
 pub(crate) mod dom;
 mod floating_tables;
+mod fonts;
 mod formulas;
 mod frames;
 mod forms;
@@ -16,7 +18,7 @@ mod linked;
 mod looks;
 mod marks;
 mod master;
-pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
+pub use master::{arranged, chapter_mark, chapters, is_master, master_to_docx, pieces, Chapter, Piece, Put};
 pub(crate) mod properties;
 mod model;
 mod objects;
@@ -28,7 +30,7 @@ mod odt_read;
 mod typography;
 mod user_fields;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod linked_tests;
 #[cfg(test)]
@@ -69,6 +71,9 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
     Ok(Converted { bytes, warnings: doc.warnings })
 }
 
+/// Said of a file with something in it that was not read: saving it would lose that.
+pub const UNREAD: &str = "Hay texto eliminado que no se ha podido leer.";
+
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
@@ -83,10 +88,18 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
         doc.warn(floating_tables::IN_PLACE);
     }
+    if doc.sections.iter().any(|s| deletions::formats_in_deleted(&s.blocks)) {
+        doc.warn("Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.");
+    }
     if roundtrip.deleted_breaks() < doc.deleted_breaks() {
         doc.warn("Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.");
     }
-    if roundtrip.texts() != doc.texts() || before.1 != after.1 {
+    // A last section with nothing in it has to have a paragraph in ODT.
+    let (mut read, texts) = (roundtrip.texts(), doc.texts());
+    if doc.sections.last().is_some_and(|s| s.blocks.is_empty()) && read.len() == texts.len() + 1 && read.last().is_some_and(|t| t.is_empty()) {
+        read.pop();
+    }
+    if read != texts || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
     }
     Ok(Converted { bytes, warnings: work.with_lost(doc.warnings) })

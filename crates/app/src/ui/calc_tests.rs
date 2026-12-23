@@ -162,29 +162,43 @@ fn standard_filter() {
     }
     bbox(&mut b, "a2");
     // Without a filter, the data around the cursor gets one.
-    open(&mut b, Open::Standard(u16::MAX));
+    open(&mut b, Open::Standard(u32::MAX));
     write(&mut b, "b");
-    b.app.dialog_action(Act::Choose(2, 6));
+    b.app.dialog_action(Act::Choose(50, 6));
     b.key(Key::Enter, false);
     assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
     let views = |b: &Bench| (1..5).filter(|f| sheet(b).height.size(*f) > 0.).collect::<Vec<u32>>();
     assert_eq!(views(&b), [2, 4]);
     // Opened again it shows the condition, and a second one narrows it.
     open(&mut b, Open::Standard(0));
-    assert_eq!(b.app.dialog.as_ref().map(|d| d.text(3).to_string()).as_deref(), Some("b"));
-    b.app.dialog_action(Act::Choose(5, 2));
-    b.app.dialog.as_mut().unwrap().set(6, "BEA");
+    assert_eq!(b.app.dialog.as_ref().map(|d| d.text(60).to_string()).as_deref(), Some("b"));
+    b.app.dialog_action(Act::Choose(41, 1));
+    b.app.dialog_action(Act::Choose(51, 1));
+    b.app.dialog.as_mut().unwrap().set(61, "BEA");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());
     assert_eq!(views(&b), [2]);
     // The largest values need a whole number.
     open(&mut b, Open::Standard(0));
-    b.app.dialog_action(Act::Choose(2, 14));
-    b.app.dialog.as_mut().unwrap().set(3, "dos");
+    b.app.dialog_action(Act::Choose(50, 14));
+    b.app.dialog.as_mut().unwrap().set(60, "dos");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
     b.key(Key::Esc, false);
-    // Removing it from the column shows all.
+    // Joined by OR, and copied to another place without touching the filter.
+    open(&mut b, Open::Standard(0));
+    b.app.dialog_action(Act::Choose(31, 1));
+    b.app.dialog_action(Act::Choose(51, 0));
+    b.app.dialog.as_mut().unwrap().set(61, "carlos");
+    b.app.dialog_action(Act::Toggle(1));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    b.app.dialog.as_mut().unwrap().set(2, "D1");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    assert_eq!(views(&b), [2]);
+    assert_eq!((0..5).map(|f| workbook(&b).visible(&sheet(&b), f, 3)).collect::<Vec<_>>().join(","), "Nombre,Berta,Carlos,Bea,");
+    // Removing them shows all.
     open(&mut b, Open::Standard(0));
     b.app.dialog_action(Act::Button(20));
     assert!(b.app.dialog.is_none());
@@ -257,4 +271,35 @@ fn insert_image() {
     assert_eq!(o.len(), 1);
     assert!(matches!(o[0].anchor, ::spreadsheet::Anchor::OneCell(p, w, h) if (p.col, p.row) == (1, 2) && w == 8. && h == 4.));
     b.paint();
+}
+
+/// Enter pastes what is marked as copied, once, and then it is an ordinary Enter.
+#[test]
+fn enter_pastes_what_was_copied() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    write(&mut b, "7");
+    b.key(Key::Enter, false);
+    let go = |b: &mut Bench, f: u32, c: u32| b.app.sheet_view().unwrap().go_to_cell(f, c);
+    let seen = |b: &Bench, f: u32, c: u32| workbook(b).visible(sheet(b), f, c);
+    go(&mut b, 0, 0);
+    b.app.copy_sheet(false);
+    go(&mut b, 0, 2);
+    b.key(Key::Enter, false);
+    assert_eq!((seen(&b, 0, 0), seen(&b, 0, 2)), ("7".into(), "7".into()));
+    go(&mut b, 0, 3);
+    b.key(Key::Enter, false);
+    assert_eq!(seen(&b, 0, 3), "");
+    // Escape forgets it, and what is cut goes away.
+    go(&mut b, 0, 0);
+    b.app.copy_sheet(true);
+    b.key(Key::Esc, false);
+    go(&mut b, 0, 3);
+    b.key(Key::Enter, false);
+    assert_eq!((seen(&b, 0, 0), seen(&b, 0, 3)), ("7".into(), "".into()));
+    go(&mut b, 0, 0);
+    b.app.copy_sheet(true);
+    go(&mut b, 0, 3);
+    b.key(Key::Enter, false);
+    assert_eq!((seen(&b, 0, 0), seen(&b, 0, 3)), ("".into(), "7".into()));
 }

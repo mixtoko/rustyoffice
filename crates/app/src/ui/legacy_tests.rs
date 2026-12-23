@@ -293,26 +293,100 @@ fn failed_conversion_opens_externally() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-#[test]
-fn rtf_opens_is_edited_and_saved_as_docx() {
-    let d = folder("rtf");
-    let data = b"{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\pard Texto \\b fuerte\\b0\\par}";
-    let (mut b, p) = open(&d, "nota.rtf", data);
-    assert_eq!(class(&p), Class::Word);
-    assert!(matches!(b.app.view(), Some(View::Word(_))), "{:?}", b.app.tabs[0].note);
-    let c = b.app.content;
-    b.click(c[0] + c[2] / 2., c[1] + 150.);
-    b.app.key(Key::Char('x'), Mods::default(), Some("x"));
-    let id = b.app.tabs[0].id;
-    let Some(WindowCommand::SaveAs { name, .. }) = b.action(Action::Save) else { panic!("{:?}", b.app.tabs[0].note) };
-    assert_eq!(name, "nota.docx");
-    let new = d.join(name);
-    b.app.handle_event(Event::Save(id, Some(new.clone())));
-    let doc = document::Document::open(&new).unwrap();
+fn typed(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.paint();
+}
+fn text_of(p: &Path) -> String {
+    let (mut q, _) = crate::formats::package(p).unwrap();
+    let doc = document::Document::from_package(&mut q).unwrap();
     let mut all = String::new();
     document::paragraphs(&doc.sections[0].blocks, &mut |p| all.push_str(&p.text()));
-    assert!(all.contains("fuerte") && all.contains('x'), "{all}");
-    assert_eq!(std::fs::read(&p).unwrap(), data, "the original is untouched");
+    all
+}
+#[test]
+fn an_rtf_goes_on_being_one() {
+    let d = folder("rtf");
+    let data = b"{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}{\\info{\\title Uno}{\\author Ana}}\\pard Texto \\b fuerte\\b0\\par}";
+    let (mut b, p) = open(&d, "nota.rtf", data);
+    assert_eq!(class(&p), Class::Word);
+    // With nothing changed there is nothing to write.
+    assert_eq!(b.action(Action::Save), None);
+    assert_eq!(std::fs::read(&p).unwrap(), data);
+    typed(&mut b, "x");
+    // All it has fits in an RTF: nothing is asked.
+    assert_eq!(b.action(Action::Save), None);
+    assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
+    let r = std::fs::read_to_string(&p).unwrap();
+    assert!(r.starts_with("{\\rtf1") && r.contains("\\b fuerte") && r.contains("{\\title Uno}") && r.contains("{\\author Ana}"), "{r}");
+    assert_eq!(text_of(&p), "xTexto fuerte");
+    // To another RTF, the tab goes with it; to a DOCX as well, as from any format.
+    typed(&mut b, "y");
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, d.join("otra.rtf"));
+    assert!(b.app.tabs[0].path.ends_with("otra.rtf") && !b.app.tabs[0].is_modified());
+    assert!(text_of(&p) == "xTexto fuerte" && text_of(&d.join("otra.rtf")) == "xyTexto fuerte");
+    let Some(WindowCommand::SaveAs { name, .. }) = b.action(Action::SaveAs) else { panic!() };
+    assert_eq!(name, "otra.docx");
+    b.app.save_to(id, d.join(name));
+    assert!(b.app.tabs[0].path.ends_with("otra.docx") && text_of(&d.join("otra.docx")) == "xyTexto fuerte");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+#[test]
+fn what_an_rtf_would_lose_is_said_before_writing_over_it() {
+    let d = folder("rtf-pierde");
+    let data = b"{\\rtf1\\ansi{\\*\\userprops{\\propname Obra}\\proptype30{\\staticval 7}}\\pard Texto\\par}";
+    let (mut b, p) = open(&d, "nota.rtf", data);
+    typed(&mut b, "x");
+    assert_eq!(b.action(Action::Save), None);
+    let q = b.app.prompt.as_ref().expect("asked");
+    assert!(q.detail.contains("propiedades propias"), "{}", q.detail);
+    // The first one is what Enter does: another file.
+    assert_eq!(q.buttons[0].1, Action::SaveAs);
+    b.key(Key::Esc, false);
+    assert!(std::fs::read(&p).unwrap() == data && b.app.tabs[0].is_modified(), "nothing is written without a yes");
+    b.action(Action::Save);
+    b.paint();
+    b.action(Action::Shared(crate::ui::shared::Cmd::File(crate::ui::shared::files::Op::SavePlain)));
+    assert!(text_of(&p) == "xTexto" && !b.app.tabs[0].is_modified());
+    // It has been said: the next time it is just saved.
+    typed(&mut b, "y");
+    b.action(Action::Save);
+    assert!(b.app.prompt.is_none() && text_of(&p) == "xyTexto");
+    // What is not RTF inside is not written over, whatever its name.
+    let (mut b, p) = open(&d, "falsa.rtf", &binary::rtf::to_docx(b"{\\rtf1 a}").unwrap().bytes);
+    typed(&mut b, "x");
+    assert!(matches!(b.action(Action::Save), Some(WindowCommand::SaveAs { .. })), "{p:?}");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// That it was saved here says nothing of what another program has written in it since.
+#[test]
+fn an_rtf_read_again_is_somebody_elses() {
+    let d = folder("rtf-otra-vez");
+    let data = |s: &str| format!("{{\\rtf1\\ansi{{\\*\\userprops{{\\propname Obra}}\\proptype30{{\\staticval 7}}}}\\pard {s}\\par}}");
+    // Accepted once with a loss, or saved with none.
+    for first in [data("Texto"), "{\\rtf1\\ansi\\pard Texto\\par}".into()] {
+        let (mut b, p) = open(&d, "nota.rtf", first.as_bytes());
+        typed(&mut b, "x");
+        b.action(Action::Save);
+        if b.app.prompt.is_some() {
+            b.paint();
+            b.action(Action::Shared(crate::ui::shared::Cmd::File(crate::ui::shared::files::Op::SavePlain)));
+        }
+        assert!(text_of(&p) == "xTexto" && !b.app.tabs[0].is_modified());
+        let theirs = data("Otro texto");
+        std::fs::write(&p, &theirs).unwrap();
+        b.app.check();
+        b.wait();
+        typed(&mut b, "y");
+        b.action(Action::Save);
+        let q = b.app.prompt.as_ref().expect("asked again");
+        assert!(q.detail.contains("propiedades propias"), "{}", q.detail);
+        assert_eq!(std::fs::read(&p).unwrap(), theirs.as_bytes());
+    }
     std::fs::remove_dir_all(&d).unwrap();
 }
 

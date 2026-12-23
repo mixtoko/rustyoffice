@@ -39,10 +39,13 @@ impl App {
             let (xa, xb) = match &e.rich {
                 Some(r) => (x + r.x_in(l, a), x + r.x_in(l, b)),
                 None => {
-                    let shape = self.fonts.shape_text(k, &text[begin..end]);
+                    let shape = self.fonts.shape_line(k, &text[begin..end], None);
+                    let x = x + bar::from_right(&shape, e.bbox[2], e.size);
                     (x + shape.x_of(a - begin) * e.size, x + shape.x_of(b - begin) * e.size)
                 }
             };
+            // Right to left, a word ends on its left.
+            let (xa, xb) = (xa.min(xb), xa.max(xb));
             let base = e.y0 + l as f32 * e.step + (k.ascent + k.line_gap) * e.size;
             if base < e.bbox[1] || base - e.size > e.bbox[1] + e.bbox[3] {
                 continue;

@@ -135,7 +135,7 @@ impl Editor {
     /// Changes how a slicer looks and orders its buttons.
     pub fn change_slicer(&mut self, l: &mut Workbook, i: usize, o: usize, new: &Settings) -> R<()> {
         let s = l.slicer(i, o).cloned().ok_or("Esa segmentación ya no existe")?;
-        if l.sheets[i].protected {
+        if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         if new.columns == 0 || new.columns > MAX_COLUMNS {
@@ -226,7 +226,7 @@ impl Editor {
                 self.whole(l, (i, crate::Range::single(r.f0, col)), |s, l| {
                     if l.sheets[j].tables[k].filter.is_none() {
                         let mut v = l.sheets[j].tables.clone();
-                        v[k].filter = Some(Filter { range: r, criteria: Default::default() });
+                        v[k].filter = Some(Filter::new(r));
                         s.swap_tables(l, j, v);
                     }
                     s.free_slicers(l, j)?;
@@ -283,7 +283,7 @@ impl Editor {
             }
             Of::Pivot { sheet, pivot, fields } => (*sheet, *l.sheets.get(*sheet).and_then(|h| h.pivots.get(*pivot)).ok_or("Esa tabla dinámica ya no existe")?, fields),
         };
-        if l.sheets[i].protected {
+        if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         if which.is_empty() {

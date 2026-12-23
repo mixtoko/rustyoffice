@@ -1,4 +1,5 @@
 //! Outer shadows: read from the effects of a shape (or of its theme style) and drawn under it.
+use crate::effects::Made;
 use crate::{is_true, Slide};
 use ooxml::theme::{mix, Color};
 use ooxml::xml::Node;
@@ -73,6 +74,10 @@ impl Slide<'_, '_> {
     /// The shadow of a shape turned `rotation` degrees: its own, inherited or from its style.
     pub(crate) fn shadow(&self, sp: &[&Node], s: &Node, rotation: f32) -> Option<Shadow> {
         let (list, ph) = self.effect_list(sp, s)?;
+        self.shadow_in(list, ph, rotation)
+    }
+    /// That of a list of effects.
+    pub(crate) fn shadow_in(&self, list: &Node, ph: Option<Color>, rotation: f32) -> Option<Shadow> {
         let n = list.child("outerShdw")?;
         let (color, alpha) = self.theme.color_alpha(n, ph)?;
         let length = |k: &str| n.num::<f32>(k).filter(|v| v.is_finite()).map_or(0., |v| (v / crate::EMU).clamp(0., 1000.));
@@ -89,7 +94,7 @@ impl Shadow {
         (self.distance * c, self.distance * s)
     }
     /// Draws it for these outlines, filled or only stroked.
-    pub(crate) fn draw(&self, v: &[GeomPath], filled: bool, stroke: Option<Stroke>, rotation: f32, o: &mut Vec<Command>) {
+    pub(crate) fn draw(&self, v: &[GeomPath], filled: bool, stroke: Option<Stroke>, rotation: f32, made: &mut Made, o: &mut Vec<Command>) {
         if self.opacity <= 0. {
             return;
         }
@@ -101,6 +106,16 @@ impl Shadow {
         }
         let (cx, cy, w, h) = ((x0 + x1) / 2., (y0 + y1) / 2., x1 - x0, y1 - y0);
         let (dx, dy) = self.offset(rotation);
+        // A wide edge would show its layers, one inside another: a picture of it, blurred.
+        if self.blur > 0.7 * LAYERS as f32 {
+            let contours = paths.iter().map(|(p, closed)| (p.iter().map(|p| (p.0 + dx, p.1 + dy)).collect(), *closed)).collect();
+            let stroke = stroke.map(|s| Stroke { color: self.color, alpha: 1., ..s });
+            let whole = [Command::Figure(Box::new(Figure { contours, fill: filled.then_some(Paint::Solid(self.color, 1.)), stroke }))];
+            if let Some(c) = made.shade(&whole, self.color, self.opacity, self.blur) {
+                o.push(c);
+                return;
+            }
+        }
         let n = if self.blur < 0.5 { 1 } else { ((self.blur / 0.7).ceil() as usize).clamp(2, LAYERS) };
         // Layers on top of each other add up to the opacity in the middle.
         let alpha = 1. - (1. - self.opacity.min(0.999)).powf(1. / n as f32);

@@ -83,10 +83,7 @@ impl App {
             OpO::Sign(k) => self.set_sign(k),
             OpO::Number(k) => self.set_number(k),
             OpO::NoList => self.paragraph_format(|_| ParaFormat::Bullet(0)),
-            OpO::Step(up) => {
-                let ids = self.affected();
-                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.z_step(v.current, &ids, up));
-            }
+            OpO::Step(up) => self.step_in_stack(up),
             OpO::DuplicateDialog => self.open_duplicate(),
             OpO::TableDialog(page) => self.open_table_format(page),
             OpO::Merge => self.merge_cells(),
@@ -163,7 +160,10 @@ impl App {
         if f.look.crop.is_some() && v.sel.len() == 1 {
             o.push(op("Recortar", "", obj(OpO::Crop)));
             o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
+            o.push(crate::ui::save_picture::entry());
             o.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
+            o.push(App::image_map_choice());
+            o.push(App::recolor_choice());
         }
         if v.is_clip(id) {
             o.push(op("Reproducción del audio o vídeo…", "", Action::Impress(Op::Extra(OpX::MediaOptions))));

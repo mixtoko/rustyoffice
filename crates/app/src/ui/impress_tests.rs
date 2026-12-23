@@ -2,7 +2,7 @@ use super::*;
 use crate::ui::tests::Bench;
 
 impl Bench {
-    fn presentation() -> Bench {
+    pub(super) fn presentation() -> Bench {
         let mut b = Bench::new();
         b.app.new_presentation();
         b.paint();
@@ -22,7 +22,7 @@ impl Bench {
         }
         self.paint();
     }
-    fn press_key(&mut self, k: Key, ctrl: bool, shift: bool) -> Option<WindowCommand> {
+    pub(super) fn press_key(&mut self, k: Key, ctrl: bool, shift: bool) -> Option<WindowCommand> {
         let t = if let Key::Char(c) = k { c.to_string() } else { String::new() };
         let r = self.app.key(k, Mods { ctrl, shift, alt: false }, Some(&t));
         self.paint();
@@ -34,7 +34,7 @@ impl Bench {
         let f = v.shape(id).expect("forma").clone();
         v.to_screen(Some(&f), (f.bbox[0] + f.bbox[2] / 2., f.bbox[1] + f.bbox[3] / 2.))
     }
-    fn drags(&mut self, a: (f32, f32), b: (f32, f32)) {
+    pub(super) fn drags(&mut self, a: (f32, f32), b: (f32, f32)) {
         self.app.move_to(a.0, a.1);
         self.app.press(a.0, a.1, Mods::default(), 1);
         for k in 1..=4 {
@@ -97,7 +97,7 @@ fn shapes_move_resize_copy_and_delete() {
     let c0 = b.vl().shape(id).unwrap().bbox;
     b.press_key(Key::Right, false, false);
     let c1 = b.vl().shape(id).unwrap().bbox;
-    assert!((c1[0] - c0[0] - 7.2).abs() < 0.1 && c1[1] == c0[1]);
+    assert!((c1[0] - c0[0] - 72. / 25.4).abs() < 0.1 && c1[1] == c0[1]);
     // Dragging, at screen scale.
     let p = b.center_of(id);
     let k = b.vl().position.k;
@@ -205,7 +205,7 @@ fn presents_with_transitions_and_returns() {
     b.app.new_document();
     let page_idx = |n: usize| layout::Page { width: 400., height: 300., commands: vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
     let tr = Transition { kind: Kind::Push, dir: Direction::Left, ms: 60_000 };
-    b.app.set_slides(0, presentation::Presentation { pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![] });
+    b.app.set_slides(0, presentation::Presentation { pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![] });
     b.paint();
     assert_eq!(b.press_key(Key::F5, false, false), Some(WindowCommand::Fullscreen(true)));
     // Skips the hidden one and, after the last, warns before exiting.

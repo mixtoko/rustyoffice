@@ -37,12 +37,20 @@ pub(crate) struct Recovery {
     /// Copied version of each tab.
     copied: HashMap<u64, u64>,
     armed: bool,
+    /// The timer went off when it was not the time: as soon as it is, without the whole wait again.
+    due: bool,
+    /// The next drawing is because of the timer: nobody is using the application.
+    woke: bool,
     /// Tabs whose key has been worked out for automatic saving.
     derived: HashSet<u64>,
     /// Copies with a password, waiting for it.
     locked: Vec<Orphan>,
     /// One was recovered to be saved elsewhere: Save As comes next.
     save_as: bool,
+    /// It was told that the copies cannot be written.
+    cannot: bool,
+    /// What was being written in a dialog when those recovered ended badly.
+    pub(super) unaccepted: Option<String>,
     #[cfg(test)]
     pub autosave: Option<bool>,
     /// Last drawing: someone is using the application.
@@ -88,17 +96,14 @@ fn typed_cell(p: &Tab) -> Option<&super::sheet::CellEdit> {
 fn is_typing(p: &Tab) -> bool {
     p.cell.is_some() || matches!(&p.view, View::Slides(v) if v.text.is_some() || v.notes_field.is_some())
 }
-/// What would be lost now.
-fn unsaved(p: &Tab) -> bool {
-    p.is_modified() || typed_cell(p).is_some()
-}
 /// The workbook of a copy with the cell that was being typed: what is not valid as a formula yet
-/// goes as text. It is read again, away from the interface; as it was if it is very large or
-/// anything fails.
-fn with_cell(b: Vec<u8>, csv: bool, sheet: usize, pos: (u32, u32), text: String) -> Vec<u8> {
+/// goes as text. It is read again, away from the interface; as it was, and the text back, if it is
+/// very large or anything fails.
+fn with_cell(b: Vec<u8>, csv: bool, sheet: usize, pos: (u32, u32), text: String) -> (Vec<u8>, Option<String>) {
     if b.len() > MOST_READ_AGAIN {
-        return b;
+        return (b, Some(text));
     }
+    let typed = text.clone();
     let whole = Arc::new(b);
     let b = whole.clone();
     let put = move || -> Option<Vec<u8>> {
@@ -121,7 +126,10 @@ fn with_cell(b: Vec<u8>, csv: bool, sheet: usize, pos: (u32, u32), text: String)
     };
     // Reading a workbook takes more stack than the thread of the copies has.
     let made = std::thread::Builder::new().name("celda".into()).stack_size(8 << 20).spawn(put).ok().and_then(|h| h.join().ok()).flatten();
-    made.unwrap_or_else(|| Arc::try_unwrap(whole).unwrap_or_else(|b| b.to_vec()))
+    match made {
+        Some(b) => (b, None),
+        None => (Arc::try_unwrap(whole).unwrap_or_else(|b| b.to_vec()), Some(typed)),
+    }
 }
 /// Extension of the copy: it says how to read it back.
 fn copy_ext(p: &Tab) -> String {
@@ -156,6 +164,10 @@ fn when_text(s: u64) -> String {
 }
 
 impl App {
+    /// What would be lost now.
+    fn would_be_lost(&self, p: &Tab) -> bool {
+        p.is_modified() || typed_cell(p).is_some() || self.unaccepted(p.id).is_some()
+    }
     /// Turns on recovery copies and looks for those of a session that ended badly.
     pub fn start_recovery(&mut self) {
         if let Some(a) = Store::default_value() {
@@ -186,7 +198,7 @@ impl App {
         if p.is_loading {
             return false;
         }
-        if unsaved(p) {
+        if self.would_be_lost(p) {
             self.copy_version(p) != r.copied.get(&p.id).copied()
         } else {
             a.borrow().has(p.id)
@@ -195,23 +207,49 @@ impl App {
     /// Which copy a tab needs: that of its version, or that of what is being typed over it.
     fn copy_version(&self, p: &Tab) -> Option<u64> {
         let v = version(p)?;
-        if let Some(c) = typed_cell(p) {
+        let (cell, dialog) = (typed_cell(p), self.unaccepted(p.id));
+        if cell.is_some() || dialog.is_some() {
             use std::hash::{DefaultHasher, Hash, Hasher};
             let h = &mut DefaultHasher::new();
-            (v, c.sheet, c.pos, &c.field.text).hash(h);
+            (v, cell.map(|c| (c.sheet, c.pos, &c.field.text)), dialog).hash(h);
             return Some(h.finish() | TYPING);
         }
         let waits = is_typing(p) && !p.path.as_os_str().is_empty() && self.autosaves();
         Some(if waits { v ^ TYPING } else { v })
     }
+    /// After each drawing: whoever opens a file that is being edited here is to know.
+    pub(super) fn watch_edited(&self) {
+        if crate::IN_DESKTOP_SESSION.load(std::sync::atomic::Ordering::Relaxed) {
+            self.say_edited();
+        }
+    }
+    pub(super) fn say_edited(&self) {
+        let written = |p: &&Tab| p.is_modified() && !p.path.as_os_str().is_empty() && !p.modify.locked && !crate::embedded::is_child(&p.path);
+        for p in self.tabs.iter().filter(written) {
+            crate::file_lock::edited(&p.path);
+        }
+    }
     /// After each drawing: if there are uncopied changes, arms the timer.
     pub(super) fn watch_recovery(&mut self) {
+        self.tell_failed_copies();
         let r = &mut self.common.recovery;
         if r.storage.is_none() {
             return;
         }
-        r.activity = Some(Instant::now());
-        if r.armed || !self.tabs.iter().any(|p| self.pending(p)) {
+        if !std::mem::take(&mut r.woke) {
+            r.activity = Some(Instant::now());
+        }
+        if r.armed {
+            return;
+        }
+        if !self.tabs.iter().any(|p| self.pending(p)) {
+            self.common.recovery.due = false;
+            return;
+        }
+        if self.common.recovery.due {
+            if !self.in_the_middle() {
+                self.arm(IDLE);
+            }
             return;
         }
         let a = crate::settings::current();
@@ -222,7 +260,24 @@ impl App {
         };
         self.arm(Duration::from_secs(u64::from(m) * 60));
     }
+    /// Whoever trusts the copies has to know that there are none. They are tried again.
+    fn tell_failed_copies(&mut self) {
+        let r = &mut self.common.recovery;
+        let Some(a) = &r.storage else { return };
+        let failed = a.borrow().failures();
+        for (id, why) in failed {
+            r.copied.remove(&id);
+            if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id).filter(|_| !std::mem::replace(&mut r.cannot, true)) {
+                p.note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", crate::lang::message(&why)));
+            }
+        }
+    }
     fn arm(&mut self, wait: Duration) {
+        // In the fuzzer the timer goes off when it is told to.
+        if cfg!(all(feature = "typing", not(test))) {
+            self.common.recovery.armed = true;
+            return;
+        }
         let em = self.sender.clone();
         let h = std::thread::Builder::new().name("reloj".into()).stack_size(64 << 10).spawn(move || {
             std::thread::sleep(wait);
@@ -236,13 +291,19 @@ impl App {
         if self.common.recovery.storage.is_none() {
             return;
         }
-        // With the user in the middle of something, it waits for them to stop.
-        let busy = self.prompt.is_some() || self.menu.is_some() || self.dnd != Drag::No;
-        let typing = self.tabs.get(self.current).is_some_and(is_typing);
-        let idle = self.common.recovery.last.filter(|_| typing).map_or(IDLE, |t| (t * PAUSE).clamp(IDLE, MAX_PAUSE));
-        if busy || self.common.recovery.activity.is_some_and(|t| t.elapsed() < idle) {
-            return self.arm(IDLE);
+        // The window draws after every event.
+        (self.common.recovery.woke, self.common.recovery.due) = (true, true);
+        // With the user in the middle of something, it waits for them to stop: that is drawn.
+        if self.in_the_middle() {
+            return;
         }
+        let typing = self.tabs.get(self.current).is_some_and(|p| is_typing(p) || self.unaccepted(p.id).is_some());
+        let idle = self.common.recovery.last.filter(|_| typing).map_or(IDLE, |t| (t * PAUSE).clamp(IDLE, MAX_PAUSE));
+        let still = self.common.recovery.activity.and_then(|t| idle.checked_sub(t.elapsed())).filter(|d| !d.is_zero());
+        if let Some(d) = still {
+            return self.arm(d);
+        }
+        self.common.recovery.due = false;
         let Some(i) = self.tabs.iter().position(|p| self.pending(p)) else { return };
         if self.derive_first(i) {
             return;
@@ -273,6 +334,14 @@ impl App {
         self.common.recovery.armed = h.is_ok();
         h.is_ok()
     }
+    #[cfg(feature = "typing")]
+    pub(super) fn timer_set(&self) -> bool {
+        self.common.recovery.armed
+    }
+    /// Something is half done with the mouse, or waits for an answer.
+    fn in_the_middle(&self) -> bool {
+        self.prompt.is_some() || self.menu.is_some() || self.dnd != Drag::No
+    }
     fn autosaves(&self) -> bool {
         #[cfg(test)]
         if let Some(x) = self.common.recovery.autosave {
@@ -285,7 +354,7 @@ impl App {
         // Saving closes what is being typed: meanwhile there is a copy.
         let named = !p.path.as_os_str().is_empty() && !is_typing(p) && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         // What would lose formulas, formats or pictures is saved when the user says so: a CSV, a text or a page.
-        // An RTF, whoever wrote it, always.
+        // An RTF, once it has been written from here; whether it loses anything is seen in `copy_tab`.
         let whole = || match (&p.view, &p.editor) {
             (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
             (View::Word(v), _) => match (crate::formats::plain(&p.path), v.document()) {
@@ -294,20 +363,37 @@ impl App {
             },
             _ => true,
         };
-        named && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && whole()
+        let agreed = || !crate::formats::own_rtf(&p.path) || self.shared.files.own_rtf.contains(&p.id);
+        named && p.is_modified() && self.unaccepted(p.id).is_none() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && agreed() && whole()
+    }
+    /// The RTF of a tab would lose something nobody has been told of.
+    fn new_rtf_losses(&mut self, i: usize) -> bool {
+        let path = self.tabs[i].path.clone();
+        if !crate::formats::own_rtf(&path) {
+            return false;
+        }
+        let before = std::mem::replace(&mut self.current, i);
+        let lost = self.losses(&path);
+        self.current = before;
+        let new = lost.iter().any(|t| !self.tabs[i].told.has(&path, t));
+        if new {
+            self.shared.files.rtf = None;
+        }
+        new
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];
         let id = p.id;
-        if !unsaved(p) {
+        if !self.would_be_lost(p) {
             return self.forget_copy(id);
         }
-        let own = self.saves_itself(p);
+        let own = self.saves_itself(p) && !self.new_rtf_losses(i);
+        let p = &self.tabs[i];
         if let Some(who) = own.then(|| crate::file_lock::holder(&p.path)).flatten() {
             // It may be a lock that nobody took away: known, it can be saved by hand.
             if !self.shared.files.waiting_told.contains(&id) {
                 self.shared.files.waiting_told.push(id);
-                self.tabs[i].note = Some(trf!("LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", who));
+                self.tabs[i].note = Some(who.waiting());
             }
         } else if own {
             let (before, path) = (self.current, p.path.clone());
@@ -326,7 +412,7 @@ impl App {
         if let View::Slides(v) = &mut p.view {
             v.sync_notes();
         }
-        let v = self.copy_version(&self.tabs[i]);
+        let (v, dialog) = (self.copy_version(&self.tabs[i]), self.unaccepted(id));
         let p = &mut self.tabs[i];
         let t = Instant::now();
         let b = match &mut p.view {
@@ -345,8 +431,12 @@ impl App {
         match (b, &self.common.recovery.storage) {
             // Encrypted where it is written, like its document: never in the clear on disk.
             (Ok(b), Some(a)) => a.borrow_mut().save_with(id, info, b, move |b| {
-                let b = match cell {
+                let (b, left) = match cell {
                     Some((sheet, pos, text)) => with_cell(b, csv, sheet, pos, text),
+                    None => (b, None),
+                };
+                let b = match left.map(|t| super::unaccepted::join(dialog.clone(), &t)).or(dialog) {
+                    Some(t) => super::unaccepted::put(b, &t),
                     None => b,
                 };
                 crate::encrypted::seal(password.as_ref(), restrict(b)).ok()
@@ -449,6 +539,7 @@ impl App {
                 self.common.dialog = None;
             }
         }
+        self.show_unaccepted();
         order
     }
     /// Asks for the passwords of these copies, one after another. The list of copies steps
@@ -476,6 +567,7 @@ impl App {
             let v = std::mem::take(&mut self.common.recovery.locked);
             return self.recover_protected(v, false);
         }
+        self.show_unaccepted();
         None
     }
     /// Opens the copy as a document with unsaved changes, pointing at its original file
@@ -488,6 +580,7 @@ impl App {
             None => (None, Store::read(h)?),
         };
         let modify = super::modify::State::recovered(&b);
+        let (b, unaccepted) = super::unaccepted::take(b);
         // One that never had a file keeps its name, or takes the next number.
         let numbered = |t: &str| t.rsplit_once(' ').filter(|x| !x.1.is_empty() && x.1.bytes().all(|b| b.is_ascii_digit())).map(|x| x.0.to_string());
         let title = if h.info.path.as_os_str().is_empty() && !self.tabs.iter().any(|p| p.title == h.info.title) {
@@ -507,10 +600,17 @@ impl App {
             self.close(i);
             return Err(e.into());
         }
+        if let Some(t) = unaccepted {
+            let r = &mut self.common.recovery;
+            r.unaccepted = Some(super::unaccepted::join(r.unaccepted.take(), &t));
+        }
         let p = &mut self.tabs[i];
         (p.modify, p.password) = (modify, protection);
         if !elsewhere && !h.info.path.as_os_str().is_empty() {
             p.path = h.info.path.clone();
+            if let View::Sheet(v) = &mut p.view {
+                v.saved_as(crate::formats::measures_columns(&p.path));
+            }
             // If the original changed after the copy, saving will ask before overwriting it.
             p.stamp = h.info.stamp;
             if let Some(k) = p.password.clone() {
@@ -640,6 +740,7 @@ impl Content for AskCopy {
         self.left.extend(self.copy.take());
         app.common.recovery.locked.clear();
         self.back(app);
+        (app.sender)(Event::RecoverNext);
     }
 }
 
@@ -696,6 +797,42 @@ mod tests {
         b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         let _ = before;
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// As the window does it, drawing after every event: that is nobody using it, so the copy is
+    /// made as soon as whoever was typing stops. With a question open nothing wakes up.
+    #[test]
+    fn copied_as_soon_as_typing_stops() {
+        let d = folder("parar");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.new_document();
+        b.app.key(Key::Char('h'), Mods::default(), Some("hola"));
+        b.paint();
+        let made = |b: &mut Bench| {
+            b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(60));
+            !copies(&d).is_empty()
+        };
+        b.app.request_close(0);
+        assert!(b.app.prompt.is_some());
+        b.app.handle_event(Event::Recover);
+        b.paint();
+        assert!(!b.app.common.recovery.armed && !made(&mut b));
+        // Answered: now it is only a matter of a moment, though the timer goes off before it.
+        b.app.make(Action::Cancelled);
+        b.app.prompt = None;
+        b.paint();
+        assert!(b.app.common.recovery.armed);
+        std::thread::sleep(IDLE / 2);
+        b.app.handle_event(Event::Recover);
+        b.paint();
+        let times = (0..3).position(|_| {
+            b.wait_for(|e| matches!(e, Event::Recover));
+            b.paint();
+            made(&mut b)
+        });
+        assert!(times.is_some() && !b.app.common.recovery.armed, "{times:?}");
         std::fs::remove_dir_all(&d).ok();
     }
 
@@ -795,9 +932,9 @@ mod tests {
             std::fs::remove_dir_all(&d).ok();
         }
     }
-    /// What is only read does not save itself either, whatever its format can hold.
+    /// An RTF saves itself once it has been saved by hand, and while it loses nothing new.
     #[test]
-    fn an_rtf_that_was_opened_is_not_written_over_by_itself() {
+    fn an_rtf_is_not_written_over_by_itself_until_it_is_agreed() {
         let d = folder("auto-rtf");
         let t = testdir::TempDir::new("auto-rtf");
         let p = t.join("a.rtf");
@@ -808,11 +945,23 @@ mod tests {
         b.app.common.recovery.autosave = Some(true);
         b.app.open(p.clone());
         b.wait();
-        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
-        b.paint();
-        tic(&mut b);
+        let typed = |b: &mut Bench| {
+            b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+            b.paint();
+            tic(b);
+        };
+        typed(&mut b);
         assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty());
         assert!(std::fs::read(&p).unwrap() == before);
+        b.action(Action::Save);
+        assert!(!b.app.tabs[0].is_modified() && std::fs::read_to_string(&p).unwrap().contains("xhola"));
+        typed(&mut b);
+        assert!(!b.app.tabs[0].is_modified() && std::fs::read_to_string(&p).unwrap().contains("xxhola"));
+        // Something that does not go in it: it waits to be told.
+        let section = document::NamedSection { name: "Anexo".into(), ..Default::default() };
+        b.app.edit_word(|e, sel| e.insert_named_section(sel, &section));
+        typed(&mut b);
+        assert!(b.app.tabs[0].is_modified() && !std::fs::read_to_string(&p).unwrap().contains("xxxhola"));
         std::fs::remove_dir_all(&d).ok();
     }
     /// A text saves itself while it is only text: what does not fit in it is not thrown away without a word.
@@ -922,9 +1071,9 @@ mod tests {
     fn a_very_large_workbook_is_not_read_again() {
         let first = |b: Vec<u8>| b.split(|c| *c == b'\n').next().unwrap().to_vec();
         let of = |rows: usize| "uno;dos\n".repeat(rows).into_bytes();
-        assert_eq!(first(with_cell(of(10), true, 0, (0, 0), "tres".into())), b"tres;dos");
+        assert_eq!(first(with_cell(of(10), true, 0, (0, 0), "tres".into()).0), b"tres;dos");
         let b = of(MOST_READ_AGAIN / 8 + 1);
-        assert_eq!(with_cell(b.clone(), true, 0, (0, 0), "tres".into()), b);
+        assert_eq!(with_cell(b.clone(), true, 0, (0, 0), "tres".into()), (b, Some("tres".into())));
     }
     #[test]
     fn a_cell_is_copied_while_it_is_typed() {

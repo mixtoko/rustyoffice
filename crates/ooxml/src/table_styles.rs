@@ -1,6 +1,9 @@
 //! Table styles of presentations: those every program knows by their identifier, without them
 //! being written in the file, and a few more of our own that are written in it.
 use crate::xml::Node;
+mod factory;
+mod parts;
+pub use parts::{Place, SIDES};
 
 /// Kinds of style, in the order they are offered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +69,9 @@ pub fn known(id: &str) -> Option<Node> {
 
 /// `a:tblStyle` of a style.
 pub fn definition(id: &str) -> Option<String> {
+    if let Some(s) = factory::definition(id) {
+        return Some(s);
+    }
     let (family, accent) = of(id)?;
     let a = ACCENTS[accent];
     let color = |c: &str, m: &str| if m.is_empty() { format!("<a:schemeClr val=\"{c}\"/>") } else { format!("<a:schemeClr val=\"{c}\"><a:tint val=\"{m}\"/></a:schemeClr>") };
@@ -79,17 +85,8 @@ pub fn definition(id: &str) -> Option<String> {
     let none = String::new;
     // From the whole table to the parts that rule over it, in the order of the format.
     let parts = match family {
-        Family::Plain => vec![part("wholeTbl", "tx1", false, none(), none())],
-        Family::Lines => vec![part("wholeTbl", "tx1", false, all(12_700, "tx1"), none())],
-        Family::Medium => vec![
-            part("wholeTbl", "dk1", false, all(12_700, "lt1"), fill(color(a, "20000"))),
-            part("band1H", "", false, none(), fill(color(a, "40000"))),
-            part("band1V", "", false, none(), fill(color(a, "40000"))),
-            part("lastCol", "lt1", true, none(), fill(color(a, ""))),
-            part("firstCol", "lt1", true, none(), fill(color(a, ""))),
-            part("lastRow", "lt1", true, line("top", 38_100, "lt1"), fill(color(a, ""))),
-            part("firstRow", "lt1", true, line("bottom", 38_100, "lt1"), fill(color(a, ""))),
-        ],
+        // Those of PowerPoint, already told.
+        Family::Plain | Family::Lines | Family::Medium => return None,
         Family::Light => vec![
             part("wholeTbl", "tx1", false, line("top", 12_700, a) + &line("bottom", 12_700, a), none()),
             part("band1H", "", false, none(), fill(color(a, "20000"))),

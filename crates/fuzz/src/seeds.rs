@@ -350,7 +350,20 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(pivot_groups());
     v.extend(pivot_values());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
+    v.extend(of_libreoffice());
     v
+}
+/// Three sheets as LibreOffice writes them, with every attribute there is, also the false ones; and
+/// the same with all of them selected.
+fn of_libreoffice() -> Vec<Vec<u8>> {
+    let one = include_bytes!("../fixtures/libreoffice_sheets.xlsx").to_vec();
+    let mut q = ooxml::Package::from_bytes(one.clone()).expect("the workbook of LibreOffice is read");
+    for n in 1..=3 {
+        let part = format!("xl/worksheets/sheet{n}.xml");
+        let x = String::from_utf8(q.part(&part).expect("it has three sheets")).expect("in UTF-8");
+        q.set(&part, x.replace("tabSelected=\"false\"", "tabSelected=\"true\"").into_bytes());
+    }
+    vec![one, q.write().expect("it is written again")]
 }
 
 /// Formulas that fill their neighbours, others over a fixed range, and references to them.
@@ -742,12 +755,33 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(sections().into_iter().chain(frames()).filter_map(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
     v.extend(macros());
     v.push(master());
+    v.extend(with_versions());
     let boxes = linked_boxes().expect("the seed of the linked boxes");
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
+    v.push(object_that_lacks_another());
     v
 }
+/// An ODP with an object that calls another, which is not there: it is kept as it is.
+fn object_that_lacks_another() -> Vec<u8> {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+    let content = format!("{X}<office:document-content {ns} office:version=\"1.3\"><office:body><office:presentation><draw:page draw:name=\"a\"><draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame></draw:page></office:presentation></office:body></office:document-content>");
+    z(&[("mimetype", "application/vnd.oasis.opendocument.presentation".into()), ("content.xml", content.clone()), ("Object 1/content.xml", content)])
+}
 
+/// A text with an area of each kind over a picture, and a version of itself inside.
+fn with_versions() -> Option<Vec<u8>> {
+    use odf::versions::{change, Change, Version};
+    use ooxml::image_map::{Area, ImageMap, Zone};
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    e.insert_image((at, at), pictures().swap_remove(0), "jpg", 40, 24).ok()?;
+    let id = e.object_at(at)?;
+    let zones = [Zone::Rect([0.1, 0.1, 0.3, 0.3]), Zone::Circle([0.6, 0.5, 0.2]), Zone::Polygon(vec![[0.1, 0.9], [0.9, 0.9], [0.5, 0.6]])];
+    e.set_image_map((at, at), id, &ImageMap(zones.into_iter().map(|z| Area::new(z, "https://example.org/")).collect())).ok()?;
+    let b = odf::text::from_docx(&e.bytes().ok()?).ok()?.bytes;
+    change(&b, &Change::Add(Version { comment: "c".into(), date: "2026-01-31T10:20:30".into(), ..Default::default() })).ok()
+}
 /// A master document, with chapters in the text, in a list and inside another section.
 fn master() -> Vec<u8> {
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
@@ -829,7 +863,7 @@ fn sections() -> Option<Vec<u8>> {
     e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco", &[]).ok()?;
     let ids = std::iter::successors(Some(e.start().p), |p| e.neighbor(*p, 1)).take(5).collect::<Vec<_>>();
     let at = |k: usize| TextPos { p: ids[k.min(ids.len() - 1)], i: 0 };
-    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected };
+    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected, key: None };
     e.insert_note((at(0), at(0)), false).ok()?;
     e.insert_note((at(1), at(1)), false).ok()?;
     e.set_note_numbering((at(0), at(0)), false, &NoteNumbering { restart: NoteRestart::Page, ..Default::default() }).ok()?;
@@ -841,13 +875,13 @@ fn sections() -> Option<Vec<u8>> {
     }
     e.group_objects((at(4), at(4)), &items, at(4).p, 70.).ok()?;
     e.insert_named_section((at(1), at(3)), &named("Fuera", false, false)).ok()?;
-    e.insert_named_section((at(2), at(2)), &named("Fija", false, true)).ok()?;
+    e.insert_named_section((at(2), at(2)), &NamedSection { key: Some(document::SectionKey::new("a")), ..named("Fija", false, true) }).ok()?;
     e.insert_named_section((at(3), at(3)), &named("Oculta", true, false)).ok()?;
     e.bytes().ok()
 }
 
 /// Fields of every kind (complex, simple, nested, form fields), drop caps in a paragraph and in
-/// a style, line numbering in two sections; plus the test file of `binary`.
+/// a style, line numbering in two sections, a font inside; plus the test file of `binary`.
 pub fn docx() -> Vec<Vec<u8>> {
     let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
     let field = |instr: &str, shown: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {instr} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>{shown}</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
@@ -902,13 +936,15 @@ pub fn docx() -> Vec<Vec<u8>> {
     body += "<w:p><w:r><w:t>Segunda sección.</w:t></w:r></w:p>";
     body += "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId2\"/><w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/><w:pgNumType w:fmt=\"upperRoman\" w:start=\"4\"/></w:sectPr>";
     let styles = format!(
-        "{X}<w:styles {w}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>\
+        "{X}<w:styles {w}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Cuadros\" w:hAnsi=\"Redondos\"/><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>\
 <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"Capital\"><w:name w:val=\"Capital\"/><w:basedOn w:val=\"Normal\"/><w:pPr><w:framePr w:dropCap=\"drop\" w:lines=\"4\" w:hSpace=\"0\" w:wrap=\"around\"/></w:pPr><w:rPr><w:color w:val=\"C00000\"/></w:rPr></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style></w:styles>"
     );
     let header = format!("{X}<w:hdr {w}><w:p>{}<w:r><w:t xml:space=\"preserve\"> / </w:t></w:r>{}</w:p></w:hdr>", field("PAGE", "1"), field("NUMPAGES", "1"));
     let settings = format!("{X}<w:settings {w}><w:updateFields w:val=\"true\"/></w:settings>");
+    let (key, font) = ooxml::font_table::obfuscated(&pdf_import::hostile::squares(12));
+    let fonts = format!("{X}<w:fonts {w}><w:font w:name=\"Cuadros\"><w:family w:val=\"swiss\"/><w:embedRegular r:id=\"rId1\" w:fontKey=\"{key}\"/><w:embedBold r:id=\"rId1\" w:fontKey=\"{key}\"/></w:font><w:font w:name=\"Redondos\"><w:altName w:val=\"Cuadros\"/><w:family w:val=\"roman\"/><w:pitch w:val=\"variable\"/></w:font></w:fonts>");
     let docx = z(&[
         (
             "[Content_Types].xml",
@@ -917,15 +953,21 @@ pub fn docx() -> Vec<Vec<u8>> {
                 ("word/styles.xml", "wordprocessingml.styles+xml"),
                 ("word/header1.xml", "wordprocessingml.header+xml"),
                 ("word/settings.xml", "wordprocessingml.settings+xml"),
+                ("word/fontTable.xml", "wordprocessingml.fontTable+xml"),
             ]),
         ),
         ("_rels/.rels", rels(&[("rId1", "officeDocument", "word/document.xml")])),
-        ("word/_rels/document.xml.rels", rels(&[("rId1", "styles", "styles.xml"), ("rId2", "header", "header1.xml"), ("rId3", "settings", "settings.xml")])),
+        ("word/_rels/document.xml.rels", rels(&[("rId1", "styles", "styles.xml"), ("rId2", "header", "header1.xml"), ("rId3", "settings", "settings.xml"), ("rId4", "fontTable", "fontTable.xml")])),
+        ("word/_rels/fontTable.xml.rels", rels(&[("rId1", "font", "fonts/font1.odttf")])),
+        ("word/fontTable.xml", fonts),
         ("word/document.xml", format!("{X}<w:document {w}><w:body>{body}</w:body></w:document>")),
         ("word/styles.xml", styles),
         ("word/header1.xml", header),
         ("word/settings.xml", settings),
     ]);
+    let mut q = ooxml::Package::from_bytes(docx).expect("the seed of the fields");
+    q.set("word/fonts/font1.odttf", font);
+    let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     vec![sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }

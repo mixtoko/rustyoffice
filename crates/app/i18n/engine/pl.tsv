@@ -183,7 +183,7 @@ forma antigua no visible	dawny kształt niewidoczny
 control de cambios mostrado como aceptado	zarejestrowane zmiany pokazano jako zaakceptowane
 tabla flotante colocada en el texto	pływającą tabelę umieszczono w tekście
 no se pudo leer una cabecera o un pie	nie udało się odczytać główki lub stopki
-las macros no se ejecutan	makra nie są uruchamiane
+las macros no se ejecutan; se conservan al guardar en este formato	makra nie są uruchamiane; zostają zachowane przy zapisie w tym formacie
 número no válido: {}	nieprawidłowa liczba: {}
 celda no válida: {}	nieprawidłowa komórka: {}
 {} necesita un valor	{} wymaga wartości
@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	Pominięto formatowanie niektór
 Las formas y dibujos de LibreOffice no se ven.	Kształty i rysunki LibreOffice nie są wyświetlane.
 Algún gráfico es de un tipo que no se puede mostrar.	Jeden z wykresów jest typu, którego nie można wyświetlić.
 Hay demasiados gráficos: faltan algunos.	Jest za dużo wykresów: niektórych brakuje.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Jakiś filtr ma za dużo warunków: zostały usunięte, a wiersze pozostają bez zmian.
 Las imágenes incrustadas en un ODS plano no se ven.	Obrazy osadzone w płaskim pliku ODS nie są wyświetlane.
 Algún rango con nombre no se pudo traducir.	Nie udało się przekształcić jednego z nazwanych zakresów.
 Falta alguna imagen dentro del archivo.	W pliku brakuje obrazu.
@@ -701,7 +702,6 @@ los controles no se traducen	formanty nie są przekształcane
 El archivo de texto es demasiado grande para abrirlo aquí.	Plik tekstowy jest za duży, aby go tutaj otworzyć.
 la numeración de las listas pasa a ser de números	numeracja list zostaje zamieniona na zwykłe liczby
 las celdas combinadas y las tablas dentro de otras quedan separadas	scalone komórki i tabele zagnieżdżone zostają rozdzielone
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	obrazy, rysunki i formuły nie są zapisywane w tym formacie
 las notas quedan como texto al final y los comentarios no se guardan	przypisy stają się tekstem na końcu, a komentarze nie są zapisywane
 los colores y otros formatos del texto no se guardan	kolory i inne formatowanie tekstu nie są zapisywane
 los encabezados, los pies y los saltos de página no se guardan	główki, stopki i podziały stron nie są zapisywane
@@ -725,6 +725,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Tabela 
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Tabela przestawna pobiera dane spoza skoroszytu: w ODS jest zapisywana jako zwykłe dane.
 Alguna forma de dibujo no se guarda en ODT.	Niektóre kształty rysunkowe nie są zapisywane w ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Usunięty podział akapitu pozostaje w ODT bez oznaczenia jako usunięty.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Zmiany formatowania zarejestrowane w usuniętym tekście nie są zapisywane w ODT.
 Alguna forma de un grupo no se guarda en ODT.	Niektóre kształty z grupy nie są zapisywane w ODT.
 Alguna forma de dibujo no se ve.	Niektóre kształty rysunkowe nie są wyświetlane.
 El documento tiene demasiadas formas: algunas no se ven.	Dokument ma za dużo kształtów: niektóre nie są wyświetlane.
@@ -805,7 +806,7 @@ los objetos tienen que estar en el mismo texto	obiekty muszą znajdować się w 
 solo se agrupan formas e imágenes	grupować można tylko kształty i obrazy
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	jest tam ukryta lub chroniona sekcja: najpierw ją pokaż lub usuń jej ochronę
 aquí no se puede poner una sección	nie można tutaj umieścić sekcji
-el texto está en una sección protegida	tekst znajduje się w chronionej sekcji
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	tekst znajduje się w chronionej sekcji: usuń ochronę w Wstaw > Nazwane sekcje
 esa sección ya no está	tej sekcji już nie ma
 la sección necesita un nombre	sekcja musi mieć nazwę
 la selección corta un índice o un campo: cógelo entero	zaznaczenie przecina spis lub pole: zaznacz całość
@@ -813,7 +814,6 @@ la selección no está en un solo texto	zaznaczenie nie znajduje się w jednym t
 ya hay una sección con ese nombre	istnieje już sekcja o tej nazwie
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	wewnątrz nazwanej sekcji nie może być podziału sekcji: umieść go przed nią lub za nią
 lo que hay en las secciones ocultas no se guarda	zawartość ukrytych sekcji nie jest zapisywana
-La contraseña de las secciones protegidas no se conserva.	Hasło chronionych sekcji nie jest zachowywane.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sekcje połączone z innym plikiem są zapisywane z zawartością, bez łącza.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Sekcje ukrywane warunkowo pozostają w obecnym stanie.
 Las notas que se numeran por capítulo se cuentan por sección.	Przypisy numerowane według rozdziałów są liczone według sekcji.
@@ -944,7 +944,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Wypełni
 Alguna imagen no se pudo guardar en RTF.	Nie udało się zapisać w RTF jednego z obrazów.
 ese archivo no tiene estilos	ten plik nie ma stylów
 ese archivo usa una variante de formato que aquí no se lee	ten plik używa wariantu formatu, który nie jest tutaj odczytywany
-esos estilos ya están en el documento	te style są już w dokumencie
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	te style są już w dokumencie: zaznacz Zastąp, aby je zmienić
 la tabla no cabe en una diapositiva	tabela nie mieści się na slajdzie
 las fórmulas se guardan como valores	formuły są zapisywane jako wartości
 los formatos y los gráficos no se guardan	formaty i wykresy nie są zapisywane
@@ -1138,9 +1138,50 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	nazwa jest za 
 ese disco es de solo lectura	ten dysk jest tylko do odczytu
 la carpeta ya no está en su sitio	folderu nie ma już na swoim miejscu
 todavía no hay notas a las que poner esos signos	nie ma jeszcze przypisów, w których można umieścić te znaki
-los signos de las notas son hasta diez, sin letras ni cifras	znaków przypisów może być najwyżej dziesięć, bez liter i cyfr
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	pole, komentarz lub zakładka przechodzi z jednego do drugiego: nie można ich posortować
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Niektóre osadzone obiekty są zapisywane bez zmian, w swoim formacie: inne programy mogą ich nie otworzyć.
 Las macros de los objetos incrustados no se guardan.	Makra osadzonych obiektów nie są zapisywane.
+hay imágenes que no se guardan: queda su descripción	niektóre obrazy nie są zapisywane: pozostaje ich opis
+las ecuaciones quedan escritas como texto	formuły pozostają zapisane jako tekst
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	kształty, pola tekstowe i wykresy nie są rysowane: pozostaje tylko ich tekst
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	obrazy przycięte, obrócone lub retuszowane są zapisywane w całości i w pierwotnej postaci
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	tekst wokół numeru przypisów ma najwyżej trzydzieści liter, bez cyfr obok niego
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Tekst wokół numeru przypisów jest za długi lub ma obok cyfry: nie jest odczytywany.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Nad komórkami jest za dużo obiektów: brakuje niektórych.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Nad komórkami jest za dużo obiektów: po ponownym otwarciu pliku ODS niektórych zabraknie.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Czcionka zawarta w dokumencie jest skompresowana w sposób, który nie jest odczytywany: nie zostanie z nim zapisana.
+Son demasiadas condiciones	Za dużo warunków
+Hay texto eliminado que no se ha podido leer.	Nie udało się odczytać części usuniętego tekstu.
+Una sección con columnas se queda en una sola columna.	Sekcja z kolumnami pozostaje z jedną kolumną.
+ahí ya empieza una sección	tam już zaczyna się sekcja
+aquí no hay ninguna sección	tu nie ma żadnej sekcji
+no hay ninguna diapositiva	nie ma żadnych slajdów
+hay partes del archivo que no se conocen y se pierden	części pliku nie są rozpoznawane i zostaną utracone
+la protección del documento se pierde	ochrona dokumentu zostanie utracona
+las formas agrupadas quedan sueltas	zgrupowane kształty zostaną rozgrupowane
+las propiedades propias y las variables del documento se pierden	właściwości niestandardowe i zmienne dokumentu zostaną utracone
+las viñetas con imagen quedan con otro signo	punktory graficzne otrzymają inny znak
+los cambios de formato registrados se dan por aceptados	śledzone zmiany formatowania zostaną uznane za zaakceptowane
+los párrafos dentro de un marco quedan en su sitio del texto	akapity w ramce pozostaną na swoim miejscu w tekście
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Czcionka zawarta w dokumencie jest uszkodzona lub zbyt duża: nie zostanie z nim zapisana.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Czcionka zawarta w dokumencie nie zezwala na osadzanie: nie zostanie z nim zapisana.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Za dużo łączy naraz: wklej tylko formuły albo wartości
+Elige una opción	Wybierz opcję
+Elige una fecha	Wybierz datę
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	po zmianie kolejności jedne kształty zasłoniłyby inne: zrób to poleceniem Rozmieść
+escribe el título	wpisz tytuł
+el espacio de firma ya no está en el documento	wiersza podpisu nie ma już w dokumencie
+el documento no tiene texto	dokument nie ma tekstu
+no hay más capítulos	nie ma więcej rozdziałów
+El documento maestro ha cambiado.	Dokument główny się zmienił.
+El documento no tiene texto.	Dokument nie ma tekstu.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Obszary z łączem w obrazach nie są zapisywane w RTF.
+Esta versión no se puede leer.	Nie można odczytać tej wersji.
+La lista de versiones del documento está dañada.	Lista wersji dokumentu jest uszkodzona.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Wcześniejsze wersje dokumentu są zachowywane tylko w jego własnym formacie OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Nie udało się zachować wersji zapisanych w dokumencie.
+No se ha podido escribir la imagen	Nie udało się zapisać obrazu
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Można zmieniać tylko kolory obrazów rastrowych, takich jak PNG lub JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	niektóre obszary z łączem w obrazie nie są zachowywane: jest ich za dużo lub są niezrozumiałe
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Niektóre obszary z łączem w obrazie nie są zachowywane: jest ich za dużo lub są niezrozumiałe.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Hasło jednej z chronionych sekcji jest niezrozumiałe: pozostaje chroniona bez niego.

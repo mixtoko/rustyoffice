@@ -4,16 +4,53 @@ use super::dialog::{Dialog, Target, Value};
 use super::tools::languages;
 use super::*;
 use crate::ui::file::Prompt;
-use document::accessibility::{check, has_fix, Issue, Problem, MAX_ISSUES};
-use document::edit::TextPos;
+use ::accessibility::{Problem, MAX_ISSUES};
+use ::presentation::edit::accessibility as slides;
+use ::spreadsheet::accessibility as sheets;
+use document::accessibility as text;
+use document::edit::{Selection, TextPos};
+
+/// Where a problem is, in each kind of document.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Place {
+    Text(Selection),
+    Sheet(sheets::Place),
+    Slide(slides::Place),
+}
+type Issue = ::accessibility::Issue<Place>;
+fn placed<P>(v: Vec<::accessibility::Issue<P>>, f: impl Fn(P) -> Place) -> Vec<Issue> {
+    v.into_iter().map(|i| Issue { problem: i.problem, place: i.place.map(&f), text: i.text }).collect()
+}
+/// Those of one kind of document, for its engine.
+fn own<P>(v: &[Issue], f: impl Fn(Place) -> Option<P>) -> Vec<::accessibility::Issue<P>> {
+    v.iter().filter_map(|i| Some(::accessibility::Issue { problem: i.problem, place: Some(f(i.place?)?), text: i.text.clone() })).collect()
+}
+/// What is being written in a dialog, and where it goes.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Answer {
+    Object(usize, usize),
+    Shape(usize, u32),
+    SlideTitle(usize),
+    SlideLink(slides::Place),
+}
+/// It can be put right without asking anything.
+fn has_fix(i: &Issue) -> bool {
+    match i.place {
+        Some(Place::Sheet(_)) => sheets::has_fix(i.problem),
+        Some(Place::Slide(_)) => slides::has_fix(i.problem),
+        _ => text::has_fix(i.problem),
+    }
+}
 
 /// Kinds of problem, in the order they are shown.
-const GROUPS: [&str; 8] = [
+const GROUPS: [&str; 10] = [
     "Falta el título del documento",
     "Falta el idioma del documento",
+    "Diapositivas sin título",
     "Imágenes y objetos sin texto alternativo",
     "Tablas sin fila de encabezado",
     "Tablas con celdas combinadas",
+    "Orden de lectura distinto",
     "Saltos en los niveles de título",
     "Poco contraste",
     "Enlaces que solo muestran la dirección",
@@ -22,19 +59,36 @@ fn group(p: Problem) -> usize {
     match p {
         Problem::NoTitle => 0,
         Problem::NoLanguage => 1,
-        Problem::NoAltText => 2,
-        Problem::NoHeaderRow => 3,
-        Problem::MergedCells => 4,
-        Problem::HeadingJump { .. } => 5,
-        Problem::LowContrast { .. } => 6,
-        Problem::BareLink => 7,
+        Problem::NoSlideTitle => 2,
+        Problem::NoAltText => 3,
+        Problem::NoHeaderRow => 4,
+        Problem::MergedCells => 5,
+        Problem::ReadingOrder => 6,
+        Problem::HeadingJump { .. } => 7,
+        Problem::LowContrast { .. } => 8,
+        Problem::BareLink => 9,
     }
 }
-fn detail(i: &Issue, n: usize) -> String {
+/// The words of a problem, with the slide or the cell it is in. `sheet` is the name of its sheet.
+fn detail(i: &Issue, n: usize, sheet: &str) -> String {
+    let s = words(i, n);
+    match i.place {
+        Some(Place::Slide(p)) if i.problem == Problem::NoSlideTitle => trf!("Diapositiva {}", p.slide + 1),
+        Some(Place::Slide(p)) => format!("{}: {s}", p.slide + 1),
+        Some(Place::Sheet(p)) => match p.what {
+            sheets::What::Cells(r) => format!("{sheet} {}: {s}", r.a1()),
+            _ => format!("{sheet}: {s}"),
+        },
+        _ => s,
+    }
+}
+fn words(i: &Issue, n: usize) -> String {
     match i.problem {
         Problem::NoAltText => trf!("Imagen u objeto {}", n),
         Problem::HeadingJump { before, level } => trf!("Del nivel {} al {}: {}", before, level, i.text),
         Problem::LowContrast { ratio, .. } => format!("{} ({}:1)", i.text, crate::regional::decimal(format!("{ratio:.1}"))),
+        // One without anything written has no words to call it by.
+        Problem::NoHeaderRow | Problem::MergedCells if i.text.trim().is_empty() => trf!("Tabla {}", n),
         _ => i.text.clone(),
     }
 }
@@ -58,6 +112,8 @@ pub(in crate::ui) enum CheckOp {
     Fix(u32),
     /// All those of a kind.
     FixAll(u8),
+    /// What the chosen object of a sheet says to who cannot see it.
+    Describe,
     /// The PDF that was waiting, as it is.
     Export,
     /// Not exporting it, to see what is wrong.
@@ -89,18 +145,49 @@ impl Panel {
 }
 
 impl App {
+    /// There is something to check: a text, a workbook, a presentation or a drawing.
+    pub(super) fn can_be_checked(&self) -> bool {
+        self.is_word_layout() || matches!(self.view(), Some(View::Sheet(_) | View::Slides(_)))
+    }
+    fn checked_version(&mut self) -> u64 {
+        let Some(p) = self.tabs.get(self.current) else { return 0 };
+        match &p.view {
+            View::Sheet(_) => p.editor.as_ref().map_or(0, |e| e.version()),
+            View::Slides(v) => v.editor.as_ref().map_or(0, |e| e.edition()),
+            _ => self.vw_layout().and_then(|v| v.with_editor(|e| e.version())).unwrap_or(0),
+        }
+    }
     pub(in crate::ui) fn check_option(&self) -> bar::Choice {
         op(format!("{}{}", if self.writer_layout.check.is_some() { "✓ " } else { "" }, crate::lang::tr("Comprobar la accesibilidad")), "", order(CheckOp::Toggle))
     }
     /// What is wrong in the document of the tab that is seen.
     fn issues_now(&mut self) -> Vec<Issue> {
         let title = self.tabs.get(self.current).map(|p| crate::ui::tools::properties::from_tab(p).title).unwrap_or_default();
-        self.vw_layout().and_then(|v| v.with_editor(|e| check(&e.doc, &title))).unwrap_or_default()
+        match self.view() {
+            Some(View::Sheet(_)) => {
+                if !self.load_editing() {
+                    return vec![];
+                }
+                let Some(p) = self.tabs.get_mut(self.current) else { return vec![] };
+                let (View::Sheet(v), Some(e)) = (&p.view, &mut p.editor) else { return vec![] };
+                placed(e.check_accessibility(&v.workbook, &title), Place::Sheet)
+            }
+            Some(View::Slides(_)) => {
+                if let Err(e) = self.load_slides() {
+                    self.notify(e);
+                    return vec![];
+                }
+                let drawing = self.is_current_drawing();
+                let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return vec![] };
+                v.editor.as_mut().map(|e| placed(e.check_accessibility(&mut self.fonts, &title, drawing), Place::Slide)).unwrap_or_default()
+            }
+            _ => self.vw_layout().and_then(|v| v.with_editor(|e| text::check(&e.doc, &title))).map(|v| placed(v, Place::Text)).unwrap_or_default(),
+        }
     }
     fn check_again(&mut self) {
         let tab = self.layout_tab();
         let issues = self.issues_now();
-        let version = self.vw_layout().and_then(|v| v.with_editor(|e| e.version())).unwrap_or(0);
+        let version = self.checked_version();
         if let Some(p) = &mut self.writer_layout.check {
             let from = if p.tab == tab { p.from } else { 0 };
             *p = Panel { from, issues, tab, version, again: false, here: None };
@@ -108,7 +195,7 @@ impl App {
     }
     /// Before a PDF for everybody: if something is wrong, says so and leaves it waiting. `true` if it asked.
     pub(in crate::ui) fn ask_before_export(&mut self) -> bool {
-        if !self.is_word_layout() {
+        if !self.can_be_checked() {
             return false;
         }
         let n = self.issues_now().len();
@@ -130,7 +217,7 @@ impl App {
             self.check_again();
         }
         self.panel_header(o, c, "Accesibilidad", Am::Check(CheckOp::Toggle), t);
-        let version = self.vw_layout().and_then(|v| v.with_editor(|e| e.version())).unwrap_or(0);
+        let version = self.checked_version();
         let Some(p) = self.writer_layout.check.take() else { return };
         let mut y = c[1] + 32.;
         self.button(o, "Comprobar de nuevo", c[0] + 6., y, 26., order(CheckOp::Again), t);
@@ -146,6 +233,7 @@ impl App {
         y += 24.;
         o.push(Command::Rect { x: c[0], y, w: c[2], h: 1. / self.e, color: t.line });
         let lines = p.lines();
+        let sheets: Vec<String> = self.sheet_view().map(|v| v.workbook.sheets.iter().map(|h| h.name.clone()).collect()).unwrap_or_default();
         let fit = ((c[1] + c[3] - y) / ROW_H).floor().max(1.) as usize;
         let from = p.from.min(lines.len().saturating_sub(fit));
         for l in lines.iter().skip(from).take(fit) {
@@ -155,13 +243,14 @@ impl App {
                 Line::Group(g, n) => {
                     let first = p.issues.iter().position(|i| group(i.problem) == *g).unwrap_or(0) as u32;
                     // Those of the whole document are put right from the title of their kind.
-                    let fix = if *g < 2 { Some(order(CheckOp::Fix(first))) } else { p.issues.get(first as usize).filter(|i| has_fix(i.problem)).map(|_| order(CheckOp::FixAll(*g as u8))) };
+                    let fix = if *g < 2 { Some(order(CheckOp::Fix(first))) } else { p.issues.get(first as usize).filter(|i| has_fix(i) && i.problem != Problem::MergedCells).map(|_| order(CheckOp::FixAll(*g as u8))) };
                     let s = if *g < 2 { crate::lang::tr(GROUPS[*g]).to_string() } else { format!("{} ({n})", crate::lang::tr(GROUPS[*g])) };
                     (s, None, fix)
                 }
                 Line::Issue(i, n) => {
                     let x = &p.issues[*i];
-                    (detail(x, *n), Some(order(CheckOp::GoTo(*i as u32))), (x.problem != Problem::MergedCells).then_some(order(CheckOp::Fix(*i as u32))))
+                    let sheet = if let Some(Place::Sheet(p)) = x.place { sheets.get(p.sheet).map_or("", |s| s) } else { "" };
+                    (detail(x, *n, sheet), Some(order(CheckOp::GoTo(*i as u32))), (x.problem != Problem::MergedCells || has_fix(x)).then_some(order(CheckOp::Fix(*i as u32))))
                 }
             };
             if matches!(l, Line::Issue(i, _) if p.here == Some(*i as u32)) {
@@ -189,6 +278,10 @@ impl App {
         self.writer_layout.check = Some(Panel { from, ..p });
     }
     pub(super) fn check_cmd(&mut self, c: CheckOp) -> Option<WindowCommand> {
+        if c == CheckOp::Describe {
+            self.describe_object();
+            return None;
+        }
         if c == CheckOp::Export {
             return self.choose_pdf();
         }
@@ -200,7 +293,18 @@ impl App {
             return None;
         }
         if self.writer_layout.check.is_none() {
-            if let Err(e) = self.prepare_word() {
+            let (sheet, text) = (matches!(self.view(), Some(View::Sheet(_))), matches!(self.view(), Some(View::Word(_))));
+            if sheet && !self.load_editing() {
+                return None;
+            }
+            let ready = if sheet {
+                Ok(())
+            } else if text {
+                self.prepare_word()
+            } else {
+                self.load_slides()
+            };
+            if let Err(e) = ready {
                 self.notify(e);
                 return None;
             }
@@ -212,14 +316,12 @@ impl App {
         let id = self.layout_tab();
         let p = self.writer_layout.check.as_mut().filter(|p| p.tab == id)?;
         match c {
-            CheckOp::Toggle | CheckOp::Export | CheckOp::Review => {}
+            CheckOp::Toggle | CheckOp::Export | CheckOp::Review | CheckOp::Describe => {}
             CheckOp::Again => self.check_again(),
             CheckOp::GoTo(i) => {
                 let s = p.issues.get(i as usize)?.place?;
                 p.here = Some(i);
-                if let Some(v) = self.vw_layout().filter(|v| v.with_editor(|e| e.exists(s.0) && e.exists(s.1)) == Some(true)) {
-                    v.go_to_pos(s);
-                }
+                self.go_to_issue(s);
             }
             CheckOp::Fix(i) => {
                 let x = p.issues.get(i as usize)?.clone();
@@ -227,22 +329,140 @@ impl App {
             }
             CheckOp::FixAll(g) => {
                 let v: Vec<Issue> = p.issues.iter().filter(|i| group(i.problem) == g as usize).cloned().collect();
-                if self.edit_in_background(|e, s| e.fix_issues(s, &v)) {
-                    self.check_again();
-                }
+                self.fix_all(&v);
             }
         }
         None
     }
+    /// Takes the view to the place of a problem, and chooses what is there.
+    fn go_to_issue(&mut self, p: Place) {
+        match p {
+            Place::Text(s) => {
+                if let Some(v) = self.vw_layout().filter(|v| v.with_editor(|e| e.exists(s.0) && e.exists(s.1)) == Some(true)) {
+                    v.go_to_pos(s);
+                }
+            }
+            Place::Sheet(p) => {
+                let Some(v) = self.sheet_view().filter(|v| p.sheet < v.workbook.sheets.len()) else { return };
+                if v.idx != p.sheet {
+                    v.go_to_sheet(p.sheet);
+                }
+                match p.what {
+                    sheets::What::Cells(r) => v.choose_pasted(r),
+                    sheets::What::Table(k) => {
+                        if let Some(r) = v.sheet().and_then(|h| h.tables.get(k).map(|t| t.range)) {
+                            v.choose_pasted(r);
+                        }
+                    }
+                    sheets::What::Object(k) => {
+                        v.selected = Some(k);
+                        v.reveal_object(k);
+                    }
+                }
+                self.mark();
+            }
+            Place::Slide(p) => {
+                let Some(v) = self.slides() else { return };
+                v.leave_text();
+                if v.go_to(p.slide).is_ok() {
+                    v.sel = p.shape.into_iter().collect();
+                }
+            }
+        }
+    }
+    /// Puts right those that need no answer, as one step.
+    fn fix_all(&mut self, v: &[Issue]) {
+        let done = match self.view() {
+            Some(View::Sheet(_)) => {
+                let v = own(v, |p| if let Place::Sheet(p) = p { Some(p) } else { None });
+                self.edit(|e, w| e.fix_accessibility(&mut w.workbook, &v)).is_some()
+            }
+            Some(View::Slides(_)) => {
+                let v = own(v, |p| if let Place::Slide(p) = p { Some(p) } else { None });
+                self.with_slides(|w, f| w.editor.as_mut().ok_or("no se puede editar")?.fix_accessibility(f, &v)).is_some()
+            }
+            _ => {
+                let v = own(v, |p| if let Place::Text(p) = p { Some(p) } else { None });
+                self.edit_in_background(|e, s| e.fix_issues(s, &v))
+            }
+        };
+        if done {
+            self.check_again();
+        }
+    }
+    /// The dialog that asks what the program cannot know. `false` if that kind has none of its own.
+    fn ask_answer(&mut self, i: &Issue) -> bool {
+        let one = |title, a, label, text: &str| (title, a, label, TextField::new(text));
+        let (title, answer, label, field) = match (i.problem, i.place) {
+            (Problem::NoAltText, Some(Place::Sheet(sheets::Place { sheet, what: sheets::What::Object(k) }))) => one("Texto alternativo", Answer::Object(sheet, k), "Descripción", ""),
+            (Problem::NoAltText, Some(Place::Slide(slides::Place { slide, shape: Some(id), .. }))) => one("Texto alternativo", Answer::Shape(slide, id), "Descripción", ""),
+            (Problem::NoSlideTitle, Some(Place::Slide(p))) => one("Título de la diapositiva", Answer::SlideTitle(p.slide), "Título", ""),
+            (Problem::BareLink, Some(Place::Slide(p))) => one("Texto del enlace", Answer::SlideLink(p), "Texto", &i.text),
+            (Problem::BareLink, Some(Place::Sheet(p))) => {
+                self.go_to_issue(Place::Sheet(p));
+                self.open_link_at(1);
+                return true;
+            }
+            _ => return false,
+        };
+        if let Some(p) = i.place {
+            self.go_to_issue(p);
+        }
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new(title, Target::Answer(answer), vec![(label, Value::Text(field))], tab));
+        true
+    }
+    fn accept_answer(&mut self, a: Answer, t: &str) -> Result<(), String> {
+        let done = match a {
+            Answer::Object(i, k) => self.edit(|e, v| e.set_description(&mut v.workbook, i, k, t)).is_some(),
+            _ => self
+                .with_slides(|v, _| {
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    match a {
+                        Answer::Shape(i, id) => {
+                            let [name, title, _] = e.labels(i, id).ok_or("la forma ya no está")?;
+                            e.set_labels(i, id, &[name, title, t.to_string()])
+                        }
+                        Answer::SlideTitle(i) => e.set_slide_title(i, t),
+                        Answer::SlideLink(p) => {
+                            let ((body, from, until), id) = p.text.zip(p.shape).ok_or("ese texto ya no está")?;
+                            if t.trim().is_empty() {
+                                return Err("escribe el texto del enlace".into());
+                            }
+                            e.set_link_text(p.slide, id, body, from, until, t)
+                        }
+                        Answer::Object(..) => Ok(()),
+                    }
+                })
+                .is_some(),
+        };
+        if done { Ok(()) } else { Err(self.tabs.get(self.current).and_then(|p| p.note.clone()).unwrap_or_default()) }
+    }
+    /// The description of the chosen object of a sheet, from its menu.
+    fn describe_object(&mut self) {
+        let Some((i, k)) = self.sheet_view().and_then(|v| Some((v.idx, v.selected?))) else { return };
+        if !self.can_edit() {
+            return;
+        }
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let (View::Sheet(v), Some(e)) = (&p.view, &mut p.editor) else { return };
+        let Some(old) = e.description(&v.workbook, i, k) else { return };
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Texto alternativo", Target::Answer(Answer::Object(i, k)), vec![("Descripción", Value::Text(TextField::new(&old)))], tab));
+    }
     fn fix_issue(&mut self, i: Issue) {
         let tab = self.layout_tab();
-        if has_fix(i.problem) {
-            if self.edit_in_background(|e, s| e.fix_issues(s, &[i])) {
-                self.check_again();
+        if has_fix(&i) {
+            return self.fix_all(&[i]);
+        }
+        if self.ask_answer(&i) {
+            if let Some(p) = &mut self.writer_layout.check {
+                p.again = true;
             }
             return;
         }
-        match (i.problem, i.place) {
+        let place = i.place.and_then(|p| if let Place::Text(s) = p { Some(s) } else { None });
+        match (i.problem, place) {
             (Problem::NoTitle, _) => self.open_properties(),
             (Problem::NoLanguage, _) => {
                 let codes = languages(&::spellcheck::available());
@@ -274,6 +494,7 @@ impl App {
     }
     pub(super) fn accept_check(&mut self, d: &Dialog) -> Result<(), String> {
         match &d.para {
+            Target::Answer(a) => return self.accept_answer(*a, &d.text(0)),
             Target::DocumentLanguage(codes) => {
                 let code = codes.get(d.selected(0)).cloned().unwrap_or_default();
                 self.edit_in_background(|e, s| e.set_document_language(s, &code));
@@ -318,13 +539,15 @@ mod tests {
         });
         assert_eq!(b.app.check_option().order, Some(order(CheckOp::Toggle)));
         run(&mut b, CheckOp::Toggle);
-        assert_eq!(found(&b), [0, 6, 3, 7]);
+        // Every line says something, that of the empty table too.
+        assert!(b.app.writer_layout.check.iter().flat_map(|p| &p.issues).filter(|i| group(i.problem) > 1).all(|i| !detail(i, 1, "").trim().is_empty()));
+        assert_eq!(found(&b), [0, 8, 4, 9]);
         // The contrast, all at once; the link, with its dialog.
-        run(&mut b, CheckOp::FixAll(6));
-        assert_eq!(found(&b), [0, 3, 7]);
+        run(&mut b, CheckOp::FixAll(8));
+        assert_eq!(found(&b), [0, 4, 9]);
         run(&mut b, CheckOp::GoTo(1));
         run(&mut b, CheckOp::Fix(1));
-        assert_eq!(found(&b), [0, 7]);
+        assert_eq!(found(&b), [0, 9]);
         run(&mut b, CheckOp::Fix(1));
         set(&mut b, 0, "la página");
         accept(&mut b);
@@ -346,6 +569,71 @@ mod tests {
         // One panel at a time.
         b.app.writer_layout_cmd(Am::Changes(ChangeOp::Toggle));
         assert!(b.app.writer_layout.check.is_none());
+    }
+
+    fn kinds(b: &crate::ui::tests::Bench) -> Vec<Problem> {
+        b.app.writer_layout.check.iter().flat_map(|p| &p.issues).map(|i| i.problem).collect()
+    }
+    fn answer(b: &mut crate::ui::tests::Bench, i: u32, s: &str) {
+        run(b, CheckOp::Fix(i));
+        set(b, 0, s);
+        accept(b);
+    }
+    #[test]
+    fn a_workbook_is_checked_too() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        b.app.edit(|e, v| {
+            e.write(&mut v.workbook, 0, vec![(0, 0, "a".into()), (1, 0, "1".into()), (90, 2, "claro".into())])?;
+            e.style_many(&mut v.workbook, 0, &[::spreadsheet::Range::single(90, 2)], &|_, _, _| vec![::spreadsheet::Restyle::Color(Some(0xEEEEEE))])?;
+            e.insert_chart(&mut v.workbook, 0, ::spreadsheet::Range::read("A1:A2").unwrap(), 0)
+        });
+        b.paint();
+        let wide = b.app.content[2];
+        run(&mut b, CheckOp::Toggle);
+        assert!(b.app.content[2] < wide - 200.);
+        assert!(matches!(kinds(&b)[..], [Problem::NoTitle, Problem::NoAltText, Problem::LowContrast { .. }]), "{:?}", kinds(&b));
+        let p = b.app.writer_layout.check.as_ref().unwrap();
+        assert!(detail(&p.issues[2], 1, "Hoja1").starts_with("Hoja1 C91: claro ("));
+        run(&mut b, CheckOp::GoTo(2));
+        assert_eq!(b.app.sheet_view().unwrap().selection().unwrap().1, (90, 2));
+        run(&mut b, CheckOp::FixAll(8));
+        assert_eq!(kinds(&b).len(), 2);
+        answer(&mut b, 1, "Ventas del año");
+        assert_eq!(kinds(&b), [Problem::NoTitle]);
+        // And from its own menu, where what it says is seen.
+        b.app.sheet_view().unwrap().selected = Some(0);
+        run(&mut b, CheckOp::Describe);
+        assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().text(0), "Ventas del año");
+        b.app.writer_layout_cmd(Am::Cancel);
+        // One step each.
+        b.app.make(Action::Undo);
+        b.app.make(Action::Undo);
+        run(&mut b, CheckOp::Again);
+        assert_eq!(kinds(&b).len(), 3);
+        run(&mut b, CheckOp::Toggle);
+        assert_eq!(b.app.content[2], wide);
+    }
+    #[test]
+    fn a_presentation_is_checked_too() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.new_presentation();
+        b.wait();
+        b.app.with_slides(|v, _| v.editor.as_mut().unwrap().new_slide(Some(0), 0));
+        b.paint();
+        run(&mut b, CheckOp::Toggle);
+        assert_eq!(kinds(&b), [Problem::NoTitle, Problem::NoSlideTitle, Problem::NoSlideTitle]);
+        run(&mut b, CheckOp::GoTo(2));
+        assert_eq!(b.app.slides().unwrap().current, 1);
+        answer(&mut b, 1, "Primera");
+        // The one left keeps its own number.
+        let p = b.app.writer_layout.check.as_ref().unwrap();
+        assert!(detail(&p.issues[1], 1, "").contains('2'));
+        answer(&mut b, 1, "Segunda");
+        assert_eq!(kinds(&b), [Problem::NoTitle]);
+        assert_eq!(b.app.slides().unwrap().editor.as_mut().unwrap().title(1), "Segunda");
+        assert!(b.app.can_be_checked());
     }
 
     #[test]

@@ -88,6 +88,9 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
+        if p.warnings.iter().any(|a| a == odf::text::UNREAD) {
+            return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
+        }
         let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
         let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();
@@ -158,7 +161,7 @@ impl App {
             self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
             self.copy_html();
             if a == Action::Cut {
-                self.edit_word(|e, s| e.delete(s));
+                self.edit_word(|e, s| e.delete_onwards(s));
             }
             return Some(WindowCommand::Copy(s));
         }
@@ -217,8 +220,9 @@ impl App {
                     v.undo(f, a == Action::Redo);
                     Ok(())
                 });
+                self.refresh_styles_panel();
             }
-            Action::Backspace => self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, 1, false) } else { e.delete(s) }),
+            Action::Backspace => self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, 1, false) } else { e.delete_onwards(s) }),
             Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),
             Action::PageBreak => self.edit_word(|e, s| e.page_break(s)),
             Action::Table(f, c) => self.edit_word(|e, s| e.insert_table(s, f as usize, c as usize)),
@@ -263,7 +267,7 @@ impl App {
         }
         // Without a cursor, keys move the page; what is typed needs one, and so do the ends of the text.
         // The one of a document just opened is at its start, and the editor is made now.
-        let waited = v.waits();
+        let waited = v.waits() || v.found_unread();
         let mut show = false;
         if waited && !m.alt {
             let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End);
@@ -332,7 +336,7 @@ impl App {
             }
             Key::Backspace | Key::Delete => {
                 let d = if k == Key::Backspace { -1 } else { 1 };
-                self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else { e.delete(s) });
+                self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else if d < 0 { e.delete(s) } else { e.delete_onwards(s) });
             }
             Key::Enter if m.ctrl => self.edit_word(|e, s| e.page_break(s)),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
@@ -344,6 +348,8 @@ impl App {
             }
             Key::Tab if in_table => self.edit_word(|e, s| e.adjacent_cell(s.1, if m.shift { -1 } else { 1 })),
             Key::Tab if in_list && at_line_start || m.shift => self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Level(if m.shift { -1 } else { 1 }))),
+            // Over several items it changes their level.
+            Key::Tab if v.over_items() => self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Level(1))),
             Key::Tab => {
                 self.in_word(|v, f| v.write(f, "\t"));
             }

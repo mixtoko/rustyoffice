@@ -107,6 +107,7 @@ Se omitió el formato de algunas filas vacías.	A formatação de algumas linhas
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são exibidos.
 Algún gráfico es de un tipo que no se puede mostrar.	Um gráfico é de um tipo que não pode ser exibido.
 Hay demasiados gráficos: faltan algunos.	Há gráficos demais: faltam alguns.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algum filtro tem condições demais: elas foram removidas, e as linhas ficam como estavam.
 Las imágenes incrustadas en un ODS plano no se ven.	As imagens incorporadas em um ODS simples não são exibidas.
 Algún rango con nombre no se pudo traducir.	Algum intervalo nomeado não pôde ser convertido.
 Falta alguna imagen dentro del archivo.	Falta alguma imagem dentro do arquivo.
@@ -372,7 +373,6 @@ hay demasiadas imágenes: algunas no se ven	há muitas imagens: algumas não sã
 los controles no se traducen	os controles não são convertidos
 El archivo de texto es demasiado grande para abrirlo aquí.	O arquivo de texto é grande demais para ser aberto aqui.
 las celdas combinadas y las tablas dentro de otras quedan separadas	as células mescladas e as tabelas dentro de outras ficam separadas
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	as imagens, os desenhos e as equações não são salvos neste formato
 las notas quedan como texto al final y los comentarios no se guardan	as notas ficam como texto no fim e os comentários não são salvos
 los colores y otros formatos del texto no se guardan	as cores e outros formatos do texto não são salvos
 los encabezados, los pies y los saltos de página no se guardan	os cabeçalhos, os rodapés e as quebras de página não são salvos
@@ -396,6 +396,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Uma tab
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Uma tabela dinâmica obtém os dados de fora da pasta de trabalho: em ODS é salva como dados normais.
 Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é salva em ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Uma quebra de parágrafo excluída fica no ODT sem ser marcada como excluída.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	As alterações de formatação registradas em texto excluído não são salvas no ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é salva em ODT.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem muitas formas: algumas não são mostradas.
 Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmulas matriciais de várias células não podem estar em uma tabela
@@ -429,7 +430,7 @@ el grupo tiene dentro algo que no se puede sacar	o grupo contém algo que não p
 los objetos tienen que estar en el mismo texto	os objetos precisam estar no mesmo texto
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	há ali uma seção oculta ou protegida: mostre-a ou desproteja-a antes
 aquí no se puede poner una sección	não é possível colocar uma seção aqui
-el texto está en una sección protegida	o texto está em uma seção protegida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	o texto está em uma seção protegida: remova a proteção em Inserir > Seções com nome
 esa sección ya no está	essa seção não existe mais
 la sección necesita un nombre	a seção precisa de um nome
 la selección corta un índice o un campo: cógelo entero	a seleção corta um índice ou um campo: selecione-o inteiro
@@ -437,7 +438,6 @@ la selección no está en un solo texto	a seleção não está em um só texto
 ya hay una sección con ese nombre	já existe uma seção com esse nome
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	uma quebra de seção não cabe dentro de uma seção com nome: coloque-a antes ou depois
 lo que hay en las secciones ocultas no se guarda	o conteúdo das seções ocultas não é salvo
-La contraseña de las secciones protegidas no se conserva.	A senha das seções protegidas não é mantida.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seções vinculadas a outro arquivo são salvas com o seu conteúdo, sem o vínculo.
 Las secciones que se ocultan con una condición se quedan como están ahora.	As seções que são ocultadas por uma condição ficam como estão agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo são contadas por seção.
@@ -588,5 +588,32 @@ Elige un valor de la tabla dinámica	Escolha um valor da tabela dinâmica
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	um campo, um comentário ou um indicador vai de um a outro: não podem ser ordenados
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alguns objetos incorporados são salvos como estão, sem mudar de formato: outros programas podem não abri-los.
 Las macros de los objetos incrustados no se guardan.	As macros dos objetos incorporados não são salvas.
+hay imágenes que no se guardan: queda su descripción	há imagens que não são salvas: fica a descrição delas
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	as formas, as caixas de texto e os gráficos não são desenhados: só fica o texto deles
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	as imagens recortadas, giradas ou retocadas são salvas inteiras e como eram
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodeia o número das notas é longo demais ou tem algarismos ao lado: não é lido.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há objetos demais sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há objetos demais sobre as células: ao abrir o ODS novamente, faltarão alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Uma fonte contida no documento está compactada de uma forma que não é lida: ela não é salva com ele.
+Son demasiadas condiciones	São condições demais
+Hay texto eliminado que no se ha podido leer.	Há texto excluído que não foi possível ler.
+Una sección con columnas se queda en una sola columna.	Uma seção com colunas fica com uma só coluna.
+ahí ya empieza una sección	já começa aí uma seção
+aquí no hay ninguna sección	não há nenhuma seção aqui
+no hay ninguna diapositiva	não há nenhum slide
+hay partes del archivo que no se conocen y se pierden	há partes do arquivo que não são reconhecidas e se perdem
+la protección del documento se pierde	a proteção do documento se perde
+las propiedades propias y las variables del documento se pierden	as propriedades personalizadas e as variáveis do documento se perdem
+los cambios de formato registrados se dan por aceptados	as alterações de formatação registradas são consideradas aceitas
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Uma fonte contida no documento está danificada ou é grande demais: ela não é salva com ele.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Uma fonte contida no documento não permite incorporação: ela não é salva com ele.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	São links demais de uma vez: cole só as fórmulas ou os valores
+Elige una opción	Escolha uma opção
+Elige una fecha	Escolha uma data
+las macros no se ejecutan; se conservan al guardar en este formato	as macros não são executadas; são mantidas ao salvar neste formato
+Las zonas con enlace de las imágenes no se guardan en RTF.	As zonas com link das imagens não são salvas em RTF.
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ao mudar a ordem, umas formas cobririam outras: faça isso com Organizar
+escribe el título	digite o título
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	há zonas com link em alguma imagem que não são mantidas: são demais ou não são entendidas
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Há zonas com link em alguma imagem que não são mantidas: são demais ou não são entendidas.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	A senha de alguma seção protegida não é entendida: ela fica protegida sem senha.

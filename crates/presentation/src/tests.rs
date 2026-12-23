@@ -1,8 +1,13 @@
 use super::*;
+mod looks;
+mod tables;
 
 const RELS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 /// Minimal presentation with one slide, its layout and its master.
 fn make(shapes: &str, more: &str) -> Presentation {
+    read(&mut package(shapes, more), &mut Fonts::default(), &mut |_| {}).unwrap()
+}
+fn package(shapes: &str, more: &str) -> Package {
     let rel = |v: &[(&str, &str)]| {
         let r: String = v.iter().enumerate().map(|(i, (t, d))| format!("<Relationship Id='r{i}' Type='{RELS}/{t}' Target='{d}'/>")).collect();
         format!("<Relationships>{r}</Relationships>")
@@ -15,7 +20,7 @@ fn make(shapes: &str, more: &str) -> Presentation {
         tree(&(ph("title", "", &xfrm(0, 0, 6350000, 1270000)) + &ph("body", "idx='1'", &xfrm(0, 1270000, 6350000, 2540000)) + "<p:sp><p:nvSpPr><p:cNvPr id='9' name='y'/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='12700' cy='12700'/></a:xfrm><a:solidFill><a:schemeClr val='bg1'/></a:solidFill></p:spPr></p:sp>"))
     );
     let layout = format!("<p:sldLayout xmlns:p='p' xmlns:a='a'>{}</p:sldLayout>", tree(&ph("body", "idx='1'", &format!("<p:spPr/><p:txBody><a:bodyPr anchor='b'/><a:p><a:r><a:t>Pulsa aquí</a:t></a:r></a:p></p:txBody>"))));
-    let mut q = Package::new(&[
+    Package::new(&[
         ("_rels/.rels", &rel(&[("officeDocument", "ppt/presentation.xml")])),
         ("ppt/presentation.xml", "<p:presentation xmlns:p='p' xmlns:r='r'><p:sldIdLst><p:sldId id='1' r:id='r0'/></p:sldIdLst><p:sldSz cx='6350000' cy='3810000'/></p:presentation>"),
         ("ppt/_rels/presentation.xml.rels", &rel(&[("slide", "slides/s1.xml")])),
@@ -24,8 +29,7 @@ fn make(shapes: &str, more: &str) -> Presentation {
         ("ppt/d.xml", &layout),
         ("ppt/_rels/d.xml.rels", &rel(&[("slideMaster", "m.xml")])),
         ("ppt/m.xml", &master),
-    ]);
-    read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap()
+    ])
 }
 fn shape(ph: &str, xfrm: &str, text: &str) -> String {
     format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:nvPr>{ph}</p:nvPr></p:nvSpPr><p:spPr>{xfrm}</p:spPr><p:txBody><a:bodyPr/>{text}</p:txBody></p:sp>")
@@ -176,6 +180,40 @@ fn right_to_left_brackets_in_runs_of_their_own_and_physical_sides() {
     assert_eq!((g(open, '('), g(close, ')')), (latin.glyphs[1].id, latin.glyphs[0].id));
     // Without `algn`, on the left, as LibreOffice has it.
     assert!(at("דהו").x < 120.);
+}
+#[test]
+fn right_to_left_lines_keep_the_direction_of_their_paragraph() {
+    let one = |ppr: &str, text: &str| make(&shape("", &xf(""), &format!("<a:p><a:pPr {ppr}/><a:r><a:t>{text}</a:t></a:r></a:p>")), "").pages.remove(0).texts;
+    let all = |algn: &str| one(&format!("algn='{algn}' rtl='1'"), &"שלום עולם זה מסמך בדיקה ".repeat(6));
+    // Justified: every line but the last goes from side to side, and the words do not overlap.
+    let t = all("just");
+    let mut rows: Vec<f32> = t.iter().map(|x| x.y).collect();
+    rows.dedup();
+    assert!(rows.len() > 2);
+    let ends = |t: &[PageText], y: f32| {
+        let mut v: Vec<_> = t.iter().filter(|x| x.y == y).map(|x| (x.x, x.x + x.w, x.shape.text.ends_with(' '), x.shape.width / x.shape.glyphs.len() as f32 * x.size)).collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(v.windows(2).all(|p| p[0].1 <= p[1].0 + 0.5), "{v:?}");
+        // The space that ends the line hangs outside.
+        (v[0].0, v.last().unwrap().1)
+    };
+    for y in &rows[..rows.len() - 1] {
+        let (left, right) = ends(&t, *y);
+        assert!((right - 292.8).abs() < 1. && left < 107.3 && left > 95., "{left} {right}");
+    }
+    assert!(ends(&t, *rows.last().unwrap()).0 > 110.);
+    // A bracket that starts a line is still of the words before it: on their right, and turned.
+    let t = one("algn='l'", "שלום עולם זה מסמך בדיקה גדול מאוד (עם סוגריים) end");
+    let (b, w) = (t.iter().find(|x| x.shape.text.contains(')')).unwrap(), t.iter().find(|x| x.shape.text.contains("end")).unwrap());
+    assert!(b.x < w.x);
+    let g = b.shape.glyphs.iter().find(|g| b.shape.text[g.byte as usize..].starts_with(')')).unwrap().id;
+    let mut f = render::Fonts::default();
+    assert_eq!(g, f.shape_text(&b.shape.faces[0], "(").glyphs[0].id, "it is seen turned");
+    // The number of an item has its full stop on the left.
+    let p = make(&shape("", &xf(""), "<a:p><a:pPr marL='342900' indent='-342900' algn='r' rtl='1'><a:buAutoNum type='arabicPeriod'/></a:pPr><a:r><a:t>שלום</a:t></a:r></a:p>"), "");
+    let n = p.pages[0].texts.iter().find(|x| x.shape.text.contains('1')).unwrap();
+    let dot = f.shape_text(&n.shape.faces[0], ".").glyphs[0].id;
+    assert_eq!(n.shape.glyphs[0].id, dot);
 }
 /// `anchorCtr` centres the text as a block: what was already centred stays where it was.
 #[test]

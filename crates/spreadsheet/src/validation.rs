@@ -321,8 +321,15 @@ impl Editor {
             v.order = None;
             list.push(v);
         }
-        self.whole(l, (i, r), |s, l| {
-            s.dump(l)?;
+        self.put_validations(l, i, r, list)
+    }
+    /// The whole list of validations of a sheet; those with their number are kept as they are.
+    pub(crate) fn set_validations(&mut self, l: &mut Workbook, i: usize, list: Vec<Validation>) -> R<()> {
+        self.put_validations(l, i, list.first().and_then(|v| v.ranges.first().copied()).unwrap_or(Range::single(0, 0)), list)
+    }
+    fn put_validations(&mut self, l: &mut Workbook, i: usize, focus: Range, list: Vec<Validation>) -> R<()> {
+        self.whole(l, (i, focus), |s, l| {
+            s.dump_around(l)?;
             let part = s.parts[i].clone();
             let x = crate::chunks::text(&s.package.part(&part).map_err(err)?).map_err(err)?;
             let (n, node) = around(

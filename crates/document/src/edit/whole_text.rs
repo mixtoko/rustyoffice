@@ -9,6 +9,47 @@ fn holds_blocks(e: &Elem) -> bool {
     is_text(e) || matches!(e.local(), "tc" | "sdtContent")
 }
 
+/// Some blocks that a selection takes: see [`Editor::across`].
+pub(super) struct Across {
+    parent: u32,
+    first: usize,
+    last: usize,
+    /// Whether the selection begins in a paragraph of theirs, and not in a table.
+    from_paragraph: bool,
+    /// The paragraph that is left, if any is.
+    stays: Option<usize>,
+}
+
+/// Without the fields of which only one end was copied: what they showed stays as text.
+pub(super) fn whole_fields(v: &mut [Elem]) {
+    let (mut open, mut out): (Vec<Vec<u32>>, HashSet<u32>) = (vec![], HashSet::new());
+    for e in v.iter() {
+        e.walk(&mut |x| match x.local() {
+            "fldChar" => match x.attr("fldCharType").as_deref() {
+                Some("begin") => open.push(vec![x.id]),
+                Some("end") => {
+                    if open.pop().is_none() {
+                        out.insert(x.id);
+                    }
+                }
+                _ => match open.last_mut() {
+                    Some(f) => f.push(x.id),
+                    None => drop(out.insert(x.id)),
+                },
+            },
+            "instrText" => match open.last_mut() {
+                Some(f) => f.push(x.id),
+                None => drop(out.insert(x.id)),
+            },
+            _ => {}
+        });
+    }
+    out.extend(open.into_iter().flatten());
+    if !out.is_empty() {
+        v.iter_mut().for_each(|e| e.walk_mut(&mut |x| x.children.retain(|h| !matches!(h, Child::E(y) if out.contains(&y.id)))));
+    }
+}
+
 impl Editor {
     /// From the start to the end of the text a paragraph is in: the body, a note, a header, a
     /// footer or a text box. The boxes anchored in it are not ends of it.
@@ -17,6 +58,102 @@ impl Editor {
         let text = (0..c.len()).rev().find_map(|k| r.at_path(&c[..k]).filter(|x| is_text(x)))?;
         let b = self.last_or_first(text, true)?;
         Some((TextPos { p: self.last_or_first(text, false)?, i: 0 }, TextPos { p: b, i: self.len(b) }))
+    }
+    /// The table a place is in, seen from another one outside it: its ends. `None` if there is
+    /// none between them.
+    pub fn table_away(&self, at: u32, from: u32) -> Option<Selection> {
+        if at == from || !self.same_text(at, from) || self.part_of_id(at) != self.part_of_id(from) {
+            return None;
+        }
+        self.table_between(at, &self.path(at)?, &self.path(from)?)
+    }
+    fn table_between(&self, at: u32, c: &[usize], from: &[usize]) -> Option<Selection> {
+        let r = self.root(at);
+        let same = c.iter().zip(from).take_while(|x| x.0 == x.1).count();
+        let mut t = None;
+        for k in same + 1..c.len() {
+            match r.at_path(&c[..k]) {
+                Some(x) if x.is("tbl") => {
+                    t = Some(x);
+                    break;
+                }
+                Some(x) if x.is("txbxContent") => return None,
+                _ => {}
+            }
+        }
+        let t = t?;
+        let b = self.last_or_first(t, true)?;
+        Some((TextPos { p: self.last_or_first(t, false)?, i: 0 }, TextPos { p: b, i: self.len(b) }))
+    }
+    /// What a selection takes when one of its ends is in a table and the other out of it: all the
+    /// table. In the order it came.
+    pub fn spread(&self, s: Selection) -> Selection {
+        if s.0.p == s.1.p || !self.same_text(s.0.p, s.1.p) || self.part_of_id(s.0.p) != self.part_of_id(s.1.p) {
+            return s;
+        }
+        // It is asked for several times for each thing that is drawn.
+        let v = self.version();
+        if let Some((_, _, r)) = self.wide.lock().ok().and_then(|w| *w).filter(|w| (w.0, w.1) == (v, s)) {
+            return r;
+        }
+        let r = self.widened(s);
+        if let Ok(mut w) = self.wide.lock() {
+            *w = Some((v, s, r));
+        }
+        r
+    }
+    fn widened(&self, s: Selection) -> Selection {
+        let (Some(ca), Some(cb)) = (self.path(s.0.p), self.path(s.1.p)) else { return s };
+        let (a, b) = (self.table_between(s.0.p, &ca, &cb), self.table_between(s.1.p, &cb, &ca));
+        if a.is_none() && b.is_none() {
+            return s;
+        }
+        let forwards = self.normalized(s) == s;
+        let end = |t: Option<Selection>, p: TextPos, first: bool| t.map_or(p, |t| if first { t.0 } else { t.1 });
+        (end(a, s.0, forwards), end(b, s.1, !forwards))
+    }
+    /// Copies between two places that do not hang from the same element, if what is between is
+    /// text and whole tables. It begins and ends with a paragraph.
+    pub(super) fn copy_across(&self, a: TextPos, b: TextPos) -> Option<Clip> {
+        if self.part_of_id(a.p) != self.part_of_id(b.p) {
+            return None;
+        }
+        let (ca, cb) = (self.path(a.p)?, self.path(b.p)?);
+        let n = ca.iter().zip(&cb).take_while(|x| x.0 == x.1).count();
+        let parent = self.root(a.p).at_path(&ca[..n]).filter(|x| holds_blocks(x))?;
+        let (ia, ib) = (*ca.get(n)?, *cb.get(n)?);
+        let mut v: Vec<Elem> = parent.children[ia..=ib].iter().filter_map(|h| if let Child::E(e) = h { Some(e.clone()) } else { None }).collect();
+        // An index or a section that is only taken in part: what is taken of it.
+        for (last, p) in [(false, a.p), (true, b.p)] {
+            while let Some(k) = if last { v.len().checked_sub(1) } else { Some(0) } {
+                let Some(e) = v.get_mut(k).filter(|e| e.is("sdt")) else { break };
+                let Some(c) = e.child_mut("sdtContent") else { break };
+                let mut inner: Vec<Elem> = std::mem::take(&mut c.children).into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect();
+                let at = inner.iter().position(|e| e.find(p).is_some())?;
+                if last {
+                    inner.truncate(at + 1);
+                } else {
+                    inner.drain(..at);
+                }
+                v.splice(k..=k, inner);
+            }
+        }
+        let is_end = |e: &Elem, p: u32| e.id == p || e.is("tbl");
+        if !is_end(v.first()?, a.p) || !is_end(v.last()?, b.p) {
+            return None;
+        }
+        let last = v.len() - 1;
+        if v[last].is("p") {
+            delete_in(&mut v[last], &self.fonts(b.p), b.i, self.len(b.p));
+        } else {
+            v.push(Elem::new(0, &format!("{}:p", self.pre)));
+        }
+        if v[0].is("p") {
+            delete_in(&mut v[0], &self.fonts(a.p), 0, a.i);
+        } else {
+            v.insert(0, Elem::new(0, &format!("{}:p", self.pre)));
+        }
+        Some(Clip(v, self.part_at(a.p), true))
     }
     /// The first paragraph of an element, or the last one, without going into its boxes.
     fn last_or_first(&self, e: &Elem, last: bool) -> Option<u32> {
@@ -27,19 +164,17 @@ impl Editor {
         };
         if last { e.children.iter().rev().find_map(one) } else { e.children.iter().find_map(one) }
     }
-    /// Deletes between two places that do not hang from the same element, when what is left of
-    /// each one is nothing or a paragraph: the tables that are whole inside go too. `None` if a
-    /// table is only in part, and then nothing has changed.
-    pub(super) fn delete_across(&mut self, a: TextPos, b: TextPos) -> R<Option<TextPos>> {
+    /// What is from one place to another that do not hang from the same element, when what is left
+    /// of each one is nothing or a paragraph.
+    pub(super) fn across(&self, a: TextPos, b: TextPos) -> Option<Across> {
         if self.part_of_id(a.p) != self.part_of_id(b.p) {
-            return Ok(None);
+            return None;
         }
-        let (Some(ca), Some(cb)) = (self.path(a.p), self.path(b.p)) else { return Ok(None) };
+        let (ca, cb) = (self.path(a.p)?, self.path(b.p)?);
         let n = ca.iter().zip(&cb).take_while(|x| x.0 == x.1).count();
-        let (Some(&ia), Some(&ib)) = (ca.get(n), cb.get(n)) else { return Ok(None) };
-        let r = self.root(a.p);
-        let Some(parent) = r.at_path(&ca[..n]).filter(|x| holds_blocks(x)) else { return Ok(None) };
-        let (Some(Child::E(x)), Some(Child::E(y))) = (parent.children.get(ia), parent.children.get(ib)) else { return Ok(None) };
+        let (ia, ib) = (*ca.get(n)?, *cb.get(n)?);
+        let parent = self.root(a.p).at_path(&ca[..n]).filter(|x| holds_blocks(x))?;
+        let (Child::E(x), Child::E(y)) = (parent.children.get(ia)?, parent.children.get(ib)?) else { return None };
         // The end of a page section inside is not lost with it.
         let ends_section = |e: &Elem| {
             let mut s = false;
@@ -49,25 +184,126 @@ impl Editor {
         let whole_a = a.i == 0 && self.last_or_first(x, false) == Some(a.p) && !ends_section(x);
         let whole_b = b.i >= self.len(b.p) && self.last_or_first(y, true) == Some(b.p) && !ends_section(y);
         if !(x.id == a.p || whole_a) || !(y.id == b.p || whole_b) {
-            return Ok(None);
+            return None;
         }
-        let parent = parent.id;
-        let (kept, at) = if x.id == a.p {
-            let (mut e, f) = (x.clone(), self.fonts(a.p));
+        let stays = if y.id == b.p { Some(ib) } else { (x.id == a.p).then_some(ia) };
+        Some(Across { parent: parent.id, first: ia, last: ib, from_paragraph: x.id == a.p, stays })
+    }
+    /// Deletes between two places like those: the tables that are whole inside go too. `None` if a
+    /// table is only in part, and then nothing has changed.
+    pub(super) fn delete_across(&mut self, a: TextPos, b: TextPos) -> R<Option<TextPos>> {
+        let Some(k) = self.across(a, b) else { return Ok(None) };
+        let Some(parent) = self.root(k.parent).find(k.parent) else { return Ok(None) };
+        let take = |i: usize| if let Child::E(x) = &parent.children[i] { x.clone() } else { unreachable!() };
+        let half = |r: std::ops::RangeInclusive<usize>| anchors::half_anchors(&parent.children[r]);
+        let (kept, at) = if k.from_paragraph {
+            let (mut e, f) = (take(k.first), self.fonts(a.p));
+            let empty = anchors::empty_anchors(&e);
             delete_in(&mut e, &f, a.i, len(&f));
+            e.children.extend(half(k.first + 1..=k.last));
+            anchors::drop_emptied(&mut e, &empty);
             (e, a)
-        } else if y.id == b.p {
-            let (mut e, f) = (y.clone(), self.fonts(b.p));
+        } else if k.stays.is_some() {
+            let (mut e, f) = (take(k.last), self.fonts(b.p));
+            let empty = anchors::empty_anchors(&e);
             delete_in(&mut e, &f, 0, b.i);
+            let start = after_ppr(&e);
+            e.children.splice(start..start, half(k.first..=k.last - 1));
+            anchors::drop_emptied(&mut e, &empty);
             (e, TextPos { p: b.p, i: 0 })
         } else {
-            let e = self.e("p", &[]);
+            let anchors = half(k.first..=k.last);
+            let mut e = self.e("p", &[]);
+            e.children = anchors;
             let p = e.id;
             (e, TextPos { p, i: 0 })
         };
         self.touched.insert(kept.id);
-        self.subst(parent, ia, ib - ia + 1, vec![Child::E(kept)]);
+        self.subst(k.parent, k.first, k.last - k.first + 1, vec![Child::E(kept)]);
         Ok(Some(at))
+    }
+    /// With the changes tracked, and the text already struck out: the rows of the tables and the
+    /// marks of the paragraphs that go are left deleted too, and what the author had just inserted
+    /// goes. `lengths` are those of the paragraphs now. Returns where it begins and ends: not in
+    /// a deleted table, where what is typed would go with it.
+    pub(super) fn strike_blocks(&mut self, k: Across, mut lengths: HashMap<u32, u32>, (mut a, mut end): Selection) -> Selection {
+        let Some(parent) = self.root(k.parent).find(k.parent) else { return (a, end) };
+        let mut v: Vec<Child> = parent.children[k.first..=k.last].to_vec();
+        let mut stays = k.stays.map(|s| s - k.first);
+        if let (Some(s), Some(Child::E(x))) = (stays, stays.map(|s| &v[s])) {
+            if !k.from_paragraph {
+                a = TextPos { p: x.id, i: 0 };
+            } else if s == 0 {
+                end = TextPos { p: x.id, i: lengths.get(&x.id).copied().unwrap_or(0) };
+            }
+        }
+        if stays.is_none() {
+            // As when they are not tracked, an empty paragraph is left where it all was.
+            let mut e = self.e("p", &[]);
+            self.mark_paragraph(&mut e, "ins");
+            a = TextPos { p: e.id, i: 0 };
+            end = a;
+            stays = Some(v.len());
+            v.push(Child::E(e));
+        }
+        self.strike_list(&mut v, stays, &mut lengths, [&mut a, &mut end]);
+        v.iter().for_each(|h| if let Child::E(e) = h {
+            self.touched.insert(e.id);
+        });
+        self.subst(k.parent, k.first, k.last - k.first + 1, v);
+        (a, end)
+    }
+    fn strike_list(&mut self, v: &mut Vec<Child>, stays: Option<usize>, lengths: &mut HashMap<u32, u32>, mut at: [&mut TextPos; 2]) {
+        for k in (0..v.len()).rev().filter(|k| stays != Some(*k)) {
+            let mut e = match &mut v[k] {
+                Child::E(e) => std::mem::replace(e, Elem::new(0, "p")),
+                _ => continue,
+            };
+            if e.is("p") {
+                let own = e.child("pPr").and_then(|x| x.child("rPr")).and_then(|x| x.child("ins")).is_some_and(|x| self.is_own(x));
+                let next = v.get(k + 1).is_some_and(|h| matches!(h, Child::E(x) if x.is("p")));
+                let len = lengths.get(&e.id).copied().unwrap_or(0);
+                if own && next {
+                    if let Child::E(mut n) = v.remove(k + 1) {
+                        for t in at.iter_mut().filter(|t| t.p == n.id) {
+                            **t = TextPos { p: e.id, i: t.i + len };
+                        }
+                        lengths.insert(e.id, len + lengths.get(&n.id).copied().unwrap_or(0));
+                        self.join_new(&mut e, &mut n);
+                    }
+                } else if own && len == 0 && k > 0 {
+                    v.remove(k);
+                    continue;
+                } else if !own {
+                    self.mark_paragraph(&mut e, "del");
+                }
+            } else if e.is("tbl") {
+                let own = |s: &Self, r: &Elem| r.is("tr") && r.child("trPr").and_then(|p| p.child("ins")).is_some_and(|m| s.is_own(m));
+                e.children.retain(|h| !matches!(h, Child::E(r) if own(self, r)));
+                if !e.elems().any(|r| matches!(r.local(), "tr" | "sdt" | "customXml")) {
+                    v.remove(k);
+                    continue;
+                }
+                self.strike_rows(&mut e);
+            } else if let Some(c) = if e.is("sdt") { e.child_mut("sdtContent") } else { None } {
+                self.strike_list(&mut c.children, None, lengths, [&mut TextPos { p: 0, i: 0 }, &mut TextPos { p: 0, i: 0 }]);
+            }
+            v[k] = Child::E(e);
+        }
+    }
+    fn strike_rows(&mut self, e: &mut Elem) {
+        for r in e.elems_mut() {
+            if !r.is("tr") {
+                self.strike_rows(r);
+                continue;
+            }
+            self.row_properties(r);
+            if let Some(q) = r.child_mut("trPr").filter(|q| q.child("del").is_none()) {
+                let w = self.rev_mark("del");
+                let k = q.children.iter().position(|h| matches!(h, Child::E(x) if x.is("trPrChange"))).unwrap_or(q.children.len());
+                q.children.insert(k, Child::E(w));
+            }
+        }
     }
 }
 

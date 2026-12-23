@@ -35,7 +35,8 @@ impl SlidesView {
         };
         self.place(k);
         self.notes_page_layout();
-        let total = 10. + self.num() as f32 * self.position.step;
+        self.place_heads();
+        let total = self.mini_y(self.num());
         self.scroll_off = self.scroll_off.min((total - h + 10.).max(0.)).max(0.);
     }
     pub fn paint(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
@@ -91,11 +92,14 @@ impl SlidesView {
         let n = self.num();
         let face = f.find("Carlito", false, false);
         let mut o = vec![];
-        let first = ((self.scroll_off - 10.) / s.step).floor().max(0.) as usize;
+        let first = self.minis(|i| self.mini_y(i) + s.step <= self.scroll_off);
         for i in first..n {
-            let ty = y + 10. + i as f32 * s.step - self.scroll_off;
+            let ty = y + self.mini_y(i) - self.scroll_off;
             if ty > y + h {
                 break;
+            }
+            if self.closed(i).is_some() {
+                continue;
             }
             let [tx, ty, mw, mh] = page_sizes::within([x + 28., ty, mw, mh], self.size_of(i));
             let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
@@ -121,8 +125,13 @@ impl SlidesView {
             let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
             o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
         }
-        if let Gesture::Mini { a, moved: true, .. } = self.gesture {
-            let ty = y + 10. + a as f32 * s.step - self.scroll_off - 8.;
+        self.paint_heads(&mut o, f, t);
+        if let Gesture::Mini { de, a, moved: true } = self.gesture {
+            let ty = y + self.gap_y(a, de) - self.scroll_off - 8.;
+            o.push(Command::Rect { x: x + 8., y: ty - 1.5, w: w - 16., h: 3., color: t.accent });
+        }
+        if let Gesture::Section { a, moved: true, .. } = self.gesture {
+            let ty = y + self.mini_top(a) - self.scroll_off - 4.;
             o.push(Command::Rect { x: x + 8., y: ty - 1.5, w: w - 16., h: 3., color: t.accent });
         }
         painter.paint(l, &o, e, 0., 0.);
@@ -293,9 +302,9 @@ impl SlidesView {
         }
         match self.gesture {
             Gesture::Size { bbox, id, .. } => {
-                let fv = self.shape(id);
+                let now = ShapeView { bbox, rotation: self.shape(id).map_or(0., |f| f.rotation), ..Default::default() };
                 let [x, y, w, h] = bbox;
-                let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.to_screen(fv, *p)).collect();
+                let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.to_screen(Some(&now), *p)).collect();
                 for k in 0..4 {
                     line(o, c[k], c[(k + 1) % 4], t.accent, Dash::Dashed);
                 }

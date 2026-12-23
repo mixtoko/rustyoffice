@@ -177,7 +177,7 @@ impl Editor {
             n.children.push(Child::E(r));
         }
         n.remove("tblPrEx");
-        Some(Clip(vec![n], self.part_at(sel.0.p)))
+        Some(Clip(vec![n], self.part_at(sel.0.p), false))
     }
     /// The table a block is in.
     fn in_common_table(&self, k: &CellBlock) -> Option<&Elem> {
@@ -192,10 +192,13 @@ impl Editor {
         let at = self.reach(sel).0;
         let Ok(t) = self.in_table_of(at.p) else {
             return self.step(sel, false, |e| {
-                let a = e.delete_sel(sel)?;
+                let a = e.delete_before(sel)?;
                 e.reread()?;
                 let mut n = e.tree.copy(clip);
                 e.make_own(std::slice::from_mut(&mut n), a.p)?;
+                if e.doc.track_changes {
+                    e.mark_pasted(std::slice::from_mut(&mut n), false);
+                }
                 let mut target = None;
                 n.walk(&mut |x| if target.is_none() && x.is("p") { target = Some(x.id) });
                 let f = e.fonts(a.p);

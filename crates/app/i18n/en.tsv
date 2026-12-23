@@ -4694,7 +4694,140 @@ El orden nuevo no queda en el registro de cambios.	The new order is not recorded
 Encabezado y pie	Header and footer
 Encuadernación	Binding
 Márgenes	Margins
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	What was copied does not fit in the sheet: only part of it has been pasted
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	The list has {} values and the first {} are shown: the others can be typed in the cell
+La de cada hoja	The one of each sheet
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice has this file open ({}): meanwhile it is not saved automatically
 No se ha guardado: elige otra vez la contraseña	Not saved: choose the password again
 «{}» no guardará todo lo que tiene el documento	“{}” will not keep everything the document has
 Imprimir los comentarios al final	Print the comments at the end
+RustyOffice tiene abierto este archivo ({})	RustyOffice has this file open ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice has this file open ({}): meanwhile it is not saved automatically
+Guardar como imagen…	Save as Image…
+Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Some conditional formats or validations are in too many pieces: they did not go with the cells.
+{} con fórmula	{} with a formula
+menú::Sección	Section
+Añadir una sección…	Add section…
+Sección nueva	New section
+Sección predeterminada	Default section
+Sección sin título	Untitled section
+ahí ya empieza una sección	a section already starts there
+esta diapositiva no está en ninguna sección	this slide is not in any section
+Subir la sección	Move section up
+Bajar la sección	Move section down
+Quitar la sección sin sus diapositivas	Remove section, keep its slides
+Eliminar la sección y sus diapositivas	Delete section and its slides
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	The current filter does not fit here: accepting replaces it with this one.
+Elige al menos una columna y su condición	Choose at least one column and its condition
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel will see these rows but not the conditions: it cannot join several columns this way
+Mostrar si	Show if
+Quitar todas las condiciones	Remove all conditions
+Sigue también lo elegido en los botones de: {}.	What is chosen in these buttons still applies: {}.
+{} filas cumplen las condiciones	{} rows meet the conditions
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	“And” goes before “or”: “A and B, or C” shows what meets both A and B, and what meets C.
+ya no se puede comprobar si el archivo original tenía algo más	it is no longer possible to check whether the original file had anything else
+Lo que estabas escribiendo	What you were writing
+No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	You had not accepted it, so it is not in the document. Copy it from here if you want it.
+Estás escribiendo algo en «{}» y no lo has aceptado	You are writing something in “{}” and have not accepted it
+Si cierras ahora, se pierde.	If you close now, it is lost.
+Cerrar de todos modos	Close anyway
+Elige una opción	Choose an option
+Elige una fecha	Choose a date
+Tabla {}	Table {}
+Diapositivas sin título	Slides without a title
+Orden de lectura distinto	Different reading order
+ese texto ya no está	that text is no longer there
+Color de fondo, primero	Background color, first
+Color de fondo, al final	Background color, last
+Color de letra, primero	Font color, first
+Color de letra, al final	Font color, last
+Solo se ofrecen los 24 primeros colores	Only the first 24 colors are offered
+Todas las celdas de ahí se ven del mismo color	All the cells there show the same color
+Espacio de firma…	Signature Line…
+Editar el espacio de firma…	Edit the Signature Line…
+Espacio de firma	Signature Line
+Instrucciones para quien firma	Instructions for the signer
+Mostrar la fecha de la firma	Show the date of the signature
+Quien firma puede escribir un comentario	The signer can write a comment
+El capítulo tiene que estar en la carpeta del documento maestro	The chapter has to be in the folder of the master document
+El nombre de ese archivo no se puede escribir en un documento maestro	The name of that file cannot be written in a master document
+Ese archivo no es un documento de texto	That file is not a text document
+No se encuentra ese archivo	That file cannot be found
+Un documento maestro no puede ser un capítulo	A master document cannot be a chapter
+el nombre tiene que acabar en .odm	the name has to end in .odm
+no hay carpeta	there is no folder
+saldrían {} capítulos, y como mucho puede haber {}	there would be {} chapters, and there can be at most {}
+Capítulos del documento maestro…	Chapters of the Master Document…
+Crear un documento maestro…	Create a Master Document…
+Acepta antes los cambios	Accept the changes first
+Al quitar uno, su archivo se queda donde está.	When one is removed, its file stays where it is.
+Añadir…	Add…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Each chapter is saved in its own file, next to the master document.
+Capítulos del documento maestro	Chapters of the Master Document
+Creando el documento maestro…	Creating the master document…
+Crear un documento maestro	Create a Master Document
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Master document created without chapters: there are no headings to cut at
+Documento maestro creado, con 1 capítulo	Master document created, with 1 chapter
+Documento maestro creado, con {} capítulos	Master document created, with {} chapters
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	The file has changed: close this dialog and open it again
+El capítulo no está en la carpeta del documento maestro	The chapter is not in the folder of the master document
+Este documento se queda como está.	This document stays as it is.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Save your changes in another document first: the master is read again when its chapters change
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	The chapters are in the folder of the master document, or in those inside it.
+No se ha creado el documento maestro: {}	The master document has not been created: {}
+No se puede leer el documento maestro: {}	The master document cannot be read: {}
+Texto del documento maestro	Text of the master document
+Texto: {}	Text: {}
+Título 1 y Título 2	Heading 1 and Heading 2
+Título 1, Título 2 y Título 3	Heading 1, Heading 2 and Heading 3
+Un capítulo por cada	One chapter for each
+no se ha podido crear el documento maestro	the master document could not be created
+Documento maestro ODF	ODF Master Document
+Mapa de imagen…	Image Map…
+Mapa de imagen	Image Map
+Arrastra sobre la imagen de una esquina a la otra.	Drag over the picture from one corner to the other.
+Arrastra sobre la imagen desde el centro.	Drag over the picture from the centre.
+Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Each area needs an address: a web page (https://…), an email or # and a name
+Como mucho {} zonas	At most {} areas
+El enlace funciona	The link works
+Elige una forma para dibujar una zona, o arrastra las que hay.	Choose a shape to draw an area, or drag those there are.
+En los formatos de Office, las zonas solo las ve esta suite.	In Office formats, only this suite sees the areas.
+Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Click on each corner; to close it, click on the first one again or double-click.
+Una web, un correo o # y el nombre de un marcador.	A web page, an email or # and the name of a bookmark.
+Una web, un correo o # y el nombre de una diapositiva.	A web page, an email or # and the name of a slide.
+Versión borrada	Version deleted
+Versión guardada	Version saved
+Reemplazar colores…	Replace Colours…
+Reemplazar colores	Replace Colours
+Versiones…	Versions…
+Versiones	Versions
+Ahí la imagen es transparente	The picture is transparent there
+Color {}	Colour {}
+Elige antes algún color de la imagen	First choose a colour of the picture
+La imagen no tiene esos colores	The picture does not have those colours
+La tolerancia va de 0 a 100	The tolerance goes from 0 to 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Click on the picture the colour you want to change. With no new colour, it becomes transparent.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Only the colours of pictures made of pixels, like PNG or JPEG, can be changed
+Tolerancia (%)	Tolerance (%)
+Borrar…	Delete…
+Este documento no tiene versiones guardadas.	This document has no saved versions.
+Guardar versión	Save Version
+La versión es el documento tal como está ahora. El documento se guarda con ella.	The version is the document as it is now. The document is saved with it.
+No se podrá recuperar.	It cannot be recovered.
+No se podrá recuperar. Se guardan también los cambios del documento.	It cannot be recovered. The changes to the document are saved too.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Only OpenDocument files keep versions: first save this one as .odt, .ods, .odp or .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Only the first {} are shown; the others are still in the file
+¿Borrar la versión del {}?	Delete the version of {}?
+Plegar la sección	Collapse section
+Desplegar la sección	Expand section
+Plegar todas las secciones	Collapse all sections
+Desplegar todas las secciones	Expand all sections
+Plegar o desplegar la sección	Collapse or expand section
+La sección «{}» tiene contraseña	The section “{}” has a password
+Contraseña de la sección «{}»	Password of the section “{}”
+Con contraseña	With a password
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	This password is of an unknown kind: remove it with the program that set it
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	It is asked for to change the section or remove its protection. It does not encrypt the text.
+En un DOCX solo la pide este programa.	In a DOCX only this program asks for it.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	a DOCX has no place for the password of a protected section: only this program asks for it
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	the password of a sheet or of the workbook structure is of a kind that Excel does not understand: there, the protection is removed without it

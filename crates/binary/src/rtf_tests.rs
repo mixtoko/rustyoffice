@@ -271,3 +271,54 @@ fn uncommon_looks_margins_and_data() {
     let core = part("docProps/core.xml");
     assert!(core.contains("<dc:subject>A &amp; b</dc:subject><cp:keywords>k</cp:keywords><cp:lastModifiedBy>Eva</cp:lastModifiedBy><dcterms:created xsi:type=\"dcterms:W3CDTF\">2024-01-02T03:04:00Z<") && !core.contains("modified"), "{core}");
 }
+
+/// LibreOffice does not write the text of its shapes in `\shptxt`.
+#[test]
+fn words_of_the_shapes_of_libreoffice() {
+    let shape = |p: &str| format!(r"{{\field{{\*\fldinst SHAPE }}{{\fldrslt{{\shp{{\*\shpinst\shpleft919\shptop1048\shpright2480\shpbottom1785\shpwr3\shpz0{{\sp{{\sn shapeType}}{{\sv 3}}}}{{\sp{{\sn fillColor}}{{\sv 65535}}}}{p}}}}}}}}}");
+    let words = |t: &str| format!(r"{{\sp{{\sn gtextUNICODE}}{{\sv {t}}}}}{{\sp{{\sn gtextFont}}{{\sv Liberation Serif}}}}{{\sp{{\sn gtextSize}}{{\sv 786432}}}}");
+    let x = xml(&format!(r"{{\rtf1\ansi {}a\par}}", shape(&words(r"Rojo 1\u186\'ba \{a\} \\ <&\u10 ?b"))));
+    let one = |t: &str| format!("<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Liberation Serif\" w:hAnsi=\"Liberation Serif\" w:cs=\"Liberation Serif\"/><w:sz w:val=\"24\"/></w:rPr><w:t xml:space=\"preserve\">{t}</w:t></w:r></w:p>");
+    let want = format!("<w:txbxContent>{}{}</w:txbxContent>", one("Rojo 1º {a} \\ &lt;&amp;"), one("b"));
+    assert!(x.contains(&want) && x.contains("prst=\"ellipse\""), "{x}");
+    // What has a text of its own keeps it, and nothing is nothing.
+    let x = xml(&format!(r"{{\rtf1\ansi {}{}a\par}}", shape(&(words("no") + r"{\shptxt\pard bien\par}")), shape(&words(""))));
+    assert!(x.contains("bien") && !x.contains(">no<") && x.matches("<w:txbxContent>").count() == 1, "{x}");
+}
+
+/// What is written for each line does not grow with the font, nor without end with the lines.
+#[test]
+fn the_words_of_the_shapes_have_a_limit() {
+    let shape = |font: usize, lines: usize| format!(r"{{\shp{{\*\shpinst\shpleft919\shptop1048\shpright2480\shpbottom1785{{\sp{{\sn shapeType}}{{\sv 3}}}}{{\sp{{\sn gtextUNICODE}}{{\sv {}z}}}}{{\sp{{\sn gtextFont}}{{\sv {}}}}}}}}}", r"a\'0b".repeat(lines), "F".repeat(font));
+    let x = xml(&format!(r"{{\rtf1\ansi {}a\par}}", shape(20_000, 2_000)));
+    assert!(x.len() < 1 << 20 && !x.contains(&"F".repeat(65)) && x.matches(">a</w:t>").count() == 2_001, "{}", x.len());
+    // All the shapes together: the text is all there, and the last ones have it in one line.
+    let x = xml(&format!(r"{{\rtf1\ansi {}a\par}}", shape(60, 2_000).repeat(30)));
+    let (lines, letters) = (x.matches(">a</w:t>").count(), x.matches('z').count());
+    assert!(x.len() < 6 << 20 && (5_000..=10_001).contains(&lines), "{} {lines}", x.len());
+    assert!(x.contains("a a a a z<") && letters >= 30, "{letters}");
+}
+
+#[test]
+fn what_would_be_missed_is_said_before_writing_it_again() {
+    let lost = |s: &str| losses(format!("{{\\rtf1\\ansi {s}}}").as_bytes());
+    // What Word and LibreOffice write for themselves is no loss.
+    assert!(lost("{\\*\\generator Riched20;}{\\*\\themedata 504b}{\\*\\pnseclvl1\\pndec{\\pntxta .}}{\\stylesheet{\\s0 Normal;}{\\*\\ts11\\tsrowd Table;}}hola {\\b que tal}\\par").is_empty());
+    assert!(lost("{\\upr{a}{\\*\\ud{b}}}\\par").is_empty());
+    for (x, said) in [
+        ("\\pard\\absw3000\\posx200 marco\\par", "marco"),
+        ("{\\shpgrp{\\*\\shpinst{\\shp{\\*\\shpinst{\\sp{\\sn shapeType}{\\sv 1}}}}}}a\\par", "agrupadas"),
+        ("{\\*\\invented 1234}a\\par", "no se conocen"),
+        ("{\\*\\userprops{\\propname a}}a\\par", "propiedades"),
+        ("{\\b\\*\\oldcprops\\b0 a}\\par", "formato"),
+        ("{\\object\\objemb{\\*\\objclass X}{\\*\\objdata 0105}{\\result a}}\\par", "objetos"),
+    ] {
+        let l = lost(x);
+        assert!(l.len() == 1 && l[0].contains(said), "{x}: {l:?}");
+        // What is read is the same.
+        assert!(to_docx(format!("{{\\rtf1\\ansi {x}}}").as_bytes()).is_ok());
+    }
+    // Within what is thrown away nothing counts twice, and junk says nothing.
+    assert_eq!(lost("{\\*\\invented{\\*\\another a}\\posx3}a").len(), 1);
+    assert!(losses(b"junk").is_empty());
+}

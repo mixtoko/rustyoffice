@@ -390,6 +390,7 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         TextFormat::Link(e) => {
             // Led somewhere else, it still shows its text under the pointer.
             let tip = rpr.child("hlinkClick").and_then(|h| h.attr("tooltip"));
+            let more = rpr.child("hlinkClick").and_then(|h| h.child("extLst")).cloned();
             rpr.remove("hlinkClick");
             if let Some((attr, id, action, new_tip)) = e {
                 let tip = new_tip.clone().or(tip).filter(|t| !t.is_empty());
@@ -401,6 +402,7 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
                 if !action.is_empty() {
                     h.set_attr("action", action);
                 }
+                h.children.extend(more.map(Child::E));
                 insert(rpr, h, RPR_ORDER);
             }
         }
@@ -412,7 +414,26 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
                 let s = solid(a, pre, *c);
                 insert(rpr, s, RPR_ORDER);
             }
+            if let Some(h) = rpr.child_mut("hlinkClick") {
+                link_colour(a, h, pre, c.is_some());
+            }
         }
+    }
+}
+/// Says whether the text of a link has its own colour, instead of that of the theme for links.
+fn link_colour(a: &mut Tree, h: &mut Elem, pre: &str, own: bool) {
+    let its = |c: &Child| matches!(c, Child::E(e) if e.child("hlinkClr").is_some());
+    if let Some(l) = h.child_mut("extLst") {
+        l.children.retain(|c| !its(c));
+    }
+    if own {
+        let l = a.from_text(&ooxml::link::keeps_colour(pre));
+        match h.child_mut("extLst") {
+            Some(old) => old.children.extend(l.children),
+            None => h.children.push(Child::E(l)),
+        }
+    } else if h.child("extLst").is_some_and(|l| l.elems().next().is_none()) {
+        h.remove("extLst");
     }
 }
 pub(crate) fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
@@ -468,6 +489,87 @@ pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos
     }
     end
 }
+/// The paragraphs of a range with only what is chosen of each one, and the prefix of their names.
+pub(crate) fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, String) {
+    let (from, until) = ordered(tx, from, until);
+    let v = tx.elems().filter(|e| e.is("p")).enumerate().skip(from.p).take(until.p + 1 - from.p).map(|(k, p)| {
+        let (a, b) = (if k == from.p { from.i } else { 0 }, if k == until.p { until.i } else { usize::MAX });
+        let mut at = 0;
+        let mut p = p.clone();
+        p.children.retain_mut(|h| {
+            let Child::E(e) = h else { return false };
+            if !is_run(e) {
+                return e.is("pPr") || e.is("endParaRPr");
+            }
+            let (s, n) = (at, child_len(e));
+            at += n;
+            if s >= a && s + n <= b {
+                return n > 0;
+            }
+            if s >= b || s + n <= a || !e.is("r") {
+                return false;
+            }
+            let t = e.child("t").map_or(String::new(), |t| t.text());
+            let (i, j) = (whole(&t, a.saturating_sub(s)), whole(&t, b - s));
+            set_t(e, &t[i..j.max(i)]);
+            i < j
+        });
+        p
+    });
+    (v.collect(), pre(tx))
+}
+/// Puts paragraphs over a range. The first one goes on with the one it falls in, unless that is
+/// empty or there are more, put at its start; the rest bring their own format, but for a last one
+/// without letters.
+pub(crate) fn paste(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, v: Vec<Elem>, pre: &str) -> BodyPos {
+    let mut pos = delete(a, tx, from, until, pre);
+    let before = pos.i == 0 && v.len() > 1;
+    let lone = len(tx, pos.p) == 0 || before;
+    // Whole paragraphs put before one leave it as it was.
+    let own = (before && v.last().is_some_and(|p| child_len_total(p) == 0)).then(|| para(tx, pos.p).and_then(|p| p.child("pPr")).cloned());
+    for (k, new) in v.into_iter().enumerate() {
+        if k > 0 {
+            pos = split(a, tx, pos, pre);
+        }
+        let Some(p) = para_mut(tx, pos.p) else { break };
+        let mut p2 = p.clone();
+        let n = child_len_total(&new);
+        let (mut runs, mut ppr, mut end) = (vec![], None, None);
+        for h in new.children {
+            match h {
+                Child::E(e) if e.is("pPr") => ppr = Some(e),
+                Child::E(e) if e.is("endParaRPr") => end = Some(e),
+                Child::E(e) if is_run(&e) => runs.push(Child::E(e)),
+                _ => {}
+            }
+        }
+        if n > 0 && (k > 0 || lone) {
+            p2.remove("pPr");
+            if let Some(e) = ppr {
+                p2.children.insert(0, Child::E(e));
+            }
+        }
+        let i = isolate(a, &mut p2, pos.i);
+        p2.children.splice(i..i, runs);
+        // The one of a new paragraph was that of the letters before it.
+        if n > 0 && (k > 0 || lone) && child_len_total(&p2) == n {
+            p2.remove("endParaRPr");
+            if let Some(e) = end {
+                let i = end_of(&p2);
+                p2.children.insert(i, Child::E(e));
+            }
+        }
+        *para_mut(tx, pos.p).expect("párrafo") = p2;
+        pos.i += n;
+    }
+    if let (Some(own), Some(p)) = (own, para_mut(tx, pos.p)) {
+        p.remove("pPr");
+        if let Some(e) = own {
+            p.children.insert(0, Child::E(e));
+        }
+    }
+    pos
+}
 pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
     let (from, until) = ordered(tx, from, until);
     if from.p == until.p {
@@ -486,9 +588,15 @@ pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos,
     let n = child_len_total(&first);
     delete_in(a, &mut first, from.i, n, pre);
     // What is left of the last one moves to the first one.
-    let rest: Vec<Child> = last.children.into_iter().filter(|h| matches!(h, Child::E(e) if is_run(e))).collect();
-    let k = end_of(&first);
-    if !rest.is_empty() {
+    let (rest, kept): (Vec<Child>, Vec<Child>) = std::mem::take(&mut last.children).into_iter().partition(|h| matches!(h, Child::E(e) if is_run(e)));
+    if from.i == 0 && !rest.is_empty() {
+        // Nothing stays of the first one: the last one is still itself, with its level.
+        last.children = kept;
+        let k = end_of(&last);
+        last.children.splice(k..k, rest);
+        first = last;
+    } else if !rest.is_empty() {
+        let k = end_of(&first);
         first.children.splice(k..k, rest);
     }
     tx.children[kd] = Child::E(first);
@@ -664,8 +772,9 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                     ppr.set_attr("lvl", &n.to_string());
                 }
                 // An indent of the previous level's own no longer applies.
-                if ppr.attr("marL").is_some() && has_bullet > 0 {
-                    ppr.set_attr("marL", &(342_900 + 457_200 * n as i64).to_string());
+                if let Some(left) = ppr.attr("marL").map(|m| m.parse::<i64>().unwrap_or(0)) {
+                    let left = if has_bullet > 0 { 342_900 + 457_200 * n as i64 } else { left.saturating_add(457_200 * (n as i64 - level as i64)).clamp(0, 51_206_400) };
+                    ppr.set_attr("marL", &left.to_string());
                 }
             }
             ParaFormat::Spacing { line, before, after } => {
@@ -810,6 +919,29 @@ mod tests {
         with_body_of(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Nuevo\nDos", &[TextFormat::Italic(true)], p));
         assert_eq!(text(&a.root), "Nuevo\nDos");
         assert!(xml(&a).contains("<a:rPr lang=\"es-ES\" i=\"1\"/><a:t>Nuevo</a:t>"), "{}", xml(&a));
+    }
+    /// Cut a whole paragraph and the next one keeps its level; put back, both are as they were.
+    #[test]
+    fn a_whole_paragraph_goes_and_comes_back() {
+        let lines = "<a:p><a:pPr algn='ctr'/><a:r><a:rPr b='1'/><a:t>One</a:t></a:r></a:p><a:p><a:pPr lvl='2'/><a:r><a:rPr i='1'/><a:t>Two</a:t></a:r><a:endParaRPr sz='900'/></a:p><a:p><a:pPr lvl='1'/><a:r><a:t>Three</a:t></a:r></a:p>";
+        let mut a = body(lines);
+        let was = xml(&a);
+        let (from, until) = (BodyPos::default(), BodyPos { p: 1, i: 0 });
+        let v = chosen(&a.root, from, until).0;
+        with_body_of(&mut a, |a, t, p| delete(a, t, from, until, p));
+        assert_eq!(xml(&a), was[was.find("</a:p>").unwrap() + 6..]);
+        with_body_of(&mut a, |a, t, p| paste(a, t, from, from, v, p));
+        let plain = |s: String| s.replace("<a:endParaRPr sz='900'/>", "");
+        assert_eq!(plain(xml(&a)), plain(was));
+        // Up to the middle of the next one, which stays as it was too.
+        with_body_of(&mut a, |a, t, p| delete(a, t, from, BodyPos { p: 1, i: 1 }, p));
+        assert!(xml(&a).starts_with("<a:p><a:pPr lvl='2'/><a:r><a:rPr i='1'/><a:t>wo</a:t>"), "{}", xml(&a));
+        // From inside the first one, or with nothing left of the last, it is the first one that stays.
+        for (from, until) in [(BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 1 }), (BodyPos::default(), BodyPos { p: 2, i: 5 })] {
+            let mut a = body(lines);
+            with_body_of(&mut a, |a, t, p| delete(a, t, from, until, p));
+            assert!(xml(&a).starts_with("<a:p><a:pPr algn='ctr'/>"), "{}", xml(&a));
+        }
     }
     #[test]
     fn splits_and_joins_paragraphs() {

@@ -87,6 +87,9 @@ struct Paragraph {
     rtl: bool,
     /// Its pieces have to be put in visual order: right to left, or with Arabic, Hebrew...
     bidi: bool,
+    /// Then, the direction of each byte of its text and where each piece starts in it. It is that of
+    /// the whole paragraph: what starts a line depends on what ended the one before.
+    levels: (Vec<u8>, Vec<usize>),
 }
 
 /// What the text inherits, from the most specific to the most general.
@@ -178,13 +181,14 @@ pub(crate) const SCALES: [(f32, f32); 13] = [(1., 0.), (1., 0.1), (0.925, 0.1), 
 fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
     let own = bodies.first().and_then(|c| c.child("normAutofit"));
     let pct = |k: &str| own.and_then(|n| n.attr(k)).and_then(percent);
-    match pct("fontScale") {
-        Some(s) => ((s.clamp(0.1, 1.), pct("lnSpcReduction").unwrap_or(0.).clamp(0., 0.9)), false),
-        None => {
+    match (pct("fontScale"), pct("lnSpcReduction")) {
+        (None, None) => {
             // Only if the shape itself asks: a placeholder that inherits it is written with its
             // scale as soon as it needs one.
             (SCALES[0], own.is_some())
         }
+        // Either may go alone: the other stays whole.
+        (s, l) => ((s.unwrap_or(1.).clamp(0.1, 1.), l.unwrap_or(0.).clamp(0., 0.9)), false),
     }
 }
 
@@ -214,7 +218,7 @@ impl Slide<'_, '_> {
         };
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
         let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| c.1)).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
-        let color = if link.is_some() && r.and_then(|r| r.child("solidFill")).is_none() { self.theme.by_name("hlink") } else { color };
+        let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").or(color) } else { color };
         let rise = attr("baseline").and_then(percent_sign).unwrap_or(0.);
         Char {
             family: family.as_str().into(),
@@ -402,6 +406,7 @@ impl Slide<'_, '_> {
         if with_text {
             counts[n + 1..].fill(0);
         }
+        let rtl = crate::is_true(all_items.iter().find_map(|d| d.attr("rtl")));
         let bullet = text.map(|t| {
             let mut l = letters.first().unwrap_or(&final_).clone();
             (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
@@ -417,7 +422,8 @@ impl Slide<'_, '_> {
             if let Some(n) = child("buFont").and_then(|f| f.attr("typeface")).filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
                 l.face = self.m.face(n, false, false);
             }
-            let f = self.m.fonts.shape_text(&l.face, &t);
+            // «1.» has its full stop on the left if it goes from right to left.
+            let f = self.m.fonts.shape_line(&l.face, &t, Some(rtl));
             (l, f)
         });
         let picture = bullet.as_ref().zip(bullet_node.filter(|b| b.is("buBlip"))).and_then(|((l, _), b)| {
@@ -450,7 +456,6 @@ impl Slide<'_, '_> {
             Some("just" | "dist") => 3,
             _ => 0,
         };
-        let rtl = crate::is_true(all_items.iter().find_map(|d| d.attr("rtl")));
         let info = edit.then(|| {
             let space = |k: &str, d: f32| match child(k).and_then(ratio) {
                 Some(Ok(p)) => Spacing::Lines(p),
@@ -462,12 +467,17 @@ impl Slide<'_, '_> {
             ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
-        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
+        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi, levels: Default::default() };
+        if bidi {
+            q.levels = q.directions();
+        }
         q.distribute((width - q.right).max(1.), &tabs, tab);
+        let as_it_is = self.m.font_lines;
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
-                l.asc = l.asc.max((x.face.ascent + x.face.line_gap) * x.size + x.rise.max(0.));
-                l.desc = l.desc.max(x.face.descent * x.size - x.rise.min(0.));
+                let (up, down) = x.face.line(as_it_is);
+                l.asc = l.asc.max(up * x.size + x.rise.max(0.));
+                l.desc = l.desc.max(down * x.size - x.rise.min(0.));
             };
             let mut any = false;
             for (_, i, _) in &l.pieces {
@@ -620,7 +630,8 @@ impl Slide<'_, '_> {
         let side = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
-        let y0 = y + if cols == 1 { (a - total) * if total > a && anchor == 0.5 { 0.5 } else if total > a { 0. } else { anchor } } else { 0. };
+        // What does not fit goes out by the other side of where it is anchored.
+        let y0 = y + if cols == 1 { (a - total) * anchor } else { 0. };
         let (mut yy, mut col) = (y0, 0);
         // Where the paragraph being drawn started: its first order and its top.
         let mut began = (0usize, y0);
@@ -775,7 +786,9 @@ impl Paragraph {
             2 => excess,
             _ => 0.,
         } * if self.rtl { -1. } else { 1. };
-        let visual = self.bidi.then(|| self.visual(l, w, f)).unwrap_or_default();
+        let gaps = l.pieces.iter().rev().skip(1).filter(|q| matches!(&self.pieces[q.1], Piece::Word { text, .. } if text.ends_with(' '))).count();
+        let stretch = if self.align == 3 && !l.end && gaps > 0 && excess > 0. { excess / gaps as f32 } else { 0. };
+        let visual = self.bidi.then(|| self.visual(l, w, stretch, f)).unwrap_or_default();
         let count = if self.bidi { visual.len() } else { l.pieces.len() };
         if let (true, Some((data, wide, high))) = (first_line, &self.picture) {
             let at = (self.left + self.indent).max(0.).min(begin);
@@ -799,8 +812,6 @@ impl Paragraph {
             let px = dx + if self.rtl { w - px } else { px };
             o.checkpoints.push(Checkpoint { para: self.para, begin, end: begin, line: nl, x: px, y, h: al, size, shape: f.shape_text(&face, ""), log: String::new(), letter: info });
         }
-        let gaps = l.pieces.iter().rev().skip(1).filter(|q| matches!(&self.pieces[q.1], Piece::Word { text, .. } if text.ends_with(' '))).count();
-        let stretch = if self.align == 3 && !self.bidi && !l.end && gaps > 0 && excess > 0. { excess / gaps as f32 } else { 0. };
         let mut more = 0.;
         let mut i = 0;
         while i < count {
@@ -838,7 +849,7 @@ impl Paragraph {
             }
             let e = &self.letters[*letter];
             let px = dx + px + more;
-            if stretch > 0. && t.ends_with(' ') {
+            if stretch > 0. && !self.bidi && t.ends_with(' ') {
                 more += stretch;
             }
             let odd = seen.is_some_and(|p| p.level % 2 == 1);
@@ -889,26 +900,42 @@ impl Paragraph {
             o.texts.push(PageText { turn: 0, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: Default::default() });
         }
     }
-    /// The pieces of a line in visual order (UAX #9), each with its place.
-    fn visual(&self, l: &Line, w: f32, f: &mut Fonts) -> Vec<Seen> {
-        let mut s = String::new();
-        let mut at = Vec::with_capacity(l.pieces.len());
-        for (_, k, _) in &l.pieces {
+    /// The text of some pieces, and where each one starts in it.
+    fn text_of(&self, pieces: impl Iterator<Item = usize>) -> (String, Vec<usize>) {
+        let (mut s, mut at) = (String::new(), vec![]);
+        for k in pieces {
             at.push(s.len());
-            s.push_str(match &self.pieces[*k] {
+            s.push_str(match &self.pieces[k] {
                 Piece::Word { text, .. } => text.as_str(),
                 Piece::Tab => "\t",
                 Piece::Break => " ",
             });
         }
+        (s, at)
+    }
+    fn directions(&self) -> (Vec<u8>, Vec<usize>) {
+        let (s, at) = self.text_of(0..self.pieces.len());
+        (render::bidi::levels(&s, Some(self.rtl)).1, at)
+    }
+    /// The pieces of a line in visual order (UAX #9), each with its place. `stretch` is what each
+    /// space of a justified line gets.
+    fn visual(&self, l: &Line, w: f32, stretch: f32, f: &mut Fonts) -> Vec<Seen> {
+        let (s, at) = self.text_of(l.pieces.iter().map(|p| p.1));
         let base = self.rtl as u8;
-        let (_, mut levels) = render::bidi::levels(&s, Some(self.rtl));
+        let mut levels: Vec<u8> = vec![base; s.len()];
+        for (i, ((_, k, _), &from)) in l.pieces.iter().zip(&at).enumerate() {
+            let first = self.levels.1.get(*k).copied().unwrap_or(0);
+            let to = at.get(i + 1).copied().unwrap_or(s.len());
+            if let Some(v) = self.levels.0.get(first..first + to - from) {
+                levels[from..to].copy_from_slice(v);
+            }
+        }
         render::bidi::reset_trailing(&s, &mut levels, base);
         // Cut where the level changes: brackets are mirrored and numbers are not.
         let mut v: Vec<Seen> = Vec::with_capacity(l.pieces.len());
-        for (&(_, k, pw), &from) in l.pieces.iter().zip(&at) {
+        for (i, (&(_, k, pw), &from)) in l.pieces.iter().zip(&at).enumerate() {
             let Piece::Word { text, letter, .. } = &self.pieces[k] else {
-                v.push(Seen { x: 0., k, w: pw, part: (0, 0), level: levels.get(from).copied().unwrap_or(base) });
+                v.push(Seen { x: 0., k, w: pw, more: 0., part: (0, 0), level: levels.get(from).copied().unwrap_or(base) });
                 continue;
             };
             let runs = render::bidi::runs(text, &levels[from..from + text.len()]);
@@ -918,18 +945,20 @@ impl Paragraph {
                     let shape = f.shape_dir(&e.face, &text[a..b], true, level % 2 == 1);
                     shape.width * e.size + if e.spacing == 0. { 0. } else { e.spacing * shape.glyphs.len() as f32 }
                 };
-                v.push(Seen { x: 0., k, w, part: (a, b), level });
+                let more = if b == text.len() && text.ends_with(' ') && i + 1 < l.pieces.len() { stretch } else { 0. };
+                v.push(Seen { x: 0., k, w, more, part: (a, b), level });
             }
         }
         // A right-to-left line ends at the right margin, as far from it as a left-to-right one
         // starts from the left; the space that ends it hangs on the other side.
-        let mut x = if self.rtl { w - start_x(l) - v.iter().map(|p| p.w).sum::<f32>() } else { start_x(l) };
+        let mut x = if self.rtl { w - start_x(l) - v.iter().map(|p| p.w + p.more).sum::<f32>() } else { start_x(l) };
         let order = render::bidi::visual(&v.iter().map(|p| p.level).collect::<Vec<_>>());
         order
             .into_iter()
             .map(|i| {
-                let p = Seen { x, ..v[i] };
-                x += p.w;
+                // The space of a word from right to left is on its left.
+                let p = Seen { x: if v[i].level % 2 == 1 { x + v[i].more } else { x }, ..v[i] };
+                x += p.w + p.more;
                 p
             })
             .collect()
@@ -941,6 +970,8 @@ struct Seen {
     x: f32,
     k: usize,
     w: f32,
+    /// What its space grows in a justified line.
+    more: f32,
     /// Start and end in the text of the piece.
     part: (usize, usize),
     level: u8,

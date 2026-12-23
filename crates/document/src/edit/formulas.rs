@@ -57,7 +57,7 @@ impl Editor {
             let empty = len(&fu) == 0;
             let (pp, i, mut x) = e.place(a.p)?;
             // A mark is written and its run is swapped for the equation.
-            e.insert_at(&mut x, &fu, a.i, "\t");
+            let at = e.insert_mark(&mut x, &fu, a.i);
             let old: HashSet<u32> = fu.iter().map(|y| y.id).collect();
             let mut tab = None;
             x.walk(&mut |y| {
@@ -77,7 +77,7 @@ impl Editor {
             let h = x.at_path_mut(parent).and_then(|p| p.children.get_mut(k)).ok_or("no se puede poner la ecuación aquí")?;
             *h = Child::E(m);
             e.set_paragraph(pp, i, x);
-            let s = TextPos { p: a.p, i: a.i + 1 };
+            let s = TextPos { p: a.p, i: at + 1 };
             Ok((s, s))
         })
     }

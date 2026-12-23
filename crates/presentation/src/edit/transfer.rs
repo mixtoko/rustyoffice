@@ -195,6 +195,11 @@ pub(super) fn rename_prefixes(xml: &str, map: &[(String, String)]) -> String {
     o
 }
 
+/// Whether it was made by `clip_bytes`.
+pub(super) fn is_clip(b: &[u8]) -> bool {
+    b.starts_with(MAGIC)
+}
+
 impl Editor {
     /// Copied shapes of slide `i` as bytes another window can paste.
     pub fn clip_bytes(&mut self, i: usize, c: &Clip) -> R<Vec<u8>> {
@@ -316,7 +321,7 @@ impl Editor {
         self.paste_counting(i, b).map(|r| r.0)
     }
     /// The same, and how many there were.
-    fn paste_counting(&mut self, i: usize, b: &[u8]) -> R<(Vec<u32>, usize)> {
+    pub(super) fn paste_counting(&mut self, i: usize, b: &[u8]) -> R<(Vec<u32>, usize)> {
         let bad = || "no se entienden las formas copiadas".to_string();
         let mut r = b.strip_prefix(MAGIC).ok_or_else(bad)?;
         if b.len() > MAX_TOTAL {

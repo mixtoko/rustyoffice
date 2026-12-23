@@ -24,6 +24,7 @@ mod drag_text;
 mod table_size;
 mod cell_ui;
 mod named_ui;
+mod section_key;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
@@ -223,6 +224,8 @@ pub(super) struct WriterLayout {
     redaction: redact_ui::State,
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
+    /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
+    turns: Option<((u64, u64, u32), bool)>,
     drag_obj: Option<objects::ObjectDrag>,
     pen: Option<objects::Pen>,
     linking: Option<linked_ui::Linking>,
@@ -291,6 +294,10 @@ impl App {
     /// Before laying out the window: the side panels take their room from the document.
     pub(super) fn reserve_layout(&mut self) {
         if !self.is_word_layout() {
+            // Of these panels, the others only have the one that checks.
+            if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] > PANEL_WIDTH + 200. {
+                self.content[2] -= PANEL_WIDTH;
+            }
             return;
         }
         let c = &mut self.content;
@@ -312,6 +319,9 @@ impl App {
     pub(super) fn paint_layout(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         if !self.is_word_layout() {
             self.writer_layout.object = None;
+            if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
+                self.paint_accessibility(o, self.panel_box(true, ah), t);
+            }
             return;
         }
         self.paint_object(o, t);
@@ -433,12 +443,15 @@ impl App {
             d.scroll((dy / 20.).round() as i64);
             return true;
         }
-        if !self.is_word_layout() {
-            return false;
-        }
         let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
         let height = self.content[1] + self.content[3] + 200.;
+        if !self.is_word_layout() {
+            let over = self.can_be_checked() && inside(self.panel_box(true, height), x, y);
+            let Some(p) = self.writer_layout.check.as_mut().filter(|_| over) else { return false };
+            p.from = (p.from as i32 + n).max(0) as usize;
+            return true;
+        }
         if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] >= PANEL_WIDTH {
             if let Some(p) = &mut self.writer_layout.nav {
                 p.from = (p.from as i32 + n).max(0) as usize;

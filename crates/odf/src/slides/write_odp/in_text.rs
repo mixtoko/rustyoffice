@@ -46,9 +46,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
     let name = if f.name.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", xml_escape(&f.name)) };
     let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     let mut g = match &f.fill {
-        // In ODF the gradient does not turn with the shape.
-        Some(Fill::Gradient(d)) if !d.radial && f.bbox.rot != 0. => fill_attrs(&Fill::Gradient(Gradient { angle: (d.angle + f.bbox.rot as f32).rem_euclid(360.), ..d.clone() }), ctx),
-        Some(r) => fill_in(r, f.bbox.w, f.bbox.h, ctx),
+        Some(r) => fill_of(r, &f.bbox, ctx),
         None => " draw:fill=\"none\"".into(),
     };
     g += &match &f.line {
@@ -75,7 +73,8 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 g += &mirror(&f.bbox);
             }
             let st = h.style(&g, "", top, false);
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{description}</draw:frame>", position(&f.bbox), xml_escape(path));
+            let map = map_of(f, ctx);
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{map}{description}</draw:frame>", position(&f.bbox), xml_escape(path));
         }
         Kind::Connector(p) if f.text.is_none() && matches!(p.as_str(), "line" | "straightConnector1") => {
             let st = h.style(&g, "", top, false);

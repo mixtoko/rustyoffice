@@ -117,7 +117,10 @@ pub(crate) fn read(n: &Node, part: &str, dxfs: &[crate::styles::Dxf]) -> Option<
         first_column: flag("showFirstColumn"),
         last_column: flag("showLastColumn"),
         style: style.and_then(|e| e.attr("name")).filter(|s| !s.is_empty()).map(String::from),
-        filter: n.child("autoFilter").and_then(|f| Filter::read(f, dxfs)),
+        filter: n.child("autoFilter").and_then(|f| Filter::read(f, dxfs)).map(|mut g| {
+            n.child("extLst").inspect(|x| g.read_any(x, dxfs));
+            g
+        }),
         part: part.into(),
     })
 }
@@ -169,10 +172,11 @@ pub(crate) fn write(a: &mut Tree, t: &Table) {
     let filter = t.filter.as_ref().filter(|_| t.header).map(|g| {
         let mut g = g.clone();
         g.range = Range { f1: t.range.f1 - t.totals as u32, ..t.range };
-        g.write(a, &pre)
+        (g.write(a, &pre), g)
     });
     a.root.remove("autoFilter");
-    if let Some(e) = filter {
+    Filter::write_any(filter.as_ref().map(|x| &x.1), a, &pre);
+    if let Some((e, _)) = filter {
         insert(&mut a.root, e, ORDER);
     }
     if a.root.child("sortState").and_then(|s| s.attr("ref")).and_then(|s| Range::read(&s)).is_some_and(|s| !crate::areas::inside(t.range, s)) {
@@ -765,7 +769,7 @@ mod tests {
         let mut t = table();
         t.calculated[2] = Some("Ventas[[#This Row],[Precio total]]*2".into());
         t.totals_row[2] = Total::Custom("MAX(Ventas[Uds])".into());
-        t.filter = Some(Filter { range: t.range, criteria: Default::default() });
+        t.filter = Some(Filter::new(t.range));
         let b = new_part(&t);
         let n = Node::read(&b).unwrap();
         let mut back = read(&n, "xl/tables/table1.xml", &[]).unwrap();

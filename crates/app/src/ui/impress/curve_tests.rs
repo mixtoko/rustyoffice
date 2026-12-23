@@ -98,6 +98,19 @@ fn drawing_curves_polygons_and_polylines() {
 }
 
 #[test]
+fn dragging_draws_the_first_side_of_straight_lines() {
+    let mut b = bench(true);
+    order(&mut b, CurveCmd::Pen(2));
+    drag(&mut b, (100., 100.), (200., 100.), Mods::default());
+    click(&mut b, (200., 200.), 1);
+    b.app.key(Key::Enter, Mods::default(), None);
+    b.paint();
+    let c = shape(&mut b);
+    assert_eq!(c.contours[0].nodes.len(), 3, "{c:?}");
+    assert!(!c.contours[0].closed && near(c.contours[0].nodes[1].p, (200., 100.)));
+}
+
+#[test]
 fn a_curve_is_not_taken_to_another_slide() {
     let mut b = bench(false);
     order(&mut b, CurveCmd::Pen(0));
@@ -175,7 +188,7 @@ fn a_frame_takes_points_and_a_click_outside_leaves() {
     drag(&mut b, (80., 80.), (320., 120.), Mods::default());
     assert_eq!(v(&mut b).extra.curves.points.as_ref().unwrap().sel, [(0, 0), (0, 1)]);
     b.app.key(Key::Down, Mods::default(), None);
-    assert!(near(shape(&mut b).contours[0].nodes[1].p, (300., 107.2)));
+    assert!(near(shape(&mut b).contours[0].nodes[1].p, (300., 100. + 72. / 25.4)));
     click(&mut b, (500., 400.), 1);
     assert!(v(&mut b).editing_points());
     click(&mut b, (500., 400.), 1);

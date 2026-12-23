@@ -2,12 +2,13 @@
 //!
 //! `content.xml` is read as a stream and each sheet is written directly as `sheetData`; only the small
 //! parts (styles, settings, validations, comments) are read as a tree.
+use ooxml::form_controls as fc;
 use ooxml::light_sort::LightSort as _;
 use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, local, Ev, Reader, Node};
 use ooxml::Error;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::io::{Cursor, Read, Write};
@@ -254,6 +255,9 @@ struct Ods {
     /// Package images that must be copied: path in the ODS → name in the XLSX.
     media: Vec<(String, String)>,
     read_images: Vec<(String, Vec<u8>)>,
+    signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
+    /// The part of each picture of those, by where it is.
+    signature_parts: HashMap<*const Vec<u8>, String>,
     charts: Vec<Chart>,
     /// Height of a row of one line of the default style.
     row_height: f64,
@@ -408,7 +412,7 @@ struct Sheet {
     /// The controls of its forms, and those that have been seen over the cells.
     forms: super::controls::Forms,
     controls: Vec<(Floating, ooxml::form_controls::Control)>,
-    /// The `extLst` with its sparklines.
+    /// The `extLst` with its sparklines and the conditions of its filter that Excel does not have.
     sparklines: String,
     multiple: super::data_tables::Found,
     /// This table is a scenario of the sheet before it.
@@ -1743,7 +1747,10 @@ impl Ods {
                     }
                     let merged_at = a.cspan > 1 || a.rspan > 1;
                     let highlighted = any || merged_at || !a.validation.is_empty();
-                    let xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
+                    let mut xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
+                    if cell.kind == Kind::Num && !cell.f.is_empty() {
+                        xf = self.inherited(xf, &st.content.text, &cell.v);
+                    }
                     if merged_at && xf != 0 && a.rspan <= 1000 && a.cspan <= 256 && st.spans.len() < 1000 {
                         st.spans.push(((row, col, row.saturating_add(a.rspan - 1), col.saturating_add(a.cspan - 1)), xf));
                     }
@@ -2247,6 +2254,15 @@ impl Ods {
         let own = |p: &str| p.to_ascii_lowercase().ends_with(".svm");
         let image = m.all_items("image").filter_map(|i| i.attr("href")).find(|p| !own(p)).map(|p| p.trim_start_matches("./").to_string());
         let picture = image.or_else(|| href("image")).filter(|p| !p.contains("://"));
+        if let Some(l) = m.child("signatureline") {
+            if h.controls.len() < fc::MAX {
+                // The picture LibreOffice gives it is an SVG, which Excel does not show there.
+                let line = ooxml::signature_line::SignatureLine::from_odf(|k| l.attr(k).map(String::from));
+                let c = fc::Control { kind: fc::Kind::Signature, picture: Some(self.signatures.of(&line, Arc::new)), signature: Some(Box::new(line)), ..Default::default() };
+                h.controls.push((Self::place_of(m, cell), c));
+            }
+            return;
+        }
         let content = if let Some(o) = m.child("object").or(m.child("object-ole")) {
             if self.charts.len() >= crate::chart::MAX_CHARTS {
                 self.warning("Hay demasiados gráficos: faltan algunos.");
@@ -2302,11 +2318,13 @@ impl Ods {
     /// A control of a form, where it is seen.
     fn control(h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
         let Some(c) = m.attr("control").and_then(|c| h.forms.remove(c)) else { return };
+        h.controls.push((Self::place_of(m, cell), c));
+    }
+    fn place_of(m: &Node, cell: Option<(u32, u32)>) -> Floating {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
-        h.controls.push((place, c));
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2337,6 +2355,9 @@ impl Ods {
             return;
         }
         let find = |family: &str, name: &str, element: &str, k: &str| {
+            if family == "gradient" {
+                return self.common.get(&format!("/{name}")).filter(|n| n.is("gradient"))?.attr(k).map(String::from);
+            }
             let mut n = self.style(family, name);
             for _ in 0..20 {
                 if let Some(v) = n?.child(element).and_then(|e| e.attr(k)) {
@@ -2585,6 +2606,8 @@ impl Ods {
     /// The Excel tables and the filters of the sheets, from the database ranges.
     fn database_ranges(&mut self) {
         let mut columns_left = super::tables_kept::MAX_COLUMNS;
+        // What the conditions that Excel does not have may take in the book.
+        let (mut filters_left, mut cut) = (16 << 20, false);
         let shared = super::tables::by_number(&self.sst.mapping);
         let mut starts = std::collections::HashMap::new();
         for b in std::mem::take(&mut self.bases) {
@@ -2604,7 +2627,8 @@ impl Ods {
             let fits = (c1 - c0) < columns_left;
             if named && fits && self.sheets[h].tables.len() < 1000 {
                 columns_left -= c1 - c0 + 1;
-                let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
+                let end = if footer && f1 > f0 { f1 - 1 } else { f1 };
+                let (criteria, any) = b.child("filter").map(|f| filter_xml(f, (f0, c0, end, c1), &mut |c| self.x.filter_dxf(c), &mut filters_left)).unwrap_or_else(|| Some(Default::default())).unwrap_or_else(|| { cut = true; Default::default() });
                 let header = b.attr("contains-header") != Some("false");
                 let names = if header {
                     let d = &self.sheets[h].data;
@@ -2617,7 +2641,7 @@ impl Ods {
                 } else {
                     vec![]
                 };
-                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some(criteria.as_str()), &names, &kept, self.structured);
+                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some((criteria.as_str(), any.as_str())), &names, &kept, self.structured);
                 if self.structured {
                     self.tables_named.extend(kept.formulas().filter_map(super::tables_kept::named).flatten().map(str::to_lowercase));
                 }
@@ -2628,8 +2652,17 @@ impl Ods {
             if self.sheets[h].filter.is_some() {
                 continue;
             }
-            let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
+            let (criteria, any) = b.child("filter").map(|f| filter_xml(f, (f0, c0, f1, c1), &mut |c| self.x.filter_dxf(c), &mut filters_left)).unwrap_or_else(|| Some(Default::default())).unwrap_or_else(|| { cut = true; Default::default() });
+            if !any.is_empty() {
+                let list = &mut self.sheets[h].sparklines;
+                let inside = list.strip_suffix("</extLst>").unwrap_or("<extLst>");
+                *list = format!("{inside}{any}</extLst>");
+            }
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
+        }
+        drop(shared);
+        if cut {
+            self.warning(super::TOO_MANY_CONDITIONS);
         }
     }
     /// A formula that names tables, if it can be one.
@@ -2783,9 +2816,10 @@ impl Ods {
                 set(&mut z, &format!("xl/drawings/drawing{drawings}.xml"), d.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/_rels/drawing{drawings}.xml.rels"), dr.as_bytes(), true)?;
             }
-            let (mut controls, mut objects) = (vec![], vec![]);
+            let (mut controls, mut objects, mut lines) = (vec![], vec![], vec![]);
             for (c, size, i) in Self::placed_controls(&mut h) {
                 match i.map(|i| std::mem::replace(&mut self.charts[i], Chart::Lost)) {
+                    None if c.signature.is_some() => lines.push((c, size)),
                     None => controls.push(c),
                     Some(Chart::Object(mut o)) => {
                         let (name, new) = object_pictures.of(&o, size);
@@ -2797,16 +2831,30 @@ impl Ods {
                 }
             }
             let mut said = Default::default();
-            if !h.comments.is_empty() || !controls.is_empty() || !objects.is_empty() {
+            if !h.comments.is_empty() || !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                 notes += 1;
                 let (c, mut v) = comments_xml(&h.comments, |t| self.escape_x(t));
-                if !controls.is_empty() || !objects.is_empty() {
+                if !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                     v.truncate(v.len() - "</xml>".len());
                     v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
                     // Its relationships go after the three there may be before.
                     said = super::objects::said(&objects, 1025 + h.comments.len() + controls.len(), nrel + 4, &mut embedded);
                     nrel += 3 + 2 * objects.len();
                     v.push_str(&said.shapes);
+                    if !lines.is_empty() && objects.is_empty() {
+                        v.push_str(ooxml::sheet_objects::SHAPE_TYPE);
+                    }
+                    for (n, (c, size)) in lines.iter().enumerate() {
+                        let (number, rel) = (1025 + h.comments.len() + controls.len() + objects.len() + n, objects.len() + n + 1);
+                        let Some(p) = &c.picture else { continue };
+                        let name = self.signature_parts.entry(Arc::as_ptr(p)).or_insert_with(|| {
+                            let name = format!("xl/media/signature{}.emf", self.read_images.len() + 1);
+                            self.read_images.push((name.clone(), p.to_vec()));
+                            name
+                        });
+                        said.shape_rels.push_str(&format!("<Relationship Id=\"rId{rel}\" Type=\"{R}/image\" Target=\"../{}\"/>", &name[3..]));
+                        v.push_str(&ooxml::sheet_objects::signature_shape(c, &format!("_x0000_s{number}"), &format!("rId{rel}"), *size, number));
+                    }
                     v.push_str("</xml>");
                 }
                 if !h.comments.is_empty() {
@@ -2819,7 +2867,7 @@ impl Ods {
                 rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/vmlDrawing\" Target=\"../drawings/vmlDrawing{notes}.vml\"/>"));
                 extra.push_str(&format!("<legacyDrawing r:id=\"rId{nrel}\"/>"));
                 set(&mut z, &format!("xl/drawings/vmlDrawing{notes}.vml"), v.as_bytes(), true)?;
-                if !objects.is_empty() {
+                if !said.shape_rels.is_empty() {
                     rels.push_str(&said.rels);
                     set(&mut z, &format!("xl/drawings/_rels/vmlDrawing{notes}.vml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{}</Relationships>", said.shape_rels).as_bytes(), true)?;
                     for (name, b, kind) in std::mem::take(&mut said.parts) {
@@ -3651,24 +3699,33 @@ fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
 /// The filter is a tree of `filter-and` and `filter-or`; Excel has AND across columns and, in
 /// one column, a list of values, two conditions joined by AND or OR, or the top N. The tree
 /// is flattened to OR of ANDs: what every branch has is ANDed, and if the branches differ by
-/// one condition each on the same column, that column is an OR.
-fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
-    let branches = branches(f, 0);
-    let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.all_items("filter-set-item").filter_map(|i| i.attr("value")).collect::<Vec<_>>().join("\u{1}");
+/// one condition each on the same column, that column is an OR. Any other one goes, branch by
+/// branch, to the extension that keeps them for the range `r` (the second text).
+/// `None`: there are too many.
+fn filter_xml(f: &Node, r: (u32, u32, u32, u32), dxf: &mut dyn FnMut(Option<&str>) -> u32, left: &mut usize) -> Option<(String, String)> {
+    let branches = asked(&branches(f, 0)?);
     // What each branch has of each column, and the different ones per column.
-    let mut cols: Vec<u32> = branches.iter().flatten().filter_map(|c| c.num::<u32>("field-number")).collect();
+    let mut cols: Vec<u32> = branches.iter().flatten().map(|c| c.col).collect();
     cols.light_sort();
     cols.dedup();
-    let parts: Vec<Vec<(Vec<String>, Vec<&Node>)>> = cols
+    let by_column: Vec<Vec<Asked>> = branches
+        .iter()
+        .map(|b| {
+            let mut b = b.clone();
+            b.light_sort_by_key(|c| c.col);
+            b
+        })
+        .collect();
+    let parts: Vec<Vec<(Vec<u32>, Vec<&Node>)>> = cols
         .iter()
         .map(|k| {
-            let mut v: Vec<(Vec<String>, Vec<&Node>)> = vec![];
-            for r in &branches {
-                let cs: Vec<&Node> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
-                let mut ks: Vec<String> = cs.iter().map(|c| key(c)).collect();
+            let mut v: Vec<(Vec<u32>, Vec<&Node>)> = vec![];
+            for b in &by_column {
+                let cs = &b[b.partition_point(|c| c.col < *k)..b.partition_point(|c| c.col <= *k)];
+                let mut ks: Vec<u32> = cs.iter().map(|c| c.what).collect();
                 ks.light_sort();
                 if !v.iter().any(|x| x.0 == ks) {
-                    v.push((ks, cs));
+                    v.push((ks, cs.iter().map(|c| c.node).collect()));
                 }
             }
             v
@@ -3681,25 +3738,89 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
         match p.as_slice() {
             [single] => by_col.push((*k, true, single.1.clone())),
             v if product == Some(branches.len()) && v.iter().all(|x| x.1.len() == 1) => by_col.push((*k, false, v.iter().map(|x| x.1[0]).collect())),
-            // Not something Excel can say: all its conditions ANDed, as before.
-            v => {
-                let mut every: Vec<&Node> = vec![];
-                for c in v.iter().flat_map(|x| x.1.iter().copied()) {
-                    if !every.iter().any(|x| key(x) == key(c)) {
-                        every.push(c);
-                    }
-                }
-                by_col.push((*k, true, every));
-            }
+            // Not something Excel can say.
+            _ => return split_xml(branches, r, dxf, left),
         }
     }
+    // Nor more than two conditions on a column, but for a list of values.
+    if by_col.iter().any(|(_, y, cs)| cs.len() > 2 && (*y || !is_list(cs))) {
+        return split_xml(branches, r, dxf, left);
+    }
+    Some((columns_xml(by_col, dxf), String::new()))
+}
+/// A condition of a branch: its column, and a number that is the same for those that ask the same.
+#[derive(Clone, Copy)]
+struct Asked<'a> {
+    col: u32,
+    what: u32,
+    node: &'a Node,
+}
+fn asked<'a>(branches: &[Vec<&'a Node>]) -> Vec<Vec<Asked<'a>>> {
+    let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).chain(c.all_items("filter-set-item").filter_map(|i| i.attr("value"))).collect::<Vec<_>>().join("\u{1}");
+    // The same node may be in many branches.
+    let mut texts: HashMap<String, u32> = HashMap::new();
+    let mut nodes: HashMap<*const Node, Option<(u32, u32)>> = HashMap::new();
+    let mut of = |c: &'a Node| {
+        let (col, what) = (*nodes.entry(c as *const Node).or_insert_with(|| {
+            let n = texts.len() as u32;
+            Some((c.num::<u32>("field-number")?, *texts.entry(key(c)).or_insert(n)))
+        }))?;
+        Some(Asked { col, what, node: c })
+    };
+    branches.iter().map(|b| b.iter().filter_map(|c| of(c)).collect()).collect()
+}
+/// Values of a column joined by OR.
+fn is_list(cs: &[&Node]) -> bool {
+    cs.iter().all(|c| matches!(c.attr("operator").unwrap_or("="), "=" | "empty") && !c.attr("value").unwrap_or("").contains(['*', '?']))
+}
+/// What all the branches ask of a column, as its filter, and the rest branch by branch.
+fn split_xml(mut branches: Vec<Vec<Asked>>, r: (u32, u32, u32, u32), dxf: &mut dyn FnMut(Option<&str>) -> u32, left: &mut usize) -> Option<(String, String)> {
+    let mut common: Vec<(u32, bool, Vec<&Node>)> = vec![];
+    if branches.len() > 1 {
+        let others: Vec<HashSet<(u32, u32)>> = branches[1..].iter().map(|b| b.iter().map(|c| (c.col, c.what)).collect()).collect();
+        let mut taken: HashMap<u32, u32> = HashMap::new();
+        for c in &branches[0] {
+            if !taken.contains_key(&c.col) && others.iter().all(|b| b.contains(&(c.col, c.what))) {
+                taken.insert(c.col, c.what);
+                common.push((c.col, true, vec![c.node]));
+            }
+        }
+        branches.iter_mut().for_each(|b| b.retain(|c| taken.get(&c.col) != Some(&c.what)));
+    }
+    // A branch that asks for nothing else lets the rest go.
+    let any = if branches.iter().any(Vec::is_empty) { String::new() } else { any_xml(&branches, r, dxf, *left)? };
+    *left -= any.len();
+    common.light_sort_by_key(|x| x.0);
+    Some((columns_xml(common, dxf), any))
+}
+/// Each branch as the filter it would be alone. `None`: they take more than what is `left`.
+fn any_xml(branches: &[Vec<Asked>], (f0, c0, f1, c1): (u32, u32, u32, u32), dxf: &mut dyn FnMut(Option<&str>) -> u32, left: usize) -> Option<String> {
+    let mut area = String::new();
+    cell(&mut area, f0, c0);
+    area.push(':');
+    cell(&mut area, f1, c1);
+    let mut o = format!("<ext uri=\"{0}\"><ro:any xmlns:ro=\"{0}\">", ooxml::FILTER_ANY);
+    for b in branches {
+        o.push_str(&format!("<autoFilter ref=\"{area}\">"));
+        for c in b {
+            o.push_str(&columns_xml(vec![(c.col, true, vec![c.node])], dxf));
+            if o.len() > left {
+                return None;
+            }
+        }
+        o.push_str("</autoFilter>");
+    }
+    o.push_str("</ro:any></ext>");
+    Some(o).filter(|o| o.len() <= left)
+}
+fn columns_xml(by_col: Vec<(u32, bool, Vec<&Node>)>, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
     let mut o = String::new();
     for (k, y, cs) in by_col {
         let op = cs[0].attr("operator").unwrap_or("=");
         let icon_set: Vec<&str> = cs[0].all_items("filter-set-item").filter_map(|i| i.attr("value")).collect();
         let empty = |c: &&Node| c.attr("operator") == Some("empty");
         // A list of values: a set, or equal conditions joined by OR.
-        let list = !icon_set.is_empty() || (cs.len() > 1 && !y && cs.iter().all(|c| matches!(c.attr("operator").unwrap_or("="), "=" | "empty") && !c.attr("value").unwrap_or("").contains(['*', '?'])));
+        let list = !icon_set.is_empty() || (cs.len() > 1 && !y && is_list(&cs));
         if op == "=" && list || (cs.len() > 1 && !y && cs.iter().any(empty) && list) {
             let mut vals: Vec<&str> = icon_set;
             if vals.is_empty() {
@@ -3765,31 +3886,49 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
     o
 }
 
-/// A filter tree as OR of ANDs of conditions. Bounded: past 64 branches, it stops expanding.
-fn branches(n: &Node, depth: u32) -> Vec<Vec<&Node>> {
+/// A filter tree as OR of ANDs of conditions. `None`: more branches, or conditions in them all, than
+/// anyone writes.
+fn branches(n: &Node, depth: u32) -> Option<Vec<Vec<&Node>>> {
     const MAX: usize = 64;
+    const MAX_CONDITIONS: usize = 1 << 16;
     if n.is("filter-condition") {
-        return vec![vec![n]];
+        return Some(vec![vec![n]]);
     }
     if depth > 16 {
-        return vec![];
+        return None;
     }
     let children = n.children.iter().filter(|h| h.is("filter-condition") || h.is("filter-and") || h.is("filter-or"));
     if n.is("filter-or") {
-        let mut v: Vec<Vec<&Node>> = children.flat_map(|h| branches(h, depth + 1)).collect();
-        v.truncate(MAX);
-        return v;
+        let mut v: Vec<Vec<&Node>> = vec![];
+        let mut conditions = 0;
+        for h in children {
+            let r = branches(h, depth + 1)?;
+            conditions += r.iter().map(Vec::len).sum::<usize>();
+            v.extend(r);
+            if v.len() > MAX || conditions > MAX_CONDITIONS {
+                return None;
+            }
+        }
+        return Some(v);
     }
     // `filter` and `filter-and`.
     let mut v: Vec<Vec<&Node>> = vec![vec![]];
+    let mut conditions = 0;
     for h in children {
-        let r = branches(h, depth + 1);
+        let mut r = branches(h, depth + 1)?;
         if r.is_empty() {
             continue;
         }
-        v = v.iter().flat_map(|a| r.iter().map(move |b| a.iter().chain(b).copied().collect())).take(MAX).collect();
+        conditions = conditions * r.len() + v.len() * r.iter().map(Vec::len).sum::<usize>();
+        if v.len() * r.len() > MAX || conditions > MAX_CONDITIONS {
+            return None;
+        }
+        match &mut r[..] {
+            [one] => v.iter_mut().for_each(|a| a.extend_from_slice(one)),
+            _ => v = v.iter().flat_map(|a| r.iter().map(move |b| a.iter().chain(b).copied().collect())).collect(),
+        }
     }
-    v
+    Some(v)
 }
 
 /// ODF validation to `dataValidation`.

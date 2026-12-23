@@ -66,8 +66,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.scale = super::extras::read_scale(&pres.node);
+    l.p.font_lines = super::extras::read_lines(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
-    l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
+    super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     let (core, own) = (l.z.read("docProps/core.xml"), l.z.read(ooxml::custom::PART));
     l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), own.as_deref());
@@ -235,6 +236,14 @@ fn inherited<'n>(tree: &'n Node, class: Class, idx: Option<u32>, kind: &str, mas
     v.into_iter().find(|s| placeholder_of(s).is_some_and(|m| m.2 == kind || family(m.2) == "title" && family(kind) == "title"))
 }
 
+/// A gradient that does not turn with its shape, though it is mirrored with it, as one that does.
+fn still(n: &Node, f: &mut Fill, b: &Rect) {
+    let stays = n.child("gradFill").and_then(|g| g.attr("rotWithShape")).is_some_and(|v| matches!(v, "0" | "false"));
+    if let (true, Fill::Gradient(g)) = (stays, f) {
+        *g = g.on_page(&Rect { rot: 0., ..*b }).in_shape(b);
+    }
+}
+
 impl<'z, 'b> Reader<'z, 'b> {
     fn rels_path(&mut self, part: &str) -> HashMap<String, Rel> {
         let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
@@ -285,6 +294,16 @@ impl<'z, 'b> Reader<'z, 'b> {
         Some(self.p.middle(&r.target))
     }
 
+    /// The picture of an `a:blip`, or that of another relationship of it, as it is without its
+    /// transparent colour.
+    fn blip(&mut self, rels: &HashMap<String, Rel>, blip: &Node, id: &str) -> Option<usize> {
+        let r = rels.get(id).filter(|r| !r.external);
+        match ooxml::picture::Look::of(blip).clear.and_then(|c| self.z.cleared(&r?.target, c)) {
+            Some(n) => Some(self.p.middle(&n)),
+            None => self.middle(rels, id),
+        }
+    }
+
     fn sound(&mut self, rels: &HashMap<String, Rel>, id: &str, name: &str) -> Option<usize> {
         let k = self.middle(rels, id)?;
         self.p.media[k].name.get_or_insert_with(|| name.to_string());
@@ -314,7 +333,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
-                let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;
+                let m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
                 let tile = f.child("tile").map(|t| {
                     let own = self.z.natural_size(&self.p.media[m].origin.clone());
                     super::pictures::from_pptx(t, own)
@@ -714,12 +733,13 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let bf = s.child("blipFill")?;
                 let blip = bf.child("blip");
                 let svg = blip.and_then(ooxml::parts::svg_blip).filter(|i| part.rels.get(*i).and_then(|r| self.z.read(&r.target)).is_some_and(|b| render::svg::readable(&b)));
-                let Some(m) = svg.or(blip.and_then(|b| b.rel("embed"))).and_then(|i| self.middle(&part.rels, i)) else {
+                let Some(m) = blip.and_then(|b| self.blip(&part.rels, b, svg.or(b.rel("embed"))?)) else {
                     self.p.warnings.insert("alguna imagen enlazada o dañada no se convierte".into());
                     return None;
                 };
                 let r = bf.child("srcRect");
                 let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
+                f.map = cnv.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
                     f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video, play: Default::default() });
@@ -763,12 +783,23 @@ impl<'z, 'b> Reader<'z, 'b> {
         // Fill: its own, the inherited one or the one from the shape style.
         self.area = Some([f.bbox.w, f.bbox.h]);
         let blip = if s.is("pic") { None } else { s.child("blipFill").map(|b| wrap(b.clone())) };
+        // An ODF shape cannot say that it has the background of the slide: it takes what there is behind it.
+        let with_page = matches!(s.attr("useBgFill"), Some("1" | "true")) && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
         f.fill = match blip {
+            None if with_page => {
+                let of = [&c.slide, &c.layout, &c.master].into_iter().flatten().find(|p| p.node.path(&["cSld", "bg"]).is_some()).cloned();
+                let mut r = of.and_then(|p| self.background(&p, c)).unwrap_or(Fill::Solid(Color::from_rgb(c.theme.colors[1])));
+                if let Fill::Gradient(g) = &mut r {
+                    *g = g.section(&Rect { x: 0, y: 0, w: self.p.width, h: self.p.height, rot: 0., fh: false, fv: false }, &f.bbox).in_shape(&f.bbox);
+                }
+                Some(r)
+            }
             Some(b) => self.fill(&b, c, &part.rels, None),
             None => {
                 let mut r = None;
                 for (p, rels) in &sppr {
-                    if let Some(x) = self.fill(p, c, rels, None) {
+                    if let Some(mut x) = self.fill(p, c, rels, None) {
+                        still(p, &mut x, &f.bbox);
                         r = Some(x);
                         break;
                     }
@@ -777,14 +808,19 @@ impl<'z, 'b> Reader<'z, 'b> {
             }
         };
         if let (true, Some(Fill::Gradient(g))) = (of_group, &mut f.fill) {
-            *g = g.section(&self.group_box, &f.bbox);
+            *g = g.section(&self.group_box, &f.bbox).in_shape(&f.bbox);
         }
         self.area = None;
         if f.fill.is_none() && !s.is("pic") {
             if let Some(r) = style("fillRef") {
                 let ph = c.theme.color_alpha(r, None).map(|x| x.0);
                 let i = r.num::<usize>("idx").unwrap_or(0);
-                f.fill = if i == 0 { Some(Fill::Nothing) } else { self.from_theme(c, "fillStyleLst", i - 1).and_then(|n| self.fill(&wrap(n), c, &HashMap::new(), ph)) };
+                f.fill = if i == 0 { Some(Fill::Nothing) } else { self.from_theme(c, "fillStyleLst", i - 1).and_then(|n| {
+                    let n = wrap(n);
+                    let mut x = self.fill(&n, c, &HashMap::new(), ph)?;
+                    still(&n, &mut x, &f.bbox);
+                    Some(x)
+                }) };
             }
         }
         let lns: Vec<&Node> = sppr.iter().filter_map(|p| p.0.child("ln")).collect();
@@ -922,7 +958,21 @@ impl<'z, 'b> Reader<'z, 'b> {
         let id = pr.and_then(|p| p.child("tableStyleId")).map(|i| i.text.trim().to_string());
         let style = id.as_ref().and_then(|id| super::table_style::definition(id, self.table_styles.as_ref().map(|p| &p.node)));
         tb.style = id.filter(|_| style.is_some());
+        // Behind the cells: what the table says, or its style by one of the fills of the theme.
+        let back = pr.and_then(|p| self.fill(p, c, rels, None)).or_else(|| {
+            let b = style.as_ref()?.child("tblBg")?;
+            if let Some(f) = b.child("fill").and_then(|f| self.fill(f, c, rels, None)) {
+                return Some(f);
+            }
+            let r = b.child("fillRef")?;
+            let n = self.from_theme(c, "fillStyleLst", r.num::<usize>("idx")?.checked_sub(1)?)?;
+            let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+            self.fill(&wrap(n), c, &HashMap::new(), ph)
+        });
         let size = (t.all_items("tr").count().min(1000), tb.cols.len());
+        // Where the columns and the rows begin, for the part of it behind each cell.
+        let sums = |v: Vec<i64>| -> Vec<i64> { std::iter::once(0).chain(v.iter().scan(0i64, |a, w| { *a = a.saturating_add(*w); Some(*a) })).collect() };
+        let (xs, ys) = (sums(tb.cols.clone()), sums(t.all_items("tr").take(1000).map(|r| r.num::<i64>("h").unwrap_or(370_840).max(1)).collect()));
         for (f, r) in t.all_items("tr").take(1000).enumerate() {
             let mut cells = vec![];
             for (k, tc) in r.all_items("tc").take(200).enumerate() {
@@ -950,6 +1000,13 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 if !ce.covered {
                     ce.fill = ce.fill.or(look.fill);
+                    if let Some(b) = &back {
+                        let at = |v: &[i64], k: usize| v[k.min(v.len() - 1)];
+                        let (x, y) = (at(&xs, k), at(&ys, f));
+                        let own = Rect { x, y, w: at(&xs, k + ce.cols as usize) - x, h: at(&ys, f + ce.rows as usize) - y, ..Default::default() };
+                        let all = Rect { w: at(&xs, usize::MAX), h: at(&ys, usize::MAX), ..Default::default() };
+                        ce.fill = super::table_style::over(ce.fill.take(), b, &all, &own);
+                    }
                     for (own, given) in ce.borders.iter_mut().zip(look.borders) {
                         *own = own.take().or(given);
                     }
@@ -1007,7 +1064,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                             self.lost_action();
                         }
                         if l.link.is_some() {
-                            l.color = l.color.or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
+                            // That of the theme, unless the link says that the one of the text goes.
+                            let own = r.child("rPr").is_some_and(ooxml::link::own_colour);
+                            l.color = l.color.filter(|_| own).or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
                             l.underline = l.underline.or(Some(Under::SIMPLE));
                         }
                         l.overlay(&base);

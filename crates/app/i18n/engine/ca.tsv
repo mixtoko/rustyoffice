@@ -187,7 +187,7 @@ forma antigua no visible	forma antiga que no es veu
 control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
 tabla flotante colocada en el texto	taula flotant posada al text
 no se pudo leer una cabecera o un pie	no s'ha pogut llegir una capçalera o un peu de pàgina
-las macros no se ejecutan	les macros no s'executen
+las macros no se ejecutan; se conservan al guardar en este formato	les macros no s'executen; es conserven en desar en aquest format
 número no válido: {}	número no vàlid: {}
 celda no válida: {}	cel·la no vàlida: {}
 {} necesita un valor	{} necessita un valor
@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algu
 Las formas y dibujos de LibreOffice no se ven.	Les formes i els dibuixos de LibreOffice no es veuen.
 Algún gráfico es de un tipo que no se puede mostrar.	Algun diagrama és d'un tipus que no es pot mostrar.
 Hay demasiados gráficos: faltan algunos.	Hi ha massa diagrames: en falten alguns.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algun filtre té massa condicions: s'han tret, i les files es queden com estaven.
 Las imágenes incrustadas en un ODS plano no se ven.	Les imatges incrustades en un ODS pla no es veuen.
 Algún rango con nombre no se pudo traducir.	Algun interval amb nom no s'ha pogut convertir.
 Falta alguna imagen dentro del archivo.	Falta alguna imatge dins del fitxer.
@@ -717,7 +718,6 @@ los controles no se traducen	els controls no es tradueixen
 El archivo de texto es demasiado grande para abrirlo aquí.	El fitxer de text és massa gran per a obrir-lo ací.
 la numeración de las listas pasa a ser de números	la numeració de les llistes passa a ser de números
 las celdas combinadas y las tablas dentro de otras quedan separadas	les cel·les combinades i les taules dins d'altres queden separades
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	les imatges, els dibuixos i les equacions no es guarden en este format
 las notas quedan como texto al final y los comentarios no se guardan	les notes queden com a text al final i els comentaris no es guarden
 los colores y otros formatos del texto no se guardan	els colors i altres formats del text no es guarden
 los encabezados, los pies y los saltos de página no se guardan	les capçaleres, els peus i els salts de pàgina no es guarden
@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Una tau
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Una taula dinàmica pren les dades de fora del llibre: en ODS es guarda com a dades normals.
 Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda en ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algun salt de paràgraf suprimit queda a l'ODT sense marcar com a suprimit.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Els canvis de format registrats dins de text suprimit no es desen a l'ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
@@ -822,7 +823,7 @@ los objetos tienen que estar en el mismo texto	els objectes han de ser al mateix
 solo se agrupan formas e imágenes	només s’agrupen formes i imatges
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aquí hi ha una secció amagada o protegida: mostreu-la o desprotegiu-la abans
 aquí no se puede poner una sección	aquí no es pot posar una secció
-el texto está en una sección protegida	el text és en una secció protegida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	el text és en una secció protegida: traieu la protecció a Insereix > Seccions amb nom
 esa sección ya no está	aquesta secció ja no hi és
 la sección necesita un nombre	la secció necessita un nom
 la selección corta un índice o un campo: cógelo entero	la selecció talla un índex o un camp: agafeu-lo sencer
@@ -830,7 +831,6 @@ la selección no está en un solo texto	la selecció no és en un sol text
 ya hay una sección con ese nombre	ja hi ha una secció amb aquest nom
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	dins d’una secció amb nom no hi cap un salt de secció: poseu-lo abans o després
 lo que hay en las secciones ocultas no se guarda	el contingut de les seccions amagades no es desa
-La contraseña de las secciones protegidas no se conserva.	La contrasenya de les seccions protegides no es conserva.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les seccions enllaçades a un altre fitxer es desen amb el seu contingut, sense l’enllaç.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Les seccions que s’amaguen amb una condició es queden com estan ara.
 Las notas que se numeran por capítulo se cuentan por sección.	Les notes que es numeren per capítol es compten per secció.
@@ -967,7 +967,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Els empl
 Alguna imagen no se pudo guardar en RTF.	Alguna imatge no s'ha pogut desar en RTF.
 ese archivo no tiene estilos	aquest fitxer no té estils
 ese archivo usa una variante de formato que aquí no se lee	aquest fitxer usa una variant de format que ací no es llig
-esos estilos ya están en el documento	aquests estils ja són al document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	aquests estils ja són al document: marqueu Substitueix per canviar-los
 no hay nada que borrar	no hi ha res per a esborrar
 escribe el texto que hay que censurar	escriu el text que cal censurar
 selecciona lo que hay que censurar	selecciona el que cal censurar
@@ -1158,9 +1158,50 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	el nom és mas
 ese disco es de solo lectura	aquest disc és de només lectura
 la carpeta ya no está en su sitio	la carpeta ja no és al seu lloc
 todavía no hay notas a las que poner esos signos	encara no hi ha notes on posar aquests signes
-los signos de las notas son hasta diez, sin letras ni cifras	els signes de les notes són deu com a màxim, sense lletres ni xifres
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un camp, un comentari o un marcador va de l'un a l'altre: no es poden ordenar
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alguns objectes incrustats es desen tal com són, sense canviar de format: pot ser que altres programes no els obrin.
 Las macros de los objetos incrustados no se guardan.	Les macros dels objectes incrustats no es desen.
+hay imágenes que no se guardan: queda su descripción	hi ha imatges que no es guarden: en queda la descripció
+las ecuaciones quedan escritas como texto	les equacions queden escrites com a text
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	les formes, els quadres de text i els gràfics no es dibuixen: només en queda el text
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	les imatges retallades, girades o retocades es guarden senceres i com eren
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	el que envolta el número de les notes té trenta lletres com a màxim, sense xifres al costat
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	El text que envolta el número de les notes és massa llarg o té xifres al costat: no es llegeix.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hi ha massa objectes sobre les cel·les: en falten alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hi ha massa objectes sobre les cel·les: en tornar a obrir l'ODS en faltaran alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Alguna lletra que el document porta dins està comprimida d'una manera que no es llegeix: no s'hi desa.
+Son demasiadas condiciones	Són massa condicions
+Hay texto eliminado que no se ha podido leer.	Hi ha text suprimit que no s'ha pogut llegir.
+Una sección con columnas se queda en una sola columna.	Una secció amb columnes es queda en una sola columna.
+ahí ya empieza una sección	ací ja comença una secció
+aquí no hay ninguna sección	ací no hi ha cap secció
+no hay ninguna diapositiva	no hi ha cap diapositiva
+hay partes del archivo que no se conocen y se pierden	hi ha parts del fitxer que no es reconeixen i es perden
+la protección del documento se pierde	la protecció del document es perd
+las formas agrupadas quedan sueltas	les formes agrupades queden soltes
+las propiedades propias y las variables del documento se pierden	les propietats personalitzades i les variables del document es perden
+las viñetas con imagen quedan con otro signo	les vinyetes amb imatge queden amb un altre signe
+los cambios de formato registrados se dan por aceptados	els canvis de format registrats es donen per acceptats
+los párrafos dentro de un marco quedan en su sitio del texto	els paràgrafs dins d'un marc queden al seu lloc del text
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Alguna lletra que el document porta dins està malmesa o és massa gran: no s'hi desa.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Alguna lletra que el document porta dins no permet anar incrustada: no s'hi desa.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Són massa enllaços d'una vegada: enganxa només les fórmules o els valors
+Elige una opción	Trieu una opció
+Elige una fecha	Trieu una data
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	en canviar l'ordre, unes formes en taparien d'altres: feu-ho amb Organitza
+escribe el título	escriviu el títol
+el espacio de firma ya no está en el documento	la línia de signatura ja no és al document
+el documento no tiene texto	el document no té text
+no hay más capítulos	no hi ha més capítols
+El documento maestro ha cambiado.	El document mestre ha canviat.
+El documento no tiene texto.	El document no té text.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Les zones amb enllaç de les imatges no es desen en RTF.
+Esta versión no se puede leer.	Aquesta versió no es pot llegir.
+La lista de versiones del documento está dañada.	La llista de versions del document està malmesa.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Les versions anteriors que desa el document només es conserven en el seu mateix format d'OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Les versions que desa el document no s'han pogut conservar.
+No se ha podido escribir la imagen	No s'ha pogut escriure la imatge
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Només es canvien els colors de les imatges de punts, com les PNG o les JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	La contrasenya d'alguna secció protegida no s'entén: queda protegida sense.

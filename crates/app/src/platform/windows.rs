@@ -22,6 +22,7 @@ extern "system" {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
     fn GetExitCodeProcess(h: Handle, code: *mut u32) -> i32;
     fn CloseHandle(h: Handle) -> i32;
+    fn GetProcessTimes(h: Handle, start: *mut [u32; 2], end: *mut [u32; 2], kernel: *mut [u32; 2], user: *mut [u32; 2]) -> i32;
     fn GetDriveTypeW(root: *const u16) -> u32;
 }
 #[link(name = "shell32")]
@@ -32,6 +33,7 @@ extern "system" {
 #[link(name = "user32")]
 extern "system" {
     fn AllowSetForegroundWindow(process: u32) -> i32;
+    fn GetSystemMetrics(which: i32) -> i32;
 }
 #[link(name = "advapi32")]
 extern "system" {
@@ -100,9 +102,29 @@ pub fn file_url(p: &Path) -> String {
 pub fn own_process_group(c: &mut Command) -> &mut Command {
     c.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
 }
+/// Name of the computer, as LibreOffice writes it.
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_default()
+}
 /// The account's user name.
 pub fn user_name() -> Option<String> {
     std::env::var("USERNAME").ok()
+}
+/// When a process began, in the units of the system.
+pub fn process_start(pid: u32) -> Option<u64> {
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    // SAFETY: the handle is checked and closed; the times (two halves, the low one first) are written to locals.
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut t = [[0u32; 2]; 4];
+        let [start, end, kernel, user] = &mut t;
+        let done = GetProcessTimes(h, start, end, kernel, user) != 0;
+        CloseHandle(h);
+        done.then(|| u64::from(t[0][1]) << 32 | u64::from(t[0][0]))
+    }
 }
 /// Whether a process with this number is running (for the recovery copies of other windows).
 pub fn process_alive(pid: u32) -> bool {
@@ -230,7 +252,15 @@ pub fn accept(e: &Listener) -> std::io::Result<Stream> {
 }
 
 pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
-    b
+    use winit::platform::windows::EventLoopBuilderExtWindows;
+    b.with_msg_hook(super::typed_win::take)
+}
+/// Its place on the screen, while it is still hidden.
+pub fn before_showing(w: &Window) {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(RawWindowHandle::Win32(h)) = w.window_handle().map(|h| h.as_raw()) {
+        super::shell_win::keep_inside(h.hwnd.get() as *mut c_void);
+    }
 }
 /// winit says itself on which window files are dropped.
 pub fn listen_drops(_: &ActiveEventLoop, _: impl Fn(usize, crate::ui::Event) + Send + 'static) {}
@@ -238,11 +268,22 @@ pub fn surface(_: &Window) -> Option<usize> {
     None
 }
 /// Each component is its own app for the taskbar, though they are the same program.
-pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, id: &'static str) -> WindowAttributes {
-    let id = width(format!("RustyOffice.{id}"));
+pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, name: &'static str) -> WindowAttributes {
+    let id = width(format!("RustyOffice.{name}"));
     // SAFETY: NUL-terminated string; it must be set before the first window appears.
     unsafe { SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
-    a
+    use winit::platform::windows::WindowAttributesExtWindows;
+    // SM_CXSMICON and SM_CXICON: the title bar, and the taskbar and Alt+Tab.
+    a.with_window_icon(icon(name, 49)).with_taskbar_icon(icon(name, 11))
+}
+/// The icon of a component, which the packages leave beside the program, for one of the sizes of
+/// the system.
+fn icon(id: &str, size: i32) -> Option<winit::window::Icon> {
+    use winit::platform::windows::IconExtWindows;
+    let f = std::env::current_exe().ok()?.parent()?.join("icons").join(format!("{id}.ico"));
+    // SAFETY: a plain question.
+    let n = unsafe { GetSystemMetrics(size) }.clamp(16, 256) as u32;
+    f.is_file().then(|| winit::window::Icon::from_path(&f, Some(winit::dpi::PhysicalSize::new(n, n))).ok()).flatten()
 }
 /// Where the pointer is in the window, in its pixels.
 pub fn pointer(w: &Window) -> Option<(f64, f64)> {
@@ -278,7 +319,10 @@ pub fn install_menu(_: impl FnOnce() -> Vec<crate::ui::menubar::Menu>, _: &'stat
 pub fn set_unsaved(_: bool) {}
 /// Whether input methods and the changes of theme come through the window.
 pub const THROUGH_WINDOW: bool = true;
-pub fn external_documents(_: EventSender) {}
+/// What comes from outside: here, only text from other programs (see `typed_win.rs`).
+pub fn external_documents(em: EventSender) {
+    super::typed_win::send_to(em);
+}
 /// Adds a document to the Jump List of its app and to the system's recent ones.
 pub fn note_recent(p: &Path) {
     super::shell_win::note_recent(p);

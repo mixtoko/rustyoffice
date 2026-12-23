@@ -100,6 +100,17 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
     }
 }
 
+/// The part of the box of a group that has nothing: top, right, bottom and left, in points. Read, a
+/// group is as big as what it has inside, as in ODF.
+fn empty_room(e: &E, b: &crate::slides::model::Rect) -> [f32; 4] {
+    let x = e.path(&["wpg:grpSpPr", "a:xfrm"]).filter(|x| x.attr("rot").is_none_or(|r| r == "0"));
+    let n = |c: &str, k: &str| x?.child(c)?.attr(k)?.parse::<i64>().ok();
+    let (Some(ox), Some(oy), Some(w), Some(h)) = (n("a:off", "x"), n("a:off", "y"), n("a:ext", "cx"), n("a:ext", "cy")) else { return [0.; 4] };
+    let far = |a: i64, b: i64| a.saturating_add(b);
+    // Less than a tenth of a point is of rounding.
+    [b.y.saturating_sub(oy), far(ox, w).saturating_sub(far(b.x, b.w)), far(oy, h).saturating_sub(far(b.y, b.h)), b.x.saturating_sub(ox)].map(|v| (v as f64 / crate::slides::model::PT) as f32).map(|v| if v > 0.1 { v.min(2000.) } else { 0. })
+}
+
 impl L<'_, '_> {
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
@@ -161,6 +172,14 @@ impl L<'_, '_> {
         let fields = std::mem::take(&mut self.fields);
         let texts = with_text.into_iter().filter_map(|i| Some((i, self.blocks(texts.get(i as usize - 1)?)))).collect();
         self.fields = fields;
-        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor })))
+        let mut room = empty_room(e, &shape.bbox);
+        let mut anchor = anchor;
+        if let Some(a) = &mut anchor {
+            let [top, right, bottom, left] = std::mem::take(&mut room);
+            a.x += if a.h_align.is_none() { left } else { 0. };
+            a.y += if a.v_align.is_none() { top } else { 0. };
+            a.margin = [a.margin[0] + top, a.margin[1] + bottom, a.margin[2] + left, a.margin[3] + right];
+        }
+        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor, room })))
     }
 }

@@ -12,7 +12,7 @@ pub(super) fn picture(i: &Ins) -> Option<Image> {
         Ins::Figure(f) => match f.shape.kind {
             Kind::Image { middle, .. } => {
                 let b = &f.shape.bbox;
-                Some(Image { middle, width: b.w as f32 / 12_700., height: b.h as f32 / 12_700., anchor: f.anchor.clone(), rise: 0., name: f.shape.name.clone(), description: f.shape.description.clone().unwrap_or_default(), washout: false, look: Default::default() })
+                Some(Image { middle, width: b.w as f32 / 12_700., height: b.h as f32 / 12_700., anchor: f.anchor.clone(), rise: 0., name: f.shape.name.clone(), description: f.shape.description.clone().unwrap_or_default(), washout: false, look: Default::default(), signature: None, map: None })
             }
             _ => None,
         },
@@ -111,7 +111,13 @@ pub(super) fn dressed(e: &E, style: &str, im: Image) -> Ins {
         return Ins::Image(im);
     }
     let shape = Shape { bbox, line, description: Some(im.description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle: im.middle, clip }) };
-    Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor: im.anchor }))
+    Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor: im.anchor, room: [0.; 4] }))
+}
+/// An old drawing with only one shape, placed as its picture is.
+pub(super) fn arranged(x: String, im: &Image) -> String {
+    let Some(a) = &im.anchor else { return x };
+    let (style, wrap) = place(a);
+    x.replacen(" style=\"", &format!(" style=\"{style}"), 1).replacen("</v:shape>", &format!("{wrap}</v:shape>"), 1)
 }
 /// The object as Word has it.
 pub(super) fn word(o: &Object, n: u32, im: &Image, seen: &Ins, picture: &str, data: &str) -> String {
@@ -120,10 +126,7 @@ pub(super) fn word(o: &Object, n: u32, im: &Image, seen: &Ins, picture: &str, da
         let (style, shape, image) = dress(&f.shape);
         x = x.replacen("style=\"width:", &format!("style=\"{style}width:"), 1).replacen("o:ole=\"\"", &format!("o:ole=\"\"{shape}"), 1).replacen("<v:imagedata ", &format!("<v:imagedata{image} "), 1);
     }
-    if let Some(a) = &im.anchor {
-        let (style, wrap) = place(a);
-        x = x.replacen(" style=\"", &format!(" style=\"{style}"), 1).replacen("</v:shape>", &format!("{wrap}</v:shape>"), 1);
-    }
+    x = arranged(x, im);
     if !im.description.is_empty() {
         x = x.replacen("o:ole=\"\"", &format!("alt=\"{}\" o:ole=\"\"", super::dom::xml_escape(&im.description)), 1);
     }

@@ -14,7 +14,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{channel, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// A larger copy is not offered: it is not ours or it is broken.
@@ -107,10 +107,12 @@ pub struct Store {
     worker: Option<Sender<Job>>,
     /// Set on a normal exit: copies still queued are not written any more.
     closed: Arc<AtomicBool>,
+    /// The documents whose last copy could not be written, and why.
+    failed: Arc<Mutex<Vec<(u64, String)>>>,
 }
 
 /// Start time of the process (in ticks since the system booted).
-fn start_time(pid: u32) -> Option<u64> {
+pub fn start_time(pid: u32) -> Option<u64> {
     let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // The name is in parentheses and may contain spaces: count from the last one.
     s[s.rfind(')')? + 1..].split_whitespace().nth(19)?.parse().ok()
@@ -126,7 +128,7 @@ impl Store {
     }
     /// With another process, to simulate in tests a session that closed badly.
     pub fn with_pid(dir: PathBuf, pid: u32, start: u64) -> Store {
-        Store { dir, pid, start, alive: HashSet::new(), session: false, worker: None, closed: Default::default() }
+        Store { dir, pid, start, alive: HashSet::new(), session: false, worker: None, closed: Default::default(), failed: Default::default() }
     }
     pub fn default_value() -> Option<Store> {
         Some(Self::new(crate::settings::state_dir()?.join("recuperacion")))
@@ -175,7 +177,7 @@ impl Store {
         self.alive.insert(id);
         let (copy, token) = (self.name(id, &info.ext), self.name(id, "info"));
         let text = info.text();
-        let closed = self.closed.clone();
+        let (closed, failed) = (self.closed.clone(), self.failed.clone());
         self.send(Box::new(move || {
             if closed.load(Relaxed) {
                 return;
@@ -189,10 +191,14 @@ impl Store {
                 return;
             }
             // The info file goes afterwards: a copy without an info file is not offered.
-            if write_atomic(&copy, &b).is_ok() {
-                let _ = write_atomic(&token, text.as_bytes());
+            if let Err(e) = write_atomic(&copy, &b).and_then(|()| write_atomic(&token, text.as_bytes())) {
+                failed.lock().unwrap_or_else(PoisonError::into_inner).push((id, ooxml::why_not_written(&e)));
             }
         }));
+    }
+    /// The documents whose copy could not be written since the last time, and why.
+    pub fn failures(&self) -> Vec<(u64, String)> {
+        std::mem::take(&mut *self.failed.lock().unwrap_or_else(PoisonError::into_inner))
     }
     /// Removes the copy of a document that was saved or closed without saving.
     pub fn delete(&mut self, id: u64) {

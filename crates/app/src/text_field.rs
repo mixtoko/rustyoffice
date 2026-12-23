@@ -17,6 +17,16 @@ impl TextField {
     pub fn range(&self) -> (usize, usize) {
         (self.cur.min(self.anchor), self.cur.max(self.anchor))
     }
+    /// Chooses the word the cursor touches. False if there is none.
+    pub fn word(&mut self) -> bool {
+        let part = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’' | '_');
+        let a = self.text[..self.cur].char_indices().rev().take_while(|x| part(x.1)).last().map_or(self.cur, |x| x.0);
+        let b = self.text[self.cur..].find(|c| !part(c)).map_or(self.text.len(), |k| self.cur + k);
+        if a < b {
+            (self.anchor, self.cur) = (a, b);
+        }
+        a < b
+    }
     pub fn selected(&self) -> &str {
         let (a, b) = self.range();
         &self.text[a..b]
@@ -99,7 +109,9 @@ impl TextField {
         let (a, b) = self.range();
         match k {
             Key::Left | Key::Right => {
-                let d = if k == Key::Left { -1 } else { 1 };
+                // In a line that begins right to left, the next letter is on the left.
+                let (s, e) = self.line(self.cur);
+                let d = if (k == Key::Left) != render::bidi::starts_rtl(&self.text[s..e]) { -1 } else { 1 };
                 if a != b && !m.shift {
                     self.set(if d < 0 { a } else { b }, false);
                 } else {
@@ -132,6 +144,34 @@ impl TextField {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_word_under_the_cursor() {
+        let mut c = TextField::new("uno niño, tres");
+        c.set(6, false);
+        assert!(c.word());
+        assert_eq!(c.selected(), "niño");
+        c.set(0, false);
+        assert!(c.word());
+        assert_eq!(c.selected(), "uno");
+        let mut c = TextField::new("a  b");
+        c.set(2, false);
+        assert!(!c.word());
+    }
+    /// The arrows go to the side they point to.
+    #[test]
+    fn arrows_from_right_to_left() {
+        let mut c = TextField::new("שלום\nabc");
+        c.set(0, false);
+        c.key(Key::Right, Mods::default(), None);
+        assert_eq!(c.cur, 0);
+        c.key(Key::Left, Mods::default(), None);
+        assert_eq!(c.cur, 2);
+        c.key(Key::Right, Mods::default(), None);
+        assert_eq!(c.cur, 0);
+        c.set("שלום\n".len(), false);
+        c.key(Key::Right, Mods::default(), None);
+        assert_eq!(&c.text[c.cur..], "bc");
+    }
     #[test]
     fn types_and_moves() {
         let mut c = TextField::new("año nuevo");

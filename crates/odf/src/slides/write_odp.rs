@@ -162,7 +162,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     let mut sizes = HashMap::new();
     let bullets = super::pictures::bullets(p);
     let clipped: Vec<usize> = every(p).filter_map(|f| match &f.kind {
-        Kind::Image { middle, clip } if clip.iter().any(|v| *v != 0.) => Some(*middle),
+        Kind::Image { middle, clip } if f.map.is_some() || clip.iter().any(|v| *v != 0.) => Some(*middle),
         _ => None,
     }).collect();
     let of_objects: std::collections::HashSet<usize> = every(p).filter(|f| f.object.is_some()).filter_map(|f| if let Kind::Image { middle, .. } = &f.kind { Some(*middle) } else { None }).collect();
@@ -298,7 +298,9 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if l.hidden {
                 dp += " presentation:visibility=\"hidden\"";
             }
-            let has = |c: Class| l.shapes.iter().any(|f| f.placeholder.is_some_and(|m| m.class == c));
+            // An empty place for the number shows none.
+            let seen = |f: &Shape, c: Class| !own_words(f, p.masters.get(ctx.master)) && (c != Class::Number || f.text.is_none() || !words(f).is_empty());
+            let has = |c: Class| l.shapes.iter().any(|f| f.placeholder.is_some_and(|m| m.class == c) && seen(f, c));
             let _ = write!(dp, " presentation:display-footer=\"{}\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"", has(Class::Footer), has(Class::Number), has(Class::Date));
         }
         if let Some(f) = &l.background {
@@ -355,7 +357,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
         }
         // A fixed date (text with no date field) is declared like the footer.
-        if let Some(t) = l.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Date)).and_then(|f| f.text.as_ref()).filter(|_| !drawing) {
+        if let Some(t) = l.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Date) && !own_words(f, p.masters.get(ctx.master))).and_then(|f| f.text.as_ref()).filter(|_| !drawing) {
             let field = t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|t| match t {
                 Run::Field(Field::Date(n) | Field::Hour(n), ..) => Some(*n),
                 Run::Field(..) => Some(super::dates::DATE),
@@ -377,10 +379,11 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}{}{}>", xml_escape(&name), ctx.master_name, l.section.as_ref().map_or(String::new(), |s| format!(" ro:section=\"{}\"", xml_escape(s))), if l.titled { format!(" ro:title=\"{}\"", xml_escape(&name)) } else { String::new() });
         let master_def = p.masters.get(ctx.master);
         for f in &l.shapes {
-            if f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::SlideImage | Class::Header)) {
+            let own = own_words(f, master_def);
+            if !own && f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::SlideImage | Class::Header)) {
                 continue;
             }
-            if drawing && f.placeholder.is_some() {
+            if (drawing || own) && f.placeholder.is_some() {
                 // A drawing has no placeholders: what they hold becomes an ordinary shape.
                 if f.empty {
                     continue;
@@ -416,11 +419,14 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         body += "</presentation:notes></draw:page>";
     }
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, true);
+    let lines = if p.font_lines { "" } else { " ro:lines=\"even\"" };
     let (open, close) = if drawing {
-        ("<office:drawing>".to_string(), "</office:drawing>".to_string())
+        (format!("<office:drawing{lines}>"), "</office:drawing>".to_string())
     } else {
-        let show = super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))));
-        (format!("<office:presentation{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{show}</office:presentation>"))
+        let name = |k: usize| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)));
+        let show = super::show::to_odp(&p.show, &name);
+        let sections = super::sections::write(&p.slides, &|k| name(k).unwrap_or_default());
+        (format!("<office:presentation{lines}{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{sections}{show}</office:presentation>"))
     };
     let before = format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{open}",
@@ -633,6 +639,16 @@ fn dash_name(g: DashStyle) -> &'static str {
     }
 }
 
+/// The fill of a shape: in ODF a gradient neither turns nor is mirrored with it.
+fn fill_of(f: &Fill, b: &Rect, ctx: &mut Ctx) -> String {
+    match f {
+        Fill::Gradient(g) => {
+            let (w, h) = b.around();
+            fill_in(&Fill::Gradient(g.on_page(b)), w as Emu, h as Emu, ctx)
+        }
+        f => fill_attrs(f, ctx),
+    }
+}
 /// The fill of a box of `w` by `h`.
 fn fill_in(f: &Fill, w: Emu, h: Emu, ctx: &mut Ctx) -> String {
     match f {
@@ -1090,12 +1106,30 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
         let tip = click.map_or(String::new(), |c| super::links::odf_tip(c, "office:title"));
         let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>", xml_escape(a));
     }
-    let listener = listener + &super::glue::write(f);
+    let listener = listener + &super::glue::write(f) + &map_of(f, ctx);
     // LibreOffice forgets the action of a shape when its text goes before.
     shape_element(o, f, ctx, (&layer, &name, &listener, &description));
     if address.is_some() {
         o.push_str("</draw:a>");
     }
+}
+/// The words of a shape, with a mark in the place of each field.
+fn words(f: &Shape) -> String {
+    let runs = f.text.iter().flat_map(|t| &t.paragraphs).flat_map(|p| &p.runs);
+    runs.map(|r| match r {
+        Run::Field(..) => "\u{1}",
+        Run::Text(s, _) => s,
+        _ => " ",
+    }).collect::<String>().trim().to_string()
+}
+/// Whether the number or the date of a slide say something else than those of its master, as "Page 3".
+/// ODF only says if the slide shows them: these go as ordinary shapes.
+fn own_words(f: &Shape, master: Option<&Master>) -> bool {
+    let Some(class) = f.placeholder.map(|m| m.class).filter(|c| matches!(c, Class::Number | Class::Date)) else { return false };
+    let own = words(f);
+    // A date without fields is declared with its text.
+    let known = own.chars().all(|c| c == '\u{1}') || class == Class::Date && !own.contains('\u{1}');
+    !known && master.and_then(|m| m.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class))).is_none_or(|m| words(m) != own)
 }
 /// The date, the footer and the number of a master are the places for what each slide declares or
 /// has, which is not seen without these fields. `from` is where the paragraphs of the frame start.
@@ -1118,11 +1152,17 @@ fn declared(o: &mut String, from: usize, class: Class) {
         o.insert_str(from + end, field);
     }
 }
+/// `draw:image-map` of a picture.
+fn map_of(f: &Shape, ctx: &Ctx) -> String {
+    let (Some(m), Kind::Image { middle, .. }) = (&f.map, &f.kind) else { return String::new() };
+    let (w, h) = ctx.sizes.get(middle).copied().unwrap_or((f.bbox.w, f.bbox.h));
+    m.odf((w as f64 / 12_700., h as f64 / 12_700.))
+}
 fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if let Some(r) = &f.fill {
-        g += &fill_in(r, f.bbox.w, f.bbox.h, ctx);
+        g += &fill_of(r, &f.bbox, ctx);
     }
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);
@@ -1288,7 +1328,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             let _ = write!(o, "{description}</{tag}>");
         }
-        Kind::Custom(v) if ctx.drawing && v.len() == 1 && !v[0].cmds.is_empty() => {
+        Kind::Custom(v) if ctx.drawing && v.len() == 1 && !v[0].cmds.is_empty() && super::native::write(f, "").is_none() => {
             let c = &v[0];
             let t = f.text.clone().unwrap_or_default();
             if !c.fill {
@@ -1332,7 +1372,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
                 _ => String::new(),
             };
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"{}\"{g}", if t.warp.is_some() || t.centered { "center" } else { "justify" }), Some(&t))));
+            let across = if t.warp.is_some() || t.centered { "center" } else { grows_from(&t, text_box) };
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"{across}\"{g}"), Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -1345,6 +1386,21 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             o.push_str(&odf_geometry(f));
             let _ = write!(o, "{description}</draw:custom-shape>");
         }
+    }
+}
+
+/// Where the text of a shape is, across. A box that grows with its text does it from the side its
+/// text is aligned to: LibreOffice would grow it from its middle, and move it, when the font is not
+/// quite the same.
+fn grows_from(t: &Body, text_box: bool) -> &'static str {
+    let first = t.paragraphs.first();
+    if t.wrap != Some(false) || !text_box || first.is_some_and(|p| p.rtl == Some(true)) {
+        return "justify";
+    }
+    match first.and_then(|p| p.align) {
+        None | Some(Align::Left | Align::Just) => "left",
+        Some(Align::Right) => "right",
+        Some(Align::Center) => "justify",
     }
 }
 
@@ -1414,6 +1470,9 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
     }
     if let Some(w) = f.text.as_ref().and_then(|t| t.warp.as_ref()) {
         return super::fontwork::write(w, &mirror);
+    }
+    if let Some(x) = super::native::write(f, &mirror) {
+        return x;
     }
     // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
     let areas = |prst: &str, w: f64, h: f64, aj: &dyn Fn(&str) -> Option<f32>| {

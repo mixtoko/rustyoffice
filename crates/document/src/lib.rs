@@ -4,6 +4,7 @@ pub mod redact;
 pub mod art;
 mod styles;
 mod formulas;
+mod carried;
 pub mod merge;
 pub mod mailings;
 pub mod lang;
@@ -48,6 +49,8 @@ mod sections_tests;
 mod named_sections_tests;
 #[cfg(test)]
 mod groups_tests;
+#[cfg(test)]
+mod carried_tests;
 #[cfg(test)]
 mod mailings_tests;
 
@@ -407,6 +410,11 @@ impl RunContent {
     }
 }
 impl Paragraph {
+    /// The marker of a list item. One that shows nothing is not of a list: LibreOffice gives all its
+    /// headings a numbering without numbers.
+    pub fn list_mark(&self) -> Option<&Mark> {
+        self.mark.as_ref().filter(|m| self.prop.num.is_some() && !m.text.trim().is_empty())
+    }
     /// The place itself in `logical`, or the nearest one before it that is not inside a letter nor
     /// past the end.
     pub fn whole_letters(&self, i: usize) -> usize {
@@ -627,8 +635,28 @@ pub struct Object {
     pub drawing: Drawing,
     /// Alternative text, for readers that cannot see it.
     pub alt: String,
+    /// What it asks for around its box if it goes in the line, as for a shadow: top, right, bottom
+    /// and left.
+    pub around: [f32; 4],
+    /// Areas of a picture with a link.
+    pub map: Option<Box<ooxml::image_map::ImageMap>>,
 }
 impl Object {
+    /// Where those areas are in its box, in the order to look, and where they lead.
+    pub fn areas(&self) -> Vec<([f32; 4], Arc<str>)> {
+        let flip = if let Drawing::Placed(_, _, f) = &self.drawing { [f.0, f.1] } else { [false; 2] };
+        self.map.as_ref().map_or(vec![], |m| m.links(self.width, self.height, self.drawing.turn(), flip))
+    }
+    /// The room it takes in the line beyond its box: top, right, bottom and left.
+    pub fn room(&self) -> [f32; 4] {
+        let (x, y) = self.overhang();
+        let mut v = [y, x, y, x];
+        // What says so of one that is turned counts from its box as well.
+        for (v, a) in v.iter_mut().zip(self.around) {
+            *v = if a > 0. { v.max(a) } else { *v };
+        }
+        v
+    }
     /// How much more than its own box it takes on each side, to the left and right and above and
     /// below, if it is turned. It may be less than nothing: one lying down that stands up.
     pub fn overhang(&self) -> (f32, f32) {
@@ -828,6 +856,9 @@ pub struct Document {
     pub default_tab: f32,
     pub warnings: Vec<String>,
     pub comments: Vec<Comment>,
+    /// What each paragraph has open of those that span several.
+    #[doc(hidden)]
+    pub spans: reader::Spans,
     /// There are tracked changes.
     pub has_changes: bool,
     /// There are form fields to fill in.
@@ -870,6 +901,8 @@ pub struct Document {
     pub linked_boxes: bool,
     /// Where the cursor is when the document is opened.
     pub opening: Opening,
+    /// The fonts it carries, and what to use for those that are missing.
+    pub fonts: Option<Arc<ooxml::font_table::FontTable>>,
 }
 /// What is known of the start of a document without an editor.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -909,7 +942,7 @@ impl Block {
     }
 }
 
-pub use ooxml::named_section::NamedSection;
+pub use ooxml::named_section::{NamedSection, SectionKey};
 /// A named section, or a part of one that a page section cuts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPart {

@@ -80,9 +80,9 @@ impl Import {
         if let Some(r) = &a.numbering {
             for x in r.elems() {
                 match x.local() {
-                    "abstractNum" => m.next_num[0] = m.next_num[0].max(number(x, "abstractNumId") + 1),
+                    "abstractNum" => m.next_num[0] = m.next_num[0].max(number(x, "abstractNumId").min(i32::MAX as i64) + 1),
                     "num" => {
-                        m.next_num[1] = m.next_num[1].max(number(x, "numId") + 1);
+                        m.next_num[1] = m.next_num[1].max(number(x, "numId").min(i32::MAX as i64) + 1);
                         if let (Some(id), Some(k)) = (x.attr("numId"), list_key(r, x)) {
                             m.num_keys.insert(id, k);
                         }
@@ -94,7 +94,7 @@ impl Import {
         for p in &a.parts {
             let end = p.root.is("endnotes");
             if end || p.root.is("footnotes") {
-                let n = p.root.elems().map(|x| number(x, "id")).max().unwrap_or(0) + 1;
+                let n = p.root.elems().map(|x| number(x, "id")).max().unwrap_or(0).min(i32::MAX as i64) + 1;
                 m.next_note[end as usize] = m.next_note[end as usize].max(n);
             }
         }

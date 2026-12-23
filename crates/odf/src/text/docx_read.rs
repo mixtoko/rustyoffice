@@ -65,8 +65,10 @@ struct L<'b, 'p> {
     open_comments: std::collections::HashSet<String>,
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
+    clearing: render::look::Clearing,
     charts: crate::chart::Budget,
     objects: crate::objects::Objects,
+    signatures: ooxml::signature_line::Pictures<usize>,
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
@@ -129,8 +131,10 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         open_comments: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
+        clearing: Default::default(),
         charts: Default::default(),
         objects: Default::default(),
+        signatures: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
         theme: None,
@@ -170,8 +174,12 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     }
     blocks.extend(l.index.take().map(Block::Index));
     let end = body.child("w:sectPr");
+    let nothing = end.is_none() && blocks.is_empty() && !l.doc.sections.is_empty();
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
-    l.doc.sections.push(s);
+    // The last paragraph may end a section with nothing after it: there is not one more.
+    if !nothing {
+        l.doc.sections.push(s);
+    }
     let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     super::references::warn_uncited(&mut l.doc);
     for s in &mut l.doc.sections {
@@ -235,6 +243,11 @@ impl L<'_, '_> {
         self.doc.merge_source = Some(MergeSource { url: r.target, sheet });
     }
     fn prepare(&mut self) {
+        if let Some(t) = self.q.font_table(&self.rels) {
+            let (fonts, told) = super::fonts::from_docx(&t);
+            self.doc.fonts = fonts;
+            told.iter().for_each(|s| self.doc.warn(s));
+        }
         self.theme_path = self.of_kind("theme");
         if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
@@ -918,7 +931,13 @@ impl L<'_, '_> {
                                 *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
                             }
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
-                            o.push(Ins::Field { field: c, text: texts(&v), pc });
+                            // Its change goes around it: inside there is only its last result.
+                            let change = v.iter().position(|i| matches!(i, Ins::ChangeStart { .. })).filter(|_| matches!(v.last(), Some(Ins::ChangeEnd(_))) && v.iter().filter(|i| matches!(i, Ins::ChangeStart { .. })).count() == 1);
+                            let text = texts(&v);
+                            let end = v.pop().filter(|_| change.is_some());
+                            o.extend(change.map(|k| v.swap_remove(k)));
+                            o.push(Ins::Field { field: c, text, pc });
+                            o.extend(end);
                         }
                         None => o.extend(v),
                     }
@@ -1262,6 +1281,20 @@ impl L<'_, '_> {
         let d = r.target.clone();
         self.medium_at(d)
     }
+    /// The picture of an `a:blip`, without its transparent colour, which ODT does not know of.
+    fn blip(&mut self, b: &E, clear: Option<[u8; 3]>) -> Option<usize> {
+        let id = b.attr("r:embed")?;
+        let part = self.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone());
+        let (Some(c), Some(part)) = (clear, part) else { return self.middle(id) };
+        let k = format!("\0{c:02x?} {part}");
+        if let Some(i) = self.media.get(&k) {
+            return Some(*i);
+        }
+        let Some(p) = self.q.part(&part).ok().and_then(|b| self.clearing.of(&b, c)) else { return self.medium_at(part) };
+        self.doc.media.push((format!("imagen{}.png", self.doc.media.len() + 1), p));
+        self.media.insert(k, self.doc.media.len() - 1);
+        Some(self.doc.media.len() - 1)
+    }
     /// Index of the picture in that part.
     fn medium_at(&mut self, d: String) -> Option<usize> {
         if let Some(i) = self.media.get(&d) {
@@ -1276,6 +1309,19 @@ impl L<'_, '_> {
     }
 
     fn drawing(&mut self, d: &E) -> Option<Ins> {
+        let mut i = self.drawn(d)?;
+        if let (Ins::Figure(f), Some(e)) = (&mut i, d.child("wp:inline").and_then(|l| l.child("wp:effectExtent"))) {
+            // LibreOffice looks at that of a picture only if it has an effect.
+            let counts = f.shape.bbox.rot == 0. && d.find("pic:pic").filter(|_| d.find("wpg:wgp").is_none()).is_none_or(|p| p.path(&["pic:spPr", "a:effectLst"]).is_some_and(|e| e.elems().next().is_some()));
+            if counts {
+                for (v, k) in f.room.iter_mut().zip(["t", "r", "b", "l"]) {
+                    *v += e.attr(k).and_then(emu).unwrap_or(0.).clamp(0., 500.);
+                }
+            }
+        }
+        Some(i)
+    }
+    fn drawn(&mut self, d: &E) -> Option<Ins> {
         let frame = d.elems().find(|x| x.is("wp:inline") || x.is("wp:anchor"))?;
         let ext = frame.child("wp:extent");
         let width = ext.and_then(|e| e.attr("cx")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
@@ -1335,12 +1381,13 @@ impl L<'_, '_> {
         let gd = frame.path(&["a:graphic", "a:graphicData"])?;
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
             let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
+            let look = super::typography::dml_look(b);
             let middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
                 Some(d) => self.medium_at(d)?,
-                None => self.middle(b.attr("r:embed")?)?,
+                None => self.blip(b, look.clear)?,
             };
-            let look = super::typography::dml_look(b);
             let washout = look.washed();
+            let map = crate::image_map::of_word(frame.child("wp:docPr"));
             // Cropped, turned or with a border, it is more than a picture.
             let pic = gd.child("pic:pic")?;
             let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
@@ -1349,12 +1396,15 @@ impl L<'_, '_> {
             let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").is_some());
             if (cut || turned || bordered) && !washout {
                 let name = frame.child("wp:docPr").and_then(|d| d.attr("name")).unwrap_or("").to_string();
-                if let Some(f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
+                if let Some(mut f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
+                    if let Ins::Figure(f) = &mut f {
+                        f.shape.map = map;
+                    }
                     return Some(f);
                 }
             }
             let name = if washout { String::new() } else { super::model::picture_name(&name) };
-            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             let text = w.path(&["wps:txbx", "w:txbxContent"]);
@@ -1388,7 +1438,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default() }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default(), signature: None, map: None }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1478,9 +1528,21 @@ impl L<'_, '_> {
             let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
             return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None })));
         }
-        let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
-        let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default() })))
+        let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
+        let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
+        let middle = match (self.middle(rid), &signature) {
+            (Some(m), _) => m,
+            // LibreOffice may leave it without its picture.
+            (None, Some(l)) => {
+                let media = &mut self.doc.media;
+                self.signatures.of(l, |b| {
+                    media.push((format!("imagen{}.emf", media.len() + 1), b));
+                    media.len() - 1
+                })
+            }
+            _ => return None,
+        };
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" || signature.is_some() { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None })))
     }
 
     // ---------- Tables ----------
@@ -1570,6 +1632,10 @@ impl L<'_, '_> {
                 }
                 row.header = p.child("w:tblHeader").is_some_and(active);
                 row.cant_split = p.child("w:cantSplit").is_some_and(active);
+                row.mark = [("w:del", ChangeKind::Deleted), ("w:ins", ChangeKind::Insertion)].into_iter().find_map(|(n, kind)| {
+                    let m = p.child(n)?;
+                    Some(Box::new(Mark { kind, author: m.attr("w:author").unwrap_or("").into(), date: m.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
+                });
                 before = val(p, "w:gridBefore").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(63);
             }
             if before > 0 {

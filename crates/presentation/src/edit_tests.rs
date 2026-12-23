@@ -157,6 +157,14 @@ fn text_with_format_and_bullets() {
     assert!(s.contains("C00000") && s.contains("b=\"1\"") && s.contains("algn=\"r\"") && s.contains("lvl=\"1\"") && s.contains("buChar"), "{s}");
     let p = reread(b);
     assert_eq!(p.pages[0].text(), "Hola mundo\n•\tsegunda\n");
+    // One without bullets that says its own indent moves too, and back.
+    e.paragraphs(0, f, c, 0, 0, ParaFormat::Indent { left: Some(10.), first: Some(0.) }, &[(0, 0)]).unwrap();
+    let mut left = |d: i32, level: u8| {
+        e.paragraphs(0, f, c, 0, 0, ParaFormat::Level(d), &[(level as usize, 0)]).unwrap();
+        let s = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+        s.split("marL=\"").nth(1).and_then(|x| x.split('"').next()).unwrap().to_string()
+    };
+    assert_eq!([left(1, 0), left(1, 1), left(-1, 2), left(-1, 1), left(-1, 0)], ["584200", "1041400", "584200", "127000", "127000"]);
     // Typing in a shape without text creates its body.
     let r = e.insert_shape(0, 2, [0., 0., 100., 100.]).unwrap();
     let (c2, _) = e.write(0, r, 0, P0, P0, "Dentro", &[]).unwrap();
@@ -164,6 +172,46 @@ fn text_with_format_and_bullets() {
     let (o, fv) = e.draw_shape(0, r, &mut Fonts::default()).unwrap();
     assert_eq!(fv.id, r);
     assert!(o.iter().any(|o| matches!(o, Command::Text { .. })));
+}
+
+/// Copied letters keep their format, level, bullets and links, on another slide too.
+#[test]
+fn copied_text_goes_with_its_format() {
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, _) = e.write(0, f, c, P0, P0, "Hola mundo\nsegunda\ntercera", &[]).unwrap();
+    let at = |p, i| BodyPos { p, i };
+    e.format_value(0, f, c, at(0, 5), at(0, 10), &TextFormat::Bold(true)).unwrap();
+    e.paragraphs(0, f, c, 1, 1, ParaFormat::Bullet(1), &[(0, 0)]).unwrap();
+    e.paragraphs(0, f, c, 1, 1, ParaFormat::Level(1), &[(0, 1)]).unwrap();
+    let c = e.link(0, f, c, at(2, 0), at(2, 7), Some(&crate::ClickAction::Web("https://example.org/a".into()))).unwrap();
+    // From the middle of the first word in bold to the middle of the link.
+    let clip = e.copy_text(0, c, at(0, 7), at(2, 4)).unwrap();
+    assert_eq!(clip.text, "ndo\nsegunda\nterc");
+    let before = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    // In another slide, in the middle of a text.
+    e.duplicate(0).unwrap();
+    let r = e.insert_text_box(1, [100., 300., 300., 80.]).unwrap();
+    let (c2, _) = e.write(1, r, 0, P0, P0, "AB", &[]).unwrap();
+    let (c2, end) = e.paste_text(1, r, c2, at(0, 1), at(0, 1), &clip).unwrap();
+    assert_eq!((e.lines_of(1, c2).unwrap(), end), (vec!["Ando".to_string(), "segunda".into(), "tercB".into()], at(2, 4)));
+    assert_eq!(e.link_range(1, c2, at(2, 2)).map(|l| (l.0, l.1, l.2)), Some((crate::ClickAction::Web("https://example.org/a".into()), at(2, 0), at(2, 4))));
+    let bytes = e.bytes().unwrap();
+    let slide = |n: &str| part(&bytes, n);
+    let new = ["ppt/slides/slide1.xml", "ppt/slides/slide2.xml"].map(slide).into_iter().find(|s| s.contains("tercB") || s.contains(">terc<")).unwrap();
+    let boxed = &new[new.find("txBox=").unwrap()..];
+    assert!(boxed.contains("buChar") && boxed.contains("lvl=\"1\""), "{boxed}");
+    assert_eq!(boxed.matches("b=\"1\"").count(), 1, "{boxed}");
+    assert_eq!(part(&bytes, "ppt/slides/slide1.xml"), before, "copying changes nothing");
+    // Over a whole text, as when it is cut and pasted back.
+    let all = e.copy_text(0, c, P0, at(2, 7)).unwrap();
+    let (c, end) = e.paste_text(0, f, c, P0, at(2, 7), &all).unwrap();
+    assert_eq!(end, at(2, 7));
+    assert_eq!(e.copy_text(0, c, P0, at(2, 7)).unwrap().text, all.text);
+    let again = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    for x in ["b=\"1\"", "lvl=\"1\"", "buChar", "hlinkClick"] {
+        assert_eq!(again.matches(x).count(), before.matches(x).count(), "{x}");
+    }
 }
 
 #[test]
@@ -189,6 +237,26 @@ fn links_set_read_and_removed() {
     e.link(0, f, c, a, b, None).unwrap();
     assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }), None);
     assert!(reread(e.bytes().unwrap()).pages[0].links.is_empty());
+}
+
+#[test]
+fn a_link_takes_the_colour_it_is_given() {
+    use crate::text_edit::TextFormat;
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, end) = e.write(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
+    let c = e.link(0, f, c, P0, end, Some(&crate::ClickAction::Web("https://example.org".into()))).unwrap();
+    let ink = |e: &mut Editor| reread(e.bytes().unwrap()).pages[0].commands.iter().find_map(|c| if let Command::Text { color, .. } = c { Some(*color) } else { None }).unwrap();
+    let theirs = ink(&mut e);
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(Some(0x00AA00))).unwrap();
+    assert_eq!(ink(&mut e), 0x00AA00);
+    // Another colour does not say it twice, and it stays when the link goes somewhere else.
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(Some(0xAA0000))).unwrap();
+    e.link(0, f, c, P0, end, Some(&crate::ClickAction::Web("https://example.org/b".into()))).unwrap();
+    let x = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert_eq!((ink(&mut e), x.matches("hlinkClr").count()), (0xAA0000, x.matches("<a:hlinkClick").count()));
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(None)).unwrap();
+    assert!(ink(&mut e) == theirs && !part(&e.bytes().unwrap(), "ppt/slides/slide1.xml").contains("extLst><a:ext uri=\"{A12"));
 }
 
 #[test]
@@ -338,4 +406,47 @@ fn what_changes_nothing_is_not_a_change() {
     // What can be done again still can.
     e.z_order(0, &[id], true).unwrap();
     assert!(e.can().1);
+}
+
+#[test]
+fn macros_are_said_not_to_run_and_kept() {
+    let mut q = Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    q.set("ppt/vbaProject.bin", vec![1; 9]);
+    let b = q.write().unwrap();
+    assert_eq!(reread(b.clone()).warnings, ["las macros no se ejecutan; se conservan al guardar en este formato"]);
+    let mut e = Editor::new(b).unwrap();
+    write(&mut e, 0, "hola");
+    assert_eq!(part_bytes(&e.bytes().unwrap(), "ppt/vbaProject.bin"), vec![1; 9]);
+}
+fn part_bytes(b: &[u8], n: &str) -> Vec<u8> {
+    Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()
+}
+
+/// What can be undone has a limit by its size and by its number, and a change made of several goes
+/// on being one when it is reached.
+#[test]
+fn undo_is_limited_and_groups_are_still_one() {
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    let moved = |e: &mut Editor, i: usize| e.set_boxes(0, &[(id, [10., 10. + i as f32, 50., 50.])]);
+    (1..600).for_each(|i| moved(&mut e, i).unwrap());
+    assert_eq!(e.done.len(), 500);
+    let place = |e: &mut Editor| e.draw(0, &mut Fonts::default()).unwrap().1.into_iter().find(|x| x.id == id).unwrap().bbox[1];
+    e.group(|e| (700..710).try_for_each(|i| moved(e, i))).unwrap();
+    assert_eq!((e.done.len(), place(&mut e)), (500, 719.));
+    assert!(e.undo(false));
+    assert_eq!(place(&mut e), 609.);
+    assert!(e.undo(true));
+    // More changes in one than the steps that are kept.
+    e.group(|e| (1000..1600).try_for_each(|i| moved(e, i))).unwrap();
+    assert_eq!(place(&mut e), 1609.);
+    assert!(e.undo(false));
+    assert_eq!(place(&mut e), 719.);
+    let n = e.done.len();
+    assert!(e.all_or_nothing(|e| (2000..2600).try_for_each(|i| moved(e, i)).and(Err("no".into()))).is_err());
+    assert_eq!((e.done.len(), place(&mut e)), (n, 719.));
+    let each = e.done[200].weight;
+    assert!(each > 1000, "{each}");
+    e.forget_old_steps(each * 10);
+    assert!((9..=12).contains(&e.done.len()), "{}", e.done.len());
 }

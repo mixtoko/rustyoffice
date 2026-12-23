@@ -314,3 +314,62 @@ fn table_properties_not_touched_stay_as_they_were() {
         assert!(x.contains(&format!("w:tblW w:w=\"{v}\" w:type=\"pct\"")) && x.contains("w:jc w:val=\"center\"") && x.matches("<w:tblHeader w:val=\"1\"/>").count() == 120, "{}", &x[..1500]);
     }
 }
+
+#[test]
+fn the_title_of_the_alphabetical_index_stays() {
+    let page = |_: u32| Some(1);
+    let mut e = editor_with(&format!("{}{}", p("Las manzanas"), p("Fin")));
+    let s = at(e.start().p, 3);
+    e.insert_index_entry(s, "manzana", "").unwrap();
+    e.insert_alphabetical_index(s, "Mis palabras", true, &page).unwrap();
+    for _ in 0..2 {
+        let s = (e.start(), e.start());
+        e.update_all(s, &page).unwrap();
+        assert_eq!(texts(&e), ["Mis palabras", "M", "manzana, 1", "Las manzanas", "Fin"]);
+        assert_eq!(e.alphabetical_index_title().as_deref(), Some("Mis palabras"));
+        let x = part(&mut e, "word/document.xml");
+        assert_eq!((x.matches("INDEX").count(), x.matches("w:val=\"28\"").count()), (1, 1), "{x}");
+    }
+    // Before the field, which is all that Word makes again; also the one of a file with it inside.
+    let after = |e: &mut Editor| {
+        let x = part(e, "word/document.xml");
+        assert!(x.find("Mis palabras") < x.find("INDEX") && x.contains("docPartGallery w:val=\"Index\""), "{x}");
+        assert_eq!(x.matches("Mis palabras").count(), 1);
+    };
+    after(&mut e);
+    let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
+    let old = format!("<w:p>{}<w:r><w:instrText> INDEX \\e \", \" </w:instrText></w:r>{}<w:r><w:t>Mis palabras</w:t></w:r></w:p><w:p><w:pPr><w:ind w:left=\"220\" w:hanging=\"220\"/></w:pPr><w:r><w:t>uva, 3</w:t></w:r>{}</w:p>{}", fc("begin"), fc("separate"), fc("end"), p("Fin"));
+    let mut f = editor_with(&old);
+    let s = (f.start(), f.start());
+    let last = f.neighbor(f.neighbor(s.0.p, 1).unwrap(), 1).unwrap();
+    f.insert_index_entry(at(last, 3), "uva", "").unwrap();
+    for _ in 0..2 {
+        f.insert_alphabetical_index(s, "Mis palabras", false, &page).unwrap();
+        assert_eq!(texts(&f), ["Mis palabras", "uva, 1", "Fin"]);
+        after(&mut f);
+    }
+    // Without a title or without letters nothing of the index is taken for one.
+    for letters in [true, false] {
+        let s = (e.start(), e.start());
+        e.insert_alphabetical_index(s, "", letters, &page).unwrap();
+        e.update_all(s, &page).unwrap();
+        assert_eq!(texts(&e).len(), if letters { 4 } else { 3 });
+        assert_eq!(e.alphabetical_index_title(), None);
+    }
+}
+
+/// An index at the end of a control with more text: only the paragraph before it may be its title.
+#[test]
+fn the_text_before_an_index_in_a_control_stays() {
+    let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
+    let index = format!("<w:p>{}<w:r><w:instrText> INDEX \\e \", \" </w:instrText></w:r>{}<w:r><w:t>uva, 3</w:t></w:r>{}</w:p>", fc("begin"), fc("separate"), fc("end"));
+    let body = format!("<w:sdt><w:sdtPr/><w:sdtContent>{}{}{}{index}</w:sdtContent></w:sdt>{}", p("Uno"), p("Dos"), p("Tres"), p("Fin"));
+    for title in ["Tres", "Otro"] {
+        let mut e = editor_with(&body);
+        let s = (e.start(), e.start());
+        e.insert_index_entry(s, "uva", "").unwrap();
+        assert_eq!(e.alphabetical_index_title().as_deref(), Some("Tres"));
+        e.insert_alphabetical_index(s, title, false, &|_| Some(1)).unwrap();
+        assert_eq!(texts(&e), ["Uno", "Dos", title, "uva, 1", "Fin"]);
+    }
+}

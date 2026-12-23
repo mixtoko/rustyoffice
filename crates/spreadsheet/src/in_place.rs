@@ -1,9 +1,232 @@
-//! Moving the rows and columns of a sheet that is not in its part yet, as one made from a CSV: with
-//! nothing but cells there is nothing else to fix, and there is no need to write it and read it again.
+//! Changes that move cells or rename what formulas read, made in the workbook itself.
+//!
+//! What is in the parts of the package besides the cells is always fixed (see `structure`) and read again.
+//! The cells are not: reading them takes longer than all the rest together. What would be done to them in
+//! their part is done here to the ones there are, and when in doubt they are read again. Their part is
+//! written when it is needed (see `later`).
+//!
+//! A sheet that is not in its part yet, as one made from a CSV, has nothing else to fix nor to read.
 use crate::edit::{Axis2, Editor, R};
-use crate::structure::{fix, move_range, Op};
-use crate::{Axis, Cell, Formula, Kind, Range, Row, Sheet, Workbook, MAX_COLS};
+use crate::functions::shift;
+use crate::structure::{fix, move_range, place, stretches, Op};
+use crate::{Axis, Cell, Formula, Kind, Range, Row, SharedStrings, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use ooxml::Package;
+use std::collections::HashMap;
 use std::sync::Arc;
+
+/// What does not need to be read again.
+#[derive(Default)]
+pub(crate) struct Kept {
+    pub(crate) texts: Option<Arc<SharedStrings>>,
+    /// Sheets with their cells as they are in the part, by its name.
+    pub(crate) sheets: HashMap<String, Arc<Sheet>>,
+}
+
+/// The XML of a sheet without its rows. `None`: better to read it whole.
+pub(crate) fn without_cells(q: &mut Package, part: &str) -> Option<String> {
+    let b = q.shared(part).ok()?;
+    let s = std::str::from_utf8(&b).ok()?;
+    let p = crate::chunks::split(s).ok()?;
+    // A broken file may have two.
+    let second = format!("<{}sheetData", p.pre);
+    (!p.after.contains(&second) && !p.rows.contains(&second)).then(|| format!("{}<{}sheetData/>{}", p.before, p.pre, p.after))
+}
+
+impl Sheet {
+    /// Takes the cells of another one, and what the file says in their rows.
+    pub(crate) fn adopt(&mut self, old: Arc<Sheet>) {
+        let mut old = Arc::unwrap_or_clone(old);
+        old.previous_heights.retain(|f, _| old.height.own(*f) == Some(0.));
+        self.height = Axis::new(self.height.default, old.height.list().collect());
+        self.used = used(&old);
+        (self.rows, self.cells, self.texts) = (old.rows, old.cells, old.texts);
+        (self.formulas, self.bases, self.no_value) = (old.formulas, old.bases, old.no_value);
+        (self.arrays, self.data_tables) = (old.arrays, old.data_tables);
+        (self.fixed_heights, self.previous_heights) = (old.fixed_heights, old.previous_heights);
+        (self.outline.rows, self.outline.collapsed_rows) = (old.outline.rows, old.outline.collapsed_rows);
+    }
+}
+
+impl Editor {
+    /// What can be kept to read the package again, now that everything is written in it.
+    pub(crate) fn kept(&mut self, l: &Workbook) -> Kept {
+        let (unknown, copied) = (std::mem::take(&mut self.unknown), self.copied.take());
+        if l.sheets.len() != self.parts.len() {
+            return Kept::default();
+        }
+        // Where only the rows of the file are seen, those that are new in it appear.
+        let known = |x: &(&String, &Arc<Sheet>)| x.1.loaded && !x.1.truncated && x.1.listed_height.is_none() && !unknown.contains(x.0);
+        // A part in two places of the list is only in a broken file.
+        let mut sheets = HashMap::new();
+        for (p, h) in self.parts.iter().zip(&l.sheets).filter(known) {
+            sheets.insert(p.clone(), h.clone());
+        }
+        if let Some((h, new)) = copied.and_then(|(p, new)| Some((sheets.get(&p)?.clone(), new))) {
+            sheets.insert(new, h);
+        }
+        Kept { texts: Some(l.texts.clone()), sheets }
+    }
+}
+
+/// Whether `operate` leaves the cells of a sheet as reading its part would after the same operation.
+/// `own`: it is the sheet whose rows or columns move. `says_height`: its part says how tall a row is.
+pub(crate) fn can(l: &Workbook, i: usize, own: bool, op: &Op, says_height: &dyn Fn(u32) -> bool) -> bool {
+    let h = &l.sheets[i];
+    if h.truncated || own && op.moves() && !h.data_tables.is_empty() {
+        return false;
+    }
+    // A cell twice, or out of its place, is only in a broken file.
+    if !h.rows.is_sorted_by(|a, b| a.num < b.num) || (0..h.rows.len()).any(|r| !h.row_range(r).is_sorted_by(|a, b| a.col < b.col)) {
+        return false;
+    }
+    let mut last = None;
+    for (_, _, t) in &h.formulas {
+        if let Formula::Shared(k) = t {
+            if last != Some(*k) && !h.bases.get(k).is_some_and(|b| b.2.len() <= 4 * 8192) {
+                return false;
+            }
+            last = Some(*k);
+        }
+    }
+    if !own || !op.moves() {
+        return true;
+    }
+    // Rows without a height of their own in the file are as tall as what is left in them.
+    let mut rows: Vec<u32> = vec![];
+    if let Op::Shift { axis: Axis2::Columns, en, n } = op {
+        if *n < 0 {
+            let gone = Range { f0: 0, c0: *en, f1: MAX_ROWS - 1, c1: (*en as i64 - n - 1).min(MAX_COLS as i64 - 1) as u32 };
+            let tall = |c: &Cell| c.kind != Kind::Blank && crate::reader::auto_height(&l.styles, &l.texts, h, c, h.width.size(c.col as u32)) as f64 > h.height.default;
+            rows.extend(h.in_range(gone).filter(|x| tall(x.1)).map(|x| x.0).take(MAX_DOUBTS + 1));
+        }
+        rows.extend(h.merged.iter().filter(|m| m.f0 == m.f1 && move_range(**m, op).is_some_and(|r| r.c1 - r.c0 != m.c1 - m.c0)).map(|m| m.f0).take(MAX_DOUBTS + 1));
+    } else {
+        rows.extend(h.merged.iter().filter(|m| m.f0 < m.f1 && move_range(**m, op).is_some_and(|r| r.f0 == r.f1)).flat_map(|m| [m.f0, m.f1]).take(MAX_DOUBTS + 1));
+    }
+    rows.dedup();
+    rows.len() <= MAX_DOUBTS && rows.iter().all(|f| says_height(*f))
+}
+const MAX_DOUBTS: usize = 50;
+/// The part says how tall that row is.
+pub(crate) fn says_height(s: &str, f: u32) -> bool {
+    let r = format!("row r=\"{}\"", f + 1);
+    s.find(&r).and_then(|i| s[i..].split('>').next()).is_some_and(|t| crate::chunks::attributes(&t[3..]).any(|a| a.0 == "ht"))
+}
+
+/// Whether some formula of a sheet is written in another way after `op`.
+pub(crate) fn any_changes(h: &Sheet, own: bool, name: &str, op: &Op) -> bool {
+    h.truncated
+        || !h.loaded
+        || h.formulas.iter().any(|(f, c, t)| match t {
+            Formula::Own(t) => fix(t, own, name, op).is_some(),
+            // Each one may read other cells.
+            Formula::Shared(k) => !h.bases.get(k).is_some_and(|b| !b.2.contains('!')) && h.formula(*f, *c as u32).is_none_or(|t| fix(&t, own, name, op).is_some()),
+        })
+}
+
+/// Does to the cells of sheet `i` what `structure` does to its rows in its part.
+pub(crate) fn operate(l: &mut Workbook, i: usize, own: bool, name: &str, op: &Op) {
+    let books = l.books.clone();
+    let h = Arc::make_mut(&mut l.sheets[i]);
+    let moves = own && op.moves();
+    let old = std::mem::take(&mut h.formulas);
+    let bases = std::mem::take(&mut h.bases);
+    let new = |v: &[(u32, u16, Formula)]| -> Vec<(u32, u16, Formula)> {
+        let mut o = Vec::with_capacity(v.len());
+        for (f, c, t) in v {
+            let Some((nf, nc)) = (if moves { place(op, *f, *c as u32) } else { Some((*f, *c as u32)) }) else { continue };
+            // In the part, shared ones are written whole.
+            let t = match t {
+                Formula::Own(t) => fix(t, own, name, op).map_or_else(|| t.clone(), |t| as_read(t).into()),
+                Formula::Shared(k) => {
+                    let (bf, bc, t) = &bases[k];
+                    let t = shift(t, *f as i64 - *bf as i64, *c as i64 - *bc as i64);
+                    as_read(fix(&t, own, name, op).unwrap_or(t)).into()
+                }
+            };
+            o.push((nf, nc as u16, Formula::Own(t)));
+        }
+        o
+    };
+    h.formulas = in_threads(&old, &new);
+    if moves {
+        match op {
+            Op::Shift { axis: Axis2::Columns, .. } => move_columns(h, op),
+            _ => move_rows(h, op),
+        }
+        if !h.arrays.is_empty() || !h.arrays.left.is_empty() {
+            let old = std::mem::take(&mut h.arrays);
+            h.arrays.left = old.left.iter().filter_map(|p| place(op, p.0, p.1)).collect();
+            for a in old.iter() {
+                if let Some(range) = move_range(a.range, op) {
+                    h.arrays.set((range.f0, range.c0), Some(crate::arrays::Array { range, ..*a }));
+                }
+            }
+        }
+        h.no_value = std::mem::take(&mut h.no_value).into_iter().filter_map(|p| place(op, p.0, p.1)).collect();
+        h.used = used(h);
+    }
+    // Without a result, they show the formula.
+    for (f, c) in h.no_value.clone() {
+        let Some(t) = h.formula(f, c) else { continue };
+        let datum = h.save_text(&format!("={}", books.local(&t)));
+        if let Some(x) = h.cell_mut(f, c) {
+            (x.kind, x.datum) = (Kind::Inline, datum);
+        }
+    }
+}
+/// A formula as the reader leaves it.
+fn as_read(t: String) -> String {
+    let t = crate::sheet_span::quoted(&t).unwrap_or(t);
+    if t.contains('_') { crate::arrays::known_names(t) } else { t }
+}
+/// The same for many formulas, shared out among several threads.
+fn in_threads<T: Sync, U: Send>(v: &[T], f: &(impl Fn(&[T]) -> Vec<U> + Sync)) -> Vec<U> {
+    let threads = if v.len() < 10_000 { 1 } else { crate::dump::threads() };
+    if threads < 2 {
+        return f(v);
+    }
+    std::thread::scope(|s| {
+        let hs: Vec<_> = v.chunks(v.len().div_ceil(threads)).map(|v| s.spawn(move || f(v))).collect();
+        let mut o = Vec::with_capacity(v.len());
+        hs.into_iter().for_each(|h| o.extend(h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))));
+        o
+    })
+}
+fn move_rows(h: &mut Sheet, op: &Op) {
+    let to = |f: u32| place(op, f, 0).map(|p| p.0);
+    // The cells of the ones that go stay where they are, of nobody.
+    h.rows.retain_mut(|r| to(r.num).map(|f| r.num = f).is_some());
+    let moved = |a: u32, b: u32| stretches(op, a, b);
+    let heights = h.height.list().flat_map(|(a, b, t)| moved(a, b).into_iter().map(move |(a, b)| (a, b, t))).collect();
+    h.height = Axis::new(h.height.default, heights);
+    h.fixed_heights = std::mem::take(&mut h.fixed_heights).into_iter().filter_map(to).collect();
+    h.previous_heights = std::mem::take(&mut h.previous_heights).into_iter().filter_map(|(f, t)| Some((to(f)?, t))).collect();
+    h.outline.rows = h.outline.rows.moved(moved);
+    h.outline.collapsed_rows = std::mem::take(&mut h.outline.collapsed_rows).into_iter().filter_map(to).collect();
+}
+fn move_columns(h: &mut Sheet, op: &Op) {
+    let (rows, cells) = (std::mem::take(&mut h.rows), std::mem::take(&mut h.cells));
+    h.cells.reserve_exact(cells.len());
+    h.rows.reserve_exact(rows.len());
+    // The same for all the rows.
+    let wide = cells.iter().map(|c| c.col as usize + 1).max().unwrap_or(0);
+    let to: Vec<Option<u16>> = (0..wide as u32).map(|c| place(op, 0, c).map(|p| p.1 as u16)).collect();
+    // The last shared cells: where they were and where they are.
+    let mut shared: Option<(u32, Row)> = None;
+    for r in rows {
+        if let Some((_, x)) = shared.filter(|x| r.is_shared() && x.0 == r.begin) {
+            h.rows.push(x.like(&r));
+            continue;
+        }
+        h.rows.push(r.alone(h.cells.len() as u32));
+        h.cells.extend(cells[r.range()].iter().filter_map(|c| Some(Cell { col: to[c.col as usize]?, ..*c })));
+        h.end_row();
+        if r.is_shared() {
+            shared = h.share_last().map(|x| (r.begin, x));
+        }
+    }
+}
 
 impl Editor {
     /// The sheet only has cells and widths, and none of it has been written yet.
@@ -142,6 +365,72 @@ fn used(h: &Sheet) -> (u32, u32) {
         }
     }
     u
+}
+
+/// `a`, with the cells there were, is the workbook that is read whole. The results may still be to
+/// come: the ones that the file does not have are computed when it is read.
+#[cfg(test)]
+pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
+    use std::collections::BTreeSet;
+    let lines = |h: &Sheet, unknown: bool| {
+        let mut h = h.clone();
+        // The file does not say it of a hidden one.
+        let height = h.height.clone();
+        h.fixed_heights.retain(|f| height.size(*f) > 0.);
+        (h.rows, h.cells, h.texts, h.formulas, h.bases) = Default::default();
+        (h.arrays, h.height, h.no_value, h.previous_heights) = (Default::default(), Axis::new(h.height.default, vec![]), Default::default(), Default::default());
+        h.warnings.clear();
+        // What an array without a result had is still in the file.
+        if unknown {
+            h.used = (0, 0);
+        }
+        format!("{h:#?}")
+    };
+    assert_eq!(a.sheets.len(), b.sheets.len());
+    for (x, y) in a.sheets.iter().zip(&b.sheets) {
+        let some = |h: &Sheet| h.arrays.iter().any(|a| h.no_value.contains(&a.anchor()));
+        let unknown = some(x) || some(y);
+        let (p, q) = (lines(x, unknown), lines(y, unknown));
+        if let Some((n, (_, r))) = p.lines().zip(q.lines()).enumerate().find(|(_, (p, q))| !results && p != q) {
+            panic!("«{}»: {} is not {r}", x.name, p.lines().skip(n.saturating_sub(4)).take(5).collect::<String>());
+        }
+        let unknown = |f: u32, c: &Cell| !c.formula && [x, y].iter().any(|h| h.arrays.covering(f, c.col as u32).is_some_and(|a| h.no_value.contains(&a.anchor())));
+        let every = |h: &Sheet| -> BTreeSet<(u32, u32)> {
+            (0..h.rows.len()).flat_map(|i| h.row_range(i).iter().filter(move |c| (c.kind != Kind::Blank || c.style != 0 || c.formula) && !unknown(h.rows[i].num, c)).map(move |c| (h.rows[i].num, c.col as u32))).collect()
+        };
+        if let Some((f, c)) = every(x).symmetric_difference(&every(y)).next() {
+            let see = |h: &Sheet| format!("{:?} {:?} {:?} {}", h.cell(*f, *c), h.formula(*f, *c), h.arrays.at(*f, *c).map(|a| (a.range, h.no_value.contains(&a.anchor()))), h.style_without(*f, *c));
+            panic!("«{}» {}: {} {}", x.name, Range::single(*f, *c).a1(), see(x), see(y));
+        }
+        for (f, c) in every(x) {
+            // Those without a result are tried again when reading.
+            let results = results && ![x, y].iter().any(|h| h.no_value.contains(&(f, c)));
+            let see = |l: &Workbook, h: &Sheet| {
+                let k = *h.cell(f, c).unwrap();
+                let t = h.formula(f, c).map(crate::arrays::known_names);
+                let value = if l.raw(h, &k).is_empty() && matches!(k.kind, Kind::Num | Kind::Bool | Kind::Error) { format!("{}", k.datum) } else { l.raw(h, &k).to_string() };
+                let kind = if k.kind == Kind::SharedStr { Kind::Inline } else { k.kind };
+                let (kind, value) = if k.formula && !results { (Kind::Blank, String::new()) } else { (kind, value) };
+                format!("{kind:?} {value} {} {t:?} {} {:?} {:?}", k.style, results && h.no_value.contains(&(f, c)), h.arrays.at(f, c).map(|a| (a.range, a.fill)), l.rich_runs(&k).map(<[_]>::len))
+            };
+            assert_eq!(see(a, x), see(b, y), "{} {}", x.name, Range::single(f, c).a1());
+        }
+        if results {
+            continue;
+        }
+        let shape = |h: &Sheet| h.rows.iter().filter(|r| r.style().is_some()).map(|r| (r.num, r.style())).collect::<Vec<_>>();
+        assert_eq!(shape(x), shape(y));
+        for f in 0..x.used.0 + 40 {
+            let (p, q) = (x.height.size(f), y.height.size(f));
+            // Nor do they follow the lines of a result, or of what is sorted.
+            if p > 0. && q > 0. && x.fixed_heights.binary_search(&f).is_err() && y.row(f).iter().any(|c| c.kind != Kind::Blank && (b.styles.style(c.style).wrap_text || b.styles.style(c.style).rotation != 0)) {
+                continue;
+            }
+            // Rows are never made shorter while the workbook is open.
+            assert!((p - q).abs() < 0.1 || p > q && q > 0. && x.fixed_heights.binary_search(&f).is_err(), "{} row {}: {p} {q}", x.name, f + 1);
+        }
+        assert!(x.previous_heights.iter().map(|p| *p.0).eq(y.previous_heights.iter().map(|p| *p.0)), "{:?} {:?}", x.previous_heights, y.previous_heights);
+    }
 }
 
 #[cfg(test)]

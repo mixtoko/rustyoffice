@@ -583,7 +583,19 @@ impl App {
     pub(super) fn curve_release(&mut self, g: Grab) {
         let Some(v) = self.slides() else { return };
         match g {
-            Grab::Pen => {}
+            // Dragging the first side of straight lines draws it.
+            Grab::Pen => {
+                let (x, y) = self.mouse;
+                if (x - self.pressed.0).abs() < 3. && (y - self.pressed.1).abs() < 3. {
+                    return;
+                }
+                let Some(v) = self.slides() else { return };
+                let at = v.pen_place((x, y), v.extra.mods.shift);
+                if let Some(p) = v.extra.curves.pen.as_mut().filter(|p| p.kind != 0 && p.nodes.len() < MAX_NODES) {
+                    p.nodes.push(Node::corner(at));
+                    p.mouse = at;
+                }
+            }
             Grab::Nodes { d, .. } => {
                 if d != (0., 0.) {
                     self.change_points(|p| p.curve.move_nodes(&p.sel, f64s(d)));
@@ -644,7 +656,7 @@ impl App {
         v.sync_points();
         let grid = v.grid();
         let Some(p) = &mut v.extra.curves.points else { return false };
-        let step = if m.alt || m.ctrl { 1. } else if grid { units::grid_step() as f64 } else { 7.2 };
+        let step = if m.alt { 1. / v.position.k.max(0.01) } else if m.ctrl { 1. } else if grid { units::grid_step() } else if m.shift { 10. * super::mouse::STEP } else { super::mouse::STEP } as f64;
         let d = match k {
             Key::Left => (-step, 0.),
             Key::Right => (step, 0.),

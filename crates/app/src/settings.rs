@@ -145,6 +145,10 @@ impl Settings {
         self.mapping.range(prefix.to_string()..).take_while(move |(k, _)| k.starts_with(prefix)).map(|(k, v)| (k.as_str(), v.as_str()))
     }
 
+    /// The name that was typed in the preferences, if any.
+    pub fn own_name(&self) -> Option<&str> {
+        self.value("nombre")
+    }
     pub fn name(&self) -> String {
         self.value("nombre").map(str::to_string).unwrap_or_else(system_name)
     }
@@ -222,7 +226,8 @@ pub fn reread() -> Settings {
 static IN_MEMORY: AtomicBool = AtomicBool::new(false);
 /// From now on nothing is saved: a screenshot script must not change the user's settings.
 pub fn keep_in_memory() {
-    IN_MEMORY.store(true, Ordering::Relaxed);
+    // In the tests nothing is saved either way, and in memory they would see each other's (`change`).
+    IN_MEMORY.store(!cfg!(test), Ordering::Relaxed);
 }
 /// Changes the settings starting from what is on disk, and saves them.
 pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {

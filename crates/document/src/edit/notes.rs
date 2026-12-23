@@ -31,6 +31,13 @@ fn kind_of(root: &Elem) -> Option<&'static str> {
         _ => return None,
     })
 }
+/// The paragraphs of a part, by the identifier Word gives them, and the authors it names.
+fn said(root: &Elem, paragraphs: &mut HashSet<String>, authors: &mut HashSet<String>) {
+    root.walk(&mut |x| {
+        paragraphs.extend(x.attr("paraId").filter(|_| x.is("p")));
+        authors.extend(x.attr("author"));
+    });
+}
 /// The marks of notes and comments there are in a part.
 fn marks(root: &Elem, marked: &mut HashSet<(&'static str, String)>) {
     root.walk(&mut |x| {
@@ -42,6 +49,13 @@ fn marks(root: &Elem, marked: &mut HashSet<(&'static str, String)>) {
         };
         marked.extend(x.attr("id").map(|i| (what, i)));
     });
+}
+/// Whether a note has something out of the run of its number.
+fn has_more(note: &Elem) -> bool {
+    fn any(e: &Elem) -> bool {
+        ["drawing", "pict", "object", "oMath", "tbl"].iter().any(|n| e.is(n)) || e.is("t") && !e.text().trim().is_empty() || !(e.is("r") && e.elems().any(is_mark)) && e.elems().any(any)
+    }
+    any(note)
 }
 
 impl Editor {
@@ -82,13 +96,13 @@ impl Editor {
     /// Takes out of the package, to write it, the notes and the comments whose mark has been deleted
     /// with the text it was in. Here they stay: undoing brings the mark back. Those that already came
     /// without a mark are not of the ones deleted, and are written.
-    pub(super) fn leave_out_unmarked(&mut self) {
+    fn left_out(&mut self) -> HashSet<(&'static str, String)> {
         let marked = self.marked();
         let gone = |kind: &'static str, x: &Elem| is_normal(x, kind) && x.attr("id").is_some_and(|i| !marked.contains(&(kind, i)));
         if !self.others.iter().any(|p| kind_of(&p.tree.root).is_some_and(|k| p.tree.root.elems().any(|x| gone(k, x)))) {
-            return;
+            return HashSet::new();
         }
-        let Some(mut stay) = self.unmarked_before() else { return };
+        let Some(mut stay) = self.unmarked_before() else { return HashSet::new() };
         // An answer may have no mark of its own: it goes with what it answers to.
         let comments = &self.doc.comments;
         for c in comments {
@@ -96,15 +110,85 @@ impl Editor {
                 stay.remove(&("comment", c.id.clone()));
             }
         }
+        let kinds = self.others.iter().filter_map(|p| Some((kind_of(&p.tree.root)?, &p.tree.root)));
+        kinds.flat_map(|(k, r)| r.elems().filter(|x| gone(k, x)).filter_map(|x| x.attr("id")).map(|i| (k, i)).collect::<Vec<_>>()).filter(|k| !stay.contains(k)).collect()
+    }
+    /// The parts with the notes and the comments, as they are written: without those, and the notes
+    /// in the order of the text.
+    pub(super) fn write_notes(&mut self) {
+        let out = self.left_out();
+        let order = self.order_of_notes();
+        // LibreOffice takes them by their numbers, wherever they are written.
+        let numbers: HashMap<(bool, String), String> = self.others.iter().filter_map(|p| anchors::in_sequence(&p.tree.root, &order)).flatten().collect();
+        if !numbers.is_empty() {
+            let back = numbers.iter().map(|((end, old), new)| ((*end, new.clone()), old.clone())).collect();
+            // Only as it is written: what can be undone goes on with those it had.
+            anchors::renumber(&mut self.tree.root, &numbers);
+            self.q.set(&self.part, self.tree.write());
+            anchors::renumber(&mut self.tree.root, &back);
+        }
         for p in &self.others {
             let Some(kind) = kind_of(&p.tree.root) else { continue };
-            let gone = |x: &Elem| gone(kind, x) && x.attr("id").is_some_and(|i| !stay.contains(&(kind, i)));
-            if p.tree.root.elems().any(gone) {
-                let mut t = p.tree.clone();
-                t.root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
+            let mut t = std::borrow::Cow::Borrowed(&p.tree);
+            let gone = |x: &Elem| is_normal(x, kind) && x.attr("id").is_some_and(|i| out.contains(&(kind, i)));
+            if t.root.elems().any(gone) {
+                t.to_mut().root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
+            }
+            anchors::put_in_order(&mut t, &order);
+            if !numbers.is_empty() && kind != "comment" {
+                anchors::renumber(&mut t.to_mut().root, &numbers);
+            }
+            if let std::borrow::Cow::Owned(t) = t {
                 self.q.set(&p.name, t.write());
             }
         }
+    }
+    /// Word says more of each comment in other parts: whether it is resolved, when it was made, and who
+    /// its author is, with the address of the account. That of the comments that are not written is
+    /// left out too. If something cannot be read, it stays.
+    pub(super) fn leave_out_said_of_comments(&mut self) {
+        let mut parts: HashMap<String, String> = self.q.relationships(&self.part).into_values().filter(|r| !r.external).map(|r| (r.kind, r.target)).collect();
+        let Some(name) = parts.remove("comments") else { return };
+        if !["commentsExtended", "commentsIds", "commentsExtensible", "people"].iter().any(|k| parts.contains_key(*k)) {
+            return;
+        }
+        // Those that were in the file and those of now, against those that are written.
+        let now = std::mem::take(&mut self.q.changes);
+        let before = self.q.part(&name).ok().and_then(|b| Tree::read(&b).ok());
+        self.q.changes = now;
+        let Some(left) = self.q.part(&name).ok().and_then(|b| Tree::read(&b).ok()) else { return };
+        let (mut gone, mut authors) = (HashSet::new(), HashSet::new());
+        for t in before.iter().chain(self.others.iter().filter(|p| p.name == name).map(|p| &p.tree)) {
+            said(&t.root, &mut gone, &mut authors);
+        }
+        let (mut stay, mut still) = (HashSet::new(), HashSet::new());
+        said(&left.root, &mut stay, &mut still);
+        gone.retain(|p| !stay.contains(p));
+        // Whoever has changed the text is still named there.
+        for root in std::iter::once(&self.tree.root).chain(self.others.iter().filter(|p| p.name != name).map(|p| &p.tree.root)) {
+            said(root, &mut HashSet::new(), &mut still);
+        }
+        authors.retain(|a| !still.contains(a));
+        let mut out = |kind: &str, attr: &str, of: &HashSet<String>| {
+            let mut dates = HashSet::new();
+            let Some(part) = parts.get(kind).filter(|_| !of.is_empty()) else { return dates };
+            let Some(mut t) = self.q.part(part).ok().and_then(|b| Tree::read(&b).ok()) else { return dates };
+            let had = t.root.children.len();
+            t.root.children.retain(|c| {
+                let Child::E(x) = c else { return true };
+                let goes = x.attr(attr).is_some_and(|i| of.contains(&i));
+                dates.extend(x.attr("durableId").filter(|_| goes));
+                !goes
+            });
+            if t.root.children.len() < had {
+                self.q.set(part, t.write());
+            }
+            dates
+        };
+        out("commentsExtended", "paraId", &gone);
+        let dates = out("commentsIds", "paraId", &gone);
+        out("commentsExtensible", "durableId", &dates);
+        out("people", "author", &authors);
     }
     /// Position of the part with the footnotes or the endnotes, creating it if there is none.
     pub(super) fn notes_part(&mut self, final_: bool) -> R<usize> {
@@ -123,7 +207,7 @@ impl Editor {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
         let p = self.part_of(plural)?;
         let k = self.load_part(&p)?;
-        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(beside_mark).peekable();
+        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(|n| Some((beside_mark(n)?, has_more(n)))).peekable();
         v.peek()?;
         Some(ooxml::note_signs::common(v))
     }
@@ -133,8 +217,8 @@ impl Editor {
             return Err("todavía no hay notas a las que poner esos signos".into());
         };
         let signs = signs.each_ref().map(|s| s.chars().filter(|c| !c.is_control()).collect::<String>());
-        if signs.iter().any(|s| !s.trim().is_empty() && !ooxml::note_signs::is_sign(s)) {
-            return Err("los signos de las notas son hasta diez, sin letras ni cifras".into());
+        if signs.iter().enumerate().any(|(i, s)| !ooxml::note_signs::can_be(s, i == 1)) {
+            return Err("lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él".into());
         }
         let k = self.notes_part(final_)?;
         let signs = signs.map(|s| if s.trim().is_empty() { String::new() } else { s });
@@ -294,7 +378,10 @@ impl Editor {
             let ref_after = e.xml(&format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{kind}Reference w:id=\"{id}\"/></w:r>"));
             let (pp, i, mut x) = e.place(a.p)?;
             let mut f = e.fonts(a.p);
-            put_at(&mut e.tree, &mut x, &mut f, a.i, vec![ref_after]);
+            match super::forms::beside_value(&x, &f, a.i).and_then(|(c, k, _)| Some((x.at_path_mut(&c)?, k))) {
+                Some((c, k)) => c.children.insert(k, Child::E(ref_after)),
+                None => put_at(&mut e.tree, &mut x, &mut f, a.i, vec![ref_after]),
+            }
             e.set_paragraph(pp, i, x);
             let mut note = e.xml(&format!(
                 "<w:{kind} w:id=\"{id}\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>\

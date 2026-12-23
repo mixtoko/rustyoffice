@@ -182,7 +182,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::layers_ext(&p.layers, p.scale), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_lines(super::extras::layers_ext(&p.layers, p.scale), p.font_lines), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -769,7 +769,10 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let title = super::extras::get(&f.extras, "title").map(|t| format!(" title=\"{}\"", super::dom::xml_escape(t))).unwrap_or_default();
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
-    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}{}", super::dom::xml_escape(&name), if f.hidden { " hidden=\"1\"" } else { "" }, click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
+    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}{}", super::dom::xml_escape(&name), if f.hidden { " hidden=\"1\"" } else { "" }, {
+        let inside = click.unwrap_or_default() + &f.map.as_ref().filter(|_| f.clip.is_none()).map_or(String::new(), |m| m.ext_list());
+        if inside.is_empty() { "/>".into() } else { format!(">{inside}</p:cNvPr>") }
+    });
     let mut extras = super::glue::to_extras(f);
     if let Some(e) = f.link.as_ref().filter(|_| f.text.is_some()) {
         // With a label it is not a `p:cxnSp`, which has no text.
@@ -1200,7 +1203,12 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
             let _ = write!(x.0, "<a:{k} typeface=\"{}\"/>", super::dom::xml_escape(f));
         }
     }
-    x.raw(&link.unwrap_or_default());
+    let link = link.unwrap_or_default();
+    match link.strip_suffix("/>").filter(|_| l.color.is_some()) {
+        // PowerPoint would paint it with the colour of the theme for links.
+        Some(l) => x.raw(&format!("{l}>{}</a:hlinkClick>", ooxml::link::keeps_colour("a"))),
+        None => x.raw(&link),
+    }
     let _ = write!(x.0, "</{tag}>");
 }
 

@@ -87,6 +87,14 @@ pub fn addresses(cell: &str) -> Option<String> {
             p.push(c);
         }
     }
+    // «Surname, Name <address>» without quotes, as Outlook copies it: what goes before is of the name.
+    for i in 1..parts.len() {
+        let before = parts[i - 1].trim();
+        if !before.is_empty() && !before.contains(['@', '<', '"']) && parts[i].contains('<') {
+            parts[i] = format!("{before}, {}", parts[i].trim());
+            parts[i - 1].clear();
+        }
+    }
     let mut v = vec![];
     for p in parts.iter().map(|p| p.trim()).filter(|p| !p.is_empty()) {
         let (name, a) = match p.strip_suffix('>').and_then(|p| p.rsplit_once('<')) {
@@ -245,6 +253,9 @@ mod tests {
         assert_eq!(addresses("a@b.org; Ann Lee <ann@b.org>,mailto:c@d.org").unwrap(), "a@b.org,\r\n Ann Lee <ann@b.org>,\r\n c@d.org");
         let to = addresses("José Núñez <j@b.org>").unwrap();
         assert_eq!(decoded(to.strip_suffix(" <j@b.org>").unwrap()), "José Núñez");
+        // As Outlook copies them.
+        assert_eq!(addresses("Lee, Ann <ann@b.org>; Dr. Lee, Bo <bo@b.org>, c@d.org").unwrap(), "\"Lee, Ann\" <ann@b.org>,\r\n \"Dr. Lee, Bo\" <bo@b.org>,\r\n c@d.org");
+        assert_eq!(addresses("Lee; c@d.org"), None);
         let subject = "Invitación a la reunión de octubre 🎉 日本語 ".repeat(5);
         let b = draft("a@b.org", &subject).write();
         assert!(b.is_ascii() && std::str::from_utf8(&b).unwrap().split("\r\n").all(|l| l.len() <= 76 && !l.contains(['\r', '\n'])));

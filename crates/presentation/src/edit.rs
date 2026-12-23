@@ -13,6 +13,7 @@ use ooxml::{resolve, Package, Relationship, Relationships};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+pub mod accessibility;
 mod animations;
 mod access;
 mod carry_fonts;
@@ -32,6 +33,7 @@ mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
+pub(crate) mod sections;
 pub use media::{MediaClip, MediaPlay, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
@@ -52,6 +54,7 @@ mod transfer;
 pub use transfer::ClippedChart;
 mod transfer_sheet;
 pub use transfer_sheet::SheetShape;
+mod image_map;
 mod ink;
 mod resize;
 pub(crate) mod page_size;
@@ -72,6 +75,8 @@ pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
 mod links;
+mod text_clip;
+pub use text_clip::TextClip;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
@@ -91,6 +96,8 @@ const P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU: f32 = 12_700.;
 const MAX_SLIDES: usize = 5000;
+/// Bytes that what can be undone may take.
+const MAX_WEIGHT: usize = 128 << 20;
 /// Slide and relationship identifiers left free for what an editing session adds.
 const ID_ROOM: u32 = 1 << 20;
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
@@ -113,6 +120,8 @@ struct Slide {
     comments: Option<Arc<Vec<Comment>>>,
     /// Its own size, when it is not that of the document (`page_size`).
     size: Option<(f32, f32)>,
+    /// The section it is in.
+    section: Option<Arc<sections::Section>>,
     fresh: bool,
     changed: bool,
     /// Changes with every change: used to know what has to be drawn again.
@@ -139,18 +148,38 @@ struct State {
     fonts: Arc<Vec<Arc<carry_fonts::Family>>>,
 }
 impl Slide {
+    fn weight(&self) -> usize {
+        let trees = self.x.as_ref().map_or(0, |x| x.0.root.weight() + x.1.root.weight());
+        std::mem::size_of::<Slide>() + trees + self.notes.as_ref().map_or(0, |n| n.root.weight())
+    }
     fn same(&self, o: &Slide) -> bool {
         let read = match (&self.x, &o.x) {
             (Some(a), Some(b)) => a.0.root == b.0.root && a.1.root == b.1.root,
             (a, b) => a.is_none() && b.is_none(),
         };
-        read && (&self.part, self.sid, &self.rid, self.size) == (&o.part, o.sid, &o.rid, o.size) && kept(&self.notes, &o.notes) && kept(&self.comments, &o.comments)
+        read && (&self.part, self.sid, &self.rid, self.size) == (&o.part, o.sid, &o.rid, o.size) && kept(&self.section, &o.section) && kept(&self.notes, &o.notes) && kept(&self.comments, &o.comments)
     }
 }
 fn kept<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
     a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr)
 }
 impl State {
+    /// Bytes of its slides that `o` does not have.
+    fn weight_without(&self, o: &State) -> usize {
+        let alone = |a: &[Arc<Slide>], b: &[Arc<Slide>]| {
+            let mut b_has = None;
+            let mut n = 0;
+            for (_, d) in a.iter().enumerate().filter(|(i, d)| !b.get(*i).is_some_and(|x| Arc::ptr_eq(x, d))) {
+                // They moved: a slide that went in or out.
+                let has = b_has.get_or_insert_with(|| b.iter().map(Arc::as_ptr).collect::<HashSet<_>>());
+                if !has.contains(&Arc::as_ptr(d)) {
+                    n += d.weight();
+                }
+            }
+            n
+        };
+        alone(&self.slides, &o.slides) + alone(&self.masters, &o.masters)
+    }
     /// Whether nothing is different, though something was written again.
     fn same(&self, o: &State) -> bool {
         let all = |a: &[Arc<Slide>], b: &[Arc<Slide>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b) || a.same(b));
@@ -169,6 +198,8 @@ struct Step {
     before: State,
     /// Typing in this body: what is typed next is merged.
     opened: Option<(u64, u32)>,
+    /// Bytes of what only it keeps: known when there is another step after it.
+    weight: usize,
 }
 /// Master layout for new slides.
 #[derive(Clone, Debug)]
@@ -205,6 +236,8 @@ pub struct Editor {
     kinds: Tree,
     state: State,
     done: Vec<Step>,
+    /// Inside operations made of several steps, one inside another.
+    gathering: usize,
     undone: Vec<Step>,
     next: u64,
     base: u64,
@@ -249,6 +282,8 @@ pub struct Editor {
     comments_read: std::collections::HashMap<String, Arc<Vec<Comment>>>,
     /// Letters the fonts of a PDF lack (`stand_in`).
     stand_in: stand_in::StandIns,
+    /// Height of each row of the tables as last drawn, by slide and frame.
+    drawn_rows: std::collections::HashMap<(u32, u32), Vec<f32>>,
 }
 
 fn key(n: &str) -> String {
@@ -381,8 +416,9 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
+        sections::read(&pres, &mut slides);
         if slides.len() > MAX_SLIDES {
             return Err("tiene demasiadas diapositivas para editarla".into());
         }
@@ -408,6 +444,7 @@ impl Editor {
             kinds,
             state: State { slides, ..Default::default() },
             done: vec![],
+            gathering: 0,
             undone: vec![],
             next: 1,
             base: 0,
@@ -434,6 +471,7 @@ impl Editor {
             show_file: None,
             comments_read: Default::default(),
             stand_in: Default::default(),
+            drawn_rows: Default::default(),
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
@@ -608,6 +646,7 @@ impl Editor {
         self.reader.scope = self.xml(i)?.0.scope.clone();
         self.draw_size(i);
         let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, None);
+        self.keep_rows(i, &v);
         Ok((p, v))
     }
     /// The same with the shapes inside groups too, each with the group it is in.
@@ -629,6 +668,7 @@ impl Editor {
         self.reader.scope = self.xml(i)?.0.scope.clone();
         self.draw_size(i);
         let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, Some(id));
+        self.keep_rows(i, &v);
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.commands.get(fv.commands.0..fv.commands.1).map(|s| s.to_vec()).unwrap_or_default();
         fv.commands = (0, o.len());
@@ -654,12 +694,32 @@ impl Editor {
             self.next += 1;
             return;
         }
-        self.done.push(Step { id: self.next, before: self.state.clone(), opened: key });
+        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, weight: 0 });
         self.next += 1;
-        // Many slides and many steps take room: fewer are kept.
+        self.forget_old_steps(MAX_WEIGHT);
+    }
+    fn push_step(&mut self, p: Step) {
+        if let Some(u) = self.done.last_mut() {
+            u.weight = u.before.weight_without(&p.before);
+        }
+        self.done.push(p);
+    }
+    /// Many slides and many steps take room, and so do slides with a lot in them: fewer steps are
+    /// kept. In the middle of an operation all are: it may have to be undone.
+    fn forget_old_steps(&mut self, most: usize) {
+        if self.gathering > 0 {
+            return;
+        }
         let max = (200_000 / self.state.slides.len().max(1)).clamp(20, 500);
-        while self.done.len() > max {
-            self.base = self.done.remove(0).id;
+        let mut total: usize = self.done.iter().map(|p| p.weight).sum();
+        let old = self.done.iter().enumerate().take_while(|(i, p)| {
+            let more = self.done.len() - i > max || total > most && i + 1 < self.done.len();
+            total -= p.weight;
+            more
+        });
+        let n = old.count();
+        if let Some(p) = self.done.drain(..n).last() {
+            self.base = p.id;
         }
     }
     /// Makes a whole change; if it fails, everything stays as it was.
@@ -702,13 +762,16 @@ impl Editor {
     /// Several changes undone at once.
     pub fn group<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
         self.close_group();
-        let n = self.done.len();
+        // By their number: how many there are does not change once the oldest ones go.
+        let mark = self.next;
+        self.gathering += 1;
         let r = f(self);
-        if self.done.len() > n + 1 {
-            let last = self.done.last().map_or(0, |p| p.id);
-            self.done.truncate(n + 1);
-            self.done[n].id = last;
+        self.gathering -= 1;
+        if let (Some(first), Some(last)) = (self.done.iter().position(|p| p.id >= mark), self.done.last().map(|p| p.id)) {
+            self.done.truncate(first + 1);
+            self.done[first].id = last;
         }
+        self.forget_old_steps(MAX_WEIGHT);
         self.close_group();
         r
     }
@@ -728,11 +791,25 @@ impl Editor {
             p.opened = None;
         }
     }
+    /// The last step that can be undone.
+    pub fn last_step(&self) -> Option<u64> {
+        self.done.last().map(|p| p.id)
+    }
+    /// Deletes a shape that was put in at `step` and came to nothing. If all is then as before it,
+    /// there is nothing left to undo.
+    pub fn take_back(&mut self, i: usize, id: u32, step: Option<u64>) -> R<()> {
+        self.delete_shapes(i, &[id])?;
+        let at = self.done.iter().position(|p| Some(p.id) == step).filter(|k| self.inside.is_none() && self.state.same(&self.done[*k].before));
+        if let Some(p) = at.and_then(|k| self.done.drain(k..).next()) {
+            self.state = p.before;
+        }
+        Ok(())
+    }
     pub fn undo(&mut self, redo: bool) -> bool {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let now = self.raw_state();
         let state = std::mem::replace(&mut self.state, p.before);
-        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None };
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, weight: 0 };
         self.sync_doc();
         self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
@@ -745,7 +822,7 @@ impl Editor {
         }
         // The step saves the state of the other side and keeps its number.
         if redo {
-            self.done.push(Step { id: p.id, ..other });
+            self.push_step(other);
         } else {
             self.undone.push(other);
         }
@@ -801,7 +878,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, size: None, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, section: None, size: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -831,6 +908,7 @@ impl Editor {
                 x.1 = rels;
             }
             e.state.slides.insert(i, Arc::new(fresh));
+            e.settle(i..i + 1, false);
             Ok(i)
         })
     }
@@ -894,6 +972,7 @@ impl Editor {
             xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
             fresh.size = d.size;
+            fresh.section = d.section.clone();
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
             if let Some(x) = fresh.x.as_deref_mut() {
@@ -945,7 +1024,9 @@ impl Editor {
         }
         self.make(None, |e| {
             let d = e.state.slides.remove(de);
-            e.state.slides.insert(a.min(e.num()), d);
+            let a = a.min(e.num());
+            e.state.slides.insert(a, d);
+            e.settle(a..a + 1, a < de);
             Ok(())
         })
     }
@@ -988,14 +1069,16 @@ impl Editor {
     }
     /// The same, also for what is protected.
     fn put_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
+        let sid = self.d(i).map_or(0, |d| d.sid);
+        let rows: Vec<Vec<f32>> = bboxes.iter().map(|b| self.drawn_rows.get(&(sid, b.0)).cloned().unwrap_or_default()).collect();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
-            for (id, c) in bboxes {
+            for ((id, c), rows) in bboxes.iter().zip(&rows) {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
                 for s in sites_mut(&mut f) {
                     set_xfrm(&mut x.0, s, *c, &pa);
-                    frame::scale_table(s, *c);
+                    frame::scale_table(s, *c, rows);
                 }
                 *Self::shape_mut(&mut x.0, *id)? = f;
             }
@@ -1088,6 +1171,7 @@ impl Editor {
                             sp.remove("blipFill");
                         }
                         insert(&mut sp, fill, SPPR_ORDER);
+                        s.remove_attr("useBgFill");
                     }
                     *s.child_mut("spPr").expect("spPr") = sp;
                 }
@@ -1306,13 +1390,18 @@ impl Editor {
     }
     /// Changes the text of a shape. Returns the body (which may be new) and whatever `op` gives.
     pub fn text<T>(&mut self, i: usize, shape: u32, body: u32, typed: bool, op: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> R<(u32, T)> {
+        self.text_with(i, shape, body, typed, |a, _, t, p| op(a, t, p))
+    }
+    /// The same with the relationships of the slide, the second of what `op` gets.
+    fn text_with<T>(&mut self, i: usize, shape: u32, body: u32, typed: bool, op: impl FnOnce(&mut Tree, &mut Tree, &mut Elem, &str) -> T) -> R<(u32, T)> {
         self.load(i)?;
         let opened = (typed && body != 0).then_some((i, body));
         self.make(opened, |e| {
             let before = e.body_of_pdf(i, shape, body);
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
-            let r = with_body(&mut x.0, c, op).ok_or("el texto ya no está")?;
+            let rels = &mut x.1;
+            let r = with_body(&mut x.0, c, |a, t, p| op(a, rels, t, p)).ok_or("el texto ya no está")?;
             if let Ok(f) = Self::shape_mut(&mut x.0, shape) {
                 if label::is_connector(f) {
                     label::place(f);
@@ -1513,6 +1602,7 @@ impl Editor {
         if !list.children.is_empty() {
             insert(&mut pres.root, list, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz"]);
         }
+        self.write_sections(&mut pres);
         self.write_show(&mut pres, &mut pres_rels, &mut new_ct, &mut written)?;
         self.write_table_styles(&mut pres_rels, &mut new_ct, &mut written)?;
         // Content types.
@@ -1520,14 +1610,15 @@ impl Editor {
         let name = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };
         let outside: HashSet<String> = deleted.iter().chain(&orphans).map(|b| key(b)).collect();
         kinds.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| outside.contains(&key(&n)))));
+        // Every picture there has been is here: the list is looked at once, not for each.
+        let by_ext: HashSet<(String, String)> = kinds.root.elems().filter(|e| e.is("Default")).filter_map(|e| Some((e.attr("Extension")?.to_ascii_lowercase(), e.attr("ContentType")?))).collect();
+        let mut own: HashSet<String> = kinds.root.elems().filter(|e| e.is("Override")).filter_map(|e| Some(key(&e.attr("PartName")?))).collect();
         for (p, t) in new_ct {
             if outside.contains(&key(&p)) {
                 continue;
             }
             let ext = p.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-            let by_ext = kinds.root.elems().any(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(&ext)) && e.attr("ContentType").as_deref() == Some(t.as_str()));
-            let already = kinds.root.elems().any(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == key(&p)));
-            if !by_ext && !already {
+            if !by_ext.contains(&(ext, t.clone())) && own.insert(key(&p)) {
                 let mut e = kinds.new(&name("Override"));
                 e.set_attr("PartName", &format!("/{p}"));
                 e.set_attr("ContentType", &t);

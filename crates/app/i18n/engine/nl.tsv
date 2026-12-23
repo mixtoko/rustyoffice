@@ -183,7 +183,7 @@ forma antigua no visible	oude vorm niet weergegeven
 control de cambios mostrado como aceptado	bijgehouden wijzigingen als geaccepteerd weergegeven
 tabla flotante colocada en el texto	zwevende tabel in de tekst geplaatst
 no se pudo leer una cabecera o un pie	een kop- of voettekst kon niet worden gelezen
-las macros no se ejecutan	macro's worden niet uitgevoerd
+las macros no se ejecutan; se conservan al guardar en este formato	macro's worden niet uitgevoerd; ze blijven behouden bij opslaan in deze indeling
 número no válido: {}	ongeldig getal: {}
 celda no válida: {}	ongeldige cel: {}
 {} necesita un valor	{} heeft een waarde nodig
@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	De opmaak van sommige lege rijen
 Las formas y dibujos de LibreOffice no se ven.	Vormen en tekeningen van LibreOffice worden niet weergegeven.
 Algún gráfico es de un tipo que no se puede mostrar.	Een diagram is van een type dat niet kan worden weergegeven.
 Hay demasiados gráficos: faltan algunos.	Er zijn te veel diagrammen: er ontbreken er enkele.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Een filter heeft te veel voorwaarden: ze zijn verwijderd en de rijen blijven zoals ze waren.
 Las imágenes incrustadas en un ODS plano no se ven.	Afbeeldingen in een platte ODS worden niet weergegeven.
 Algún rango con nombre no se pudo traducir.	Een benoemd bereik kon niet worden omgezet.
 Falta alguna imagen dentro del archivo.	Er ontbreekt een afbeelding in het bestand.
@@ -701,7 +702,6 @@ los controles no se traducen	besturingselementen worden niet omgezet
 El archivo de texto es demasiado grande para abrirlo aquí.	Het tekstbestand is te groot om hier te openen.
 la numeración de las listas pasa a ser de números	lijstnummering wordt gewone nummering met cijfers
 las celdas combinadas y las tablas dentro de otras quedan separadas	samengevoegde cellen en tabellen binnen andere tabellen worden gesplitst
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	afbeeldingen, tekeningen en formules worden niet in deze indeling opgeslagen
 las notas quedan como texto al final y los comentarios no se guardan	noten worden tekst aan het einde en opmerkingen worden niet opgeslagen
 los colores y otros formatos del texto no se guardan	kleuren en andere tekstopmaak worden niet opgeslagen
 los encabezados, los pies y los saltos de página no se guardan	kopteksten, voetteksten en pagina-einden worden niet opgeslagen
@@ -725,6 +725,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Een dra
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Een draaitabel haalt gegevens van buiten de werkmap: in ODS wordt deze als gewone gegevens opgeslagen.
 Alguna forma de dibujo no se guarda en ODT.	Een tekenvorm wordt niet in ODT opgeslagen.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Een verwijderd alinea-einde staat in de ODT niet als verwijderd gemarkeerd.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Opmaakwijzigingen die in verwijderde tekst zijn bijgehouden, worden niet in ODT opgeslagen.
 Alguna forma de un grupo no se guarda en ODT.	Een vorm uit een groep wordt niet in ODT opgeslagen.
 Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
 El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
@@ -805,7 +806,7 @@ los objetos tienen que estar en el mismo texto	de objecten moeten in dezelfde te
 solo se agrupan formas e imágenes	alleen vormen en afbeeldingen kunnen worden gegroepeerd
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	daar is een verborgen of beveiligde sectie: geef deze eerst weer of hef de beveiliging op
 aquí no se puede poner una sección	hier kan geen sectie worden geplaatst
-el texto está en una sección protegida	de tekst staat in een beveiligde sectie
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	de tekst staat in een beveiligde sectie: verwijder de beveiliging via Invoegen > Benoemde secties
 esa sección ya no está	die sectie is er niet meer
 la sección necesita un nombre	de sectie heeft een naam nodig
 la selección corta un índice o un campo: cógelo entero	de selectie doorsnijdt een index of een veld: selecteer het in zijn geheel
@@ -813,7 +814,6 @@ la selección no está en un solo texto	de selectie staat niet in één tekst
 ya hay una sección con ese nombre	er is al een sectie met die naam
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	binnen een benoemde sectie past geen sectie-einde: plaats het ervoor of erna
 lo que hay en las secciones ocultas no se guarda	de inhoud van verborgen secties wordt niet opgeslagen
-La contraseña de las secciones protegidas no se conserva.	Het wachtwoord van beveiligde secties wordt niet bewaard.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Secties die aan een ander bestand zijn gekoppeld, worden met hun inhoud opgeslagen, zonder de koppeling.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Secties die door een voorwaarde worden verborgen, blijven zoals ze nu zijn.
 Las notas que se numeran por capítulo se cuentan por sección.	Noten die per hoofdstuk zijn genummerd, worden per sectie geteld.
@@ -944,7 +944,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Vullinge
 Alguna imagen no se pudo guardar en RTF.	Een afbeelding kon niet in RTF worden opgeslagen.
 ese archivo no tiene estilos	dat bestand heeft geen stijlen
 ese archivo usa una variante de formato que aquí no se lee	dat bestand gebruikt een variant van de indeling die hier niet wordt gelezen
-esos estilos ya están en el documento	die stijlen staan al in het document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	die stijlen staan al in het document: vink Vervangen aan om ze te wijzigen
 la tabla no cabe en una diapositiva	de tabel past niet op een dia
 las fórmulas se guardan como valores	formules worden als waarden opgeslagen
 los formatos y los gráficos no se guardan	opmaak en diagrammen worden niet opgeslagen
@@ -1138,9 +1138,50 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	de naam is te 
 ese disco es de solo lectura	die schijf is alleen-lezen
 la carpeta ya no está en su sitio	de map is er niet meer
 todavía no hay notas a las que poner esos signos	er zijn nog geen noten voor die tekens
-los signos de las notas son hasta diez, sin letras ni cifras	de tekens van de noten zijn er hoogstens tien, zonder letters of cijfers
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	een veld, een opmerking of een bladwijzer loopt van de een naar de ander: ze kunnen niet worden gesorteerd
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Sommige ingesloten objecten worden ongewijzigd opgeslagen, zonder van indeling te veranderen: andere programma's kunnen ze mogelijk niet openen.
 Las macros de los objetos incrustados no se guardan.	De macro's van de ingesloten objecten worden niet opgeslagen.
+hay imágenes que no se guardan: queda su descripción	sommige afbeeldingen worden niet opgeslagen: hun beschrijving blijft staan
+las ecuaciones quedan escritas como texto	formules blijven als tekst staan
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	vormen, tekstvakken en grafieken worden niet getekend: alleen hun tekst blijft staan
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	bijgesneden, gedraaide of bewerkte afbeeldingen worden in hun geheel en zoals ze waren opgeslagen
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	wat om het nummer van de noten staat, heeft hoogstens dertig letters, zonder cijfers ernaast
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	De tekst om het nummer van de noten is te lang of heeft cijfers ernaast: hij wordt niet gelezen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Een lettertype in het document is gecomprimeerd op een manier die niet wordt gelezen: het wordt niet mee opgeslagen.
+Son demasiadas condiciones	Te veel voorwaarden
+Hay texto eliminado que no se ha podido leer.	Er is verwijderde tekst die niet kon worden gelezen.
+Una sección con columnas se queda en una sola columna.	Een sectie met kolommen houdt maar één kolom over.
+ahí ya empieza una sección	daar begint al een sectie
+aquí no hay ninguna sección	hier is geen sectie
+no hay ninguna diapositiva	er zijn geen dia’s
+hay partes del archivo que no se conocen y se pierden	delen van het bestand worden niet herkend en gaan verloren
+la protección del documento se pierde	de beveiliging van het document gaat verloren
+las formas agrupadas quedan sueltas	gegroepeerde vormen worden losgemaakt
+las propiedades propias y las variables del documento se pierden	de aangepaste eigenschappen en de variabelen van het document gaan verloren
+las viñetas con imagen quedan con otro signo	opsommingstekens met een afbeelding krijgen een ander teken
+los cambios de formato registrados se dan por aceptados	bijgehouden opmaakwijzigingen gelden als geaccepteerd
+los párrafos dentro de un marco quedan en su sitio del texto	alinea's in een kader blijven op hun plaats in de tekst
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Een lettertype in het document is beschadigd of te groot: het wordt niet mee opgeslagen.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Een lettertype in het document mag niet worden ingesloten: het wordt niet mee opgeslagen.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Te veel koppelingen tegelijk: plak alleen de formules of de waarden
+Elige una opción	Kies een optie
+Elige una fecha	Kies een datum
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	met een andere volgorde zouden vormen andere bedekken: doe het met Schikken
+escribe el título	typ de titel
+el espacio de firma ya no está en el documento	de handtekeningregel staat niet meer in het document
+el documento no tiene texto	het document heeft geen tekst
+no hay más capítulos	er zijn geen hoofdstukken meer
+El documento maestro ha cambiado.	Het hoofddocument is gewijzigd.
+El documento no tiene texto.	Het document heeft geen tekst.
+Las zonas con enlace de las imágenes no se guardan en RTF.	De gebieden met een koppeling van de afbeeldingen worden niet in RTF opgeslagen.
+Esta versión no se puede leer.	Deze versie kan niet worden gelezen.
+La lista de versiones del documento está dañada.	De versielijst van het document is beschadigd.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	De eerdere versies in het document blijven alleen bewaard in zijn eigen OpenDocument-indeling.
+Las versiones que guarda el documento no se han podido conservar.	De versies in het document konden niet bewaard blijven.
+No se ha podido escribir la imagen	De afbeelding kon niet worden geschreven
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Alleen de kleuren van pixelafbeeldingen, zoals PNG of JPEG, kunnen worden gewijzigd
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Het wachtwoord van een beveiligde sectie wordt niet begrepen: ze blijft zonder wachtwoord beveiligd.

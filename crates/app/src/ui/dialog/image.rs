@@ -39,7 +39,7 @@ fn typed(v: &Values, id: u8, now: f32, least: f32) -> Result<f32, String> {
 }
 fn look_of(v: &Values, now: &Look) -> Result<Look, String> {
     let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite][v.choice(3).min(2)];
-    Ok(Look { bright: typed(v, 1, now.bright, -1.)?, contrast: typed(v, 2, now.contrast, -1.)?, tone, alpha: 1. - typed(v, 4, 1. - now.alpha, 0.)? })
+    Ok(Look { bright: typed(v, 1, now.bright, -1.)?, contrast: typed(v, 2, now.contrast, -1.)?, tone, alpha: 1. - typed(v, 4, 1. - now.alpha, 0.)?, ..*now })
 }
 
 impl App {
@@ -73,7 +73,7 @@ impl App {
             return vec![];
         }
         let open = |x| Action::Dialog(Act::Open(x));
-        vec![op("Formato de imagen…", "", open(Open::Picture)), op("Reemplazar imagen…", "", open(Open::ReplacePicture))]
+        vec![op("Formato de imagen…", "", open(Open::Picture)), op("Reemplazar imagen…", "", open(Open::ReplacePicture)), crate::ui::save_picture::entry()]
     }
     /// Asks for the file of the picture that takes the place of the chosen one.
     pub(in super::super) fn replace_sheet_image(&mut self, a: Act) -> Option<WindowCommand> {
@@ -100,6 +100,10 @@ impl App {
     /// There is a picture to change.
     pub(in super::super) fn picture_chosen(&mut self) -> bool {
         self.sheet_picture().is_some() || self.chosen_look().is_some()
+    }
+    /// The same, in a document or a slide.
+    pub(in super::super) fn look_chosen(&mut self) -> bool {
+        self.chosen_look().is_some()
     }
     /// The same for a document or a slide, where the rest has its own dialogs.
     fn open_look_form(&mut self) {
@@ -252,7 +256,7 @@ mod tests {
         b.app.make(Action::Dialog(Act::Open(Open::Picture)));
         assert!(b.app.dialog.is_none());
         b.app.sheet_view().unwrap().selected = Some(0);
-        assert_eq!(b.app.object_options(0).len(), 2);
+        assert_eq!(b.app.object_options(0).len(), 3);
         b.app.make(Action::Dialog(Act::Open(Open::Picture)));
         b.paint();
         let f = b.app.dialog.as_mut().unwrap();
@@ -267,7 +271,7 @@ mod tests {
         assert!(b.app.dialog.is_none());
         let p = picture(&mut b);
         assert_eq!((p.crop, p.description.as_str()), ([0.25, 0., 0., 0.], "Una casa"));
-        assert_eq!(p.look, Look { bright: 0.2, contrast: 0., tone: Tone::Grey, alpha: 0.5 });
+        assert_eq!(p.look, Look { bright: 0.2, contrast: 0., tone: Tone::Grey, alpha: 0.5, clear: None });
         b.paint();
         // Another in its place.
         let Some(WindowCommand::Image(id)) = b.app.make(Action::Dialog(Act::Open(Open::ReplacePicture))) else { panic!("asks for a file") };

@@ -34,7 +34,11 @@ impl App {
         self.writer_layout.styles = Some(Panel { from: 0, list: vec![], other_ones: false, tab: 0 });
         self.refresh_styles_panel();
     }
-    pub(super) fn refresh_styles_panel(&mut self) {
+    /// The panel, if it is open.
+    pub(in crate::ui) fn refresh_styles_panel(&mut self) {
+        if self.writer_layout.styles.is_none() {
+            return;
+        }
         let id = self.layout_tab();
         let mut l = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.list_styles())).unwrap_or_default();
         // In use first; paragraphs before characters, and then by name.

@@ -20,6 +20,15 @@ mod split;
 mod multi;
 mod mirror;
 
+/// Something over the cells: its box on the screen, which one it is, and the part of the sheet that
+/// shows it, frozen or not. Out of that part it is not seen.
+struct Placed(Rect, usize, Rect);
+impl Placed {
+    fn holds(&self, x: f32, y: f32) -> bool {
+        inside(self.0, x, y) && inside(self.2, x, y)
+    }
+}
+
 #[derive(Clone, Debug)]
 struct State {
     /// Scroll offset of the scrolling area, in sheet pixels.
@@ -70,14 +79,16 @@ pub struct SheetView {
     edited: bool,
     /// Painted for paper: no selection, no grid and no hurry.
     paper: bool,
+    /// How much wider the columns are there: see `on_print`.
+    wider: f64,
     /// Filter buttons in view, with their column.
     pub buttons: Vec<(Rect, u32)>,
     /// Outline buttons in view.
     pub outline_buttons: Vec<(Rect, OutlineButton)>,
     /// Images and charts in view.
-    bboxes: Vec<(Rect, usize)>,
+    bboxes: Vec<Placed>,
     /// The controls in view.
-    control_boxes: Vec<(Rect, usize)>,
+    control_boxes: Vec<Placed>,
     pub held: controls::Held,
     /// The selected one.
     pub selected: Option<usize>,
@@ -189,7 +200,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -323,18 +334,24 @@ impl SheetView {
             return false;
         }
         let (b, c) = (self.bbox(r), self.body());
-        inside(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
+        // Less towards the inside of a cell seen from afar, which has to have where to click.
+        let near = |p: f32, len: f32| p <= 5. && p >= -(len / 4.).min(5.);
+        inside(c, x, y) && near(x - b[0] - b[2], b[2]) && near(y - b[1] - b[3], b[3])
     }
     /// Object under the mouse.
     pub fn object_at(&self, x: f32, y: f32) -> Option<usize> {
         if !inside(self.body(), x, y) {
             return None;
         }
-        self.bboxes.iter().rev().find(|c| inside(c.0, x, y)).map(|c| c.1)
+        self.bboxes.iter().rev().find(|c| c.holds(x, y)).map(|c| c.1)
     }
     /// Where object `i` is on screen, if it is in view.
     pub fn object_box(&self, i: usize) -> Option<Rect> {
         self.bboxes.iter().find(|c| c.1 == i).map(|c| c.0)
+    }
+    /// The same in each part of the sheet where it is, and that part: one that is frozen covers the rest.
+    pub fn object_boxes(&self, i: usize) -> impl Iterator<Item = (Rect, Rect)> + '_ {
+        self.bboxes.iter().filter(move |c| c.1 == i).map(|c| (c.0, c.2))
     }
     /// Scrolls just enough for the object to be visible.
     pub fn reveal_object(&mut self, i: usize) {
@@ -387,6 +404,12 @@ impl SheetView {
             s.cur = (r.f1, r.c1);
             s.others.clear();
         }
+    }
+    /// Chooses what has just been pasted: if it starts out of sight, it is seen from its first cell.
+    pub fn choose_pasted(&mut self, r: Range) {
+        self.choose(Range::single(r.f0, r.c0));
+        self.focus();
+        self.choose(r);
     }
     /// Several ranges at once, from the first one.
     pub fn choose_all(&mut self, mut v: Vec<Range>) {
@@ -471,7 +494,7 @@ impl SheetView {
         let begin = axis.pos(fixed_layout);
         let mut end = axis.pos(in_use.min(cap));
         for o in &h.objects {
-            let (_, b) = ends(o.anchor, &h, vertical);
+            let (_, b) = ends(o.anchor, &h, vertical, 1.);
             end = end.max(b);
         }
         let sheet_extent = (axis.pos(cap) - begin).max(vis);
@@ -492,8 +515,21 @@ impl SheetView {
     pub fn shift(&mut self, dx: f64, dy: f64) {
         let z = self.zoom() as f64;
         let (x, y) = self.est.get(self.idx).map_or((0., 0.), |s| (s.x, s.y));
-        self.scroll_to(false, x + dx / z);
-        self.scroll_to(true, y + dy / z);
+        // As far as the sheet goes, not only what is written: in an empty one there is where to go too.
+        for (vertical, p, d) in [(false, x, dx), (true, y, dy)] {
+            if d > 0. {
+                let end = self.sheet().map_or(0., |h| {
+                    let (axis, frozen, cap) = if vertical { (&h.height, h.frozen.0, MAX_ROWS) } else { (&h.width, h.frozen.1, MAX_COLS) };
+                    axis.pos(cap) - axis.pos(frozen)
+                });
+                let p = (p + d / z).min(end - self.bar(vertical).1).max(p);
+                if let Some(s) = self.est.get_mut(self.idx) {
+                    if vertical { s.y = p } else { s.x = p }
+                }
+            } else {
+                self.scroll_to(vertical, p + d / z);
+            }
+        }
     }
     fn clamp_scroll(&mut self) {
         self.shift(0., 0.);
@@ -807,7 +843,7 @@ impl SheetView {
         }
         // Objects.
         for (i, ob) in h.objects.iter().enumerate() {
-            let ((a, b), (c, d)) = (ends(ob.anchor, h, false), ends(ob.anchor, h, true));
+            let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
             let (x, y) = (xd(a), yd(c));
             let (w, hh) = (xd(b) - x, yd(d) - y);
             if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 1. || hh < 1. {
@@ -819,12 +855,12 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.bboxes.push(([x, y, w, hh], i));
+                self.bboxes.push(Placed([x, y, w, hh], i, pane));
             }
         }
         for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
             let a = spreadsheet::controls::anchor(c);
-            let ((a, b), (c0, d)) = (ends(a, h, false), ends(a, h, true));
+            let ((a, b), (c0, d)) = (ends(a, h, false, self.wider), ends(a, h, true, 1.));
             let (x, y) = (xd(a), yd(c0));
             let (w, hh) = (xd(b) - x, yd(d) - y);
             if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 2. || hh < 2. {
@@ -836,7 +872,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.control_boxes.push(([x, y, w, hh], k));
+                self.control_boxes.push(Placed([x, y, w, hh], k, pane));
                 self.paint_held(k, [x, y, w, hh], o, t);
             }
         }
@@ -858,7 +894,7 @@ impl SheetView {
                 let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
                 let Some(k) = button_side(b, z).filter(|_| h.width.size(c) > 0.) else { continue };
                 let q = [b[0] + b[2] - k - 2., b[1] + b[3] - k - 2., k, k];
-                let active = g.criteria.contains_key(&c);
+                let active = g.uses(c);
                 o.push(Command::Rect { x: q[0], y: q[1], w: k, h: k, color: if active { t.accent } else { 0xF3F4F6 } });
                 o.extend(frame(q[0], q[1], k, k, px, if active { t.accent } else { 0x9AA0A6 }));
                 let (x, y, u) = (q[0] + k / 2., q[1] + k / 2., k * 0.24);
@@ -1625,11 +1661,13 @@ fn range(s: &State) -> Range {
     Range { f0: s.anchor.0.min(s.cur.0), c0: s.anchor.1.min(s.cur.1), f1: s.anchor.0.max(s.cur.0), c1: s.anchor.1.max(s.cur.1) }
 }
 
-/// Start and end of an object on an axis, in sheet pixels.
-fn ends(a: Anchor, h: &Sheet, vertical: bool) -> (f64, f64) {
+/// Start and end of an object on an axis, in sheet pixels. The columns are `wider` times what they
+/// are there: one that has its own size, and not that of its cells, does not grow with them.
+fn ends(a: Anchor, h: &Sheet, vertical: bool, wider: f64) -> (f64, f64) {
     let b = spreadsheet::objects::bbox(h, &a);
     let k = vertical as usize;
-    (b[k], b[k] + b[k + 2])
+    let grows = vertical || matches!(a, Anchor::TwoCell(..));
+    (b[k], b[k] + b[k + 2] / if grows { 1. } else { wider })
 }
 
 /// Thickness and dashes of each kind of border.
@@ -1680,11 +1718,7 @@ fn button_side(b: Rect, z: f32) -> Option<f32> {
 
 /// How a cell of a table looks with the table's style.
 fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_styles::Look> {
-    if h.tables.is_empty() {
-        return None;
-    }
-    let t = h.tables.iter().find(|t| t.range.contains(f, c))?;
-    spreadsheet::table_styles::look(t, &l.styles.theme, f, c)
+    h.styled(&l.styles.theme, f, c)
 }
 
 #[cfg(test)]

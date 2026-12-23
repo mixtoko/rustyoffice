@@ -109,6 +109,8 @@ struct DocxWriter<'a> {
     endnotes: String,
     n_endnotes: u32,
     docpr: u32,
+    /// The areas of the picture that goes next in a drawing.
+    map: Option<Box<ooxml::image_map::ImageMap>>,
     marks: HashMap<String, u32>,
     next_bookmark: u32,
     change: Option<(ChangeKind, usize, String, String)>,
@@ -119,6 +121,8 @@ struct DocxWriter<'a> {
     prefix: Option<String>,
     /// If the paragraph being written has another one after it.
     followed: bool,
+    /// The blocks that are written next are followed by a paragraph: those of an index.
+    then: bool,
     /// The tracked change of its end.
     end: String,
     parts: Vec<(String, String, Rels)>,
@@ -152,6 +156,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         endnotes: String::new(),
         n_endnotes: 0,
         docpr: 1,
+        map: None,
         marks: HashMap::new(),
         next_bookmark: 1,
         change: None,
@@ -159,6 +164,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         formats: 0,
         prefix: None,
         followed: false,
+        then: false,
         end: String::new(),
         parts: vec![],
         headers: vec![],
@@ -192,7 +198,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                 _ => {
                     e.blocks(&s.blocks, &mut body, &mut rels);
                     e.sections.cut(&mut body);
-                    let _ = write!(body, "<w:p><w:pPr>{sect}</w:pPr></w:p>");
+                    // As low as it can be: a table may fill its page, as in an envelope.
+                    let _ = write!(body, "<w:p><w:pPr><w:widowControl w:val=\"0\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/><w:ind w:left=\"0\" w:right=\"0\" w:firstLine=\"0\"/><w:rPr><w:sz w:val=\"2\"/></w:rPr>{sect}</w:pPr></w:p>");
                 }
             }
         } else {
@@ -228,6 +235,15 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         rels.set("numbering", "numbering.xml", false);
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
+    }
+    let fonts = super::fonts::to_docx(&d.fonts, NAMESPACES);
+    if !fonts.is_empty() {
+        rels.set("fontTable", "fontTable.xml", false);
+        overlay("fontTable.xml", &format!("{T}.fontTable+xml"), &mut kinds);
+        if super::fonts::carried(&d.fonts) {
+            kinds.insert_str(0, "<Default Extension=\"odttf\" ContentType=\"application/vnd.openxmlformats-officedocument.obfuscatedFont\"/>");
+        }
+        parts.extend(fonts.into_iter().map(|(n, b)| (format!("word/{n}"), b)));
     }
     if e.n_footnotes > 0 {
         rels.set("footnotes", "footnotes.xml", false);
@@ -432,6 +448,9 @@ impl DocxWriter<'_> {
         let mut o = format!("{X}<w:settings {NAMESPACES}{database}>");
         if page_color(self.d).is_some() {
             o.push_str("<w:displayBackgroundShape/>");
+        }
+        if super::fonts::carried(&self.d.fonts) {
+            o.push_str("<w:embedTrueTypeFonts/>");
         }
         if self.d.mirrored {
             o.push_str("<w:mirrorMargins/>");
@@ -718,6 +737,7 @@ impl DocxWriter<'_> {
     // ---------- Body ----------
 
     fn blocks(&mut self, bs: &[Block], o: &mut String, rels: &mut Rels) {
+        let then = std::mem::take(&mut self.then);
         for (k, b) in bs.iter().enumerate() {
             if let Some(gap) = super::table_gaps::before(bs, k) {
                 o.push_str(&super::table_gaps::word(gap));
@@ -735,11 +755,11 @@ impl DocxWriter<'_> {
             }
             match b {
                 Block::P(p) => {
-                    self.followed = matches!(bs.get(k + 1), Some(Block::P(_)));
+                    self.followed = super::deletions::goes_on(bs, k + 1) || super::deletions::insertion_goes_on(bs, k) || then && k + 1 == bs.len();
                     self.paragraph(p, o, rels, None)
                 }
                 Block::T(t) => self.table(t, super::table_gaps::spaces(bs, k), o, rels),
-                Block::Index(x) => self.index(x, o, rels),
+                Block::Index(x) => self.index(x, super::deletions::goes_on(bs, k + 1), o, rels),
                 Block::Open(_) | Block::Close(_) => {}
             }
         }
@@ -747,14 +767,16 @@ impl DocxWriter<'_> {
 
     /// The field of an index around its last result: it starts in the first paragraph and ends in
     /// the last one.
-    fn index(&mut self, x: &Index, o: &mut String, rels: &mut Rels) {
+    fn index(&mut self, x: &Index, followed: bool, o: &mut String, rels: &mut Rels) {
         let (instr, gallery) = super::references::index_instruction(x);
         if let Some(g) = gallery {
             let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"{g}\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>");
         }
+        self.then = true;
         self.blocks(&x.title, o, rels);
         self.prefix = Some(format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(&instr)));
         let mut b = String::new();
+        self.then = followed;
         self.blocks(&x.blocks, &mut b, rels);
         let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
         match self.prefix.take() {
@@ -780,8 +802,19 @@ impl DocxWriter<'_> {
         if let Some(v) = p.at_deleted_breaks() {
             for (k, x) in v.iter().enumerate() {
                 let last = k + 1 == v.len();
-                self.followed = !last || followed;
-                self.paragraph(x, o, rels, sect.filter(|_| last));
+                match x {
+                    Block::P(x) => {
+                        self.sections.start(o);
+                        self.followed = !last || followed;
+                        self.paragraph(x, o, rels, sect.filter(|_| last));
+                    }
+                    _ => {
+                        // The change that is open goes on after it, where each piece has its own.
+                        let change = self.change.take();
+                        self.blocks(&v[k..=k], o, rels);
+                        self.change = change;
+                    }
+                }
             }
             return;
         }
@@ -1090,10 +1123,20 @@ impl DocxWriter<'_> {
 
     fn image(&mut self, im: &Image, rels: &mut Rels) -> String {
         let Some(rid) = self.middle(im.middle, rels) else { return String::new() };
+        if let Some(l) = &im.signature {
+            let n = self.docpr;
+            self.docpr += 1;
+            let mut x = l.word(n, &rid, (im.width, im.height));
+            if !im.description.is_empty() {
+                x = x.replacen(" style=\"", &format!(" alt=\"{}\" style=\"", xml_escape(&im.description)), 1);
+            }
+            return super::objects::arranged(x, im);
+        }
         let (cx, cy) = (emu(im.width), emu(im.height));
         let n = self.docpr;
         let called = if im.name.is_empty() { ooxml::numbered("Imagen", n) } else { im.name.clone() };
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&called), xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
+        self.map = im.map.clone();
         self.drawing(cx, cy, im.anchor.as_ref(), &called, &im.description, &g)
     }
 
@@ -1183,7 +1226,10 @@ impl DocxWriter<'_> {
     fn drawing(&mut self, cx: i64, cy: i64, anchor: Option<&Anchor>, name: &str, description: &str, g: &str) -> String {
         let n = self.docpr;
         self.docpr += 1;
-        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"/>", xml_escape(name), xml_escape(description));
+        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{}", xml_escape(name), xml_escape(description), match self.map.take() {
+            Some(m) => format!(">{}</wp:docPr>", m.ext_list()),
+            None => "/>".into(),
+        });
         let Some(a) = anchor else {
             return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}<wp:cNvGraphicFramePr/>{g}</wp:inline></w:drawing>");
         };
@@ -1284,7 +1330,7 @@ impl DocxWriter<'_> {
         let mut top: HashMap<usize, &Cell> = HashMap::new();
         for f in &t.rows {
             o.push_str("<w:tr>");
-            if f.cant_split || f.height.is_some() || f.header {
+            if f.cant_split || f.height.is_some() || f.header || f.mark.is_some() {
                 o.push_str("<w:trPr>");
                 if f.cant_split {
                     o.push_str("<w:cantSplit/>");
@@ -1294,6 +1340,10 @@ impl DocxWriter<'_> {
                 }
                 if f.header {
                     o.push_str("<w:tblHeader/>");
+                }
+                if let Some(m) = &f.mark {
+                    let who = self.who(&m.author, &m.date);
+                    let _ = write!(o, "<w:{} {who}/>", if m.kind == ChangeKind::Insertion { "ins" } else { "del" });
                 }
                 o.push_str("</w:trPr>");
             }

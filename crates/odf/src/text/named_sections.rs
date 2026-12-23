@@ -2,7 +2,7 @@
 //! because in ODF one may go over changes of page, which in Word are sections of their own.
 use super::dom::{E, H};
 use super::model::*;
-use ooxml::named_section::{clean_name, hide_text, NamedSection};
+use ooxml::named_section::{clean_name, hide_text, NamedSection, SectionKey, ALGORITHM, KEY};
 use ooxml::tree::Tree;
 use std::collections::{HashMap, HashSet};
 
@@ -23,8 +23,10 @@ pub fn from_odt(c: &E, d: &mut Doc) -> Option<NamedSection> {
         }
         _ => false,
     };
-    if c.attr("text:protection-key").is_some() {
-        d.warn("La contraseña de las secciones protegidas no se conserva.");
+    let hash = c.attr("text:protection-key").filter(|k| !k.trim().is_empty());
+    let key = hash.and_then(|k| SectionKey::read(k, c.attr("text:protection-key-digest-algorithm")));
+    if hash.is_some() && key.is_none() {
+        d.warn("La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.");
     }
     if c.child("text:section-source").is_some() || c.child("office:dde-source").is_some() {
         d.warn("Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.");
@@ -32,7 +34,7 @@ pub fn from_odt(c: &E, d: &mut Doc) -> Option<NamedSection> {
     if !hidden && !protected && name.strip_prefix(ONLY_COLUMNS).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
         return None;
     }
-    Some(NamedSection { name: clean_name(name), hidden, protected })
+    Some(NamedSection { name: clean_name(name), hidden, protected, key })
 }
 /// The attributes of its `text:section`, with a name that is not repeated.
 pub fn odt_attributes(s: &NamedSection, used: &mut HashSet<String>, counts: &mut HashMap<String, u32>) -> String {
@@ -44,9 +46,10 @@ pub fn odt_attributes(s: &NamedSection, used: &mut HashSet<String>, counts: &mut
         name = format!("{base} ({n})");
     }
     format!(
-        " text:name=\"{}\"{}{}",
+        " text:name=\"{}\"{}{}{}",
         super::dom::xml_escape(&name),
         if s.protected { " text:protected=\"true\"" } else { "" },
+        s.key.as_ref().map_or(String::new(), |k| k.odt_attributes()),
         if s.hidden { " text:display=\"none\"" } else { "" }
     )
 }
@@ -113,7 +116,7 @@ pub fn goes_on(before: Option<&mut Section>, blocks: &[Block], s: &NamedSection)
 pub fn from_sdt(x: &E) -> Option<NamedSection> {
     let p = x.child("w:sdtPr").filter(|_| x.is("w:sdt"))?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("w:val"));
-    NamedSection::read(val("w:tag"), val("w:alias"), val("w:lock"))
+    NamedSection::read(val("w:tag"), val("w:alias"), val("w:lock"), [KEY, ALGORITHM].map(|k| p.attr(&format!("ro:{k}"))))
 }
 /// The content of a hidden one, as it was before hiding it.
 pub fn shown(e: &E) -> E {

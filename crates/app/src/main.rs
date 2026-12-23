@@ -272,8 +272,9 @@ fn help() -> &'static str {
 
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
-/// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
+/// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
+/// `z:dy` or `z:dx,dy` turns the wheel where the mouse is, in pixels (down is positive; `z:^` with Ctrl, `z:+` with Shift).
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
@@ -362,11 +363,17 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                 let o = app.press(x, y, Mods { ctrl: true, ..n }, 1);
                 o.or(app.release(x, y))
             }
-            ("a" | "A", _) => {
+            ("l", Some((x, y))) => {
+                app.move_to(x, y);
+                let o = app.press(x, y, Mods { alt: true, ..n }, 1);
+                o.or(app.release(x, y))
+            }
+            ("a" | "A" | "C" | "L" | "M", _) => {
                 let v: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
                 if let [x0, y0, x1, y1] = v[..] {
                     app.move_to(x0, y0);
-                    app.press(x0, y0, Mods { shift: k.trim() == "A", ..n }, 1);
+                    let k = k.trim();
+                    app.press(x0, y0, Mods { shift: matches!(k, "A" | "M"), ctrl: k == "C", alt: matches!(k, "L" | "M") }, 1);
                     for i in 1..=8 {
                         let t = i as f32 / 8.;
                         app.move_to(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
@@ -378,6 +385,15 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             }
             ("m", Some((x, y))) => {
                 app.move_to(x, y);
+                None
+            }
+            ("z", _) => {
+                let d = v.trim_start_matches(['^', '+', '!']);
+                let mods = &v[..v.len() - d.len()];
+                let (dx, dy) = d.split_once(',').unwrap_or(("0", d));
+                if let (Ok(dx), Ok(dy)) = (dx.trim().parse(), dy.trim().parse()) {
+                    app.wheel(dx, dy, Mods { ctrl: mods.contains('^'), shift: mods.contains('+'), alt: mods.contains('!') });
+                }
                 None
             }
             ("w", _) => {
@@ -469,6 +485,14 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
 /// Writes a file in the format of `output`: a PDF goes through the print engine, the rest through
 /// Save As. Returns what that format could not take.
 pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> Result<Vec<String>, String> {
+    converted(file, output, pdf, false)
+}
+/// A PDF with the columns of a workbook as wide as on screen. LibreOffice prints them so, and Excel
+/// somewhat wider: this is to compare the pages of both programs.
+pub fn pdf_as_on_screen(file: &std::path::Path, output: &std::path::Path) -> Result<Vec<String>, String> {
+    converted(file, output, true, true)
+}
+fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_screen: bool) -> Result<Vec<String>, String> {
     settings::keep_in_memory();
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
     let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
@@ -479,6 +503,8 @@ pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> R
     });
     let mut app = App::fresh(em, false);
     app.open(file.into());
+    // Nobody can be asked how to read a CSV that leaves doubts: it is read as it seems to be.
+    app.accept_csv();
     let mut requested = false;
     loop {
         while app.is_loading() {
@@ -487,10 +513,10 @@ pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> R
         if requested {
             break;
         }
-        match &app.tabs[0].view {
-            ui::View::Error(e) => return Err(e.clone()),
-            ui::View::Foreign(e) => return Err(e.clone()),
-            _ => {}
+        match app.tabs.first().map(|p| &p.view) {
+            Some(ui::View::Error(e) | ui::View::Foreign(e)) => return Err(e.clone()),
+            Some(_) => {}
+            None => return Err("No se ha podido abrir".into()),
         }
         wait_signatures(&mut app, &rx);
         if let Some(s) = app.signatures_summary() {
@@ -501,6 +527,9 @@ pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> R
         }
         if app.has_redaction_marks() {
             eprintln!("{}", lang::tr("Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa"));
+        }
+        if on_screen {
+            app.measured_columns();
         }
         app.export(output.clone());
         requested = true;
@@ -804,6 +833,22 @@ mod tests {
         assert_eq!(english_flags(v(&["--captura", "a.docx", "o.png", "--componente", "rustycalc", "--tam", "800x600"])), v(&["--screenshot", "a.docx", "o.png", "--component", "rustycalc", "--size", "800x600"]));
         assert_eq!(english_flags(v(&["--nuevo", "--", "--nuevo"])), v(&["--new", "--", "--nuevo"]));
         assert_eq!(english_flags(v(&["--new", "--dark"])), v(&["--new", "--dark"]));
+    }
+
+    #[test]
+    fn a_doubtful_csv_is_converted_without_asking() {
+        let d = testdir::TempDir::new("cli-csv");
+        // Lines of different lengths and separators, and a byte that is not of any encoding for sure.
+        for (i, b) in [&b"a;b\n1\xd3"[..], b"a;b,c\n1,2;3\n\"x;y\n", b"7"].iter().enumerate() {
+            let (from, to) = (d.join(format!("{i}.csv")), d.join(format!("{i}.xlsx")));
+            std::fs::write(&from, b).unwrap();
+            convert(&from, &to, false).unwrap();
+            assert!(std::fs::read(&to).unwrap().starts_with(b"PK"));
+        }
+        // And it leaves the other tests without what this one changes in the settings.
+        let before = settings::current().value("a-test").map(str::to_owned);
+        settings::change(|a| a.set("a-test", "1")).unwrap();
+        assert_eq!(settings::current().value("a-test").map(str::to_owned), before);
     }
 
     #[test]

@@ -59,7 +59,7 @@ fn text_goes_round_both_sides_of_a_centred_object() {
     let text = "palabra ".repeat(120);
     let mut a = para(&text);
     let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
-    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 60., anchor: Some(anchor) })) });
+    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 60., anchor: Some(anchor) })) });
     let p = build(&doc(vec![Block::Paragraph(a)]));
     let first: Vec<_> = p[0].texts.iter().filter(|t| &*t.shape.text == "palabra" && (t.y - 20.).abs() < 0.1).collect();
     assert!(first.iter().any(|t| t.x + t.w <= 150.) && first.iter().any(|t| t.x >= 250.), "both sides");
@@ -125,7 +125,7 @@ fn a_heading_does_not_count_the_height_of_floating_objects() {
     v.push(Block::Paragraph(h));
     let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     let mut a = para("texto");
-    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 100., anchor: Some(anchor) })) });
+    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 100., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
     assert_eq!(build(&doc(v)).len(), 1);
 }
@@ -324,7 +324,7 @@ fn an_object_on_its_own_goes_with_the_text_under_it() {
     let mut v: Vec<Block> = (0..18).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
     let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     let mut a = para("texto");
-    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 150., anchor: Some(anchor) })) });
+    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 150., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
     let p = build(&doc(v));
     assert_eq!(p.len(), 2);
@@ -508,7 +508,7 @@ fn a_box_grows_with_its_text() {
         let bbox = Drawing::Rect { blocks: vec![Block::Paragraph(para(&"word ".repeat(40)))], background: Some(0xFF), border: None, margin: [2.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
         let drawing = if grows { Drawing::Grows(Box::new(bbox)) } else { bbox };
         let mut a = para("");
-        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 100., height: 20., anchor: None, drawing })));
+        push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 100., height: 20., anchor: None, drawing })));
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("end"))]));
         let last = p[0].texts.iter().filter(|t| t.shape.text.starts_with("word")).map(|t| t.y + t.h).fold(0f32, f32::max);
         (word(&p[0], "end").y - last, p[0].objects[0].bbox[3])
@@ -539,7 +539,7 @@ fn a_long_inner_row_takes_time_by_its_length() {
 
 fn floating(w: f32, h: f32, k: f32, fitting: Wrap) -> RunContent {
     let anchor = Anchor { h: (RelativeTo::Text, Place::Aligned(k)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
-    RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) }))
+    RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) }))
 }
 
 #[test]
@@ -600,7 +600,7 @@ fn the_text_of_a_cell_goes_round_its_objects() {
 fn story(w: f32, h: f32, at: (f32, f32), side: WrapSide) -> Option<Arc<Vec<Block>>> {
     let mut p = para("cabecera");
     let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(at.0)), v: (RelativeTo::Page, Place::Offset(at.1)), fitting: Wrap::Square, side, behind: false, depth: 0, distance: [0.; 4] };
-    push_run(&mut p, RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) })));
+    push_run(&mut p, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) })));
     Some(Arc::new(vec![Block::Paragraph(p)]))
 }
 
@@ -731,7 +731,7 @@ fn a_heading_does_not_stay_over_an_object_without_its_text() {
     let page = |tall: f32| {
         let mut a = para("ancla");
         let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(300.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
-        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 400., height: tall, anchor: Some(anchor) })));
+        push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 400., height: tall, anchor: Some(anchor) })));
         let mut b = vec![Block::Paragraph(a)];
         b.extend((0..17).map(|i| Block::Paragraph(para(&format!("l{i}")))));
         let mut h = para("Título");
@@ -764,7 +764,7 @@ fn the_border_of_a_page_is_over_its_background() {
     let mut head = para("cabecera");
     let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4] };
     let drawing = Drawing::Rect { blocks: vec![], background: Some(0x123456), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
-    push_run(&mut head, RunContent::Object(Arc::new(Object { alt: String::new(), drawing, width: 400., height: 400., anchor: Some(anchor) })));
+    push_run(&mut head, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing, width: 400., height: 400., anchor: Some(anchor) })));
     d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
     let p = build(&d).remove(0);
     let at = |c: u32| p.commands.iter().position(|o| matches!(o, Command::Rect { color, .. } | Command::Line { color, .. } if *color == c)).unwrap();
@@ -791,7 +791,7 @@ fn what_is_higher_in_its_line_makes_it_as_tall_as_it_needs() {
     // The top of the next line and of the thing, with something 20 pt tall in the first one.
     let with = |raise: f32| {
         let mut a = para("one");
-        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 10., height: 20., anchor: None, drawing: Drawing::Stub("x".into()) })));
+        push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 10., height: 20., anchor: None, drawing: Drawing::Stub("x".into()) })));
         Arc::make_mut(&mut a.chunks.last_mut().unwrap().prop).raise = raise;
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("end"))]));
         (word(&p[0], "end").y, p[0].objects[0].bbox[1])

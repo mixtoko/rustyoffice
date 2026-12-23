@@ -5,6 +5,7 @@
 //! Tab positions count from the page margin, as in Word.
 use ooxml::light_sort::LightSort as _;
 use std::collections::{HashMap, HashSet};
+pub use super::deletions::DeletedBreak;
 pub use super::typography::{DropCap, LineNumbering};
 
 /// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
@@ -448,6 +449,10 @@ pub struct Image {
     /// Washed out, as a picture watermark.
     pub washout: bool,
     pub look: ooxml::picture::Look,
+    /// It is where someone has to sign.
+    pub signature: Option<Box<ooxml::signature_line::SignatureLine>>,
+    /// Its areas with a link.
+    pub map: Option<Box<ooxml::image_map::ImageMap>>,
 }
 /// The name of a picture; that of a watermark says that it is one, and is not kept.
 pub fn picture_name(n: &str) -> String {
@@ -497,6 +502,8 @@ pub struct Figure {
     pub shape: crate::slides::model::Shape,
     pub texts: Vec<(u32, Vec<Block>)>,
     pub anchor: Option<Anchor>,
+    /// Room around it when it goes in the line: top, right, bottom and left, in points.
+    pub room: [f32; 4],
 }
 /// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
 #[derive(Clone, Debug, PartialEq)]
@@ -576,9 +583,8 @@ pub enum Ins {
     CommentEnd(usize),
     ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
     ChangeEnd(usize),
-    /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between. With
-    /// how the one after it was, if it is said.
-    DeletedBreak(Box<(Mark, Option<Look>)>),
+    /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between.
+    DeletedBreak(Box<DeletedBreak>),
     /// Text whose format has been changed with tracking, until `FormatEnd`. They do not nest.
     FormatStart(Box<FormatChange>),
     FormatEnd,
@@ -603,11 +609,12 @@ pub struct ParagraphChange {
     pub pp: PropP,
 }
 
-/// The style of a paragraph and what was set by hand.
+/// The style of a paragraph, what was set by hand and its list.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Look {
     pub style: Option<String>,
     pub pp: PropP,
+    pub list: Option<ListRef>,
 }
 /// Who inserted or deleted the end of a paragraph.
 #[derive(Clone, Debug, PartialEq)]
@@ -630,31 +637,6 @@ pub struct Paragraph {
     pub mark: Option<Box<Mark>>,
 }
 impl Paragraph {
-    /// The paragraphs it is once its deleted breaks are put back. `None` if it has none.
-    pub fn at_deleted_breaks(&self) -> Option<Vec<Paragraph>> {
-        if !self.ins.iter().any(|i| matches!(i, Ins::DeletedBreak(_))) {
-            return None;
-        }
-        let empty = Paragraph { ins: vec![], mark: None, ..self.clone() };
-        let mut v = vec![empty.clone()];
-        for i in &self.ins {
-            let now = v.last_mut().unwrap();
-            if let Ins::DeletedBreak(b) = i {
-                now.mark = Some(Box::new(b.0.clone()));
-                let mut next = empty.clone();
-                (next.pp.page_break_before, next.pp.drop_cap) = (None, None);
-                if let Some(l) = &b.1 {
-                    (next.style, next.pp) = (l.style.clone(), l.pp.clone());
-                }
-                next.list.iter_mut().for_each(|l| l.restart = None);
-                v.push(next);
-            } else {
-                now.ins.push(i.clone());
-            }
-        }
-        v.last_mut().unwrap().mark = self.mark.clone();
-        Some(v)
-    }
     pub fn text(&self) -> String {
         let mut o = String::new();
         for i in &self.ins {
@@ -738,6 +720,8 @@ pub struct Row {
     pub height: Option<(f32, bool)>,
     pub header: bool,
     pub cant_split: bool,
+    /// Inserted or deleted with tracking.
+    pub mark: Option<Box<Mark>>,
     pub cells: Vec<Cell>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -911,6 +895,8 @@ pub struct Doc {
     pub recording: bool,
     pub default_tab: Option<f32>,
     pub warnings: Vec<String>,
+    /// What it says of its fonts, and those it carries.
+    pub fonts: Vec<super::fonts::Font>,
     /// The space after a paragraph and the one before the next add up, instead of the larger one.
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.
@@ -1137,7 +1123,7 @@ fn deleted_breaks(b: &[Block]) -> usize {
         .map(|(k, x)| match x {
             Block::P(p) => {
                 let inside = p.ins.iter().map(|i| match i {
-                    Ins::DeletedBreak(_) => 1,
+                    Ins::DeletedBreak(b) => !b.bare as usize + deleted_breaks(&b.between),
                     Ins::Note { body, .. } => deleted_breaks(body),
                     Ins::TextBox(b) => deleted_breaks(&b.blocks),
                     _ => 0,
@@ -1184,7 +1170,7 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
                     // Those with a deleted break between them are several, joined or not.
                     let p = Paragraph { ins: ins.to_vec(), ..Default::default() };
                     match p.at_deleted_breaks() {
-                        Some(ps) => v.extend(ps.iter().map(Paragraph::text)),
+                        Some(ps) => texts(&ps, v),
                         None => v.push(p.text()),
                     }
                 }

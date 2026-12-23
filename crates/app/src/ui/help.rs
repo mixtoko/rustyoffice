@@ -38,15 +38,15 @@ impl App {
     pub(super) fn notice_height(&mut self, aw: f32) -> f32 {
         self.csv_band_height() + if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. }
     }
-    /// The banner, just above the content, which starts lower while it is there.
+    /// The banner, under the bars. The content, with its ruler, starts lower while it is there.
     pub(super) fn paint_notice(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         let band = self.csv_band_height();
         let h = self.notice_height(aw) - band;
-        self.paint_csv_band(o, self.content[1] - band - h, aw, t);
+        self.paint_csv_band(o, self.bars_end, aw, t);
         if h == 0. {
             return;
         }
-        let z = support::paint(o, &mut self.fonts, 0., self.content[1] - h, aw, self.mouse, t);
+        let z = support::paint(o, &mut self.fonts, 0., self.bars_end + band, aw, self.mouse, t);
         self.areas.extend(z.into_iter().map(|(c, p)| (c, Action::Help(Ay::Warning(p)))));
     }
     pub(super) fn help_cmd(&mut self, a: Ay) -> Option<WindowCommand> {
@@ -125,6 +125,27 @@ mod tests {
         assert_eq!(menu(&b), ["Atajos de teclado…", "Acerca de RustyOffice…"]);
         b.action(Action::Help(Ay::About));
         assert!(!b.app.prompt.as_ref().unwrap().buttons.iter().any(|x| x.1 == Action::Help(Ay::Donate)));
+    }
+    #[test]
+    fn the_notice_is_above_the_ruler_and_in_the_language() {
+        let mut b = Bench::new();
+        b.open("a.docx", &crate::templates::blank_document(&crate::settings::current()).write().unwrap());
+        b.paint();
+        let bars = b.app.bars_end;
+        let ruler = b.app.content[1] - bars;
+        assert!(ruler > 5., "a text has a ruler: {ruler}");
+        b.app.warning = true;
+        b.paint();
+        let h = b.app.content[1] - bars - ruler;
+        let c = b.app.areas.iter().find(|z| z.1 == Action::Help(Ay::Warning(Piece::Close))).unwrap().0;
+        assert!(c[1] >= bars && c[1] + c[3] <= bars + h, "{c:?} in {h} from {bars}");
+        // In English its button is another width.
+        let width = |b: &Bench| b.app.areas.iter().find(|z| z.1 == Action::Help(Ay::Warning(Piece::DontShow))).unwrap().0[2];
+        let spanish = width(&b);
+        crate::lang::set_global(crate::lang::Lang::En);
+        b.paint();
+        crate::lang::set_global(crate::lang::Lang::Es);
+        assert_ne!(width(&b), spanish);
     }
     #[test]
     fn notice_pushes_content_and_closes() {

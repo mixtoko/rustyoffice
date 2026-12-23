@@ -14,13 +14,14 @@ pub(crate) mod write_odp;
 pub(crate) mod write_pptx;
 mod geometry;
 pub(crate) mod fontwork;
-mod embedded;
+pub(crate) mod embedded;
 mod glue;
 mod fields;
 mod groups;
 pub(crate) use groups::mirrored_turn;
 mod guides;
 mod hatch;
+mod native;
 pub(crate) mod language;
 mod links;
 pub(crate) mod look;
@@ -31,6 +32,7 @@ mod table_style;
 pub(crate) mod read_odp;
 pub(crate) mod read_pptx;
 pub(crate) mod model;
+mod sections;
 mod show;
 pub mod to_sheet;
 pub mod to_writer;
@@ -72,7 +74,7 @@ pub fn to_pptx(odf: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(odf)?;
     let p = read_odp::read(&mut z)?;
     let bytes = write_pptx::write(&p, &mut z)?;
-    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
+    Ok(Converted { bytes, warnings: told(p) })
 }
 
 /// Said of pictures cut with a shape: kept, but only seen by RustyOffice.
@@ -89,7 +91,7 @@ pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let mut p = read_pptx::read(&mut z)?;
     fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, false)?;
-    Ok(Converted { bytes, warnings: work.with_lost(p.warnings.into_iter().map(capitalize).collect()) })
+    Ok(Converted { bytes, warnings: work.with_lost(told(p)) })
 }
 
 /// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
@@ -100,7 +102,7 @@ pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
     drawing_warnings(&mut p);
     fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, true)?;
-    Ok(Converted { bytes, warnings: work.with_lost(p.warnings.into_iter().map(capitalize).collect()) })
+    Ok(Converted { bytes, warnings: work.with_lost(told(p)) })
 }
 
 /// What a drawing lacks and is lost when going from slides to pages.
@@ -163,7 +165,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
     let bytes = write_pptx::write(&p, &mut z)?;
-    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
+    Ok(Converted { bytes, warnings: told(p) })
 }
 
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
@@ -191,6 +193,11 @@ pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u
     Ok(())
 }
 
+/// All that is said of a conversion.
+fn told(p: model::Pres) -> Vec<String> {
+    p.warnings.into_iter().map(capitalize).chain(p.fonts_told.into_iter().map(String::from)).collect()
+}
+
 fn capitalize(s: String) -> String {
     let mut c = s.chars();
     match c.next() {
@@ -207,6 +214,7 @@ pub(crate) struct Zip<'b> {
     /// Pictures that were not in it, by a name that no entry of a file can have.
     made: HashMap<String, Made>,
     patterns: usize,
+    clearing: render::look::Clearing,
     /// Of those that stand for an object, what they are: whether they say nothing here, their size
     /// and their extension. And what may still be taken by the same one for several objects.
     stands: HashMap<String, Stand>,
@@ -240,7 +248,7 @@ impl<'b> Zip<'b> {
                 names.push(n.to_string());
             }
         }
-        Ok(Zip { z, names, remaining: 2 << 30, made: HashMap::new(), patterns: 0, stands: HashMap::new(), copies: crate::objects::MAX_COPIES, lower: None })
+        Ok(Zip { z, names, remaining: 2 << 30, made: HashMap::new(), patterns: 0, clearing: Default::default(), stands: HashMap::new(), copies: crate::objects::MAX_COPIES, lower: None })
     }
     /// The pattern as a picture to repeat, and the name it goes by from here on.
     pub fn pattern(&mut self, prst: &str, front: render::Color, behind: Option<render::Color>) -> Option<String> {
@@ -250,6 +258,15 @@ impl<'b> Zip<'b> {
             let b = render::pattern::picture(prst, front, behind).filter(|_| self.patterns < MAX_MADE)?;
             self.patterns += 1;
             self.made.insert(name.clone(), Made::Whole(b.to_vec()));
+        }
+        Some(name)
+    }
+    /// A picture without its transparent colour, and the name it goes by from here on.
+    pub fn cleared(&mut self, part: &str, colour: [u8; 3]) -> Option<String> {
+        let name = format!("\0clear {colour:02x?} {part}.png");
+        if !self.made.contains_key(&name) {
+            let b = self.read(part)?;
+            self.made.insert(name.clone(), Made::Whole(self.clearing.of(&b, colour)?));
         }
         Some(name)
     }
@@ -364,66 +381,7 @@ impl<'b> Zip<'b> {
     }
 }
 
-/// Pixels and dots per inch of PNG, JPEG, GIF or BMP.
-pub(crate) fn dimensions(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
-    let be32 = |i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));
-    let be16 = |i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
-    let le16 = |i: usize| Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
-    let le32 = |i: usize| Some(i32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?));
-    if b.starts_with(b"\x89PNG") {
-        let (w, h) = (be32(16)?, be32(20)?);
-        let (mut dx, mut dy) = (96., 96.);
-        let mut i = 8;
-        while i + 8 < b.len() {
-            let len = be32(i)? as usize;
-            if &b[i + 4..i + 8] == b"pHYs" && b.get(i + 16) == Some(&1) {
-                let (x, y) = (be32(i + 8)? as f64 * 0.0254, be32(i + 12)? as f64 * 0.0254);
-                if x > 1. && y > 1. {
-                    (dx, dy) = (x, y);
-                }
-            }
-            if &b[i + 4..i + 8] == b"IDAT" {
-                break;
-            }
-            i += 12 + len;
-        }
-        return Some((w, h, dx, dy));
-    }
-    if b.starts_with(&[0xFF, 0xD8]) {
-        let (mut dx, mut dy) = (96., 96.);
-        let mut i = 2;
-        while i + 9 < b.len() {
-            if b[i] != 0xFF {
-                i += 1;
-                continue;
-            }
-            let m = b[i + 1];
-            let len = be16(i + 2)? as usize;
-            if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
-                let (u, x, y) = (*b.get(i + 11)?, be16(i + 12)? as f64, be16(i + 14)? as f64);
-                if x > 1. && y > 1. && (u == 1 || u == 2) {
-                    let f = if u == 2 { 2.54 } else { 1. };
-                    (dx, dy) = (x * f, y * f);
-                }
-            }
-            if matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
-                return Some((be16(i + 7)?, be16(i + 5)?, dx, dy));
-            }
-            i += 2 + len;
-        }
-        return None;
-    }
-    if b.starts_with(b"GIF8") {
-        return Some((le16(6)?, le16(8)?, 96., 96.));
-    }
-    if b.starts_with(b"BM") {
-        let (w, h) = (le32(18)?.unsigned_abs(), le32(22)?.unsigned_abs());
-        let (x, y) = (le32(38)? as f64 * 0.0254, le32(42)? as f64 * 0.0254);
-        let (dx, dy) = if x > 1. && y > 1. { (x, y) } else { (96., 96.) };
-        return Some((w, h, dx, dy));
-    }
-    None
-}
+pub(crate) use ooxml::picture::dimensions;
 
 /// Common transitions: OOXML element with its attribute, SMIL type and subtype, and whether it is reversed.
 const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[

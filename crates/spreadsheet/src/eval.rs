@@ -164,7 +164,7 @@ fn alphabetical(s: impl Iterator<Item = char>) -> impl Iterator<Item = (bool, ch
 }
 /// Two texts in dictionary order, whatever their case. Sorting and searching spend their time
 /// here: the first letter that differs usually decides, and nothing is copied.
-fn compare_texts(x: &str, y: &str) -> Ordering {
+pub(crate) fn compare_texts(x: &str, y: &str) -> Ordering {
     let (p, q) = (x.as_bytes(), y.as_bytes());
     let same = p.iter().zip(q).take_while(|(a, b)| a.is_ascii() && a.eq_ignore_ascii_case(b)).count();
     match (p.get(same), q.get(same)) {
@@ -206,13 +206,17 @@ pub fn compare(a: &Value, b: &Value) -> Option<Ordering> {
         _ if order(a) == order(b) => {
             // Excel compares with 15 digits: 0.1+0.2 equals 0.3.
             let (x, y) = (a.num()?, b.num()?);
-            if (x - y).abs() <= 4. * f64::EPSILON * x.abs().max(y.abs()) {
-                return Some(Ordering::Equal);
-            }
-            x.partial_cmp(&y)
+            compare_numbers(x, y)
         }
         _ => Some(order(a).cmp(&order(b))),
     }
+}
+#[inline]
+pub(crate) fn compare_numbers(x: f64, y: f64) -> Option<Ordering> {
+    if (x - y).abs() <= 4. * f64::EPSILON * x.abs().max(y.abs()) {
+        return Some(Ordering::Equal);
+    }
+    x.partial_cmp(&y)
 }
 
 type R = Result<Value, u8>;
@@ -467,6 +471,9 @@ impl<'a> Ctx<'a> {
                 }
             };
         }
+        if matches!(n, "INDEX" | "OFFSET") && a.first().is_some_and(|e| self.on_several(e)) {
+            return Some(Err(REF));
+        }
         if n == "INDIRECT" {
             let t = self.eval(&a[0]);
             if let Error(e) = t {
@@ -548,6 +555,15 @@ impl<'a> Ctx<'a> {
                 }
             }
             _ => None,
+        }
+    }
+    /// Whether it is, or computes with, the cells of several sheets that are there.
+    fn on_several(&self, e: &Expr) -> bool {
+        match e {
+            Expr::R(_) | Expr::Name(_) => matches!(self.several_sheets(e), Some(Some(_))),
+            Expr::Neg(a) | Expr::Pct(a) => self.on_several(a),
+            Expr::Bin(_, a, b) => self.on_several(a) || self.on_several(b),
+            _ => false,
         }
     }
     /// Values of the arguments, and whether they are written in the formula itself.
@@ -1199,6 +1215,10 @@ impl<'a> Ctx<'a> {
         }
     }
     fn function(&self, n: &str, a: &[Expr]) -> Value {
+        // These want one table: with several sheets they are an error in Excel and in LibreOffice too.
+        if matches!(n, "SUMPRODUCT" | "MATCH" | "XMATCH" | "VLOOKUP" | "HLOOKUP" | "LOOKUP" | "XLOOKUP" | "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MMULT") && a.iter().any(|e| self.on_several(e)) {
+            return Error(VALUE);
+        }
         match self.special(n, a) {
             Some(r) => r.unwrap_or_else(Error),
             None => self.scale_cmd(n, &a.iter().map(|e| self.eval(e)).collect::<Vec<_>>()),

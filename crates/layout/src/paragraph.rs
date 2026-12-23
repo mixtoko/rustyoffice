@@ -340,7 +340,8 @@ impl Engine<'_> {
                     let o = &self.grown(o);
                     let mut a = loose(Kind::Object(o.clone()), &t.prop, c, true);
                     if o.anchor.is_none() {
-                        a.width = o.width + 2. * o.overhang().0;
+                        let [_, right, _, left] = o.room();
+                        a.width = o.width + left + right;
                         if let Some(u) = v.last_mut() {
                             u.cut = true;
                         }
@@ -384,7 +385,7 @@ impl Engine<'_> {
     /// Natural height: ascent and descent.
     fn metrics(a: &Atom) -> (f32, f32) {
         match &a.kind {
-            Kind::Object(o) if o.anchor.is_none() => ((o.height + 2. * o.overhang().1 + a.prop.raise).max(0.), (-a.prop.raise).max(0.)),
+            Kind::Object(o) if o.anchor.is_none() => ((o.height + o.room()[0] + o.room()[2] + a.prop.raise).max(0.), (-a.prop.raise).max(0.)),
             Kind::Equation(e) => (e.height, e.depth),
             Kind::Object(_) | Kind::Anchor => (0., 0.),
             _ => {
@@ -653,6 +654,8 @@ impl Engine<'_> {
             }
             (xs, ws)
         });
+        // The links of the areas of the pictures.
+        let mut areas = vec![];
         for (k, a) in at.iter().enumerate() {
             let (x, w) = visual.as_ref().map_or_else(|| place(k), |v| (v.0[k], v.1[k]));
             let first = l.d.cmds.len();
@@ -679,9 +682,10 @@ impl Engine<'_> {
                 Kind::Object(o) if o.anchor.is_none() => {
                     let d = self.object(&o.drawing, o.width, o.height);
                     // The line keeps the place of what is turned; its box is still the one before turning.
-                    let more = o.overhang();
-                    let (left, top) = (x + more.0, base - o.height - a.prop.raise - more.1);
+                    let [_, _, below, before] = o.room();
+                    let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
+                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [left + x, top + y, w, h], target }));
                     l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn() });
                     empty(&mut l, w, After::Nothing);
                 }
@@ -786,6 +790,8 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::ScreenOnly(false));
             }
         }
+        // Over the link of the whole picture.
+        l.d.links.append(&mut areas);
         for (a, b, c, k) in leaders {
             let at = &v[k];
             let f = self.f.shape_text(&at.face, &c.to_string());

@@ -29,6 +29,37 @@ extern "system" {
 extern "system" {
     fn GetCursorPos(p: *mut [i32; 2]) -> i32;
     fn ScreenToClient(window: *mut c_void, p: *mut [i32; 2]) -> i32;
+    fn GetWindowRect(window: *mut c_void, r: *mut [i32; 4]) -> i32;
+    fn MonitorFromWindow(window: *mut c_void, or: u32) -> *mut c_void;
+    fn GetMonitorInfoW(monitor: *mut c_void, info: *mut MonitorInfo) -> i32;
+    fn SetWindowPos(window: *mut c_void, after: *mut c_void, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+}
+#[repr(C)]
+struct MonitorInfo {
+    size: u32,
+    /// Left, top, right and bottom.
+    whole: [i32; 4],
+    /// Without the taskbar.
+    free: [i32; 4],
+    flags: u32,
+}
+/// Moves the window, or makes it smaller, if part of it is off the screen or under the taskbar.
+pub fn keep_inside(window: *mut c_void) {
+    let mut r = [0i32; 4];
+    let mut m = MonitorInfo { size: std::mem::size_of::<MonitorInfo>() as u32, whole: [0; 4], free: [0; 4], flags: 0 };
+    // SAFETY: rectangles are four 32-bit integers, and the monitor is asked with its size filled
+    // in; a window that no longer exists only fails. 2 = MONITOR_DEFAULTTONEAREST.
+    if unsafe { GetWindowRect(window, &mut r) == 0 || GetMonitorInfoW(MonitorFromWindow(window, 2), &mut m) == 0 } {
+        return;
+    }
+    let sides = |r: [i32; 4]| [r[0], r[1], r[2] - r[0], r[3] - r[1]].map(f64::from);
+    let now = sides(r);
+    let good = super::rules::inside(now, sides(m.free));
+    if good != now {
+        let [x, y, w, h] = good.map(|v| v as i32);
+        // SAFETY: plain numbers. 0x4 | 0x10: in the same order and without activating it.
+        unsafe { SetWindowPos(window, std::ptr::null_mut(), x, y, w, h, 0x4 | 0x10) };
+    }
 }
 /// Where the pointer is in a window of this program, in pixels.
 pub fn pointer_in(window: *mut c_void) -> Option<(f64, f64)> {

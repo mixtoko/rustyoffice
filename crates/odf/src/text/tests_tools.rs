@@ -50,6 +50,10 @@ fn index_from_libreoffice() {
     assert_eq!(v, [("agua".to_string(), String::new()), ("Frutas".into(), "pera".into())]);
     let t: Vec<String> = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.text()) } else { None }).collect();
     assert_eq!(t, ["Índice", "A", "agua, 1", "El agua y la pera."]);
+    // Its title is known to be so.
+    assert_eq!(e.alphabetical_index_title().as_deref(), Some("Índice"));
+    let c = part(&from_docx(&x).unwrap().bytes, "content.xml");
+    assert!(c.contains("<text:index-title") && c.matches(">Índice<").count() >= 1, "{c}");
 }
 
 #[test]

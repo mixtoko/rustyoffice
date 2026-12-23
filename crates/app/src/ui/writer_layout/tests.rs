@@ -48,7 +48,6 @@ fn styles_panel_creates_applies_and_deletes() {
     b.app.writer_layout_cmd(Am::Backspace(i as u16));
     assert!(!b.app.style_names().iter().any(|e| e.0 == "Mío"));
     b.app.make(Action::Undo);
-    b.app.refresh_styles_panel();
     assert!(b.app.style_names().iter().any(|e| e.0 == "Mío"));
     key(&mut b, Key::F11, Mods::default());
     assert!(b.app.writer_layout.styles.is_none());
@@ -325,4 +324,81 @@ fn a_style_takes_all_the_format_of_paragraphs_and_letters() {
     }
     b.app.make(Action::Undo);
     assert_eq!(vw(&mut b).with_editor_mut(look).unwrap(), (false, 0, 0, None));
+}
+
+/// What is turned is held, sized, turned and moved by where it is seen.
+#[test]
+fn a_turned_shape_is_held_where_it_is_seen() {
+    let mut b = bench();
+    typed(&mut b, "Texto");
+    let at = vw(&mut b).to_screen(0, [150., 200., 0., 0.]);
+    let drag = |b: &mut Bench, a: (f32, f32), z: (f32, f32)| {
+        b.app.press(a.0, a.1, Mods::default(), 1);
+        b.app.move_to(z.0, z.1);
+        b.paint();
+        b.app.release(z.0, z.1);
+        b.paint();
+    };
+    b.app.writer_layout_cmd(Am::Draw(1));
+    drag(&mut b, (at[0], at[1]), (at[0] + 120., at[1] + 60.));
+    let seen = |b: &mut Bench| {
+        let o = vw(b).pages[0].objects[0].clone();
+        let c = vw(b).to_screen(0, o.bbox);
+        (c.map(|v| v.round()), o.turn)
+    };
+    let (c, _) = seen(&mut b);
+    // By the handle over it, to the right: a quarter.
+    let (x, y) = (c[0] + 60., c[1] + 30.);
+    drag(&mut b, (x, c[1] - 22.), (x + 100., y + 1.));
+    assert_eq!(seen(&mut b), (c, 90.));
+    // Its first corner is now at the top right, and the one in front of it, below on the left.
+    let near = |a: [f32; 4], b: [f32; 4]| (0..4).all(|k| (a[k] - b[k]).abs() < 2.);
+    drag(&mut b, (x + 30., y - 60.), (x + 40., y - 80.));
+    let (n, turn) = seen(&mut b);
+    // 20 more along its width, which goes down, and 10 more of height.
+    let want = [x + 5. - 70., y - 10. - 35., 140., 70.];
+    assert!(turn == 90. && near(n, want), "{n:?} {want:?}");
+    // It is taken from where it is seen, and not from where its box would be.
+    b.app.press(n[0] + 3., n[1] + 35., Mods::default(), 1);
+    b.app.release(n[0] + 3., n[1] + 35.);
+    assert!(!b.app.object_selected());
+    drag(&mut b, (x, y + 40.), (x + 30., y + 70.));
+    let (m, _) = seen(&mut b);
+    assert!(near(m, [n[0] + 30., n[1] + 30., n[2], n[3]]), "{m:?} {n:?}");
+    // Straight again, in the file too.
+    drag(&mut b, (m[0] + 70. + 35. + 22., m[1] + 35.), (m[0] + 71., m[1] - 90.));
+    assert_eq!(seen(&mut b).1, 0.);
+    let bytes = vw(&mut b).with_editor_mut(|e| e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(ooxml::Package::from_bytes(bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(x.contains("<a:xfrm>"), "{x}");
+    for _ in 0..4 {
+        b.app.make(Action::Undo);
+    }
+    b.paint();
+    assert_eq!(seen(&mut b), (c, 0.));
+}
+
+/// Painting a chosen object does not look for it in the document again until this changes.
+#[test]
+fn a_chosen_object_is_looked_for_once() {
+    let mut b = bench();
+    typed(&mut b, "Texto");
+    b.app.writer_layout_cmd(Am::Draw(1));
+    let at = vw(&mut b).to_screen(0, [150., 200., 0., 0.]);
+    b.app.press(at[0], at[1], Mods::default(), 1);
+    b.app.move_to(at[0] + 90., at[1] + 60.);
+    b.app.release(at[0] + 90., at[1] + 60.);
+    b.paint();
+    let (of, yes) = b.app.writer_layout.turns.unwrap();
+    assert!(yes && of.2 == b.app.writer_layout.object.as_ref().unwrap().ov.id);
+    // Another answer stays while nothing changes, so nobody asked again.
+    b.app.writer_layout.turns = Some((of, false));
+    b.paint();
+    assert_eq!(b.app.writer_layout.turns, Some((of, false)));
+    // Moved, the document is another one.
+    b.app.press(at[0] + 45., at[1] + 30., Mods::default(), 1);
+    b.app.move_to(at[0] + 65., at[1] + 50.);
+    b.app.release(at[0] + 65., at[1] + 50.);
+    b.paint();
+    assert!(b.app.writer_layout.turns.is_some_and(|t| t.0 != of && t.1));
 }

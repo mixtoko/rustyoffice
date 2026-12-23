@@ -21,6 +21,7 @@ mod gallery;
 mod measures;
 mod preferences;
 mod recover;
+mod unaccepted;
 mod imposition;
 mod poster;
 mod sheets;
@@ -47,6 +48,7 @@ mod area;
 mod arrays;
 mod equation;
 mod embedded;
+mod save_picture;
 mod sheet;
 mod rich_text;
 mod csv_band;
@@ -183,6 +185,9 @@ pub enum Event {
     /// The system asks to quit (the Dock of a Mac): with changes, the window asks first.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Quit,
+    /// Text that no key says: from the emoji panel, dictation or another program (Windows, macOS).
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+    Typed(String),
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
     /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
@@ -292,10 +297,42 @@ pub enum View {
 }
 
 // A tab let go (closed, or its window) stops what is still being read for it.
+/// What has been said that a format does not keep. In another one it is all to be said again.
+#[derive(Default)]
+struct Told {
+    format: String,
+    lost: Vec<String>,
+}
+impl Told {
+    fn format(path: &Path) -> String {
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        match ext.as_str() {
+            "htm" => "html".into(),
+            "tab" => "tsv".into(),
+            _ => ext,
+        }
+    }
+    fn has(&self, path: &Path, lost: &str) -> bool {
+        self.lost.iter().any(|t| t == lost) && self.format == Self::format(path)
+    }
+    fn add(&mut self, path: &Path, lost: impl IntoIterator<Item = String>) {
+        self.saved(path);
+        self.lost.extend(lost);
+    }
+    /// The document is in the format of `path` now.
+    fn saved(&mut self, path: &Path) {
+        let format = Self::format(path);
+        if format != self.format {
+            *self = Told { format, lost: vec![] };
+        }
+    }
+}
+
 impl Drop for Tab {
     fn drop(&mut self) {
         self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         crate::kept::release(&self.path);
+        crate::file_lock::let_go(&self.path);
         if let Some(c) = &self.conversion {
             c.store(true, Relaxed);
         }
@@ -337,8 +374,8 @@ pub struct Tab {
     password: Option<crate::encrypted::Protection>,
     /// Password to modify and read-only recommendation, and whether it is locked for them.
     modify: modify::State,
-    /// What a CSV does not keep of this sheet, already told.
-    csv_told: Vec<&'static str>,
+    /// What the format of its file, a CSV, a text or an RTF, does not keep, already told.
+    told: Told,
     /// How the CSV it comes from was read, until its band is closed.
     csv: Option<Box<csv_band::Band>>,
 }
@@ -569,6 +606,8 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// Something over the picture of a dialog.
+    Board,
     /// The thumb of a bar over the cells, held this far from its beginning.
     Control { k: usize, grab: f32 },
 }
@@ -584,6 +623,8 @@ pub struct App {
     pub window: u64,
     /// Tabs whose changes the user said not to save while leaving, and at which version.
     given_up: Vec<(u64, Option<u64>)>,
+    /// The tab whose dialog may go with what is written in it.
+    dropped: Option<u64>,
     pub dark: bool,
     areas: Vec<(Rect, Action)>,
     content: Rect,
@@ -646,6 +687,8 @@ pub struct App {
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
     values_only: bool,
+    /// The last letters copied in a slide, with their format.
+    copied_text: Option<Box<presentation::edit::TextClip>>,
     /// Number of the last search, and the one still running in another thread.
     search_seq: u64,
     searching: Option<Arc<AtomicBool>>,
@@ -670,6 +713,8 @@ pub struct App {
     pub suite: suite::Suite,
     /// Donate banner of this session, and the donate link (`None`: no donate entries).
     warning: bool,
+    /// Where the bars above the document end: the banner goes there, above the ruler.
+    bars_end: f32,
     donate: Option<&'static str>,
     spell: spelling::Spelling,
     common: common::Common,
@@ -764,6 +809,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             })
             .map_err(e)?;
             l.set_folder(path);
+            l.measured = crate::formats::measures_columns(path);
             let mut warnings = conv;
             if l.books.list.iter().any(|b| b.is_file) {
                 warnings.push("lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)".into());
@@ -801,6 +847,12 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             let p = layout::layout_with(&d, &mut f, &mut |p| send(p));
             let mut warnings = conv;
             warnings.extend(d.warnings.iter().cloned());
+            // The font of a checkbox, which is drawn the same without it. It is said if there is Japanese.
+            let japanese = |c: char| matches!(c as u32, 0x3000..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
+            let has = |f: &dyn Fn(char) -> bool| p.iter().any(|p| p.text().contains(f));
+            if !f.substituted.is_empty() && has(&|c| matches!(c, '☐' | '☑' | '☒')) && !has(&japanese) {
+                f.substituted.retain(|(a, _)| !a.eq_ignore_ascii_case("MS Gothic"));
+            }
             set_fonts(&mut warnings, &f);
             send(p);
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
@@ -815,7 +867,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -848,6 +900,7 @@ impl App {
             program: Default::default(),
             window: 1,
             given_up: vec![],
+            dropped: None,
             dark,
             areas: vec![],
             content: [0.; 4],
@@ -894,6 +947,7 @@ impl App {
             menu_pos: (0., 0.),
             menu_levels: vec![],
             values_only: false,
+            copied_text: None,
             search_seq: 0,
             searching: None,
             target: None,
@@ -911,6 +965,7 @@ impl App {
             writer: writer::Writer::default(),
             suite: Default::default(),
             warning: crate::support::banner_at_start(),
+            bars_end: 0.,
             donate: crate::support::link(crate::support::DONATE_URL),
             spell,
             common: Default::default(),
@@ -979,7 +1034,7 @@ impl App {
             props: None,
             password: None,
             modify: Default::default(),
-            csv_told: vec![],
+            told: Told::default(),
             csv: None,
         });
         self.choose(self.tabs.len() - 1);
@@ -1026,9 +1081,12 @@ impl App {
         }
         p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         p.closed = Arc::new(AtomicBool::new(false));
+        crate::file_lock::let_go(&p.path);
         ooxml::stand_in::renumbered(p.id, id);
         let before = p.id;
         p.previous = p.stamp;
+        // What the file has now may be something else.
+        p.told = Told::default();
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
@@ -1236,7 +1294,7 @@ impl App {
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Books(m) => self.books_event(m),
             Event::Shared(m) => self.shared_event(m),
-            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
+            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit | Event::Typed(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
@@ -1286,6 +1344,7 @@ impl App {
         if full {
             y = 0.;
         }
+        self.bars_end = y;
         y += self.notice_height(aw);
         let footer = if self.tabs.is_empty() { 0. } else { FOOTER_HEIGHT };
         let side = self.mail_merge_width(aw);
@@ -2164,6 +2223,7 @@ impl App {
             Action::SaveSheetAs(ext) => return self.save_sheet_as(ext),
             Action::Cancelled => {
                 self.following = After::Nothing;
+                self.shared.files.version = None;
                 self.forget_export();
             }
             Action::ExportPdf => return self.request_pdf(),
@@ -2194,6 +2254,10 @@ impl App {
                     self.focus = Some(FieldId::ReplaceField);
                 } else {
                     self.focus = Some(FieldId::Search);
+                }
+                // In a sheet one looks at the results and the other at the formulas.
+                if self.herr.formulas.is_none() && matches!(self.view(), Some(View::Sheet(_))) {
+                    self.find_again();
                 }
             }
             Action::Replace(all) => self.replace(all),
@@ -2331,8 +2395,13 @@ impl App {
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
+            Drag::Board => {
+                self.board_drag(x, y);
+                return (true, Cursor::Cell);
+            }
             Drag::No => {}
         }
+        let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
         } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
@@ -2360,7 +2429,8 @@ impl App {
                 }
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
-                Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
+                Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
+                Some(View::Word(_)) if object.is_some() => object.unwrap_or(Cursor::Arrow),
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
                 Some(View::Slides(v)) => v.cursor(x, y),
                 _ => Cursor::Arrow,
@@ -2454,10 +2524,15 @@ impl App {
                 }
             }
             self.record(c, x, y, m.shift);
+            // The second click chooses the word in a text that is written; an address or a number, whole.
+            let words = matches!(c, FieldId::Cell | FieldId::Formula | FieldId::Notes) || matches!(c, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.has_lines(i)));
             if times >= 2 {
                 if let Some(c) = self.field(c) {
-                    c.all();
+                    if times > 2 || !words || !c.word() {
+                        c.all();
+                    }
                 }
+                return None;
             }
             self.dnd = Drag::TextField(c);
             return None;
@@ -2473,6 +2548,10 @@ impl App {
             }
         }
         if a == Some(Action::MenuOff) {
+            return None;
+        }
+        if self.prompt.is_none() && self.board_press(a, x, y, times) {
+            self.dnd = Drag::Board;
             return None;
         }
         if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
@@ -2589,6 +2668,7 @@ impl App {
             Drag::Break => self.release_break(x, y),
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
+            Drag::Board => self.board_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
@@ -2785,7 +2865,7 @@ impl App {
             match self.view() {
                 Some(View::Sheet(_)) => self.paste_sheet(s, values),
                 Some(View::Word(_)) => self.paste_word(s, values),
-                Some(View::Slides(_)) => self.paste_slides(s),
+                Some(View::Slides(_)) => self.paste_slides(s, values),
                 _ => {}
             }
         }
@@ -2833,6 +2913,10 @@ impl App {
         }
         if let Some(r) = self.tools_panel_key(k, m, text) {
             return r;
+        }
+        // A shortcut goes on without the menu, as it does after Esc.
+        if self.menu.is_some() && m.ctrl && !m.alt && matches!(k, Key::Char(_)) {
+            self.menu = None;
         }
         if self.menu.is_some() {
             let a = self.menu_key(k)?;
@@ -3139,9 +3223,13 @@ mod cells_tests;
 #[cfg(test)]
 mod calc_more_tests;
 #[cfg(test)]
+mod closing_tests;
+#[cfg(test)]
 mod file_tests;
 #[cfg(test)]
 mod word_tests;
+#[cfg(test)]
+mod same_edits_tests;
 #[cfg(test)]
 mod equation_tests;
 #[cfg(test)]
@@ -3150,6 +3238,12 @@ mod writer_tests;
 mod odf_tests;
 #[cfg(test)]
 mod plain_tests;
+#[cfg(test)]
+mod by_hand_tests;
+#[cfg(test)]
+mod over_objects_tests;
+#[cfg(test)]
+mod first_gesture_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]
@@ -3167,12 +3261,14 @@ mod tests {
         pub app: App,
         pub rx: Receiver<Event>,
         px: Vec<u32>,
+        /// Where the files it opens are.
+        dirs: Vec<testdir::TempDir>,
     }
     impl Bench {
         pub fn new() -> Bench {
             let (tx, rx) = channel();
             let tx = Mutex::new(tx);
-            Bench { app: App::fresh(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600] }
+            Bench { app: App::fresh(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600], dirs: vec![] }
         }
         /// Another window of the same program: they share the tab numbers and the recovery copies.
         pub fn beside(&self) -> Bench {
@@ -3186,13 +3282,15 @@ mod tests {
             b.app.publish();
             b
         }
+        /// The file is there until the end: on Windows one that is gone cannot be edited.
         pub fn open(&mut self, name: &str, data: &[u8]) {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let p = testdir::shared_file(&format!("ui-{}-{name}", N.fetch_add(1, Relaxed)));
+            let d = testdir::TempDir::new("ui");
+            let p = d.join(format!("ui-{}-{name}", N.fetch_add(1, Relaxed)));
             std::fs::write(&p, data).unwrap();
-            self.app.open(p.clone());
+            self.app.open(p);
             self.wait();
-            std::fs::remove_file(p).unwrap();
+            self.dirs.push(d);
         }
         pub fn wait(&mut self) {
             while self.app.is_loading() {

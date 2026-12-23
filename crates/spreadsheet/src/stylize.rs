@@ -247,7 +247,7 @@ impl Sheets {
         if let Some(f) = l.elems().find(|f| f.attr("formatCode").as_deref() == Some(c)) {
             return Ok(id(f));
         }
-        let n = l.elems().map(id).max().unwrap_or(0).max(163) + 1;
+        let n = ooxml::parts::free_number(l.elems().map(|f| id(f) as i64), 164, u16::MAX as i64) as u32;
         let mut e = self.tree.new(&format!("{pre}numFmt"));
         e.set_attr("numFmtId", &n.to_string());
         e.set_attr("formatCode", c);

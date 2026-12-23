@@ -183,7 +183,7 @@ forma antigua no visible	forma antiga non visible
 control de cambios mostrado como aceptado	control de cambios mostrado como aceptado
 tabla flotante colocada en el texto	táboa flotante colocada no texto
 no se pudo leer una cabecera o un pie	non se puido ler unha cabeceira ou un rodapé
-las macros no se ejecutan	as macros non se executan
+las macros no se ejecutan; se conservan al guardar en este formato	as macros non se executan; consérvanse ao gardar neste formato
 número no válido: {}	número non válido: {}
 celda no válida: {}	cela non válida: {}
 {} necesita un valor	{} precisa un valor
@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas fil
 Las formas y dibujos de LibreOffice no se ven.	As formas e debuxos de LibreOffice non se ven.
 Algún gráfico es de un tipo que no se puede mostrar.	Algunha gráfica é dun tipo que non se pode mostrar.
 Hay demasiados gráficos: faltan algunos.	Hai demasiadas gráficas: faltan algunhas.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algún filtro ten demasiadas condicións: quitáronse, e as filas quedan como estaban.
 Las imágenes incrustadas en un ODS plano no se ven.	As imaxes incorporadas nun ODS plano non se ven.
 Algún rango con nombre no se pudo traducir.	Algún intervalo con nome non se puido traducir.
 Falta alguna imagen dentro del archivo.	Falta algunha imaxe dentro do ficheiro.
@@ -701,7 +702,6 @@ los controles no se traducen	os controis non se traducen
 El archivo de texto es demasiado grande para abrirlo aquí.	O ficheiro de texto é grande de máis para abrilo aquí.
 la numeración de las listas pasa a ser de números	a numeración das listas pasa a ser de números
 las celdas combinadas y las tablas dentro de otras quedan separadas	as celas combinadas e as táboas dentro doutras quedan separadas
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	as imaxes, os debuxos e as ecuacións non se gardan neste formato
 las notas quedan como texto al final y los comentarios no se guardan	as notas quedan como texto ao final e os comentarios non se gardan
 los colores y otros formatos del texto no se guardan	as cores e outros formatos do texto non se gardan
 los encabezados, los pies y los saltos de página no se guardan	as cabeceiras, os rodapés e as quebras de páxina non se gardan
@@ -725,6 +725,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Unha t�
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Unha táboa dinámica toma os seus datos de fóra do libro: en ODS gárdase como datos normais.
 Alguna forma de dibujo no se guarda en ODT.	Algunha forma de debuxo non se garda en ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algún salto de parágrafo eliminado queda no ODT sen marcar como eliminado.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Os cambios de formato rexistrados dentro de texto eliminado non se gardan en ODT.
 Alguna forma de un grupo no se guarda en ODT.	Algunha forma dun grupo non se garda en ODT.
 Alguna forma de dibujo no se ve.	Algunha forma de debuxo non se ve.
 El documento tiene demasiadas formas: algunas no se ven.	O documento ten demasiadas formas: algunhas non se ven.
@@ -805,7 +806,7 @@ los objetos tienen que estar en el mismo texto	os obxectos teñen que estar no m
 solo se agrupan formas e imágenes	só se agrupan formas e imaxes
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aí hai unha sección agochada ou protexida: amósea ou desprotéxaa antes
 aquí no se puede poner una sección	aquí non se pode poñer unha sección
-el texto está en una sección protegida	o texto está nunha sección protexida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	o texto está nunha sección protexida: quítalle a protección en Inserir > Seccións con nome
 esa sección ya no está	esa sección xa non está
 la sección necesita un nombre	a sección precisa un nome
 la selección corta un índice o un campo: cógelo entero	a selección corta un índice ou un campo: cóllao enteiro
@@ -813,7 +814,6 @@ la selección no está en un solo texto	a selección non está nun só texto
 ya hay una sección con ese nombre	xa hai unha sección con ese nome
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	dentro dunha sección con nome non cabe unha quebra de sección: póñaa antes ou despois
 lo que hay en las secciones ocultas no se guarda	o que hai nas seccións agochadas non se garda
-La contraseña de las secciones protegidas no se conserva.	O contrasinal das seccións protexidas non se conserva.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seccións ligadas a outro ficheiro gárdanse co seu contido, sen a ligazón.
 Las secciones que se ocultan con una condición se quedan como están ahora.	As seccións que se agochan cunha condición quedan como están agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas que se numeran por capítulo cóntanse por sección.
@@ -944,7 +944,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Os reche
 Alguna imagen no se pudo guardar en RTF.	Algunha imaxe non se puido gardar en RTF.
 ese archivo no tiene estilos	ese ficheiro non ten estilos
 ese archivo usa una variante de formato que aquí no se lee	ese ficheiro usa unha variante de formato que aquí non se le
-esos estilos ya están en el documento	eses estilos xa están no documento
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	eses estilos xa están no documento: marque Substituír para cambialos
 la tabla no cabe en una diapositiva	a táboa non cabe nunha diapositiva
 las fórmulas se guardan como valores	as fórmulas gárdanse como valores
 los formatos y los gráficos no se guardan	os formatos e as gráficas non se gardan
@@ -1138,9 +1138,50 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	o nome é long
 ese disco es de solo lectura	ese disco é de só lectura
 la carpeta ya no está en su sitio	o cartafol xa non está no seu sitio
 todavía no hay notas a las que poner esos signos	aínda non hai notas ás que poñer eses signos
-los signos de las notas son hasta diez, sin letras ni cifras	os signos das notas son dez como máximo, sen letras nin cifras
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un campo, un comentario ou un marcador vai dun a outro: non se poden ordenar
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Algúns obxectos incrustados gárdanse tal cal, sen cambiar de formato: pode que outros programas non os abran.
 Las macros de los objetos incrustados no se guardan.	As macros dos obxectos incrustados non se gardan.
+hay imágenes que no se guardan: queda su descripción	hai imaxes que non se gardan: queda a súa descrición
+las ecuaciones quedan escritas como texto	as ecuacións quedan escritas como texto
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	as formas, as caixas de texto e as gráficas non se debuxan: só queda o seu texto
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	as imaxes recortadas, xiradas ou retocadas gárdanse enteiras e como eran
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	o que rodea o número das notas ten trinta letras como máximo, sen cifras ao lado
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodea o número das notas é longo de máis ou ten cifras ao lado: non se le.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hai demasiados obxectos sobre as celas: faltan algúns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hai demasiados obxectos sobre as celas: ao volver abrir o ODS faltarán algúns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Algunha letra que o documento leva dentro está comprimida dun xeito que non se le: non se garda con el.
+Son demasiadas condiciones	Son demasiadas condicións
+Hay texto eliminado que no se ha podido leer.	Hai texto eliminado que non se puido ler.
+Una sección con columnas se queda en una sola columna.	Unha sección con columnas queda nunha soa columna.
+ahí ya empieza una sección	aí xa comeza unha sección
+aquí no hay ninguna sección	aquí non hai ningunha sección
+no hay ninguna diapositiva	non hai ningunha diapositiva
+hay partes del archivo que no se conocen y se pierden	hai partes do ficheiro que non se recoñecen e pérdense
+la protección del documento se pierde	a protección do documento pérdese
+las formas agrupadas quedan sueltas	as formas agrupadas quedan soltas
+las propiedades propias y las variables del documento se pierden	as propiedades personalizadas e as variables do documento pérdense
+las viñetas con imagen quedan con otro signo	as viñetas con imaxe quedan con outro signo
+los cambios de formato registrados se dan por aceptados	os cambios de formato rexistrados danse por aceptados
+los párrafos dentro de un marco quedan en su sitio del texto	os parágrafos dentro dun marco quedan no seu sitio do texto
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Algunha letra que o documento leva dentro está danada ou é grande de máis: non se garda con el.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Algunha letra que o documento leva dentro non permite ir incrustada: non se garda con el.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Son demasiadas ligazóns dunha vez: pega só as fórmulas ou os valores
+Elige una opción	Escolla unha opción
+Elige una fecha	Escolla unha data
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ao cambiar a orde, unhas formas taparían outras: faino con Organizar
+escribe el título	escribe o título
+el espacio de firma ya no está en el documento	a liña de sinatura xa non está no documento
+el documento no tiene texto	o documento non ten texto
+no hay más capítulos	non hai máis capítulos
+El documento maestro ha cambiado.	O documento mestre cambiou.
+El documento no tiene texto.	O documento non ten texto.
+Las zonas con enlace de las imágenes no se guardan en RTF.	As zonas con ligazón das imaxes non se gardan en RTF.
+Esta versión no se puede leer.	Esta versión non se pode ler.
+La lista de versiones del documento está dañada.	A lista de versións do documento está danada.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	As versións anteriores que garda o documento só se conservan no seu mesmo formato de OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	As versións que garda o documento non se puideron conservar.
+No se ha podido escribir la imagen	Non se puido escribir a imaxe
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Só se cambian as cores das imaxes de puntos, como as PNG ou as JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	O contrasinal dalgunha sección protexida non se entende: queda protexida sen el.

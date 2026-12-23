@@ -238,7 +238,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -385,7 +385,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
         p
     };
     let hidden = vec![false, true, false, false, true];
-    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
@@ -480,7 +480,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
@@ -841,6 +841,33 @@ fn a_wide_sheet_is_fitted_from_the_dialog() {
     let p = &v.workbook.sheets[0].print;
     assert!(p.fit.is_none() && p.paper.0 < p.paper.1);
     let _ = std::fs::remove_dir_all(cups);
+}
+
+/// The whole workbook showed the scale of its first sheet.
+#[test]
+fn the_scale_of_each_sheet() {
+    let d = dir("escalas");
+    let r = d.join("l.xlsx");
+    let mut q = ooxml::Package::from_bytes(workbook(2)).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/s1.xml").unwrap()).unwrap().replace("</worksheet>", r#"<pageSetup scale="50"/></worksheet>"#);
+    q.set("xl/worksheets/s1.xml", s.into_bytes());
+    std::fs::write(&r, q.write().unwrap()).unwrap();
+    let (cups, prog) = fake_programs("escalas-lp", "", "");
+    let mut b = Bench::new();
+    open(&mut b, &r);
+    b.app.imp.programs = prog;
+    b.app.make(Action::Print);
+    let scale = |b: &mut Bench, what: u8| {
+        b.app.imp.dialog.as_mut().unwrap().what = what;
+        let (v, i) = dialog(b).options(Row::Fit).unwrap();
+        v[i].clone()
+    };
+    assert_eq!(scale(&mut b, 0), "Tamaño real");
+    assert_eq!(scale(&mut b, 2), "La de cada hoja");
+    // One for all of them.
+    b.app.imp.dialog.as_mut().unwrap().lay_out(Row::Fit, 1);
+    assert_eq!(scale(&mut b, 2), "Ajustar las columnas a una página");
+    let _ = (std::fs::remove_dir_all(cups), std::fs::remove_dir_all(d));
 }
 
 #[test]

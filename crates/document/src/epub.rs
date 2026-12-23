@@ -1,6 +1,7 @@
 //! EPUB 3: reflowable XHTML split at the main headings (or page breaks), a navigation
 //! document with the headings, a style sheet made from the paragraph styles, the images with
 //! their alternative text and the notes at the end of each chapter, with a link back.
+use crate::carried::Piece;
 use crate::export::escape;
 use crate::*;
 use std::collections::{BTreeMap, HashMap};
@@ -229,31 +230,36 @@ impl Writer<'_> {
             let _ = write!(out, "<img src=\"{}\" alt=\"{}\" style=\"width: {:.0}%\"/>", self.images[i].name, escape(&o.alt), w);
             return;
         }
-        let blocks = match &o.drawing {
-            Drawing::Rect { blocks, .. } => Some(blocks),
-            Drawing::Art(a) => a.inside.iter().find_map(|d| if let Drawing::Rect { blocks, .. } = &**d { Some(blocks) } else { None }),
-            _ => None,
-        };
-        match blocks {
-            Some(b) if self.depth < MAX_DEPTH => {
-                // A box inside a paragraph: its paragraphs become lines.
-                self.depth += 1;
-                let mut v = vec![];
-                paragraphs(b, &mut |p| v.push(p));
-                out.push_str("<span class=\"frame\">");
-                for (i, p) in v.into_iter().enumerate() {
-                    if i > 0 {
-                        out.push_str("<br/>");
+        let c = crate::carried::of(o);
+        // A box inside a paragraph: its paragraphs become lines.
+        let mut lines = 0;
+        for x in &c.pieces {
+            let mut line = |out: &mut String| {
+                out.push_str(if lines == 0 { "<span class=\"frame\">" } else { "<br/>" });
+                lines += 1;
+            };
+            match x {
+                Piece::Text(b) if self.depth < MAX_DEPTH => {
+                    self.depth += 1;
+                    let mut v = vec![];
+                    paragraphs(b, &mut |p| v.push(p));
+                    for p in v {
+                        line(out);
+                        self.runs(p, out);
                     }
-                    self.runs(p, out);
+                    self.depth -= 1;
                 }
-                out.push_str("</span>");
-                self.depth -= 1;
+                Piece::Words(w) => w.lines().for_each(|l| {
+                    line(out);
+                    out.push_str(&escape(l));
+                }),
+                _ => {}
             }
-            _ if !o.alt.trim().is_empty() => {
-                let _ = write!(out, "<span class=\"alt\">{}</span>", escape(o.alt.trim()));
-            }
-            _ => {}
+        }
+        if lines > 0 {
+            out.push_str("</span>");
+        } else if !o.alt.trim().is_empty() {
+            let _ = write!(out, "<span class=\"alt\">{}</span>", escape(o.alt.trim()));
         }
     }
     /// The content of a paragraph: runs with what they differ from the paragraph in.
@@ -368,7 +374,12 @@ impl Writer<'_> {
         let class = self.class_of(p);
         let mut inner = String::new();
         self.runs(p, &mut inner);
-        let text = p.text();
+        let mut text = p.text();
+        if let Some(m) = p.list_mark().filter(|_| p.prop.outline.is_some()) {
+            let m = m.text.trim();
+            text = format!("{m} {text}");
+            inner = format!("{} {inner}", crate::export::escape(m));
+        }
         let level = p.prop.outline.filter(|n| *n < 6 && tag != "li");
         let tag = level.map_or(tag.to_string(), |n| format!("h{}", n + 1));
         let mut id = String::new();
@@ -418,7 +429,8 @@ impl Writer<'_> {
             }
             match b {
                 Block::Paragraph(p) => {
-                    let numbered = p.prop.num.and_then(|(_, l)| p.mark.as_ref().map(|m| (m.text.chars().any(char::is_alphanumeric), l.min(8))));
+                    // A numbered heading has its number in it: each chapter would start again at 1.
+                    let numbered = p.prop.num.filter(|_| p.prop.outline.is_none()).and_then(|(_, l)| p.list_mark().map(|m| (m.text.chars().any(char::is_alphanumeric), l.min(8))));
                     match numbered {
                         Some((n, l)) => {
                             close_to(&mut lists, Some(l), out);

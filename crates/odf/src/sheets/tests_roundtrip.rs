@@ -203,6 +203,42 @@ fn an_average_with_deviations_is_a_formula_only_in_odf() {
     has(&rule("C3 E5:F6").1, &["sqref=\"C3 E5:F6\"", "stdDev=\"2\""]);
 }
 
+/// Excel counts the widths in digits and OpenDocument in centimetres: they are the same ones after
+/// any number of trips, whoever wrote the first file.
+#[test]
+fn columns_do_not_grow_with_each_trip() {
+    let widths = |x: &[u8]| {
+        let mut q = Package::from_bytes(x.to_vec()).unwrap();
+        let l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (0..8).map(|c| (l.sheets[0].width.size(c) * 100.).round() / 100.).collect::<Vec<_>>()
+    };
+    let cols: String = ["0.85546875", "8.43", "10.7109375", "13", "33.3333", "100.28515625"].iter().enumerate().map(|(i, w)| format!("<col min=\"{0}\" max=\"{0}\" width=\"{w}\" customWidth=\"1\"/>", i + 1)).collect();
+    let mut x = xlsx("", &format!("<sheetFormatPr defaultRowHeight=\"15\" defaultColWidth=\"9.140625\"/><cols>{cols}</cols><sheetData><row r=\"1\"><c r=\"H1\"><v>1</v></c></row></sheetData>"), "");
+    let before = widths(&x);
+    for _ in 0..12 {
+        x = to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+        let now = widths(&x);
+        assert!(now.iter().zip(&before).all(|(a, b)| (a - b).abs() < 0.05), "{now:?} {before:?}");
+    }
+}
+
+/// A sheet that says something of its pages and not the paper is on Letter; one that says nothing is
+/// on the paper of the country. Also in OpenDocument, and after coming back.
+#[test]
+fn the_paper_that_is_not_said() {
+    let paper = |x: &[u8]| {
+        let mut q = Package::from_bytes(x.to_vec()).unwrap();
+        spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap().sheets[0].print.paper
+    };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.2 && (a.1 - b.1).abs() < 0.2;
+    for (setup, size) in [("", ooxml::paper::usual_size()), ("<pageSetup orientation=\"portrait\"/>", (612., 792.)), ("<pageSetup orientation=\"landscape\"/>", (792., 612.)), ("<pageSetup paperSize=\"9\"/>", (595.3, 841.9))] {
+        let x = xlsx("", &format!("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>{setup}"), "");
+        assert!(near(paper(&x), size), "{setup}: {:?}", paper(&x));
+        let back = to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+        assert!(near(paper(&back), size), "{setup}: {:?}", paper(&back));
+    }
+}
+
 #[test]
 fn printed_titles_among_groups_and_names() {
     let b = xlsx("", "<cols><col min=\"2\" max=\"3\" width=\"9\" outlineLevel=\"1\"/></cols><sheetData/>", "");
@@ -437,5 +473,34 @@ fn turned_shapes() {
         assert!(v.iter().zip([200., 300., 160., 40.]).all(|(a, b)| (a - b).abs() < 2.), "{turn}: {v:?}");
         let spreadsheet::Content::Shape(s) = &o.content else { panic!("not a shape") };
         assert!((s.rotation.rem_euclid(360.) - turn).abs() < 0.1, "{turn}: {}", s.rotation);
+    }
+}
+
+/// Bent text goes to ODS as fontwork, with its paint, and comes back.
+#[test]
+fn fontwork_of_a_sheet() {
+    use spreadsheet::shapes::{Shadow, Shape, Warp};
+    let mut e = spreadsheet::edit::Editor::new(xlsx("", "<sheetData/>", ""), false).unwrap();
+    let mut l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(xlsx("", "<sheetData/>", "")).unwrap(), &mut |_| {}).unwrap();
+    let shadow = Some(Shadow { color: 0x112233, alpha: 0.4, offset: (4., 4.) });
+    let all = [
+        Warp { fill: Some((0xFFD320, 0xFF8000)), outline: Some((0x7F4000, 1.)), font: Some("Liberation Sans".into()), ..Warp::new("textArchUp") },
+        Warp { fill: Some((0x3465A4, 0x3465A4)), shadow, ..Warp::new("textWave1") },
+        Warp { fill: None, outline: Some((0xFF, 2.)), ..Warp::new("textCircle") },
+    ];
+    for (k, w) in all.iter().enumerate() {
+        let s = Shape { text: format!("Arco {k}"), fill: None, border: None, bold: true, size: 36., warp: Some(w.clone()), ..Shape::new("rect") };
+        e.insert_shape(&mut l, 0, [20., 20. + 200. * k as f64, 160., 160.], &s).unwrap();
+    }
+    let (ods, b, _) = round(&e.bytes(&l).unwrap());
+    has(&part(&ods, "content.xml"), &["draw:type=\"fontwork-arch-up-curve\"", "draw:type=\"fontwork-wave\"", "draw:text-path=\"true\"", "draw:shadow=\"visible\"", "<style:paragraph-properties fo:text-align=\"center\"/><style:text-properties fo:font-size=\"36pt\""]);
+    assert_eq!(part(&ods, "styles.xml").matches("<draw:gradient ").count(), 1);
+    let r = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    for (w, o) in all.iter().zip(&r.sheets[0].objects) {
+        let spreadsheet::Content::Shape(s) = &o.content else { panic!("not a shape") };
+        let v = s.warp.as_ref().unwrap();
+        assert_eq!((&v.preset, v.fill, v.outline.map(|o| (o.0, o.1.round())), s.fill, s.border), (&w.preset, w.fill, w.outline, None, None));
+        assert_eq!(v.shadow.map(|s| (s.color, (s.alpha * 100.).round(), s.offset.0.round())), w.shadow.map(|s| (s.color, 40., 4.)));
+        assert!(s.text.starts_with("Arco") && s.size == 36.);
     }
 }

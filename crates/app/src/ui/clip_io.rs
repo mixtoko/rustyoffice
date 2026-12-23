@@ -116,8 +116,19 @@ impl App {
     /// Pastes what is on the clipboard: the formats the place understands best, else the text.
     /// Whatever another program put there, a bug reading it never ends the program.
     pub fn paste_from(&mut self, c: &mut dyn Source) {
+        let objects = |a: &App| if let Some(View::Sheet(v)) = a.view() { v.sheet().map_or(0, |h| h.objects.len()) } else { 0 };
+        let before = objects(self);
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.paste_from_unguarded(c))).is_err() {
             self.notify(crate::lang::tr("No se ha podido hacer"));
+        }
+        // What goes in a cell scrolled out of sight is seen when it is pasted.
+        if objects(self) > before {
+            if let Some(v) = self.sheet_view() {
+                let (cell, body) = (v.selection().map(|s| v.bbox(::spreadsheet::Range::single(s.1 .0, s.1 .1))), v.body());
+                if let (Some(k), Some(false)) = (v.selected, cell.map(|c| inside(body, c[0] + 1., c[1] + 1.))) {
+                    v.reveal_object(k);
+                }
+            }
         }
     }
     fn paste_from_unguarded(&mut self, c: &mut dyn Source) {
@@ -213,11 +224,16 @@ impl App {
         }
         let Some((_, _, a)) = self.active() else { return true };
         // A page too big for the sheet does not take its first table with it.
-        let t = if t.fits(a) { t } else { c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))).unwrap_or(t) };
+        let first = if t.fits(a) { None } else { c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) };
+        let cut = t.cut || first.as_ref().is_some_and(|f| f.rows.len() < t.rows.len());
+        let t = first.unwrap_or(t);
         let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
-            v.choose(r);
+            v.choose_pasted(r);
             self.grow_columns(&[r]);
+            if cut {
+                self.notify("Lo copiado no cabe en la hoja: se ha pegado solo una parte");
+            }
         }
         self.internal = None;
         self.mark();
@@ -576,6 +592,19 @@ mod tests {
             v.app.paste_from(&mut Broken);
             v.paint();
         }
+    }
+    /// What is left out of a page is said.
+    #[test]
+    fn a_page_that_does_not_fit() {
+        let paste = |more: &str| {
+            let mut b = sheet();
+            let html = format!("<table><tr><td>a</td></tr></table>{more}<table><tr>{}</tr></table>", "<td>y</td>".repeat(1_500));
+            b.app.paste_from(&mut Memory(Some(Offer::new("a".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(html.into_bytes()))))))));
+            assert_eq!(cell(&mut b, 0, 0), "a");
+            b.app.tabs[b.app.current].note.clone().unwrap_or_default()
+        };
+        assert!(!paste("").contains("solo una parte"));
+        assert!(paste(&"<p>x</p>".repeat(1_000)).contains("solo una parte"));
     }
     fn deck_bench() -> Bench {
         let mut b = Bench::new();

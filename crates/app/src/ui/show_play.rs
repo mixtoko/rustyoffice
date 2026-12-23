@@ -562,7 +562,7 @@ impl App {
         // Where the slide is now is known by the editor.
         self.prepare_slides().ok()?;
         let n = self.show.as_ref()?.order.len();
-        match self.show_view()?.editor.as_ref()?.action_of(&target)? {
+        match self.show_view()?.editor.as_mut()?.action_at(&target)? {
             presentation::ClickAction::Slide(k) => self.go_to_slide_shown(k),
             presentation::ClickAction::Web(_) => {}
             presentation::ClickAction::File(f) => self.ask_in_show(&f),

@@ -1,5 +1,6 @@
 //! Paragraph breaks inserted and deleted with tracking.
 use super::tests::{odt, well_formed};
+use super::model::{Block, Ins};
 use super::*;
 use document::edit::{Editor, TextPos};
 use ooxml::Package;
@@ -140,15 +141,17 @@ fn deleted_breaks_between_styles() {
     let v = styles_of(&r.bytes);
     assert!(v[0].0.contains("eading") && !v[1].0.contains("eading"), "{v:?}");
 }
-/// What cannot be one paragraph stays in two, and it is said.
+/// Between a list and what is not in it, and what cannot be one paragraph, which stays in two and is said.
 #[test]
-fn a_deleted_break_after_a_list_is_told() {
+fn a_deleted_break_after_a_list() {
     let item = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr><w:rPr><w:del w:id=\"1\" w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"/></w:rPr></w:pPr><w:r><w:t>item</w:t></w:r></w:p>";
     let list = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
     let of = |next: &str| from_docx(&super::tests_roundtrip::docx(&format!("{item}{next}"), "", "", list, "")).unwrap();
     let r = of("<w:p><w:r><w:t>text</w:t></w:r></w:p>");
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!((decided(&r.bytes, true), decided(&r.bytes, false)), (vec!["itemtext".to_string()], vec!["item".to_string(), "text".to_string()]));
+    let r = of("<w:p><w:r><w:t>te</w:t><w:br w:type=\"page\"/><w:t>xt</w:t></w:r></w:p>");
     assert!(r.warnings.iter().any(|w| w.contains("salto de párrafo eliminado")), "{:?}", r.warnings);
-    assert_eq!(decided(&r.bytes, true), ["item", "text"]);
     let r = of(item);
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
     assert_eq!(decided(&r.bytes, true), ["itemitem"]);
@@ -197,4 +200,204 @@ fn many_regions_and_repeated_ones() {
     let mut k = 0;
     document::paragraphs(&open(&b).doc.sections[0].blocks, &mut |_| k += 1);
     assert!(k < 20_000, "{k}");
+}
+
+/// The text of every paragraph, also in cells and with the notes in brackets, and how many tables there are.
+fn seen(odt: &[u8], accept: bool) -> (Vec<String>, usize) {
+    fn walk(b: &[Block], v: &mut Vec<String>, tables: &mut usize) {
+        for x in b {
+            match x {
+                Block::P(p) => {
+                    let mut s = String::new();
+                    for i in &p.ins {
+                        match i {
+                            Ins::Text { t, pc, .. } if pc.bold == Some(true) => s += &format!("*{t}*"),
+                            Ins::Text { t, .. } => s += t,
+                            Ins::Note { body, .. } => {
+                                let mut n = vec![];
+                                walk(body, &mut n, tables);
+                                s += &format!("[{}]", n.join(" ").trim());
+                            }
+                            Ins::CommentStart(_) => s.push('<'),
+                            Ins::BookmarkStart(_) => s.push('{'),
+                            _ => {}
+                        }
+                    }
+                    v.push(if p.list.is_some() { format!("- {s}") } else { s });
+                }
+                Block::T(t) => {
+                    *tables += 1;
+                    t.rows.iter().flat_map(|r| &r.cells).for_each(|c| walk(&c.blocks, v, tables));
+                }
+                Block::Index(x) => {
+                    walk(&x.title, v, tables);
+                    walk(&x.blocks, v, tables);
+                }
+                Block::Open(_) | Block::Close(_) => {}
+            }
+        }
+    }
+    let mut e = open(odt);
+    let s = (e.start(), e.start());
+    e.resolve_all_changes(s, accept).unwrap();
+    let d = docx_read::read(&e.bytes().unwrap()).unwrap();
+    let (mut v, mut n) = (vec![], 0);
+    d.sections.iter().for_each(|s| walk(&s.blocks, &mut v, &mut n));
+    (v, n)
+}
+#[track_caller]
+fn check_seen(b: &[u8], accepted: (&[&str], usize), rejected: (&[&str], usize)) {
+    let own = |x: (&[&str], usize)| (x.0.iter().map(|s| s.to_string()).collect::<Vec<_>>(), x.1);
+    let (one, two) = (saved(b), saved(&saved(b)));
+    for (k, b) in [b, &one, &two].into_iter().enumerate() {
+        assert_eq!(seen(b, true), own(accepted), "accepted, saved {k} times");
+        assert_eq!(seen(b, false), own(rejected), "rejected, saved {k} times");
+    }
+}
+const TABLE: &str = "<table:table><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row></table:table>";
+
+/// As LibreOffice writes them: what was deleted over a table, a list or a section was lost on opening.
+#[test]
+fn deletions_over_tables_lists_and_sections() {
+    let one = |region: &str, body: &str| file(&deleted(1, "Ana", region), body);
+    let b = one(&format!("<text:p>two</text:p>{TABLE}<text:p>three</text:p><text:p/>"), &format!("<text:p>one</text:p><text:p>{C1}four</text:p>"));
+    check_seen(&b, (&["one", "four"], 0), (&["one", "two", "a", "b", "three", "four"], 1));
+    let b = one(&format!("{TABLE}<text:p/>"), &format!("<text:p>one</text:p><text:p>{C1}four</text:p>"));
+    check_seen(&b, (&["one", "four"], 0), (&["one", "a", "b", "four"], 1));
+    let list = "<text:list><text:list-item><text:p>i</text:p></text:list-item><text:list-item><text:p>j</text:p></text:list-item></text:list>";
+    let b = one(&format!("<text:p>two</text:p>{list}<text:p/>"), &format!("<text:p>one</text:p><text:p>{C1}four</text:p>"));
+    check_seen(&b, (&["one", "four"], 0), (&["one", "two", "- i", "- j", "four"], 0));
+    let b = one(&format!("<text:p>two</text:p>{list}"), &format!("<text:p>one</text:p><text:list><text:list-item><text:p>{C1}rest</text:p></text:list-item></text:list>"));
+    check_seen(&b, (&["one", "- rest"], 0), (&["one", "two", "- i", "- jrest"], 0));
+    let b = one("<text:p>two</text:p><text:section text:name=\"S\"><text:p>in</text:p></text:section><text:p/>", &format!("<text:p>{C1}four</text:p>"));
+    check_seen(&b, (&["four"], 0), (&["two", "in", "four"], 0));
+}
+
+/// A note, the bold, a comment and a bookmark go away with the text they were in, and come back with it.
+#[test]
+fn what_deleted_text_had_goes_with_it() {
+    let note = "<text:note text:id=\"n\" text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body><text:p>n</text:p></text:note-body></text:note>";
+    let auto = "<style:style style:name=\"B\" style:family=\"text\"><style:text-properties fo:font-weight=\"bold\"/></style:style>";
+    let region = format!("<text:p>x{note}<text:span text:style-name=\"B\">y</text:span><office:annotation office:name=\"c\"><dc:creator>Ana</dc:creator><text:p>k</text:p></office:annotation>z<office:annotation-end office:name=\"c\"/><text:bookmark-start text:name=\"m\"/>w<text:bookmark-end text:name=\"m\"/></text:p>");
+    let b = odt("", auto, &format!("<text:tracked-changes>{}</text:tracked-changes><text:p>one{C1}two</text:p>", deleted(1, "Ana", &region)), "");
+    // Writer keeps a comment and a bookmark of nothing; LibreOffice has them in the deletion.
+    check_seen(&b, (&["one<{two"], 0), (&["onex[n]*y*<z{wtwo"], 0));
+    let s = part(&saved(&b));
+    let live = s.split("</text:tracked-changes>").nth(1).unwrap();
+    assert!(!live.contains("text:note") && !live.contains("office:annotation") && !live.contains("text:bookmark"), "{live}");
+
+    // A link that starts before the deletion and ends inside it: the file is still well formed.
+    let link = |k: &str| format!("<text:a xlink:type=\"simple\" xlink:href=\"https://a.org/\">{k}</text:a>");
+    let b = one_region(&format!("<text:p>x{}y</text:p>", link("l")), &format!("<text:p>{}</text:p>", link(&format!("a{C1}b"))));
+    check_seen(&b, (&["ab"], 0), (&["axlyb"], 0));
+}
+fn one_region(region: &str, body: &str) -> Vec<u8> {
+    file(&deleted(1, "Ana", region), body)
+}
+fn part(b: &[u8]) -> String {
+    String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap().to_vec()).unwrap()
+}
+
+/// An index deleted whole goes away with the text around it, and a heading deleted alone is still one.
+#[test]
+fn a_deleted_index_and_a_deleted_heading() {
+    let index = "<text:table-of-content text:name=\"T\"><text:table-of-content-source text:outline-level=\"3\"/><text:index-body><text:index-title text:name=\"H\"><text:p>Index</text:p></text:index-title><text:p>first</text:p><text:p>second</text:p></text:index-body></text:table-of-content>";
+    let b = one_region(&format!("<text:p>two</text:p>{index}<text:p/>"), &format!("<text:p>one</text:p><text:p>{C1}four</text:p>"));
+    // In Writer the paragraph with the end of its field stays, empty.
+    check_seen(&b, (&["one", "", "four"], 0), (&["one", "two", "Index", "first", "second", "four"], 0));
+    let live = part(&saved(&b));
+    let live = live.split("</text:tracked-changes>").nth(1).unwrap();
+    assert!(!live.contains("table-of-content") && live.matches("<text:p").count() == 2, "{live}");
+    let b = one_region("<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">title</text:h>", &format!("<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">{C1}</text:h>"));
+    let region = part(&saved(&b)).split("</text:deletion>").next().unwrap().to_string();
+    assert!(region.contains("<text:h "), "{region}");
+}
+
+/// An insertion with notes and a table is one: with an end inside the note, or one for each cell,
+/// LibreOffice left them there when it was rejected.
+#[test]
+fn an_insertion_with_a_note_and_a_table() {
+    let note = "<text:note text:id=\"n\" text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body><text:p>n</text:p></text:note-body></text:note>";
+    let b = file(&inserted(1, "Ana"), &format!("<text:p>one<text:change-start text:change-id=\"c1\"/>x{note}y</text:p>{TABLE}<text:p>z<text:change-end text:change-id=\"c1\"/>two</text:p>"));
+    check_seen(&b, (&["onex[n]y", "a", "b", "ztwo"], 1), (&["onetwo"], 0));
+    let s = part(&saved(&b));
+    for inside in ["text:note-body", "table:table"] {
+        let x = s.split(&format!("<{inside}")).nth(1).unwrap().split(&format!("</{inside}>")).next().unwrap();
+        assert!(!x.contains("text:change"), "{x}");
+    }
+}
+
+/// What was changed later in a table that was inserted is not lost for writing it as one insertion.
+#[test]
+fn a_change_of_format_in_an_inserted_table() {
+    let format = format!("<text:changed-region text:id=\"c2\"><text:format-change>{}</text:format-change></text:changed-region>", info("Eva"));
+    let table = TABLE.replace("<text:p>a</text:p>", "<text:p><text:change-start text:change-id=\"c2\"/>a<text:change-end text:change-id=\"c2\"/></text:p>");
+    let body = |table: &str| format!("<text:p>one<text:change-start text:change-id=\"c1\"/>x</text:p>{table}<text:p>z<text:change-end text:change-id=\"c1\"/>two</text:p>");
+    let b = file(&(inserted(1, "Ana") + &format), &body(&table));
+    check_seen(&b, (&["onex", "a", "b", "ztwo"], 1), (&["onetwo"], 0));
+    for s in [part(&saved(&b)), part(&saved(&saved(&b)))] {
+        assert!(s.matches("<text:format-change").count() == 1 && s.contains("Eva"), "{s}");
+    }
+}
+
+/// A row inserted, and another deleted, as LibreOffice says it: with all its text and a mark in its style.
+#[test]
+fn tracked_rows() {
+    let auto = "<style:style style:name=\"R\" style:family=\"table-row\"><style:table-row-properties loext:text-changes-only=\"false\"/></style:style>";
+    let row = |style: &str, text: &str| format!("<table:table-row{style}><table:table-cell><text:p>{text}</text:p></table:table-cell></table:table-row>");
+    let style = " table:style-name=\"R\"";
+    let rows = [row("", "a"), row(style, "<text:change-start text:change-id=\"c2\"/>b<text:change-end text:change-id=\"c2\"/>"), row(style, C1)].concat();
+    let b = odt("", auto, &format!("<text:tracked-changes>{}{}</text:tracked-changes><table:table><table:table-column/>{rows}</table:table><text:p>x</text:p>", deleted(1, "Ana", "<text:p>c</text:p>"), inserted(2, "Ana")), "");
+    check_seen(&b, (&["a", "b", "x"], 1), (&["a", "c", "x"], 1));
+    let s = part(&saved(&b));
+    let marked = s.split("<style:style ").filter(|s| s.contains("text-changes-only=\"false\"")).count();
+    assert!(marked == 1 && s.matches("<table:table-row table:style-name").count() == 2, "{s}");
+}
+
+/// The links of an index made by LibreOffice are not painted as the others.
+#[test]
+fn the_links_of_an_index_keep_their_style() {
+    let link = "<text:a xlink:type=\"simple\" xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\">one</text:a>";
+    let s = part(&saved(&file("", &format!("<text:p>{link}</text:p>"))));
+    assert!(s.contains("xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\""), "{s}");
+}
+
+/// The number of a page inserted or deleted with the text around it.
+#[test]
+fn a_tracked_field() {
+    let b = file(&inserted(1, "Ana"), "<text:p>one<text:change-start text:change-id=\"c1\"/>x<text:page-number>1</text:page-number>y<text:change-end text:change-id=\"c1\"/></text:p>");
+    let s = part(&saved(&b));
+    let live = s.split("</text:tracked-changes>").nth(1).unwrap();
+    assert_eq!(live.matches("<text:change-end").count(), live.matches("<text:change-start").count());
+    let (mut open, mut inside) = (false, false);
+    for x in live.split('<') {
+        open = open && !x.starts_with("text:change-end") || x.starts_with("text:change-start");
+        inside |= open && x.starts_with("text:page-number");
+    }
+    assert!(inside, "{live}");
+    let b = one_region("<text:p>x<text:page-number>1</text:page-number>y</text:p>", &format!("<text:p>one{C1}</text:p>"));
+    let s = part(&saved(&b));
+    assert!(s.split("</text:tracked-changes>").next().unwrap().contains("text:page-number"), "{s}");
+    assert_eq!(s.matches("<text:page-number").count(), 1, "{s}");
+}
+
+/// The columns of a section that was deleted cannot be put back: it is said.
+#[test]
+fn a_deleted_section_with_columns_is_told() {
+    let auto = "<style:style style:name=\"S\" style:family=\"section\"><style:section-properties><style:columns fo:column-count=\"2\"/></style:section-properties></style:style>";
+    let region = deleted(1, "Ana", "<text:p>two</text:p><text:section text:style-name=\"S\" text:name=\"S\"><text:p>in</text:p></text:section><text:p/>");
+    let b = odt("", auto, &format!("<text:tracked-changes>{region}</text:tracked-changes><text:p>{C1}four</text:p>"), "");
+    let r = to_docx(&b).unwrap();
+    assert!(r.warnings.iter().any(|w| w.contains("columnas")), "{:?}", r.warnings);
+    assert_eq!(seen(&b, false).0, ["two", "in", "four"]);
+}
+
+/// Deletions with lists, one inside another for a long way: they are read, and end.
+#[test]
+fn deletions_inside_deletions() {
+    let n = 5000;
+    let regions: String = (0..n).map(|i| deleted(i, "Ana", &format!("<text:list><text:list-item><text:p>x<text:change text:change-id=\"c{}\"/></text:p></text:list-item></text:list>", i + 1))).collect();
+    let b = file(&regions, "<text:p><text:change text:change-id=\"c0\"/>end</text:p>");
+    saved(&b);
+    assert_eq!(to_docx(&b).unwrap().warnings, [UNREAD]);
 }

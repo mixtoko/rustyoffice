@@ -1,9 +1,12 @@
 //! Shapes over the cells: from `xdr:sp` and `xdr:cxnSp` to `draw:custom-shape` and `draw:line`,
 //! and back.
 use super::{color_hex, escaped, points, short};
-use crate::slides::outlines;
+use crate::slides::model::TextWarp;
+use crate::slides::{fontwork, outlines};
 use ooxml::theme::{Color, Theme};
 use ooxml::xml::Node;
+use ooxml::word_art::Warp;
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -31,7 +34,8 @@ pub struct Spot {
 }
 
 /// The shape in ODF, and the automatic styles it needs, whose names start with `sh` and its index.
-pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
+/// `gradients`: those of the letters, by name, for the common styles.
+pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeMap<String, String>) -> (String, String) {
     let sp = x.child("spPr");
     let ln = sp.and_then(|s| s.child("ln"));
     let solid = |n: Option<&Node>| n.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_dml(f));
@@ -43,11 +47,24 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
     let line = x.is("cxnSp") || straight;
     let fill = if none(sp) || line { None } else { solid(sp).or(gradient).or_else(|| of_style("fillRef")) };
     let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) };
-    let width = ln.and_then(|l| l.num::<f64>("w")).map_or(1., |w| w / EMU).clamp(0., 200.);
+    let width = ln.and_then(|l| l.num::<f64>("w")).map(|w| w / EMU).or_else(|| theme.line_width(x.path(&["style", "lnRef"])).map(f64::from)).unwrap_or(1.).clamp(0., 200.);
     let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
 
     let id = p.index;
     let mut g = String::new();
+    // The paint of a fontwork is that of its letters.
+    let bent = x.path(&["txBody", "bodyPr"]).filter(|_| !line).and_then(|b| {
+        let run = x.child("txBody").and_then(|t| t.find("rPr").or(t.find("endParaRPr")));
+        let color = solid(run).or_else(|| of_style("fontRef")).unwrap_or(0);
+        Warp::read(b, run, color, theme).filter(|w| render::fontwork::is_warp(&w.preset))
+    });
+    let (fill, border, width) = match &bent {
+        Some(w) => (w.fill.map(|f| f.0), w.outline.map(|o| o.0), w.outline.map_or(1., |o| o.1 as f64 * 0.75)),
+        None => (fill, border, width),
+    };
+    if let Some(s) = bent.as_ref().and_then(|w| w.shadow) {
+        let _ = write!(g, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"{}\" draw:shadow-opacity=\"{}%\"", cm(s.offset.0 as f64 * 0.75), cm(s.offset.1 as f64 * 0.75), hex(s.color), (s.alpha * 100.).round());
+    }
     match border {
         Some(c) => {
             let _ = write!(g, " draw:stroke=\"solid\" svg:stroke-width=\"{}\" svg:stroke-color=\"{}\"", cm(width), hex(c));
@@ -59,11 +76,17 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
             let _ = write!(g, " draw:marker-{k}=\"Arrow\" draw:marker-{k}-width=\"{}\"", cm((width * 4.).max(6.)));
         }
     }
-    match fill {
-        Some(c) => {
+    match (fill, bent.as_ref().and_then(|w| w.fill).filter(|f| f.0 != f.1)) {
+        (_, Some((a, b))) => {
+            let name = format!("Letras_{:06x}_{:06x}", a & 0xFFFFFF, b & 0xFFFFFF);
+            let _ = write!(g, " draw:fill=\"gradient\" draw:fill-color=\"{}\" draw:fill-gradient-name=\"{name}\"", hex(a));
+            let xml = format!("<draw:gradient draw:name=\"{name}\" draw:style=\"linear\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"0deg\" draw:border=\"0%\"/>", hex(a), hex(b));
+            gradients.insert(name, xml);
+        }
+        (Some(c), _) => {
             let _ = write!(g, " draw:fill=\"solid\" draw:fill-color=\"{}\"", hex(c));
         }
-        None => g += " draw:fill=\"none\"",
+        (None, _) => g += " draw:fill=\"none\"",
     }
     let body = x.child("txBody");
     let place = match body.and_then(|b| b.child("bodyPr")).and_then(|b| b.attr("anchor")) {
@@ -72,7 +95,11 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
         _ => "top",
     };
     let _ = write!(g, " draw:textarea-horizontal-align=\"justify\" draw:textarea-vertical-align=\"{place}\" draw:auto-grow-height=\"false\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\" fo:wrap-option=\"wrap\"");
-    let mut styles = format!("<style:style style:name=\"sh{id}\" style:family=\"graphic\"><style:graphic-properties{g}/></style:style>");
+    let mut styles = format!("<style:style style:name=\"sh{id}\" style:family=\"graphic\"><style:graphic-properties{g}/>");
+    // LibreOffice bends the letters with the look of the shape, not with that of their runs.
+    let whole = styles.len();
+    let mut letters = None;
+    styles += "</style:style>";
 
     let font_color = x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f));
     let mut text = String::new();
@@ -116,6 +143,9 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
             if !face.is_empty() {
                 let _ = write!(a, " fo:font-family=\"{}\"", escaped(face));
             }
+            if bent.is_some() && letters.is_none() {
+                letters = Some(format!("<style:paragraph-properties fo:text-align=\"{align}\"/><style:text-properties{a}/>"));
+            }
             // Runs that look the same share a style.
             if a != last {
                 n += 1;
@@ -129,6 +159,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
         last.clear();
         text += "</text:p>";
     }
+    styles.insert_str(whole, letters.as_deref().unwrap_or(""));
     let xfrm = sp.and_then(|s| s.child("xfrm"));
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
@@ -156,7 +187,10 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
         format!("draw:transform=\"rotate ({a}) translate ({} {})\"", cm(tx), cm(ty))
     };
     let empty = Node::default();
-    let geometry = outlines::to_odf(sp.unwrap_or(&empty), (w, h), (fh, fv));
+    let geometry = match bent {
+        Some(k) => fontwork::write(&TextWarp { preset: k.preset, adj: k.adjust.into_iter().map(|(n, v)| (n, v.round() as i64)).collect(), odf_type: None, mode: None, scale: None, same_heights: false }, ""),
+        None => outlines::to_odf(sp.unwrap_or(&empty), (w, h), (fh, fv)),
+    };
     (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
 }
 
@@ -178,7 +212,9 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     let g = |k: &str| find("graphic", style, "graphic-properties", k);
     let is_line = m.is("line") || m.is("connector");
     let (mut at, mut size, mut flip, mut turn) = ((pt("x"), pt("y")), (pt("width").max(0.), pt("height").max(0.)), (false, false), 0.);
+    let bent = m.child("enhanced-geometry").filter(|_| m.is("custom-shape")).and_then(|e| fontwork::read_from(&|k| e.attr(k)));
     let geometry = match &*m.name {
+        "custom-shape" if bent.is_some() => "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>".into(),
         "custom-shape" => match m.child("enhanced-geometry") {
             Some(e) => {
                 let (x, f) = outlines::from_odf(e, size);
@@ -247,6 +283,28 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         Some(c) => format!("<a:ln w=\"{}\">{}{}{}</a:ln>", (width * EMU) as i64, solid(c), tip("marker-start", "headEnd"), tip("marker-end", "tailEnd")),
         None => "<a:ln><a:noFill/></a:ln>".into(),
     };
+    // The paint of a fontwork goes to its letters.
+    let paint = bent.as_ref().map(|_| {
+        let mut o = if stroke.is_some() { ln.clone() } else { String::new() };
+        let of = |k: &str| g("fill-gradient-name").and_then(|n| find("gradient", &n, "", k)).as_deref().and_then(color_hex);
+        match (&fill, of("start-color"), of("end-color")) {
+            (Some(_), Some(a), Some(b)) if g("fill").as_deref() == Some("gradient") => {
+                let turned = g("fill-gradient-name").and_then(|n| find("gradient", &n, "", "angle")).is_some_and(|a| a.starts_with("180"));
+                let (a, b) = if turned { (b, a) } else { (a, b) };
+                let _ = write!(o, "<a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"{a}\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"{b}\"/></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill>");
+            }
+            (Some(c), ..) => o += &solid(c),
+            (None, ..) => o += "<a:noFill/>",
+        }
+        if g("shadow").as_deref() == Some("visible") {
+            let far = |k: &str| g(k).and_then(|v| points(&v)).unwrap_or(0.).clamp(-200., 200.);
+            let (dx, dy) = (far("shadow-offset-x"), far("shadow-offset-y"));
+            let alpha = g("shadow-opacity").and_then(|v| v.trim_end_matches('%').parse::<f64>().ok()).unwrap_or(100.).clamp(0., 100.);
+            let _ = write!(o, "<a:effectLst><a:outerShdw dist=\"{}\" dir=\"{}\" algn=\"tl\" rotWithShape=\"0\"><a:srgbClr val=\"{}\"><a:alpha val=\"{}\"/></a:srgbClr></a:outerShdw></a:effectLst>", (dx.hypot(dy) * EMU) as i64, (dy.atan2(dx).to_degrees().rem_euclid(360.) * 60_000.) as i64, on(g("shadow-color")).unwrap_or_else(|| "808080".into()), (alpha * 1000.) as i64);
+        }
+        o
+    });
+    let (fill, ln) = if bent.is_some() { (None, "<a:ln><a:noFill/></a:ln>".into()) } else { (fill, ln) };
     let flag = |on: bool, k: &str| if on { format!(" {k}=\"1\"") } else { String::new() };
     let rot = if turn == 0. { String::new() } else { format!(" rot=\"{}\"", (turn * 60_000.).round() as i64) };
     let e = |v: f64| (v.clamp(-1e7, 1e7) * EMU).round() as i64;
@@ -293,7 +351,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
             if of("text-underline-style").is_some_and(|w| w != "none") {
                 *o += " u=\"sng\"";
             }
-            let _ = write!(o, ">{}", solid(&of("color").as_deref().and_then(color_hex).unwrap_or_else(|| "000000".into())));
+            let _ = write!(o, ">{}", paint.clone().unwrap_or_else(|| solid(&of("color").as_deref().and_then(color_hex).unwrap_or_else(|| "000000".into()))));
             if let Some(f) = of("font-family") {
                 let _ = write!(o, "<a:latin typeface=\"{}\"/>", escaped(f.trim_matches('\'')));
             }
@@ -318,7 +376,11 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         None if !boxed => "ctr",
         _ => "t",
     };
-    let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody><a:bodyPr wrap=\"square\" anchor=\"{anchor}\"/><a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
+    let inside = match &bent {
+        Some(w) => format!("<a:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"{anchor}\">{}<a:noAutofit/></a:bodyPr>", fontwork::pptx(w)),
+        None => format!("<a:bodyPr wrap=\"square\" anchor=\"{anchor}\"/>"),
+    };
+    let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
     Some(Read { at, size, turn, xml })
 }
 /// The pieces of a paragraph with the style of their `span`.

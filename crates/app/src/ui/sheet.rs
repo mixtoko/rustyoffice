@@ -47,6 +47,12 @@ pub(super) fn format_label(i: usize) -> String {
 }
 
 impl App {
+    /// The columns of the workbook are printed as wide as they are seen.
+    pub fn measured_columns(&mut self) {
+        if let Some(v) = self.sheet_view() {
+            v.saved_as(true);
+        }
+    }
     pub(super) fn sheet_view(&mut self) -> Option<&mut SheetView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) if !v.workbook.sheets.is_empty() => Some(v),
@@ -72,12 +78,15 @@ impl App {
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
         let (before, version) = (v.names(), e.version());
         let r = f(e, v);
+        // Whatever it takes, it is undone at once.
+        e.join_since(version);
         if e.version() != version || r.is_ok() {
             v.after_edit(&before);
         }
+        let left = std::mem::take(&mut e.rules_left);
         let r = match r {
             Ok(r) => {
-                p.note = None;
+                p.note = left.then(|| "Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.".into());
                 Some(r)
             }
             Err(e) => {
@@ -132,7 +141,7 @@ impl App {
         let Some((sheet, _, pos)) = self.active() else { return false };
         let Some(v) = self.sheet_view() else { return false };
         let Some(h) = v.sheet() else { return false };
-        if h.protected && !v.workbook.styles.style(h.style(pos.0, pos.1)).unlocked {
+        if !v.workbook.is_open(&h, pos.0, pos.1) {
             self.notify("La hoja está protegida: esta celda no se puede cambiar");
             return false;
         }
@@ -497,7 +506,7 @@ impl App {
             None => self.edit_group(|e, l, i| e.paste_text(l, i, a, s)),
         };
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
-            v.choose(r);
+            v.choose_pasted(r);
             self.grow_columns(&[r]);
         }
         self.internal = own.filter(|c| !c.1.cut);
@@ -741,6 +750,13 @@ impl App {
         }
         match k {
             _ if self.sheet_shortcut(k, m) || self.cells_key(k, m) => {}
+            // Enter puts what is marked as copied, and that is all of it.
+            Key::Enter if !m.ctrl && !m.alt && !m.shift && self.internal.as_ref().is_some_and(|c| c.0 == self.tabs[self.current].id) => {
+                let t = self.internal.as_ref().map(|c| c.1.text.clone()).unwrap_or_default();
+                self.paste_sheet(&t, false);
+                self.internal = None;
+                self.mark();
+            }
             Key::F2 => {
                 self.start_cell(None);
             }
@@ -1008,14 +1024,16 @@ impl App {
         }
         let sheets: Vec<usize> = new_items.keys().copied().collect();
         let n = new_items.values().map(Vec::len).sum::<usize>();
+        let in_formulas = new_items.iter().flat_map(|(i, v)| v.iter().map(move |x| (*i, x))).filter(|(i, x)| x.2.is_some() && v.workbook.sheets.get(*i).is_some_and(|h| h.formula(x.0, x.1).is_some())).count();
         let place = v.matches.get(v.which).copied();
         if n > 0 && self.edit(|e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| super::rich_text::replaced(e, l, i, new_items.get(&i).cloned().unwrap_or_default(), &look))).is_none() {
             return;
         }
+        let with = if in_formulas > 0 { format!(" ({})", trf!("{} con fórmula", in_formulas)) } else { String::new() };
         if n < total {
-            self.notify(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total));
+            self.notify(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total) + &with);
         } else if all {
-            self.notify(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
+            self.notify(if n == 1 { crate::lang::tr("1 celda cambiada").to_string() } else { trf!("{} celdas cambiadas", n) } + &with);
         }
         if !all {
             // The replaced one leaves the list and the next takes its place, unless it is still a result.

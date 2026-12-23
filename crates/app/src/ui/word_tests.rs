@@ -350,6 +350,30 @@ fn half_typed_cell_is_not_lost() {
     assert_eq!(b.app.quit(), None);
     assert!(b.app.is_editing(), "vuelve a la celda");
 }
+/// An ODT with deleted text that cannot be read is seen and not changed: saving it would lose that text.
+#[test]
+fn a_text_not_read_whole_is_not_edited() {
+    let d = testdir::TempDir::new("unread");
+    let path = d.join("a.odt");
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    e.write((s, s), "seen", &[]).unwrap();
+    let mut q = ooxml::Package::from_bytes(odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    let change = |k: usize| format!("<text:change text:change-id=\"c{k}\"/>");
+    let regions: String = (0..12).map(|k| format!("<text:changed-region text:id=\"c{k}\"><text:deletion><text:list><text:list-item><text:p>x{}</text:p></text:list-item></text:list></text:deletion></text:changed-region>", change(k + 1))).collect();
+    let x = x.replacen("seen", &format!("seen{}", change(0)), 1).replacen("<office:text>", &format!("<office:text><text:tracked-changes>{regions}</text:tracked-changes>"), 1);
+    assert!(x.contains("c11"));
+    q.set("content.xml", x.into_bytes());
+    std::fs::write(&path, q.write().unwrap()).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let mut b = Bench::new();
+    b.opened(&path);
+    assert!(b.app.tabs[0].warnings.iter().any(|a| a == odf::text::UNREAD), "{:?}", b.app.tabs[0].warnings);
+    assert!(b.app.load_word().is_err());
+    b.app.make(Action::Save);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+}
 /// 0.4.3 left the wrapped pictures without a prefix that other programs need.
 #[test]
 fn saving_mends_a_damaged_document_that_has_not_changed() {
@@ -491,6 +515,40 @@ fn the_first_key_after_scrolling_away() {
             assert!(line > 60 && line < 200, "{k:?}: {line}");
             // The line above is in the page before, past the margins of both.
             assert!((b.vw().bar(true).0 - y).abs() < if k == Key::Up { 250. } else { 60. }, "{k:?}: {y} {}", b.vw().bar(true).0);
+        }
+    }
+}
+
+#[test]
+fn the_first_click_after_scrolling_away_is_where_it_was_made() {
+    let d = testdir::TempDir::new("word-click-away");
+    for n in [200, 4000] {
+        // Once, twice (the word) and with the right button.
+        for how in 0..3 {
+            let mut b = opened_with(&d, &long(n));
+            b.app.wheel(0., 2500., Mods::default());
+            b.paint();
+            let v = b.vw();
+            let y = v.bar(true).0;
+            assert!(y > 1000. && v.waits());
+            // The number of a line in the middle of what is seen.
+            let middle = b.app.content[1] + b.app.content[3] / 2.;
+            let (at, line) = (0..v.pages.len())
+                .flat_map(|i| v.pages[i].texts.iter().filter(|t| t.shape.text.parse::<u32>().is_ok()).map(move |t| (i, t)))
+                .map(|(i, t)| ((v.origin(i).0 + (t.x + 4.) * v.k(), v.origin(i).1 + (t.y + t.h / 2.) * v.k()), format!("Line {}", t.shape.text)))
+                .min_by(|a, b| (a.0 .1 - middle).abs().total_cmp(&(b.0 .1 - middle).abs()))
+                .unwrap();
+            if how == 2 {
+                b.app.right_click(at.0, at.1);
+            } else {
+                b.app.press(at.0, at.1, Mods::default(), how + 1);
+                b.app.release(at.0, at.1);
+            }
+            b.paint();
+            let v = b.vw();
+            assert!((v.bar(true).0 - y).abs() < 1., "{how} {n}: {y} {}", v.bar(true).0);
+            let s = v.current_selection().unwrap();
+            assert_eq!((v.editor().unwrap().logical(s.1.p), s.0 == s.1), (line, how != 1), "{how} {n}");
         }
     }
 }

@@ -833,10 +833,11 @@ impl App {
         // Unchanged in its own format the file is copied as it is (`signing_copy`); in another
         // format the signatures cannot go along either.
         let other_format = ext(path) != ext(&p.path);
-        if !signed || !(p.is_modified() || other_format) || self.signing.agreed == Some(p.id) || self.shared.files.copying || !signable(path) {
+        let version = self.shared.files.version.is_some();
+        if !signed || !(p.is_modified() || other_format || version) || self.signing.agreed == Some(p.id) || self.shared.files.copying || !signable(path) {
             return false;
         }
-        let detail = if p.is_modified() {
+        let detail = if p.is_modified() || version {
             "El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo."
         } else {
             "En otro formato las firmas ya no valdrían. Podrás volver a firmarlo."
@@ -875,6 +876,7 @@ impl App {
             Ok(()) if copying => p.note = Some(trf!("Copia guardada en {}", name)),
             Ok(()) => {
                 crate::recent::record(path);
+                crate::file_lock::let_go(&p.path);
                 (p.path, p.title, p.stamp) = (path.to_path_buf(), name, stamp(path));
                 p.note = Some("Guardado".into());
             }
@@ -1080,6 +1082,30 @@ mod tests {
         assert!(docx.exists() && !::signatures::is_signed(&std::fs::read(&docx).unwrap()));
     }
 
+    /// What says that the first file is being edited here does not stay behind.
+    #[test]
+    fn saving_a_signed_one_with_another_name_lets_go_of_the_first() {
+        let d = testdir::TempDir::new("sign-lets-go");
+        let (p, other) = (d.join("a.odt"), d.join("b.odt"));
+        std::fs::write(&p, SIGNED).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        let lock = crate::file_lock::beside(&p).unwrap();
+        let wait = |on: bool| {
+            let start = std::time::Instant::now();
+            while lock.exists() != on {
+                assert!(start.elapsed().as_secs() < 20, "{on}");
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        };
+        // It was changed, and that undone.
+        crate::file_lock::edited(&p);
+        wait(true);
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, other.clone());
+        assert!(b.app.tabs[0].path == other && std::fs::read(&other).unwrap() == SIGNED);
+        wait(false);
+    }
     #[test]
     fn a_check_that_fails_says_the_signatures_cannot_be_read() {
         let r = guarded(|| panic!("a strange file"));

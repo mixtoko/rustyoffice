@@ -263,4 +263,21 @@ mod tests {
         b.key(Key::Enter, false);
         assert_eq!(b.app.sheet_view().unwrap().workbook.sheets.len(), 2);
     }
+    /// The copy and its move are undone at once.
+    #[test]
+    fn a_copy_taken_elsewhere_is_one_step() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.action(Action::NewSheet);
+        let names = |b: &mut Bench| b.app.sheet_view().unwrap().workbook.sheets.iter().map(|h| h.name.clone()).collect::<Vec<_>>();
+        let before = names(&mut b);
+        b.app.make(Action::Dialog(super::super::dialog::Act::Open(super::super::dialog::Open::MoveSheet(0))));
+        b.app.dialog_action(super::super::dialog::Act::Toggle(11));
+        b.app.dialog_action(super::super::dialog::Act::Choose(10, 2));
+        b.key(Key::Enter, false);
+        let after = names(&mut b);
+        assert_eq!((after.len(), &after[..2]), (3, &before[..]));
+        b.key(Key::Char('z'), true);
+        assert_eq!(names(&mut b), before);
+    }
 }

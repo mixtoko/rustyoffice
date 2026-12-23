@@ -263,7 +263,10 @@ fn hidden_dates_and_numbers_through_ods() {
 #[test]
 #[ignore]
 fn groups_for_other_apps() {
-    for f in std::fs::read_dir(std::env::var("GRUPOS").unwrap()).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "xlsx")) {
+    let Ok(folder) = std::env::var("GRUPOS") else {
+        return eprintln!("nothing written: GRUPOS has to be a folder with workbooks in XLSX");
+    };
+    for f in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "xlsx")) {
         std::fs::write(f.with_extension("ods"), from_xlsx(&std::fs::read(&f).unwrap()).unwrap().bytes).unwrap();
     }
 }
@@ -320,4 +323,33 @@ fn calculated_fields_are_not_lost_in_silence() {
     assert_eq!(r.values.iter().map(|v| v.field).collect::<Vec<_>>(), [1]);
     // The cells keep what they said.
     assert_eq!(l.visible(&l.sheets[0], 4, 6), "60");
+}
+
+/// The style of a pivot table is seen by others as the format of its cells, and comes back here as
+/// what it is.
+#[test]
+fn styles_through_ods() {
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Region;Sales", "North;10", "South;20"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:B3").unwrap());
+    d.rows = vec![0];
+    d.values = vec![Data::new(1, Function::Sum)];
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let look = |l: &spreadsheet::Workbook| (0..6).flat_map(|f| (0..3).map(move |c| (f, c))).map(|(f, c)| (l.sheets[1].styled(&l.styles.theme, f, c), l.styles.style(l.sheets[1].style(f, c)).fill)).collect::<Vec<_>>();
+    let before = look(&l);
+    assert!(before.iter().any(|x| x.0.is_some_and(|x| x.fill.is_some())) && before.iter().all(|x| x.1.is_none()));
+    let ready = spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();
+    assert!(look(&workbook(&ready)).iter().any(|x| x.1.is_some()));
+    let o = from_xlsx(&ready).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert!(tables(&o.bytes).contains(" ro:style=\"PivotStyleLight16\" ro:show=\"row-headers column-headers\""), "{}", tables(&o.bytes));
+    let back = to_xlsx(&o.bytes).unwrap().bytes;
+    testdir::package::check("styles through ods", &back);
+    assert_eq!(look(&workbook(&back)), before);
+    // The cells of a file of another program already have the look it gives them.
+    let other = to_xlsx(ODS).unwrap().bytes;
+    assert!(part(&other, "xl/pivotTables/pivotTable1.xml").contains("<pivotTableStyleInfo showRowHeaders=\"1\""));
 }

@@ -52,6 +52,8 @@ pub(super) enum Target {
     NewStyle,
     /// A text to mark in the whole document.
     Redact,
+    /// What a problem of accessibility needs to be told.
+    Answer(super::check_ui::Answer),
     AltText(u32),
     ObjectLink(u32),
     Size(u32, f32),
@@ -134,6 +136,8 @@ pub(super) struct Dialog {
     short: Vec<bool>,
     /// How it was painted: a dialog like the others.
     shown: Option<Box<shared::Dialog>>,
+    /// What the fields said at first.
+    was: Vec<String>,
 }
 /// A line of the form: the name of a group or some fields.
 #[derive(Clone, Copy)]
@@ -200,11 +204,22 @@ impl Dialog {
             _ => false,
         });
         let short = short.collect();
-        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), short, shown: None };
+        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), short, shown: None, was: vec![] };
+        d.was = (0..d.fields.len()).map(|i| d.text(i)).collect();
         if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.first_mut() {
             c.all();
         }
         d
+    }
+    /// What is typed in it, for the recovery copy of a tab.
+    pub fn unaccepted<'a>(&'a self, tab: u64, v: &mut Vec<&'a str>) {
+        if self.tab == tab {
+            v.extend(self.fields.iter().zip(&self.was).filter_map(|(c, was)| match &c.1 {
+                Value::Text(c) => (c.text != *was && unaccepted::counts(&c.text, false)).then_some(c.text.as_str()),
+                Value::Lines(c) => (c.text != *was && unaccepted::counts(&c.text, true)).then_some(c.text.as_str()),
+                _ => None,
+            }));
+        }
     }
     pub fn text(&self, i: usize) -> String {
         match self.fields.get(i).map(|c| &c.1) {
@@ -467,6 +482,12 @@ impl App {
     pub(in crate::ui) fn shown_form(&self) -> Option<&shared::Dialog> {
         self.writer_layout.dialog.as_ref().map_or_else(|| self.shown_writer_dialog(), |d| d.shown.as_deref())
     }
+    /// What is typed in the form, for the recovery copy of a tab.
+    pub(in crate::ui) fn layout_unaccepted<'a>(&'a self, tab: u64, v: &mut Vec<&'a str>) {
+        if let Some(d) = &self.writer_layout.dialog {
+            d.unaccepted(tab, v);
+        }
+    }
     /// What is typed in field `i` of the form.
     pub(in crate::ui) fn form_field(&mut self, i: u8) -> Option<&mut TextField> {
         if self.writer_layout.dialog.is_none() {
@@ -558,7 +579,7 @@ impl App {
             Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
-            Target::DocumentLanguage(_) | Target::LinkText(_) => self.accept_check(&d),
+            Target::DocumentLanguage(_) | Target::LinkText(_) | Target::Answer(_) => self.accept_check(&d),
             Target::Redact => self.accept_redact(&d),
             Target::Contents(_) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),

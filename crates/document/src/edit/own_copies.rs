@@ -216,11 +216,14 @@ impl Editor {
         for y in v.iter_mut() {
             y.walk_mut(&mut |z| {
                 z.remove("sectPr");
-                without_marks(z);
                 notes |= is_note(z);
-                numbered |= matches!(z.local(), "docPr" | "sdtPr");
+                numbered |= matches!(z.local(), "docPr" | "sdtPr" | "signatureline");
             });
         }
+        if self.in_body(at) {
+            self.copy_comments(v)?;
+        }
+        self.own_anchors(v, self.in_body(at));
         if numbered {
             self.numbers_of_its_own(v);
         }
@@ -245,13 +248,14 @@ impl Editor {
         let wrong = anywhere(&mut self.q).is_some() || self.others.iter().any(|p| marks_out_of_place(&p.tree.root)) || self.others.iter().any(|p| p.tree.root.is("footnotes") || p.tree.root.is("endnotes")) && notes_in_text(&self.tree.root).1;
         if wrong { Ok(settled(Package::from_bytes(b).map_err(err)?)?.0) } else { Ok(b) }
     }
-    /// Drawings and content controls: what was cut keeps its number, and a copy gets another.
+    /// Drawings, content controls and lines to sign on: what was cut keeps its number, and a copy gets another.
     fn numbers_of_its_own(&mut self, v: &mut [Elem]) {
-        let (mut drawings, mut controls): (HashSet<String>, HashSet<String>) = Default::default();
+        let (mut drawings, mut controls, mut lines): (HashSet<String>, HashSet<String>, HashSet<String>) = Default::default();
         for r in [&self.tree.root].into_iter().chain(self.others.iter().map(|p| &p.tree.root)) {
             r.walk(&mut |x| match x.local() {
                 "docPr" => drawings.extend(x.attr("id")),
                 "sdtPr" => controls.extend(x.child("id").and_then(|i| i.attr("val"))),
+                "signatureline" => lines.extend(x.attr("id")),
                 _ => {}
             });
         }
@@ -265,6 +269,10 @@ impl Editor {
                 // Word gives one to those without it.
                 "sdtPr" if x.child("id").and_then(|i| i.attr("val")).is_some_and(|i| !controls.insert(i)) => {
                     x.remove("id");
+                }
+                // A signature says which line it is for.
+                "signatureline" if x.attr("id").is_some_and(|i| !lines.insert(i)) => {
+                    x.set_attr("id", &ooxml::signature_line::SignatureLine::default().id);
                 }
                 _ => {}
             });

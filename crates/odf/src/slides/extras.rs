@@ -10,8 +10,9 @@ use ooxml::xml::Node;
 /// Extension URI and namespace of RustyOffice's ODF attributes.
 pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
-/// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`).
-pub const KEYS: [&str; 7] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends"];
+/// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
+/// of LibreOffice was made of (`native`).
+pub const KEYS: [&str; 8] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends", super::native::KEY];
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
@@ -33,7 +34,7 @@ pub fn ext(attrs: &str) -> String {
 /// The carried attributes of a shape, from its non-visual properties (`p:nvSpPr`...).
 pub fn read_shape(nv: &Node) -> Vec<(String, String)> {
     let Some(e) = nv.child("nvPr").and_then(|n| n.child("extLst")).and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(URI))).and_then(|e| e.child("odf")) else { return vec![] };
-    KEYS.iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.chars().take(1000).collect()))).collect()
+    KEYS.iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.chars().take(if *k == super::native::KEY { super::native::MAX } else { 1000 }).collect()))).collect()
 }
 
 /// Value of a carried attribute.
@@ -50,6 +51,20 @@ pub fn layers_ext(layers: &[Layer], scale: Scale) -> String {
     let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
     let scale = if kept { format!(" scale=\"{}\"", scale.written()) } else { String::new() };
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:layers xmlns:ro=\"{URI}\"{scale}>{v}</ro:layers></p:ext></p:extLst>")
+}
+
+/// Extension that says that lines are as tall as the font shown.
+const LINES: &str = "urn:rustyoffice:lines";
+/// Adds it to the `p:extLst` of `p:presentation`.
+pub fn with_lines(ext: String, font_lines: bool) -> String {
+    if !font_lines {
+        return ext;
+    }
+    let own = format!("<p:ext uri=\"{LINES}\"><ro:lines xmlns:ro=\"{URI}\"/></p:ext></p:extLst>");
+    ext.strip_suffix("</p:extLst>").unwrap_or("<p:extLst>").to_string() + &own
+}
+pub fn read_lines(pres: &Node) -> bool {
+    pres.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(LINES)))
 }
 
 fn own_ext(pres: &Node) -> Option<&Node> {

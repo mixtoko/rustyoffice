@@ -18,10 +18,13 @@ pub struct Look {
     pub tone: Tone,
     /// 1 is opaque.
     pub alpha: f32,
+    /// The colour of its pixels (red, green and blue) that is not seen: `a:clrChange`, the
+    /// transparent colour of Office.
+    pub clear: Option<[u8; 3]>,
 }
 impl Default for Look {
     fn default() -> Look {
-        Look { bright: 0., contrast: 0., tone: Tone::Color, alpha: 1. }
+        Look { bright: 0., contrast: 0., tone: Tone::Color, alpha: 1., clear: None }
     }
 }
 impl Look {
@@ -37,7 +40,8 @@ impl Look {
     pub fn washed(&self) -> bool {
         self.bright >= 0.6 && self.contrast <= -0.6
     }
-    /// Attributes for the `style:graphic-properties` of ODF.
+    /// Attributes for the `style:graphic-properties` of ODF, which knows of no transparent colour:
+    /// the picture has to be written with it already gone.
     pub fn odf(&self) -> String {
         let l = self.tidy();
         let mut o = String::new();
@@ -72,22 +76,26 @@ impl Look {
             Some("mono") => Tone::BlackWhite,
             _ => Tone::Color,
         };
-        Look { bright, contrast, tone, alpha: part("draw:image-opacity").unwrap_or(1.) }.tidy()
+        Look { bright, contrast, tone, alpha: part("draw:image-opacity").unwrap_or(1.), clear: None }.tidy()
     }
     /// Of an `a:blip`.
     pub fn of(blip: &Node) -> Look {
-        Look::said(|e, k| blip.child(e).map(|e| e.attr(k).unwrap_or("").to_string()))
+        Look::said(|e, k| e.split('/').try_fold(blip, |n, e| n.child(e)).map(|e| e.attr(k).unwrap_or("").to_string()))
     }
     /// The same, of one that is being edited.
     pub fn of_elem(blip: &Elem) -> Look {
-        Look::said(|e, k| blip.child(e).map(|e| e.attr(k).unwrap_or_default().to_string()))
+        Look::said(|e, k| e.split('/').try_fold(blip, |n, e| n.child(e)).map(|e| e.attr(k).unwrap_or_default().to_string()))
     }
-    /// `get` gives an attribute of a child of the `a:blip`, empty if only the child is there.
+    /// `get` gives an attribute of an element inside the `a:blip`, by its path, empty if only the
+    /// element is there.
     pub fn said(get: impl Fn(&str, &str) -> Option<String>) -> Look {
         let part = |e: &str, k: &str| percent(&get(e, k)?);
         let (bright, contrast, alpha) = (part("lum", "bright"), part("lum", "contrast"), part("alphaModFix", "amt"));
         let tone = if get("biLevel", "").is_some() { Tone::BlackWhite } else if get("grayscl", "").is_some() { Tone::Grey } else { Tone::Color };
-        Look { bright: bright.unwrap_or(0.), contrast: contrast.unwrap_or(0.), tone, alpha: alpha.unwrap_or(1.) }.tidy()
+        // Office only offers to make a colour transparent; one that becomes another is not told.
+        let gone = part("clrChange/clrTo/srgbClr/alpha", "val").is_some_and(|a| a <= 0.);
+        let clear = get("clrChange/clrFrom/srgbClr", "val").filter(|_| gone).and_then(|c| crate::theme::hex(&c)).map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]);
+        Look { bright: bright.unwrap_or(0.), contrast: contrast.unwrap_or(0.), tone, alpha: alpha.unwrap_or(1.), clear }.tidy()
     }
     /// Leaves an `a:blip` as this says. Only what differs is touched.
     pub fn put(&self, x: &mut Tree, blip: &mut Elem) {
@@ -122,12 +130,19 @@ impl Look {
                 add(blip, "alphaModFix", &[("amt", new.alpha)]);
             }
         }
+        if new.clear != old.clear {
+            blip.remove("clrChange");
+            if let Some(c) = new.clear {
+                let e = x.from_text(&clear_xml(c, &pre));
+                blip.children.insert(0, Child::E(e));
+            }
+        }
     }
     /// What goes inside an `a:blip`.
     pub fn xml(&self) -> String {
         let l = self.tidy();
         let n = |v: f32| (v * 100_000.).round() as i64;
-        let mut o = String::new();
+        let mut o = l.clear.map_or(String::new(), |c| clear_xml(c, "a:"));
         if l.alpha < 1. {
             o += &format!("<a:alphaModFix amt=\"{}\"/>", n(l.alpha));
         }
@@ -141,6 +156,10 @@ impl Look {
         }
         o
     }
+}
+fn clear_xml([r, g, b]: [u8; 3], p: &str) -> String {
+    let c = format!("{p}srgbClr val=\"{r:02X}{g:02X}{b:02X}\"");
+    format!("<{p}clrChange><{p}clrFrom><{c}/></{p}clrFrom><{p}clrTo><{c}><{p}alpha val=\"0\"/></{p}srgbClr></{p}clrTo></{p}clrChange>")
 }
 /// How much that contrast stretches the levels.
 pub fn slope(contrast: f32) -> f32 {
@@ -176,13 +195,74 @@ pub fn put_crop(x: &mut Tree, fill: &mut Elem, c: [f32; 4]) {
     }
 }
 
+/// Pixels and dots per inch of PNG, JPEG, GIF or BMP.
+pub fn dimensions(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
+    let be32 = |i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));
+    let be16 = |i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
+    let le16 = |i: usize| Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
+    let le32 = |i: usize| Some(i32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?));
+    if b.starts_with(b"\x89PNG") {
+        let (w, h) = (be32(16)?, be32(20)?);
+        let (mut dx, mut dy) = (96., 96.);
+        let mut i = 8;
+        while i + 8 < b.len() {
+            let len = be32(i)? as usize;
+            if &b[i + 4..i + 8] == b"pHYs" && b.get(i + 16) == Some(&1) {
+                let (x, y) = (be32(i + 8)? as f64 * 0.0254, be32(i + 12)? as f64 * 0.0254);
+                if x > 1. && y > 1. {
+                    (dx, dy) = (x, y);
+                }
+            }
+            if &b[i + 4..i + 8] == b"IDAT" {
+                break;
+            }
+            i += 12 + len;
+        }
+        return Some((w, h, dx, dy));
+    }
+    if b.starts_with(&[0xFF, 0xD8]) {
+        let (mut dx, mut dy) = (96., 96.);
+        let mut i = 2;
+        while i + 9 < b.len() {
+            if b[i] != 0xFF {
+                i += 1;
+                continue;
+            }
+            let m = b[i + 1];
+            let len = be16(i + 2)? as usize;
+            if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
+                let (u, x, y) = (*b.get(i + 11)?, be16(i + 12)? as f64, be16(i + 14)? as f64);
+                if x > 1. && y > 1. && (u == 1 || u == 2) {
+                    let f = if u == 2 { 2.54 } else { 1. };
+                    (dx, dy) = (x * f, y * f);
+                }
+            }
+            if matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
+                return Some((be16(i + 7)?, be16(i + 5)?, dx, dy));
+            }
+            i += 2 + len;
+        }
+        return None;
+    }
+    if b.starts_with(b"GIF8") {
+        return Some((le16(6)?, le16(8)?, 96., 96.));
+    }
+    if b.starts_with(b"BM") {
+        let (w, h) = (le32(18)?.unsigned_abs(), le32(22)?.unsigned_abs());
+        let (x, y) = (le32(38)? as f64 * 0.0254, le32(42)? as f64 * 0.0254);
+        let (dx, dy) = if x > 1. && y > 1. { (x, y) } else { (96., 96.) };
+        return Some((w, h, dx, dy));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn odf_and_back() {
-        for l in [Look::default(), Look { bright: 0.2, ..Look::default() }, Look { bright: -0.3, contrast: -0.4, tone: Tone::Grey, alpha: 0.5 }, Look { contrast: 0.6, tone: Tone::BlackWhite, ..Look::default() }] {
+        for l in [Look::default(), Look { bright: 0.2, ..Look::default() }, Look { bright: -0.3, contrast: -0.4, tone: Tone::Grey, alpha: 0.5, clear: None }, Look { contrast: 0.6, tone: Tone::BlackWhite, ..Look::default() }] {
             let x = format!("<a{}/>", l.odf().replace("draw:", "draw_"));
             let n = Node::read(x.as_bytes()).unwrap();
             let r = Look::from_odf(|k| n.attr(&k.replace("draw:", "draw_")));
@@ -190,6 +270,14 @@ mod tests {
         }
         // LibreOffice's watermark mode.
         assert!(Look::from_odf(|k| (k == "draw:color-mode").then_some("watermark")).washed());
+    }
+    #[test]
+    fn a_transparent_colour() {
+        let of = |from: &str, to: &str| Look::of(&Node::read(format!("<a:blip><a:clrChange><a:clrFrom>{from}</a:clrFrom><a:clrTo>{to}</a:clrTo></a:clrChange></a:blip>").as_bytes()).unwrap()).clear;
+        let white = "<a:srgbClr val=\"FFFFFF\"/>";
+        let gone = |a: &str| format!("<a:srgbClr val=\"FFFFFF\"><a:alpha val=\"{a}\"/></a:srgbClr>");
+        assert_eq!((of(white, &gone("0")), of(white, &gone("0%"))), (Some([255; 3]), Some([255; 3])));
+        assert_eq!((of(white, white), of(white, &gone("50000")), of("<a:srgbClr val=\"x\"/>", &gone("0"))), (None, None, None));
     }
     #[test]
     fn what_is_put_is_read() {
@@ -203,7 +291,7 @@ mod tests {
         // The same: nothing is written again.
         l.put(&mut t, root.child_mut("blip").unwrap());
         assert_eq!(root.to_node().child("blip").unwrap().child("lum").unwrap().attr("contrast"), Some("-40%"));
-        for new in [Look { bright: -0.5, contrast: 0., tone: Tone::Grey, alpha: 0.3 }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()] {
+        for new in [Look { bright: -0.5, contrast: 0., tone: Tone::Grey, alpha: 0.3, clear: Some([1, 0xAB, 0xFF]) }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()] {
             new.put(&mut t, root.child_mut("blip").unwrap());
             let n = root.to_node();
             let b = n.child("blip").unwrap();
@@ -217,6 +305,6 @@ mod tests {
         assert_eq!(root.elems().map(|e| e.local().to_string()).collect::<Vec<_>>(), ["blip", "srcRect", "stretch"]);
         put_crop(&mut t, &mut root, [0.; 4]);
         assert!(root.child("srcRect").is_none());
-        assert_eq!(Look { bright: f32::NAN, contrast: 9., tone: Tone::Color, alpha: -3. }.tidy(), Look { bright: 0., contrast: 1., tone: Tone::Color, alpha: 0. });
+        assert_eq!(Look { bright: f32::NAN, contrast: 9., alpha: -3., ..Look::default() }.tidy(), Look { contrast: 1., alpha: 0., ..Look::default() });
     }
 }

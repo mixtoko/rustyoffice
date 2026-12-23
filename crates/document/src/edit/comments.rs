@@ -47,6 +47,32 @@ pub(super) fn make_para_id(seed: u64) -> String {
     format!("{:08X}", (x as u32 & 0x7FFF_FFFF).max(1))
 }
 
+/// How much text of a paragraph each comment is on.
+fn covered(p: &Elem) -> HashMap<String, usize> {
+    let (mut n, mut v): (usize, HashMap<String, (usize, Option<usize>)>) = (0, HashMap::new());
+    p.walk(&mut |x| match x.local() {
+        "t" | "delText" => n += x.text().len(),
+        "commentRangeStart" => drop(x.attr("id").map(|i| v.insert(i, (n, None)))),
+        "commentRangeEnd" => {
+            if let Some(i) = x.attr("id") {
+                v.entry(i).or_insert((0, None)).1 = Some(n);
+            }
+        }
+        _ => {}
+    });
+    v.into_iter().map(|(i, (a, b))| (i, b.unwrap_or(n).saturating_sub(a))).collect()
+}
+/// Without the comments that are also on text that has been left out of a paragraph.
+pub(super) fn whole_comments(was: &Elem, now: &mut Elem) {
+    let was = covered(was);
+    if was.is_empty() {
+        return;
+    }
+    let now_on = covered(now);
+    let gone = was.into_iter().filter(|(i, n)| now_on.get(i).is_some_and(|m| m != n)).map(|x| (false, x.0)).collect();
+    anchors::drop_anchors(now, &gone);
+}
+
 impl Editor {
     /// Part related to the document, created empty if it is missing, and loaded to edit it.
     pub(super) fn editable_part(&mut self, kind: &str, name: &str, content: &str, is_blank: &str, rel: Option<&str>) -> R<usize> {
@@ -180,7 +206,8 @@ impl Editor {
         let (mut a, mut b) = self.normalized(sel);
         if a == b {
             let t = self.logical(a.p);
-            a.i = skip(&t, (a.i as usize + 1).min(t.len()), -1, true) as u32;
+            let i = a.i as usize;
+            a.i = skip(&t, i + t.get(i..).and_then(|s| s.chars().next()).map_or(0, char::len_utf8), -1, true) as u32;
             b.i = skip(&t, a.i as usize, 1, true) as u32;
             while b.i > a.i && t[..b.i as usize].ends_with(' ') {
                 b.i -= 1;
@@ -292,6 +319,113 @@ impl Editor {
         match exists {
             Some(x) => self.change_elem(x.id, Some(e)),
             None => self.add_to_part(k, e),
+        }
+        Ok(())
+    }
+    /// The comments of copied text that are still where it was copied from: here they are others that
+    /// say the same, with their answers. Only the ones that are whole in what was copied.
+    pub(super) fn copy_comments(&mut self, v: &mut [Elem]) -> R<()> {
+        let mut parts: HashMap<String, u8> = HashMap::new();
+        let mut order = vec![];
+        for y in v.iter() {
+            y.walk(&mut |x| {
+                let bit = match x.local() {
+                    "commentRangeStart" => 1,
+                    "commentRangeEnd" => 2,
+                    "commentReference" => 4,
+                    _ => return,
+                };
+                if let Some(id) = x.attr("id") {
+                    *parts.entry(id.clone()).or_insert_with(|| {
+                        order.push(id);
+                        0
+                    }) |= bit;
+                }
+            });
+        }
+        order.retain(|id| parts[id] == 7);
+        if order.is_empty() {
+            return Ok(());
+        }
+        let mut here = HashSet::new();
+        self.tree.root.walk(&mut |x| if matches!(x.local(), "commentReference" | "commentRangeStart") { here.extend(x.attr("id")) });
+        order.retain(|id| here.contains(id));
+        let Some(k) = self.others.iter().position(|p| p.tree.root.is("comments")) else { return Ok(()) };
+        // All of them at once: a document may have thousands, and each look at the part goes over it.
+        let was: HashMap<String, Elem> = {
+            let wanted: HashSet<&String> = order.iter().collect();
+            self.others[k].tree.root.elems().filter(|x| x.is("comment")).filter_map(|c| Some((c.attr("id").filter(|i| wanted.contains(i))?, c.clone()))).collect()
+        };
+        let mut new: HashMap<String, (String, usize)> = HashMap::new();
+        let mut copies = vec![];
+        for id in order {
+            let Some(c) = was.get(&id) else { continue };
+            let mut c = self.tree.copy(c);
+            c.walk_mut(&mut |x| {
+                x.remove_attr("paraId");
+                x.remove_attr("textId");
+            });
+            let Some((name, _)) = c.attributes().into_iter().find(|a| a.0 == "id" || a.0.ends_with(":id")) else { continue };
+            let own = self.annotation_id();
+            c.set_attr(&name, &own);
+            new.insert(id, (own, copies.len()));
+            copies.push(c);
+        }
+        if copies.is_empty() {
+            return Ok(());
+        }
+        // Whom each one answers, if it has come too, and whether it was done.
+        let said: Vec<(usize, bool, Option<usize>)> = self.doc.comments.iter().filter_map(|c| {
+            let to = c.parent.and_then(|p| self.doc.comments.get(p)).and_then(|p| new.get(&p.id)).map(|x| x.1);
+            Some((new.get(&c.id)?.1, c.resolved, to)).filter(|x| x.1 || x.2.is_some())
+        }).collect();
+        if !said.is_empty() {
+            let named: HashSet<usize> = said.iter().flat_map(|x| [Some(x.0), x.2]).flatten().collect();
+            let mut paras: HashMap<usize, String> = HashMap::new();
+            let mut used = HashSet::new();
+            self.others[k].tree.root.walk(&mut |x| used.extend(x.attr("paraId").filter(|_| x.is("p"))));
+            for n in named {
+                let seed = copies[n].id as u64;
+                let Some(para) = (0..).map(|i| make_para_id(seed + (i << 32))).find(|p| used.insert(p.clone())) else { continue };
+                if let Some(p) = copies[n].elems_mut().filter(|x| x.is("p")).last() {
+                    p.set_attr("w14:paraId", &para);
+                    paras.insert(n, para);
+                }
+            }
+            self.knows_w14(k);
+            let ext = self.extended_parts()?;
+            let pre = self.others[ext].tree.root.prefix().to_string();
+            // What is answered goes before its answers.
+            let about: HashMap<usize, (bool, Option<usize>)> = said.into_iter().map(|x| (x.0, (x.1, x.2))).collect();
+            let mut entries = vec![];
+            for n in 0..copies.len() {
+                let Some(para) = paras.get(&n) else { continue };
+                let (done, to) = about.get(&n).copied().unwrap_or_default();
+                let mut e = self.tree.new(&format!("{pre}:commentEx"));
+                e.set_attr(&format!("{pre}:paraId"), para);
+                if let Some(p) = to.and_then(|t| paras.get(&t)) {
+                    e.set_attr(&format!("{pre}:paraIdParent"), p);
+                }
+                e.set_attr(&format!("{pre}:done"), if done { "1" } else { "0" });
+                entries.push(Child::E(e));
+            }
+            let r = &self.others[ext].tree.root;
+            let (id, n) = (r.id, r.children.len());
+            self.subst(id, n, 0, entries);
+        }
+        let r = &self.others[k].tree.root;
+        let (id, n) = (r.id, r.children.len());
+        self.subst(id, n, 0, copies.into_iter().map(Child::E).collect());
+        for y in v {
+            y.walk_mut(&mut |x| {
+                if !matches!(x.local(), "commentRangeStart" | "commentRangeEnd" | "commentReference") {
+                    return;
+                }
+                let Some((name, id)) = x.attributes().into_iter().find(|a| a.0 == "id" || a.0.ends_with(":id")) else { return };
+                if let Some((own, _)) = new.get(&*id) {
+                    x.set_attr(&name, own);
+                }
+            });
         }
         Ok(())
     }

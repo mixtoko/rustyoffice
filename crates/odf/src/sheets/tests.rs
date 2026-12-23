@@ -6,7 +6,7 @@ use ooxml::Package;
 const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:tableooo=\"http://openoffice.org/2009/table\"";
 
 /// ODS packaged with the given content, styles and settings.
-pub(super) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u8> {
+pub(crate) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u8> {
     let c = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content {NS} office:version=\"1.3\"><office:automatic-styles>{auto}</office:automatic-styles><office:body><office:spreadsheet>{body}</office:spreadsheet></office:body></office:document-content>");
     let s = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-styles {NS} office:version=\"1.3\"><office:styles><style:default-style style:family=\"table-cell\"><style:text-properties style:font-name=\"Liberation Sans\" fo:font-size=\"10pt\"/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"/>{styles}</office:styles></office:document-styles>");
     let a = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-settings {NS}><office:settings>{settings}</office:settings></office:document-settings>");
@@ -14,7 +14,7 @@ pub(super) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u
     q.write().unwrap()
 }
 
-pub(super) fn workbook(xlsx: &[u8]) -> Workbook {
+pub(crate) fn workbook(xlsx: &[u8]) -> Workbook {
     Workbook::from_package(&mut Package::from_bytes(xlsx.to_vec()).unwrap(), &mut |_| {}).unwrap()
 }
 
@@ -880,6 +880,48 @@ fn filters_with_conditions() {
     assert_eq!(views(&m), [3]);
 }
 
+/// Conditions of several columns joined by OR, which a filter of Excel cannot say, in a sheet and in a table.
+#[test]
+fn filters_joined_by_or() {
+    use spreadsheet::filter::{Comparison, Condition, Criterion};
+    use spreadsheet::{filter_more::Destination, standard_filter::{Line, Whose}};
+    let is = |or, col, op, v: &str| Line { or, col, what: Criterion::Conditions { y: false, list: vec![Condition { op, value: v.into() }] } };
+    let lines = [is(false, 0, Comparison::Equals, "a*"), is(false, 1, Comparison::Greater, "45"), is(true, 2, Comparison::Equals, "3"), is(true, 0, Comparison::NotEquals, "*r*")];
+    for table in [false, true] {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        let data = [["Nombre", "Importe", "Otro"], ["Ana", "50", "1"], ["Berta", "10", "2"], ["Carlos", "30", "3"], ["Andrés", "40", "4"]];
+        e.write(&mut l, 0, data.iter().enumerate().flat_map(|(f, x)| x.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+        let r = spreadsheet::Range { f0: 0, c0: 0, f1: 4, c1: 2 };
+        let whose = if table { e.create_table(&mut l, 0, r, true, None).unwrap(); Whose::Table(0) } else { Whose::New(r) };
+        assert_eq!(e.standard_filter(&mut l, 0, whose, &lines, &[], Destination::InPlace, false), Ok(2));
+        let of = |l: &Workbook| if table { l.sheets[0].tables[0].filter.clone() } else { l.sheets[0].filter.clone() }.unwrap();
+        assert_eq!(of(&l).any.len(), 3);
+        let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+        let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        assert!(content.contains("<table:filter><table:filter-or><table:filter-and>") && content.matches("<table:filter-condition").count() == 4, "{content}");
+        let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+        assert_eq!(of(&m), of(&l));
+        assert_eq!((1..5).filter(|f| m.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>(), [1, 3]);
+        // With what a button chooses besides.
+        if !table {
+            e.filter_column(&mut l, 0, 1, Some(vec!["30".into(), "40".into()])).unwrap();
+            let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+            let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+            let shown = |l: &Workbook| l.filter_lines(&l.sheets[0], &of(l)).map(|x| x.0);
+            assert!(shown(&m).is_some());
+            assert_eq!((1..5).filter(|f| m.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>(), [3]);
+        }
+    }
+    // Three conditions at once on a column.
+    let c = |op: &str, v: u32| format!("<table:filter-condition table:field-number=\"0\" table:value=\"{v}\" table:operator=\"{op}\" table:data-type=\"number\"/>");
+    let base = format!("<table:database-ranges><table:database-range table:name=\"__Anonymous_Sheet_DB__0\" table:target-range-address=\"H.A1:H.A5\" table:display-filter-buttons=\"true\"><table:filter><table:filter-and>{}{}{}</table:filter-and></table:filter></table:database-range></table:database-ranges>", c("&gt;", 1), c("&lt;", 9), c("!=", 5));
+    let m = workbook(&to_xlsx(&ods("", &format!("<table:table table:name=\"H\"><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table>{base}"), "", "")).unwrap().bytes);
+    let g = m.sheets[0].filter.clone().unwrap();
+    assert_eq!((g.any.len(), g.any[0].len()), (1, 3));
+}
+
 #[test]
 fn page_breaks() {
     let mut q = spreadsheet::blank::template("H");
@@ -1143,7 +1185,7 @@ fn picture_look_round_trip() {
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let mut e = Editor::from_package(q).unwrap();
     let png = crate::text::base64("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=").unwrap();
-    let looks = [Look { bright: 0.2, contrast: 0.4, tone: Tone::Grey, alpha: 0.6 }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()];
+    let looks = [Look { bright: 0.2, contrast: 0.4, tone: Tone::Grey, alpha: 0.6, clear: None }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()];
     for (k, look) in looks.iter().enumerate() {
         e.insert_image(&mut l, 0, (k as u32 * 12, 0), png.clone(), "png", (200, 100)).unwrap();
         let p = spreadsheet::Picture { look: *look, crop: [[0.25, 0., 0.1, 0.5], [0.; 4], [0., 0.3, 0., 0.]][k], description: format!("Foto <{k}>"), ..Editor::picture(&l, 0, k).unwrap().clone() };
@@ -1158,6 +1200,21 @@ fn picture_look_round_trip() {
         assert!((a.look.bright - b.look.bright).abs() < 0.003);
         assert_eq!(Look { bright: 0., ..a.look }, Look { bright: 0., ..b.look });
     }
+}
+/// ODF has no transparent colour of a picture: it goes with it already gone.
+#[test]
+fn a_transparent_colour_goes_to_ods() {
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    for k in 0..3 {
+        e.insert_image(&mut l, 0, (k * 12, 0), crate::two_pixels(), "png", (200, 100)).unwrap();
+        let mut p = spreadsheet::edit::Editor::picture(&l, 0, k as usize).unwrap().clone();
+        p.look.clear = Some([255; 3]).filter(|_| k > 0);
+        e.set_picture(&mut l, 0, k as usize, &p).unwrap();
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert_eq!(crate::first_pixels(&o.bytes), [0, 0, 255], "the first one has no such colour");
 }
 #[test]
 fn what_a_merged_range_covers_is_kept() {
@@ -1310,4 +1367,16 @@ fn a_format_written_only_with_the_headers() {
     q.set("styles.xml", s.into_bytes());
     let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
     assert_eq!((show(&l, 0, "A1"), show(&l, 0, "B1")), ("3,00".into(), "3,0".into()));
+}
+
+/// A formula without a format of its own is seen in LibreOffice with that of what it reads: the
+/// file only says so in its text.
+#[test]
+fn formulas_that_take_the_format_of_what_they_read() {
+    let cell = |style: &str, f: &str, v: &str, t: &str| format!("<table:table-cell{style} table:formula=\"of:={f}\" office:value-type=\"float\" office:value=\"{v}\"><text:p>{t}</text:p></table:table-cell>");
+    let own = " table:style-name=\"ce3\"";
+    let row = [cell("", "[.B9]", "395.1", "395,10 €"), cell("", "[.B9]/2", "0.125", "12,50%"), cell("", "[.B9]", "46040", "18/01/26"), cell(own, "[.B9]", "0.5", "50,0 €")].concat();
+    let number = "<table:table-cell office:value-type=\"float\" office:value=\"3\"><text:p>3 €</text:p></table:table-cell>";
+    let l = workbook(&to_xlsx(&ods(AUTO, &format!("<table:table table:name=\"Uno\"><table:table-row>{row}{number}</table:table-row></table:table>"), STYLES, "")).unwrap().bytes);
+    assert_eq!(["A1", "B1", "C1", "D1", "E1"].map(|c| show(&l, 0, c)), ["395,10 €", "12,50%", "18/01/26", "50,00%", "3"]);
 }

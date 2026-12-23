@@ -156,6 +156,24 @@ pub fn same_glyph(n: u16, size: u16, whole: bool) -> Vec<u8> {
     font_of(n, glyf, cmap)
 }
 
+/// A font with a space and, in `A`, a square; for what it lacks it draws nothing.
+pub fn space_and_square() -> Vec<u8> {
+    let shorts = |v: &[i16]| v.iter().flat_map(|v| v.to_be_bytes()).collect::<Vec<u8>>();
+    // One contour of four points, all of them on it, without instructions.
+    let glyf = [shorts(&[1, 0, 0, 500, 500, 3, 0]), vec![1; 4], shorts(&[0, 500, 0, -500, 0, 0, 500, 0]), vec![0; 2]].concat();
+    let mut cmap = vec![0, 0, 0, 1, 0, 3, 0, 10, 0, 0, 0, 12];
+    for v in [12 << 16, 40, 0, 2, 0x20, 0x20, 1, 0x41, 0x41, 2] {
+        cmap.extend((v as u32).to_be_bytes());
+    }
+    let len = glyf.len() as u32;
+    let mut font = font_of(3, glyf, cmap);
+    // Of its three glyphs, only the last one has an outline.
+    let at = font.windows(4).position(|t| t == b"loca").expect("it has the table") + 8;
+    let at = u32::from_be_bytes(font[at..at + 4].try_into().unwrap()) as usize;
+    font[at..at + 16].copy_from_slice(&[0, 0, 0, len].map(u32::to_be_bytes).concat());
+    font
+}
+
 /// A font with 64 character maps of `long` parts that lead nowhere (the most, 1 << 17).
 pub fn zero_maps(long: usize) -> Vec<u8> {
     let mut cmap = [&[0u8, 0][..], &64u16.to_be_bytes()].concat();

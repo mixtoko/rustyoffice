@@ -13,6 +13,8 @@ pub struct Theme {
     pub unmapped: Option<[Color; 4]>,
     pub major: String,
     pub minor: String,
+    /// Width in points of its thin, middle and thick lines (`lnStyleLst`), where it says it.
+    pub lines: [Option<f32>; 3],
 }
 
 impl Default for Theme {
@@ -25,6 +27,7 @@ impl Default for Theme {
             unmapped: None,
             major: "Calibri Light".into(),
             minor: "Calibri".into(),
+            lines: [None; 3],
         }
     }
 }
@@ -76,6 +79,11 @@ impl Theme {
                 }
             }
         }
+        if let Some(l) = n.find("lnStyleLst") {
+            for (w, x) in t.lines.iter_mut().zip(l.all_items("ln")) {
+                *w = x.num::<f32>("w").filter(|w| w.is_finite() && *w >= 0.).map(|w| w / 12_700.);
+            }
+        }
         for (label, d) in [("majorFont", &mut t.major), ("minorFont", &mut t.minor)] {
             if let Some(f) = n.find(label).and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")) {
                 if !f.is_empty() {
@@ -84,6 +92,11 @@ impl Theme {
             }
         }
         t
+    }
+
+    /// The width in points of the line of a shape that does not say it, by the `lnRef` of its style.
+    pub fn line_width(&self, style: Option<&Node>) -> Option<f32> {
+        *self.lines.get(style?.num::<usize>("idx")?.checked_sub(1)?)?
     }
 
     /// DrawingML and Word names.
@@ -130,10 +143,7 @@ impl Theme {
             "schemeClr" if c.attr("val") == Some("phClr") => ph?,
             "schemeClr" => self.by_name(c.attr("val")?)?,
             "prstClr" => preset(c.attr("val")?),
-            "scrgbClr" => {
-                let f = |x: f64| ((if x <= 0.0031308 { x * 12.92 } else { 1.055 * x.powf(1. / 2.4) - 0.055 }).clamp(0., 1.) * 255.).round() as u32;
-                f(pct("r")) << 16 | f(pct("g")) << 8 | f(pct("b"))
-            }
+            "scrgbClr" => from_light(pct("r")) << 16 | from_light(pct("g")) << 8 | from_light(pct("b")),
             "hslClr" => from_hsl(c.num::<f64>("hue").unwrap_or(0.) / 21_600_000., pct("sat"), pct("lum")),
             _ => return None,
         };
@@ -148,8 +158,8 @@ impl Theme {
                 "satMod" => from_hsl(h, (s * k).clamp(0., 1.), l),
                 "satOff" => from_hsl(h, (s + k).clamp(0., 1.), l),
                 "hueOff" => from_hsl(h + k / 216., s, l),
-                "tint" => mix(0xFFFFFF, v, k),
-                "shade" => mix(0, v, k),
+                "tint" => lit(v, |x| 1. - (1. - x) * k.clamp(0., 1.)),
+                "shade" => lit(v, |x| x * k.clamp(0., 1.)),
                 "gray" => from_hsl(h, 0., l),
                 "inv" => !v & 0xFFFFFF,
                 "alpha" => {
@@ -192,6 +202,19 @@ pub fn mix(a: Color, b: Color, k: f64) -> Color {
         ((x + (y - x) * k).round() as u32) << d
     };
     f(16) | f(8) | f(0)
+}
+
+/// A level of a channel from the light it gives, from 0 to 1.
+fn from_light(x: f64) -> u32 {
+    ((if x <= 0.0031308 { x * 12.92 } else { 1.055 * x.powf(1. / 2.4) - 0.055 }).clamp(0., 1.) * 255.).round() as u32
+}
+/// Changes the light of each channel: the `tint` and `shade` of DrawingML mix light, not levels.
+fn lit(c: Color, f: impl Fn(f64) -> f64) -> Color {
+    let one = |d: u32| {
+        let x = (c >> d & 255) as f64 / 255.;
+        from_light(f(if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) })) << d
+    };
+    one(16) | one(8) | one(0)
 }
 
 pub fn tint(c: Color, t: f64) -> Color {
@@ -251,6 +274,29 @@ mod tests {
         let t = Theme::read(&Node::read(x.as_bytes()).unwrap());
         assert_eq!((t.major.len(), &*t.minor), (MAX_FONT_NAME, "Carlito"));
         assert_eq!(font_name(&format!("a{}", "ñ".repeat(200))).len(), 255);
+    }
+    /// The bands of the default table of PowerPoint and the outline of its shapes, in the themes
+    /// of 2007 and 2013.
+    #[test]
+    fn tint_and_shade_mix_light() {
+        let of = |c: &str, m: &str, k: u32| {
+            let n = Node::read(format!("<a:solidFill><a:srgbClr val='{c}'><a:{m} val='{k}'/></a:srgbClr></a:solidFill>").as_bytes()).unwrap();
+            Theme::default().color_dml(&n).unwrap()
+        };
+        assert_eq!((of("4F81BD", "tint", 40_000), of("4F81BD", "tint", 20_000)), (0xD0D8E8, 0xE9EDF4));
+        assert_eq!((of("5B9BD5", "tint", 40_000), of("5B9BD5", "tint", 20_000)), (0xD2DEEF, 0xEAEFF7));
+        assert_eq!((of("4F81BD", "shade", 50_000), of("5B9BD5", "shade", 50_000)), (0x385D8A, 0x41719C));
+        assert_eq!((of("123456", "tint", 100_000), of("123456", "shade", 100_000)), (0x123456, 0x123456));
+        assert_eq!((of("123456", "tint", 0), of("123456", "shade", 0)), (0xFFFFFF, 0));
+    }
+    #[test]
+    fn widths_of_the_lines() {
+        let ln = |w: &str| format!("<a:ln{w}><a:solidFill/></a:ln>");
+        let read = |v: &[&str]| Theme::read(&Node::read(format!("<a:theme><a:fmtScheme><a:lnStyleLst>{}</a:lnStyleLst></a:fmtScheme></a:theme>", v.iter().map(|w| ln(w)).collect::<String>()).as_bytes()).unwrap());
+        let t = read(&[" w='9525'", " w='25400'", " w='38100'", " w='1'"]);
+        let of = |t: &Theme, i: &str| t.line_width(Some(&Node::read(format!("<a:lnRef idx='{i}'/>").as_bytes()).unwrap()));
+        assert_eq!(["0", "1", "2", "3", "4", "-1", "x"].map(|i| of(&t, i)), [None, Some(0.75), Some(2.), Some(3.), None, None, None]);
+        assert_eq!((t.line_width(None), of(&read(&["", " w='nan'", " w='-5'"]), "1"), read(&["", " w='nan'", " w='-5'"]).lines), (None, None, [None; 3]));
     }
     #[test]
     fn tints() {

@@ -116,11 +116,22 @@ impl Editor {
             _ => false,
         };
         let kinds = (p.what != Paste::Validation, p.what != Paste::Comments);
-        let any = extras && (kinds.0 && !what.notes.is_empty() || kinds.1 && !what.rules.is_empty() || p.what == Paste::All && !what.merged.is_empty());
+        let any = extras && (kinds.0 && !what.notes.is_empty() || p.what == Paste::Validation && !what.rules.is_empty() || p.what == Paste::All && !what.merged.is_empty());
         if extras && !any && p.what != Paste::All {
             return Err(if p.what == Paste::Comments { "Lo copiado no tiene comentarios" } else { "Lo copiado no tiene validación" }.into());
         }
-        if !any && p.shift.is_none() {
+        // Conditional formats go with the formats, and with all of it what the cells accept too.
+        let ruled = matches!(p.what, Paste::All | Paste::Formats) && !p.link && !what.cut && !l.sheets.is_empty();
+        let rules = |s: &Editor, l: &Workbook| -> R<crate::carried_rules::Carried> {
+            if !ruled {
+                return Ok(Default::default());
+            }
+            let c = s.pasted_rules(l, i, what, Self::target(l, en, what, p.transpose)?.0, p.transpose);
+            Ok(if p.what == Paste::All { c } else { c.only_formats() })
+        };
+        // Operating with what is there leaves its links alone.
+        let linked = p.what == Paste::All && !p.link && p.operation == Operation::Nothing && self.links_change(l, i, Self::target(l, en, what, p.transpose)?.0, !what.links.is_empty());
+        if !any && !linked && p.shift.is_none() && rules(self, l)?.is_empty() {
             return self.special_cells(l, i, en, what, p);
         }
         if what.cut {
@@ -137,20 +148,25 @@ impl Editor {
                 }
                 if any {
                     if p.what == Paste::All {
-                        let merged = Self::repeated(l, dest, what, p.transpose, &what.merged)?;
+                        let merged = Self::repeated(dest, what, p.transpose, &what.merged)?;
                         if !merged.is_empty() {
                             s.merge_pasted(l, i, dest, merged)?;
                         }
                     }
-                    s.bring(l, i, dest, what, p.transpose, kinds)?;
+                    s.bring(l, i, dest, what, p.transpose, (kinds.0, p.what == Paste::Validation))?;
                 }
+                if linked {
+                    s.bring_links(l, i, dest, what, p.transpose, p.skip_blanks)?;
+                }
+                let rules = rules(s, l)?;
+                s.put_rules(l, i, rules)?;
                 Ok(dest)
             })
         })
     }
     /// Pieces of what was copied, counted from its corner, in each repetition of the target.
-    fn repeated(l: &Workbook, dest: Range, what: &Clipboard, transpose: bool, v: &[Range]) -> R<Vec<Range>> {
-        let (_, al, an) = Self::target(l, Range::single(dest.f0, dest.c0), what, transpose)?;
+    fn repeated(dest: Range, what: &Clipboard, transpose: bool, v: &[Range]) -> R<Vec<Range>> {
+        let (al, an) = Self::one_target(dest, what, transpose);
         let mut o = vec![];
         for f in (dest.f0..=dest.f1).step_by(al as usize) {
             for c in (dest.c0..=dest.c1).step_by(an as usize) {
@@ -171,14 +187,14 @@ impl Editor {
         let mut texts = vec![];
         if notes {
             for (f, c, t) in &what.notes {
-                texts.extend(Self::repeated(l, dest, what, transpose, &[Range::single(*f, *c)])?.into_iter().map(|r| (r, t.clone())));
+                texts.extend(Self::repeated(dest, what, transpose, &[Range::single(*f, *c)])?.into_iter().map(|r| (r, t.clone())));
             }
         }
         let mut items = vec![];
         if rules {
             for (r, corner, v) in &what.rules {
                 let rel = Range { f0: r.f0 - o.f0, f1: r.f1 - o.f0, c0: r.c0 - o.c0, c1: r.c1 - o.c0 };
-                for to in Self::repeated(l, dest, what, transpose, &[rel])? {
+                for to in Self::repeated(dest, what, transpose, &[rel])? {
                     let mut v = v.clone();
                     // As its formulas are seen from the first cell of the new range.
                     let at = |t: &str| functions::shift(t, to.f0 as i64 - corner.0 as i64, to.c0 as i64 - corner.1 as i64);
@@ -207,8 +223,9 @@ impl Editor {
         );
         // Transposed, rows become columns.
         let (al, an) = if transpose { (an, al) } else { (al, an) };
-        let times = |a: u32, b: u32, n: u32| if (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
-        let (vf, vc) = (times(en.f0, en.f1, al), times(en.c0, en.c1, an));
+        let whole = Self::whole_rows(o, transpose);
+        let times = |a: u32, b: u32, n: u32, whole: bool| if !whole && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
+        let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
         if al as u64 * an as u64 * vf as u64 * vc as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
@@ -217,6 +234,20 @@ impl Editor {
             return Err("No cabe en la hoja".into());
         }
         Ok((Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 }, al, an))
+    }
+    /// The size of one repetition of what is pasted.
+    pub(crate) fn one_target(dest: Range, what: &Clipboard, transpose: bool) -> (u32, u32) {
+        let o = what.range;
+        let (whole, to) = (Self::whole_rows(o, transpose), (dest.f1 - dest.f0 + 1, dest.c1 - dest.c0 + 1));
+        let (al, an) = (o.f1 - o.f0 + 1, o.c1 - o.c0 + 1);
+        let (al, an) = if transpose { (an, al) } else { (al, an) };
+        (if whole.0 { to.0 } else { al }, if whole.1 { to.1 } else { an })
+    }
+    /// Whether whole columns or whole rows were copied, which are pasted once, as far as they are used:
+    /// down and to the right.
+    fn whole_rows(o: Range, transpose: bool) -> (bool, bool) {
+        let (down, right) = (o.f1 - o.f0 == MAX_ROWS - 1, o.c1 - o.c0 == MAX_COLS - 1);
+        if transpose { (right, down) } else { (down, right) }
     }
     fn special_cells(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, p: Special) -> R<Range> {
         if what.cut {
@@ -241,7 +272,15 @@ impl Editor {
                 if is_blank && p.skip_blanks {
                     continue;
                 }
-                let style = x.map_or(0, |x| x.2);
+                let styled = matches!(p.what, Paste::All | Paste::Formats | Paste::ValuesFormats);
+                let style = match x {
+                    Some(x) => x.2,
+                    None if p.link || p.operation != Operation::Nothing => what.style_under(ko),
+                    None => match what.blank(ko, &l.sheets[i], f, c, styled) {
+                        Some(e) => e,
+                        None => continue,
+                    },
+                };
                 let style = match p.what {
                     Paste::All | Paste::Formats | Paste::ValuesFormats => Some(style),
                     _ => None,
@@ -250,8 +289,9 @@ impl Editor {
                     v.push((f, c, None, style));
                     continue;
                 }
+                let de = what.source(ko);
                 if p.link {
-                    let t = format!("{from}!${}${}", crate::letters(o.c0 + ko.1), o.f0 + ko.0 + 1);
+                    let t = format!("{from}!${}${}", crate::letters(de.1), de.0 + 1);
                     v.push((f, c, Some(Content { formula: Some(t), ..Content::empty() }), style));
                     continue;
                 }
@@ -260,8 +300,11 @@ impl Editor {
                     new.array = crate::edit::Fills::Fixed(cols, rows);
                 }
                 if let Some(t) = new.formula.take() {
-                    let de = (o.f0 + ko.0, o.c0 + ko.1);
                     new.formula = Some(if p.transpose {
+                        // What is not together is turned as if it were.
+                        let together = (o.f0 + ko.0, o.c0 + ko.1);
+                        let t = if de == together { t } else { functions::shift(&t, together.0 as i64 - de.0 as i64, together.1 as i64 - de.1 as i64) };
+                        let de = together;
                         // The transposed block starts where this repetition starts.
                         transpose_formula(&t, o, (f - k.0, c - k.1), de, (f, c))
                     } else {
@@ -365,7 +408,14 @@ mod tests {
         // An ordinary paste brings everything, in one step.
         e.paste(&mut l, 0, r("C1"), &c, false).unwrap();
         assert_eq!((e.done.len(), l.sheets[0].comments.get(&(1, 2)).map(String::as_str)), (n + 1, Some("ojo")));
-        assert_eq!(l.sheets[0].validation(0, 2).unwrap().f1, "D1>0");
+        // It is the same rule on more cells, and in C1 it looks at D1.
+        let x = l.sheets[0].validation(0, 2).unwrap().clone();
+        assert_eq!((x.ranges.clone(), x.f1.as_str()), (vec![r("A1:A2"), r("C1:C2")], "B1>0"));
+        for (t, ok) in [("5", true), ("-5", false)] {
+            e.write(&mut l, 0, vec![(0, 3, t.into())]).unwrap();
+            assert_eq!(x.matches(&l, &l.sheets[0], (0, 2), &Value::Num(1.)), ok);
+            e.undo(&mut l, false).unwrap();
+        }
         e.undo(&mut l, false).unwrap();
         assert_eq!((show(&l, "C1"), l.sheets[0].comments.len()), (String::new(), 1));
         e.paste_special(&mut l, 0, r("C1"), &c, Special { what: Paste::Comments, ..Default::default() }).unwrap();

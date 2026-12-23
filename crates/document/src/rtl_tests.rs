@@ -47,3 +47,18 @@ fn direction_changes_and_undoes() {
     assert!(!first(&e).prop.rtl);
     assert!(xml(&mut e).contains("<w:bidi w:val=\"0\"/>"));
 }
+
+/// A table made where one writes from right to left has its first column on the right.
+#[test]
+fn a_table_follows_the_paragraph() {
+    for (ppr, rtl) in [("<w:pPr><w:bidi/></w:pPr>", true), ("", false)] {
+        let mut e = editor_with(&format!("<w:p>{ppr}<w:r><w:t>שלום</w:t></w:r></w:p>"));
+        let s = (e.start(), e.start());
+        let s = e.insert_table(s, 2, 2).unwrap();
+        e.write(s, "א", &[]).unwrap();
+        let t = e.doc.sections[0].blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap();
+        assert_eq!(t.rows[0].rtl, rtl);
+        assert_eq!(first(&e).prop.rtl, rtl);
+        assert_eq!(xml(&mut e).contains("<w:tblPr><w:bidiVisual/><w:tblW"), rtl);
+    }
+}

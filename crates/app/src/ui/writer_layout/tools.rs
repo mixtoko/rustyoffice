@@ -149,6 +149,7 @@ impl App {
         }
         if image {
             v.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
+            v.push(App::image_map_choice());
             v.extend([op("Reemplazar imagen…", "", tool(Tool::ReplacePicture)), op("Guardar imagen…", "", tool(Tool::SavePicture))]);
         }
         v
@@ -372,6 +373,8 @@ impl App {
         let p = self.tabs.get(self.current)?;
         let ext = if ext == "jpeg" { "jpg".to_string() } else { ext };
         self.writer_layout.saving = Some((p.id, id));
+        // A chart that was going to be saved before, and was not.
+        self.shared.files.object = None;
         let folder = p.path.parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
         Some(WindowCommand::SaveAs { id: p.id, name: format!("{}.{ext}", crate::lang::tr("imagen")), folder, pdf: false, purpose: SavePurpose::Picture })
     }

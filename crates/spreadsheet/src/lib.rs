@@ -1,4 +1,5 @@
 //! Compact model of an Excel workbook, read-only.
+pub mod accessibility;
 pub mod parse;
 use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
@@ -8,9 +9,11 @@ pub mod pages;
 pub mod header_footer;
 pub mod logos;
 pub mod controls;
+mod carried_rules;
 mod controls_edit;
 mod controls_move;
 mod embedded_edit;
+pub mod signature_line;
 pub mod catalog;
 mod help;
 pub mod wizard;
@@ -57,9 +60,18 @@ mod painted;
 mod pivot_edit;
 mod pivot_details;
 mod pivot_layout;
+mod pivot_styles;
 mod places;
+mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod later;
+mod order_rows;
+mod along;
+#[cfg(test)]
+mod sort_tests;
+#[cfg(test)]
+mod pasted_links_tests;
 mod inherit;
 mod insert_format;
 pub mod input;
@@ -81,6 +93,8 @@ pub mod edit;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod moved_at_random_tests;
+#[cfg(test)]
 mod arrays_tests;
 #[cfg(test)]
 mod locale_tests;
@@ -90,6 +104,7 @@ mod stylize;
 mod structure;
 pub mod filter;
 pub mod filter_more;
+pub mod standard_filter;
 pub mod shapes;
 pub mod sparklines_edit;
 mod tail;
@@ -471,6 +486,8 @@ pub struct Sheet {
     /// What the protection still allows, and its password hashes.
     pub permissions: protection::Permissions,
     pub keys: key::Keys,
+    /// Where the protection lets anyone write, without a password (`protectedRanges`).
+    pub(crate) open_ranges: Vec<Range>,
     pub print: Print,
     /// It could not be read entirely: it cannot be edited.
     pub truncated: bool,
@@ -480,6 +497,8 @@ pub struct Sheet {
     pub(crate) pivot_parts: Vec<String>,
     /// What the lines of the compact ones are of.
     pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
+    /// How each pivot table is painted, in the same order; nothing if it has no built-in style.
+    pub(crate) pivot_looks: Vec<Option<Arc<pivot_styles::PivotLook>>>,
     /// Part, name and field buttons of each pivot table, for its charts.
     pub(crate) pivot_buttons: Vec<(String, String, Vec<String>)>,
     /// Grouped rows and columns.
@@ -533,12 +552,14 @@ impl Default for Sheet {
             used: (0, 0),
             protected: false,
             permissions: Default::default(),
+            open_ranges: vec![],
             keys: Default::default(),
             print: Print::default(),
             truncated: false,
             pivots: vec![],
             pivot_parts: vec![],
             pivot_layouts: vec![],
+            pivot_looks: vec![],
             pivot_buttons: vec![],
             outline: Default::default(),
             warnings: vec![],
@@ -582,12 +603,18 @@ impl Sheet {
         if let Some(x) = self.cell(f, c) {
             return x.style;
         }
-        if let Some(i) = self.row_index(f) {
-            if let Some(e) = self.rows[i].style() {
-                return e;
-            }
-        }
-        self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map_or(0, |e| e.2)
+        self.style_without(f, c)
+    }
+    /// The one of its row, or of its column, for a cell that does not exist.
+    pub(crate) fn style_without(&self, f: u32, c: u32) -> u16 {
+        self.style_in(self.row_index(f).map(|i| &self.rows[i]), c)
+    }
+    pub(crate) fn style_in(&self, row: Option<&Row>, c: u32) -> u16 {
+        row.and_then(Row::style).unwrap_or_else(|| self.col_style(c).map_or(0, |e| e.2))
+    }
+    /// The columns with a style of their own where `c` is: they are in order.
+    pub(crate) fn col_style(&self, c: u32) -> Option<(u32, u32, u16)> {
+        self.col_styles.get(self.col_styles.partition_point(|e| e.1 < c)).filter(|e| e.0 <= c).copied()
     }
     /// Original formula, in English and without the equals sign.
     pub fn formula(&self, f: u32, c: u32) -> Option<String> {
@@ -606,6 +633,10 @@ impl Sheet {
     }
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
         self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
+    }
+    /// The bytes it takes, more or less.
+    pub(crate) fn weight(&self) -> usize {
+        self.cells.len() * std::mem::size_of::<Cell>() + self.rows.len() * std::mem::size_of::<Row>() + self.fixed_heights.len() * 4 + self.texts.len() + self.formulas.len() * 40
     }
     /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {
@@ -740,6 +771,9 @@ pub struct Workbook {
     pub calculation: calculation::Calculation,
     /// Other workbooks that the formulas read.
     pub books: Arc<books::Books>,
+    /// Its columns are as wide on paper as on screen, as those of OpenDocument, which measures them. Excel
+    /// counts them in digits, and a digit is not as wide for a printer.
+    pub measured: bool,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.

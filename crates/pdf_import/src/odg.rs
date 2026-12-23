@@ -91,7 +91,7 @@ fn esc(s: &str) -> String {
             '>' => o.push_str("&gt;"),
             '"' => o.push_str("&quot;"),
             // Not allowed in XML, or not text.
-            c if (c as u32) < 0x20 || ('\u{fffe}'..='\u{ffff}').contains(&c) => o.push(' '),
+            c if (c as u32) < 0x20 && c != '\t' || ('\u{fffe}'..='\u{ffff}').contains(&c) => o.push(' '),
             c => o.push(c),
         }
     }
@@ -108,6 +108,10 @@ fn spaces(s: &str) -> String {
             continue;
         }
         flush(&mut o, &mut n);
+        if c == '\t' {
+            o.push_str("<text:tab/>");
+            continue;
+        }
         o.push(c);
     }
     flush(&mut o, &mut n);
@@ -146,6 +150,17 @@ fn rounded(size: f64) -> f64 {
     (size * 10.).round() / 10.
 }
 
+/// The size of the letters of a span as it is written, that they are seen with, and how high they
+/// are, in parts of a hundred of the first: those over or under the line are drawn at 0.66.
+fn size(s: &text::Span) -> (f64, f64, i32) {
+    let full = rounded(s.size / 0.66);
+    let part = (s.rise / full * 100.).round();
+    if s.rise == 0. || part == 0. || !(-100. ..=100.).contains(&part) {
+        return (rounded(s.size), rounded(s.size), 0);
+    }
+    (full, full * 0.66, part as i32)
+}
+
 /// Space between the letters of each line of a box `width` wide, in hundredths of a point. The
 /// PDF moves words and letters by hand (justified lines, kerning): a line alone gets what makes
 /// it as long as it was, and those of a paragraph only what makes it break where it did.
@@ -154,11 +169,12 @@ fn spacing(b: &Block, width: f64) -> Vec<i32> {
     // Length as the drawing would show it, and letters.
     let plain = |l: &text::Line| {
         let own = l.spans.iter().all(|s| s.variant != crate::embed::NONE);
-        own.then(|| (l.spans.iter().map(|s| s.ems * rounded(s.size)).sum::<f64>(), l.spans.iter().map(|s| s.text.chars().count()).sum::<usize>()))
+        own.then(|| (l.spans.iter().map(|s| s.ems * size(s).1).sum::<f64>(), l.spans.iter().map(|s| s.text.chars().count()).sum::<usize>()))
     };
     (0..b.lines.len())
         .map(|i| {
             let l = &b.lines[i];
+            let width = if i > 0 { width - b.lines[0].hang.unwrap_or(0.) } else { width };
             let Some((plain, n)) = plain(l) else { return l.apart.map_or(0, |a| (a * 100.).round() as i32) };
             let differs = l.width - plain;
             let needed = l.apart.is_some() || match b.lines.get(i + 1) {
@@ -166,6 +182,8 @@ fn spacing(b: &Block, width: f64) -> Vec<i32> {
                 Some(next) => plain > width - 0.3 || plain + 0.2 * l.size + next.first_word < width + 0.3,
                 None => plain > width - 0.3,
             };
+            // In a justified paragraph there is nothing to spare on the right.
+            let differs = if b.justify && plain > width - 0.3 { differs - 0.3 } else { differs };
             if !needed || n < 2 || !differs.is_finite() {
                 return 0;
             }
@@ -367,7 +385,10 @@ impl<'a> Writer<'a> {
         let multi = b.lines.len() > 1;
         let x = b.lines.iter().map(|l| l.x).fold(f64::MAX, f64::min);
         let right = b.lines.iter().map(|l| l.x + l.width).fold(f64::MIN, f64::max);
-        let width = if multi { (right - x) * 1.01 + 1. } else { first.width.max(1.) };
+        // Some room, for the lines to break where they did. A justified one would show it: with the
+        // letters of the file it takes hardly any.
+        let own = || b.lines.iter().flat_map(|l| &l.spans).all(|s| s.variant != crate::embed::NONE);
+        let width = if b.justify && own() { right - x + 0.2 } else if multi { (right - x) * 1.01 + 1. } else { first.width.max(1.) };
         let top_gap = first.ascent;
         let height = if multi { b.step * b.lines.len() as f64 } else { first.size * 1.17 };
         let frame = if multi {
@@ -381,7 +402,12 @@ impl<'a> Writer<'a> {
             let _ = write!(para, " fo:line-height=\"{}\"", pt(b.step));
         }
         para.push_str(if b.justify { " fo:text-align=\"justify\"" } else { " fo:text-align=\"start\"" });
-        para.push_str("/>");
+        match first.hang {
+            Some(h) => {
+                let _ = write!(para, " fo:margin-left=\"{}\" fo:text-indent=\"{}\"><style:tab-stops><style:tab-stop style:position=\"{}\"/></style:tab-stops></style:paragraph-properties>", pt(h), pt(-h), pt(0.));
+            }
+            None => para.push_str("/>"),
+        }
         let ps = self.style("paragraph", para);
         let mut body = String::new();
         let mut spans: Vec<(String, String)> = vec![];
@@ -391,16 +417,24 @@ impl<'a> Writer<'a> {
                 let st = &s.font.style;
                 let (fam, bold, italic) = embed.family(s.variant).map(|v| (v.0.to_string(), v.1, v.2)).unwrap_or_else(|| (self.family(st), st.bold, st.italic));
                 let props = format!(
-                    "<style:text-properties fo:font-family=\"{}\" fo:font-size=\"{}\" fo:font-weight=\"{}\" fo:font-style=\"{}\" fo:color=\"{}\"{}/>",
+                    "<style:text-properties fo:font-family=\"{}\" fo:font-size=\"{}\" fo:font-weight=\"{}\" fo:font-style=\"{}\" fo:color=\"{}\"{}{}/>",
                     esc(&fam),
-                    pt(rounded(s.size)),
+                    pt(size(s).0),
                     if bold || s.strong { "bold" } else { "normal" },
                     if italic { "italic" } else { "normal" },
                     hex(s.paint.rgb),
-                    if spaced[k] == 0 { String::new() } else { format!(" fo:letter-spacing=\"{}\"", pt(spaced[k] as f64 / 100.)) }
+                    if spaced[k] == 0 { String::new() } else { format!(" fo:letter-spacing=\"{}\"", pt(spaced[k] as f64 / 100.)) },
+                    match size(s).2 {
+                        0 => String::new(),
+                        up => format!(" style:text-position=\"{up}% 66%\""),
+                    }
                 );
                 let ts = self.style("text", props);
                 let mut t = s.text.clone();
+                // The only tab is the one after the bullet of an item.
+                if (k, j) != (0, 0) || l.hang.is_none() {
+                    t = t.replace('\t', " ");
+                }
                 // Lines of one paragraph are joined by a space, or by nothing after a hyphen.
                 if k > 0 && j == 0 {
                     let prev = b.lines[k - 1].spans.last().map(|s| s.text.ends_with('-')).unwrap_or(false);

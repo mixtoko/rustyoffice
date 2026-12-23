@@ -65,6 +65,8 @@ pub enum SavePurpose {
     FormCopy,
     /// Write what an object has inside.
     Object,
+    /// Write a master document and its chapters.
+    Master,
 }
 
 impl SavePurpose {
@@ -435,6 +437,7 @@ impl App {
             self.password_failure_dismissed(id);
             self.forget_lighter();
             self.let_object_go();
+            self.shared.files.object = None;
             return None;
         };
         match purpose {
@@ -451,8 +454,14 @@ impl App {
                 self.save_object_copy(id, path);
                 None
             }
+            SavePurpose::Master => {
+                self.make_master(id, path);
+                None
+            }
             SavePurpose::Picture => {
-                self.save_picture(id, &path);
+                if !self.save_object_file(id, &path) {
+                    self.save_picture(id, &path);
+                }
                 None
             }
         }
@@ -465,7 +474,7 @@ impl App {
         r
     }
     /// After «Guardar con contraseña…» and choosing the file, the password.
-    fn ask_new_password(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
+    pub(super) fn ask_new_password(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
         let i = self.tabs.iter().position(|p| p.id == id)?;
         self.choose(i);
         if crate::encrypted::is_plain_format(path) {

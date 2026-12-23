@@ -19,7 +19,7 @@ fn png() -> Arc<Vec<u8>> {
     Arc::new(b)
 }
 fn object(alt: &str) -> Run {
-    let o = Object { width: 40., height: 30., anchor: None, drawing: Drawing::Image { data: png(), clip: [0.; 4], look: Default::default() }, alt: alt.into() };
+    let o = Object { around: [0.; 4], map: None, width: 40., height: 30., anchor: None, drawing: Drawing::Image { data: png(), clip: [0.; 4], look: Default::default() }, alt: alt.into() };
     Run { prop: Arc::new(PropC::default()), content: RunContent::Object(Arc::new(o)) }
 }
 /// A heading, a paragraph with a link and a note, a list, a table, a figure and a header.

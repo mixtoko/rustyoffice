@@ -187,7 +187,7 @@ forma antigua no visible	ancienne forme non affichée
 control de cambios mostrado como aceptado	suivi des modifications affiché comme accepté
 tabla flotante colocada en el texto	tableau flottant placé dans le texte
 no se pudo leer una cabecera o un pie	un en-tête ou un pied de page n'a pas pu être lu
-las macros no se ejecutan	les macros ne s'exécutent pas
+las macros no se ejecutan; se conservan al guardar en este formato	les macros ne s'exécutent pas ; elles sont conservées en enregistrant dans ce format
 número no válido: {}	nombre non valide : {}
 celda no válida: {}	cellule non valide : {}
 {} necesita un valor	{} nécessite une valeur
@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	La mise en forme de certaines li
 Las formas y dibujos de LibreOffice no se ven.	Les formes et dessins de LibreOffice ne s'affichent pas.
 Algún gráfico es de un tipo que no se puede mostrar.	Un diagramme est d'un type qui ne peut pas être affiché.
 Hay demasiados gráficos: faltan algunos.	Il y a trop de diagrammes : certains manquent.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Un filtre a trop de conditions : elles ont été supprimées, et les lignes restent telles quelles.
 Las imágenes incrustadas en un ODS plano no se ven.	Les images incorporées dans un ODS à plat ne s'affichent pas.
 Algún rango con nombre no se pudo traducir.	Une plage nommée n'a pas pu être convertie.
 Falta alguna imagen dentro del archivo.	Une image est manquante dans le fichier.
@@ -717,7 +718,6 @@ los controles no se traducen	les contrôles ne sont pas convertis
 El archivo de texto es demasiado grande para abrirlo aquí.	Le fichier texte est trop volumineux pour être ouvert ici.
 la numeración de las listas pasa a ser de números	la numérotation des listes passe à des chiffres
 las celdas combinadas y las tablas dentro de otras quedan separadas	les cellules fusionnées et les tableaux imbriqués sont séparés
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	les images, les dessins et les équations ne sont pas enregistrés dans ce format
 las notas quedan como texto al final y los comentarios no se guardan	les notes deviennent du texte à la fin et les commentaires ne sont pas enregistrés
 los colores y otros formatos del texto no se guardan	les couleurs et d'autres mises en forme du texte ne sont pas enregistrées
 los encabezados, los pies y los saltos de página no se guardan	les en-têtes, les pieds de page et les sauts de page ne sont pas enregistrés
@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Un tabl
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Un tableau croisé dynamique prend ses données hors du classeur : il est enregistré comme des données simples en ODS.
 Alguna forma de dibujo no se guarda en ODT.	Une forme dessinée n'est pas enregistrée en ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Un saut de paragraphe supprimé reste dans l'ODT sans être marqué comme supprimé.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Les modifications de mise en forme suivies dans du texte supprimé ne sont pas enregistrées dans l'ODT.
 Alguna forma de un grupo no se guarda en ODT.	Une forme d'un groupe n'est pas enregistrée en ODT.
 Alguna forma de dibujo no se ve.	Une forme dessinée n'est pas affichée.
 El documento tiene demasiadas formas: algunas no se ven.	Le document contient trop de formes : certaines ne sont pas affichées.
@@ -822,7 +823,7 @@ los objetos tienen que estar en el mismo texto	les objets doivent être dans le 
 solo se agrupan formas e imágenes	seules les formes et les images se groupent
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	il y a là une section masquée ou protégée : affichez-la ou déprotégez-la d’abord
 aquí no se puede poner una sección	une section ne peut pas être placée ici
-el texto está en una sección protegida	le texte est dans une section protégée
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	le texte est dans une section protégée : retirez la protection dans Insérer > Sections nommées
 esa sección ya no está	cette section n’existe plus
 la sección necesita un nombre	la section a besoin d’un nom
 la selección corta un índice o un campo: cógelo entero	la sélection coupe un index ou un champ : prenez-le en entier
@@ -830,7 +831,6 @@ la selección no está en un solo texto	la sélection n’est pas dans un seul t
 ya hay una sección con ese nombre	une section porte déjà ce nom
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	un saut de section ne tient pas dans une section nommée : placez-le avant ou après
 lo que hay en las secciones ocultas no se guarda	le contenu des sections masquées n’est pas enregistré
-La contraseña de las secciones protegidas no se conserva.	Le mot de passe des sections protégées n’est pas conservé.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les sections liées à un autre fichier sont enregistrées avec leur contenu, sans le lien.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Les sections masquées par une condition restent telles qu’elles sont maintenant.
 Las notas que se numeran por capítulo se cuentan por sección.	Les notes numérotées par chapitre sont comptées par section.
@@ -967,7 +967,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Les remp
 Alguna imagen no se pudo guardar en RTF.	Une image n'a pas pu être enregistrée en RTF.
 ese archivo no tiene estilos	ce fichier n’a pas de styles
 ese archivo usa una variante de formato que aquí no se lee	ce fichier utilise une variante de format qui n’est pas lue ici
-esos estilos ya están en el documento	ces styles sont déjà dans le document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	ces styles sont déjà dans le document : cochez Remplacer pour les changer
 no hay nada que borrar	il n’y a rien à supprimer
 escribe el texto que hay que censurar	saisissez le texte à caviarder
 selecciona lo que hay que censurar	sélectionnez ce qu’il faut caviarder
@@ -1158,9 +1158,50 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	le nom est tro
 ese disco es de solo lectura	ce disque est en lecture seule
 la carpeta ya no está en su sitio	le dossier n'est plus à sa place
 todavía no hay notas a las que poner esos signos	il n'y a pas encore de notes où mettre ces signes
-los signos de las notas son hasta diez, sin letras ni cifras	les signes des notes sont dix au plus, sans lettres ni chiffres
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un champ, un commentaire ou un signet va de l'un à l'autre : impossible de les trier
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Certains objets incorporés sont enregistrés tels quels, sans changer de format : d'autres programmes pourraient ne pas les ouvrir.
 Las macros de los objetos incrustados no se guardan.	Les macros des objets incorporés ne sont pas enregistrées.
+hay imágenes que no se guardan: queda su descripción	certaines images ne sont pas enregistrées : leur description reste
+las ecuaciones quedan escritas como texto	les équations restent écrites sous forme de texte
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	les formes, les zones de texte et les graphiques ne sont pas dessinés : seul leur texte reste
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	les images rognées, tournées ou retouchées sont enregistrées entières et telles qu'elles étaient
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	ce qui entoure le numéro des notes a trente lettres au plus, sans chiffres à côté
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Le texte qui entoure le numéro des notes est trop long ou a des chiffres à côté : il n'est pas lu.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Il y a trop d'objets sur les cellules : certains manquent.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Il y a trop d'objets sur les cellules : certains manqueront à la réouverture de l'ODS.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Une police contenue dans le document est compressée d'une façon qui n'est pas lue : elle n'est pas enregistrée avec lui.
+Son demasiadas condiciones	Trop de conditions
+Hay texto eliminado que no se ha podido leer.	Du texte supprimé n'a pas pu être lu.
+Una sección con columnas se queda en una sola columna.	Une section avec colonnes n'a plus qu'une seule colonne.
+ahí ya empieza una sección	une section commence déjà là
+aquí no hay ninguna sección	il n’y a pas de section ici
+no hay ninguna diapositiva	il n’y a aucune diapositive
+hay partes del archivo que no se conocen y se pierden	certaines parties du fichier ne sont pas reconnues et sont perdues
+la protección del documento se pierde	la protection du document est perdue
+las formas agrupadas quedan sueltas	les formes groupées sont dissociées
+las propiedades propias y las variables del documento se pierden	les propriétés personnalisées et les variables du document sont perdues
+las viñetas con imagen quedan con otro signo	les puces en image reçoivent un autre signe
+los cambios de formato registrados se dan por aceptados	les modifications de mise en forme suivies sont considérées comme acceptées
+los párrafos dentro de un marco quedan en su sitio del texto	les paragraphes dans un cadre restent à leur place dans le texte
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Une police contenue dans le document est endommagée ou trop volumineuse : elle n'est pas enregistrée avec lui.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Une police contenue dans le document n'autorise pas l'incorporation : elle n'est pas enregistrée avec lui.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Trop de liens à la fois : collez seulement les formules ou les valeurs
+Elige una opción	Choisissez une option
+Elige una fecha	Choisissez une date
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	en changeant l'ordre, des formes en cacheraient d'autres : faites-le avec Organiser
+escribe el título	écrivez le titre
+el espacio de firma ya no está en el documento	la ligne de signature n’est plus dans le document
+el documento no tiene texto	le document n’a pas de texte
+no hay más capítulos	il n’y a plus de chapitres
+El documento maestro ha cambiado.	Le document maître a changé.
+El documento no tiene texto.	Le document n’a pas de texte.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Les zones avec un lien des images ne sont pas enregistrées en RTF.
+Esta versión no se puede leer.	Cette version ne peut pas être lue.
+La lista de versiones del documento está dañada.	La liste des versions du document est endommagée.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Les versions antérieures que garde le document ne sont conservées que dans son propre format OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Les versions que garde le document n'ont pas pu être conservées.
+No se ha podido escribir la imagen	L'image n'a pas pu être écrite
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Seules les couleurs des images en pixels, comme PNG ou JPEG, peuvent être changées
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Le mot de passe d'une section protégée n'est pas compris : elle reste protégée sans lui.

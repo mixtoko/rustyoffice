@@ -4,6 +4,7 @@ use crate::*;
 use ooxml::xml::Node;
 use ooxml::{Package, Relationships};
 use std::collections::{BTreeSet, HashMap};
+use std::borrow::Cow;
 use std::path::Path;
 
 const EMU: f32 = 12700.;
@@ -131,6 +132,10 @@ struct DocReader<'a> {
     open: Vec<String>,
     /// Those of them that have something inside.
     covering: std::collections::HashSet<String>,
+    /// What each paragraph finds open, by its identifier. When one is read alone, it is given.
+    spans: Spans,
+    last_span: Option<Arc<Span>>,
+    alone: bool,
     /// Those that end in the paragraph being read, and those of a point that wait for its text.
     closed: std::collections::HashSet<String>,
     waiting: Vec<String>,
@@ -139,6 +144,7 @@ struct DocReader<'a> {
     linked_boxes: bool,
     depth: usize,
     diagrams: ooxml::smartart::Budget,
+    signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
     deleted: bool,
@@ -157,6 +163,22 @@ struct DocReader<'a> {
     /// `w:gutterAtTop`.
     gutter_top: bool,
 }
+
+/// The comments that begin before a paragraph and go on in it: all of them, and those that already
+/// have some text.
+#[derive(Debug, Default, PartialEq)]
+pub struct Span {
+    open: Vec<String>,
+    covering: std::collections::HashSet<String>,
+}
+impl Span {
+    pub fn is_empty(&self) -> bool {
+        self.open.is_empty()
+    }
+}
+pub type Spans = HashMap<u32, Arc<Span>>;
+/// With more open at once than these, the paragraph is not read alone.
+const MAX_OPEN: usize = 20;
 
 fn emu(n: &Node, k: &str) -> f32 {
     n.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / EMU
@@ -182,7 +204,7 @@ fn compatible(b: &[u8]) -> bool {
 fn named_section(x: &Node) -> Option<NamedSection> {
     let p = x.child("sdtPr")?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
-    NamedSection::read(val("tag"), val("alias"), val("lock"))
+    NamedSection::read(val("tag"), val("alias"), val("lock"), [ooxml::named_section::KEY, ooxml::named_section::ALGORITHM].map(|k| p.attr(k)))
 }
 /// If a content control holds the text of a placeholder, still not filled in.
 fn placeholder(x: &Node) -> bool {
@@ -294,6 +316,17 @@ impl DocReader<'_> {
     }
     fn paragraph(&mut self, n: &Node, est: &[&Node]) -> Paragraph {
         let before = std::mem::take(&mut self.fonts);
+        if self.alone {
+            if let Some(s) = self.spans.get(&n.id) {
+                (self.open, self.covering) = (s.open.clone(), s.covering.clone());
+            }
+        } else if n.id != 0 && !self.open.is_empty() && self.open.len() <= MAX_OPEN {
+            // Many in a row are inside the same ones.
+            let s = Span { open: self.open.clone(), covering: self.covering.clone() };
+            let s = self.last_span.take().filter(|x| **x == s).unwrap_or_else(|| Arc::new(s));
+            self.last_span = Some(s.clone());
+            self.spans.insert(n.id, s);
+        }
         let points = (std::mem::take(&mut self.closed), std::mem::take(&mut self.waiting));
         let empty = Node::default();
         let pp = n.child("pPr").unwrap_or(&empty);
@@ -435,6 +468,8 @@ impl DocReader<'_> {
                     let i = x.attr("instr").unwrap_or("").to_string();
                     match field_kind(&i) {
                         FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
+                        // Struck out whole, as the ones with marks.
+                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => {}
                         t => {
                             let mut c = base.clone();
                             if let Some(r) = x.find("rPr") {
@@ -445,7 +480,8 @@ impl DocReader<'_> {
                                 FieldKind::Live => live_field(&i, x.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
-                            self.put(v, &c.into(), k, 0, false);
+                            let id = x.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
+                            self.put(v, &c.into(), k, id, false);
                         }
                     }
                 }
@@ -518,9 +554,10 @@ impl DocReader<'_> {
                             let inside = self.fields.iter().all(|k| k.result && k.kind == FieldKind::Other);
                             match field_kind(&k.instr) {
                                 _ if self.deleted || c.hidden => {}
-                                FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, 0, false),
-                                FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, 0, false),
-                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), 0, false),
+                                // Its end stands for all of it (`shown_field`).
+                                FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, x.id, false),
+                                FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, x.id, false),
+                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), x.id, false),
                                 FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
                                         let outer = std::mem::replace(&mut self.form, k.form);
@@ -663,7 +700,7 @@ impl DocReader<'_> {
             return Drawing::Stub(ooxml::word("Imagen externa").into());
         }
         if !self.images.contains_key(&r.target) {
-            let b = self.q.part(&r.target).ok().filter(|b| compatible(b)).map(Arc::new);
+            let b = self.q.shared(&r.target).ok().filter(|b| compatible(b));
             self.images.insert(r.target.clone(), b);
         }
         match &self.images[&r.target] {
@@ -738,7 +775,8 @@ impl DocReader<'_> {
             .or_else(|| sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| t.color_dml(f)))
             .or_else(|| if sin(sp) { None } else { style("fillRef") });
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
-        let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+        let own = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map(|w| w / EMU);
+        let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| w.clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
         let art = sp.filter(|s| crate::art::needed(s, &t, style("lnRef").is_some()));
         let is_line = ooxml::shapes::is_line(geo);
@@ -945,9 +983,14 @@ impl DocReader<'_> {
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
             }
         });
+        // For a picture it only counts with an effect, as LibreOffice does; and between 45 and 135
+        // degrees each program measures it in its own way.
+        let counts = anchor.is_none() && !(45. ..135.).contains(&(drawing.turn() % 180.)) && g.child("pic").is_none_or(|p| p.path(&["spPr", "effectLst"]).is_some_and(|e| !e.children.is_empty()));
+        let around = a.child("effectExtent").filter(|_| counts).map_or([0.; 4], |e| ["t", "r", "b", "l"].map(|k| emu(e, k).clamp(0., 500.)));
         let pr = a.child("docPr");
         let alt = pr.and_then(|p| p.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| p.attr("title"))).map(alt_text).unwrap_or_default();
-        Some(Object { width: w, height: h, anchor, drawing, alt })
+        let map = pr.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
+        Some(Object { width: w, height: h, anchor, drawing, alt, around, map })
     }
 
     /// Old drawings (VML).
@@ -967,7 +1010,7 @@ impl DocReader<'_> {
             return None;
         }
         if s.attr("hr").is_some() {
-            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new() });
+            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new(), around: [0.; 4], map: None });
         }
         let (w, h) = (style.length("width").unwrap_or(0.).max(0.), style.length("height").unwrap_or(0.).max(0.));
         let drawing = if s.is("group") { self.vml_group(s, w, h) } else { self.vml_shape(s, n.is("object"))? };
@@ -976,14 +1019,15 @@ impl DocReader<'_> {
         }
         let anchor = vml_anchor(s, &style);
         let alt = s.attr("alt").map(alt_text).unwrap_or_default();
-        Some(Object { width: w, height: h, anchor, drawing, alt })
+        Some(Object { width: w, height: h, anchor, drawing, alt, around: [0.; 4], map: None })
     }
 
     /// Content of a VML shape, without its size.
     fn vml_shape(&mut self, s: &Node, embedded: bool) -> Option<Drawing> {
         let no = |k: &str| matches!(s.attr(k), Some("f" | "false"));
         let col = |k: &str, d| s.attr(k).and_then(|c| ooxml::theme::hex(c.split(' ').next()?)).unwrap_or(d);
-        if let Some(i) = s.child("imagedata") {
+        let line = s.child("signatureline").and_then(|l| ooxml::signature_line::SignatureLine::from_vml(|k| l.attr(k).map(String::from)));
+        if let Some(i) = s.child("imagedata").filter(|i| line.is_none() || i.rel("id").and_then(|i| self.rels.get(i)).is_some()) {
             if let Some(id) = i.rel("id") {
                 let mut d = self.image(id);
                 if let Drawing::Image { clip, .. } = &mut d {
@@ -999,6 +1043,10 @@ impl DocReader<'_> {
                 }
                 return Some(crate::watermark::washed_vml(s, i, d));
             }
+        }
+        // LibreOffice may leave it without its picture.
+        if let Some(l) = line {
+            return Some(Drawing::Image { data: self.signatures.of(&l, Arc::new), clip: [0.; 4], look: Default::default() });
         }
         if let Some(t) = s.find("txbxContent") {
             let fields = std::mem::take(&mut self.fields);
@@ -1605,21 +1653,28 @@ impl Document {
     }
     /// Like `read`, with other already parsed parts (notes, comments, headers) that take precedence over those of the package.
     pub fn read_with(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts) -> Result<Document, Error> {
+        Self::read_inside(q, part, n, images, extra, None)
+    }
+    /// The same of some paragraphs alone, with the comments that they are inside of.
+    pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, spans: Option<Spans>) -> Result<Document, Error> {
         let body = n.child("body").filter(|_| n.is("document")).ok_or_else(|| Error::Corrupt("no es un documento de Word".into()))?;
         let rels = q.relationships(part);
-        let theme = q.theme(&rels);
         let de = |t: &str| rels.values().find(|r| r.kind == t).map(|r| r.target.clone());
         let mut warnings = BTreeSet::new();
         let mut read = |q: &mut Package, t: &str, what: &str| {
             let p = de(t)?;
-            let x = extra.get(&p).cloned().map(Ok).unwrap_or_else(|| q.xml(&p));
+            let x = extra.get(&p).map(|x| Ok(Cow::Borrowed(x))).unwrap_or_else(|| q.xml(&p).map(Cow::Owned));
             if x.is_err() {
                 warnings.insert(format!("no se pudieron leer {what}"));
             }
             x.ok()
         };
         // Without a part of styles, those that come without a name.
-        let est = read(q, "styles", "los estilos").or_else(|| extra.get("").cloned());
+        let est = read(q, "styles", "los estilos").or_else(|| extra.get("").map(Cow::Borrowed));
+        let theme = match de("theme").and_then(|p| extra.get(&p)) {
+            Some(x) => ooxml::theme::Theme::read(x),
+            None => q.theme(&rels),
+        };
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
@@ -1634,7 +1689,7 @@ impl Document {
                 note_line = separator.and_then(|k| line_of_notes(k, &body));
                 note_gap = spacing.and_then(|s| twips(s, "line")).filter(|g| (0.0..=200.).contains(g));
             }
-            for k in x.children {
+            for k in x.into_owned().children {
                 if let Some(id) = k.attr("id").filter(|_| k.attr("type").is_none_or(|t| t == "normal")) {
                     origin.insert((i == 1, id.to_string()), k);
                 }
@@ -1643,14 +1698,14 @@ impl Document {
         let xml_of = |q: &mut Package, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
         let (comments, list) = read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended"));
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
-            warnings.insert("las macros no se ejecutan".into());
+            warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
-        let e = Styles::read(est.as_ref(), theme);
+        let e = Styles::read(est.as_deref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
         num.link(&|s| e.num_of(s));
         // Some programs say it in every section instead of in the settings.
         let of_section = body.children.iter().find_map(|x| if x.is("sectPr") { Some(x) } else { x.path(&["pPr", "sectPr"]) });
-        let numbering = |k: &str, what: &str| [of_section, aj.as_ref()].into_iter().flatten().find_map(|a| a.path(&[k, what])?.attr("val"));
+        let numbering = |k: &str, what: &str| [of_section, aj.as_deref()].into_iter().flatten().find_map(|a| a.path(&[k, what])?.attr("val"));
         let fmt = |k: &str, d: &str| numbering(k, "numFmt").unwrap_or(d).to_string();
         // The first number, less one: it is added before each note.
         let start = |k: &str| numbering(k, "numStart").and_then(|v| v.parse::<i64>().ok()).unwrap_or(1).clamp(1, 32767) - 1;
@@ -1682,6 +1737,9 @@ impl Document {
             revision: None,
             has_changes: false,
             open: vec![],
+            alone: spans.is_some(),
+            spans: spans.unwrap_or_default(),
+            last_span: None,
             closed: Default::default(),
             waiting: vec![],
             covering: Default::default(),
@@ -1690,6 +1748,7 @@ impl Document {
             linked_boxes: false,
             depth: 0,
             diagrams: Default::default(),
+            signatures: Default::default(),
             in_note: false,
             deleted: false,
             fonts: vec![],
@@ -1699,12 +1758,12 @@ impl Document {
             sections: vec![],
             section_ends: vec![],
             indent_of_text: false,
-            gutter_top: aj.as_ref().and_then(|a| a.child("gutterAtTop")).is_some_and(|x| x.active()),
+            gutter_top: aj.as_deref().and_then(|a| a.child("gutterAtTop")).is_some_and(|x| x.active()),
         };
-        let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
+        let compat = |k: &str| aj.as_deref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
         // The mode of Word 2013 on, unless a document that came from ODF says otherwise.
         let setting = |k: &str| {
-            let c = aj.as_ref()?.child("compat")?;
+            let c = aj.as_deref()?.child("compat")?;
             c.children.iter().filter(|x| x.is("compatSetting")).find(|x| x.attr("name") == Some(k))?.attr("val")?.parse::<i32>().ok()
         };
         l.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
@@ -1719,13 +1778,13 @@ impl Document {
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comments: list,
             show_changes: true,
-            track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
-            even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
-            mirrored: aj.as_ref().and_then(|a| a.child("mirrorMargins")).is_some_and(|x| x.active()),
+            track_changes: aj.as_deref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
+            even_and_odd_headers: aj.as_deref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
+            mirrored: aj.as_deref().and_then(|a| a.child("mirrorMargins")).is_some_and(|x| x.active()),
             add_spacing: compat("doNotUseHTMLParagraphAutoSpacing"),
             no_expand_break: compat("doNotExpandShiftReturn"),
-            hyphenation: aj.as_ref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
-            hyphen_options: aj.as_ref().map(crate::typography::hyphen_options).unwrap_or_default(),
+            hyphenation: aj.as_deref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
+            hyphen_options: aj.as_deref().map(crate::typography::hyphen_options).unwrap_or_default(),
             default_tab: aj
                 .as_ref()
                 .and_then(|a| a.child("defaultTabStop"))
@@ -1772,6 +1831,7 @@ impl Document {
         *images = l.images;
         d.notes = l.notes;
         d.has_changes = l.has_changes;
+        d.spans = std::mem::take(&mut l.spans);
         d.forms = l.forms;
         d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.
@@ -1790,9 +1850,10 @@ impl Document {
             d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None, custom: custom.into() };
         }
         d.linked_boxes = l.linked_boxes;
+        d.fonts = l.q.font_table(&l.rels);
         d.opening = crate::Opening {
-            editable: !aj.as_ref().and_then(|a| a.child("documentProtection")).is_some_and(|p| matches!(p.attr("enforcement"), Some("1" | "true" | "on"))),
-            style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_ref(), &p.prop.style)).unwrap_or_default(),
+            editable: !aj.as_deref().and_then(|a| a.child("documentProtection")).is_some_and(|p| matches!(p.attr("enforcement"), Some("1" | "true" | "on"))),
+            style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
         };
         d.warnings = l.warnings.into_iter().collect();
         d.lists = l.n.into();
@@ -2012,6 +2073,31 @@ mod tests {
         assert_eq!(t, ["", "caja"]);
         let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
         assert_eq!((o.width, o.height, o.anchor.is_some()), (100., 50., true));
+    }
+    /// A line that does not say its width has that of the theme, by the style of its shape.
+    #[test]
+    fn lines_of_the_width_of_the_theme() {
+        let theme = |v: &str| format!("<a:theme><a:themeElements><a:clrScheme><a:accent1><a:srgbClr val='112233'/></a:accent1></a:clrScheme><a:fmtScheme><a:lnStyleLst>{v}</a:lnStyleLst></a:fmtScheme></a:themeElements></a:theme>");
+        let widths = "<a:ln w='9525'/><a:ln w='25400'/><a:ln w='38100'/>";
+        let of = |geometry: &str, ln: &str, idx: u8, lines: &str| {
+            let sp = format!("<wps:spPr><a:prstGeom prst='{geometry}'/>{ln}</wps:spPr><wps:style><a:lnRef idx='{idx}'><a:schemeClr val='accent1'/></a:lnRef></wps:style>");
+            let d = doc(&format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx='1270000' cy='635000'/><a:graphic><a:graphicData><wps:wsp>{sp}</wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"), &[("theme", "theme/theme1.xml", &theme(lines))]);
+            let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
+            match &o.drawing {
+                Drawing::Rect { border, .. } | Drawing::Figure { border, .. } => *border,
+                Drawing::Line { thickness, color, .. } => Some((*thickness, *color)),
+                Drawing::Art(a) => a.line.as_ref().map(|l| (l.thickness, l.color)),
+                x => panic!("{x:?}"),
+            }
+        };
+        for g in ["rect", "ellipse", "star5", "line"] {
+            assert_eq!(of(g, "", 2, widths), Some((2., 0x112233)), "{g}");
+            assert_eq!(of(g, "<a:ln><a:prstDash val='dash'/></a:ln>", 3, widths), Some((3., 0x112233)), "{g}");
+            // Its own goes first, and a theme that says nothing changes nothing.
+            assert_eq!(of(g, "<a:ln w='12700'/>", 2, widths), Some((1., 0x112233)), "{g}");
+            assert_eq!(of(g, "", 2, ""), Some((0.75, 0x112233)), "{g}");
+        }
+        assert_eq!(of("rect", "", 0, widths), None);
     }
     /// LibreOffice ends the section of the preliminaries inside the control of the index.
     #[test]

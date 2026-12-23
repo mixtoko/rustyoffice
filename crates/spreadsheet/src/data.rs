@@ -1,12 +1,10 @@
 //! Data tools: fill series, sort by several columns, remove duplicates
 //! and split a text into columns.
-use ooxml::light_sort::LightSort;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
-use crate::eval::{compare, cell_value, Value};
+use crate::eval::{cell_value, Value};
 use crate::{functions, Workbook, Range};
 use ooxml::format::{date, series};
-use std::cmp::Ordering;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -49,19 +47,6 @@ fn add_to_date(d: f64, u: Unit, n: f64, f1904: bool) -> Option<f64> {
         }
     }
 }
-/// Sort value: empty ones last, errors just before them.
-fn order(a: &Value, b: &Value) -> Ordering {
-    use Ordering::*;
-    match (a, b) {
-        (Value::Empty, Value::Empty) => Equal,
-        (Value::Empty, _) => Greater,
-        (_, Value::Empty) => Less,
-        (Value::Error(_), Value::Error(_)) => Equal,
-        (Value::Error(_), _) => Greater,
-        (_, Value::Error(_)) => Less,
-        (x, y) => compare(x, y).unwrap_or(Equal),
-    }
-}
 /// Key to compare case-insensitively.
 fn key(v: &Value) -> String {
     match v {
@@ -71,6 +56,42 @@ fn key(v: &Value) -> String {
         Value::Empty => "v".into(),
         Value::Error(e) => format!("e{e}"),
     }
+}
+
+/// The fields of a text. What goes in quotes, from the start of a field, is one of them even with
+/// separators inside, and a double quote there is a single one; quotes that do not close are letters.
+fn cut<'a>(t: &'a str, separates: &dyn Fn(char) -> bool) -> Vec<std::borrow::Cow<'a, str>> {
+    let mut v = vec![];
+    let mut rest = Some(t);
+    while let Some(s) = rest {
+        let mut own = None;
+        let mut after = 0;
+        if s.starts_with('"') {
+            let mut at = 1;
+            let mut field = String::new();
+            while let Some(k) = s[at..].find('"') {
+                field.push_str(&s[at..at + k]);
+                at += k + 1;
+                if !s[at..].starts_with('"') {
+                    (own, after) = (Some(field), at);
+                    break;
+                }
+                field.push('"');
+                at += 1;
+            }
+        }
+        let end = s[after..].char_indices().find(|x| separates(x.1)).map(|(k, c)| (after + k, after + k + c.len_utf8()));
+        let to = end.map_or(s.len(), |e| e.0);
+        v.push(match own {
+            Some(mut x) => {
+                x.push_str(&s[after..to]);
+                x.into()
+            }
+            None => s[..to].into(),
+        });
+        rest = end.map(|e| &s[e.1..]);
+    }
+    v
 }
 
 impl Editor {
@@ -152,40 +173,34 @@ impl Editor {
 
     /// Sorts the rows of the range by several columns, the first one taking precedence.
     pub fn sort_by(&mut self, l: &mut Workbook, i: usize, r: Range, keys: &[(u32, bool)], header: bool) -> R<()> {
-        let h = &l.sheets[i];
-        if keys.is_empty() {
-            return Ok(());
-        }
-        if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-            return Err("No se puede ordenar con celdas combinadas".into());
-        }
-        let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-        let f0 = r.f0 + header as u32;
-        if f0 > r.f1 {
-            return Ok(());
-        }
-        let positions: Vec<u32> = (f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
-        let mut rows: Vec<(u32, Vec<Value>)> = positions.iter().map(|&f| (f, keys.iter().map(|k| cell_value(l, h, f, k.0)).collect())).collect();
-        rows.light_sort_by(|a, b| {
-            for (k, (_, desc)) in keys.iter().enumerate() {
-                let o = order(&a.1[k], &b.1[k]);
-                // Empty ones go last in descending order too.
-                let is_blank = matches!(a.1[k], Value::Empty) || matches!(b.1[k], Value::Empty);
-                let o = if *desc && !is_blank { o.reverse() } else { o };
-                if o != Ordering::Equal {
-                    return o;
-                }
-            }
-            Ordering::Equal
-        });
-        let order: Vec<u32> = rows.into_iter().map(|x| x.0).collect();
-        self.put_back(l, i, r, &positions, &order)
+        self.sort_with(l, i, r, keys, header, Default::default())
     }
-    /// Puts in each row of `positions` the matching row `de`, within the columns of `r`.
+    /// Puts in each row of `positions` the matching row `de`, within the columns of `r`, with its
+    /// notes and links. The rows that are not in `de` go away.
     pub(crate) fn put_back(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
-        if self.order_cells(l, i, r, positions, de)? {
+        let (Some(a), Some(b)) = (positions.first(), positions.last()) else { return Ok(()) };
+        let area = Range { f0: *a, f1: *b, ..r };
+        if positions == de || !Self::hangs(l, i, area) {
+            return self.put_rows(l, i, r, positions, de);
+        }
+        let mut to: std::collections::HashMap<u32, Option<u32>> = positions.iter().map(|f| (*f, None)).collect();
+        to.extend(de.iter().zip(positions).map(|(d, p)| (*d, Some(*p))));
+        self.whole(l, (i, r), |s, l| {
+            s.unrecorded(|s| s.put_rows(l, i, r, positions, de))?;
+            s.along(l, i, area, &|f, c| match to.get(&f) {
+                Some(n) if (r.c0..=r.c1).contains(&c) => n.map(|f| (f, c)),
+                _ => Some((f, c)),
+            })
+        })
+    }
+    fn put_rows(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
+        if self.order_cells(l, i, r, positions, de)? || self.order_rows(l, i, r, positions, de)? {
             return Ok(());
         }
+        self.put_cells(l, i, r, positions, de)
+    }
+    /// The same, cell by cell.
+    pub(crate) fn put_cells(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
         let h = &l.sheets[i];
         let mut v = vec![];
         for (k, &f) in positions.iter().enumerate() {
@@ -258,9 +273,12 @@ impl Editor {
                 continue;
             }
             let t = l.visible(h, f, r.c0);
-            let chunks: Vec<&str> = t.split(|c: char| if separators.is_empty() { c == ' ' } else { separators.contains(&c) }).collect();
-            let chunks: Vec<&str> = if join { chunks.into_iter().filter(|s| !s.is_empty()).collect() } else { chunks };
-            if chunks.len() < 2 {
+            let mut chunks = cut(&t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
+            if join {
+                chunks.retain(|s| !s.is_empty());
+            }
+            // One in quotes is left without them even if there is nothing else.
+            if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
                 continue;
             }
             width = width.max(chunks.len() as u32);
@@ -346,5 +364,17 @@ mod tests {
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);
         assert_eq!(l.sheets[0].cell(0, 2).map(|c| c.kind), Some(crate::Kind::Num));
+    }
+
+    /// As LibreOffice and Excel do.
+    #[test]
+    fn text_in_quotes_is_a_single_column() {
+        let comma = |t: &str| cut(t, &|c| c == ',').into_iter().map(|x| x.into_owned()).collect::<Vec<_>>();
+        assert_eq!(comma("uno,\"tres, y pico\",x"), ["uno", "tres, y pico", "x"]);
+        assert_eq!(comma("\"a\"\"b\",\"\",,\"c\"d,"), ["a\"b", "", "", "cd", ""]);
+        assert_eq!(comma("5\" x,\"sin cerrar,\"\"y"), ["5\" x", "\"sin cerrar", "y"]);
+        let (mut l, mut e) = workbook(&[("A1", "Ana,\"Vigo, Lugo\",7"), ("A2", "\"solo, uno\""), ("A3", "nada")]);
+        e.text_to_columns(&mut l, 0, Range::read("A1:A3").unwrap(), &[','], false).unwrap();
+        assert_eq!(col(&l, "A1:C3"), ["Ana", "Vigo, Lugo", "7", "solo, uno", "", "", "nada", "", ""]);
     }
 }

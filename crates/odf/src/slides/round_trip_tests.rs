@@ -45,6 +45,22 @@ fn the_fill_of_a_group_is_that_of_its_shapes() {
     kept(&g, &["draw:fill-color=\"#12ab34\""], &["<a:srgbClr val=\"12AB34\""]);
 }
 
+/// As those that PowerPoint's Designer puts under a slide: they have the colour of the background, not that of their style.
+#[test]
+fn a_shape_filled_with_the_background_has_its_colour() {
+    let style = r#"</p:spPr><p:style><a:lnRef idx="0"><a:srgbClr val="AB12CD"/></a:lnRef><a:fillRef idx="1"><a:srgbClr val="AB12CD"/></a:fillRef><a:effectRef idx="0"><a:srgbClr val="AB12CD"/></a:effectRef><a:fontRef idx="minor"><a:srgbClr val="AB12CD"/></a:fontRef></p:style>"#;
+    let s = shape("", RECT, "", "").replacen("</p:spPr>", style, 1);
+    let odp = |bg: &str, s: &str| {
+        let b = relayout(&deck(s), &|n, x| if n == "ppt/slides/slide1.xml" { x.replacen("<p:cSld>", &format!("<p:cSld>{bg}"), 1) } else { x });
+        part(&super::from_pptx(&b).unwrap().bytes, "content.xml")
+    };
+    let bg = r#"<p:bg><p:bgPr><a:solidFill><a:srgbClr val="12AB34"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"#;
+    let with = s.replacen("<p:sp>", r#"<p:sp useBgFill="1">"#, 1);
+    let (plain, own) = (odp(bg, &s), odp(bg, &with));
+    assert!(plain.contains("draw:fill-color=\"#ab12cd\""), "{plain}");
+    assert!(!own.contains("draw:fill-color=\"#ab12cd\"") && own.matches("draw:fill-color=\"#12ab34\"").count() > plain.matches("draw:fill-color=\"#12ab34\"").count(), "{own}");
+}
+
 #[test]
 fn hidden_shapes_and_groups_stay_hidden() {
     kept(&shape(r#" hidden="1""#, RECT, "", ""), &["draw:name=\"S\" drawooo:display=\"none\""], &["name=\"S\" hidden=\"1\""]);
@@ -107,6 +123,9 @@ fn cells_with_borders_and_turned_text() {
     let t = format!(r#"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4" name="T"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="3600000" cy="7200000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w="3600000"/></a:tblGrid><a:tr h="720000"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>a</a:t></a:r></a:p></a:txBody><a:tcPr vert="vert270">{b}</a:tcPr></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>"#);
     // The frame is as tall as its rows: LibreOffice would stretch them.
     kept(&t, &["fo:border-left=\"0.75pt dashed #c00000\"", "style:rotation-angle=\"90\"", "svg:height=\"2cm\""], &["vert=\"vert270\"", "<a:prstDash val=\"dash\"/>", "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"]);
+    // In one that is taller, its rows are stretched.
+    let taller = relayout(&super::from_pptx(&deck(&t)).unwrap().bytes, &|n, x| if n == "content.xml" { x.replace("svg:height=\"2cm\"", "svg:height=\"5cm\"") } else { x });
+    assert!(part(&super::to_pptx(&taller).unwrap().bytes, "ppt/slides/slide1.xml").contains("<a:tr h=\"1800000\""));
     let d = t.replace("lnL", "lnTlToBr");
     assert!(super::from_pptx(&deck(&d)).unwrap().warnings.iter().any(|w| w.contains("diagonales")));
     assert!(super::from_pptx(&deck(&t)).unwrap().warnings.is_empty());
@@ -193,6 +212,25 @@ fn sections_and_how_a_slide_goes_on() {
     let p = part(&back, "ppt/presentation.xml");
     assert!(p.contains("<p14:section name=\"One &amp; two\"") && p.contains("<p14:sldId id=\"256\"/><p14:sldId id=\"257\"/></p14:sldIdLst></p14:section><p14:section name=\"Last\""), "{p}");
     assert!(part(&back, "ppt/slides/slide1.xml").contains("advClick=\"0\" advTm=\"2000\""));
+    // For LibreOffice, by the names of the slides, which it needs. They are not theirs here.
+    let c = part(&o.bytes, "content.xml");
+    let list = c.split("<loext:section-list>").nth(1).unwrap();
+    assert!(list.starts_with("<loext:section loext:name=\"One &amp; two\"") && list.contains("<loext:section-slide loext:name=\"Slide 2\"/></loext:section><loext:section loext:name=\"Last\"") && list.contains("<loext:section-slide loext:name=\"Slide 3\"/></loext:section></loext:section-list>"), "{list}");
+    assert!(c.contains("draw:name=\"Slide 3\"") && c.matches(" ro:title=").count() == 3);
+    assert!(!part(&back, "ppt/slides/slide3.xml").contains("Slide 3"));
+    // Saved by LibreOffice, in its language, with the slides before the first section in none.
+    let q = relayout(&o.bytes, &|n, x| match n {
+        "content.xml" => {
+            let mut x = x.replace(" ro:section=\"One &amp; two\"", "").replace(" ro:section=\"Last\"", "");
+            for k in 1..4 {
+                x = x.replace(&format!(" ro:title=\"Slide {k}\""), "").replace(&format!("draw:name=\"Slide {k}\""), &format!("draw:name=\"page{k}\"")).replace(&format!("loext:name=\"Slide {k}\""), &format!("loext:name=\"Diapositiva {k}\""));
+            }
+            x.replace("<loext:section-slide loext:name=\"Diapositiva 1\"/>", "")
+        }
+        _ => x,
+    });
+    let p = part(&super::to_pptx(&q).unwrap().bytes, "ppt/presentation.xml");
+    assert!(p.contains("<p14:section name=\"One &amp; two\"") && p.contains("<p14:sldId id=\"257\"/></p14:sldIdLst></p14:section><p14:section name=\"Last\"") && p.contains("<p14:sldId id=\"256\"/></p14:sldIdLst></p14:section>"), "{p}");
 }
 
 fn connector(prst: &str, at: &str, adjust: &str, ends: &str) -> String {

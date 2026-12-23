@@ -188,7 +188,7 @@ forma antigua no visible	old shape not shown
 control de cambios mostrado como aceptado	tracked changes shown as accepted
 tabla flotante colocada en el texto	floating table placed in the text
 no se pudo leer una cabecera o un pie	a header or footer could not be read
-las macros no se ejecutan	macros do not run
+las macros no se ejecutan; se conservan al guardar en este formato	macros do not run; they are kept when saving in this format
 número no válido: {}	invalid number: {}
 celda no válida: {}	invalid cell: {}
 {} necesita un valor	{} needs a value
@@ -230,6 +230,7 @@ Se omitió el formato de algunas filas vacías.	The formatting of some empty row
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice shapes and drawings are not shown.
 Algún gráfico es de un tipo que no se puede mostrar.	A chart is of a type that cannot be shown.
 Hay demasiados gráficos: faltan algunos.	There are too many charts: some are missing.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Some filter has too many conditions: they have been removed, and the rows stay as they were.
 Las imágenes incrustadas en un ODS plano no se ven.	Pictures embedded in a flat ODS are not shown.
 Algún rango con nombre no se pudo traducir.	Some named range could not be converted.
 Falta alguna imagen dentro del archivo.	Some picture is missing from the file.
@@ -718,7 +719,6 @@ los controles no se traducen	controls are not converted
 El archivo de texto es demasiado grande para abrirlo aquí.	The text file is too large to open here.
 la numeración de las listas pasa a ser de números	list numbering becomes plain numbers
 las celdas combinadas y las tablas dentro de otras quedan separadas	merged cells and tables inside others are split
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	pictures, drawings and equations are not saved in this format
 las notas quedan como texto al final y los comentarios no se guardan	notes become text at the end and comments are not saved
 los colores y otros formatos del texto no se guardan	colors and other text formatting are not saved
 los encabezados, los pies y los saltos de página no se guardan	headers, footers and page breaks are not saved
@@ -742,6 +742,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	A pivot
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	A pivot table takes its data from outside the workbook: it is saved as plain data in ODS.
 Alguna forma de dibujo no se guarda en ODT.	Some drawing shape is not saved in ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	A deleted paragraph break is left in the ODT without being marked as deleted.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Changes of formatting tracked inside deleted text are not saved in ODT.
 Alguna forma de un grupo no se guarda en ODT.	Some shape of a group is not saved in ODT.
 Alguna forma de dibujo no se ve.	Some drawing shape is not shown.
 El documento tiene demasiadas formas: algunas no se ven.	The document has too many shapes: some are not shown.
@@ -823,7 +824,7 @@ los objetos tienen que estar en el mismo texto	the objects have to be in the sam
 solo se agrupan formas e imágenes	only shapes and pictures can be grouped
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	there is a hidden or protected section there: show it or unprotect it first
 aquí no se puede poner una sección	a section cannot go here
-el texto está en una sección protegida	the text is in a protected section
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	the text is in a protected section: remove the protection in Insert > Named Sections
 esa sección ya no está	that section is no longer there
 la sección necesita un nombre	the section needs a name
 la selección corta un índice o un campo: cógelo entero	the selection cuts an index or a field: take it whole
@@ -831,7 +832,6 @@ la selección no está en un solo texto	the selection is not in a single text
 ya hay una sección con ese nombre	there is already a section with that name
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	a section break cannot go inside a named section: put it before or after
 lo que hay en las secciones ocultas no se guarda	what the hidden sections hold is not saved
-La contraseña de las secciones protegidas no se conserva.	The password of protected sections is not kept.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sections linked to another file are saved with their contents, without the link.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Sections hidden by a condition stay as they are now.
 Las notas que se numeran por capítulo se cuentan por sección.	Notes numbered by chapter are counted by section.
@@ -968,7 +968,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Picture 
 Alguna imagen no se pudo guardar en RTF.	A picture could not be saved in RTF.
 ese archivo no tiene estilos	that file has no styles
 ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
-esos estilos ya están en el documento	those styles are already in the document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	those styles are already in the document: tick Replace to change them
 no hay nada que borrar	there is nothing to delete
 escribe el texto que hay que censurar	type the text to redact
 selecciona lo que hay que censurar	select what has to be redacted
@@ -1159,9 +1159,50 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	the name is to
 ese disco es de solo lectura	that disk is read-only
 la carpeta ya no está en su sitio	the folder is no longer there
 todavía no hay notas a las que poner esos signos	there are no notes yet to put those signs on
-los signos de las notas son hasta diez, sin letras ni cifras	the signs of the notes are up to ten, without letters or digits
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	a field, a comment or a bookmark goes from one to another: they cannot be sorted
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Some embedded objects are saved as they are, without changing their format: other programs may not open them.
 Las macros de los objetos incrustados no se guardan.	The macros of the embedded objects are not saved.
+hay imágenes que no se guardan: queda su descripción	some pictures are not saved: their description stays
+las ecuaciones quedan escritas como texto	equations are left written as text
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	shapes, text boxes and charts are not drawn: only their text stays
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	pictures that are cropped, turned or retouched are saved whole and as they were
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	what goes around the number of the notes has up to thirty letters, without digits next to it
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	The text around the number of the notes is too long or has digits next to it: it is not read.
 Hay demasiados objetos sobre las celdas: faltan algunos.	There are too many objects over the cells: some are missing.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	There are too many objects over the cells: some will be missing when the ODS is opened again.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	A font inside the document is compressed in a way that is not read: it is not saved with it.
+Son demasiadas condiciones	Too many conditions
+Hay texto eliminado que no se ha podido leer.	There is deleted text that could not be read.
+Una sección con columnas se queda en una sola columna.	A section with columns is left with a single column.
+ahí ya empieza una sección	a section already starts there
+aquí no hay ninguna sección	there is no section here
+no hay ninguna diapositiva	there are no slides
+hay partes del archivo que no se conocen y se pierden	parts of the file are not recognised and are lost
+la protección del documento se pierde	the protection of the document is lost
+las formas agrupadas quedan sueltas	grouped shapes are ungrouped
+las propiedades propias y las variables del documento se pierden	the custom properties and the variables of the document are lost
+las viñetas con imagen quedan con otro signo	picture bullets get another sign
+los cambios de formato registrados se dan por aceptados	tracked formatting changes are taken as accepted
+los párrafos dentro de un marco quedan en su sitio del texto	paragraphs inside a frame stay in their place in the text
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	A font inside the document is damaged or too large: it is not saved with it.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	A font inside the document does not allow embedding: it is not saved with it.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Too many links at once: paste only the formulas or the values
+Elige una opción	Choose an option
+Elige una fecha	Choose a date
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	with another order some shapes would cover others: do it with Arrange
+escribe el título	type the title
+el espacio de firma ya no está en el documento	the signature line is no longer in the document
+el documento no tiene texto	the document has no text
+no hay más capítulos	there are no more chapters
+El documento maestro ha cambiado.	The master document has changed.
+El documento no tiene texto.	The document has no text.
+Las zonas con enlace de las imágenes no se guardan en RTF.	The areas with a link of the pictures are not saved in RTF.
+Esta versión no se puede leer.	This version cannot be read.
+La lista de versiones del documento está dañada.	The list of versions of the document is damaged.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	The earlier versions the document keeps only stay in its own OpenDocument format.
+Las versiones que guarda el documento no se han podido conservar.	The versions the document keeps could not be preserved.
+No se ha podido escribir la imagen	The picture could not be written
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Only the colours of pictures made of pixels, like PNG or JPEG, can be changed
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	some areas with a link in a picture are not kept: there are too many or they are not understood
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Some areas with a link in a picture are not kept: there are too many or they are not understood.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	The password of a protected section is not understood: it stays protected without it.

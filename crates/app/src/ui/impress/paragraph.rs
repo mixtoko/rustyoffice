@@ -194,7 +194,7 @@ mod tests {
         b.app.new_presentation();
         b.app.prepare_slides().unwrap();
         b.app.make(Action::Impress(Op::TextBox));
-        b.app.paste_slides("uno\ndos");
+        b.app.paste_slides("uno\ndos", false);
         b.paint();
         b
     }
@@ -203,6 +203,32 @@ mod tests {
         b.app.slides().unwrap().current_text_view().unwrap().paragraphs[k].clone()
     }
 
+    #[test]
+    fn copied_letters_are_pasted_as_they_were() {
+        let bold = |b: &mut Bench| {
+            let v = b.app.slides().unwrap();
+            let bytes = v.editor.as_mut().unwrap().bytes().unwrap();
+            let mut q = ooxml::Package::from_bytes(bytes).unwrap();
+            String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap().matches("b=\"1\"").count()
+        };
+        let mut b = bench();
+        b.app.make(Action::All);
+        b.app.make(Action::Bold);
+        let was = bold(&mut b);
+        assert!(was > 0);
+        b.app.make(Action::All);
+        let Some(crate::ui::WindowCommand::Copy(s)) = b.app.make(Action::Cut) else { panic!("nothing cut") };
+        assert_eq!(s, "uno\ndos");
+        b.app.paste_slides(&s, false);
+        assert_eq!(bold(&mut b), was);
+        // Something else from the clipboard, or pasting without format, is only text.
+        b.app.make(Action::Impress(Op::TextBox));
+        b.app.paste_slides(&s, true);
+        b.app.paste_slides("tres", false);
+        assert_eq!(bold(&mut b), was);
+        b.app.paste_slides(&s, false);
+        assert!(bold(&mut b) > was);
+    }
     #[test]
     fn spacing_indent_and_list() {
         let mut b = bench();

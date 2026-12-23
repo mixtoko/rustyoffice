@@ -23,6 +23,7 @@ impl Editor {
             for (k, d) in moved.into_iter().rev().enumerate() {
                 e.state.slides.insert(at + k, d);
             }
+            e.settle(at..at + p.len(), at < p[0]);
             Ok(at)
         })
     }

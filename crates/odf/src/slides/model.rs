@@ -103,6 +103,29 @@ impl Gradient {
         let far = |c: f32, n: f64| n * (c.clamp(0., 1.) as f64).max(1. - c.clamp(0., 1.) as f64);
         (far(self.center.0, w).hypot(far(self.center.1, h)) / (w.hypot(h) / 2.)) as f32
     }
+    /// One that turns and is mirrored with its shape, as it is seen on the page: as ODF says it.
+    pub fn on_page(&self, b: &Rect) -> Gradient {
+        let (mut g, (w, h), (wide, high), (s, c)) = (self.clone(), (b.w as f32, b.h as f32), b.around(), (b.rot as f32).to_radians().sin_cos());
+        g.angle = (mirrored(self.angle, b) + b.rot as f32).rem_euclid(360.);
+        if self.radial && (b.rot != 0. || b.fh || b.fv) && wide > 0. && high > 0. {
+            let side = |away: bool| if away { -1. } else { 1. };
+            let (x, y) = ((self.center.0 - 0.5) * w * side(b.fh), (self.center.1 - 0.5) * h * side(b.fv));
+            g.center = (0.5 + (x * c - y * s) / wide, 0.5 + (x * s + y * c) / high);
+        }
+        g
+    }
+    /// The other way round: what a shape has to have for this to be seen on the page.
+    pub fn in_shape(&self, b: &Rect) -> Gradient {
+        let (mut g, (w, h), (wide, high), (s, c)) = (self.clone(), (b.w as f32, b.h as f32), b.around(), (b.rot as f32).to_radians().sin_cos());
+        g.angle = mirrored(self.angle - b.rot as f32, b).rem_euclid(360.);
+        if self.radial && (b.rot != 0. || b.fh || b.fv) && w > 0. && h > 0. {
+            let side = |away: bool| if away { -1. } else { 1. };
+            let (x, y) = ((self.center.0 - 0.5) * wide, (self.center.1 - 0.5) * high);
+            let at = |v: f32| (0.5 + v).clamp(0., 1.);
+            g.center = (at((x * c + y * s) / w * side(b.fh)), at((y * c - x * s) / h * side(b.fv)));
+        }
+        g
+    }
     /// The colour at `t` of the way.
     fn at(&self, t: f32) -> Color {
         let Some(last) = self.stops.len().checked_sub(1) else { return Color::from_rgb(0) };
@@ -136,6 +159,12 @@ impl Gradient {
         stops.push((1., at(from + width)));
         Gradient { stops, ..self.clone() }
     }
+}
+
+/// The direction of a gradient in a shape that is mirrored.
+fn mirrored(angle: f32, b: &Rect) -> f32 {
+    let a = if b.fh { 180. - angle } else { angle };
+    if b.fv { -a } else { a }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -216,6 +245,11 @@ pub struct Rect {
     pub fv: bool,
 }
 impl Rect {
+    /// What it takes on the page once turned.
+    pub fn around(&self) -> (f32, f32) {
+        let ((s, c), w, h) = ((self.rot as f32).to_radians().sin_cos(), self.w as f32, self.h as f32);
+        ((w * c).abs() + (h * s).abs(), (w * s).abs() + (h * c).abs())
+    }
     /// Point of the unrotated box, in fractions of its width and height.
     fn point(&self, fx: f64, fy: f64) -> (f64, f64) {
         (self.x as f64 + self.w as f64 * fx, self.y as f64 + self.h as f64 * fy)
@@ -356,10 +390,12 @@ pub struct Shape {
     pub hidden: bool,
     /// Where the text goes in an outline of its own: what is left on each side, from 0 to 1.
     pub area: Option<Box<[f64; 4]>>,
+    /// Areas of a picture with a link.
+    pub map: Option<Box<ooxml::image_map::ImageMap>>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, object: None, look: Default::default(), click: None, hidden: false, area: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, object: None, look: Default::default(), click: None, hidden: false, area: None, map: None }
     }
 }
 
@@ -727,7 +763,13 @@ pub struct Pres {
     pub show: super::show::Show,
     /// Fonts the file carries.
     pub fonts: Vec<super::embedded::Font>,
+    /// What there is to tell of the others it had. Apart from `warnings`: shapes that go to a text
+    /// or a sheet leave the fonts behind.
+    pub fonts_told: std::collections::BTreeSet<&'static str>,
     pub notes_master: Option<super::notes_master::NotesMaster>,
+    /// Lines are as tall as the font shown, as in ODF, and not as PowerPoint makes those of a font that
+    /// is not installed.
+    pub font_lines: bool,
     /// That of nearly all the text.
     pub lang: Option<Lang>,
 }

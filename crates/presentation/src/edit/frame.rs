@@ -1,7 +1,7 @@
 //! Place of the shapes with numbers and how the text sits in them: margins, columns, wrapping,
 //! anchor and what happens when it does not fit.
 use super::*;
-use crate::{Fit, TextFrame, Way, text::SCALES};
+use crate::{Fit, ShapeView, TextFrame, Way, text::SCALES};
 
 pub(super) const BODY_ORDER: &[&str] = &["prstTxWarp", "noAutofit", "normAutofit", "spAutoFit", "scene3d", "sp3d", "flatTx", "extLst"];
 const FITS: [&str; 3] = ["noAutofit", "normAutofit", "spAutoFit"];
@@ -49,8 +49,9 @@ fn set_fit(a: &mut Tree, b: &mut Elem, pa: &str, fit: Fit, scale: Option<(f32, f
     insert(b, e, BODY_ORDER);
 }
 
-/// Columns and rows of a table as wide and tall as its new box asks.
-pub(super) fn scale_table(f: &mut Elem, [_, _, w, h]: [f32; 4]) {
+/// Columns and rows of a table as wide and tall as its new box asks. `drawn` is how tall each row
+/// was seen, that may be more than what it says; a table that is only moved keeps what it says.
+pub(super) fn scale_table(f: &mut Elem, [_, _, w, h]: [f32; 4], drawn: &[f32]) {
     let Some(tbl) = more::table_mut(f) else { return };
     let scale = |v: Vec<&mut Elem>, k: &str, size: f32| {
         let old: Vec<f32> = v.iter().map(|e| more::num(Some(e), k)).collect();
@@ -65,10 +66,34 @@ pub(super) fn scale_table(f: &mut Elem, [_, _, w, h]: [f32; 4]) {
     if let Some(g) = tbl.child_mut("tblGrid") {
         scale(g.elems_mut().filter(|c| c.is("gridCol")).collect(), "w", w);
     }
-    scale(tbl.elems_mut().filter(|c| c.is("tr")).collect(), "h", h);
+    let mut rows: Vec<&mut Elem> = tbl.elems_mut().filter(|c| c.is("tr")).collect();
+    if rows.len() == drawn.len() {
+        if (drawn.iter().sum::<f32>() - h).abs() < 0.05 {
+            return;
+        }
+        rows.iter_mut().zip(drawn).for_each(|(r, d)| r.set_attr("h", &emu(*d)));
+    }
+    scale(rows, "h", h);
 }
 
 impl Editor {
+    /// Remembers how tall the rows of the tables were seen. Those that only have merged cells
+    /// share what the others leave.
+    pub(super) fn keep_rows(&mut self, i: usize, v: &[ShapeView]) {
+        let Some(sid) = self.d(i).map(|d| d.sid) else { return };
+        for t in v.iter().filter(|t| !t.cells.is_empty()) {
+            let n = t.cells.iter().map(|c| c.row + c.rows).max().unwrap_or(0);
+            let mut rows = vec![0.; n];
+            t.cells.iter().filter(|c| c.rows == 1).for_each(|c| rows[c.row] = c.bbox[3]);
+            for c in t.cells.iter().filter(|c| c.rows > 1) {
+                let own = &mut rows[c.row..c.row + c.rows];
+                let unknown = own.iter().filter(|h| **h == 0.).count();
+                let rest = (c.bbox[3] - own.iter().sum::<f32>()).max(0.) / unknown.max(1) as f32;
+                own.iter_mut().filter(|h| **h == 0.).for_each(|h| *h = rest);
+            }
+            self.drawn_rows.insert((sid, t.id), rows);
+        }
+    }
     /// Changes how the text sits in these shapes.
     pub fn set_text_frame(&mut self, i: usize, ids: &[u32], c: FrameChange) -> R<()> {
         if c == FrameChange::default() {
@@ -232,6 +257,26 @@ mod tests {
         e.set_text_frame(0, &[id], FrameChange::between(&was, &was)).unwrap();
         assert_eq!(e.done.len(), n);
     }
+    /// A box PowerPoint fitted to a font that is not here keeps its size when typing, and its lines are
+    /// where they are painted.
+    #[test]
+    fn a_missing_font_does_not_make_boxes_grow() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let was = 5. * 18. * 1.212 + 7.2;
+        let id = e.insert_text_box(0, [100., 100., 300., was]).unwrap();
+        let body = text(&mut e, &mut f, id).body;
+        let font = [TextFormat::Font("Nothing Like It".into()), TextFormat::Size(18.)];
+        e.write(0, id, body, BodyPos::default(), BodyPos::default(), "one\ntwo\nthree\nfour\nfive", &font).unwrap();
+        let t = text(&mut e, &mut f, id);
+        let own = f.find("Nothing Like It", false, false).line(false);
+        assert!((t.height - 5. * 18. * (own.0 + own.1) - 7.2).abs() < 0.1 && t.height < was + 0.1, "{}", t.height);
+        e.refit(0, id, &mut f).unwrap();
+        // The same places when typing and when showing or printing the slide.
+        let tops: Vec<f32> = text(&mut e, &mut f, id).checkpoints.iter().map(|h| h.y + own.0 * 18.).collect();
+        let bases: Vec<f32> = e.page(0, &mut f).unwrap().commands.iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect();
+        assert_eq!(bases.len(), 5);
+        assert!(tops.iter().zip(&bases).all(|(a, b)| (a - b).abs() < 0.1), "{tops:?} {bases:?}");
+    }
     #[test]
     fn grows_and_shrinks_with_its_text() {
         let (mut e, mut f) = (Editor::blank(), Fonts::default());
@@ -274,6 +319,45 @@ mod tests {
         // Its fonts are still the ones asked for, but it is drawn in whole points, as in LibreOffice.
         assert_eq!(t.paragraphs[0].letter.size, 18.);
         assert_eq!(t.checkpoints[0].size.fract(), 0.);
+    }
+    #[test]
+    fn a_table_is_as_tall_as_its_rows() {
+        let mut e = Editor::blank();
+        let mut f = Fonts::default();
+        let id = e.insert_table(0, 3, 2).unwrap();
+        // Its frame says more than its rows, as LibreOffice writes it.
+        let x = e.touch(0).unwrap();
+        let s = Editor::shape_mut(&mut x.0, id).unwrap();
+        s.child_mut("xfrm").unwrap().child_mut("ext").unwrap().set_attr("cy", &emu(500.));
+        let heights = |e: &mut Editor| -> Vec<f32> {
+            let x = e.touch(0).unwrap();
+            more::table_mut(Editor::shape_mut(&mut x.0, id).unwrap()).unwrap().elems().filter(|r| r.is("tr")).map(|r| more::num(Some(r), "h")).collect()
+        };
+        let near = |a: &[f32], b: &[f32]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.1);
+        let was = heights(&mut e);
+        let tall: f32 = was.iter().sum();
+        let mut b = e.draw_shape(0, id, &mut f).unwrap().1.bbox;
+        assert!((b[3] - tall).abs() < 0.1, "{b:?} {tall}");
+        b[0] += 10.;
+        e.set_boxes(0, &[(id, b)]).unwrap();
+        assert!(near(&heights(&mut e), &was), "moving it leaves its rows");
+        // A row that grows with its text does not make the others grow when it is moved.
+        let v = e.draw_shape(0, id, &mut f).unwrap().1;
+        e.write(0, id, v.cells[0].text.body, Default::default(), Default::default(), "a\nb\nc\nd", &[]).unwrap();
+        for _ in 0..3 {
+            let mut c = e.draw_shape(0, id, &mut f).unwrap().1.bbox;
+            assert!(c[3] > b[3] + 20., "{c:?}");
+            c[1] += 5.;
+            e.set_boxes(0, &[(id, c)]).unwrap();
+            assert!(near(&heights(&mut e), &was));
+        }
+        // Made twice as tall, each row is.
+        let mut c = e.draw_shape(0, id, &mut f).unwrap().1.bbox;
+        c[3] *= 2.;
+        e.set_boxes(0, &[(id, c)]).unwrap();
+        let now = heights(&mut e);
+        assert!((now.iter().sum::<f32>() - c[3]).abs() < 0.2 && (now[1] - 2. * was[1]).abs() < 0.2, "{now:?}");
+        assert!((e.draw_shape(0, id, &mut f).unwrap().1.bbox[3] - c[3]).abs() < 0.2);
     }
     #[test]
     fn a_table_takes_the_size_of_its_box() {

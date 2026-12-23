@@ -144,6 +144,10 @@ fn notes_toc_and_bookmarks() {
     b.app.make(Action::Writer(Extra::Note(false)));
     write(&mut b, "Cita");
     assert_eq!(ed(&b).doc.notes.len(), 1);
+    // To the start of the note, and then to that of the text.
+    key(&mut b, Key::Home, true, false);
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    assert!(!ed(&b).in_body(v.current_selection().unwrap().1.p));
     key(&mut b, Key::Home, true, false);
     for a in [super::writer_layout::Am::Contents, super::writer_layout::Am::Accept] {
         b.app.make(Action::WriterLayout(a));
