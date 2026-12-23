@@ -310,7 +310,8 @@ fn sane(c: &Command) -> bool {
                     Some(Paint::Image { m, clip, alpha, .. }) => ok(m) && ok(clip) && ok(&[*alpha]),
                     Some(Paint::Linear { a, b, stops }) => ok(&[a.0, a.1, b.0, b.1]) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     Some(Paint::Radial { center, radio, stops }) => ok(&[center.0, center.1, *radio]) && stops.iter().all(|s| ok(&[s.0, s.2])),
-                    _ => true,
+                    Some(Paint::Rectangular { m, focus, stops }) => ok(m) && ok(focus) && stops.iter().all(|s| ok(&[s.0, s.2])),
+                    None | Some(Paint::Solid(..)) => true,
                 }
         }
         Command::EndClip | Command::ScreenOnly(_) => true,
@@ -363,11 +364,11 @@ fn figure(g: &mut Figure, page: Area, areas: &[Area], cut_at: &[Area], fonts: &m
     if let Some(mut fill) = g.fill.take() {
         let opaque = match &fill {
             Paint::Solid(_, a) => *a >= 1.,
-            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
             Paint::Image { .. } => false,
         };
         let pieces = if filled { cut::fills(&g.contours, cut_at, if opaque { OVERLAP } else { 0. }) } else { vec![g.contours.clone()] };
-        if filled && matches!(fill, Paint::Linear { .. } | Paint::Radial { .. }) {
+        if filled && fill.stops().is_some() {
             // Its colours, and where they end, may be under the area.
             match gradient(&fill, &pieces, page, areas) {
                 Some(p) => fill = p,
@@ -407,10 +408,18 @@ fn gradient(fill: &Paint, pieces: &[cut::Contours], page: Area, areas: &[Area]) 
             if l > 0. { ((x - a.0) * dx + (y - a.1) * dy) / l } else { 0. }
         }
         Paint::Radial { center, radio, .. } => (x - center.0).hypot(y - center.1) / radio.max(1e-3),
-        _ => 0.,
+        // As it is painted: on the way to each side, and nothing towards one the rectangle is at.
+        Paint::Rectangular { m, focus: [l, t, r, b], .. } => {
+            let det = m[0] * m[3] - m[1] * m[2];
+            let (x, y) = (x - m[4], y - m[5]);
+            let (u, v) = ((x * m[3] - y * m[2]) / det, (y * m[0] - x * m[1]) / det);
+            let way = |d: f32, w: f32| if w > 1e-4 { d / w } else { 0. };
+            way(l - u, *l).max(way(t - v, *t)).max(way(u - r, 1. - r)).max(way(v - b, 1. - b))
+        }
+        Paint::Solid(..) | Paint::Image { .. } => 0.,
     };
-    let (Paint::Linear { stops, .. } | Paint::Radial { stops, .. }) = fill else { return None };
-    if stops.is_empty() {
+    let stops = fill.stops()?;
+    if stops.is_empty() || matches!(fill, Paint::Rectangular { m, .. } if m[0] * m[3] == m[1] * m[2]) {
         return None;
     }
     let im = image::RgbaImage::from_fn(iw, ih, |i, j| {

@@ -197,12 +197,13 @@ fn shapes_under_it() {
     let solid = |c| Some(Paint::Solid(c, 0.5));
     let fade = |c| Some(Paint::Linear { a: (110., 0.), b: (190., 0.), stops: vec![(0., c, 1.), (1., 0, 0.3)] });
     let round = |c| Some(Paint::Radial { center: (150., 115.), radio: 14., stops: vec![(0., c, 1.), (1., 0, 1.)] });
+    let frame = |c, m| Some(Paint::Rectangular { m, focus: [0.4, 0.4, 0.6, 0.6], stops: vec![(0., c, 1.), (1., 0, 1.)] });
     let small = || vec![(110., 105.), (190., 110.), (150., 125.)];
     let around = Command::Rect { x: 50., y: 80., w: 300., h: 90., color: 0xDDEEFF };
     let secrets: Vec<(&str, Vec<Command>)> = vec![
         ("strokes", vec![shape(small(), None, line(0xFF0000))]),
         ("fills", vec![shape(small(), solid(0xFF0000), None), Command::Polygon { points: small(), color: 7 }]),
-        ("gradients", vec![shape(small(), fade(0x123456), line(5)), shape(small(), round(0x654321), None)]),
+        ("gradients", vec![shape(small(), fade(0x123456), line(5)), shape(small(), round(0x654321), None), shape(small(), frame(0x415263, [80., 0., 0., 20., 110., 105.]), None)]),
         ("boxes and lines", vec![Command::Rect { x: 120., y: 105., w: 30., h: 20., color: 9 }, Command::Overlay { x: 120., y: 105., w: 30., h: 20., color: 9, alpha: 0.4 }, Command::Line { x0: 110., y0: 110., x1: 180., y1: 125., thickness: 1., color: 8, dash: Dash::Points }]),
         ("a clip", vec![Command::Clip { x: 110., y: 105., w: 50., h: 20. }, Command::Rect { x: 0., y: 105., w: 130., h: 5., color: 3 }, Command::EndClip]),
         // A pattern: many small ones.
@@ -221,7 +222,8 @@ fn shapes_under_it() {
         v.extend(inner);
         v.extend([(100., 120.), (80., 120.)]);
         let fill = Paint::Linear { a: (80., 0.), b: (200., 0.), stops: vec![(0., 0xAABBCC, 1.), (0.2, 0x102030, 1.), (0.7, stops, 1.), (1., c, 1.)] };
-        vec![shape(v.clone(), solid(4), None), shape(v, Some(fill), None)]
+        let to_the_left = Paint::Rectangular { m: [120., 0., 0., 20., 80., 105.], focus: [1., 0., 1., 1.], stops: vec![(0., c, 1.), (0.3, stops, 1.), (0.8, 0x102030, 1.), (1., 0xAABBCC, 1.)] };
+        vec![shape(v.clone(), solid(4), None), shape(v.clone(), Some(fill), None), shape(v, Some(to_the_left), None)]
     };
     same("half under it", bent(vec![(150., 115.)], 1, 2), bent(vec![(120., 101.), (199., 129.)], 0xFFFFFF, 0x777777));
 }
