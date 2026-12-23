@@ -3,6 +3,7 @@ pub mod fast_hash;
 pub mod key;
 pub mod light_sort;
 pub mod named_section;
+pub mod note_signs;
 pub mod tree;
 pub mod parts;
 pub mod format;

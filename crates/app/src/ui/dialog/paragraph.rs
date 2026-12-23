@@ -15,7 +15,8 @@ const BEFORE: u8 = 5;
 const AFTER: u8 = 6;
 const LINE: u8 = 7;
 pub(in super::super) const STOP: u8 = 8;
-const GAP: u8 = 9;
+/// Of the four sides, as `Borders`.
+pub(in super::super) const GAPS: [u8; 4] = [9, 13, 14, 15];
 const CAP_LINES: u8 = 10;
 const CAP_LETTERS: u8 = 11;
 const CAP_GAP: u8 = 12;
@@ -43,6 +44,8 @@ const COLOR: u8 = 42;
 pub(in super::super) const ALL: u8 = 43;
 const NONE: u8 = 44;
 const FILL: u8 = 45;
+pub(in super::super) const BETWEEN: u8 = 48;
+pub(in super::super) const BOX_SHADOW: u8 = 49;
 pub(in super::super) const CAP: u8 = 46;
 pub(in super::super) const DIRECTION: u8 = 47;
 const DIRECTIONS: [&str; 2] = ["De izquierda a derecha", "De derecha a izquierda"];
@@ -66,7 +69,7 @@ fn read_measure(s: &str, u: Units) -> Option<f32> {
     measures::read_in(s, u).filter(|v| v.abs() <= 1500.)
 }
 fn points(v: f32) -> String {
-    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+    crate::regional::decimal(format!("{}", (v * 100.).round() / 100.))
 }
 fn read_points(s: &str) -> Option<f32> {
     number(s.trim().trim_end_matches("pt")).map(|v| v as f32)
@@ -85,6 +88,8 @@ pub(super) struct Form {
     leader: usize,
     /// What the next side that is put looks like.
     side: Side,
+    /// How far from the text each side was, or would be.
+    gaps: [f32; 4],
     units: Units,
 }
 
@@ -120,7 +125,8 @@ impl Form {
             LineRule::AtLeast(v) => (5, points(v)),
         };
         let side = p.borders.iter().flatten().next().copied().unwrap_or(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 4. });
-        let fields = vec![
+        let gaps = p.borders.each_ref().map(|b| b.map_or(side.space, |b| b.space));
+        let mut fields = vec![
             (LEFT, measure(p.left, units)),
             (RIGHT, measure(p.right, units)),
             (FIRST, measure(p.first_line.abs(), units)),
@@ -128,13 +134,13 @@ impl Form {
             (AFTER, points(p.after)),
             (LINE, line),
             (STOP, p.tabs.first().map_or(String::new(), |t| measure(t.pos, units))),
-            (GAP, points(side.space)),
             (CAP_LINES, c.lines.to_string()),
             (CAP_LETTERS, c.letters.to_string()),
             (CAP_GAP, measure(c.distance, units)),
         ];
+        fields.extend(GAPS.iter().zip(gaps).map(|(id, v)| (*id, points(v))));
         let special = if p.first_line > 0. { 1 } else if p.first_line < 0. { 2 } else { 0 };
-        let mut f = Form { before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, units };
+        let mut f = Form { before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, gaps, units };
         f.show_stop();
         (f, fields)
     }
@@ -159,10 +165,10 @@ impl Form {
         self.stop = self.now.tabs.iter().position(|t| t.pos == pos).unwrap_or(0);
         Ok(())
     }
-    /// The four sides that are on take the look chosen.
+    /// The lines that are on take the look chosen, each one as far as it was.
     fn dress(&mut self) {
         let s = self.side;
-        self.now.borders.iter_mut().flatten().for_each(|b| *b = s);
+        self.now.borders.iter_mut().flatten().chain(&mut self.now.border_between).for_each(|b| *b = Side { space: b.space, ..s });
     }
     /// The paragraph with what is typed in the fields.
     fn result(&self, d: &Dialog) -> Result<PropP, (usize, String)> {
@@ -208,9 +214,9 @@ impl Form {
         if near(p.line_spacing, self.before.line_spacing) {
             p.line_spacing = self.before.line_spacing;
         }
-        if d.text(GAP) != points(self.side.space) {
-            let v = read_points(d.text(GAP)).filter(|v| (0. ..=31.).contains(v)).ok_or((3, "La separación del borde va de 0 a 31 puntos".to_string()))?;
-            p.borders.iter_mut().flatten().for_each(|b| b.space = v.round());
+        for (i, id) in GAPS.iter().enumerate() {
+            let Some(b) = &mut p.borders[i] else { continue };
+            b.space = if d.text(*id) == points(self.gaps[i]) { self.gaps[i] } else { read_points(d.text(*id)).filter(|v| (0. ..=31.).contains(v)).ok_or((3, "La separación del borde va de 0 a 31 puntos".to_string()))?.round() };
         }
         Ok(p)
     }
@@ -332,7 +338,10 @@ impl Content for Form {
                     vec![text("Línea"), list(STROKE, 100., names(&STROKES.map(|s| s.0)), STROKES.iter().position(|s| s.1 == self.side.style).unwrap_or(0)), list(WIDTH, 90., widths.iter().map(|w| format!("{} pt", points(*w))).collect(), at), Control::Color { id: COLOR, color: Some(self.side.color) }],
                 ];
                 v.push(vec![Control::Preview(Box::new(sample)), Control::Column(400., form)]);
-                v.push(vec![tag("Separación del texto"), field(GAP), text("pt")]);
+                v.push(vec![check(BETWEEN, "Línea entre párrafos iguales", p.border_between.is_some()), check(BOX_SHADOW, "Sombra", p.border_shadow)]);
+                let gap = |name: &str, i: usize| vec![text(name), Control::TextField { id: GAPS[i], width: 48. }];
+                v.push(vec![tag("Separación del texto (pt)")]);
+                v.push([("Arriba", 0), ("Abajo", 2), ("Izquierda", 3), ("Derecha", 1)].into_iter().flat_map(|(name, i)| gap(name, i)).collect());
                 v.push(vec![tag("Color de fondo"), Control::Color { id: FILL, color: p.background }]);
             }
             _ => {
@@ -407,8 +416,10 @@ impl Content for Form {
                 let b = &mut p.borders[(i - SIDE) as usize];
                 *b = if b.is_some() { None } else { Some(self.side) };
             }
+            Act::Toggle(BETWEEN) => p.border_between = if p.border_between.is_some() { None } else { Some(Side { space: 1., ..self.side }) },
+            Act::Toggle(BOX_SHADOW) => p.border_shadow = !p.border_shadow,
             Act::Button(ALL) => p.borders = [Some(self.side); 4],
-            Act::Button(NONE) => p.borders = [None; 4],
+            Act::Button(NONE) => (p.borders, p.border_between, p.border_shadow) = ([None; 4], None, false),
             Act::Choose(STROKE, i) => {
                 self.side.style = STROKES[i as usize % STROKES.len()].1;
                 self.dress();

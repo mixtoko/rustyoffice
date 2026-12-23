@@ -635,7 +635,7 @@ impl<'a> Reader<'a> {
         c.hidden = a("text:display").map(|v| v == "none");
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
-        c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
+        c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map(|v| (v.round() as u16).clamp(1, 600));
         if a("fo:language") == Some(NOT_CHECKED) {
             c.lang = Some(NOT_CHECKED.into());
         }
@@ -673,6 +673,17 @@ impl<'a> Reader<'a> {
     }
     /// Borders, and the padding of a background without them, wherever each one is said.
     fn paragraph_borders(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
+        self.own_borders(p, parent, r);
+        r.box_shadow = p.attr("style:shadow").map(|s| s != "none");
+        r.between = match (p.attr("ro:border-between"), p.attr("style:join-border")) {
+            (Some(b), _) => border(b).map(|b| Some(Border { space: p.attr("ro:padding-between").and_then(length).unwrap_or(0.).clamp(0., 31.), ..b })),
+            // Each paragraph has its own box: one line of theirs in Word.
+            (None, Some("false")) => r.borders.as_ref().and_then(|b| b[1].clone().flatten().or(b[0].clone().flatten())).map(Some),
+            (None, Some(_)) => Some(None),
+            _ => None,
+        };
+    }
+    fn own_borders(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
         use super::typography::{odt_padding, unseen};
         let says = |p: &E| ["fo:border", "fo:padding"].iter().any(|k| ["", "-left", "-right", "-top", "-bottom"].iter().any(|s| p.attr(&format!("{k}{s}")).is_some()));
         let is_unseen = |b: &Borders, color: &str| b.iter().flatten().flatten().any(|b| unseen(b, Some(color)));
@@ -924,6 +935,7 @@ impl<'a> Reader<'a> {
             p.background = x.attr("fo:background-color").and_then(hex);
             if let Some(s) = x.child("style:footnote-sep") {
                 let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
+                self.doc.note_line = super::references::odt_note_line(s);
                 // As in Word, a paragraph: LibreOffice makes room for it.
                 let least = if self.doc.rules.iter().any(|r| r.0 == "ContinuousEndnotes" && r.1) { 13.4 } else { 0. };
                 self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(least, 200.));
@@ -2039,10 +2051,11 @@ impl<'a> Reader<'a> {
             let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
             let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
-            let shape = Shape { bbox, line, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
+            let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
         }
-        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., description, washout, look }))
+        let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }))
     }
 
     fn middle(&mut self, img: &E) -> Option<usize> {

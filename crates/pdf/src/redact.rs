@@ -490,7 +490,7 @@ fn text(c: &Command, clip: Area, areas: &[Area], ink: &mut Ink, o: &mut Vec<Comm
         }).collect();
         // Where it goes in the end is for `line` to say.
         let (px, py) = (x + from * size * cs, y - from * size * sn);
-        o.push(Command::Text { x: px, y: py, size: *size, color: *color, rotation: *rotation, shape: Arc::new(Shape { text: text.into(), faces, glyphs, width, rtl: shape.rtl }) });
+        o.push(Command::Text { x: px, y: py, size: *size, color: *color, rotation: *rotation, shape: Arc::new(Shape { text: text.into(), faces, glyphs, width, rtl: shape.rtl, look: shape.look }) });
     }
 }
 

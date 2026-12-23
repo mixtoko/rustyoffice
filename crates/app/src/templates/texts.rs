@@ -76,10 +76,6 @@ pub(super) fn long_date(language: &str) -> String {
     document::fields::now_as(&c.long_date.replace('m', "M").replace('"', "'"), language)
 }
 
-/// Whether the paper of the country is Letter and not A4.
-pub(super) fn letter_paper() -> bool {
-    matches!(regional::selected(), Regional::EnUs | Regional::EnCa | Regional::EsMx)
-}
 /// The format of amounts, with the currency of the country.
 pub(super) fn currency() -> &'static str {
     regional::local_builtin(7, regional::selected()).unwrap_or("#,##0.00\\ \"€\"")

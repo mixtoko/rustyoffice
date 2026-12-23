@@ -78,14 +78,14 @@ impl Seen {
                         // The middle, for letters of few points.
                         let n = v.len().max(1) as f32;
                         let m = v.iter().fold((0., 0.), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
-                        v.push(if v.is_empty() { (g.advance / 2., 0.25) } else { m });
+                        v.push(if v.is_empty() { (g.advance / 2. / shape.look.stretch, 0.25) } else { m });
                         v
                     });
                     areas.iter().any(|a| {
                         // A sliver of a letter that is seen may be there.
                         let e = (0.07 * size).min(0.47 * (a[2] - a[0]).min(a[3] - a[1]));
                         v.iter().any(|p| {
-                            let (u, v) = ((g.x + p.0) * size, (g.y + p.1) * size);
+                            let (u, v) = ((g.x + p.0 * shape.look.stretch) * size, (g.y + p.1) * size);
                             depth(*a, (x + u * t.cos() - v * t.sin(), y - u * t.sin() - v * t.cos())) > e
                         })
                     })

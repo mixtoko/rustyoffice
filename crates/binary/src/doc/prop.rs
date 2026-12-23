@@ -86,7 +86,7 @@ impl Toggle {
 #[derive(Clone, Debug, Default)]
 pub struct CharProps {
     /// Bold, italic, strikethrough, double strikethrough, caps, small caps, hidden, outline.
-    pub toggles: [Toggle; 8],
+    pub toggles: [Toggle; 11],
     pub underline: Option<u8>,
     /// Colour: `Some(None)` is automatic.
     pub color: Option<Option<u32>>,
@@ -104,6 +104,8 @@ pub struct CharProps {
     pub symbol: Option<(u16, u16)>,
     pub deleted: bool,
     pub char_spacing: Option<i16>,
+    /// Width of the letters in per cent.
+    pub scale: Option<u16>,
     /// Half points above the line, or below if negative: formulas are placed with it.
     pub raised: Option<i16>,
     /// Half points from which pairs are kerned.
@@ -116,6 +118,10 @@ pub const DOUBLE: usize = 3;
 pub const CAPS: usize = 4;
 pub const SMALL_CAPS: usize = 5;
 pub const HIDDEN: usize = 6;
+pub const OUTLINE: usize = 7;
+pub const SHADOW: usize = 8;
+pub const IMPRINT: usize = 9;
+pub const EMBOSS: usize = 10;
 
 impl CharProps {
     pub fn apply(&mut self, g: &[u8]) {
@@ -130,7 +136,11 @@ impl CharProps {
                 0x083B => self.toggles[CAPS] = Toggle::from_byte(b),
                 0x083A => self.toggles[SMALL_CAPS] = Toggle::from_byte(b),
                 0x083C => self.toggles[HIDDEN] = Toggle::from_byte(b),
-                0x0838 => self.toggles[7] = Toggle::from_byte(b),
+                0x0838 => self.toggles[OUTLINE] = Toggle::from_byte(b),
+                0x0839 => self.toggles[SHADOW] = Toggle::from_byte(b),
+                0x0854 => self.toggles[IMPRINT] = Toggle::from_byte(b),
+                0x0858 => self.toggles[EMBOSS] = Toggle::from_byte(b),
+                0x4852 => self.scale = Some(w as u16),
                 0x2A3E => self.underline = Some(b),
                 0x2A42 => self.color = Some(ico(b)),
                 0x6870 => self.color = Some(colorref(d)),

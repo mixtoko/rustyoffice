@@ -48,6 +48,8 @@ pub(super) struct Letters {
     /// Points above the baseline and hidden text; `None` where they do not exist.
     pub raise: Option<f32>,
     pub hidden: Option<bool>,
+    /// Width, outline, shadow and relief; `None` where there are none.
+    pub fx: Option<document::LetterFx>,
     /// Language, by its Windows number; `None` where it is not chosen by letters.
     pub lang: Option<u16>,
 }
@@ -70,6 +72,10 @@ pub(super) enum Change {
     Raise(f32),
     Hidden(bool),
     Language(u16),
+    Stretch(u16),
+    Outline(bool),
+    Shadow(bool),
+    Relief(i8),
 }
 
 impl Letters {
@@ -96,6 +102,12 @@ impl Letters {
         add(self.raise != to.raise, Change::Raise(to.raise.unwrap_or(0.)));
         add(self.hidden != to.hidden, Change::Hidden(to.hidden.unwrap_or(false)));
         add(self.lang != to.lang, Change::Language(to.lang.unwrap_or(0)));
+        if let (Some(a), Some(b)) = (self.fx, to.fx) {
+            add(a.stretch != b.stretch, Change::Stretch(b.stretch));
+            add(a.outline != b.outline, Change::Outline(b.outline));
+            add(a.shadow != b.shadow, Change::Shadow(b.shadow));
+            add(a.relief != b.relief, Change::Relief(b.relief));
+        }
         v
     }
 }
@@ -117,6 +129,7 @@ pub(super) fn of_document(c: &document::PropC) -> Letters {
         spacing: c.char_spacing,
         raise: Some(c.raise),
         hidden: Some(c.hidden),
+        fx: Some(c.fx),
         lang: Some(c.lang),
     }
 }
@@ -138,6 +151,10 @@ pub(super) fn for_document(c: &Change) -> CharFormat {
         Change::Spacing(p) => CharFormat::Spacing(p),
         Change::Raise(p) => CharFormat::Raise(p),
         Change::Hidden(b) => CharFormat::Hidden(b),
+        Change::Stretch(p) => CharFormat::Stretch(p),
+        Change::Outline(b) => CharFormat::Outline(b),
+        Change::Shadow(b) => CharFormat::Shadow(b),
+        Change::Relief(n) => CharFormat::Relief(n),
         Change::Language(document::lang::NO_PROOFING) => CharFormat::Language("zxx".into()),
         Change::Language(l) => CharFormat::Language(document::lang::name(l).map_or_else(String::new, |n| n.to_string())),
     }
@@ -267,11 +284,13 @@ impl App {
         let color = l.color.unwrap_or(0);
         let color = if l.hidden == Some(true) { 0xBBBBBB } else { color };
         // Everything is placed first, to centre it.
+        let look = l.fx.map(layout::look_of).unwrap_or_default();
         let mut w = 0.;
         let mut v = vec![];
         for (s, k) in &parts {
             for ch in s.chars() {
                 let shape = self.fonts.shape_text(&face, ch.encode_utf8(&mut [0; 4]));
+                let shape = if look == Default::default() { shape } else { Arc::new(shape.dressed(look, 0.)) };
                 let size = full * small * k;
                 let a = shape.width * size + gap;
                 v.push((w, size, shape));
@@ -356,6 +375,27 @@ mod tests {
         assert!(b.app.tabs[0].note.as_ref().unwrap().contains("Word"));
         b.app.make(Action::Undo);
         assert_eq!(chunks(&b)[0].1.overline, None);
+    }
+    #[test]
+    fn outline_shadow_relief_and_width_from_the_dialog() {
+        use dialog::Act;
+        let mut b = writer("agua");
+        b.key(Key::Char('a'), true);
+        for (width, fine) in [("0", false), ("601", false), ("150 %", true)] {
+            b.app.make(Action::Letters(Op::Dialog));
+            b.app.make(Action::Dialog(Act::Toggle(dialog::LETTERS_OUTLINE)));
+            b.app.make(Action::Dialog(Act::Toggle(dialog::LETTERS_SHADOW)));
+            b.app.make(Action::Dialog(Act::Choose(dialog::LETTERS_RELIEF, 2)));
+            b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_STRETCH, width);
+            b.paint();
+            b.app.make(Action::Dialog(Act::Accept));
+            assert_eq!(b.app.dialog.is_none(), fine);
+            b.app.dialog = None;
+        }
+        b.paint();
+        assert_eq!(chunks(&b)[0].1.fx, document::LetterFx { stretch: 150, outline: true, shadow: true, relief: -1 });
+        b.app.make(Action::Undo);
+        assert_eq!(chunks(&b)[0].1.fx, Default::default());
     }
     #[test]
     fn positions_and_capitals() {

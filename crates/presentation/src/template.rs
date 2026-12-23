@@ -145,7 +145,8 @@ pub fn fresh() -> Package {
 /// A new drawing: one blank A4 landscape page, a master without placeholders and a single
 /// blank layout, so that every new page is blank too.
 pub fn drawing() -> Package {
-    build(10_692_000, 7_560_000, true)
+    let (w, h) = if ooxml::paper::is_letter() { (10_058_400, 7_772_400) } else { (10_692_000, 7_560_000) };
+    build(w, h, true)
 }
 
 fn build(width: i64, height: i64, drawing: bool) -> Package {

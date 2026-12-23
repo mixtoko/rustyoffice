@@ -75,11 +75,11 @@ fn effect_name(e: Effect, output: bool) -> String {
     }
     format!("{}: {}", crate::lang::tr(CLASSES[choice_of(e, output).0]), crate::lang::tr(n))
 }
-/// Seconds as typed in the fields: a comma for decimals, at most two of them.
+/// Seconds as typed in the fields: the decimal sign of the locale, at most two of them.
 pub(super) fn seconds(ms: u32) -> String {
     let s = format!("{:.2}", ms as f64 / 1000.);
-    let s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-    s.replace('.', ",")
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    crate::regional::decimal(s.into())
 }
 /// One line of the list.
 fn label(k: usize, e: &PaneEffect) -> String {

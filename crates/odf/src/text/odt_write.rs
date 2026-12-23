@@ -692,6 +692,17 @@ impl OdtWriter<'_> {
         if let Some(f) = &p.background {
             let _ = write!(o, " fo:background-color=\"#{f}\"");
         }
+        if let Some(v) = p.box_shadow {
+            o.push_str(if v { " style:shadow=\"#808080 3pt 3pt\"" } else { " style:shadow=\"none\"" });
+        }
+        // LibreOffice only knows how to give each paragraph a box of its own.
+        match &p.between {
+            Some(Some(b)) => {
+                let _ = write!(o, " style:join-border=\"false\" ro:border-between=\"{}\" ro:padding-between=\"{}\"", border(b), pt(b.space));
+            }
+            Some(None) => o.push_str(" style:join-border=\"true\""),
+            None => {}
+        }
         if let Some(b) = &p.borders {
             let seen = b.clone().map(|b| b.map(|b| b.filter(|b| !super::typography::unseen(b, p.background.as_deref()))));
             o.push_str(&borders(&seen, true));
@@ -819,7 +830,9 @@ impl OdtWriter<'_> {
         for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
             let more = super::references::odt_note_rules(n, k == 1);
             // The space after the number of a note is part of its text in DOCX, not here.
-            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-suffix=\" \" {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { &usual[k].format } else { &n.format }), n.start.max(1) - 1);
+            let [a, b] = n.signs.each_ref().map(|s| xml_escape(s));
+            let signs = format!("{}style:num-suffix=\"{b} \"", if a.is_empty() { String::new() } else { format!("style:num-prefix=\"{a}\" ") });
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" {signs} {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { &usual[k].format } else { &n.format }), n.start.max(1) - 1);
         }
         o
     }
@@ -946,7 +959,8 @@ impl OdtWriter<'_> {
         // LibreOffice splits it before and after the line; Word's is a paragraph.
         let gap = self.d.note_gap.unwrap_or(13.4);
         let after = (gap / 2.).min(2.85);
-        let _ = write!(pages, "<style:footnote-sep style:width=\"0.5pt\" style:distance-before-sep=\"{}\" style:distance-after-sep=\"{}\" style:line-style=\"solid\" style:adjustment=\"left\" style:rel-width=\"25%\" style:color=\"#000000\"/>", pt((gap - after - 0.5).max(0.)), pt(after));
+        let (thick, look) = super::references::odt_note_line_attrs(self.d.note_line);
+        let _ = write!(pages, "<style:footnote-sep style:width=\"{}\" style:distance-before-sep=\"{}\" style:distance-after-sep=\"{}\" {look}/>", pt(thick), pt((gap - after - thick).max(0.)), pt(after));
         pages.push_str("</style:page-layout-properties>");
         if header {
             let _ = write!(pages, "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"0pt\" style:dynamic-spacing=\"true\"/></style:header-style>", pt((m[0] - top).max(0.)));
@@ -1812,8 +1826,8 @@ impl OdtWriter<'_> {
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);
-        let called = ooxml::word("Imagen");
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        let called = if im.name.is_empty() { format!("{}{n}", ooxml::word("Imagen")) } else { xml_escape(&im.name).to_string() };
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
         if !im.description.is_empty() {
             let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
         }

@@ -568,6 +568,17 @@ fn an_object_of_the_header_is_beside_the_text() {
 }
 
 #[test]
+fn the_link_of_an_object_of_the_header() {
+    let mut head = para("cabecera");
+    push_run(&mut head, floating(100., 38., 0., Wrap::Square));
+    Arc::make_mut(&mut head.chunks.last_mut().unwrap().prop).link = Some("https://example.org/".into());
+    let mut d = doc((0..60).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+    d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
+    let p = build(&d);
+    assert!(p.len() > 1 && p.iter().all(|p| p.links.len() == 1 && p.links[0].bbox[2..] == [100., 38.] && &*p.links[0].target == "https://example.org/"));
+}
+
+#[test]
 fn the_text_of_a_cell_goes_round_its_objects() {
     let page = |w: f32, text: &str| {
         let mut a = para(text);
