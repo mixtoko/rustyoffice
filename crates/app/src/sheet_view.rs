@@ -1075,6 +1075,9 @@ impl SheetView {
             width = (b[2] - 2. * pad - indent).max(1.);
             ls = compose(&runs, Some(width), b[3], f);
         }
+        if wraps && align == HAlign::Justify {
+            ls.iter_mut().for_each(|l| l.justify(width));
+        }
         let more = |ls: &[crate::text::Line]| ls.iter().map(|l| l.width).fold(0f32, f32::max);
         if est.shrink && !wraps && more(&ls) > width {
             let k = (width / more(&ls)).max(0.1);
