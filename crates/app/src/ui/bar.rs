@@ -1045,3 +1045,16 @@ pub(super) fn help(a: Action) -> &'static str {
         _ => "",
     }
 }
+
+#[cfg(test)]
+mod column_tests {
+    use super::*;
+    /// The columns of a menu begin at the same height, also one that opens with a line.
+    #[test]
+    fn columns_begin_alike() {
+        let entry = || op("Uno", "", Action::Save);
+        let m = MenuBox { c: [0., 0., 200., 100.], v: vec![entry(), entry(), rule(), entry()], ws: vec![100., 100.], by: 2, ..Default::default() };
+        assert_eq!(m.row(3)[1], m.row(0)[1]);
+        assert!(m.row(1)[1] > m.row(0)[1]);
+    }
+}
