@@ -71,6 +71,24 @@ mod tests {
         Package::from_bytes(b.to_vec()).unwrap().names().filter(|n| n.contains("media/")).count()
     }
     #[test]
+    fn a_copy_is_another_line() {
+        let mut e = Editor::blank();
+        let s = (e.start(), e.start());
+        let s = e.insert_signature_line(s, &line("Ann")).unwrap();
+        let all = (TextPos { i: 0, ..s.0 }, s.1);
+        let clip = e.copy(all).unwrap();
+        e.paste((s.1, s.1), &clip).unwrap();
+        let ids = |e: &Editor| drawings(e).into_iter().map(|d| e.signature_line(d).unwrap().id).collect::<Vec<_>>();
+        let v = ids(&e);
+        assert!(v.len() == 2 && v[0] != v[1], "{v:?}");
+        // One that was cut is the same one.
+        e.undo(false);
+        let was = ids(&e);
+        let s = e.delete(all).unwrap();
+        e.paste(s, &clip).unwrap();
+        assert_eq!(ids(&e), was);
+    }
+    #[test]
     fn put_change_arrange_and_undo() {
         let mut e = Editor::blank();
         let s = (e.start(), e.start());

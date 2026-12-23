@@ -74,7 +74,7 @@ impl App {
         let texts = vec![(NAME, l.name.clone()), (TITLE, l.title.clone()), (EMAIL, l.email.clone()), (INSTRUCTIONS, l.instructions.clone())];
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let text = |id| -> String { v.text(id).chars().take(ooxml::signature_line::MAX_TEXT).collect() };
-            let l = SignatureLine { id: l.id.clone(), name: text(NAME), title: text(TITLE), email: text(EMAIL), instructions: text(INSTRUCTIONS), comments: v.on(COMMENTS), show_date: v.on(DATE) };
+            let l = SignatureLine { name: text(NAME), title: text(TITLE), email: text(EMAIL), instructions: text(INSTRUCTIONS), comments: v.on(COMMENTS), show_date: v.on(DATE), ..l.clone() };
             match place {
                 Some(Place::Word(id)) => app.edit_word(|e, s| e.set_signature_line(s, id, &l)),
                 Some(Place::Sheet(i, k)) => app.dialog_edit(|e, w| e.set_signature_line(&mut w.workbook, i, k, &l))?,
