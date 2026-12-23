@@ -170,12 +170,18 @@ pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Opti
     Some(Line { thickness, color, alpha: alpha as f32, dash, heads: [head("headEnd"), head("tailEnd")] })
 }
 
+/// The degrees an `spPr` is turned, clockwise, and how it is mirrored.
+pub(crate) fn placed(sp: Option<&Node>) -> (f32, (bool, bool)) {
+    let xf = sp.and_then(|s| s.child("xfrm"));
+    let turn = xf.and_then(|x| x.num::<f32>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+    (turn % 360., (on(xf, "flipH"), on(xf, "flipV")))
+}
+
 /// `inside` is what the shape carries.
 pub(crate) fn art(sp: &Node, fill: Option<Fill>, line: Option<Line>, inside: Option<Box<Drawing>>) -> Art {
-    let xf = sp.child("xfrm");
     let geometry = sp.child("custGeom").or_else(|| sp.child("prstGeom")).cloned().unwrap_or_default();
-    let rotation = xf.and_then(|x| x.num::<f32>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
-    Art { geometry: Arc::new(geometry), rotation: rotation % 360., flip: (on(xf, "flipH"), on(xf, "flipV")), fill, line, inside, warp: None }
+    let (rotation, flip) = placed(Some(sp));
+    Art { geometry: Arc::new(geometry), rotation, flip, fill, line, inside, warp: None }
 }
 
 /// Most characters of a WordArt.
