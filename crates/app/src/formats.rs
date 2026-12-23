@@ -92,6 +92,11 @@ fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
+/// Whether the workbooks of this kind say the width of their columns in centimetres and not in digits.
+pub fn measures_columns(p: &Path) -> bool {
+    matches!(extension(p).as_str(), "ods" | "ots" | "fods")
+}
+
 /// OpenDocument type by content (or flat ODF, by its root), or `None` if it is not one.
 pub fn odf(p: &Path) -> Option<odf::Kind> {
     let mut f = std::fs::File::open(p).ok()?;

@@ -70,6 +70,8 @@ pub struct SheetView {
     edited: bool,
     /// Painted for paper: no selection, no grid and no hurry.
     paper: bool,
+    /// How much wider the columns are there: see `on_print`.
+    wider: f64,
     /// Filter buttons in view, with their column.
     pub buttons: Vec<(Rect, u32)>,
     /// Outline buttons in view.
@@ -189,7 +191,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }

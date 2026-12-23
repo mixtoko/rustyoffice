@@ -36,8 +36,23 @@ impl SheetView {
         let p = super::pages::SheetPages::new(workbook, edited, sheets, file, cancel, only);
         ((0..p.len()).filter_map(|i| p.page(i)).map(|p| p.into_owned()).collect(), p.cut, p.first)
     }
-    /// The pages of a sheet. `only` replaces the print area.
-    pub(super) fn page_layout(&self, h: &Arc<Sheet>, only: Option<Range>, f: &mut Fonts) -> Option<overlay::PageLayout> {
+    /// How much wider the columns are on paper than on screen. Excel keeps their widths in digits of
+    /// the usual letter: on screen each one takes whole pixels, 7 in Calibri 11, and in a printer of
+    /// 600 dpi, 47, which are 7.52 pixels of the screen. Heights are in points and do not change.
+    pub(super) fn on_print(&self, f: &mut Fonts) -> f64 {
+        if self.workbook.measured {
+            return 1.;
+        }
+        let st = &self.workbook.styles;
+        let font = st.font(st.style(0));
+        let face = f.find(&font.name, font.bold, font.italic);
+        let digit = ('0'..='9').map(|c| f.width(&face, c.encode_utf8(&mut [0; 4]))).fold(0f32, f32::max);
+        let dots = ((font.size * 600. / 72.).round() * digit).round() as f64;
+        let k = dots * 96. / 600. / 7.;
+        if (0.25..4.).contains(&k) { k } else { 1. }
+    }
+    /// The pages of a sheet. `only` replaces the print area; `wider` is what [`SheetView::on_print`] says.
+    pub(super) fn page_layout(&self, h: &Arc<Sheet>, only: Option<Range>, wider: f64, f: &mut Fonts) -> Option<overlay::PageLayout> {
         let im = &h.print;
         let (mut areas, titles) = self.workbook.print_area(self.idx);
         let title_cols = self.workbook.repeated_columns(self.idx);
@@ -45,11 +60,11 @@ impl SheetView {
             areas = vec![r];
         }
         if areas.is_empty() {
-            areas.push(self.content_range(h, f, false)?);
+            areas.push(self.content_range(h, f, false, wider)?);
         }
         // Whole columns or rows go as far as there is something, not to the end of the sheet.
         if areas.iter().any(|r| r.f1 >= MAX_ROWS - 1 || r.c1 >= MAX_COLS - 1) {
-            let there = self.content_range(h, f, false)?;
+            let there = self.content_range(h, f, false, wider)?;
             for r in &mut areas {
                 if r.f1 >= MAX_ROWS - 1 {
                     r.f1 = there.f1.max(r.f0);
@@ -63,7 +78,7 @@ impl SheetView {
         let room = if im.headings { HEADINGS } else { (0., 0.) };
         let dispatch = |r: &Range, k: f32| {
             let z = k as f64 * 0.75;
-            let cols = cuts(&h.width, r.c0, r.c1, useful.0 as f64 / z - room.0, title_cols, &im.breaks.1);
+            let cols = cuts(&h.width, r.c0, r.c1, (useful.0 as f64 / z - room.0) / wider, title_cols, &im.breaks.1);
             let rows = cuts(&h.height, r.f0, r.f1, useful.1 as f64 / z - room.1, titles, &im.breaks.0);
             (rows, cols)
         };
@@ -87,7 +102,7 @@ impl SheetView {
     }
     /// Up to where there is something to show, counting what spills out of its cell. With `solid`,
     /// without the cells that only have a background.
-    pub(super) fn content_range(&self, h: &Arc<Sheet>, f: &mut Fonts, solid: bool) -> Option<Range> {
+    pub(super) fn content_range(&self, h: &Arc<Sheet>, f: &mut Fonts, solid: bool, wider: f64) -> Option<Range> {
         let (mut fi, mut co): (Option<u32>, Option<u32>) = (None, None);
         let mut until = |a: u32, b: u32| (fi, co) = (fi.max(Some(a)), co.max(Some(b)));
         let all = Range { f0: 0, c0: 0, f1: h.used.0.min(MAX_ROWS - 1), c1: h.used.1.min(MAX_COLS - 1) };
@@ -100,7 +115,7 @@ impl SheetView {
                 let face = f.find(&fu.name, fu.bold, fu.italic);
                 let t = self.workbook.text(h, c).formatted.text;
                 let w = t.lines().take(5).map(|s| f.width(&face, s)).fold(0f32, f32::max) * fu.size * 96. / 72.;
-                let end = h.width.index(h.width.pos(c.col as u32) + w as f64, MAX_COLS);
+                let end = h.width.index(h.width.pos(c.col as u32) + w as f64 / wider, MAX_COLS);
                 let free = (c.col as u32 + 1..=end.min(c.col as u32 + 60)).take_while(|k| h.cell(row, *k).is_none_or(|x| x.kind == Kind::Blank)).last();
                 until(row, free.unwrap_or(0));
             }
@@ -129,7 +144,7 @@ impl SheetView {
     /// Letters above the columns and numbers beside the rows of a page. Each stretch says its
     /// first and last one and where it starts.
     #[allow(clippy::too_many_arguments)]
-    fn paper_headings(&self, h: &Sheet, columns: &[(u32, u32, f64)], rows: &[(u32, u32, f64)], (left, top, hw, hh): (f64, f64, f64, f64), z: f64, f: &mut Fonts, o: &mut Vec<Command>) {
+    fn paper_headings(&self, h: &Sheet, columns: &[(u32, u32, f64)], rows: &[(u32, u32, f64)], (left, top, hw, hh): (f64, f64, f64, f64), (zw, z): (f64, f64), f: &mut Fonts, o: &mut Vec<Command>) {
         let face = f.find("Carlito", false, false);
         let size = (13. * z) as f32;
         let mut put = |b: [f64; 4], t: String, f: &mut Fonts| {
@@ -146,9 +161,9 @@ impl SheetView {
         };
         for (c0, c1, x) in columns {
             for c in *c0..=*c1 {
-                let w = h.width.size(c) as f64 * z;
+                let w = h.width.size(c) * zw;
                 if w > 0. {
-                    put([x + (h.width.pos(c) - h.width.pos(*c0)) * z, top, w, hh], letters(c), f);
+                    put([x + (h.width.pos(c) - h.width.pos(*c0)) * zw, top, w, hh], letters(c), f);
                 }
             }
         }
@@ -165,11 +180,11 @@ impl SheetView {
     pub(super) fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
         let im = &h.print;
         let mut p = Page { width: im.paper.0, height: im.paper.1, ..Default::default() };
-        let zd = z as f64;
+        let (zd, zw) = (z as f64, z as f64 * self.wider);
         let (px, py) = (h.width.pos(r.c0), h.height.pos(r.f0));
-        let (w, a) = ((h.width.pos(r.c1 + 1) - px) * zd, (h.height.pos(r.f1 + 1) - py) * zd);
+        let (w, a) = ((h.width.pos(r.c1 + 1) - px) * zw, (h.height.pos(r.f1 + 1) - py) * zd);
         let at = titles.map_or(0., |t| (h.height.pos(t.1 + 1) - h.height.pos(t.0)) * zd);
-        let wt = title_cols.map_or(0., |t| (h.width.pos(t.1 + 1) - h.width.pos(t.0)) * zd);
+        let wt = title_cols.map_or(0., |t| (h.width.pos(t.1 + 1) - h.width.pos(t.0)) * zw);
         let (hw, hh) = if im.headings { (HEADINGS.0 * zd, HEADINGS.1 * zd) } else { (0., 0.) };
         let free = |paper: f32, m: f32, n: f32, uses: f64, centers: bool| m as f64 + if centers { ((paper - m - n) as f64 - uses).max(0.) / 2. } else { 0. };
         let x0 = free(im.paper.0, im.margin[0], im.margin[1], w + wt + hw, im.centered.0) + hw;
@@ -184,7 +199,7 @@ impl SheetView {
             })
             .collect();
         for (_, qx, x, vc) in &columns {
-            let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx) * zd));
+            let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx) * zw));
             for (from, until, y) in titles.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]) {
                 let p0 = h.height.pos(from);
                 let p1 = h.height.pos(until + 1);
@@ -202,7 +217,7 @@ impl SheetView {
                     let (cx, cw) = (x0 as f32 - 1., w as f32 + 2.);
                     o.push(Command::Clip { x: cx, y: (y + (begin - p0) * zd) as f32 - 1., w: cw, h: ((u.1 + u.2 - begin) * zd) as f32 + 2. });
                     let start = o.len();
-                    self.area(h, &vf, &vc, &|q| (x0 + (q - px) * zd) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::LIGHT);
+                    self.area(h, &vf, &vc, &|q| (x0 + (q - px) * zw) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::LIGHT);
                     // Texts of the cells beside the page are cut away: in the PDF they would
                     // still be found and copied.
                     let mut drawn = o.split_off(start);
@@ -215,15 +230,15 @@ impl SheetView {
         }
         if im.headings {
             let rows: Vec<(u32, u32, f64)> = titles.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]).collect();
-            self.paper_headings(h, &columns.iter().map(|c| (c.0, c.3.last().map_or(c.0, |u| u.0), c.2)).collect::<Vec<_>>(), &rows, (x0 - hw, y0 - hh, hw, hh), zd, f, &mut p.commands);
+            self.paper_headings(h, &columns.iter().map(|c| (c.0, c.3.last().map_or(c.0, |u| u.0), c.2)).collect::<Vec<_>>(), &rows, (x0 - hw, y0 - hh, hw, hh), (zw, zd), f, &mut p.commands);
         }
         let x0 = x0 + wt;
         for e in &h.links {
             let g = e.range;
             if g.f0 <= r.f1 && g.f1 >= r.f0 && g.c0 <= r.c1 && g.c1 >= r.c0 {
                 let (fa, fb, ca, cb) = (g.f0.max(r.f0), g.f1.min(r.f1), g.c0.max(r.c0), g.c1.min(r.c1));
-                let (x, y) = (x0 + (h.width.pos(ca) - px) * zd, y0 + at + (h.height.pos(fa) - py) * zd);
-                let bbox = [x as f32, y as f32, ((h.width.pos(cb + 1) - h.width.pos(ca)) * zd) as f32, ((h.height.pos(fb + 1) - h.height.pos(fa)) * zd) as f32];
+                let (x, y) = (x0 + (h.width.pos(ca) - px) * zw, y0 + at + (h.height.pos(fa) - py) * zd);
+                let bbox = [x as f32, y as f32, ((h.width.pos(cb + 1) - h.width.pos(ca)) * zw) as f32, ((h.height.pos(fb + 1) - h.height.pos(fa)) * zd) as f32];
                 p.links.push(PageLink { bbox, target: e.target.as_str().into() });
             }
         }
@@ -242,6 +257,35 @@ mod tests {
         let e = Axis::new(20., vec![(5, 6, 0.), (10, 11, 500.)]);
         let v = cuts(&e, 0, 12, 100., None, &[3]);
         assert_eq!(v, [(0, 2), (3, 8), (9, 9), (10, 10), (11, 12)]);
+    }
+
+    /// On paper Excel measures the digits of its columns with the letters of the printer: those of a new
+    /// workbook in A4 end in I, and fitted to a page its scale is the one it keeps in the file.
+    #[test]
+    fn columns_are_wider_on_paper() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..20).map(|c| (0, c, "x".to_string())).collect()).unwrap();
+        Arc::make_mut(&mut l.sheets[0]).print.paper = (595.3, 841.9);
+        let columns = |l: &Workbook| {
+            let (v, mut f) = (SheetView::fresh(l.clone()), Fonts::default());
+            let wider = v.on_print(&mut f);
+            let p = v.page_layout(&l.sheets[0], None, wider, &mut f).unwrap();
+            (p.areas[0].2.clone(), p.scale)
+        };
+        assert_eq!(columns(&l).0, [(0, 8), (9, 17), (18, 19)]);
+        // The drawing goes with it: the second page starts in J.
+        let (p, _, _) = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+        let xs = |p: &Page| p.commands.iter().filter_map(|o| match o { Command::Text { x, .. } => Some(*x), _ => None }).collect::<Vec<_>>();
+        assert_eq!((p.len(), xs(&p[0]).len(), xs(&p[1]).len()), (3, 9, 9));
+        assert!((xs(&p[0])[8] - xs(&p[0])[0] - 8. * 51.57).abs() < 0.1, "{:?}", xs(&p[0]));
+        Arc::make_mut(&mut l.sheets[0]).print.fit = Some((1, 0));
+        assert!((columns(&l).1 - 0.47).abs() < 1e-3, "{}", columns(&l).1);
+        // One of OpenDocument has them measured.
+        Arc::make_mut(&mut l.sheets[0]).print.fit = None;
+        l.measured = true;
+        assert_eq!(columns(&l).0, [(0, 9), (10, 19)]);
     }
 
     #[test]

@@ -31,6 +31,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
   merged cells, notes and validations follow. It was refused before.
 - A row or column put inside of what a VLOOKUP, INDEX or MATCH reads recalculates it at once.
+- **The columns of an Excel workbook are as wide on paper as Excel prints them**, 5 to 7 % more than on screen: pages end in the same
+  column, and fitting to pages gives the same scale. A sheet that does not say its paper is Letter, as in Excel.
 - What is typed in a cell as `+A1*2`, `-B3+4` or `+sum(A1:A3)` is a formula; `25:00` is a time of more than a day, `1e3` a number and
   `0 1/2` or `3 1/4` a fraction.
 - The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.

@@ -740,6 +740,9 @@ pub struct Workbook {
     pub calculation: calculation::Calculation,
     /// Other workbooks that the formulas read.
     pub books: Arc<books::Books>,
+    /// Its columns are as wide on paper as on screen, as those of OpenDocument, which measures them. Excel
+    /// counts them in digits, and a digit is not as wide for a printer.
+    pub measured: bool,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.

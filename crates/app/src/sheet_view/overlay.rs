@@ -42,13 +42,21 @@ const TRACE: u32 = 0x1F5FD0;
 const TRACE_ERROR: u32 = 0xD03020;
 
 impl SheetView {
+    /// The workbook is now in a file that measures its columns, or in one that counts digits: its pages change.
+    pub fn saved_as(&mut self, measured: bool) {
+        if self.workbook.measured != measured {
+            self.workbook.measured = measured;
+            self.overlay.invalidate();
+        }
+    }
     pub fn show_breaks(&mut self, on: bool) {
         self.overlay.breaks = on;
         self.overlay.invalidate();
     }
     fn overlay_layout(&mut self, h: &Arc<Sheet>, f: &mut Fonts) {
         if self.overlay.breaks && self.overlay.layout.is_none() {
-            self.overlay.layout = Some(self.page_layout(h, None, f));
+            let wider = self.on_print(f);
+            self.overlay.layout = Some(self.page_layout(h, None, wider, f));
         }
     }
     /// The page break line under the mouse: rows or columns, and the row or column after it.

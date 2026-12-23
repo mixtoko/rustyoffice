@@ -561,6 +561,9 @@ impl App {
                 p.note = Some(super::impress::redact::warned(p, note));
                 p.path = path.clone();
                 p.title = name;
+                if let View::Sheet(v) = &mut p.view {
+                    v.saved_as(crate::formats::measures_columns(&path));
+                }
                 super::impress::names::tell(p);
                 App::tell_word(p, &mut self.fonts);
                 p.warnings.retain(|a| a != document::edit::DAMAGED);

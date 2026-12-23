@@ -81,7 +81,9 @@ impl SheetPages {
         (view.paper, view.edited) = (true, edited);
         // Thin line of three quarters of a point.
         view.e = 96. / 72.;
-        let mut artist = Artist { view, fonts: Fonts::default() };
+        let mut fonts = Fonts::default();
+        view.wider = view.on_print(&mut fonts);
+        let mut artist = Artist { view, fonts };
         let (mut plan, mut first) = (vec![], vec![]);
         let selection = only.is_some();
         for i in sheets {
@@ -321,10 +323,10 @@ impl Artist {
         let Some(h) = self.view.sheet() else { return };
         let titles = self.view.workbook.print_area(sheet).1;
         let title_cols = self.view.workbook.repeated_columns(sheet);
-        let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, &mut self.fonts) else { return };
+        let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, self.view.wider, &mut self.fonts) else { return };
         let z = k * 0.75;
         // A page with nothing but backgrounds is not printed, as in LibreOffice.
-        let solid = if h.print.gridlines || h.print.headings { None } else { Some(self.view.content_range(&h, &mut self.fonts, true)) };
+        let solid = if h.print.gridlines || h.print.headings { None } else { Some(self.view.content_range(&h, &mut self.fonts, true, self.view.wider)) };
         for (_, rows, cols) in &areas {
             let (outer, inner) = if h.print.across { (rows, cols) } else { (cols, rows) };
             for a in outer {
