@@ -17,6 +17,7 @@ mod embedded;
 mod glue;
 mod fields;
 mod groups;
+pub(crate) use groups::mirrored_turn;
 mod guides;
 mod hatch;
 pub(crate) mod language;
@@ -33,6 +34,7 @@ mod show;
 pub mod to_writer;
 mod notes_master;
 mod media;
+mod dates;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -41,6 +43,8 @@ mod objects_tests;
 mod designs_tests;
 #[cfg(test)]
 mod fidelity_tests;
+#[cfg(test)]
+mod round_trip_tests;
 #[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]

@@ -83,7 +83,7 @@ pub fn xlsx(master: &Node, text: &dyn Fn(&Node) -> String, logos: &[Option<super
 }
 
 /// How a piece of a header looks, where it is not the usual way.
-#[derive(Default, Clone, PartialEq, Debug)]
+#[derive(Default, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Look {
     font: Option<String>,
     size: Option<u32>,
@@ -98,6 +98,29 @@ pub struct Look {
 }
 /// Excel does not take longer headers than 255 letters: no file needs more than these.
 const MAX_LOOKS: usize = 2000;
+/// The looks found in all the headers, each one a style with its number.
+#[derive(Default)]
+pub struct Looks {
+    list: Vec<Look>,
+    places: std::collections::HashMap<Look, usize>,
+}
+impl Looks {
+    /// The number of a look; `None` for the usual one or if there are too many.
+    fn place(&mut self, l: &Look) -> Option<usize> {
+        if *l == Look::default() {
+            return None;
+        }
+        if let Some(i) = self.places.get(l) {
+            return Some(*i);
+        }
+        if self.list.len() == MAX_LOOKS {
+            return None;
+        }
+        self.list.push(l.clone());
+        self.places.insert(l.clone(), self.list.len());
+        Some(self.list.len())
+    }
+}
 
 impl Look {
     /// `get`: the properties of its style in ODF.
@@ -175,12 +198,12 @@ impl Look {
     }
 }
 /// The styles of the looks that `regions` found.
-pub fn styles(looks: &[Look]) -> String {
-    looks.iter().enumerate().map(|(i, l)| format!("<style:style style:name=\"HF{}\" style:family=\"text\"><style:text-properties{}/></style:style>", i + 1, l.odf())).collect()
+pub fn styles(looks: &Looks) -> String {
+    looks.list.iter().enumerate().map(|(i, l)| format!("<style:style style:name=\"HF{}\" style:family=\"text\"><style:text-properties{}/></style:style>", i + 1, l.odf())).collect()
 }
 
 /// Excel header or footer (`&L…&C…&R…`) to ODF regions. Its looks go to `looks`.
-pub fn regions(s: &str, looks: &mut Vec<Look>) -> String {
+pub fn regions(s: &str, looks: &mut Looks) -> String {
     /// A region: its paragraphs, the last one open, and the look of what is open in it.
     #[derive(Default)]
     struct Region {
@@ -195,17 +218,11 @@ pub fn regions(s: &str, looks: &mut Vec<Look>) -> String {
                 self.open = Look::default();
             }
         }
-        fn put(&mut self, x: &str, look: &Look, looks: &mut Vec<Look>) {
+        fn put(&mut self, x: &str, look: &Look, looks: &mut Looks) {
             if self.open != *look {
                 self.close();
-                let i = looks.iter().position(|l| l == look).or_else(|| {
-                    (*look != Look::default() && looks.len() < MAX_LOOKS).then(|| {
-                        looks.push(look.clone());
-                        looks.len() - 1
-                    })
-                });
-                if let Some(i) = i {
-                    let _ = write!(self.text, "<text:span text:style-name=\"HF{}\">", i + 1);
+                if let Some(i) = looks.place(look) {
+                    let _ = write!(self.text, "<text:span text:style-name=\"HF{i}\">");
                     self.open = look.clone();
                 }
             }

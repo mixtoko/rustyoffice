@@ -920,7 +920,8 @@ impl Doc {
     pub fn style(&self, id: &str) -> Option<&Style> {
         self.styles.iter().find(|e| e.id == id)
     }
-    fn by_id(&self) -> HashMap<&str, &Style> {
+    /// The same for who asks many times.
+    pub(super) fn by_id(&self) -> HashMap<&str, &Style> {
         self.styles.iter().rev().map(|s| (s.id.as_str(), s)).collect()
     }
     /// The outline level that each style gives, its own or that of an ancestor.

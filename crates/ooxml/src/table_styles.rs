@@ -26,7 +26,8 @@ const MEDIUM: [&str; 7] = [
     "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}",
 ];
 const LINES: &str = "{5940675A-B579-460E-94D1-54222C63F5DA}";
-const PLAIN: &str = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}";
+/// The style of a table without any: no lines and no colours.
+pub const PLAIN: &str = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}";
 /// Our own identifiers: this, the family and the colour.
 const OWN: &str = "{52555354-594F-4646-8943-4500000000";
 

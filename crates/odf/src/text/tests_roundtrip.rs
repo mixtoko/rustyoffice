@@ -195,3 +195,22 @@ fn a_numbered_heading_starts_a_section() {
     let at = |t: &str| d.find(t).unwrap_or_else(|| panic!("{t}: {d}"));
     assert!(at("one") < at("w:w=\"9000\"") && at("w:w=\"9000\"") < at("two") && at("two") < at("three") && at("three") < at("w:w=\"12000\""), "{d}");
 }
+
+/// What a file of a few KB can ask for grows with it, not with its square.
+#[test]
+fn many_styles_fields_and_short_rows() {
+    let styles: String = (0..20_000).map(|i| format!(r#"<w:style w:type="paragraph" w:styleId="s{i}"><w:name w:val="s{i}"/><w:basedOn w:val="s{}"/></w:style>"#, i + 1)).collect();
+    let fields: String = (0..20_000).map(|i| format!(r#"<w:p><w:pPr><w:pStyle w:val="s{i}"/></w:pPr><w:fldSimple w:instr=" STYLEREF n{i} "><w:r><w:t>x</w:t></w:r></w:fldSimple></w:p>"#)).collect();
+    let t = testdir::CpuTimer::start();
+    let odt = from_docx(&docx(&fields, &styles, "", "", "")).unwrap();
+    to_docx(&odt.bytes).unwrap();
+    assert!(t.elapsed().as_secs() < 20, "styles: {:?}", t.elapsed());
+    // A row of many columns and many rows with one: the cells that are missing go together.
+    let cell = |s: u32| format!(r#"<w:tc><w:tcPr><w:gridSpan w:val="{s}"/></w:tcPr><w:p/></w:tc>"#);
+    let table = |wide: usize, rows: usize| docx(&format!("<w:tbl><w:tr>{}</w:tr>{}</w:tbl>", cell(63).repeat(wide), format!("<w:tr>{}</w:tr>", cell(1)).repeat(rows)), "", "", "", "");
+    let odt = from_docx(&table(16, 300)).unwrap().bytes;
+    assert!(part(&odt, "content.xml").len() < 500_000);
+    // Millions of cells are said to be too much, and soon.
+    assert!(from_docx(&table(500, 5_000)).is_err());
+    assert!(t.elapsed().as_secs() < 30, "rows: {:?}", t.elapsed());
+}

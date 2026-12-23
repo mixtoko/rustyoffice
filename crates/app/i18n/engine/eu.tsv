@@ -1030,6 +1030,9 @@ Los cambios de formato registrados se guardan ya aceptados.	Erregistratutako for
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Formatuak ez dituen eremuak erakusten duten testu gisa gordetzen dira.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Gelaxka batean bakarrik ez dauden formulak emaitza gisa gordetzen dira ODTn.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Taula bateko gelaxken arteko tartea ez da RTFn gordetzen.
+algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungitzea erabiltzen da
+algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	efektu batzuk galtzen dira (islak, erliebeak, barruko itzalak edo bi tonuko irudiak)
+las líneas diagonales de las celdas se pierden	gelaxken lerro diagonalak galtzen dira
 hay imágenes que no se muestran: entre todas ocupan demasiado	irudi batzuk ez dira erakusten: denen artean gehiegi hartzen dute
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Gelaxken ereduak eta gradienteak kolore lau gisa gordetzen dira ODSn.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak beren multzokoak bezala gordetzen dira ODSn.

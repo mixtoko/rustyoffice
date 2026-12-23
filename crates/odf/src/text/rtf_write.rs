@@ -156,6 +156,7 @@ enum End {
 
 struct RtfWriter<'a> {
     d: &'a Doc,
+    by_id: HashMap<&'a str, &'a Style>,
     o: String,
     fonts: Names,
     colors: Names,
@@ -190,6 +191,7 @@ struct RtfWriter<'a> {
 pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
     let mut w = RtfWriter {
         d,
+        by_id: d.by_id(),
         o: String::with_capacity(1 << 16),
         fonts: Names::default(),
         colors: Names::default(),
@@ -256,7 +258,7 @@ impl<'a> RtfWriter<'a> {
         }
         let mut chain = vec![];
         let mut at = Some(id);
-        while let Some(s) = at.and_then(|i| self.d.style(i)).filter(|s| chain.len() < 40 && !chain.iter().any(|x: &&Style| x.id == s.id)) {
+        while let Some(s) = at.and_then(|i| self.by_id.get(i)).copied().filter(|s| chain.len() < 40 && !chain.iter().any(|x: &&Style| x.id == s.id)) {
             chain.push(s);
             at = s.parent.as_deref();
         }
@@ -292,7 +294,7 @@ impl<'a> RtfWriter<'a> {
             let Some(n) = self.numbers.get(s.id.as_str()).copied() else { continue };
             let f = self.full(&s.id);
             let known = super::docx_write::KNOWN.iter().find(|k| k.0 == s.id || k.1 == s.id).map_or(s.name.as_str(), |k| k.2);
-            let base = s.parent.as_deref().filter(|p| d.style(p).is_some_and(|x| x.kind == s.kind)).and_then(|p| self.numbers.get(p)).copied().filter(|b| *b != n);
+            let base = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)).and_then(|p| self.numbers.get(p)).copied().filter(|b| *b != n);
             let base = base.map(|b| format!("\\sbasedon{b}")).unwrap_or_default();
             if s.kind == StyleKind::Character {
                 self.alone = true;

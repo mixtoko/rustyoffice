@@ -842,11 +842,34 @@ pub fn custom_curves(g: &Node, w: f32, h: f32) -> Vec<GeomPath> {
     custom_with(g, w, h, true)
 }
 fn custom_with(g: &Node, w: f32, h: f32, exact: bool) -> Vec<GeomPath> {
-    let v = guides(g, w, h, &|_| None);
-    paths(g, &v, w, h, exact)
+    // The numbers of its formulas are in EMU.
+    let (we, he) = (w * EMU, h * EMU);
+    let v = sized_guides(g, we, he);
+    let mut o = paths(g, &v, we, he, exact);
+    for p in o.iter_mut().flat_map(|p| &mut p.contours).flat_map(|c| &mut c.0) {
+        *p = (p.0 / EMU, p.1 / EMU);
+    }
+    o
+}
+const EMU: f32 = 12_700.;
+/// Where the text of a custom shape goes (left, top, right and bottom), if it says and there is room.
+pub fn custom_text_area(g: &Node, w: f32, h: f32) -> Option<[f32; 4]> {
+    let r = g.child("rect")?;
+    let at = |k: &str| r.attr(k);
+    if (at("l"), at("t"), at("r"), at("b")) == (Some("l"), Some("t"), Some("r"), Some("b")) {
+        return None;
+    }
+    let v = sized_guides(g, w * EMU, h * EMU);
+    let n = |k: &str| at(k).map(|t| guide_value(&v, t) as f32 / EMU);
+    let a = [n("l")?, n("t")?, n("r")?, n("b")?];
+    (a[2] - a[0] > 1. && a[3] - a[1] > 1. && a.iter().all(|x| x.abs() <= 2. * w.max(h))).then_some(a)
+}
+/// Every guide of a custom shape; the size, in EMU.
+pub fn sized_guides(g: &Node, w: f32, h: f32) -> HashMap<String, f64> {
+    guides(g, w, h, &|_| None)
 }
 /// Value of a guide or a number written in a formula.
-pub(crate) fn guide_value(v: &HashMap<String, f64>, t: &str) -> f64 {
+pub fn guide_value(v: &HashMap<String, f64>, t: &str) -> f64 {
     t.parse::<f64>().ok().or_else(|| v.get(t).copied()).filter(|x| x.is_finite()).unwrap_or(0.)
 }
 /// Every guide of a geometry, its adjust values replaced by those `aj` gives.

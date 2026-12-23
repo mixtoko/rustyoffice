@@ -159,3 +159,35 @@ fn printed_titles_among_groups_and_names() {
     let (_, x, _) = round(&q.write().unwrap());
     has(&part(&x, "xl/workbook.xml"), &["localSheetId=\"0\">S!$1:$2,S!$A:$C<", "name=\"Hers\" comment=\"Not for all\" hidden=\"1\">", "name=\"Tax\" hidden=\"1\">"]);
 }
+
+/// What a file of a few KB can ask for grows with it, not with its square.
+#[test]
+fn many_looks_patterns_and_rules() {
+    let t = testdir::CpuTimer::start();
+    let header: String = (0..100_000).map(|i| format!("&amp;{}&amp;K{:06X}a", 1 + i % 400, i)).collect();
+    let rules: String = (0..30_000).map(|i| format!("<x14:cfRule type=\"expression\" priority=\"{i}\"><xm:f>A1</xm:f><x14:dxf><font><b/></font></x14:dxf></x14:cfRule>")).collect();
+    let rules = format!("<extLst><ext><x14:conditionalFormattings><x14:conditionalFormatting>{rules}<xm:sqref>A1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>");
+    let styles = format!("<fills>{}</fills><cellXfs>{}</cellXfs>", "<fill><patternFill patternType=\"darkGrid\"/></fill>".repeat(50_000), "<xf fillId=\"99999\"/>".repeat(50_000));
+    from_xlsx(&xlsx(&styles, &format!("<sheetData/><headerFooter><oddHeader>{header}</oddHeader></headerFooter>{rules}"), "")).unwrap();
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+}
+
+#[test]
+fn shapes_mirrored_and_turned() {
+    let shape = |f: &str| {
+        let sp = format!(
+            "<xdr:wsDr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\"><xdr:oneCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"1270000\" cy=\"635000\"/><xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"2\" name=\"s\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm{f}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/></a:xfrm><a:prstGeom prst=\"rightArrow\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>"
+        );
+        let mut q = Package::from_bytes(xlsx("", "<sheetData/><drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId1\"/>", "")).unwrap();
+        q.set("xl/worksheets/_rels/sheet1.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/drawing\" Target=\"../drawings/drawing1.xml\"/></Relationships>").into_bytes());
+        q.set("xl/drawings/drawing1.xml", sp.into_bytes());
+        let (o, x, _) = round(&q.write().unwrap());
+        (part(&o, "content.xml"), part(&x, "xl/drawings/drawing1.xml"))
+    };
+    // LibreOffice mirrors what is already turned: with one flip the turn goes the other way.
+    for (f, sign) in [(" rot=\"1800000\"", "rotate (-0.52"), (" rot=\"1800000\" flipH=\"1\"", "rotate (-5.75"), (" rot=\"1800000\" flipV=\"1\"", "rotate (-5.75"), (" rot=\"1800000\" flipH=\"1\" flipV=\"1\"", "rotate (-0.52")] {
+        let (o, x) = shape(f);
+        has(&o, &[sign]);
+        has(&x, &[&format!("<a:xfrm{f}>")]);
+    }
+}

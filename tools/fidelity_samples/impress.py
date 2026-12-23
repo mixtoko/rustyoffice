@@ -63,6 +63,10 @@ def frame(n, box, uri, x):
             f'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/{uri}">{x}</a:graphicData></a:graphic></p:graphicFrame>')
 
 
+def conn(n, b, extra, l, k="line"):
+    return f'<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{n}" name="Line {n}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>{xfrm(*b, extra)}<a:prstGeom prst="{k}"><a:avLst/></a:prstGeom>{l}</p:spPr></p:cxnSp>'
+
+
 def table(n, box, widths, rows, style="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}", look=' firstRow="1" bandRow="1"', height=.4):
     """rows: lists of cells, each a text or (text, attributes, properties)."""
     c = lambda v: (f'<a:tc{v[1]}><a:txBody><a:bodyPr/><a:lstStyle/>{para(v[0])}</a:txBody>{v[2] or "<a:tcPr/>"}</a:tc>' if isinstance(v, tuple) else
@@ -150,7 +154,6 @@ def shapes(path):
           shape(17, (7.8, 2.2, 2.4, 1.4), f="tx2", content=t("Top left", "l"), body=' anchor="t" lIns="0" tIns="0"'), shape(18, (10.4, 2.2, 2.4, 1.4), f="tx2", content=t("Bottom right", "r"), body=' anchor="b"'),
           shape(19, (.5, 4, 2.6, 1.2), "roundRect", "bg1", ln("tx1", .75), para(run("Shadow", ' sz="1600"'), ' algn="ctr"'), effect='<a:effectLst><a:outerShdw blurRad="50800" dist="76200" dir="2700000" algn="tl"><a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>'),
           shape(20, (3.4, 4, 2, 1.2), f='<a:solidFill><a:srgbClr val="FF0000"><a:alpha val="50000"/></a:srgbClr></a:solidFill>'), shape(21, (4.4, 4.5, 2, 1.2), "ellipse", '<a:solidFill><a:srgbClr val="0000FF"><a:alpha val="50000"/></a:srgbClr></a:solidFill>')]
-    conn = lambda n, b, extra, l, k="line": f'<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{n}" name="Line {n}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>{xfrm(*b, extra)}<a:prstGeom prst="{k}"><a:avLst/></a:prstGeom>{l}</p:spPr></p:cxnSp>'
     s2 += [conn(30, (7, 4.2, 2.5, 0), "", ln("tx1", 2, "", '<a:tailEnd type="triangle"/>')), conn(31, (7, 4.6, 2.5, .8), ' flipV="1"', ln("accent1", 3, "dash", '<a:headEnd type="oval"/><a:tailEnd type="stealth" w="lg" len="lg"/>')), conn(32, (10, 4.2, 2.5, 1.2), "", ln("accent2", 2), "bentConnector3")]
     inner = "".join(shape(40 + i, (i * 1, i * .5, 1, .5), f=f"accent{i + 1}", content=t(str(i + 1))) for i in range(3))
     s2.append(f'<p:grpSp><p:nvGrpSpPr><p:cNvPr id="39" name="Group"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm rot="600000"><a:off x="{INCH}" y="{int(5.7 * INCH)}"/><a:ext cx="{int(4.5 * INCH)}" cy="{int(1.5 * INCH)}"/><a:chOff x="0" y="0"/><a:chExt cx="{3 * INCH}" cy="{int(1.5 * INCH)}"/></a:xfrm></p:grpSpPr>{inner}</p:grpSp>')
