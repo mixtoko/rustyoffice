@@ -423,6 +423,7 @@ impl Editor {
         t.rewrite(i, &l.sheets[i].name, &op);
         t.cut(Cut { at, p: i as u32, n: 1, act });
         Arc::make_mut(&mut t.names).remove(i);
+        t.weigh();
         Ok(())
     }
     /// After anything that may have added, renamed or moved sheets.

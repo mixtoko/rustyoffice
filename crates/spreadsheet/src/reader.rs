@@ -1109,7 +1109,9 @@ impl Workbook {
         Self::from_package(&mut Package::open(p)?, advance)
     }
     pub fn from_package(q: &mut Package, advance: &mut dyn FnMut(&Workbook)) -> Result<Workbook, Error> {
-        Self::read_again(q, advance, Default::default())
+        let mut l = Self::read_again(q, advance, Default::default())?;
+        crate::changes::load(q, &mut l);
+        Ok(l)
     }
     /// The same when the cells of some sheets are already known.
     pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept) -> Result<Workbook, Error> {

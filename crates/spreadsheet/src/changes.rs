@@ -6,6 +6,7 @@
 //! went with a deletion, or that a move covered, are kept apart, and are what a cell is there. The
 //! same goes for formulas that lost something they read: what they read is kept as lines too.
 mod follow;
+mod part;
 mod record;
 mod refs;
 mod resolve;
@@ -15,6 +16,7 @@ mod tests;
 use crate::edit::{Content, Fills};
 use crate::eval::Value;
 use crate::{Range, Sheet, Workbook};
+pub(crate) use part::{load, save};
 pub(crate) use record::Grown;
 pub use resolve::Decided;
 use std::collections::HashMap;

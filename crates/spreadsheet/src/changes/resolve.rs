@@ -30,6 +30,18 @@ fn overlap(a: &[Span], b: &[Span]) -> bool {
     a.iter().any(|x| b.iter().any(|y| x.line.gone == y.line.gone && x.line.n < y.line.n + y.n && y.line.n < x.line.n + x.n))
 }
 
+/// The other cells of the array that a change found, while there is room.
+fn filled(at: &Spot, was: &Was, room: &mut u32) -> impl Iterator<Item = Spot> {
+    let (rows, cols) = if let Fills::Fixed(rows, cols) = was.array { (rows, cols) } else { (1, 1) };
+    cells_from(*at, rows, cols, room)
+}
+/// All but the first.
+fn cells_from(at: Spot, rows: u32, cols: u32, room: &mut u32) -> impl Iterator<Item = Spot> {
+    let n = rows.saturating_mul(cols).min(*room + 1).max(1) - 1;
+    *room -= n;
+    let on = |x: Line, k: u32| Line { n: x.n.saturating_add(k), ..x };
+    (1..=n).map(move |k| Spot { row: on(at.row, k / cols), col: on(at.col, k % cols), ..at })
+}
 /// Without `c`, `x` cannot be, unless it is accepted.
 fn leans(c: &Change, x: &Change) -> bool {
     if x.id <= c.id || x.state != State::Pending {
@@ -76,18 +88,22 @@ fn whole_arrays(h: &Sheet, v: &mut Vec<Item>) {
 }
 
 impl Track {
-    /// The changes of each cell that has several.
+    /// The changes of each cell, and those that found it in an array.
     fn chains(&self) -> HashMap<Spot, Vec<u32>> {
         let mut m: HashMap<Spot, Vec<u32>> = HashMap::new();
+        let mut room = MAX_CHANGES as u32;
         for c in self.list.iter().filter(|c| c.state == State::Pending) {
-            if let What::Cell { at, .. } = &c.what {
+            if let What::Cell { at, was, .. } = &c.what {
                 m.entry(*at).or_default().push(c.id);
+                for s in filled(at, was, &mut room) {
+                    m.entry(s).or_default().push(c.id);
+                }
             }
         }
         m
     }
     /// The changes that go with others: those that make no sense without them.
-    fn with_them(&self, ids: &[u32], accept: bool) -> R<BTreeSet<u32>> {
+    fn with_them(&self, l: &Workbook, ids: &[u32], accept: bool) -> R<BTreeSet<u32>> {
         let pending = |id: &u32| self.get(*id).is_some_and(|c| c.state == State::Pending);
         let mut all: BTreeSet<u32> = ids.iter().copied().filter(|id| pending(id)).collect();
         if all.len() == self.list.len() {
@@ -96,14 +112,51 @@ impl Track {
         let chains = self.chains();
         let mut work = 0;
         let mut next: Vec<u32> = all.iter().copied().collect();
+        let mut arrays: HashSet<Spot> = HashSet::new();
+        let mut seen: HashMap<Spot, usize> = HashMap::new();
+        let mut room = MAX_CHANGES as u32;
+        // The arrays that a deletion or a move took.
+        let mut taken: HashMap<Spot, (Spot, u32, u32)> = HashMap::new();
+        for g in self.ghosts.iter() {
+            if let Fills::Fixed(rows, cols) = g.was.array {
+                taken.extend(std::iter::once(g.at).chain(cells_from(g.at, rows, cols, &mut room)).map(|s| (s, (g.at, rows, cols))));
+            }
+        }
         let mut add = |id: u32, next: &mut Vec<u32>| if pending(&id) && all.insert(id) { next.push(id) };
         while let Some(id) = next.pop() {
             let Some(c) = self.get(id) else { continue };
             match &c.what {
-                What::Cell { at, .. } => {
-                    // The value that is there is the last one: with it, all of them; without it, the later ones neither.
-                    for x in chains.get(at).into_iter().flatten().filter(|x| if accept { **x < id } else { **x > id }) {
+                What::Cell { at, was, .. } => {
+                    // The cells of an array change together.
+                    let live = at.now().and_then(|(i, f, c)| l.sheets.get(i)?.arrays.covering(f, c).filter(|a| !a.is_dynamic()).map(|a| (Spot::new(i, a.range.f0, a.range.c0), a.range.f1 - a.range.f0 + 1, a.range.c1 - a.range.c0 + 1)));
+                    if let Some((anchor, rows, cols)) = live.or_else(|| taken.get(at).copied()) {
+                        if arrays.insert(anchor) {
+                            let made = chains.get(&anchor).and_then(|v| v.last()).copied();
+                            let cells = std::iter::once(anchor).chain(cells_from(anchor, rows, cols, &mut room));
+                            for x in cells.filter_map(|s| chains.get(&s)).flatten().filter(|x| accept || made.is_some_and(|m| **x >= m)) {
+                                add(*x, &mut next);
+                            }
+                        }
+                    }
+                    for x in filled(at, was, &mut room).filter_map(|s| chains.get(&s)).flatten().filter(|x| if accept { **x < id } else { **x > id }) {
                         add(*x, &mut next);
+                    }
+                    // The value that is there is the last one: with it, all of them; without it, the later ones neither.
+                    let chain = chains.get(at).map_or(&[][..], |v| v);
+                    let k = chain.partition_point(|x| *x < id);
+                    // Up to where it was already looked at, or a cell with many would be gone over once for each.
+                    let done = seen.entry(*at).or_insert(if accept { 0 } else { chain.len() });
+                    let some = if accept { chain.get(*done..k) } else { chain.get(k + 1..*done) };
+                    *done = if accept { k.max(*done) } else { k.min(*done) };
+                    for x in some.into_iter().flatten() {
+                        add(*x, &mut next);
+                        // It found the cell in an array that came after this change: the one that put it there.
+                        if let Some(What::Cell { at: anchor, .. }) = self.get(*x).map(|c| &c.what).filter(|_| !accept) {
+                            if anchor != at {
+                                let made = chains.get(anchor).and_then(|v| v[..v.partition_point(|y| y < x)].last());
+                                made.into_iter().for_each(|y| add(*y, &mut next));
+                            }
+                        }
                     }
                 }
                 // What they took is forgotten with them: `forget` does it.
@@ -129,7 +182,7 @@ impl Editor {
         if t.key.is_some() {
             return Err("El registro de cambios está protegido con una contraseña en el archivo".into());
         }
-        let all = t.with_them(ids, accept)?;
+        let all = t.with_them(l, ids, accept)?;
         if all.is_empty() {
             return Ok(Decided::default());
         }
@@ -252,6 +305,7 @@ impl Editor {
             let ghosts: HashMap<Spot, usize> = t.ghosts.iter().enumerate().map(|(k, g)| (g.at, k)).collect();
             let mut now: HashMap<Spot, Now> = HashMap::new();
             let mut order = vec![];
+            let mut room = MAX_CHANGES as u32;
             for id in ids {
                 let Some(What::Cell { at, was, dress }) = t.get(*id).map(|c| &c.what) else { continue };
                 let x = now.entry(*at).or_insert_with(|| {
@@ -275,9 +329,18 @@ impl Editor {
                     Some((i, f, c)) => live.entry(i).or_default().push((f, c, Some(was.content()), dressed.then_some(was.style))),
                     None => {
                         let g = Arc::make_mut(&mut t.ghosts);
-                        match ghosts.get(&at) {
-                            Some(k) => g[*k].was = was,
-                            None => g.push(Ghost { at, was }),
+                        let (old, new) = (ghosts.get(&at).map(|k| std::mem::replace(&mut g[*k].was, was.clone())), was);
+                        // Arrays come and go with all their cells.
+                        for (x, comes) in [(old.as_ref(), false), (Some(&new), true)] {
+                            for k in x.into_iter().flat_map(|x| filled(&at, x, &mut room)).filter_map(|s| ghosts.get(&s)).collect::<Vec<_>>() {
+                                let x = &mut g[*k].was;
+                                if comes || x.is_covered() {
+                                    *x = Was { style: x.style, array: if comes { Fills::Same } else { Fills::One }, ..Was::empty() };
+                                }
+                            }
+                        }
+                        if old.is_none() {
+                            g.push(Ghost { at, was: new });
                         }
                     }
                 }

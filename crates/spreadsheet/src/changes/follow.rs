@@ -522,6 +522,7 @@ impl Track {
             self.list.remove(k);
         }
         for c in &mut self.list {
+            let own = c.id;
             match &c.what {
                 What::Cell { at, .. } => {
                     let mut x = *at;
@@ -537,8 +538,10 @@ impl Track {
                     m.from.blocked.retain(|b| *b != id);
                     // One that was there under what came stays where it is.
                     let stays = m.to.blocked.contains(&id);
+                    // One that came later took what had come: it goes on taking what there was before.
+                    let first = own < id;
                     m.to.blocked.retain(|b| *b != id);
-                    if let Some((_, r)) = m.to.whole().filter(|(k, r)| !stays && *k == j && inside(*r, to)) {
+                    if let Some((_, r)) = m.to.whole().filter(|(k, r)| !stays && first && *k == j && inside(*r, to)) {
                         let blocked = std::mem::take(&mut m.to.blocked);
                         m.to = Rect { blocked, ..Rect::new(i, shifted(r, df, dc)) };
                     }

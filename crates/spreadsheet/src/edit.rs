@@ -1611,7 +1611,9 @@ impl Editor {
         if let Ok(Some((part, texts))) = self.without_old_texts(l) {
             self.package.set(&part, texts);
         }
-        let b = self.package.write_linked();
+        // The last thing: they say what the other parts are.
+        let changes = crate::changes::save(&mut self.package, &self.workbook_part, &self.parts, l);
+        let b = changes.and_then(|_| self.package.write_linked());
         self.package.changes = kept;
         let b = Arc::new(b.map_err(err)?);
         // It is read again in full before touching the user's file.

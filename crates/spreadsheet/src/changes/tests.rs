@@ -17,7 +17,8 @@ fn plain(t: &Track, home: usize, x: &str) -> String {
 fn seen(l: &Workbook) -> String {
     seen_with(l, true)
 }
-/// Formats that empty cells get when others are pasted or sorted are not recorded.
+/// Formats that empty cells get when others are pasted or sorted are not recorded, nor are merged
+/// cells that come with those pasted.
 fn seen_with(l: &Workbook, styles: bool) -> String {
     let mut s = String::new();
     let mut defined: Vec<_> = l.names.iter().map(|n| format!("{} {:?} {}", n.name, n.sheet, n.formula)).collect();
@@ -27,6 +28,9 @@ fn seen_with(l: &Workbook, styles: bool) -> String {
     for (i, h) in l.sheets.iter().enumerate() {
         let mut merged: Vec<String> = h.merged.iter().map(|m| m.a1()).collect();
         merged.sort();
+        if !styles {
+            merged.clear();
+        }
         let _ = writeln!(s, "sheet {i} {} {merged:?}", h.name);
         for c in 0..14 {
             let _ = write!(s, "{:.0} {:?} ", h.width.size(c), h.column_style(c).unwrap_or(0));
@@ -141,7 +145,7 @@ fn all_rejected_or_all_accepted() {
         let mut styles = true;
         e.sign_as("Ana");
         e.record_changes(&mut l, true).unwrap();
-        let mut said = format!("seed {seed}\n");
+        let mut said = format!("seed {seed}:\n");
         for _ in 0..1 + d.roll(7) {
             let state = d.0;
             let was = l.changes.as_ref().map_or(0, |t| t.next);
@@ -195,7 +199,7 @@ fn decided_in_any_order() {
         // Only rejecting, nothing is changed without recording.
         let only = seed % 2 == 0;
         e.record_changes(&mut l, true).unwrap();
-        let mut said = format!("seed {seed}\n");
+        let mut said = format!("seed {seed}:\n");
         for _ in 0..1 + d.roll(7) {
             if !only && d.roll(4) == 0 {
                 let on = !l.is_recording();
@@ -246,4 +250,157 @@ fn decide_one(d: &mut Dice, l: &mut Workbook, e: &mut Editor, ways: usize, said:
     if accept || r.is_err() {
         same(&before, &seen(l), &format!("{said}\nnothing changes"));
     }
+}
+/// A cell changed many times is decided at once, from any of its changes.
+#[test]
+fn a_cell_with_many_changes() {
+    let (_, b) = begin(1);
+    let (mut l, mut e) = open(&b);
+    let first = seen_with(&l, false);
+    e.record_changes(&mut l, true).unwrap();
+    let time = testdir::CpuTimer::start();
+    let t = Arc::make_mut(l.changes.as_mut().unwrap());
+    let was = Was::of(&Workbook::default(), &Sheet::default(), 0, 0).unwrap();
+    let was = Was { value: Value::Num(3.), ..was };
+    t.author_id("Ana").unwrap();
+    for id in 1..=200_000u32 {
+        let was = if id == 1 { Was::empty() } else { was.clone() };
+        t.list.push(Arc::new(Change { id, author: 0, date: "2026-12-23T10:00:00".into(), note: None, state: State::Pending, rejects: 0, what: What::Cell { at: Spot::new(0, 30, 9), was, dress: None } }));
+    }
+    t.next = 200_001;
+    assert_eq!(e.decide(&mut l, &[100_000], true).unwrap().done, 100_000);
+    let some: Vec<u32> = (100_001..200_000).collect();
+    assert_eq!(e.decide(&mut l, &some, false).unwrap().done, 100_000);
+    e.undo(&mut l, false);
+    e.undo(&mut l, false);
+    assert_eq!(e.decide(&mut l, &[2, 1], false).unwrap().done, 200_000);
+    assert_eq!(seen_with(&l, false), first);
+    assert!(time.elapsed().as_secs() < 5, "{:?}", time.elapsed());
+}
+/// What is saved is read as it was: the same changes, and rejected they leave the same.
+#[test]
+fn saved_and_opened() {
+    for seed in of("FROM", 0)..of("UNTIL", 200) {
+        let (mut d, b) = begin(seed);
+        let (mut l, mut e) = open(&b);
+        let first = seen(&l);
+        let bare = seen_with(&l, false);
+        let mut styles = true;
+        e.sign_as("Ana & <Luis>\u{1}");
+        e.record_changes(&mut l, true).unwrap();
+        let mut said = format!("seed {seed}:\n");
+        for _ in 0..1 + d.roll(7) {
+            let what = change(&mut d, &mut l, &mut e, false);
+            let _ = writeln!(said, "{what}");
+            styles &= !what.starts_with("12") && !what.starts_with("14");
+            if d.roll(3) == 0 {
+                let b = e.bytes(&l).unwrap();
+                let (l2, e2) = open(&b);
+                alike(l.changes.as_ref().unwrap(), l2.changes.as_ref().unwrap_or_else(|| panic!("{said}{:?}", l2.warnings)), &said);
+                (l, e) = (l2, e2);
+            }
+        }
+        let ids = all(&l);
+        if !ids.is_empty() {
+            let r = e.decide(&mut l, &ids, false).unwrap_or_else(|x| panic!("{said}\n{x}"));
+            assert_eq!((r.done, r.left), (ids.len(), 0), "{said}\n{r:?}");
+        }
+        if styles {
+            same(&first, &seen(&l), &format!("{said}\nrejected"));
+        }
+        same(&bare, &seen_with(&l, false), &format!("{said}\nrejected"));
+        // Without changes, the file has nothing of them.
+        e.record_changes(&mut l, false).unwrap();
+        let b = e.bytes(&l).unwrap();
+        assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.to_lowercase().contains("custom")));
+    }
+}
+fn alike(a: &Track, b: &Track, said: &str) {
+    let of = |t: &Track| {
+        let mut t = t.clone();
+        t.list.iter_mut().for_each(|c| if let What::Cell { was, .. } = &mut Arc::make_mut(c).what { was.shared = None });
+        Arc::make_mut(&mut t.ghosts).iter_mut().for_each(|g| g.was.shared = None);
+        format!("{:?}", (t.recording, t.next, t.names, t.authors, t.key, t.list, t.ghosts, t.looks, t.merged, t.kept)).replace("Change {", "\nChange {").replace("Ghost {", "\nGhost {").replace("Kept {", "\nKept {").replace("Look {", "\nLook {")
+    };
+    same(&of(a), &of(b), said);
+}
+fn item(b: &[u8]) -> (Package, String) {
+    let mut q = Package::from_bytes(b.to_vec()).unwrap();
+    let n = q.names().find(|n| n.to_lowercase().starts_with("customxml/item") && !n.to_lowercase().contains("props")).unwrap().to_string();
+    let s = String::from_utf8(q.part(&n).unwrap()).unwrap();
+    (q, s)
+}
+/// If another program has changed the workbook, the places are of something else: they are not used,
+/// it is said, and the next time it is saved they are not there.
+#[test]
+fn those_of_another_workbook_are_left_out() {
+    let (_, b) = begin(3);
+    let (mut l, mut e) = open(&b);
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(20, 1, "secreto".into())]).unwrap();
+    e.write(&mut l, 0, vec![(20, 1, "5".into())]).unwrap();
+    let b = e.bytes(&l).unwrap();
+    assert_eq!(open(&b).0.changes.unwrap().list.len(), 2);
+    let mut q = Package::from_bytes(b).unwrap();
+    let part = crate::reader::parts(&mut q, "xl/workbook.xml").unwrap()[1].clone();
+    let s = String::from_utf8(q.part(&part).unwrap()).unwrap();
+    q.set(&part, s.replacen("</worksheet>", " </worksheet>", 1).into_bytes());
+    let (mut l, mut e) = open(&q.write().unwrap());
+    assert!(l.changes.is_none());
+    assert!(l.warnings.iter().any(|a| a == part::FOREIGN), "{:?}", l.warnings);
+    e.write(&mut l, 0, vec![(20, 1, "6".into())]).unwrap();
+    let b = e.bytes(&l).unwrap();
+    let mut q = Package::from_bytes(b).unwrap();
+    for n in q.names().map(String::from).collect::<Vec<_>>() {
+        assert!(!n.to_lowercase().contains("customxml") && !String::from_utf8_lossy(&q.part(&n).unwrap()).contains("secreto"), "{n}");
+    }
+}
+/// With anything changed in the part, either it is not read or whatever is decided does not break anything.
+#[test]
+fn broken_parts() {
+    let (mut read, mut left) = (0, 0);
+    for seed in of("FROM", 0)..of("UNTIL", 150) {
+        let (mut d, b) = begin(seed);
+        let (mut l, mut e) = open(&b);
+        e.record_changes(&mut l, true).unwrap();
+        for _ in 0..1 + d.roll(7) {
+            change(&mut d, &mut l, &mut e, false);
+        }
+        let b = e.bytes(&l).unwrap();
+        let s = item(&b).1;
+        for _ in 0..12 {
+            // A number for another one, or a piece that is not there.
+            let mut x = s.clone().into_bytes();
+            for _ in 0..1 + d.roll(3) {
+                let digits: Vec<usize> = (200..x.len()).filter(|k| x[*k].is_ascii_digit() || matches!(x[*k], b'@' | b'.' | b'^' | b'+')).collect();
+                if digits.is_empty() {
+                    break;
+                }
+                let k = digits[d.roll(digits.len())];
+                match d.roll(4) {
+                    0 => x[k] = b"0123456789@.^+"[d.roll(14)],
+                    1 => x.insert(k, b"0123456789@.^+"[d.roll(14)]),
+                    2 => drop(x.splice(k..k, format!("@{}", 1 + d.roll(40)).bytes())),
+                    _ => drop(x.remove(k)),
+                }
+            }
+            let Some(t) = Track::read(&x, &l) else { left += 1; continue };
+            read += 1;
+            println!("seed {seed}\n{}", String::from_utf8_lossy(&x));
+            let mut w = l.clone();
+            let mut e = Editor::new(b.clone(), false).unwrap();
+            w.changes = Some(Arc::new(t));
+            for _ in 0..3 {
+                change(&mut d, &mut w, &mut e, false);
+                let ids: Vec<u32> = all(&w).into_iter().filter(|_| d.roll(2) == 0).collect();
+                let _ = e.decide(&mut w, &ids, d.roll(3) == 0);
+            }
+            let ids = all(&w);
+            let _ = e.decide(&mut w, &ids, false);
+            let _ = e.bytes(&w).unwrap();
+            while e.undo(&mut w, false).is_some() {}
+        }
+    }
+    println!("{read} read, {left} not");
+    assert!(read > left / 10);
 }
