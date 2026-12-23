@@ -619,7 +619,7 @@ impl Reader<'_> {
                 }
             };
             let heading = matches!(kind, Kind::Heading(_));
-            self.lost.format |= c.caps || c.small_caps || c.background.is_some() || c.hidden || c.color != own && c.link.is_none() && !raw;
+            self.lost.format |= c.overline.is_some() || c.caps || c.small_caps || c.background.is_some() || c.hidden || c.color != own && c.link.is_none() && !raw;
             push(
                 &mut v,
                 Run {

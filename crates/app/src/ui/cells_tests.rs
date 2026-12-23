@@ -272,3 +272,18 @@ fn paste_special_links_and_makes_room() {
     assert!(formula(&mut b, "C1").ends_with("!$A$1"));
     assert_eq!((shown(&mut b, "C1"), shown(&mut b, "C2")), ("7".into(), "x".into()));
 }
+
+#[test]
+fn the_address_of_a_link_is_copied() {
+    let mut b = book(&[("A1", "web"), ("A2", "x")]);
+    let copy = Action::Herr(super::tools::Hr::CopyLink);
+    b.app.edit(|e, v| e.link(&mut v.workbook, 0, (0, 0), Some("mailto:ana@example.org".into()), None));
+    let offered = |b: &mut Bench, a: &str| {
+        select(b, a);
+        let mut v = vec![];
+        b.app.note_options(&mut v);
+        v.iter().any(|o| o.order == Some(copy.clone()))
+    };
+    assert!(!offered(&mut b, "A2") && offered(&mut b, "A1"));
+    assert_eq!(b.app.make(copy.clone()), Some(WindowCommand::Copy("ana@example.org".into())));
+}

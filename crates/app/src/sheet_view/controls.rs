@@ -18,6 +18,8 @@ pub struct Held {
     pub focus: Option<(usize, usize, bool)>,
     /// The bar whose thumb is held, and where it would stay.
     pub sliding: Option<(usize, i32)>,
+    /// Where the keyboard is in a list with several chosen: its place and that of the line, from 1.
+    pub line: (usize, u32),
     /// The first line in view of the lists that were moved.
     tops: HashMap<(usize, usize), u32>,
 }
@@ -121,12 +123,11 @@ impl SheetView {
                 plate(o, b, 0xFFFFFF);
                 let side = list_side(b, z);
                 let bar = [x + w - side, y, side, h];
-                let chosen = self.workbook.control_choice(self.idx, c);
                 let room = [x + 4. * z, y, (w - side - 6. * z).max(1.), line];
                 if c.kind == What::Drop {
                     plate(o, bar, FACE);
                     arrow(o, bar, (0., 1.));
-                    if let Some(t) = chosen.checked_sub(1).and_then(|n| self.workbook.control_items(self.idx, c, n, 1).pop()) {
+                    if let Some(t) = self.workbook.control_choice(self.idx, c).checked_sub(1).and_then(|n| self.workbook.control_items(self.idx, c, n, 1).pop()) {
                         write(f, o, &t, [room[0], y, room[2], h], false, INK, size, false);
                     }
                     return;
@@ -135,11 +136,16 @@ impl SheetView {
                 let first = self.list_top(k, c, n);
                 for (i, t) in self.workbook.control_items(self.idx, c, first, n).iter().enumerate() {
                     let up = y + 1. + i as f32 * line;
-                    let on = first + i as u32 + 1 == chosen;
+                    let at = first + i as u32 + 1;
+                    let on = self.workbook.control_picked(self.idx, c, at);
                     if on {
                         o.push(Command::Rect { x: x + 1., y: up, w: w - side - 1., h: line.min(h - 2.), color: 0x3875D7 });
                     }
                     write(f, o, t, [room[0], up, room[2], line.min(h)], false, if on { 0xFFFFFF } else { INK }, size, false);
+                    // The one that the space bar would choose.
+                    if !self.paper && c.multi && self.held.focus == Some((self.idx, k, false)) && self.held.line == (k, at) {
+                        o.extend(frame(x + 1., up, w - side - 1., line.min(h - 2.), 1., if on { 0xFFFFFF } else { INK }));
+                    }
                 }
                 plate(o, bar, FACE);
                 arrow(o, [bar[0], y, side, side.min(h / 2.)], (0., -1.));
@@ -276,7 +282,7 @@ impl SheetView {
             return;
         }
         let n = lines_of(b, self.zoom());
-        let now = self.workbook.control_choice(self.idx, &c);
+        let now = if c.multi { self.held.line.1 } else { self.workbook.control_choice(self.idx, &c) };
         let top = self.held.tops.get(&(self.idx, k)).copied().unwrap_or(was.saturating_sub(n));
         self.held.tops.insert((self.idx, k), top.clamp(now.saturating_sub(n), now.saturating_sub(1).max(now.saturating_sub(n))));
     }

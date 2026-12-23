@@ -435,13 +435,31 @@ pub(crate) fn to_file(t: &str, cv: &Conventions) -> Option<String> {
 /// Rewrites the structured references of a formula; `f` gets the table name and the parts and
 /// says what to put instead, if anything changes.
 pub(crate) fn rewrite(formula: &str, f: &mut dyn FnMut(&str, &[Part]) -> Option<String>) -> Option<String> {
-    if !formula.contains('[') {
+    rewrite_named(formula, None, f)
+}
+/// Whether token `k` is a word on its own, which can be the name of a table: not a function, nor
+/// a name of some sheet.
+fn alone(v: &[Token], k: usize) -> bool {
+    matches!(&v[k], Token::Ident(t) if !t.contains(['!', '\'', '['])) && !matches!(v.get(k + 1), Some(Token::Op("("))) && !matches!(k.checked_sub(1).map(|j| &v[j]), Some(Token::Ident(p)) if p.ends_with('!'))
+}
+/// [`rewrite`], which also gives `f` the name of the table `bare` when it is on its own, as in
+/// `ROWS(Table1)`: with no parts.
+fn rewrite_named(formula: &str, bare: Option<&str>, f: &mut dyn FnMut(&str, &[Part]) -> Option<String>) -> Option<String> {
+    if !formula.contains('[') && !bare.is_some_and(|n| mentions(formula, n)) {
         return None;
     }
     let mut o = String::with_capacity(formula.len() + 8);
     let mut changed = false;
-    for x in tokens(formula) {
+    let all = tokens(formula);
+    for (k, x) in all.iter().enumerate() {
         if let Token::Ident(t) = x {
+            if bare.is_some_and(|n| n.eq_ignore_ascii_case(t)) && alone(&all, k) {
+                if let Some(new) = f(t, &[]) {
+                    o.push_str(&new);
+                    changed = true;
+                    continue;
+                }
+            }
             if let Some((n, body)) = split_ref(t) {
                 if let Some(v) = parse_body(body, Language::En) {
                     if let Some(new) = f(n, &v) {
@@ -457,6 +475,12 @@ pub(crate) fn rewrite(formula: &str, f: &mut dyn FnMut(&str, &[Part]) -> Option<
     changed.then_some(o)
 }
 
+/// Whether the text has that name in it, in capitals or not.
+pub(crate) fn mentions(text: &str, name: &str) -> bool {
+    let (t, n) = (text.as_bytes(), name.as_bytes());
+    !n.is_empty() && t.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
+}
+
 /// The name of a reference: the table's, or that of the table the cell is in if it has none.
 fn names_table(n: &str, t: &Table, here: bool) -> bool {
     if n.is_empty() { here } else { n.eq_ignore_ascii_case(&t.name) }
@@ -464,9 +488,12 @@ fn names_table(n: &str, t: &Table, here: bool) -> bool {
 
 /// A formula after renaming a table, or a column of it from `old` to `new`.
 pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, column: Option<(&str, &str)>) -> Option<String> {
-    rewrite(formula, &mut |n, v| {
+    rewrite_named(formula, Some(&t.name), &mut |n, v| {
         if !names_table(n, t, here) {
             return None;
+        }
+        if v.is_empty() {
+            return (n != name).then(|| name.to_string());
         }
         let mut v = v.to_vec();
         let mut changed = !n.is_empty() && n != name;
@@ -489,7 +516,7 @@ pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, column: 
 /// columns that started or ended in one keeps those that are left.
 pub(crate) fn without_columns(formula: &str, t: &Table, here: bool, gone: &dyn Fn(usize) -> bool) -> Option<String> {
     let place = |c: &str| t.column(c).map(|c| (c - t.range.c0) as usize);
-    rewrite(formula, &mut |n, v| {
+    rewrite_named(formula, Some(&t.name), &mut |n, v| {
         if !names_table(n, t, here) {
             return None;
         }
@@ -538,11 +565,8 @@ pub(crate) fn all_to_a1<'a>(formula: &str, at: (u32, u32), find: &dyn Fn(&str) -
         let new = match x {
             Token::Ident(t) => match split_ref(t) {
                 Some((n, body)) => parse_body(body, Language::En).and_then(|p| in_cells(&find(n)?, &p, at)),
-                // The name on its own is all its data; it can also be a function or of a sheet.
-                None => {
-                    let alone = !t.contains(['!', '\'', '[']) && !matches!(v.get(k + 1), Some(Token::Op("("))) && !matches!(k.checked_sub(1).map(|j| &v[j]), Some(Token::Ident(p)) if p.ends_with('!'));
-                    alone.then(|| find(t)).flatten().and_then(|t| in_cells(&t, &[], at))
-                }
+                // The name on its own is all its data.
+                None => alone(&v, k).then(|| find(t)).flatten().and_then(|t| in_cells(&t, &[], at)),
             },
             _ => None,
         };
@@ -703,6 +727,9 @@ mod tests {
         assert_eq!(renamed(f, &t, false, "Ventas", Some(("uds", "Cantidad"))).unwrap(), "SUM(Ventas[Cantidad])+Ventas[[#This Row],[Cantidad]]*Otra[Uds]");
         assert_eq!(renamed("[[#This Row],[Uds]]*2", &t, true, "Ventas", Some(("Uds", "N"))).unwrap(), "[[#This Row],[N]]*2");
         assert_eq!(renamed("SUM(A1:A3)", &t, false, "X", None), None);
+        // The name on its own too, but not a function, a name of a sheet, a text or a longer name.
+        assert_eq!(renamed("ROWS(ventas)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2", &t, false, "Pedidos", None).unwrap(), "ROWS(Pedidos)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2");
+        assert_eq!(renamed("ROWS(Ventas)", &t, false, "Ventas", Some(("Uds", "N"))), None);
         let a = |f: &str, at| to_a1(f, &t, None, at, false).unwrap();
         assert_eq!(a("SUM(Ventas[Uds])", (0, 0)), "SUM($D$3:$D$9)");
         assert_eq!(a("Ventas[[#This Row],[Precio total]]*2", (4, 7)), "C5*2");
@@ -720,6 +747,8 @@ mod tests {
         assert_eq!(f("SUM(Ventas[[Producto]:[Uds]])", &[2]).unwrap(), "SUM(Ventas[[Producto]:[Precio total]])");
         assert_eq!(f("SUM(Ventas[[#All],[Producto]:[Uds]])", &[0, 1]).unwrap(), "SUM(Ventas[[#All],[Uds]])");
         assert_eq!(f("SUM(Ventas[[Producto]:[Uds]])", &[1]), None);
+        assert_eq!(f("ROWS(Ventas)", &[0, 1, 2]).unwrap(), "ROWS(#REF!)");
+        assert_eq!(f("ROWS(Ventas)", &[0]), None);
         assert_eq!(f("ROWS(Ventas[#All])+Otra[Uds]", &[0, 1, 2]).unwrap(), "ROWS(#REF!)+Otra[Uds]");
     }
 

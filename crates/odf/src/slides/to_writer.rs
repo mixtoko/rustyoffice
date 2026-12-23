@@ -55,7 +55,7 @@ pub fn for_writer(ooxml: &[u8], width: Emu, height: Emu) -> Result<ForWriter, St
     Ok(ForWriter { graphic, name: shape.name, description: shape.description, width: shape.bbox.w.max(0), height: shape.bbox.h.max(0), pictures })
 }
 
-fn fits(s: &Shape) -> bool {
+pub(super) fn fits(s: &Shape) -> bool {
     let bullets = |b: &Body| b.paragraphs.iter().any(|p| matches!(p.bullet, Some(Bullet::Image { .. })));
     s.placeholder.is_none() && s.clip.is_none() && !s.text.as_deref().is_some_and(bullets) && match &s.kind {
         Kind::Table(_) | Kind::Chart(_) => false,
@@ -125,7 +125,7 @@ fn number(kind: &str, n: u32) -> String {
 }
 
 /// Box of what is seen of some shapes, which may be turned.
-fn seen(v: &[Shape]) -> Rect {
+pub(super) fn seen(v: &[Shape]) -> Rect {
     let mut turned = v.to_vec();
     for s in &mut turned {
         let (sin, cos) = s.bbox.rot.to_radians().sin_cos();
@@ -267,13 +267,13 @@ fn rpr(c: &Char, k: f64, lang: Option<Lang>) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
-    fn sp(id: u32, more: &str, xfrm: &str, text: &str) -> String {
+    pub fn sp(id: u32, more: &str, xfrm: &str, text: &str) -> String {
         format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"S{id}\"/><p:cNvSpPr/><p:nvPr>{more}</p:nvPr></p:nvSpPr><p:spPr><a:xfrm {xfrm}</a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>{text}</p:txBody></p:sp>")
     }
-    fn page(shapes: &str) -> Vec<u8> {
+    pub fn page(shapes: &str) -> Vec<u8> {
         let x = format!("<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{shapes}</p:spTree></p:cSld></p:sld>");
         let rels = |r: &str| format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{r}</Relationships>");
         let rel = |kind: &str, to: &str| format!("<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}\" Target=\"{to}\"/>");
@@ -285,7 +285,7 @@ mod tests {
         }
         w.finish().unwrap().into_inner()
     }
-    const TEXT: &str = "<a:p><a:pPr marL=\"342900\" indent=\"-342900\"><a:buFont typeface=\"+mj-lt\"/><a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"/></a:pPr><a:r><a:rPr lang=\"fr-FR\" sz=\"2000\" b=\"1\"/><a:t>a &lt; b</a:t></a:r></a:p><a:p><a:pPr marL=\"342900\" indent=\"-342900\"><a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"/></a:pPr><a:r><a:rPr sz=\"2000\"/><a:t>c</a:t></a:r></a:p>";
+    pub const TEXT: &str = "<a:p><a:pPr marL=\"342900\" indent=\"-342900\"><a:buFont typeface=\"+mj-lt\"/><a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"/></a:pPr><a:r><a:rPr lang=\"fr-FR\" sz=\"2000\" b=\"1\"/><a:t>a &lt; b</a:t></a:r></a:p><a:p><a:pPr marL=\"342900\" indent=\"-342900\"><a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"/></a:pPr><a:r><a:rPr sz=\"2000\"/><a:t>c</a:t></a:r></a:p>";
 
     #[test]
     fn one_shape_scaled_with_its_list() {

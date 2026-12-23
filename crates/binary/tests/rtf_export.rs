@@ -163,3 +163,20 @@ fn shapes_and_text_boxes() {
     let mut b = back(&docx(&(other + &p("x")), &[]));
     b.has("document", &["<a:custGeom>", "<a:cubicBezTo>", "336699", ">inside<"]);
 }
+
+/// Word has no line above the letters; LibreOffice has words for it.
+#[test]
+fn the_line_above_the_letters() {
+    let over = |v: &str| format!("<w:r><w:rPr><ro:overline xmlns:ro=\"urn:rustyoffice:odf\" {v}/></w:rPr><w:t>x</w:t></w:r><w:r><w:t>-</w:t></w:r>");
+    let mut b = back(&docx(&format!("<w:p>{}{}</w:p>", over("w:val=\"double\" w:color=\"FF0000\""), over("w:val=\"wavyDouble\"")), &[]));
+    assert!(b.rtf.contains("\\oldb\\olc") && b.rtf.contains("\\ololdbwave"), "{}", b.rtf);
+    b.has("document", &["<ro:overline w:val=\"double\" w:color=\"FF0000\"/>", "<ro:overline w:val=\"wavyDouble\"/>", "mc:Ignorable=\"ro\""]);
+    assert_eq!(b.part("document").matches("<ro:overline").count(), 2);
+    // What is copied, which is written in another place.
+    let mut e = document::edit::Editor::new(b.q.write().unwrap()).unwrap();
+    let rtf = document::rtf::rtf(&e.doc);
+    assert!(rtf.contains("\\oldb\\olc"), "{rtf}");
+    let mut q = ooxml::Package::from_bytes(binary::rtf::to_docx(rtf.as_bytes()).unwrap().bytes).unwrap();
+    assert!(String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap().contains("<ro:overline w:val=\"double\" w:color=\"FF0000\"/>"));
+    e.bytes().unwrap();
+}

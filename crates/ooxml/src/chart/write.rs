@@ -536,9 +536,9 @@ pub(super) fn scaling(a: &Axis) -> String {
 pub(super) fn grid(tag: &str, c: Color) -> String {
     format!("<c:{tag}><c:spPr><a:ln w=\"9525\">{}</a:ln></c:spPr></c:{tag}>", fill(c))
 }
-pub(super) fn format(f: Option<&str>) -> String {
-    let f = f.unwrap_or("General");
-    format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"{}\"/>", escape(f), (f == "General") as u8)
+pub(super) fn format(a: &Axis) -> String {
+    let f = a.format.as_deref().unwrap_or("General");
+    format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"{}\"/>", escape(f), (a.linked || f == "General") as u8)
 }
 pub(super) fn ticks(t: Ticks) -> &'static str {
     match t {
@@ -570,7 +570,7 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
     if let Some(t) = &a.title {
         o += &title(t, None, &a.title_font);
     }
-    o += &format(a.format.as_deref());
+    o += &format(a);
     let _ = write!(
         o,
         "<c:majorTickMark val=\"none\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"{}\"/>{}<c:crossAx val=\"{other}\"/><c:crosses val=\"{}\"/>",

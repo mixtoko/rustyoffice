@@ -216,7 +216,7 @@ La hoja está protegida	A folha está protegida
 Mostrar comentario	Mostrar comentário
 Ocultar comentario	Ocultar comentário
 Quitar el hipervínculo	Remover hiperligação
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passa para a linha seguinte. Sem texto, é eliminada.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter começa outra linha e Ctrl+Enter aceita. Sem texto, é eliminado.
 Texto       	Texto      
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um sítio web (https://…), um e-mail (ana@…) ou um local da folha de cálculo (#Folha2!A1).
 # Conditional formatting
@@ -4167,7 +4167,6 @@ Cuadro de grupo	Caixa de grupo
 Cuadro de lista	Caixa de listagem
 Editar el control	Editar o controlo
 Editar el control…	Editar o controlo…
-En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Nesta lista podem escolher-se vários, e o RustyOffice ainda não sabe alterá-los
 Incremento	Incremento
 Incremento por página	Incremento por página
 La celda dice VERDADERO o FALSO.	A célula diz VERDADEIRO ou FALSO.

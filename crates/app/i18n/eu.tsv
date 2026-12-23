@@ -209,7 +209,7 @@ La hoja está protegida	Orria babestuta dago
 Mostrar comentario	Erakutsi iruzkina
 Ocultar comentario	Ezkutatu iruzkina
 Quitar el hipervínculo	Kendu hiperesteka
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab teklak hurrengo lerrora eramaten du. Testurik gabe, ezabatu egiten da.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Sartu teklak beste lerro bat hasten du eta Ktrl+Sartu teklak onartzen du. Testurik gabe, ezabatu egiten da.
 Texto       	Testua         
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Webgune bat (https://…), helbide elektroniko bat (ana@…) edo kalkulu-orriko leku bat (#Orria2!A1).
 2 colores	2 kolore
@@ -4103,7 +4103,6 @@ Cuadro de grupo	Talde-koadroa
 Cuadro de lista	Zerrenda-koadroa
 Editar el control	Editatu kontrola
 Editar el control…	Editatu kontrola…
-En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Zerrenda honetan bat baino gehiago aukera daiteke, eta RustyOfficek oraindik ez daki aldatzen
 Incremento	Urratsa
 Incremento por página	Orri-urratsa
 La celda dice VERDADERO o FALSO.	Gelaxkak EGIA edo GEZURRA dio.

@@ -303,7 +303,7 @@ fn looks_at_places(l: &Workbook) -> Vec<Pos> {
     }
     v
 }
-fn has_formula(e: &Elem) -> bool {
+pub(crate) fn has_formula(e: &Elem) -> bool {
     matches!(e.local(), "f" | "formula" | "formula1" | "formula2" | "definedName" | "calculatedColumnFormula" | "totalsRowFormula") && e.elems().next().is_none()
 }
 /// A conditional format or a validation: its cells, and its formulas, which are written as the

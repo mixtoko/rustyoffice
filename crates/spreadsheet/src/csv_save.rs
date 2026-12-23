@@ -1,7 +1,7 @@
 //! Writing a CSV that was opened: each row and column is paired with the one it was in the file,
 //! wherever it is now, and the fields that still say the same keep their own letters. A wrong pair
 //! only costs those letters: what is written always is what the cell holds.
-use crate::csv::{encode_char, Code, Origin};
+use crate::csv::{encode, not_utf8, Code, Origin};
 use crate::csv_values::{same, shown, value_of, Formats};
 use crate::{Kind, Sheet, Workbook};
 use std::collections::HashMap;
@@ -295,8 +295,9 @@ impl Origin {
     pub fn write(&self, l: &Workbook, n: usize) -> Vec<u8> {
         let o = Writer::new(self, l, n).write();
         match self.code {
-            Code::Windows => {
-                if let Some(v) = o.chars().map(encode_char).collect::<Option<Vec<u8>>>() {
+            Code::Bytes(code) => {
+                // What is left may no longer say its encoding: it would open with other letters.
+                if let Some(v) = o.chars().map(|c| encode(c, code)).collect::<Option<Vec<u8>>>().filter(|v| o.is_ascii() || not_utf8(v) == code) {
                     return v;
                 }
                 // There are letters that do not fit in the previous encoding.

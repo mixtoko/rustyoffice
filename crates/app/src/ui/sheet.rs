@@ -196,8 +196,10 @@ impl App {
                 self.array_hint(c.sheet, f, col);
                 return false;
             }
+            // Also with nothing changed: the other workbook could not be read before, as when this
+            // one had no folder yet.
+            self.read_typed_books(&text);
             if !same {
-                self.read_typed_books(&text);
                 self.grow_columns(&[Range::single(f, col)]);
                 if text.starts_with('=') && self.sheet_view().is_some_and(|v| v.workbook.is_circular(c.sheet, f, col)) {
                     self.notify("La fórmula depende de su propia celda (referencia circular) y no se puede calcular");

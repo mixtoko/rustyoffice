@@ -34,6 +34,12 @@ pub struct LooseShape {
     pub size: (f64, f64),
 }
 
+impl LooseShape {
+    /// Whether a sheet can take it.
+    pub fn is_sound(&self) -> bool {
+        self.xml.len() <= MOST_BYTES && self.references.len() <= MOST_REFERENCES && self.references.iter().all(|r| !matches!(&r.1, Reference::Picture(ext, b) if b.len() > MOST_BYTES || PICTURES.iter().all(|p| p.0 != ext)))
+    }
+}
 fn is_shape(e: &Elem) -> bool {
     e.is("sp") || e.is("cxnSp") || e.is("grpSp")
 }

@@ -90,14 +90,22 @@ impl PivotPanel {
             d.values.push(Value::new(c, f));
             return;
         }
+        let used = |d: &Definition, c: &usize| [&d.rows, &d.columns, &d.filters].iter().any(|v| v.contains(c));
+        // Dates in groups bring theirs, before them, when they are placed for the first time.
+        let mut with = d.with_column(c);
+        if used(d, &c) || with.iter().any(|c| used(d, c)) {
+            with.clear();
+        }
         d.rows.retain(|x| *x != c);
         d.columns.retain(|x| *x != c);
         d.filters.retain(|x| *x != c);
-        match k {
-            0 => d.filters.push(c),
-            1 => d.columns.push(c),
-            _ => d.rows.push(c),
-        }
+        let to = match k {
+            0 => &mut d.filters,
+            1 => &mut d.columns,
+            _ => &mut d.rows,
+        };
+        to.extend(with);
+        to.push(c);
     }
     /// What the values are called while they are chosen.
     fn value_label(&self, v: &Value) -> String {

@@ -42,7 +42,7 @@ impl Editor {
         for t in v {
             let mut r = self.run(&t.text, base);
             let mut f = vec![];
-            for (on, x) in [(t.bold, CharFormat::Bold(true)), (t.italic, CharFormat::Italic(true)), (t.underline, CharFormat::Underline(true)), (t.strike, CharFormat::Strike(true))] {
+            for (on, x) in [(t.bold, CharFormat::Bold(true)), (t.italic, CharFormat::Italic(true)), (t.underline, CharFormat::Underline(true)), (t.strike, CharFormat::Strike(true)), (t.overline, CharFormat::Overline(Some((Underline::Simple, None))))] {
                 if on {
                     f.push(x);
                 }

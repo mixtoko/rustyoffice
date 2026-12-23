@@ -218,7 +218,7 @@ La hoja está protegida	The sheet is protected
 Mostrar comentario	Show Comment
 Ocultar comentario	Hide Comment
 Quitar el hipervínculo	Remove Hyperlink
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab moves to the next line. Without text, it is deleted.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter starts another line and Ctrl+Enter accepts. Without text, it is deleted.
 Texto       	Text          
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	A website (https://…), an email (ana@…) or a place in the spreadsheet (#Sheet2!A1).
 # Conditional formatting
@@ -4167,7 +4167,6 @@ Cuadro de grupo	Group box
 Cuadro de lista	List box
 Editar el control	Edit the Control
 Editar el control…	Edit the Control…
-En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Several can be chosen in this list, and RustyOffice cannot change them yet
 Incremento	Step
 Incremento por página	Page step
 La celda dice VERDADERO o FALSO.	The cell says TRUE or FALSE.

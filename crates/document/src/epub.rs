@@ -316,6 +316,22 @@ impl Writer<'_> {
             if let Some(b) = c.background {
                 let _ = write!(style, "background-color: {};", css_color(b));
             }
+            if let Some((k, color)) = c.overline {
+                style.push_str("text-decoration: overline;");
+                let kind = match k {
+                    Underline::Simple | Underline::Thick => "",
+                    Underline::Double => "double",
+                    Underline::Points => "dotted",
+                    Underline::Dashed => "dashed",
+                    Underline::Wave => "wavy",
+                };
+                if !kind.is_empty() {
+                    let _ = write!(style, "text-decoration-style: {kind};");
+                }
+                if let Some(k) = color {
+                    let _ = write!(style, "text-decoration-color: {};", css_color(k));
+                }
+            }
             if !style.is_empty() {
                 let _ = write!(open, "<span style=\"{style}\">");
                 close.insert_str(0, "</span>");

@@ -27,6 +27,7 @@ mod pack;
 pub use ::xml;
 pub use xml::Error;
 mod text_language;
+pub mod dos;
 pub mod drawing_scale;
 pub mod groups;
 pub mod untyped;

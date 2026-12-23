@@ -124,10 +124,11 @@ impl SheetView {
             }
             let fu = l.styles.font(e);
             let face = f.find(&fu.name, fu.bold, fu.italic);
-            let w = (f.width(&face, &t.formatted.text) * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.).ceil();
-            if w <= now {
+            let (text, around) = (f.width(&face, &t.formatted.text) * fu.size * 96. / 72., 7. + e.indent as f32 * 9.);
+            if (text + around).ceil() <= now {
                 continue;
             }
+            let w = (text * super::OTHER_LETTERS + around).ceil();
             match v.iter_mut().find(|x| x.0 == c) {
                 Some(x) => x.2 = x.2.max(w),
                 None => v.push((c, c, w)),
