@@ -564,6 +564,12 @@ impl Editor {
             return;
         }
         if let Some(t) = x.size {
+            let shown = x.shown.or_else(|| h.height.own(n).filter(|t| *t > 0.)).filter(|_| t == 0.);
+            match shown {
+                Some(t) => drop(h.previous_heights.insert(n, t)),
+                None if t != 0. => drop(h.previous_heights.remove(&n)),
+                None => {}
+            }
             h.height.set(n, n, t);
             self.k[i].rows.entry(n).or_default().0 = Some((t, x.fixed));
             if let (true, Err(k)) = (x.fixed, h.fixed_heights.binary_search(&n)) {

@@ -319,6 +319,10 @@ fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, 
         // A row that says nothing may not be there.
         let nothing = |x: &str| x.strip_prefix("<row r=\"").and_then(|x| x.strip_suffix("\"/>")).is_some_and(|x| !x.contains('"'));
         s = s.lines().filter(|x| !nothing(x)).map(|x| sorted(x).unwrap_or_else(|| x.into()) + "\n").collect();
+        // Neither the second they are made at nor the sum of the parts are of the changes.
+        if n.to_lowercase().starts_with("customxml/") {
+            s = s.split(' ').filter(|x| !x.starts_with("t=\"") && !x.starts_with("sum=\"")).collect::<Vec<_>>().join(" ");
+        }
         if let Some(i) = e.parts.iter().position(|p| p.eq_ignore_ascii_case(&n)) {
             let mut formula = false;
             let place = |x: &str| crate::chunks::attributes(x.strip_prefix("<c ")?.trim_end_matches('>')).find(|a| a.0 == "r").and_then(|a| crate::cell_ref(a.1));

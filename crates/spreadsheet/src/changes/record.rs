@@ -330,11 +330,11 @@ impl Editor {
             // Only the rows that are not like any other.
             let own = h.height.list().flat_map(|(a, b, _)| a.max(area.f0)..b.min(area.f1 + 1)).chain(h.rows.iter().map(|r| r.num).filter(|f| *f >= area.f0 && *f <= area.f1 && h.row_style(*f).is_some()));
             let own: std::collections::BTreeSet<u32> = own.take(MAX_CHANGES / 4).collect();
-            looks.extend(own.into_iter().map(|f| Look { axis: Axis::Rows, sheet, line: Line::at(f), size: h.height.own(f), fixed: h.fixed_heights.binary_search(&f).is_ok(), style: h.row_style(f) }));
+            looks.extend(own.into_iter().map(|f| Look { axis: Axis::Rows, sheet, line: Line::at(f), size: h.height.own(f), shown: h.previous_heights.get(&f).copied(), fixed: h.fixed_heights.binary_search(&f).is_ok(), style: h.row_style(f) }));
         }
         if axis != Axis::Rows {
             let last = area.c1.min(if axis == Axis::Columns { area.c1 } else { h.columns_said() });
-            looks.extend((area.c0..=last).map(|c| Look { axis: Axis::Columns, sheet, line: Line::at(c), size: h.width.own(c), fixed: false, style: h.column_style(c) }));
+            looks.extend((area.c0..=last).map(|c| Look { axis: Axis::Columns, sheet, line: Line::at(c), size: h.width.own(c), shown: None, fixed: false, style: h.column_style(c) }));
         }
         let merged = h.merged.iter().filter(|m| intersect(**m, area).is_some());
         // What is left of them may be a single cell.

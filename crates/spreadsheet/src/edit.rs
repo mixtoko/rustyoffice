@@ -1064,7 +1064,9 @@ impl Editor {
         }
         let used = self.is_used(l, what.sheet, &op)?;
         let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
-        if !used && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && l.changes.is_none() {
+        // Merged cells that were there would hide what arrives.
+        let merges = !brings.is_empty() || l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, dest));
+        if !used && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && l.changes.is_none() {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
             return Ok(dest);
@@ -1072,7 +1074,7 @@ impl Editor {
         self.whole(l, (i, dest), |s, l| {
             s.track_op(l, what.sheet, &op)?;
             s.untracked(|s| s.change_unrecorded(l, all))?;
-            if !brings.is_empty() {
+            if merges {
                 Arc::make_mut(&mut l.sheets[what.sheet]).merged.retain(|m| !crate::areas::inside(*m, o));
                 s.k[what.sheet].merged = true;
                 s.merge_pasted(l, i, dest, brings)?;

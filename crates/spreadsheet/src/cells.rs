@@ -857,6 +857,18 @@ mod tests {
     }
 
     #[test]
+    fn those_merged_there_do_not_hide_what_is_moved_to_another_sheet() {
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("B1", "2")], "");
+        e.add_sheet(&mut l, 0).unwrap();
+        e.whole(&mut l, (1, r("C3:D3")), |e, l| e.unrecorded(|e| e.merge(l, 1, r("C3:D3")))).unwrap();
+        let c = Editor::copy(&l, 0, r("A1:B1"), String::new(), true);
+        e.paste(&mut l, 1, r("C3"), &c, false).unwrap();
+        assert_eq!(l.sheets[1].merged, []);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[1].merged, [r("C3:D3")]);
+    }
+
+    #[test]
     fn several_ranges() {
         let (mut l, mut e) = workbook(&[("A1", "1"), ("A2", "2"), ("A5", "=A1"), ("C1", "3"), ("C5", "x")], "");
         let v = [r("A1:A2"), r("C1"), r("A2:A3")];

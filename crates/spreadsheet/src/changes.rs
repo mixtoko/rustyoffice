@@ -220,6 +220,8 @@ pub(crate) struct Look {
     pub sheet: Line,
     pub line: Line,
     pub size: Option<f32>,
+    /// That of a hidden row before it was hidden.
+    pub shown: Option<f32>,
     /// The height was given by the user.
     pub fixed: bool,
     pub style: Option<u16>,

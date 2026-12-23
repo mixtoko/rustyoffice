@@ -135,6 +135,9 @@ impl Track {
             if let Some(z) = x.size {
                 let _ = write!(o, " z=\"{z}\"");
             }
+            if let Some(z) = x.shown {
+                let _ = write!(o, " shown=\"{z}\"");
+            }
             if x.fixed {
                 o.push_str(" fixed=\"1\"");
             }
@@ -245,11 +248,11 @@ impl Track {
                     ghosts.push(Ghost { at, was });
                 }
                 b"l" => {
-                    let size = r.attr_num::<f32>("z");
-                    if size.is_some_and(|z| !(0. ..=10_000.).contains(&z)) {
+                    let (size, shown) = (r.attr_num::<f32>("z"), r.attr_num::<f32>("shown"));
+                    if size.into_iter().chain(shown).any(|z| !(0. ..=10_000.).contains(&z)) {
                         return None;
                     }
-                    looks.push(Look { axis: to_axis(&r.attr("x")?)?, sheet: to_line(&r.attr("h")?)?, line: to_line(&r.attr("at")?)?, size, fixed: r.attr("fixed").is_some(), style: r.attr_num("s") });
+                    looks.push(Look { axis: to_axis(&r.attr("x")?)?, sheet: to_line(&r.attr("h")?)?, line: to_line(&r.attr("at")?)?, size, shown, fixed: r.attr("fixed").is_some(), style: r.attr_num("s") });
                     inside(&mut r, &mut texts, |_, _| None)?;
                 }
                 b"u" => {
