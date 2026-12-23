@@ -1517,7 +1517,7 @@ impl Editor {
         }
         let dressed = |e: &crate::styles::Style| e.font != 0 || e.fill.is_some() || e.border != 0;
         // Any workbook has these; more than them is a chart, a picture, a comment...
-        let common = |n: &str| ["[Content_Types].xml", "_rels/", "docProps/", "xl/workbook.xml", "xl/_rels/", "xl/worksheets/sheet", "xl/styles.xml", "xl/theme/", "xl/sharedStrings.xml", "xl/calcChain.xml"].iter().any(|p| n.starts_with(p));
+        let common = |n: &str| ["[content_types].xml", "_rels/", "docprops/", "xl/workbook.xml", "xl/_rels/", "xl/worksheets/sheet", "xl/styles.xml", "xl/theme/", "xl/sharedstrings.xml", "xl/calcchain.xml"].iter().any(|p| n.starts_with(p));
         let more = if self.plain_parts > 0 { self.package.names().count() > self.plain_parts } else { self.package.names().any(|n| !common(n)) };
         if more || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
             v.push("los formatos y los gráficos no se guardan");
