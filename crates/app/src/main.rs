@@ -443,6 +443,9 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
 /// `--pdf` and `--convert`.
 fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
+    if pdf {
+        keeps_documents(output, &[b"%PDF"])?;
+    }
     let lost = convert(file.as_ref(), output.as_ref(), pdf)?;
     if !lost.is_empty() {
         eprintln!("{}", trf!("Puede faltar algo: {}", lost.join("; ")));
@@ -515,9 +518,25 @@ fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> 
     std::fs::write(output, b.unwrap_or_default()).map_err(|e| e.to_string())
 }
 
+/// Whether `output` can be written: with the two files the other way round, a document would be lost
+/// under its own picture. Over nothing, an empty file or one that starts as `kinds` do, it can.
+fn keeps_documents(output: &str, kinds: &[&[u8]]) -> Result<(), String> {
+    use std::io::Read;
+    if !std::fs::metadata(output).is_ok_and(|m| m.is_file() && m.len() > 0) {
+        return Ok(());
+    }
+    let mut b = vec![];
+    let _ = std::fs::File::open(output).and_then(|f| f.take(8).read_to_end(&mut b));
+    if kinds.iter().any(|k| b.starts_with(k)) {
+        return Ok(());
+    }
+    Err(trf!("{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.", output))
+}
+
 fn screenshot(a: &[String]) -> Result<(), String> {
-    settings::keep_in_memory();
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
+    keeps_documents(output, &[b"\x89PNG", b"\xff\xd8\xff"])?;
+    settings::keep_in_memory();
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
     let num = |n: &str| op(n).and_then(|s| s.parse::<f32>().ok());
     let c = match op("--component") {
@@ -769,5 +788,22 @@ mod tests {
         assert_eq!(english_flags(v(&["--captura", "a.docx", "o.png", "--componente", "rustycalc", "--tam", "800x600"])), v(&["--screenshot", "a.docx", "o.png", "--component", "rustycalc", "--size", "800x600"]));
         assert_eq!(english_flags(v(&["--nuevo", "--", "--nuevo"])), v(&["--new", "--", "--nuevo"]));
         assert_eq!(english_flags(v(&["--new", "--dark"])), v(&["--new", "--dark"]));
+    }
+
+    #[test]
+    fn a_document_is_not_lost_under_its_picture() {
+        let d = testdir::TempDir::new("cli-order");
+        let path = |n: &str, b: &[u8]| {
+            std::fs::write(d.join(n), b).unwrap();
+            d.join(n).to_string_lossy().into_owned()
+        };
+        let (csv, png) = (path("a.csv", b"a,b\n1,2\n"), d.join("o.png").to_string_lossy().into_owned());
+        for e in [screenshot(&[png.clone(), csv.clone()]), to_file(&[path("b.pdf", b"%PDF-1.7"), csv.clone()], true)] {
+            assert!(e.is_err_and(|e| e.contains("a.csv")));
+        }
+        assert_eq!(std::fs::read(&csv).unwrap(), b"a,b\n1,2\n");
+        for ok in [png, path("old.png", b"\x89PNG\r\n"), path("old.jpg", b"\xff\xd8\xff\xe0"), path("empty", b"")] {
+            assert_eq!(keeps_documents(&ok, &[b"\x89PNG", b"\xff\xd8\xff"]), Ok(()));
+        }
     }
 }

@@ -4130,3 +4130,4 @@ Para un gráfico, elige columnas con las mismas filas, o filas con las mismas co
 1 imagen	1 Bild
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Jeder kann die Kopie lesen. Ein PDF wird beim Exportieren im Reiter Sicherheit mit einem eigenen Passwort geschützt.
 Cualquiera podrá leerlos.	Jeder kann sie lesen.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} existiert bereits und ist eine andere Art von Datei: Sie wird nicht überschrieben. Zuerst kommt das Dokument, dann das Ergebnis.
