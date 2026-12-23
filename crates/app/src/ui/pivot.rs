@@ -84,8 +84,9 @@ impl PivotPanel {
     /// Moves a field into a box.
     pub fn set(&mut self, c: usize, k: u8) {
         let d = &mut self.def;
-        if k == 3 {
-            let f = if self.numbers.get(c) == Some(&true) { Function::Sum } else { Function::Count };
+        let calculated = d.calculated(c).is_some();
+        if k == 3 || calculated {
+            let f = if calculated || self.numbers.get(c) == Some(&true) { Function::Sum } else { Function::Count };
             d.values.push(Value::new(c, f));
             return;
         }
@@ -282,6 +283,53 @@ impl App {
             return None;
         };
         Some((self.edit(|e, v| e.read_pivot(&v.workbook, sheet, k))?, field))
+    }
+    /// Makes a calculated field, or changes the one chosen in the panel.
+    pub(super) fn pivot_formula(&mut self) {
+        let (d, field) = if let Some(Panel::Pivot(p)) = &self.data.panel {
+            (p.def.clone(), Some(p.selected).filter(|f| p.def.calculated(*f).is_some()))
+        } else {
+            let Some((h, k)) = self.pivot_here() else { return self.notify("Pon el cursor en una tabla dinámica") };
+            let Some(d) = self.edit(|e, v| e.read_pivot(&v.workbook, h, k)) else { return };
+            (d, None)
+        };
+        let Some(v) = self.sheet_view() else { return };
+        let cv = ooxml::regional::current();
+        let names = din::fields(&v.workbook, &d);
+        let (name, formula) = match field {
+            Some(f) => (names[f].clone(), d.calculated_text(&v.workbook, f, cv).unwrap_or_default()),
+            None => (String::new(), "=".into()),
+        };
+        let items = vec![
+            Row::Text(1, "Nombre", 300., ""),
+            Row::Text(2, "Fórmula", 300., ""),
+            Row::Note("Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples."),
+        ];
+        let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
+            let mut d = d.clone();
+            let l = &app.sheet_view().ok_or("No hay ninguna hoja")?.workbook;
+            let k = d.set_calculated(l, field, v.text(1), v.text(2), cv)?;
+            if field.is_none() {
+                d.values.push(Value::new(k, Function::Sum));
+            }
+            app.set_pivot(d)?;
+            if let Some(Panel::Pivot(p)) = &mut app.data.panel {
+                p.selected = k;
+                p.show();
+            }
+            Ok(())
+        };
+        let mut f = Form::new("Campo calculado", items, Box::new(apply));
+        (f.width, f.labels) = (460., 90.);
+        self.open_form(f, vec![(1, name), (2, formula)]);
+    }
+    /// Takes away the calculated field chosen in the panel.
+    pub(super) fn drop_formula(&mut self) {
+        let Some((mut d, field)) = self.chosen_field() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        if let Err(m) = d.remove_calculated(&v.workbook, field).and_then(|_| self.set_pivot(d)) {
+            self.notify(m);
+        }
     }
     /// Leaves a definition in the panel, or in the table under the cursor.
     fn set_pivot(&mut self, d: Definition) -> Result<(), String> {
@@ -500,6 +548,7 @@ impl App {
             }
             Key::Char('g') if p.items.is_none() => self.pivot_groups(true),
             Key::Char('o') if p.items.is_none() => self.pivot_order(),
+            Key::Char('f') if p.items.is_none() => self.pivot_formula(),
             Key::Char('e') if p.items.is_none() => {
                 let c = p.selected;
                 self.items_of(c);
@@ -630,12 +679,19 @@ impl App {
         if items.is_none() {
             let can = def.in_groups(selected);
             let by = y0 + rows as f32 * ROW_H + 6.;
+            if def.calculated(selected).is_some() {
+                self.button(o, "Cambiar la fórmula…", lx - 6., by, 26., Action::Data(DataAction::DFormula(true)), t);
+                self.button(o, "Quitar el campo", lx - 6., by + 28., 26., Action::Data(DataAction::DFormula(false)), t);
+            } else {
             let gw = self.button(o, "Agrupar…", lx - 6., by, 26., Action::Data(DataAction::DGroups(true)), t);
             if can {
                 self.button(o, "Desagrupar", lx + gw, by, 26., Action::Data(DataAction::DGroups(false)), t);
             }
+            let mut ox = lx - 6.;
             if def.rows.contains(&selected) || def.columns.contains(&selected) {
-                self.button(o, "Ordenar…", lx - 6., by + 28., 26., Action::Data(DataAction::DOrder), t);
+                ox += self.button(o, "Ordenar…", ox, by + 28., 26., Action::Data(DataAction::DOrder), t);
+            }
+            self.button(o, "Campo calculado…", ox, by + 28., 26., Action::Data(DataAction::DFormula(true)), t);
             }
         }
         let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);

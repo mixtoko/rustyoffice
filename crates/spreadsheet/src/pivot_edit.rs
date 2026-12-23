@@ -771,6 +771,10 @@ fn xml_fields(d: &Definition, names: &[String], titles: &[String], calc: &Calc, 
             o.push_str(" dataField=\"1\"");
         }
         o.push_str(" compact=\"0\" outline=\"0\" showAll=\"0\"");
+        if d.calculated(i).is_some() {
+            o.push_str(" dragToRow=\"0\" dragToCol=\"0\" dragToPage=\"0\" defaultSubtotal=\"0\"/>");
+            continue;
+        }
         if axis == Some("axisPage") {
             o.push_str(" multipleItemSelectionAllowed=\"1\"");
         }
@@ -909,6 +913,11 @@ fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> R<Stri
     for (i, n) in names.iter().enumerate() {
         let dates = !d.units(i).is_empty();
         let _ = write!(o, "<cacheField name=\"{}\" numFmtId=\"{}\"{}>", escape(n), if dates { 14 } else { 0 }, if i >= d.width() { " databaseField=\"0\"" } else { "" });
+        if let Some(f) = d.calculated(i) {
+            o.truncate(o.len() - 1);
+            let _ = write!(o, " formula=\"{}\"/>", escape(f));
+            continue;
+        }
         match calc.raw.get(&i).or_else(|| calc.items.get(&i).filter(|_| d.by(i).is_none())) {
             Some(v) => {
                 o.push_str("<sharedItems");
@@ -961,8 +970,8 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition,
         _ => return Err("La tabla dinámica no dice de dónde salen sus datos".into()),
     };
     let cfs: Vec<&Node> = c.child("cacheFields").map(|x| x.all_items("cacheField").collect()).unwrap_or_default();
-    if cfs.iter().any(|f| f.attr("formula").is_some()) {
-        return no("tiene campos calculados");
+    if c.child("calculatedItems").is_some() {
+        return no("tiene elementos calculados");
     }
     let mut d = Definition::fresh(sheet, origin);
     // The fields of the cache have to be the columns of the source, by their header.

@@ -1053,3 +1053,14 @@ la tabla es demasiado grande	tabela jest za duża
 las formas dibujadas en las páginas de notas se pierden	kształty narysowane na stronach notatek zostają utracone
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	pozycja jest chroniona: wyłącza się to w Pozycja, rozmiar i efekty (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	rozmiar jest chroniony: wyłącza się to w Pozycja, rozmiar i efekty (F4)
+Un campo calculado solo puede ir en los valores	Pole obliczeniowe może być tylko w wartościach
+Escribe el nombre del campo	Wpisz nazwę pola
+Ese campo no es calculado	To pole nie jest obliczeniowe
+La fórmula de un campo calculado no está bien escrita	Formuła pola obliczeniowego jest źle zapisana
+La fórmula de un campo calculado se usa a sí misma	Formuła pola obliczeniowego używa samej siebie
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Formuła pola obliczeniowego używa czegoś, co nie jest polem tabeli
+La tabla dinámica tiene demasiados campos	Tabela przestawna ma za dużo pól
+Otro campo calculado usa este: quita antes el otro	Inne pole obliczeniowe używa tego: najpierw usuń tamto
+Un campo calculado no puede usar los grupos de otro	Pole obliczeniowe nie może używać grup innego pola
+Ya hay un campo que se llama así	Istnieje już pole o tej nazwie
+tiene un campo calculado en el sitio de una columna	ma pole obliczeniowe w miejscu kolumny

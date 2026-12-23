@@ -4124,6 +4124,10 @@ Posición y tamaño protegidos	Pozycja i rozmiar chronione
 Posición y tamaño sin proteger	Pozycja i rozmiar bez ochrony
 Quitar la protección de posición y tamaño	Usuń ochronę pozycji i rozmiaru
 Proteger posición y tamaño	Chroń pozycję i rozmiar
+Campo calculado…	Pole obliczeniowe…
+Campo calculado	Pole obliczeniowe
+Cambiar la fórmula…	Zmień formułę…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Jest obliczane z sum pozostałych pól w każdej komórce tabeli. Nazwę ze spacjami można ująć w pojedyncze cudzysłowy.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} już istnieje i jest plikiem innego rodzaju: nie zostanie zastąpiony. Najpierw podaje się dokument, a potem wynik.
 Guía de uso	Przewodnik
 No hay ningún tema con esas palabras	Brak tematu z tymi słowami

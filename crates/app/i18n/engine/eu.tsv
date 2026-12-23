@@ -1053,3 +1053,14 @@ la tabla es demasiado grande	taula handiegia da
 las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	posizioa babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	tamaina babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
+Un campo calculado solo puede ir en los valores	Eremu kalkulatu bat balioetan bakarrik joan daiteke
+Escribe el nombre del campo	Idatzi eremuaren izena
+Ese campo no es calculado	Eremu hori ez da kalkulatua
+La fórmula de un campo calculado no está bien escrita	Eremu kalkulatu baten formula ez dago ondo idatzita
+La fórmula de un campo calculado se usa a sí misma	Eremu kalkulatu baten formulak bere burua erabiltzen du
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Eremu kalkulatu baten formulak taulako eremua ez den zerbait erabiltzen du
+La tabla dinámica tiene demasiados campos	Taula dinamikoak eremu gehiegi ditu
+Otro campo calculado usa este: quita antes el otro	Beste eremu kalkulatu batek hau erabiltzen du: kendu lehenago bestea
+Un campo calculado no puede usar los grupos de otro	Eremu kalkulatu batek ezin ditu beste baten taldeak erabili
+Ya hay un campo que se llama así	Badago izen hori duen eremu bat
+tiene un campo calculado en el sitio de una columna	eremu kalkulatu bat du zutabe baten lekuan

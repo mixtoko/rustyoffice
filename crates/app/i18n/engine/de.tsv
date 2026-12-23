@@ -1073,3 +1073,14 @@ la tabla es demasiado grande	die Tabelle ist zu groß
 las formas dibujadas en las páginas de notas se pierden	die auf den Notizenseiten gezeichneten Formen gehen verloren
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	die Position ist geschützt: das wird in Position, Größe und Effekte (F4) aufgehoben
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	die Größe ist geschützt: das wird in Position, Größe und Effekte (F4) aufgehoben
+Un campo calculado solo puede ir en los valores	Ein berechnetes Feld kann nur bei den Werten stehen
+Escribe el nombre del campo	Geben Sie den Namen des Feldes ein
+Ese campo no es calculado	Dieses Feld ist kein berechnetes
+La fórmula de un campo calculado no está bien escrita	Die Formel eines berechneten Feldes ist nicht richtig geschrieben
+La fórmula de un campo calculado se usa a sí misma	Die Formel eines berechneten Feldes verwendet sich selbst
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Die Formel eines berechneten Feldes verwendet etwas, das kein Feld der Tabelle ist
+La tabla dinámica tiene demasiados campos	Die Pivot-Tabelle hat zu viele Felder
+Otro campo calculado usa este: quita antes el otro	Ein anderes berechnetes Feld verwendet dieses: Entfernen Sie zuerst das andere
+Un campo calculado no puede usar los grupos de otro	Ein berechnetes Feld kann die Gruppen eines anderen nicht verwenden
+Ya hay un campo que se llama así	Es gibt bereits ein Feld mit diesem Namen
+tiene un campo calculado en el sitio de una columna	sie hat ein berechnetes Feld an der Stelle einer Spalte

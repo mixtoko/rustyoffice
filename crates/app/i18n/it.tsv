@@ -4188,6 +4188,10 @@ Posición y tamaño protegidos	Posizione e dimensione protette
 Posición y tamaño sin proteger	Posizione e dimensione non più protette
 Quitar la protección de posición y tamaño	Rimuovi protezione di posizione e dimensione
 Proteger posición y tamaño	Proteggi posizione e dimensione
+Campo calculado…	Campo calcolato…
+Campo calculado	Campo calcolato
+Cambiar la fórmula…	Modifica la formula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Si calcola con le somme degli altri campi in ogni cella della tabella. Un nome con spazi può stare tra apici singoli.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} esiste già ed è un altro tipo di file: non viene sovrascritto. Prima va il documento e poi il risultato.
 Guía de uso	Guida all'uso
 No hay ningún tema con esas palabras	Nessun argomento con queste parole

@@ -107,8 +107,8 @@ impl Definition {
 }
 
 /// A value as part of the total it is compared with.
-pub(super) fn part(v: Value, of: &Acc, f: Function) -> Value {
-    match (v, of.value(f)) {
+pub(super) fn part(v: Value, of: &Value) -> Value {
+    match (v, of.clone()) {
         (Value::Num(a), Value::Num(b)) if b != 0. => Value::Num(a / b),
         (e @ Value::Error(_), _) | (_, e @ Value::Error(_)) => e,
         _ => Value::Error(crate::eval::DIV0),
@@ -118,15 +118,18 @@ pub(super) fn part(v: Value, of: &Acc, f: Function) -> Value {
 /// A leaf of an axis: its path, where it was and its values, all the other axis together.
 pub(super) type Leaf = (Box<[u32]>, u32, Vec<Acc>);
 
+/// A value of the table, by its place, with what gives each thing that was added up.
+pub(super) type ValueOf<'a> = &'a dyn Fn(usize, &dyn Fn(usize) -> Acc) -> Value;
+
 /// Sorts the leaves of an axis and takes away what is not among the biggest or smallest ones.
 /// They come sorted by the place of their items.
-pub(super) fn arrange(d: &Definition, axis: &[usize], leaves: Vec<Leaf>) -> Vec<Leaf> {
+pub(super) fn arrange(d: &Definition, axis: &[usize], leaves: Vec<Leaf>, of: ValueOf) -> Vec<Leaf> {
     if !axis.iter().any(|f| d.order.contains_key(f) || d.top.contains_key(f)) {
         return leaves;
     }
-    level(d, axis, 0, leaves)
+    level(d, axis, 0, leaves, of)
 }
-fn level(d: &Definition, axis: &[usize], at: usize, leaves: Vec<Leaf>) -> Vec<Leaf> {
+fn level(d: &Definition, axis: &[usize], at: usize, leaves: Vec<Leaf>, of: ValueOf) -> Vec<Leaf> {
     let Some(field) = axis.get(at) else { return leaves };
     // The leaves of each item of this field.
     let mut groups: Vec<Vec<Leaf>> = vec![];
@@ -137,9 +140,12 @@ fn level(d: &Definition, axis: &[usize], at: usize, leaves: Vec<Leaf>) -> Vec<Le
         }
     }
     let value = |g: &[Leaf], k: usize| -> f64 {
-        let mut a = ACC;
-        g.iter().filter_map(|x| x.2.get(k)).for_each(|x| a.join(x));
-        match a.value(d.values[k].function) {
+        let sum = |j: usize| {
+            let mut a = ACC;
+            g.iter().filter_map(|x| x.2.get(j)).for_each(|x| a.join(x));
+            a
+        };
+        match of(k, &sum) {
             Value::Num(n) => n,
             _ => f64::NAN,
         }
@@ -170,7 +176,7 @@ fn level(d: &Definition, axis: &[usize], at: usize, leaves: Vec<Leaf>) -> Vec<Le
             None => {}
         }
     }
-    groups.into_iter().flat_map(|g| level(d, axis, at + 1, g)).collect()
+    groups.into_iter().flat_map(|g| level(d, axis, at + 1, g, of)).collect()
 }
 
 /// Attributes of a `pivotField` with the order of its items.
@@ -228,7 +234,7 @@ pub(crate) fn read(l: &Workbook, d: &mut Definition, t: &Node, columns: usize) -
         let kind = x.attr("showDataAs").unwrap_or("normal");
         let own = x.child("extLst").is_some_and(|e| e.find("dataField").is_some_and(|x| x.attr("pivotShowAs").is_some()));
         let show = SHOWN.iter().find(|s| s.1 == kind && !own).ok_or("enseña los valores como diferencias, acumulados o porcentajes de otro elemento")?.0;
-        let field = x.num::<usize>("fld").filter(|f| *f < columns).ok_or("tiene un valor de un campo que no existe")?;
+        let field = x.num::<usize>("fld").filter(|f| *f < columns || d.calculated(*f).is_some()).ok_or("tiene un valor de un campo que no existe")?;
         let function = x.attr("subtotal").map_or(Some(Function::Sum), Function::from_xml).ok_or("usa una función que no se conoce aquí")?;
         // The general format is as good as none.
         let format = x.num::<u32>("numFmtId").filter(|f| *f != 0 && !(show != Show::Plain && *f == 10));

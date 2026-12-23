@@ -4124,6 +4124,10 @@ Posición y tamaño protegidos	Positie en grootte beschermd
 Posición y tamaño sin proteger	Positie en grootte niet meer beschermd
 Quitar la protección de posición y tamaño	Bescherming van positie en grootte opheffen
 Proteger posición y tamaño	Positie en grootte beschermen
+Campo calculado…	Berekend veld…
+Campo calculado	Berekend veld
+Cambiar la fórmula…	Formule wijzigen…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Het wordt berekend met de sommen van de andere velden in elke cel van de tabel. Een naam met spaties mag tussen enkele aanhalingstekens staan.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} bestaat al en is een ander soort bestand: het wordt niet overschreven. Eerst komt het document en daarna het resultaat.
 Guía de uso	Gebruikershandleiding
 No hay ningún tema con esas palabras	Geen onderwerp met die woorden

@@ -1074,3 +1074,14 @@ la tabla es demasiado grande	the table is too large
 las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	the position is protected: this is turned off in Position, size and effects (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	the size is protected: this is turned off in Position, size and effects (F4)
+Un campo calculado solo puede ir en los valores	A calculated field can only go in the values
+Escribe el nombre del campo	Type the name of the field
+Ese campo no es calculado	That field is not a calculated one
+La fórmula de un campo calculado no está bien escrita	The formula of a calculated field is not well written
+La fórmula de un campo calculado se usa a sí misma	The formula of a calculated field uses itself
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	The formula of a calculated field uses something that is not a field of the table
+La tabla dinámica tiene demasiados campos	The pivot table has too many fields
+Otro campo calculado usa este: quita antes el otro	Another calculated field uses this one: remove that one first
+Un campo calculado no puede usar los grupos de otro	A calculated field cannot use the groups of another one
+Ya hay un campo que se llama así	There is already a field with that name
+tiene un campo calculado en el sitio de una columna	it has a calculated field in the place of a column

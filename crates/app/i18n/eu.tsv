@@ -4124,6 +4124,10 @@ Posición y tamaño protegidos	Posizioa eta tamaina babestuta
 Posición y tamaño sin proteger	Posizioa eta tamaina babesik gabe
 Quitar la protección de posición y tamaño	Kendu posizioaren eta tamainaren babesa
 Proteger posición y tamaño	Babestu posizioa eta tamaina
+Campo calculado…	Eremu kalkulatua…
+Campo calculado	Eremu kalkulatua
+Cambiar la fórmula…	Aldatu formula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Beste eremuek taulako gelaxka bakoitzean batzen dutenarekin kalkulatzen da. Zuriuneak dituen izen bat komatxo bakunen artean joan daiteke.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.
 Guía de uso	Erabilera-gida
 No hay ningún tema con esas palabras	Ez dago hitz horiek dituen gairik

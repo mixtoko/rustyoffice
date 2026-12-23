@@ -1073,3 +1073,14 @@ la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la position est protégée : cela se retire dans Position, taille et effets (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la taille est protégée : cela se retire dans Position, taille et effets (F4)
+Un campo calculado solo puede ir en los valores	Un champ calculé ne peut aller que dans les valeurs
+Escribe el nombre del campo	Saisissez le nom du champ
+Ese campo no es calculado	Ce champ n’est pas calculé
+La fórmula de un campo calculado no está bien escrita	La formule d’un champ calculé est mal écrite
+La fórmula de un campo calculado se usa a sí misma	La formule d’un champ calculé s’utilise elle-même
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	La formule d’un champ calculé utilise quelque chose qui n’est pas un champ du tableau
+La tabla dinámica tiene demasiados campos	Le tableau croisé dynamique a trop de champs
+Otro campo calculado usa este: quita antes el otro	Un autre champ calculé utilise celui-ci : supprimez d’abord l’autre
+Un campo calculado no puede usar los grupos de otro	Un champ calculé ne peut pas utiliser les groupes d’un autre
+Ya hay un campo que se llama así	Il existe déjà un champ de ce nom
+tiene un campo calculado en el sitio de una columna	il a un champ calculé à la place d’une colonne

@@ -9,6 +9,8 @@ use std::cmp::Ordering;
 mod pivot_groups;
 pub use pivot_groups::{unit_name, By, Extra};
 pub(crate) use pivot_groups::{group_xml, read_groups, MAX_IN_ALL};
+#[path = "pivot_calculated.rs"]
+mod pivot_calculated;
 #[path = "pivot_values.rs"]
 mod pivot_values;
 pub use pivot_values::{titles, Data, Order, Show, Top};
@@ -465,14 +467,20 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     if d.values.len() > MAX_VALUES {
         return Err("Una tabla dinámica admite 256 valores como mucho".into());
     }
-    if d.on_axes().any(|c| c >= d.len()) || d.values.iter().any(|v| v.field >= d.width()) {
+    if d.on_axes().any(|c| c >= d.len()) || d.values.iter().any(|v| v.field >= d.width() && d.calculated(v.field).is_none()) {
         return Err(GONE.into());
     }
+    if d.on_axes().any(|c| d.calculated(c).is_some()) {
+        return Err("Un campo calculado solo puede ir en los valores".into());
+    }
+    let program = pivot_calculated::Program::new(l, d, d.values.iter().map(|v| v.field))?;
     let names = fields(l, d);
     let (r, cn, kn) = (d.rows.len(), d.columns.len(), d.values.len());
+    // What is added up: the values, and after them the columns that the calculated ones use.
+    let kt = kn + program.columns.len();
     // Fields that have to be read as items: those on the axes and those with hidden items; and
     // the ones of the groups, which are of the file even if they are nowhere.
-    let mut used: Vec<usize> = d.on_axes().chain(d.hidden.iter().filter(|x| !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0)).chain(d.grouped.keys().copied()).chain(d.width()..d.len()).collect();
+    let mut used: Vec<usize> = d.on_axes().chain(d.hidden.iter().filter(|x| !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0)).chain(d.grouped.keys().copied()).chain((d.width()..d.len()).filter(|c| d.calculated(*c).is_none())).collect();
     used.sort_unstable();
     used.dedup();
     let used_pos = |c: usize| used.binary_search(&c).unwrap_or(0);
@@ -485,12 +493,12 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let mu = which.len();
     let mut codes: Vec<u32> = Vec::with_capacity(total * mu);
     let mut internal: Vec<Codes> = (0..mu).map(|_| Codes::default()).collect();
-    let mut nums: Vec<f64> = Vec::with_capacity(total * kn);
-    let mut full: Vec<bool> = Vec::with_capacity(total * kn);
-    let mut cols: Vec<(u32, usize, bool)> = which.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().enumerate().map(|(k, v)| (o.c0 + v.field as u32, k, true))).collect();
+    let mut nums: Vec<f64> = Vec::with_capacity(total * kt);
+    let mut full: Vec<bool> = Vec::with_capacity(total * kt);
+    let mut cols: Vec<(u32, usize, bool)> = which.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().map(|v| v.field).chain(program.columns.iter().copied()).enumerate().filter(|x| x.1 < d.width()).map(|(k, f)| (o.c0 + f as u32, k, true))).collect();
     cols.light_sort_by_key(|x| x.0);
     let mut row_u = vec![0u32; mu];
-    let mut row_v = vec![(f64::NAN, false); kn];
+    let mut row_v = vec![(f64::NAN, false); kt];
     for f in fa..=fb {
         let cells = h.row(f);
         for (c, j, value) in &cols {
@@ -566,12 +574,20 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         let next = accs.len();
         let k = *even_pages.entry((a, b)).or_insert(next);
         if k == next {
-            accs.extend(std::iter::repeat_n(ACC, kn));
+            accs.extend(std::iter::repeat_n(ACC, kt));
         }
-        for v in 0..kn {
-            accs[k + v].set(nums[i * kn + v], full[i * kn + v]);
+        for v in 0..kt {
+            accs[k + v].set(nums[i * kt + v], full[i * kt + v]);
         }
     }
+    // What a value is with all that was added up for it.
+    let value_of = |k: usize, sum: &dyn Fn(usize) -> Acc| -> Value {
+        let v = &d.values[k];
+        if d.calculated(v.field).is_none() {
+            return sum(k).value(v.function);
+        }
+        program.value(l, d.sheet, v.field, &|i| sum(kn + i).sum)
+    };
     // The leaves, in order.
     let sort = |m: HashMap<Box<[u32]>, u32>, axis: &[usize], pages: &mut HashMap<(u32, u32), usize>, of: fn(&(u32, u32)) -> u32| {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
@@ -580,14 +596,14 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         // Numbers may be missing, of the leaves already taken away.
         let ids = v.iter().map(|x| x.1 as usize + 1).max().unwrap_or(0);
         if axis.iter().any(|f| d.order.contains_key(f) || d.top.contains_key(f)) {
-            let mut sums = vec![ACC; ids * kn];
+            let mut sums = vec![ACC; ids * kt];
             for (p, k) in pages.iter() {
-                for j in 0..kn {
-                    sums[of(p) as usize * kn + j].join(&accs[k + j]);
+                for j in 0..kt {
+                    sums[of(p) as usize * kt + j].join(&accs[k + j]);
                 }
             }
-            let leaves = v.into_iter().map(|(p, i)| (p, i, sums[i as usize * kn..(i as usize + 1) * kn].to_vec())).collect();
-            v = pivot_values::arrange(d, axis, leaves).into_iter().map(|x| (x.0, x.1)).collect();
+            let leaves = v.into_iter().map(|(p, i)| (p, i, sums[i as usize * kt..(i as usize + 1) * kt].to_vec())).collect();
+            v = pivot_values::arrange(d, axis, leaves, &value_of).into_iter().map(|x| (x.0, x.1)).collect();
         }
         let mut new = vec![u32::MAX; ids];
         for (p, x) in v.iter().enumerate() {
@@ -598,6 +614,10 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         }
         (v.into_iter().map(|x| x.0).collect::<Vec<_>>(), new)
     };
+    // To put them in order the calculated fields are computed for each one.
+    if !d.order.is_empty() || !d.top.is_empty() {
+        program.check(row_leaves.len().max(col_leaves.len()))?;
+    }
     let before = even_pages.len();
     let (row_paths, nf) = sort(row_leaves, &d.rows, &mut even_pages, |p| p.0);
     if even_pages.len() < before {
@@ -663,6 +683,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         v.light_sort_by(Item::compare);
         (*c, v)
     });
+    program.check(data_width * data_height + row_paths.len() + col_paths.len())?;
     let mut c = Calc { raw: ooxml::light_sort::small_map(raw), items: items.clone(), ..Default::default() };
     let p = d.filters.len() as u32;
     c.page_idx = if p > 0 { p + 1 } else { 0 };
@@ -770,34 +791,38 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let y1 = y0 + 1 + header;
     let nrows = if vf.is_empty() && r == 0 { 1 } else { vf.len() };
     let mut before: Option<Vec<u32>> = None;
-    let mut row_acc: Vec<Acc> = vec![ACC; col_paths.len().max(1) * kn];
+    let mut row_acc: Vec<Acc> = vec![ACC; col_paths.len().max(1) * kt];
     // What the parts are of: the whole of each column leaf, and of the table.
     let leaves = col_paths.len();
     let mut whole: Vec<Acc> = vec![];
     if d.values.iter().any(|v| v.show != Show::Plain) {
-        whole = vec![ACC; leaves.max(1) * kn];
+        whole = vec![ACC; leaves.max(1) * kt];
         for (hc, k) in by_row.iter().flatten() {
-            for v in 0..kn {
-                whole[*hc as usize * kn + v].join(&accs[k + v]);
+            for v in 0..kt {
+                whole[*hc as usize * kt + v].join(&accs[k + v]);
             }
         }
     }
     let all = (0, leaves.max(1));
     let across = |list: &[Acc], (a, b): (usize, usize), k: usize| {
-        let mut t = ACC;
-        (a..b).for_each(|hc| t.join(&list[hc * kn + k]));
-        t
+        value_of(k, &|j| {
+            let mut t = ACC;
+            (a..b).for_each(|hc| t.join(&list[hc * kt + j]));
+            t
+        })
     };
+    const NONE: Value = Value::Num(0.);
     let span = |ni: usize| vc.get(ni).map_or(all, |n| side(n, leaves));
     // The same in all the rows: what each column is compared with, unless it is its row.
-    let of_column: Vec<Acc> = {
-        let general: Vec<Acc> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfTotal { across(&whole, all, k) } else { ACC }).collect();
+    let of_column: Vec<Value> = {
+        let general: Vec<Value> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfTotal { across(&whole, all, k) } else { NONE }).collect();
         columns.iter().map(|(ni, k)| match d.values[*k].show {
-            Show::OfTotal => general[*k],
+            Show::OfTotal => general[*k].clone(),
             Show::OfColumn => across(&whole, span(*ni), *k),
-            Show::Plain | Show::OfRow => ACC,
+            Show::Plain | Show::OfRow => NONE,
         }).collect()
     };
+    let formats: Vec<Option<usize>> = d.values.iter().map(|v| d.format_of(&names, v.field)).collect();
     for y in 0..nrows {
         let row = y1 + y as u32;
         let node = vf.get(y);
@@ -843,36 +868,34 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         for hf in fa..fb {
             for (hc, k) in &by_row[hf] {
                 any[*hc as usize] = true;
-                for v in 0..kn {
-                    row_acc[*hc as usize * kn + v].join(&accs[k + v]);
+                for v in 0..kt {
+                    row_acc[*hc as usize * kt + v].join(&accs[k + v]);
                 }
             }
         }
         // The whole row, for the values that are a part of it.
-        let of_row: Vec<Acc> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfRow { across(&row_acc, all, k) } else { ACC }).collect();
+        let of_row: Vec<Value> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfRow { across(&row_acc, all, k) } else { NONE }).collect();
         for (x, (ni, k)) in columns.iter().enumerate() {
             let (ca, cb) = span(*ni);
             if !any[ca..cb].contains(&true) {
                 continue;
             }
-            let mut a = ACC;
-            for hc in ca..cb {
-                a.join(&row_acc[hc * kn + k]);
-            }
             let of = &d.values[*k];
             let f = of.function;
-            let mut v = a.value(f);
-            if f == Count && a.full == 0 {
+            let mut v = across(&row_acc, (ca, cb), *k);
+            // A calculated one is always worth its formula.
+            let counts = f == Count && d.calculated(of.field).is_none();
+            if counts && v == NONE {
                 continue;
             }
             let strong = bold || matches!(vc.get(*ni), Some(Node::General) | Some(Node::Group { folded: false, .. }));
             match of.show {
                 Show::Plain => {}
-                Show::OfRow => v = pivot_values::part(v, &of_row[*k], f),
-                Show::OfTotal | Show::OfColumn => v = pivot_values::part(v, &of_column[x], f),
+                Show::OfRow => v = pivot_values::part(v, &of_row[*k]),
+                Show::OfTotal | Show::OfColumn => v = pivot_values::part(v, &of_column[x]),
             }
             let number = of.number_format();
-            let fmt = (number.is_none() && !matches!(f, Count | CountNums)).then_some(of.field);
+            let fmt = formats[*k].filter(|_| number.is_none() && !matches!(f, Count | CountNums));
             put(row, (lab + x) as u32, v, Mark { bold: strong, format: fmt, number });
         }
     }
