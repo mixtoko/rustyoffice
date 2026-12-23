@@ -710,7 +710,7 @@ pub fn class(p: &Path) -> Class {
     }
     match ext.as_str() {
         "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg" | "fodg" | "ppt" | "pps"
-        | "rtf" | "fodt" | "fods" | "fodp" => Class::Foreign,
+        | "rtf" | "fodt" | "fods" | "fodp" | "odm" => Class::Foreign,
         _ => Class::Unknown,
     }
 }

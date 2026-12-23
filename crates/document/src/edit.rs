@@ -51,6 +51,7 @@ pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
 mod linked;
+mod join;
 pub use linked::BoxLinks;
 mod fontwork;
 pub use fontwork::NewFontwork;

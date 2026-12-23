@@ -34,6 +34,10 @@ fn is_list_header(e: &E) -> bool {
 }
 
 pub fn read(b: &[u8]) -> Result<Doc, String> {
+    read_changed(b, &mut |_| {})
+}
+/// Reads a document after changing its content.
+pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, String> {
     let plain = {
         let begin = &b[..b.len().min(512)];
         let s = String::from_utf8_lossy(begin);
@@ -73,7 +77,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         let (s, m) = other_ones.join().unwrap_or_default();
         (c, s, m)
     });
-    let content = content?;
+    let mut content = content?;
+    change(&mut content);
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
     l.bytes = Some(b);

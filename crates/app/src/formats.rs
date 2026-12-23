@@ -31,7 +31,7 @@ fn is_rtf(p: &Path) -> bool {
 }
 /// Formats the app opens but does not save its edits to.
 pub fn read_only(p: &Path) -> bool {
-    legacy(p) || matches!(extension(p).as_str(), "rtf" | "pdf") || pdf(p)
+    legacy(p) || matches!(extension(p).as_str(), "rtf" | "pdf") || pdf(p) || crate::master::is_master(p)
 }
 
 /// A PDF, by content: opened in RustyDraw as a drawing, never written over.
@@ -93,7 +93,7 @@ pub fn odf(p: &Path) -> Option<odf::Kind> {
         return Some(t);
     }
     let ext = extension(p);
-    if begin.starts_with(b"PK") && matches!(ext.as_str(), "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg") {
+    if begin.starts_with(b"PK") && matches!(ext.as_str(), "odt" | "ott" | "odm" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg") {
         // `mimetype` compressed, or not first: the ZIP has to be opened.
         let m = Package::open(p).ok()?.part("mimetype").ok()?;
         let m = String::from_utf8_lossy(&m);
@@ -211,6 +211,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
             let b = crate::encrypted::open_odf(p, b)?;
             crate::modify::note(|| encryption::modify::Modify::from_odf(&b));
             let c = match t {
+                odf::Kind::Text if odf::text::is_master(&b) || extension(p) == "odm" => return crate::master::read(p, &b).map_err(|e| format!("{FOREIGN}{e}")),
                 odf::Kind::Text => odf::text::to_docx(&b),
                 odf::Kind::Sheet => odf::sheets::to_xlsx(&b),
                 odf::Kind::Presentation | odf::Kind::Drawing => odf::slides::to_pptx(&b),
@@ -272,6 +273,10 @@ pub fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
 pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     if legacy(target) {
         return Err("los formatos antiguos de Office no se escriben: usa Guardar como".into());
+    }
+    // Its chapters are other files: written here, they would be lost.
+    if crate::master::is_master(target) {
+        return Err("un documento maestro no se cambia: usa Guardar como para hacer otro documento".into());
     }
     if FLAT_ODF.contains(&extension(target).as_str()) {
         return Err("no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg".into());
@@ -384,7 +389,7 @@ fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
 pub fn to_ooxml(name: &str) -> String {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     match ext.to_lowercase().as_str() {
-        "odt" | "ott" | "fodt" | "doc" | "dot" | "rtf" | "txt" | "text" | "log" | "md" | "markdown" | "mkd" | "html" | "htm" | "xhtml" => format!("{base}.docx"),
+        "odt" | "ott" | "fodt" | "odm" | "doc" | "dot" | "rtf" | "txt" | "text" | "log" | "md" | "markdown" | "mkd" | "html" | "htm" | "xhtml" => format!("{base}.docx"),
         "ods" | "ots" | "fods" | "xls" | "xlt" | "xlsb" => format!("{base}.xlsx"),
         "odp" | "otp" | "fodp" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
         _ => name.to_string(),

@@ -12,6 +12,8 @@ mod indents;
 mod linked;
 mod looks;
 mod marks;
+mod master;
+pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
 pub(crate) mod properties;
 mod model;
 mod named_sections;

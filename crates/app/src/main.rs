@@ -25,6 +25,7 @@ mod modify;
 mod outside;
 mod package;
 mod pdf_open;
+mod master;
 mod templates;
 mod platform;
 mod recent;
