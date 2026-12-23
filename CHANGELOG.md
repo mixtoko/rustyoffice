@@ -65,6 +65,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
 
 ### Added
+- **Image maps** (Format > Image Map…, in RustyWriter, RustyImpress and RustyDraw): areas of a picture, drawn over it as rectangles, circles or
+  polygons, that lead to a web page, an email, a bookmark or a slide. They work in the text, in the slide show, in PDF and in HTML, and go to
+  LibreOffice and back; in the formats of Office only this suite sees them.
+- **RustyImpress and RustyDraw: colours of a picture replaced** (Format > Replace Colours…), up to four at once, taken from the picture with a
+  click, each with its tolerance, by another colour or by nothing, seeing how it is left.
+- **Versions of a document** (File > Versions…) in OpenDocument files, as in LibreOffice: one is saved with a comment, opened as a new document
+  or deleted. **Those a file brings are kept when it is saved**; until now they were lost.
 - **RustyCalc: Insert > Fontwork**, as in the other applications. The WordArt of a workbook is seen bent and with the paint of its letters,
   instead of flat, and it goes to ODS and comes back.
 - **RustyWriter and RustyCalc: signature lines** (Insert > Signature Line…), with the name, the job title, the email and the instructions of who

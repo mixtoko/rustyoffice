@@ -1196,3 +1196,12 @@ el documento no tiene texto	il documento non ha testo
 no hay más capítulos	non ci sono altri capitoli
 El documento maestro ha cambiado.	Il documento master è cambiato.
 El documento no tiene texto.	Il documento non ha testo.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Le aree con collegamento delle immagini non vengono salvate in RTF.
+Esta versión no se puede leer.	Questa versione non si può leggere.
+La lista de versiones del documento está dañada.	L'elenco delle versioni del documento è danneggiato.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Le versioni precedenti del documento si conservano solo nel suo stesso formato OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Non è stato possibile conservare le versioni del documento.
+No se ha podido escribir la imagen	Non è stato possibile scrivere l'immagine
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Si cambiano solo i colori delle immagini a punti, come PNG o JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	alcune aree con collegamento di un'immagine non si conservano: sono troppe o non si capiscono
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Alcune aree con collegamento di un'immagine non si conservano: sono troppe o non si capiscono.

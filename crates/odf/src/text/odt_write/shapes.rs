@@ -62,13 +62,13 @@ fn move_by(f: &mut Shape, dx: Emu, dy: Emu) {
     }
 }
 
-/// Pictures of a shape, and which of them are cropped.
+/// Pictures of a shape, and of which of them the size matters: those cropped or with areas.
 fn pictures(f: &Shape, v: &mut Vec<(usize, bool)>) {
     if let Some(Fill::Image { middle, .. }) = &f.fill {
         v.push((*middle, false));
     }
     match &f.kind {
-        Kind::Image { middle, clip } => v.push((*middle, clip.iter().any(|c| *c != 0.))),
+        Kind::Image { middle, clip } => v.push((*middle, clip.iter().any(|c| *c != 0.) || f.map.is_some())),
         Kind::Group(h) => h.iter().for_each(|h| pictures(h, v)),
         _ => {}
     }

@@ -157,7 +157,7 @@ impl App {
         if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
-        if !p.is_modified() && !self.damaged() {
+        if !p.is_modified() && !self.damaged() && self.shared.files.version.is_none() {
             self.notify("No hay cambios que guardar");
             return self.after();
         }
@@ -476,6 +476,7 @@ impl App {
         let (key, chosen) = self.take_pending_password();
         let mut lighter = self.shared.files.lighter.take();
         let lightening = lighter.is_some();
+        let version = self.shared.files.version.take().filter(|v| self.tabs.get(self.current).is_some_and(|p| p.id == v.0) && !copying).map(|v| v.1);
         let p = self.tabs.get_mut(self.current)?;
         let mut wanted = p.modify.for_save(chosen);
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
@@ -485,6 +486,13 @@ impl App {
         let r = (|| -> Result<bool, String> {
             // Already in the format of the file, if there was something to do while it was checked.
             let mut done = None;
+            // Nothing else has changed: the file stays as it is, and so does what it keeps of itself.
+            if let Some(c) = version.as_ref().filter(|_| p.path == path && !p.is_modified()) {
+                let b = odf::versions::change(&crate::formats::opendocument(&path)?, c)?;
+                let b = super::modify::write(b, &mut wanted, &mut lost)?;
+                ooxml::save_atomic(&path, &crate::encrypted::seal(key.as_ref(), b)?).map_err(|e| e.to_string())?;
+                return Ok(true);
+            }
             let ooxml = match &mut p.view {
                 View::Sheet(v) => {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
@@ -563,6 +571,10 @@ impl App {
                 Some(r) => r?,
                 None => super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?,
             };
+            let b = match &version {
+                Some(c) if odf::kind(&b).is_some() => odf::versions::change(&b, c)?,
+                _ => b,
+            };
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;
             let b = crate::encrypted::seal(key.as_ref(), b)?;
@@ -593,7 +605,12 @@ impl App {
                 p.modify.saved(wanted);
                 let note = match crate::formats::warn_once(&path, &lost) {
                     Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
-                    None => "Guardado".into(),
+                    None => match &version {
+                        Some(odf::versions::Change::Add(_)) => "Versión guardada",
+                        Some(odf::versions::Change::Remove(_)) => "Versión borrada",
+                        None => "Guardado",
+                    }
+                    .into(),
                 };
                 p.note = Some(super::impress::redact::warned(p, note));
                 if p.path == path {

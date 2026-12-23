@@ -1837,6 +1837,10 @@ impl OdtWriter<'_> {
         let z = self.z_index(im.anchor.as_ref(), n);
         let called = if im.name.is_empty() { format!("{}{n}", ooxml::word("Imagen")) } else { xml_escape(&im.name).to_string() };
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        if let Some(m) = &im.map {
+            let natural = self.d.media.get(im.middle).and_then(|m| crate::sheets::natural(&m.1));
+            o.push_str(&m.odf(natural.unwrap_or((im.width as f64, im.height as f64))));
+        }
         if !im.description.is_empty() {
             let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
         }

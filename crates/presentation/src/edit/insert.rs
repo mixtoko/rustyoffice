@@ -94,6 +94,13 @@ impl Editor {
     /// Another picture in the place of the one of a shape: the same middle, as big as fits in its
     /// box; the crop goes, and everything else (line, effects, animations) stays.
     pub fn change_image(&mut self, i: usize, id: u32, b: Vec<u8>, ext: &str, size: (u32, u32)) -> R<()> {
+        self.swap_image(i, id, b, ext, Some(size))
+    }
+    /// The same picture with other colours: its place and its crop stay.
+    pub fn recolor_image(&mut self, i: usize, id: u32, b: Vec<u8>, ext: &str) -> R<()> {
+        self.swap_image(i, id, b, ext, None)
+    }
+    fn swap_image(&mut self, i: usize, id: u32, b: Vec<u8>, ext: &str, size: Option<(u32, u32)>) -> R<()> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.load(i)?;
         let is_picture = |f: &Elem| f.is("pic") && f.child("blipFill").and_then(|b| b.child("blip")).is_some();
@@ -108,13 +115,15 @@ impl Editor {
             let pa = prefix(&mut x.0.root, A, "a");
             let mut f = Self::shape_mut(&mut x.0, id)?.clone();
             let fill = f.child_mut("blipFill").ok_or("eso no es una imagen")?;
-            fill.remove("srcRect");
+            if size.is_some() {
+                fill.remove("srcRect");
+            }
             let blip = fill.child_mut("blip").ok_or("eso no es una imagen")?;
             blip.remove_attr(&format!("{rp}:link"));
             blip.set_attr(&format!("{rp}:embed"), &rid);
             // The drawing some pictures carry besides (SVG) was of the other one.
             blip.remove("extLst");
-            if let Some(g) = stroke::xf_of(&f) {
+            if let Some((g, size)) = stroke::xf_of(&f).zip(size) {
                 let k = (g.w / size.0.max(1) as f32).min(g.h / size.1.max(1) as f32);
                 let (w, h) = (size.0.max(1) as f32 * k, size.1.max(1) as f32 * k);
                 if w > 0. && h > 0. {

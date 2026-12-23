@@ -638,8 +638,15 @@ pub struct Object {
     /// What it asks for around its box if it goes in the line, as for a shadow: top, right, bottom
     /// and left.
     pub around: [f32; 4],
+    /// Areas of a picture with a link.
+    pub map: Option<Box<ooxml::image_map::ImageMap>>,
 }
 impl Object {
+    /// Where those areas are in its box, in the order to look, and where they lead.
+    pub fn areas(&self) -> Vec<([f32; 4], Arc<str>)> {
+        let flip = if let Drawing::Placed(_, _, f) = &self.drawing { [f.0, f.1] } else { [false; 2] };
+        self.map.as_ref().map_or(vec![], |m| m.links(self.width, self.height, self.drawing.turn(), flip))
+    }
     /// The room it takes in the line beyond its box: top, right, bottom and left.
     pub fn room(&self) -> [f32; 4] {
         let (x, y) = self.overhang();

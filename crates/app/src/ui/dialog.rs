@@ -64,6 +64,8 @@ pub(super) enum Act {
     Button(u8),
     /// Something done to a grid of cells.
     Grid(u8, GridOp),
+    /// Over the picture of the dialog (`shared::image_map`).
+    Board,
     Accept,
     Cancel,
     /// Opens a dialog from a menu.
@@ -184,6 +186,8 @@ pub(super) enum Control {
     Chart(Box<ooxml::chart::Chart>, f32, f32, f32),
     /// Cells to type in.
     Grid(Box<grid::Grid>),
+    /// A picture to draw over.
+    Board(std::rc::Rc<std::cell::RefCell<super::shared::image_map::Board>>),
     /// Rows inside a column of that width, next to the rest.
     Column(f32, Vec<Vec<Control>>),
 }
@@ -627,7 +631,7 @@ impl App {
         }
         let Some(mut d) = self.dialog.take() else { return };
         match a {
-            Act::Nothing | Act::Open(_) | Act::DataMenu | Act::List | Act::Value(_) | Act::Do(_) | Act::DoSheet(_) | Act::Name(_) | Act::Calc(_) => {}
+            Act::Nothing | Act::Board | Act::Open(_) | Act::DataMenu | Act::List | Act::Value(_) | Act::Do(_) | Act::DoSheet(_) | Act::Name(_) | Act::Calc(_) => {}
             Act::Accept => {
                 self.dialog = Some(d);
                 return self.accept_dialog();
@@ -865,6 +869,7 @@ impl App {
             Control::Folded { starts, .. } => starts.len() as f32 * 28. + 2.,
             Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
+            Control::Board(b) => b.borrow().size.1,
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
         }
@@ -1033,6 +1038,7 @@ impl App {
             Control::SlicerStyle(..) => 198.,
             Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
+            Control::Board(b) => b.borrow().size.0 + 8.,
             Control::Column(a, _) => *a,
         }
     }
@@ -1562,6 +1568,11 @@ impl App {
             Control::Grid(g) => {
                 let w = g.width();
                 self.paint_grid(o, d, *g, xx, yy, t);
+                w + 8.
+            }
+            Control::Board(b) => {
+                let w = b.borrow().size.0;
+                self.paint_board(o, &b, (xx, yy), t);
                 w + 8.
             }
             Control::Figure { prst, side } => {

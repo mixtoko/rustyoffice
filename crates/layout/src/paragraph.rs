@@ -654,6 +654,8 @@ impl Engine<'_> {
             }
             (xs, ws)
         });
+        // The links of the areas of the pictures.
+        let mut areas = vec![];
         for (k, a) in at.iter().enumerate() {
             let (x, w) = visual.as_ref().map_or_else(|| place(k), |v| (v.0[k], v.1[k]));
             let first = l.d.cmds.len();
@@ -683,6 +685,7 @@ impl Engine<'_> {
                     let [_, _, below, before] = o.room();
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
+                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [left + x, top + y, w, h], target }));
                     l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn() });
                     empty(&mut l, w, After::Nothing);
                 }
@@ -787,6 +790,8 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::ScreenOnly(false));
             }
         }
+        // Over the link of the whole picture.
+        l.d.links.append(&mut areas);
         for (a, b, c, k) in leaders {
             let at = &v[k];
             let f = self.f.shape_text(&at.face, &c.to_string());
