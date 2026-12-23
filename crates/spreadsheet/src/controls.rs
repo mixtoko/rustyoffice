@@ -5,9 +5,10 @@ use crate::eval::{cell_value, Value};
 use crate::objects::bbox;
 use crate::{Anchor, Point, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::form_controls::well_formed;
-use ooxml::tree::{Child, Tree};
+use ooxml::tree::{Child, Elem, Tree};
 use std::sync::Arc;
 
+pub use crate::controls_edit::{corners, KINDS};
 pub use ooxml::form_controls::{Control, Kind, State};
 
 /// Where it is: its cells and the pixels in them.
@@ -38,6 +39,10 @@ impl Workbook {
             return None;
         }
         read(f).or_else(|| read(&self.names.iter().find(|n| n.name.eq_ignore_ascii_case(f.trim()))?.formula)).filter(|r| r.0 < self.sheets.len())
+    }
+    /// The cells a control says, as a user would write them.
+    pub(crate) fn control_place(&self, i: usize, f: &str) -> Option<(usize, Range)> {
+        self.control_range(i, f)
     }
     fn control_cell(&self, i: usize, link: &str) -> Option<(usize, u32, u32)> {
         self.control_range(i, link).map(|(h, r)| (h, r.f0, r.c0))
@@ -79,6 +84,13 @@ impl Workbook {
             _ => c.chosen,
         }
     }
+    /// How many a list has: the rows of its cells.
+    pub fn control_count(&self, i: usize, c: &Control) -> u32 {
+        self.control_range(i, &c.source).map_or(0, |(h, r)| {
+            // Of a whole column, only the ones with something.
+            if r.f1 == MAX_ROWS - 1 { self.sheets[h].used.0.saturating_sub(r.f0) } else { r.f1 - r.f0 + 1 }
+        })
+    }
     /// What a list has, up to `max` from the one that comes after `skip`.
     pub fn control_items(&self, i: usize, c: &Control, skip: u32, max: u32) -> Vec<String> {
         let Some((h, r)) = self.control_range(i, &c.source) else { return vec![] };
@@ -86,13 +98,6 @@ impl Workbook {
         let h = &self.sheets[h];
         (from..=r.f1).take(max as usize).map(|f| self.visible(h, f, r.c0)).collect()
     }
-}
-
-/// Whether a sheet has controls, or those of another one read or change its cells: its cells
-/// cannot change places, because what the controls say does not follow them.
-pub(crate) fn tied(l: &Workbook, i: usize) -> bool {
-    let to = |k: usize, f: &str| f.contains('!') && l.control_range(k, f).is_some_and(|r| r.0 == i);
-    l.sheets.iter().enumerate().any(|(k, h)| !h.controls.is_empty() && (k == i || h.controls.iter().any(|c| to(k, &c.link) || to(k, &c.source))))
 }
 
 impl Editor {
@@ -111,8 +116,8 @@ impl Editor {
         if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }
-        let (p, group) = (c.anchor, c.group);
-        self.whole(l, (i, Range::single(p[2].min(MAX_ROWS - 1), p[0].min(MAX_COLS - 1))), |_, l| {
+        let group = c.group;
+        self.whole(l, (i, spot(c)), |_, l| {
             let v = Arc::make_mut(&mut Arc::make_mut(&mut l.sheets[i]).controls);
             if radio {
                 v.iter_mut().filter(|x| x.kind == Kind::Radio && x.group == group).for_each(|x| x.state = State::Off);
@@ -125,48 +130,118 @@ impl Editor {
         Ok(true)
     }
 
-    /// Writes how the check boxes and the option buttons are now.
+    /// Chooses the one in place `n` of a list, from 1, or puts a bar in `n`, within its limits:
+    /// its cell changes. `false` if nothing does. One step to undo.
+    pub fn set_control(&mut self, l: &mut Workbook, i: usize, k: usize, n: i64) -> R<bool> {
+        let v = l.sheets.get(i).ok_or("No existe esa hoja")?.controls.clone();
+        let Some(c) = v.get(k) else { return Ok(false) };
+        let (n, now) = match c.kind {
+            Kind::List | Kind::Drop if !c.multi => (n.clamp(0, l.control_count(i, c).into()), l.control_choice(i, c) as f64),
+            Kind::Spin | Kind::Scroll => {
+                let [val, min, max] = c.value.map(i64::from);
+                (n.clamp(min, max.max(min)), l.control_number(i, c).unwrap_or(val as f64))
+            }
+            _ => return Ok(false),
+        };
+        if n as f64 == now {
+            return Ok(false);
+        }
+        if let Some((h, f, x)) = l.control_cell(i, &c.link) {
+            self.change(l, h, vec![(f, x, Some(Content::from_value(Value::Num(n as f64))), None)], Range::single(f, x))?;
+            return Ok(true);
+        }
+        if l.sheets[i].protected {
+            return Err("La hoja está protegida".into());
+        }
+        self.whole(l, (i, spot(c)), |_, l| {
+            let c = &mut Arc::make_mut(&mut Arc::make_mut(&mut l.sheets[i]).controls)[k];
+            if matches!(c.kind, Kind::List | Kind::Drop) { c.chosen = n as u32 } else { c.value[0] = n as i32 }
+            Ok(())
+        })?;
+        Ok(true)
+    }
+
+    /// Writes what the controls have now, in their drawing and in their parts.
     pub(crate) fn sync_controls(&mut self, l: &Workbook) -> R<()> {
         for (i, h) in l.sheets.iter().enumerate() {
-            let list: Vec<(&Control, State)> = h.controls.iter().enumerate().filter(|(_, c)| matches!(c.kind, Kind::Check | Kind::Radio)).map(|(k, c)| (c, l.control_state(i, k))).collect();
+            // The name in the drawing and in the part, what it is when nothing is said, and what
+            // it is now in one and in the other.
+            type Said = (&'static str, &'static str, [&'static str; 2], [String; 2]);
+            let said = |(k, c): (usize, &Control)| -> Option<Said> {
+                Some(match c.kind {
+                    Kind::Check | Kind::Radio => {
+                        let s = l.control_state(i, k);
+                        ("Checked", "checked", [State::Off.code(), State::Off.word()], [s.code().into(), s.word().into()])
+                    }
+                    Kind::List | Kind::Drop if !c.multi => {
+                        let n = l.control_choice(i, c).to_string();
+                        ("Sel", "sel", ["0"; 2], [n.clone(), n])
+                    }
+                    Kind::Spin | Kind::Scroll => {
+                        // What the cell has may not be a place of the bar.
+                        let n = l.control_number(i, c).filter(|n| (c.value[1] as f64..=c.value[2] as f64).contains(n)).map_or(c.value[0], |n| n as i32).to_string();
+                        ("Val", "val", ["0"; 2], [n.clone(), n])
+                    }
+                    _ => return None,
+                })
+            };
+            let list: Vec<(&Control, Said)> = h.controls.iter().enumerate().filter_map(|x| Some((x.1, said(x)?))).collect();
             if list.is_empty() {
                 continue;
             }
-            let Some(sheet) = self.parts.get(i).cloned() else { continue };
-            let logos = &h.print.logos.part;
+            let Some(part) = self.control_drawing(l, i) else { continue };
             let q = &mut self.package;
-            let Some(part) = q.relationships(&sheet).values().find(|r| r.kind == "vmlDrawing" && !r.external && r.target != *logos).map(|r| r.target.clone()) else { continue };
             let Ok(mut a) = Tree::read(&well_formed(q.part(&part).map_err(err)?)) else { continue };
-            let states: std::collections::HashMap<&str, State> = list.iter().map(|(c, s)| (c.id.as_str(), *s)).collect();
+            let all: std::collections::HashMap<&str, &Said> = list.iter().map(|(c, s)| (c.id.as_str(), s)).collect();
             let mut changed = false;
-            let mut marks: Vec<_> = list.iter().map(|_| a.from_text("<x:Checked xmlns:x=\"urn:schemas-microsoft-com:office:excel\"></x:Checked>")).collect();
+            let mut marks: Vec<_> = list.iter().map(|_| a.new("x:_")).collect();
             for e in a.root.elems_mut().filter(|e| e.is("shape")) {
-                let Some(s) = e.attr("id").and_then(|i| states.get(&*i).copied()) else { continue };
+                let Some((name, _, [usual, _], [now, _])) = e.attr("id").and_then(|i| all.get(&*i).copied()) else { continue };
                 let Some(d) = e.child_mut("ClientData") else { continue };
-                let old = d.child("Checked").map(|x| x.text().trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| "0".into());
-                if old == s.code() {
-                    continue;
-                }
-                changed = true;
-                d.remove("Checked");
-                if let Some(mut mark) = marks.pop().filter(|_| s != State::Off) {
-                    mark.set_text(s.code());
-                    d.children.push(Child::E(mark));
+                let old = d.child(name).map(|x| x.text().trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| usual.to_string());
+                if old != *now {
+                    changed = true;
+                    let mark = marks.pop();
+                    put(d, name, if now == usual { "" } else { now }, mark);
                 }
             }
             if changed {
                 q.set(&part, a.write());
             }
-            for (c, s) in &list {
+            for (c, (_, name, [_, usual], [_, now])) in &list {
                 let Some(p) = c.part.as_ref().filter(|p| q.exists(p)) else { continue };
                 let Ok(mut a) = Tree::read(&q.part(p).map_err(err)?) else { continue };
-                if a.root.attr("checked").as_deref().unwrap_or(State::Off.word()) != s.word() {
-                    if *s == State::Off { a.root.remove_attr("checked") } else { a.root.set_attr("checked", s.word()) }
+                if a.root.attr(name).as_deref().unwrap_or(usual) != now {
+                    if now == usual { a.root.remove_attr(name) } else { a.root.set_attr(name, now) }
                     q.set(p, a.write());
                 }
             }
         }
         Ok(())
+    }
+    /// The VML drawing of the notes and the controls of a sheet: the other one is that of the headers.
+    pub(crate) fn control_drawing(&mut self, l: &Workbook, i: usize) -> Option<String> {
+        let sheet = self.parts.get(i)?;
+        let logos = &l.sheets[i].print.logos.part;
+        self.package.relationships(sheet).into_values().find(|r| r.kind == "vmlDrawing" && !r.external && r.target != *logos).map(|r| r.target)
+    }
+}
+/// The cell where a control begins.
+pub(crate) fn spot(c: &Control) -> Range {
+    Range::single(c.anchor[2].min(MAX_ROWS - 1), c.anchor[0].min(MAX_COLS - 1))
+}
+/// Writes in the drawing one of the things that a control says, in place of the one there was; an
+/// empty one goes. `new` is any new element.
+pub(crate) fn put(d: &mut Elem, name: &str, text: &str, new: Option<Elem>) {
+    if let Some(x) = d.child_mut(name).filter(|_| !text.is_empty()) {
+        return x.set_text(text);
+    }
+    d.remove(name);
+    if let Some(x) = new.filter(|_| !text.is_empty()) {
+        let prefix = d.prefix();
+        let mut e = Elem::new(x.id, &if prefix.is_empty() { name.to_string() } else { format!("{prefix}:{name}") });
+        e.set_text(text);
+        d.children.push(Child::E(e));
     }
 }
 

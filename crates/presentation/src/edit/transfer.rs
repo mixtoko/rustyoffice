@@ -6,8 +6,8 @@ use super::*;
 use ooxml::chart::{carry, parts};
 use ooxml::tree::{escape, Tree};
 
-const MAGIC: &[u8] = b"RUSTYOFFICE-SHAPES\x01";
-const MAX_TOTAL: usize = 64 << 20;
+pub(super) const MAGIC: &[u8] = b"RUSTYOFFICE-SHAPES\x01";
+pub(super) const MAX_TOTAL: usize = 64 << 20;
 const MAX_RECORDS: usize = 4096;
 const MAX_THEME: usize = 4 << 20;
 const MAX_CHARTS: usize = 200;
@@ -38,24 +38,26 @@ const TYPES: [(&str, &str); 18] = [
 /// Shapes that may be pasted (top-level elements of a slide's shape tree).
 const SHAPE_ELEMENTS: [&str; 5] = ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"];
 
-fn record(o: &mut Vec<u8>, kind: u8, b: &[u8]) {
+pub(super) fn record(o: &mut Vec<u8>, kind: u8, b: &[u8]) {
     o.push(kind);
     o.extend((b.len() as u32).to_le_bytes());
     o.extend_from_slice(b);
 }
 
-/// The first record of a kind.
-fn find(b: &[u8], kind: u8) -> Option<&[u8]> {
-    let mut r = b.strip_prefix(MAGIC)?;
-    for _ in 0..MAX_RECORDS {
+/// The records of a kind, up to where they stop making sense.
+pub(super) fn records(b: &[u8], kind: u8) -> impl Iterator<Item = &[u8]> {
+    let mut r = b.strip_prefix(MAGIC).unwrap_or_default();
+    let all = std::iter::from_fn(move || {
         let len = u32::from_le_bytes(r.get(1..5)?.try_into().ok()?) as usize;
-        let body = r.get(5..5usize.checked_add(len)?)?;
-        if r[0] == kind {
-            return Some(body);
-        }
+        let one = (r[0], r.get(5..5usize.checked_add(len)?)?);
         r = &r[5 + len..];
-    }
-    None
+        Some(one)
+    });
+    all.take(MAX_RECORDS).filter(move |x| x.0 == kind).map(|x| x.1)
+}
+/// The first record of a kind.
+pub(super) fn find(b: &[u8], kind: u8) -> Option<&[u8]> {
+    records(b, kind).next()
 }
 
 /// A chart as a record: the id of its relationship, its part and its workbook.
@@ -118,7 +120,8 @@ impl ClippedChart {
 }
 /// Leaves the frame in the middle of a slide, whole in it. In points.
 fn centre(f: &mut Elem, (w, h): (f32, f32)) {
-    let Some(x) = f.child_mut("xfrm") else { return };
+    let own = if f.is("graphicFrame") { Some(f) } else { f.child_mut(if f.is("grpSp") { "grpSpPr" } else { "spPr" }) };
+    let Some(x) = own.and_then(|f| f.child_mut("xfrm")) else { return };
     let side = |x: &Elem, k: &str| x.child("ext").and_then(|e| e.attr(k)).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0. && v.is_finite()).map(|v| v / 12700.);
     let (Some(cx), Some(cy)) = (side(x, "cx"), side(x, "cy")) else { return };
     let k = (w * 0.9 / cx).min(h * 0.9 / cy).min(1.);
@@ -132,7 +135,7 @@ fn centre(f: &mut Elem, (w, h): (f32, f32)) {
 }
 
 /// Renames element and attribute prefixes inside the tags of some XML.
-fn rename_prefixes(xml: &str, map: &[(String, String)]) -> String {
+pub(super) fn rename_prefixes(xml: &str, map: &[(String, String)]) -> String {
     if map.iter().all(|(a, b)| a == b) {
         return xml.to_string();
     }
@@ -379,10 +382,10 @@ impl Editor {
                 let target = self.put_carried(xml, book)?;
                 relationships.insert(id, ooxml::Relationship { kind: "chart".into(), target, external: false });
             }
-            if t.root.attr("centred").as_deref() == Some("1") {
-                let page = self.size_of(i);
-                t.root.elems_mut().for_each(|f| centre(f, page));
-            }
+        }
+        if t.root.attr("centred").as_deref() == Some("1") {
+            let page = self.size_of(i);
+            t.root.elems_mut().for_each(|f| centre(f, page));
         }
         // Links to slides of the other presentation lead nowhere here.
         let attr = format!("{rp}:id");

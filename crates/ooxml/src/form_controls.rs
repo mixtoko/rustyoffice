@@ -60,6 +60,10 @@ pub struct Control {
     pub chosen: u32,
     /// Value, least and most of a bar.
     pub value: [i32; 3],
+    /// How much a bar moves with its arrows, and when pressed beside them.
+    pub step: [i32; 2],
+    /// A list where several can be chosen: which ones is not known here, so it is left alone.
+    pub multi: bool,
     pub printed: bool,
     /// Of an option button: the box it is in (its place in the list and one more), or zero, and
     /// its place among those that are with it, from 1. They all have the same link.
@@ -100,6 +104,78 @@ pub fn word(k: Kind) -> &'static str {
     }
 }
 
+impl Default for Control {
+    fn default() -> Control {
+        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, printed: true, group: 0, order: 0, id: String::new(), part: None }
+    }
+}
+impl Control {
+    pub fn horizontal(&self) -> bool {
+        let a = self.anchor;
+        self.kind == Kind::Scroll && a[4].saturating_sub(a[0]) > 1
+    }
+    /// What it has chosen, as its drawing and its part say it: the names there, the value, and
+    /// what it is when it is not said, if that can be left out.
+    pub fn values(&self) -> Vec<(&'static str, &'static str, String, &'static str)> {
+        match self.kind {
+            Kind::List | Kind::Drop => vec![("Sel", "sel", self.chosen.to_string(), "0")],
+            Kind::Spin | Kind::Scroll => {
+                let [val, min, max] = self.value.map(|n| n.to_string());
+                let [inc, page] = self.step.map(|n| n.to_string());
+                // Always said: there is who takes a step that is not there for 0.
+                vec![("Val", "val", val, ""), ("Min", "min", min, ""), ("Max", "max", max, ""), ("Inc", "inc", inc, ""), ("Page", "page", page, "")]
+            }
+            _ => vec![],
+        }
+    }
+}
+/// The kind all the shapes of the controls are of.
+pub const SHAPE_TYPE: &str = "<v:shapetype xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" id=\"_x0000_t201\" coordsize=\"21600,21600\" o:spt=\"201\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/><v:path shadowok=\"f\" o:extrusionok=\"f\" strokeok=\"f\" fillok=\"f\" o:connecttype=\"rect\"/><o:lock v:ext=\"edit\" shapetype=\"t\"/></v:shapetype>";
+/// The text of a control in its drawing.
+pub fn text_box(text: &str) -> String {
+    format!("<div style=\"text-align:left\"><font face=\"Tahoma\" size=\"160\" color=\"auto\">{}</font></div>", crate::tree::escape(text).replace('\n', "<br/>"))
+}
+/// The shape of a control for a VML drawing, `z` in the order they are painted.
+pub fn shape(c: &Control, id: &str, z: usize) -> String {
+    use std::fmt::Write;
+    let anchor = c.anchor.map(|x| x.to_string()).join(", ");
+    let mut o = format!(
+        "<v:shape id=\"{id}\" type=\"#_x0000_t201\" style=\"position:absolute;z-index:{z}\" stroked=\"f\" o:insetmode=\"auto\"><v:textbox style=\"mso-direction-alt:auto\">{}</v:textbox><x:ClientData ObjectType=\"{}\"><x:SizeWithCells/><x:Anchor>{anchor}</x:Anchor><x:AutoFill>False</x:AutoFill>",
+        text_box(&c.text),
+        word(c.kind)
+    );
+    let mut put = |k: &str, t: &str| {
+        if !t.is_empty() {
+            let _ = write!(o, "<x:{k}>{}</x:{k}>", crate::tree::escape(t));
+        }
+    };
+    if !c.printed {
+        put("PrintObject", "False");
+    }
+    if c.state != State::Off {
+        put("Checked", c.state.code());
+    }
+    put("FmlaLink", &c.link);
+    put("FmlaRange", &c.source);
+    for (k, _, n, _) in c.values() {
+        put(k, &n);
+    }
+    match c.kind {
+        Kind::Drop => {
+            put("DropStyle", "Combo");
+            put("DropLines", "8");
+        }
+        Kind::List => put("SelType", if c.multi { "Multi" } else { "Single" }),
+        _ => {}
+    }
+    if c.horizontal() {
+        o.push_str("<x:Horiz/>");
+    }
+    if c.kind == Kind::Radio && c.order == 1 {
+        o.push_str("<x:FirstButton/>");
+    }
+    o + "</x:ClientData></v:shape>"
+}
 /// A VML drawing as XML: Excel leaves its line breaks without closing.
 pub fn well_formed(b: Vec<u8>) -> Vec<u8> {
     match std::str::from_utf8(&b) {
@@ -118,7 +194,7 @@ const BREAK: char = '\u{2028}';
 
 /// Whether a drawing has something that is not a note: most have only notes, and are not read
 /// for this.
-fn any(b: &[u8]) -> bool {
+pub fn has_controls(b: &[u8]) -> bool {
     const KEY: &[u8] = b"ObjectType=";
     b.windows(KEY.len()).enumerate().filter(|x| x.1 == KEY).any(|(i, _)| b.get(i + KEY.len() + 1..).is_some_and(|t| !t.starts_with(b"Note")))
 }
@@ -127,7 +203,7 @@ fn any(b: &[u8]) -> bool {
 /// and `list` its `controls`, if it has them.
 pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node>) -> Result<Vec<Control>, Error> {
     let b = q.part(part)?;
-    if !any(&b) {
+    if !has_controls(&b) {
         return Ok(vec![]);
     }
     let mut b = well_formed(b);
@@ -143,7 +219,8 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             continue;
         }
         let text = |k: &str| d.child(k).map(|x| x.text.trim()).filter(|t| t.len() <= MAX_FORMULA).unwrap_or_default().to_string();
-        let number = |k: &str| text(k).parse::<i32>().unwrap_or(0);
+        let number_or = |k: &str, n: i32| text(k).parse::<i32>().unwrap_or(n);
+        let number = |k: &str| number_or(k, 0);
         let mut anchor = [0; 8];
         let a: Vec<u32> = text("Anchor").split(',').filter_map(|x| x.trim().parse::<i64>().ok()).map(|x| x.clamp(0, 1 << 20) as u32).collect();
         if a.len() != 8 {
@@ -165,6 +242,8 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             source: text("FmlaRange"),
             chosen: number("Sel").max(0) as u32,
             value: [number("Val"), number("Min"), number("Max")],
+            step: [number_or("Inc", 1), number_or("Page", 10)],
+            multi: matches!(&*text("SelType"), "Multi" | "Extend"),
             printed: !text("PrintObject").eq_ignore_ascii_case("false"),
             group: 0,
             order: 0,
@@ -191,6 +270,8 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
         (c.link, c.source) = (text("fmlaLink"), text("fmlaRange"));
         c.chosen = n.num("sel").unwrap_or(0);
         c.value = ["val", "min", "max"].map(|k| n.num(k).unwrap_or(0));
+        c.step = [n.num("inc").unwrap_or(1), n.num("page").unwrap_or(10)];
+        c.multi = matches!(n.attr("selType"), Some("multi" | "extended"));
     }
     group(&mut v);
     Ok(v)

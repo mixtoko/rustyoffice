@@ -246,6 +246,12 @@ impl Editor {
         if self.find_index("Bibliographies", &is_bibliography).is_some() {
             return Ok(self.update_citations(sel)?.0);
         }
+        if sel.0 != sel.1 {
+            return self.as_one(|e| {
+                let s = e.index_room(sel)?;
+                e.insert_bibliography(s, title)
+            });
+        }
         let (body, i) = self.index_place(sel)?;
         // A heading right above it is its title.
         let above = self.tree.root.find(body).and_then(|b| b.children[..i.min(b.children.len())].iter().rev().find_map(|h| if let Child::E(x) = h { Some(x.id) } else { None }));

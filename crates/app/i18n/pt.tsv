@@ -4127,12 +4127,72 @@ tecla::Espacio	Espaço
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arraste na página para a desenhar. Um clique coloca-a com o tamanho normal; Enter permite escrever o tamanho; Esc cancela.
 Aquí no se puede dibujar: empieza dentro de la página	Não é possível desenhar aqui: comece dentro da página
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para um gráfico, escolha colunas com as mesmas linhas, ou linhas com as mesmas colunas
+Apellidos	Apelido
+Código postal	Código postal
+Elegir archivo…	Escolher ficheiro…
+Insertar un campo…	Inserir um campo…
+País	País
+Provincia	Província
+Copiar la dirección del enlace	Copiar o endereço da ligação
+Insertar leyenda…	Inserir legenda…
+Color de fondo de la celda…	Cor de fundo da célula…
+Sombreado: otro color…	Sombreado: outra cor…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arraste-o para o seu lugar e clique fora dele para começar a usá-lo
+Barra de desplazamiento	Barra de deslocamento
+Botón de opción	Botão de opção
+Casilla de verificación	Caixa de verificação
+Celda vinculada	Célula ligada
+Celdas de la lista	Células da lista
+Control de número	Botão de rotação
+Cuadro de grupo	Caixa de grupo
+Cuadro de lista	Caixa de listagem
+Editar el control	Editar o controlo
+Editar el control…	Editar o controlo…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Nesta lista podem escolher-se vários, e o RustyOffice ainda não sabe alterá-los
+Incremento	Incremento
+Incremento por página	Incremento por página
+La celda dice VERDADERO o FALSO.	A célula diz VERDADEIRO ou FALSO.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	A célula diz qual do grupo está escolhida: 1, 2, 3…
+La celda dice el número.	A célula diz o número.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	A célula diz que linha da lista está escolhida: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	A lista está vazia: as suas células escolhem-se em Editar o controlo
+Opción	Opção
+Usar los controles con el teclado	Usar os controlos com o teclado
+vacía: ninguna	vazia: nenhuma
+Insertar control	Inserir controlo
+Más…	Mais…
+Codificación: {}	Codificação: {}
+Fechas: {}	Datas: {}
+Hay fechas que parecen {} y se han quedado como texto	Há datas que parecem {} e ficaram como texto
+Lo que has cambiado en la hoja se pierde.	O que alterou na folha perde-se.
+Puede haber acentos mal leídos	Pode haver acentos mal lidos
+Separador: {}	Separador: {}
+Todo está en una columna: puede que el separador sea otro	Está tudo numa coluna: o separador pode ser outro
+Volver a leer	Ler novamente
+¿Volver a leer «{}»?	Ler novamente «{}»?
+Hay conceptos repetidos, cada uno en su porción.	Há categorias repetidas, cada uma na sua fatia.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Há categorias repetidas, cada uma na sua fatia: para as somar, faça antes uma tabela dinâmica (Dados)
+Súmalos antes con una tabla dinámica.	Some-as antes com uma tabela dinâmica.
+{}: escribe un número entre 1 y {}	{}: escreva um número entre 1 e {}
+No se puede volver a leer el archivo: {}	Não é possível ler novamente o ficheiro: {}
+Insertar tabla a medida…	Inserir tabela à medida…
+Copiado como imagen	Copiado como imagem
+Este objeto no se puede copiar	Este objeto não pode ser copiado
+Este objeto solo se puede copiar como imagen: no se ha cortado	Este objeto só pode ser copiado como imagem: não foi cortado
 1 imagen	1 imagem
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualquer pessoa poderá ler a cópia. Um PDF protege-se com a sua própria palavra-passe no separador Segurança, ao exportá-lo.
 Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.
+Proteger el tamaño	Proteger o tamanho
+Proteger la posición	Proteger a posição
+Posición y tamaño protegidos	Posição e tamanho protegidos
+Posición y tamaño sin proteger	Posição e tamanho sem proteção
+Quitar la protección de posición y tamaño	Retirar a proteção da posição e do tamanho
+Proteger posición y tamaño	Proteger posição e tamanho
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} já existe e é outro tipo de ficheiro: não é substituído. O documento vem primeiro e o resultado depois.
 Guía de uso	Guia de utilização
 No hay ningún tema con esas palabras	Não há nenhum tema com essas palavras
 Cierra antes el cuadro que hay debajo	Feche antes a janela que está por baixo
 Abre antes un documento de {}	Abra antes um documento do {}
 Ahora no se puede: haz antes lo que dicen los pasos	Agora não é possível: faça antes o que dizem os passos
+Suprarrayado	Linha por cima
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	O Word não tem linha por cima e não a mostrará. Em ODT vê-se também no LibreOffice.

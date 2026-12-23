@@ -36,11 +36,13 @@ fn about(c: Component, donate: Option<&str>) -> file::Prompt {
 impl App {
     /// Height of the banner, 0 if there is none.
     pub(super) fn notice_height(&mut self, aw: f32) -> f32 {
-        if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. }
+        self.csv_band_height() + if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. }
     }
     /// The banner, just above the content, which starts lower while it is there.
     pub(super) fn paint_notice(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
-        let h = self.notice_height(aw);
+        let band = self.csv_band_height();
+        let h = self.notice_height(aw) - band;
+        self.paint_csv_band(o, self.content[1] - band - h, aw, t);
         if h == 0. {
             return;
         }

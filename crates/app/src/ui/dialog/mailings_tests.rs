@@ -87,6 +87,45 @@ fn envelope_of_the_document() {
     assert!((vw(&b).pages[0].width - 200. / 25.4 * 72.).abs() < 0.2);
 }
 
+/// The fields are chosen from a list: the usual ones, or those of the file with the data.
+#[test]
+fn fields_from_a_list() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    act(&mut b, Act::Open(Open::Labels));
+    act(&mut b, Act::Choose(FILL, 2));
+    act(&mut b, Act::Choose(FIELD, 1));
+    act(&mut b, Act::Choose(FIELD, 2));
+    let first = b.app.dialog.as_ref().unwrap().text(TEXT).to_string();
+    assert_eq!(first.matches('«').count(), 2, "{first}");
+    // Enter goes on in the text, below.
+    b.app.key(Key::Enter, Mods::default(), None);
+    let dir = testdir::TempDir::new("labels-fields");
+    let data = dir.join("people.csv");
+    std::fs::write(&data, "Who;Town\nAna;Vigo\nLuis;Lugo\n").unwrap();
+    let id = b.app.tabs[0].id;
+    let Some(WindowCommand::Files(tab, what)) = b.app.make(Action::Dialog(Act::Button(DATA))) else { panic!("asks for a file") };
+    assert_eq!(tab, id);
+    b.app.slides_files(tab, what, vec![data]);
+    b.wait_for(|e| matches!(e, Event::Merge(crate::ui::mail_merge::Message::Names(..))));
+    act(&mut b, Act::Choose(FIELD, 2));
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), format!("{first}\n«Town»"));
+    set(&mut b, TEXT, "«Who»\n«Town»");
+    act(&mut b, Act::Accept);
+    b.wait_for(|e| matches!(e, Event::Merge(crate::ui::mail_merge::Message::Data { .. })));
+    b.paint();
+    assert_eq!(b.app.merge_names(), ["Who", "Town"]);
+    // One that is not data says so, and the list stays.
+    act(&mut b, Act::Open(Open::Labels));
+    act(&mut b, Act::Choose(FILL, 2));
+    let Some(WindowCommand::Files(tab, what)) = b.app.make(Action::Dialog(Act::Button(DATA))) else { panic!("asks for a file") };
+    b.app.slides_files(tab, what, vec![dir.join("none.csv")]);
+    b.wait_for(|e| matches!(e, Event::Merge(crate::ui::mail_merge::Message::Names(..))));
+    assert!(!notice(&b).is_empty());
+    act(&mut b, Act::Choose(FIELD, 1));
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), "«Who»");
+}
+
 #[test]
 fn labels_with_a_record_each() {
     let mut b = Bench::new();

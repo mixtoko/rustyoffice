@@ -75,7 +75,7 @@ impl Editor {
             self.q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
         }
         let id = ooxml::parts::edit(&mut self.q, &r, |a| {
-            let used: HashSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+            let used = ooxml::parts::used_ids(&a.root);
             let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
             let pre = a.root.prefix().to_string();
             let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });

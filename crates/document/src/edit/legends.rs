@@ -46,22 +46,25 @@ impl Editor {
     /// Adds a caption paragraph («Ilustración 3: texto») below the paragraph at the cursor,
     /// or below the table it is in, and renumbers the captions after it.
     pub fn insert_caption(&mut self, sel: Selection, tag: &str, text: &str) -> R<Selection> {
-        self.put_caption(sel, tag, text, false)
+        self.put_caption(sel, sel.1.p, false, tag, text, false)
     }
     /// The same above that paragraph or table, staying on the page where it starts.
     pub fn insert_caption_above(&mut self, sel: Selection, tag: &str, text: &str) -> R<Selection> {
-        self.put_caption(sel, tag, text, true)
+        self.put_caption(sel, sel.1.p, false, tag, text, true)
     }
-    fn put_caption(&mut self, sel: Selection, tag: &str, text: &str, above: bool) -> R<Selection> {
+    /// The one of a picture or a chart, beside the paragraph `p` it is in, also in a cell.
+    pub fn insert_object_caption(&mut self, sel: Selection, p: u32, tag: &str, text: &str, above: bool) -> R<Selection> {
+        self.put_caption(sel, p, true, tag, text, above)
+    }
+    fn put_caption(&mut self, sel: Selection, p: u32, object: bool, tag: &str, text: &str, above: bool) -> R<Selection> {
         let tag: String = tag.chars().filter(|c| !c.is_control()).take(40).collect();
         let text: String = text.chars().filter(|c| !c.is_control()).take(1000).collect();
         let name = sequence_name(&tag);
-        let p = sel.1.p;
         let k = *self.order.get(&p).ok_or("el cursor no está en el documento")?;
         // Beside the outermost table holding the cursor, else beside its paragraph.
         let r = self.root(p);
         let c = r.path(p).ok_or("el cursor no está en el documento")?;
-        let (parent, i) = match (1..c.len()).find(|n| r.at_path(&c[..*n]).is_some_and(|x| x.is("tbl"))) {
+        let (parent, i) = match (1..c.len()).find(|n| !object && r.at_path(&c[..*n]).is_some_and(|x| x.is("tbl"))) {
             Some(n) => (r.at_path(&c[..n - 1]).ok_or("tabla sin padre")?.id, c[n - 1]),
             None => {
                 let (pp, i, _) = self.place(p)?;
@@ -102,8 +105,18 @@ impl Editor {
                 ooxml::tree::escape(&rest)
             ));
             // A picture stays with the caption below it.
+            let mut x = x;
             if !above && !e.in_table(p) {
                 let (pp, k, mut y) = e.place(p)?;
+                // The section ends after the caption, and not between the two.
+                if let Some(s) = y.child("pPr").and_then(|q| q.child("sectPr")).cloned() {
+                    y.child_mut("pPr").map(|q| q.remove("sectPr"));
+                    if let Some(q) = x.child_mut("pPr") {
+                        insert(q, s, PPR_ORDER);
+                    }
+                    e.set_paragraph(pp, k, y.clone());
+                    e.pending.all = true;
+                }
                 let mut drawn = false;
                 y.walk(&mut |z| drawn |= matches!(z.local(), "drawing" | "pict" | "object"));
                 if drawn {

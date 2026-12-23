@@ -185,6 +185,7 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl+R", RIGHT, "Alinear a la derecha"),
     Entry(Writer, "Ctrl+J", JUSTIFY, "Justificar"),
     Entry(Slides, "Ctrl+J", JUSTIFY, "Justificar"),
+    Entry(Writer, "Ctrl+F12", Action::Dialog(Act::Open(Open::NewTable)), "Insertar tabla"),
     Entry(Writer, "F12", Action::ListText(true), "Lista numerada"),
     Entry(Writer, "Mayús+F12", Action::ListText(false), "Lista con viñetas"),
     Entry(Writer, "Ctrl+Mayús+F12", Action::Keys(Do::RemoveList), "Sin lista"),

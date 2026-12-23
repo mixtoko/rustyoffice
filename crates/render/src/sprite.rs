@@ -86,7 +86,7 @@ pub fn recoloured(cmds: &[Command], f: &dyn Fn(Role, u32) -> u32) -> Vec<Command
                 Command::Figure(g) => {
                     match &mut g.fill {
                         Some(Paint::Solid(c, _)) => *c = f(Role::Fill, *c),
-                        Some(Paint::Linear { stops, .. } | Paint::Radial { stops, .. }) => stops.iter_mut().for_each(|s| s.1 = f(Role::Fill, s.1)),
+                        Some(Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. }) => stops.iter_mut().for_each(|s| s.1 = f(Role::Fill, s.1)),
                         _ => {}
                     }
                     if let Some(s) = &mut g.stroke {

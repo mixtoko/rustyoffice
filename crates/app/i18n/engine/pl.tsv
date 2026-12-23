@@ -300,7 +300,7 @@ El documento está anidado demasiado hondo.	Dokument jest zbyt głęboko zagnie�
 El documento es demasiado grande.	Dokument jest za duży.
 No es un documento de texto ODF.	To nie jest dokument tekstowy ODF.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Makra nie są uruchamiane i są zachowywane tylko przy zapisie w tym samym formacie OpenDocument.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	Nie udało się zachować makr: jest ich za dużo lub są uszkodzone.
+Las macros no se han podido conservar.	Nie udało się zachować makr.
 Los índices se ven como texto: no se actualizan.	Spisy są wyświetlane jako tekst: nie są aktualizowane.
 Las formas de dibujo no se ven.	Kształty rysunkowe nie są wyświetlane.
 Los objetos incrustados se ven como imagen fija.	Osadzone obiekty są wyświetlane jako nieruchome obrazy.
@@ -1035,10 +1035,21 @@ algunas transiciones se cambian por un fundido	niektóre przejścia są zastępo
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	niektóre efekty zostają utracone (odbicia, skosy, cienie wewnętrzne lub obrazy dwutonowe)
 las líneas diagonales de las celdas se pierden	ukośne linie komórek zostają utracone
 hay imágenes que no se muestran: entre todas ocupan demasiado	niektóre obrazy nie są pokazywane: razem zajmują zbyt dużo miejsca
+El mínimo es mayor que el máximo	Minimum jest większe niż maksimum
+Los controles de esta hoja no se pueden cambiar aquí	Formantów tego arkusza nie można tu zmienić
+No se puede poner ese control	Nie można wstawić tego formantu
+Un CSV no guarda controles: guárdalo como Excel u ODS	CSV nie zachowuje formantów: zapisz jako Excel lub ODS
+ese control ya no está	tego formantu już nie ma
+La hoja tiene controles que RustyOffice no sabe mover	Arkusz ma formanty, których RustyOffice nie potrafi przesunąć
 las animaciones no se leen	animacje nie są odczytywane
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	niektóre działania łączy zostają utracone (po najechaniu myszą, makra, programy lub pokazy niestandardowe)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Desenie i gradienty komórek są zapisywane w ODS jako jednolity kolor.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane w ODS jako ikony z ich zestawu.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Zakresy z uprawnieniami chronionego arkusza nie są zapisywane w ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	To, co wolno robić w chronionym arkuszu, jest zapisywane w ODS tylko częściowo: bez sortowania, formatowania i zakresów z uprawnieniami.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	zaznaczenie obejmuje tylko część nazwanej sekcji: zaznacz ją całą
+las columnas no van dentro de una tabla: selecciona también texto de fuera	kolumny nie mogą być wewnątrz tabeli: zaznacz także tekst poza nią
+la tabla es demasiado grande	tabela jest za duża
 las formas dibujadas en las páginas de notas se pierden	kształty narysowane na stronach notatek zostają utracone
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	pozycja jest chroniona: wyłącza się to w Pozycja, rozmiar i efekty (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	rozmiar jest chroniony: wyłącza się to w Pozycja, rozmiar i efekty (F4)

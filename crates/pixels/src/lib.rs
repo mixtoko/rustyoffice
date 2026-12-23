@@ -3,7 +3,9 @@
 //! is built where it is used, with the settings of that crate.
 mod resize;
 pub mod sprite;
+mod write;
 pub use resize::resized;
+pub use write::{fast_png, jpeg, jpeg_of, png, png_of, png_with};
 
 /// 0xRRGGBB.
 pub type Color = u32;
@@ -68,6 +70,25 @@ fn blend(d: u32, s: u32, a: u32) -> u32 {
     let rb = ((d & 0xFF00FF) * i + (s & 0xFF00FF) * a) >> 8 & 0xFF00FF;
     let g = ((d & 0x00FF00) * i + (s & 0x00FF00) * a) >> 8 & 0x00FF00;
     rb | g
+}
+/// `blend` of one colour over many pixels. Channel by channel in sixteen bits, which every
+/// processor can do eight at a time; the products of 32 bits are not in the oldest ones.
+#[inline(never)]
+fn blend_all(d: &mut [u32], s: u32, a: u32) {
+    let k = (a + (a >> 7)) as u16;
+    let i = 256 - k;
+    let one = (s & 0xFFFFFF).to_ne_bytes().map(|c| c as u16 * k);
+    let four: [u16; 16] = std::array::from_fn(|n| one[n % 4]);
+    // The byte that is not a channel ends at zero, as in `blend`.
+    d.iter_mut().for_each(|p| *p &= 0xFFFFFF);
+    // SAFETY: any bytes are a valid `[u8; 16]`, and what does not fill one is left out.
+    let (before, blocks, after) = unsafe { d.align_to_mut::<[u8; 16]>() };
+    for b in blocks {
+        for n in 0..16 {
+            b[n] = ((b[n] as u16 * i + four[n]) >> 8) as u8;
+        }
+    }
+    before.iter_mut().chain(after).for_each(|d| *d = blend(*d, s, a));
 }
 /// To whole pixels.
 pub fn red(v: f32) -> i32 {
@@ -191,9 +212,7 @@ impl<'a> Canvas<'a> {
         }
         let a = (alpha.clamp(0., 1.) * 255.) as u32;
         for y in c.y0..c.y1 {
-            for p in self.row(y, c.x0, c.x1) {
-                *p = blend(*p, color, a);
-            }
+            blend_all(self.row(y, c.x0, c.x1), color, a);
         }
     }
     /// Copies an already drawn image of `w`×`h` points with its corner at (x, y).
@@ -293,7 +312,7 @@ impl<'a> Canvas<'a> {
             if whole == 255 {
                 d.fill(color & 0xFFFFFF)
             } else {
-                d.iter_mut().for_each(|d| *d = blend(*d, color, whole))
+                blend_all(d, color, whole)
             }
         });
     }
@@ -312,6 +331,25 @@ impl<'a> Canvas<'a> {
         let q = 255. / radio.max(1e-3);
         self.cover(c, false, |x, y, d, cover_buf| {
             let k = (x as f32 + 0.5 - center.0).hypot(y as f32 + 0.5 - center.1) * q;
+            let (c, a) = table[k.clamp(0., 255.) as usize];
+            *d = blend(*d, c, cover_buf * a >> 8);
+        });
+    }
+    /// The same, from the rectangle `focus` of the unit square out to the sides of that square,
+    /// which `m` takes to its place.
+    pub fn cover_rectangular(&mut self, c: &[&[(f32, f32)]], table: &[(Color, u32)], m: &[f32; 6], focus: &[f32; 4]) {
+        let det = m[0] * m[3] - m[1] * m[2];
+        if det == 0. || !det.is_finite() {
+            return;
+        }
+        let [l, t, r, b] = *focus;
+        // On the way to each side; nothing towards a side the rectangle is already at.
+        let q = [l, t, 1. - r, 1. - b].map(|w| if w > 1e-4 { 255. / w } else { 0. });
+        self.cover(c, false, |x, y, d, cover_buf| {
+            let (px, py) = (x as f32 + 0.5 - m[4], y as f32 + 0.5 - m[5]);
+            let u = (px * m[3] - py * m[2]) / det;
+            let v = (py * m[0] - px * m[1]) / det;
+            let k = ((l - u) * q[0]).max((t - v) * q[1]).max((u - r) * q[2]).max((v - b) * q[3]);
             let (c, a) = table[k.clamp(0., 255.) as usize];
             *d = blend(*d, c, cover_buf * a >> 8);
         });
@@ -524,4 +562,20 @@ pub fn greyscale(px: &mut [u32]) {
 #[inline(never)]
 pub fn argb(px: &[u8]) -> Vec<u32> {
     px.chunks_exact(4).map(|p| u32::from_be_bytes([p[3], p[0], p[1], p[2]])).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn many_pixels_are_blended_as_one() {
+        let px: Vec<u32> = (0..4099u32).map(|i| i.wrapping_mul(2_654_435_761)).collect();
+        for a in [0, 1, 77, 127, 128, 200, 254, 255] {
+            for s in [0, 0xFFFFFF, 0x3366CC, 0xFF00FF00] {
+                let mut d = px.clone();
+                blend_all(&mut d, s, a);
+                assert!(d.iter().zip(&px).all(|(d, p)| *d == blend(*p, s, a)), "{s:x} at {a}");
+            }
+        }
+    }
 }

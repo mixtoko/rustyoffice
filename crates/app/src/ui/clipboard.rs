@@ -130,7 +130,8 @@ impl App {
                     return;
                 }
                 let Some((sheet, _, cell)) = self.active() else { return };
-                self.edit(|e, v| e.insert_image(&mut v.workbook, sheet, cell, b, ext, (w, h)));
+                let k = self.edit(|e, v| e.insert_image(&mut v.workbook, sheet, cell, b, ext, (w, h)));
+                k.into_iter().for_each(|k| self.choose_picture(k));
             }
             Some(View::Slides(_)) => {
                 self.with_slides(|v, f| v.insert_object(f, impress::placing::Fit::pixels(w, h), |e, i, _| e.insert_image(i, b, ext, w, h)));

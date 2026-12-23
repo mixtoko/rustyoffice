@@ -45,10 +45,12 @@ impl App {
             op("Combinar celdas", "", Action::WriterLayout(Am::Merge)),
             op("Dividir celda", "", Action::WriterLayout(Am::Divide)),
             op("Propiedades de celda ▸", "", Action::WriterLayout(Am::CellsMenu)),
+            op("Color de fondo de la celda…", "", Action::WriterLayout(Am::ShadeMenu)),
             op("Ordenar filas…", "", Action::WriterLayout(Am::Sort)),
             op("Convertir tabla en texto", "", Action::WriterLayout(Am::TableToText)),
         ])
         .chain(Self::table_tool_options())
+        .chain([op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend))])
         .collect()
     }
     pub(super) fn layout_table_cmd(&mut self, a: Am) {
@@ -76,9 +78,20 @@ impl App {
                 v.extend([(0, "Texto en horizontal"), (-1i8, "Texto girado hacia arriba"), (1, "Texto girado hacia abajo")].map(|(k, s)| op(mark(turn == k, s), "", Action::WriterLayout(Am::Cells(5, (k + 1) as u8)))));
                 v.extend([rule(), op("Márgenes de las celdas…", "", Action::WriterLayout(Am::CellMargins)), rule()]);
                 v.extend(COLORS.iter().enumerate().map(|(i, c)| op(trf!("Sombreado: {}", c.0.to_lowercase()), "", Action::WriterLayout(Am::Cells(2, i as u8)))));
+                v.push(op("Sombreado: otro color…", "", Action::WriterLayout(Am::ShadeMenu)));
                 v.extend([rule(), op(mark(header, "Repetir como cabecera en cada página"), "", Action::WriterLayout(Am::Cells(3, !header as u8))), op(mark(whole, "No partir la fila entre páginas"), "", Action::WriterLayout(Am::Cells(4, !whole as u8)))]);
                 self.open_menu(self.mouse.0, self.mouse.1, v);
             }
+            Am::ShadeMenu => {
+                if let Err(e) = self.prepare_word() {
+                    return self.notify(e);
+                }
+                let cell = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.cell_text(s.p))).flatten());
+                let Some(c) = cell else { return self.notify("Pon el cursor en una celda de una tabla") };
+                let at = [self.menu_pos.0, self.menu_pos.1, 120., 0.];
+                self.open_picker(picker::Kind::Color(true), picker::Target::Cells, at, &c.fill.map(picker::color_text).unwrap_or_default());
+            }
+            Am::Shade(c) => self.edit_word(|e, s| e.cell_props(s, &CellProps { shading: Some(c), ..Default::default() })),
             Am::Cells(5, v) => self.edit_word(|e, s| e.turn_cell_text(s, v.min(2) as i8 - 1)),
             Am::Cells(what, v) => {
                 let mut p = CellProps::default();

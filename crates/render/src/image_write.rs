@@ -1,48 +1,10 @@
-//! Pictures as PNG or JPEG files, and their changes of size. Always into memory and for few kinds
-//! of pixels: `DynamicImage` brings the code for all the formats and depths it knows wherever it
-//! is asked for one of them.
-use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::{CompressionType, FilterType, PngEncoder};
-use image::{DynamicImage, ExtendedColorType, ImageEncoder};
-
-/// PNG of these pixels.
-pub fn png(px: &[u8], w: u32, h: u32, kind: ExtendedColorType) -> Option<Vec<u8>> {
-    png_with(px, w, h, kind, CompressionType::default(), FilterType::default())
-}
-/// The same, choosing between speed and size.
-pub fn png_with(px: &[u8], w: u32, h: u32, kind: ExtendedColorType, compression: CompressionType, filter: FilterType) -> Option<Vec<u8>> {
-    let mut o = vec![];
-    PngEncoder::new_with_quality(&mut o, compression, filter).write_image(px, w, h, kind).ok()?;
-    Some(o)
-}
-/// JPEG of these pixels, without transparency.
-pub fn jpeg(px: &[u8], w: u32, h: u32, kind: ExtendedColorType, quality: u8) -> Option<Vec<u8>> {
-    let mut o = vec![];
-    JpegEncoder::new_with_quality(&mut o, quality).write_image(px, w, h, kind).ok()?;
-    Some(o)
-}
-/// PNG of a picture, with the pixels it has if there can be such a PNG.
-pub fn png_of(im: &DynamicImage) -> Option<Vec<u8>> {
-    if matches!(im.color(), image::ColorType::Rgb32F | image::ColorType::Rgba32F) {
-        return png(&im.to_rgba8(), im.width(), im.height(), ExtendedColorType::Rgba8);
-    }
-    png(im.as_bytes(), im.width(), im.height(), im.color().into())
-}
-/// JPEG of a picture. Without transparency.
-pub fn jpeg_of(im: DynamicImage, quality: u8) -> Option<Vec<u8>> {
-    let (w, h) = (im.width(), im.height());
-    match im {
-        DynamicImage::ImageLuma8(p) => jpeg(&p, w, h, ExtendedColorType::L8, quality),
-        im => jpeg(&im.into_rgb8(), w, h, ExtendedColorType::Rgb8, quality),
-    }
-}
-
-pub use pixels::resized;
+//! Pictures as PNG or JPEG files, and their changes of size: see `pixels`.
+pub use pixels::{fast_png, jpeg, jpeg_of, png, png_of, png_with, resized};
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::imageops;
+    use image::{imageops, DynamicImage};
     #[test]
     fn every_kind_of_pixels_goes_and_comes_back() {
         let im = DynamicImage::ImageRgba8(image::RgbaImage::from_fn(20, 10, |x, y| image::Rgba([x as u8 * 12, y as u8 * 25, 90, 255 - x as u8])));

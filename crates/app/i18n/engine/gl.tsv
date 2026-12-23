@@ -300,7 +300,7 @@ El documento está anidado demasiado hondo.	O documento está aniñado fondo de 
 El documento es demasiado grande.	O documento é grande de máis.
 No es un documento de texto ODF.	Non é un documento de texto ODF.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	As macros non se executan, e só se conservan ao gardar no mesmo formato de OpenDocument.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	Non se puideron conservar as macros: son demasiadas ou están danadas.
+Las macros no se han podido conservar.	Non se puideron conservar as macros.
 Los índices se ven como texto: no se actualizan.	Os índices vense como texto: non se actualizan.
 Las formas de dibujo no se ven.	As formas de debuxo non se ven.
 Los objetos incrustados se ven como imagen fija.	Os obxectos incorporados vense como imaxe fixa.
@@ -1035,10 +1035,21 @@ algunas transiciones se cambian por un fundido	algunhas transicións cámbianse 
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	algúns efectos pérdense (reflexos, relevos, sombras interiores ou imaxes en dous tons)
 las líneas diagonales de las celdas se pierden	as liñas diagonais das celas pérdense
 hay imágenes que no se muestran: entre todas ocupan demasiado	hai imaxes que non se mostran: entre todas ocupan demasiado
+El mínimo es mayor que el máximo	O mínimo é maior ca o máximo
+Los controles de esta hoja no se pueden cambiar aquí	Os controis desta folla non se poden cambiar aquí
+No se puede poner ese control	Non se pode poñer ese control
+Un CSV no guarda controles: guárdalo como Excel u ODS	Un CSV non garda controis: gárdao como Excel ou ODS
+ese control ya no está	ese control xa non está
+La hoja tiene controles que RustyOffice no sabe mover	A folla ten controis que RustyOffice non sabe mover
 las animaciones no se leen	as animacións non se len
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunhas accións das ligazóns pérdense (ao pasar o rato, macros, programas ou presentacións personalizadas)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os degradados das celas gárdanse en ODS como unha cor lisa.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse en ODS como as do seu xogo.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos con permiso dunha folla protexida non se gardan en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode facer nunha folla protexida gárdase en ODS só en parte: ordenar, dar formato e os intervalos con permiso non.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	a selección colle só unha parte dunha sección con nome: selecciónaa enteira
+las columnas no van dentro de una tabla: selecciona también texto de fuera	as columnas non van dentro dunha táboa: selecciona tamén texto de fóra
+la tabla es demasiado grande	a táboa é demasiado grande
 las formas dibujadas en las páginas de notas se pierden	as formas debuxadas nas páxinas de notas pérdense
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	a posición está protexida: quítase en Posición, tamaño e efectos (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	o tamaño está protexido: quítase en Posición, tamaño e efectos (F4)

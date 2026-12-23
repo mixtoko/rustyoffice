@@ -6,7 +6,6 @@ use crate::fields::format_date;
 
 pub(super) const PROTECTED: &str = "el documento está protegido: solo se pueden rellenar sus campos";
 const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
-const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 /// Order of the properties of a content control.
 const SDT_ORDER: &[&str] = &["rPr", "alias", "tag", "id", "lock", "placeholder", "temporary", "showingPlcHdr", "dataBinding", "checkbox", "comboBox", "date", "dropDownList", "text", "richText"];
 const MAX_ITEMS: usize = 500;
@@ -695,16 +694,7 @@ impl Editor {
             Some(i) => &mut self.others[i].tree.root,
             None => &mut self.tree.root,
         };
-        if root.attr("xmlns:w14").is_none() {
-            root.set_attr("xmlns:w14", W14);
-        }
-        if root.attr("xmlns:mc").is_none() {
-            root.set_attr("xmlns:mc", MC);
-        }
-        let v = root.attr("Ignorable").unwrap_or_default();
-        if !v.split_whitespace().any(|x| x == "w14") {
-            root.set_attr("mc:Ignorable", format!("{v} w14").trim());
-        }
+        ignorable(root, "w14", W14);
     }
 }
 fn list_items(v: &[String]) -> String {

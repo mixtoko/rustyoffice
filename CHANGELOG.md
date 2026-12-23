@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Snap to Shapes also works while drawing and resizing, not only while moving. The context menu offers Ungroup only on a group.
+- Position and size of an object can be protected: Format > Protect Position and Size, its context menu, or F4. It is then not moved, resized or deleted by accident, and what cannot be done says so. Kept in PPTX and ODF, and read from other programs.
+- Glow, soft edges, gradients towards the sides of a rectangle, letters one under another and tiles turned over are drawn as in PowerPoint, also in PDF and SVG. Automatic dates are shown in their own format and in the language of their text, with the local day.
+- Between PPTX and ODP these are kept too: the text of a link under the pointer, the size of bullets in points, the colour and size of numbers, tiles turned over, resolved comments and the kiosk mode.
+- A button of a master that goes to a slide no longer leaves the file with a link to nothing when that slide is deleted, or when the design is taken to another presentation: PowerPoint could call it damaged.
 - The table styles that a presentation brings can be chosen for its other tables.
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
 - Large presentations and drawings take less memory to open and to save as ODP and ODG.
@@ -55,6 +60,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### In every app
 - F1 opens a user guide, in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word use, with buttons that carry out their steps.
+- Insert Table takes any number of rows and columns: More… under the grid or, in RustyWriter, Table > Insert Table of Any Size… (Ctrl+F12), with its style and the heading row repeated on every page. The grid works with the arrow keys.
 - The macros of an OpenDocument file, and the buttons and events that call them, are kept when it is saved in the same format. They never run. Their signature is not kept, and saving in another format tells that they stay behind.
 - `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the document was lost.
 - Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
@@ -91,11 +97,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
 - The program is 2 MB smaller, and most windows take 2 to 3 MB less memory.
-- Then another 3.5 MB smaller, and most files open, scroll and are typed in with 5 to 15 % less work; large photos, with 40 % less.
+- Then another 3.5 MB smaller, and most files open, scroll and are typed in with 5 to 15 % less work; large photos, with 30 % less. Windows take 2 to 4 MB less memory.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Form controls over the cells (check boxes, options, lists, drop-down lists, bars, buttons): seen, printed and used with the mouse and the keyboard, and they change their cell. Insert > Insert Control makes them, a right click edits or removes them, and rows and columns can be inserted and removed in their sheet: they, their cell and their list follow. Buttons run nothing. Kept in XLSX and ODS.
+- A CSV says over the sheet how it was read (separator, order of the dates, encoding) and Change… reads it again in another way. It stands out when something looks wrong: dates with the month first, everything in one column, misread accents.
+- Shapes, lines and groups of a sheet can be copied and cut, and pasted as shapes in another sheet, a slide or a text. It did nothing, without a word.
+- A picture is left chosen when it is inserted, Fit to Pages starts at one page wide and as many high as needed, Format > Align has Justify, and a pie chart with repeated categories says that each row is a slice.
 - Conditional formats of so many standard deviations from the average are shown, and kept in ODS.
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.
@@ -227,6 +237,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODT files keep which comments are replies and which are resolved, in both directions and with LibreOffice; a new reply goes after
   the earlier ones.
 - In ODT, tables have the cell margins they have in Word, and the entries of an index are not blue in LibreOffice.
+- Columns go only to the selected text, with the rest of the page as it was, as in Word and LibreOffice; without a selection, to
+  the section of the cursor. In ODT, a page that starts in columns and goes on without them is no longer all in columns.
+- The menu of a picture, a shape, a chart and a table has Insert Caption…; a caption below the last paragraph of a section stays in it.
+- Any colour for the background of the cells (Cell Background Colour… in the menu of the table), and not only nine.
+- The menu of a link also opens it and copies its address; in RustyImpress and RustyDraw too.
+- A new index takes the place of the selected text, instead of going before it.
+- The fields of labels and business cards are chosen from a list, which can come from the file with the data.
+- Overline, of the same kinds and with its own colour as the underline (Format > Character…). It is kept between ODT and DOCX, although Word has
+  none and does not show it, which is told.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.
