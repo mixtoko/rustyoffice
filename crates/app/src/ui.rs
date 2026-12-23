@@ -47,6 +47,7 @@ mod area;
 mod arrays;
 mod equation;
 mod embedded;
+mod save_picture;
 mod sheet;
 mod rich_text;
 mod csv_band;

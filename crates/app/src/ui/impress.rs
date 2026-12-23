@@ -1428,7 +1428,7 @@ impl App {
         }
         if !o.is_empty() {
             if self.chosen_chart() {
-                o.insert(0, super::dialog::edit_chart());
+                o.splice(0..0, [super::dialog::edit_chart(), super::save_picture::chart_entry()]);
             }
             o.splice(0..0, self.object_choices());
             o.extend(self.slide_link_menu());
