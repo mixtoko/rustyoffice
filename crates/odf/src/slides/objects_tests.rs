@@ -35,7 +35,7 @@ pub fn sample() -> Vec<u8> {
     let body = e.format_values(0, b, body, BodyPos { p: 2, i: 0 }, BodyPos { p: 2, i: 4 }, &mixed).unwrap();
     let body = e.link(0, b, body, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 3 }, Some(&ClickAction::Slide(2))).unwrap();
     e.link(0, b, body, BodyPos { p: 1, i: 0 }, BodyPos { p: 1, i: 3 }, Some(&ClickAction::Jump(0))).unwrap();
-    e.set_text_frame(0, &[b], FrameChange { insets: [Some(14.), Some(7.), Some(21.), Some(3.)], fit: Some(Fit::None), wrap: Some(true), anchor: Some(2), columns: Some(2), gap: Some(20.) }).unwrap();
+    e.set_text_frame(0, &[b], FrameChange { insets: [Some(14.), Some(7.), Some(21.), Some(3.)], fit: Some(Fit::None), wrap: Some(true), anchor: Some(2), columns: Some(2), gap: Some(20.), ..Default::default() }).unwrap();
     e.set_shadow(0, &[b], Some(Shadow { color: 0x102030, opacity: 0.4, blur: 6., distance: 10., angle: 45. })).unwrap();
     e.set_keep_ratio(0, &[b], true).unwrap();
     // Pictures.

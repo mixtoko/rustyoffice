@@ -2,7 +2,7 @@
 //! on the slide in view or on all, and not on title slides if asked.
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::*;
-use presentation::edit::{today_date, FooterDate, Footer};
+use presentation::edit::{date_shown, today_date, FooterDate, Footer};
 
 const DATE: u8 = 10;
 const AUTO: u8 = 11;
@@ -12,6 +12,7 @@ pub(super) const PIE: u8 = 14;
 const TEXT: u8 = 15;
 const TITLE_SLIDE: u8 = 16;
 pub(super) const THIS_ONE: u8 = 17;
+const FORMAT: u8 = 18;
 /// The first button that puts a field in the text.
 pub(super) const INSERT: u8 = 20;
 
@@ -21,6 +22,8 @@ const LOOKED_AT: usize = 40;
 struct FooterDialog {
     date: bool,
     auto: bool,
+    /// Of `date_shown`.
+    format: u8,
     number: bool,
     footer: bool,
     skip_title_slide: bool,
@@ -54,14 +57,14 @@ impl App {
             Some(FooterDate::Fixed(s)) => s.clone(),
             _ => today_date(),
         };
-        let d = FooterDialog { date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), number: p.number, footer: p.text.is_some(), skip_title_slide };
+        let d = FooterDialog { date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), format: if let Some(FooterDate::Auto(k)) = p.date { k } else { 1 }, number: p.number, footer: p.text.is_some(), skip_title_slide };
         self.open_dialog(Box::new(d), vec![(FIXED, fixed_layout), (TEXT, names::shown(&p.text.unwrap_or_default()))], DATE);
     }
 }
 
 impl FooterDialog {
     fn footer(&self, d: &Dialog) -> Footer {
-        let date = self.date.then(|| if self.auto { FooterDate::Auto } else { FooterDate::Fixed(d.text(FIXED).to_string()) });
+        let date = self.date.then(|| if self.auto { FooterDate::Auto(self.format) } else { FooterDate::Fixed(d.text(FIXED).to_string()) });
         let text = Some(names::typed(d.text(TEXT).trim())).filter(|s| self.footer && !s.is_empty());
         Footer { date, number: self.number, text }
     }
@@ -89,9 +92,11 @@ impl Content for FooterDialog {
         let mut v = vec![vec![checkbox(DATE, "Fecha", self.date)]];
         if self.date {
             v.push(vec![Control::Label("    ".into()), checkbox(AUTO, "Se actualiza sola", self.auto)]);
-            if !self.auto {
-                v.push(vec![Control::Label("    ".into()), Control::TextField { id: FIXED, width: 260. }]);
-            }
+            v.push(vec![Control::Label("    ".into()), if self.auto {
+                Control::Dropdown { id: FORMAT, width: 260., options: (1..=13).map(date_shown).collect(), selected: self.format.max(1) as usize - 1 }
+            } else {
+                Control::TextField { id: FIXED, width: 260. }
+            }]);
         }
         v.push(vec![checkbox(NUMBER, "Número de diapositiva", self.number)]);
         v.push(vec![checkbox(PIE, "Pie de página", self.footer)]);
@@ -112,6 +117,7 @@ impl Content for FooterDialog {
         match a {
             Act::Toggle(DATE) => self.date = !self.date,
             Act::Toggle(AUTO) => self.auto = !self.auto,
+            Act::Choose(FORMAT, k) => self.format = (k as u8 + 1).min(13),
             Act::Toggle(NUMBER) => self.number = !self.number,
             Act::Toggle(PIE) => {
                 self.footer = !self.footer;

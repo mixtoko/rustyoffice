@@ -67,7 +67,7 @@ mod lines;
 pub(crate) mod locks;
 pub use locks::{Lock, HELD, SIZED};
 mod paint;
-pub use paint::LineChange;
+pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::Look;
 mod links;
@@ -78,7 +78,7 @@ pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
-pub use footer::{today_date, FooterDate, Footer};
+pub use footer::{date_shown, today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
 
 type R<T> = Result<T, String>;

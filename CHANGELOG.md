@@ -4,6 +4,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyImpress and RustyDraw
+- The Area dialog edits gradients of up to ten colours, each with its transparency and its place, straight, mirrored, radial or
+  rectangular and from any centre; patterns of two colours; and pictures stretched, filling without distortion, tiled or once.
+  Accepting it no longer reduces a gradient to its first and last colours.
+- Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
+- Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
+
 ## [0.5.0-alpha] - 2026-12-23
 
 Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form
