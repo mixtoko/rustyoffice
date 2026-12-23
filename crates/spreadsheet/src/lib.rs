@@ -205,19 +205,22 @@ impl Range {
 
 /// `$B$3` gives (2, 1). Indexes from zero.
 pub fn cell_ref(s: &str) -> Option<(u32, u32)> {
-    let (mut c, mut f, mut letters) = (0u32, 0u32, 0);
-    for b in s.bytes() {
+    cell_ref_of(s.as_bytes())
+}
+/// The same, as it comes in a file.
+pub(crate) fn cell_ref_of(s: &[u8]) -> Option<(u32, u32)> {
+    // Past this they are out of the sheet however they go on.
+    const TOO_FAR: u64 = 1 << 40;
+    let (mut c, mut f) = (0u64, 0u64);
+    for b in s {
         match b {
+            b'0'..=b'9' => f = (f * 10 + (b - b'0') as u64).min(TOO_FAR),
+            b'A'..=b'Z' | b'a'..=b'z' if f == 0 => c = (c * 26 + ((b | 32) - b'a') as u64 + 1).min(TOO_FAR),
             b'$' => {}
-            b'A'..=b'Z' | b'a'..=b'z' if f == 0 => {
-                c = c.checked_mul(26)? + (b.to_ascii_uppercase() - b'A') as u32 + 1;
-                letters += 1;
-            }
-            b'0'..=b'9' => f = f.checked_mul(10)?.checked_add((b - b'0') as u32)?,
             _ => return None,
         }
     }
-    (letters > 0 && f > 0 && c <= MAX_COLS && f <= MAX_ROWS).then(|| (f - 1, c - 1))
+    (c > 0 && f > 0 && c <= MAX_COLS as u64 && f <= MAX_ROWS as u64).then(|| (f as u32 - 1, c as u32 - 1))
 }
 
 pub fn letters(mut c: u32) -> String {
@@ -599,6 +602,27 @@ impl Sheet {
             let k = v.partition_point(|x| x.col as u32 <= r.c1);
             v[j..k.max(j)].iter().map(move |c| (self.rows[i].num, c))
         })
+    }
+    /// The rows, in order, out of which a sheet shows nothing but backgrounds, in stretches with their
+    /// first and last one; only by what belongs to the cells. `None` if its columns have borders.
+    pub fn rows_that_show(&self, styles: &Styles) -> Option<Vec<(u32, u32)>> {
+        let bare = |b: &styles::Border| [&b.left, &b.right, &b.up, &b.bottom, &b.diag].iter().all(|s| s.is_none());
+        if !self.col_styles.iter().map(|e| e.2).chain([0]).all(|e| bare(styles.border(styles.style(e)))) {
+            return None;
+        }
+        let framed = |c: &&conditional::CfRule| c.dxf.and_then(|i| styles.dxf.get(i)).is_some_and(|d| d.border.as_ref().is_some_and(|b| !bare(b)));
+        let ranges = self.merged.iter().chain(self.tables.iter().map(|t| &t.range)).chain(self.conditional.iter().filter(framed).flat_map(|c| &c.ranges));
+        let mut v: Vec<(u32, u32)> = ranges.map(|r| (r.f0, r.f1)).collect();
+        // The filters of a pivot table are above it.
+        v.extend(self.pivot_looks.iter().flatten().map(|p| (0, p.last_row())));
+        v.extend(self.sparklines.iter().map(|s| (s.cell.0, s.cell.0)));
+        for r in &self.rows {
+            match v.last_mut() {
+                Some(u) if u.1 + 1 == r.num => u.1 = r.num,
+                _ => v.push((r.num, r.num)),
+            }
+        }
+        Some(v)
     }
     /// Effective style, also for cells that do not exist.
     pub fn style(&self, f: u32, c: u32) -> u16 {

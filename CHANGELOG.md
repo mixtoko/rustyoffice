@@ -4,18 +4,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### Faster
-- **RustyWriter: typing in a table**, above all in a long one or with tables inside others, and in the tables of a header or a footer.
-  With each letter all the table was read and laid out again; now only the cell that changes.
-
 ### Fixed
+- **RustyCalc: a sheet with something in its last rows lost it when printing or exporting to PDF, without a word.** It is printed, and the
+  empty pages on the way no longer take any time.
 - RustyCalc: a row or a column cut whole and pasted over a longer one of another sheet left the rest of the longer one. It takes its place
   whole, as in LibreOffice and Excel.
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 - RustyWriter: a comment over several paragraphs whose only text is deleted is shown at once in the paragraph where it is now.
 - RustyWriter: the first letter in an empty cell, or in any empty paragraph with more than twenty comments over it, was shown outside the
   comment that covers it until something else changed. The file was right.
-### Fixed
 - **RustyWriter: the total of a table was wrong with the thousands of Spanish, German and most languages**: `1.200 €` plus `450 €` made
   `451.2`. The number format Word writes there (`#.##0,00 €`) is read as it says too, also in ODT, where LibreOffice showed `810,500 €`.
 - **RustyWriter: F9 updates the formulas of the tables too.** It said that nothing had changed, with the old total in sight.

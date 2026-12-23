@@ -408,6 +408,8 @@ pub struct Deps {
     pub(crate) row: bool,
     /// Cannot be known: it depends on any change.
     pub always: bool,
+    /// Reads what a defined name says, which does not move with the cell.
+    pub(crate) named: bool,
     /// Defined names already followed because they are called as functions.
     called: Vec<String>,
 }
@@ -422,7 +424,7 @@ enum Piece<'a> {
     Op(u8),
 }
 /// The tokens of a formula made only of references on its own sheet, numbers, operators and
-/// functions, without allocating; `None` for anything else (text, names, other sheets...).
+/// functions, without allocating; `None` for anything else (names, other sheets...).
 /// Tokens follow `functions::tokens`, so `deps` finds the same.
 fn pieces(f: &str) -> Option<Vec<Piece<'_>>> {
     let b = f.as_bytes();
@@ -453,6 +455,14 @@ fn pieces(f: &str) -> Option<Vec<Piece<'_>>> {
                 return None;
             }
             v.push(Piece::Ident(&f[begin..i]));
+        } else if x == b'"' {
+            // A text, where one written twice is one of its own. It reads nothing.
+            i += 1;
+            while i < b.len() && (b[i] != b'"' || b.get(i + 1) == Some(&b'"')) {
+                i += 1 + (b[i] == b'"') as usize;
+            }
+            i = (i + 1).min(b.len());
+            v.push(Piece::Op(b'"'));
         } else if x.is_ascii() && !matches!(x, b'"' | b'\'' | b'#' | b'[' | b']' | b'{' | b'}' | b'!' | b'@') && !x.is_ascii_alphanumeric() {
             i += 1;
             if !x.is_ascii_whitespace() {
@@ -550,6 +560,7 @@ fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
                     let u = t.to_uppercase();
                     if let Some(n) = l.name(t, sheet).filter(|_| depth < 8 && !d.called.contains(&u)) {
                         d.called.push(u);
+                        d.named = true;
                         deps(l, sheet, cell, &n.formula, depth + 1, d);
                     }
                 }
@@ -572,6 +583,7 @@ fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
                 } else if t.contains('[') {
                     d.always = true;
                 } else if let Some(n) = l.name(t, sheet).filter(|_| depth < 8) {
+                    d.named = true;
                     deps(l, sheet, cell, &n.formula, depth + 1, d);
                 }
             }
@@ -589,7 +601,7 @@ mod dependency_tests {
         let l = Workbook::default();
         let cases = [
             "A1*2+1", "SUM(A1:B5)", "$A$1+B$2*$C3", "SUM(A:A)", "SUM($B:C)", "SUM(1:3)", "SUM($2:$2)", "1.5E+3+A1", ".5*B2",
-            "ROUND(A1, 2)", "IF(A1<=3,B1,C1)", "A1 : B2", "_xlfn.STDEV.S(A1:A9)", "LOG10(A1)", "-A1%", "MAX( A1 , B2 )", "A1^2&B1", "IV1+XFD3",
+            "ROUND(A1, 2)", "IF(A1<=3,B1,C1)", "A1 : B2", "_xlfn.STDEV.S(A1:A9)", "LOG10(A1)", "-A1%", "MAX( A1 , B2 )", "IF(A1>1,\"alto ñ\",\"b\"\"A7\"&B2)", "\"a\"&A1", "\"A1", "\"a\"(A2)", "\"\"", "A1^2&B1", "IV1+XFD3",
             "SUM(A1:A3)+1:2", "",
         ];
         for f in cases {
@@ -598,7 +610,7 @@ mod dependency_tests {
             all_deps(&l, 0, (0, 0), f, 0, &mut b);
             assert_eq!((a.ranges, a.row, a.always), (b.ranges, b.row, b.always), "{f}");
         }
-        for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "A1:B2:C3", "A1:INDEX(B1:B9,2)", "A1:", ":A1", "ZZZZ1", "A0", "A"] {
+        for f in ["Hoja2!A1", "'Mi hoja'!A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "A1:B2:C3", "A1:INDEX(B1:B9,2)", "A1:", ":A1", "ZZZZ1", "A0", "A"] {
             assert!(simple_deps(0, f, false, &mut Deps::default()).is_none(), "{f}");
         }
     }
