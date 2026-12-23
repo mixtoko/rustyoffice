@@ -526,6 +526,14 @@ impl SlidesView {
         let e = self.editor.as_mut().ok_or("no hay cambios")?;
         catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
     }
+    /// The same to save: what comes after is another step to undo, and the cursor stays where it was.
+    pub(super) fn bytes_to_save(&mut self) -> Result<Vec<u8>, String> {
+        self.sync_notes();
+        if let Some(e) = &mut self.editor {
+            e.close_group();
+        }
+        self.bytes_while_typing()
+    }
     pub(super) fn leave_text(&mut self) {
         self.text = None;
         if let Some(e) = &mut self.editor {
@@ -638,6 +646,15 @@ impl SlidesView {
         };
         let v = (a..=b).map(|p| tv.paragraphs.get(p).map_or((0, 0), |x| (x.level, x.bullet))).collect();
         (a, b, v)
+    }
+}
+
+/// A layout as it is shown: those of the presentations made here have a name in each language, and
+/// with several masters theirs goes before it. The file keeps its own.
+fn layout_name(n: &str) -> String {
+    match n.rsplit_once(" · ") {
+        Some((master, layout)) => format!("{master} · {}", crate::lang::tr(layout)),
+        None => crate::lang::tr(n).into(),
     }
 }
 
@@ -901,7 +918,7 @@ impl App {
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
-        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(n, "", Action::Impress(Op::New(k as u8)))).collect();
+        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(layout_name(&n), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
         v
     }
@@ -1143,6 +1160,10 @@ impl App {
                 self.undo_slides(a == Action::Redo);
             }
             Action::Copy | Action::Cut => return self.copy_slides(a == Action::Cut),
+            Action::All if self.slides().is_some_and(|v| v.on_slides()) => {
+                let v = self.slides()?;
+                v.extra.picked = (0..v.num()).collect();
+            }
             Action::All => {
                 // Just opened, there is no editor yet.
                 if let Err(e) = self.load_slides() {

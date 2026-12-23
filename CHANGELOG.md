@@ -4,332 +4,150 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### RustyImpress and RustyDraw
-- Inner shadows and reflections of shapes, pictures and letters are drawn, also in PDF and SVG. A page to be redacted is drawn without them.
-- Slide Show > Settings has the kiosk mode: clicks and keys do not change the slide, only the timings and the links, and it starts again when nobody uses it. The text that a link or a click action shows under the pointer can be written in their dialogs.
-- The "Slide title" field shows the title in LibreOffice too, instead of "page 3": slides without a name are saved in ODP with that of their title.
-- The date or the time of a slide with a format unlike that of its master keeps it in ODP.
-- The red line under an unknown word no longer shows over a picture or a shape that covers it.
-- In text from right to left, the cursor stands after the last word typed and not between two of them, a click goes to the letter it points at, and what is selected is marked where it is.
-- The toolbar shows the two buttons for the direction of the text only in paragraphs with right-to-left text, as in RustyWriter: they pushed others into the "»" menu. Both are always in Format > Align.
-- A rectangular gradient that fades away no longer leaves thin lines in the PDF.
-- After moving slides in the sorter, or undoing it, the panel of the normal view shows the slide in view.
-- Saving pictures with rounded corners, or cut with another shape, as ODP or ODG says that other programs show them as rectangles.
-- Saving a drawing as `x.pptx` makes `x.odg` instead of `x.pptx.odg`, and so with any document given the extension of another kind.
-- Snap to Shapes also works while drawing and resizing, not only while moving. The context menu offers Ungroup only on a group.
-- Position and size of an object can be protected: Format > Protect Position and Size, its context menu, or F4. It is then not moved, resized or deleted by accident, and what cannot be done says so. Kept in PPTX and ODF, and read from other programs.
-- Glow, soft edges, gradients towards the sides of a rectangle, letters one under another and tiles turned over are drawn as in PowerPoint, also in PDF and SVG. Automatic dates are shown in their own format and in the language of their text, with the local day.
-- Between PPTX and ODP these are kept too: the text of a link under the pointer, the size of bullets in points, the colour and size of numbers, tiles turned over, resolved comments and the kiosk mode.
-- A button of a master that goes to a slide no longer leaves the file with a link to nothing when that slide is deleted, or when the design is taken to another presentation: PowerPoint could call it damaged.
-- RustyDraw redacts drawings and PDFs (Tools > Redact): areas marked by dragging or by looking for a text, and a new PDF where what was under them is not there, neither as text nor in the pixels of the pictures, the outlines, the fonts, the links or the metadata. A page where that is not certain goes as a picture, and it is told.
-- Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged.
-- The table styles that a presentation brings can be chosen for its other tables.
-- Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
-- Large presentations and drawings take less memory to open and to save as ODP and ODG.
-- A chart deleted from a slide leaves the file, with its data. If it had been copied, a piece of the copy could stay in it, broken.
-- The alternative text and the title of a group are kept between ODP and PPTX.
-- Between PPTX and ODP a lot more is kept: gradients that fade away, the fill of a group, dashes and the ends of lines, every kind of underline, hollow and shaded letters, hidden shapes, sections, the format of dates, turned text in cells, bent connectors and where they join round shapes, glow and soft edges. The ODP looks in LibreOffice as the PPTX did (margins, table borders, letters of other scripts), and what ODP cannot hold is told.
-- The 57 preset shapes of PowerPoint that were drawn as rectangles have their own outline, and the area of their text: callouts, curved arrows, ribbons, scrolls, gears, action buttons and the rest.
-- Subject, keywords, description, dates and custom properties of a presentation are kept between PPTX and ODP.
-- Old PPT presentations open with their links, comments, hidden shapes, alternative texts, turned text, patterns, repeated pictures and the brightness, contrast and grey of their pictures. Animations, which are not read, are told.
-- Text turned on its own inside its shape is drawn turned.
-- Enter on a chart of a slide opens it, as a double click does; accepting File > Page as it was changes nothing; and the options of a clip are greyed out when a picture is chosen.
-- Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
-- Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
-- Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
-- Correcting the text of a PDF with a letter that its embedded font lacks changes that line to a similar font, fitted to the same width, instead of mixing two fonts in a word. The words that no longer fit and go to the next line change with it. It is told in the status bar.
-- A title of a PDF with its letters spaced out opens as words, spaced as they were, instead of as letters with a space between each: it can be searched and corrected.
-- Letters of a PDF that are only drawings (Type 3 fonts) and do not say which they are no longer disappear. The known ones have their right size. Opening a PDF tells whether it has letters that cannot be searched or corrected, or that are missing from the file.
-- PDFs name the bold and the italic of a family apart, and those saved before open with each word in its own font: a corrected one mixed bold and italic letters.
-- Saving a PDF that was corrected asks whether to export another PDF or to save an ODG drawing, and either counts as saved.
-- A damaged or malicious PDF of a few kilobytes can no longer take hundreds of megabytes by growing when it is decompressed.
-- PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
-- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Encrypted PDFs too, if their permissions let it: what is added is encrypted as the rest. Scripts of the PDF are not run.
-- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window, and away with them when it is undone.
-- Videos and sounds can start by themselves, on a click, with or after the effect before them, or from another shape; sounds loop, go on over the next slides and stop when told, and the clip can be hidden in the show (Audio or Video Playback… in its menu and in Format). Kept in PPTX and ODP.
-- File > Send the Outline to RustyWriter makes a document of the titles and bullets, and File > Create a Presentation from the Outline in RustyWriter makes a slide of each Heading 1, with the headings under it and the lists as bullets.
-- The screen no longer goes off during a slide show.
-- On Windows, the sounds of effects, transitions and clips are heard in the slide show with no other window, and they loop and stop as on the other systems.
-- Presenter console: a click on the slide does the same as on the show (clips, buttons, next step), the laser pointer follows the pointer over it and has its own button, the slide number being typed is seen, and the notes of each slide begin at their first line, with a mark of how far they go.
-- Two slide shows that start the same clip at the same moment no longer get in each other's way, which could leave one of them without it.
-- Text written in the Outline view gets smaller when it does not fit its slide.
-- Comments carry the local time, as in PowerPoint.
-- Eight designs to start a presentation from or to give one that exists (Slide > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
-- Slide > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
-- Connectors can be written on: choose one and type its label, which stays beside it. Glued to the same side of two shapes, they go round them; an end dropped on a point of a shape stays at it when the shapes move.
-- Drawing scale (File > Page): dimension lines and the status bar give the real measures, in the unit chosen. It is kept in ODG and read from the drawings of LibreOffice. Pages from A0 to A6.
-- The masters and layouts of the master view show their placeholders in the panel, and the prompt of an empty placeholder no longer shows through a picture put over it.
-- Slides copied from another window can be pasted with the design of the presentation (Ctrl+Shift+V).
-- Text that does not fit its placeholder gets smaller in new presentations, new charts follow the colours of the theme, and typing on the Data page of a chart goes to its cells.
-- ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
-- The date and the footer of new presentations have the right font in LibreOffice.
-- Shapes copied in RustyImpress or RustyDraw paste into RustyWriter as shapes, with their text, instead of as a picture (tables, charts and media still go as a picture).
-- The shapes of a group can be animated on their own: enter the group (F3) and choose the effect.
-- With a list dropped down from the toolbar, a click on another button works at once instead of only closing the list.
-- Arrange greys out what needs a shape chosen, or a group.
-- Printed notes have the number of their slide, not that of the sheet.
-- Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
-- Header and Footer opened from the title slide shows the footer of the others, instead of an empty one that took it off all of them.
-- Pictures mirrored in LibreOffice open mirrored; saved in ODP they stay so, and pictures put in a placeholder keep what was cropped of them.
-- Tab stops of the text are kept between ODP and PPTX, and those that centre it or align it to the right are followed.
-- Fills with a pattern of dots, checks or bricks go to ODP as they are, instead of as a plain colour. In LibreOffice the footers of an ODP no longer have a blue box, nor the charts a white one, and the slide number is seen.
-- Moving to another slide with the keys leaves only that one chosen: Delete could take all those chosen before.
-- Changing the design keeps the text of the right column at the right when a picture or a video has the left one, a chart inserted under a title no longer covers it, and connectors leave turned shapes by the right side.
-- Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
-- The text of shapes centred in their box (as in the drawings of LibreOffice, and in PowerPoint with Centred) is drawn in its place: it went to the right, out of the shape.
-- The black or white screen of a slide show (B, W) also hides a transition or an effect that is moving: they stayed on it, for ever if they had no end.
-- Fontwork being written is seen bent in the slide show, the thumbnails and what is printed or exported, not only after leaving it.
-- Accepting a dialog without changing anything, or choosing what was already chosen, does not mark the document as changed nor leave a step to undo.
-- A chart that came with a slide pasted from another presentation, and a master, leave the file when they are undone or deleted.
-- Copying a shape, or duplicating it, no longer leaves in the file copies of the notes, the comments and the charts of its slide that nothing used, and that stayed there when the notes were deleted.
-- Slides and drawings exported as SVG keep the bold and the italic of their text.
-- Curves are drawn with finer steps: the corners were seen on a big screen and in PDF.
-- In several languages, some labels of the dialogs of transitions, duplicating, gradients and joining curves said something else.
+## [0.5.0-alpha] - 2026-12-23
+
+Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form
+controls and links to other workbooks in sheets, pivot tables by dates, slide designs, and recovery copies of what is being typed.
+Everything the programs can put in a document is now saved in each of their formats and checked as strictly as other programs
+read it. It is almost 1 MB smaller than 0.4.4.
+
+### Fixed first
+- **Charts just inserted, pasted or duplicated in RustyImpress** were saved in a way that PowerPoint could call damaged, and so was
+  SmartArt copied again. 0.3.0 to 0.4.4 have this problem. To repair a presentation, open it, change something and save it.
+- **What was typed could be lost** in RustyWriter: in a document just opened, without a click first; after replacing everything; and
+  after a search. The arrow keys and Page Down also took the cursor from the last line of a page into its footer.
+- **Recovery copies include what is being typed** in a text box, in the notes of a slide or in a cell. Half an hour of notes typed
+  without leaving them had no copy. The copy of a CSV can be recovered.
+- `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the
+  document was lost.
+- Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
+- **Saving while typing in RustyImpress and RustyDraw** leaves the cursor where it was: what was typed next went to the end of the
+  box.
+- In the slides panel, Delete takes only what is seen chosen. After undoing a move it could take other slides; after moving to
+  another one with the keys, all those chosen before; and after a click on the slide in view, a shape of it.
+- What a merged range covers is no longer lost when opening an ODS.
+- Endnotes that a document does not say how to number are i, ii, iii in LibreOffice too, not 1, 2, 3.
+- A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
 
 ### In every app
-- Recovery copies include what is being typed at that moment in a text box, in the notes of a slide or in a cell, which stay open as they were. Before, half an hour of notes typed without leaving them had no copy. The copy of a CSV can be recovered.
-- F1 opens a user guide, in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word use, with buttons that carry out their steps.
-- Insert Table takes any number of rows and columns: More… under the grid or, in RustyWriter, Table > Insert Table of Any Size… (Ctrl+F12), with its style and the heading row repeated on every page. The grid works with the arrow keys.
-- The macros of an OpenDocument file, and the buttons and events that call them, are kept when it is saved in the same format. They never run. Their signature is not kept, and saving in another format tells that they stay behind.
-- `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the document was lost.
-- Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
-- Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
-- Tools > Change Keyboard Shortcuts: search a command by its name, press the shortcut it should have (it says so if another command has it), take it away or put all of them back as they were. It applies at once to every open window, and menus and tooltips show the shortcuts in force.
-- Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first, and can wait for it to finish; if it fails, the document stays open and says why.
-- Several windows of the same program (Window > New Window), without starting it again: the Window menu lists them and goes from one to another. A document can be moved to another window, or to a new one, from that menu or from its tab. A file is open in one window only; opening it again shows that window. Quitting asks about the changes of all of them first, and cancelling leaves every window as it was.
-- The fonts embedded in a presentation, drawing or PDF leave the memory when it is closed: they stayed in it for as long as the program was open.
-- Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
-- `--convert` says what the new format could not keep.
-- A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.
-- Posters: Print > Poster puts a page of a text, slide or drawing on several sheets of paper, at its size or 2 to 8 sheets across, with an overlap to glue them and crop marks.
-- New documents can start with a template: choose it in File > New from Template.
-- Tools > Language > Added Words lists the words added to the dictionary and takes them out.
-- The File menu of RustyOffice has the four kinds of new document at the top, whatever is open, and Format > Format Picture is greyed out without a picture chosen.
-- With many documents open the tabs keep a width that lets their names be read: they scroll with the wheel, a button lists them all, and the whole name shows under the mouse.
-- Pictures with their brightness, contrast, greys, black and white or transparency changed in Word, PowerPoint, Excel or LibreOffice are drawn so, and keep it when saved in the other family of formats. Right-click > Format Picture changes it.
-- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
-- Letters of charts: font, size, bold, italic and colour of the title, the legend, the axes, their titles and the data labels, each on its own or all at once, in the Font page of the chart dialog. Those of files are drawn as they say, and kept in DOCX, XLSX, PPTX and ODF.
-- The labels under a chart can be turned (Axes page of its dialog), and lean on their own when they do not fit instead of being skipped.
-- The numbers of the vertical axis of a low chart no longer overlap, and charts that do not say the size of their letters use 10 points, as in other programs.
-- The letters and line widths of the charts of a sheet follow the zoom.
-- A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
-- **A lighter copy to send** (File menu): the pictures with 220, 150 or 96 dots per inch and without what is cropped, showing what they take before and after. The open document stays as it is.
-- Sheets saved as ODS keep the height of their rows, also when they come back to XLSX: they came out lower, and charts one under another overlapped. Sheets whose rows are hidden by default keep them hidden.
-- A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
-- In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
-- A protected document exported to a PDF with a password of its own no longer says that it goes without one.
-- Typing the first letters of an option chooses it in the lists of the dialogs.
-- Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
-- Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.
-- Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
-- SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.
-- Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
-- Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
-- The program is 2 MB smaller, and most windows take 2 to 3 MB less memory.
-- Then another 3.5 MB smaller, and most files open, scroll and are typed in with 5 to 15 % less work; large photos, with 30 % less. Windows take 2 to 4 MB less memory.
-- The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
-- Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
-- Accepting Change Keyboard Shortcuts right after pressing a combination gives it to the command, without Assign in between.
-- Ctrl+Z and Ctrl+Y undo and redo in the document with the panel of special characters open.
-
-### RustyCalc
-- The text of a turned shape is drawn turned with it, and also when only the text is turned.
-- A sheet saved as a CSV copy has as many fields in every line, also the empty ones at the end, as in Excel and LibreOffice.
-- Tables saved in ODS come back as tables, with their style, totals row, calculated columns and the formulas that name them; other programs see the same cells as before. A protected sheet with a table, or a table of more than a million cells, can be saved as ODS.
-- Between XLSX and ODS more is kept: distributed and centred-across text, reading order, accounting underlines, `?` and `_x` in number formats, dates and times that follow the system, slanted dashes, very hidden sheets, draft, black and white, comments and errors when printing, page-break and page-layout views, and panes that are split without being frozen.
-- Form controls over the cells (check boxes, options, lists, drop-down lists, bars, buttons): seen, printed and used with the mouse and the keyboard, and they change their cell. Insert > Insert Control makes them, a right click edits or removes them, and rows and columns can be inserted and removed in their sheet: they, their cell and their list follow. Buttons run nothing. Kept in XLSX and ODS.
-- A CSV says over the sheet how it was read (separator, order of the dates, encoding) and Change… reads it again in another way. It stands out when something looks wrong: dates with the month first, everything in one column, misread accents.
-- Shapes, lines and groups of a sheet can be copied and cut, and pasted as shapes in another sheet, a slide or a text. It did nothing, without a word.
-- A picture is left chosen when it is inserted, Fit to Pages starts at one page wide and as many high as needed, Format > Align has Justify, and a pie chart with repeated categories says that each row is a slice.
-- Conditional formats of so many standard deviations from the average are shown, and kept in ODS.
-- XLSB workbooks with thousands of links open in about a second, not in minutes.
-- Shift+F11 inserts a sheet, as the menu and the help said.
-- A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
-- Check boxes, option buttons, lists, bars and buttons over the cells are drawn and printed, and a click on a check box or an option changes its cell. Buttons run nothing: macros are never run. Kept in XLSX and ODS.
-- Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
-- Dates and amounts filled with Fill > Series, Ctrl+D, Ctrl+J or Ctrl and the handle widen their column, as those of the handle did, and do not come out as ####.
-- Charts of columns that are not together, chosen with Ctrl, as long as they have the same rows; the box with the name of the cell also takes several ranges («A1:A9;D1:D9»).
-- Insert > Chart on a pivot table makes a pivot chart, and those with several fields in columns name their series and leave out subtotals.
-- Find and replace can look in all the sheets of the workbook (Alt+S); what is replaced in them is undone in one step.
-- Importing a CSV: texts of fixed width, cut where you say, and a list of types for each column with "Number", that reads 007, 1.234,50- or (12,50). Dates may come without separators (20261231) or with a time.
-- Lists of your own for the fill handle and for sorting (Tools > Preferences > Fill lists).
-- Importing a CSV with options takes a third of the time and half the memory, and one of more than 1 MB is read without holding up the window. Accents that first appear far into a file that is not UTF-8 are no longer lost, and a date that does not exist stays as the file has it. A last line ending in a separator, with no line break after it, was left out.
-- Saving a CSV with no rows or columns moved takes less than half the time, and about a third less after moving them.
-- A workbook with a character that XML does not allow (U+FFFE or U+FFFF) in a cell can be saved.
-- A workbook with the same picture in many sheets, such as a logo, keeps it in memory once and can be saved as ODS, where it is one file.
-- `_xlfn.IFERROR`, `_xlfn.SUMIFS` and the other functions of Excel 2007 that some files bring with a prefix they should not have are read as what they are, and written in ODS and XLSX as Excel and LibreOffice know them.
-- Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
-- A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
-- Number formats with a section for texts, as the accounting ones, keep it in ODS, and those of LibreOffice show zeros as they should.
-- What a merged range covers is no longer lost when opening an ODS, and shows again when the range is split.
-- Sheets with thousands of columns: sorting them, making a table of them or removing their rows takes tenths of a second
-  instead of half a minute or hanging, and a filter put with the selection beyond the data works.
-- A small ODS that says it repeats millions of full cells no longer takes half a gigabyte, and `=1/0:n` no longer closes the program.
-- IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
-- Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
-- The last items of a long list can be reached when choosing the ones a pivot table shows.
-- A CSV is worked on like any other sheet: rows and columns inserted, removed, moved or sorted keep the letters each field had
-  in the file, dates and amounts are written as they are shown, and lines stay as wide as each other. What a CSV cannot
-  hold is said once, before saving, with the choice of an Excel or ODS file.
-- Inserting a row in a CSV of 200,000 rows takes 15 ms instead of 4 seconds, and lists of more than a million cells can be sorted.
-- Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
-- Timelines of pivot tables (Data > Timeline): years, quarters, months or days, chosen with a click, by dragging or with
-  Shift. They are read from and saved to XLSX; an ODS file keeps the filter, not its buttons.
-- Pivot tables by dates and by intervals: Group Field, in the panel or over the table, puts dates by years, quarters, months, days
-  or smaller, several at once, and numbers from, to and every so many. The groups that an Excel or LibreOffice file brings, also
-  those made by hand, can be refreshed, changed and taken away.
-- Pivot tables show each value as a percentage of the total, the row or the column, with any of the eleven functions and a title of
-  its own; the items of a field are sorted by their name or by a value, and only the largest or the smallest ones can be left.
-  Tables that bring this from an XLSX or ODS file can be refreshed and changed.
-- The items a pivot table leaves out for not being among the largest ones are written in XLSX as Excel does, also from ODS.
-- What is hidden among the dates and numbers of a pivot table is kept hidden when LibreOffice refreshes it in an ODS file.
-- Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
-- Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
-- Hours worked out with `MOD(end-start,1)` are shown as hours, and their total counts past 24 (`37:00`).
-- A formula that depends on its own cell says so, and notices with no room beside the menus are shown whole over the page.
-- Small amounts of a CSV whose large ones have their thousands grouped have the same format, so what is added up from them does too.
-- The help of the functions and their arguments is also in Galician, Basque, Dutch and Polish.
-- Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
-  the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
-- Formulas of an ODS that were written without a result are computed on opening.
-- Deleting a cell of an XLSX that does not say where its cells are no longer moves the ones after it.
-- A formula with a bracket that is not closed, or that reads a table that does not exist, is not accepted. One that ODS
-  has no way to write is kept as text instead of leaving the cell empty.
-- `#CALC!` and `#SPILL!` are no longer read from an ODS as `#VALUE!`.
-- Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
-- Slicer settings (Insert > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
-- Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
-  both axes of scatter and bubble charts write their numbers with the format of the cells.
-- Subtotals sort the table first when it needs it, replace the ones there are, can be taken out, and look like their data;
-  any number of filtered rows can be deleted at once, and the columns of a pivot table fit their totals.
-- The print and PDF dialogs fit a sheet to the width of a page or to one page, and turning the paper shares the cells out again.
-- Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
-  columns at once and never writes over something.
-- ODS and XLSX keep between them the margins of sheets without header or footer (they went to 0.3 inches at the top and bottom), the letters, colours and file name of headers and footers, the title, author and other data of the document, hairlines, cells filled by repeating their text, and conditional formats of the newer Excel kinds, with their icons hidden, reversed or in stars.
-- Values hidden with the format `;;;` stay hidden in ODS instead of showing, and formats in thousands of the exponent, minutes over the hour, and dates in another language come back as they were.
-- ODS and XLSX also keep between them the messages of cells without a rule, hidden names and their comments, the text under the pointer of a link, links on cells with several formats, what a protected sheet lets do, groups with their total above or to the left, rows and columns to repeat among groups, and the hole of a ring chart. Shapes both mirrored and turned lean the right way in LibreOffice.
-- Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
-- A workbook opens on the sheet that was in front when it was saved, in XLSX and ODS.
-- A larger font or a heading style on whole columns or rows makes their rows grow, and undoing a format gives back the height of the row and the width of the column it changed.
-- Printing the whole sheet or whole columns ends where there is something written: the preview never finished.
-- A chart saved after changing its cells has their names, values and title: LibreOffice showed the old title, and viewers the old values.
-- The frame of the chosen cell has its four sides next to the headers and to the line of the frozen rows and columns.
-- The tables of a new XLSX have in LibreOffice the colours they have here: they were green.
-- A bubble chart made here keeps its bubbles in ODS.
-- Accepting Change… in the bar of a CSV as it comes no longer takes the zeros from the codes (`007`).
-- Doing again the insertion of a sheet, or of a report on a new one, shows that sheet.
-- Pivot tables have calculated fields: Calculated Field… in the panel of the table or in its menu makes one with a formula over the other fields (`=Sales*21%`), and it can be changed and removed. Those of Excel are read and worked out again when the table is refreshed. ODS has none, and it is told when saving.
-- A formula that ODF cannot say, such as one still half written, comes back from an ODS as it was typed instead of as a text in the names of the file.
-- Alt+= over a selection with a blank column at the end adds the rows too, and the grand total.
-- Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter. Nor does a single letter in a column that already has others.
-- Rows and columns put in among others take their format, as a line more in an invoice; just under the titles, that of the data.
-- Columns of a CSV or a pivot table with texts in capitals are wide enough to read them whole.
-- The comment of a cell is written in one field, with its lines and with the long ones going on in the next row. It was eight separate lines, and what did not fit ended up together in the last one.
-- Dates grouped in a pivot table before they are placed bring their years with them. Only the months went in, and those of every year were added up together.
-- Renaming a table, or turning it into cells, also reaches the formulas with its name alone (`=ROWS(Table1)`), validations, conditional formats, names, charts and links.
-- The axes of a chart whose cells have a format such as that of a currency show it in LibreOffice too: in XLSX they came out as plain numbers.
-- CSV files of DOS (CP850 and CP437) are read and saved in their encoding. CP850 is recognized by its accents, and when in doubt the file is read as before; the encoding can be chosen when importing or in the band over the sheet.
-- A CSV with a text of exactly 32,767 characters, the most that fit in a cell, is imported.
-- The menu of a cell with a link copies its address.
-- Columns widened for a date or an amount leave some room for the letters of another program: without Calibri or Carlito, LibreOffice showed `###` in an ODS.
-- Justified cells open their spaces to fill the width of the cell in every line but the last of each paragraph, also printed and in PDF.
-- Lists over the cells where several can be chosen can be used, with the mouse or with the arrows and the space bar. What is chosen is kept in XLSX, and in ODS for RustyCalc.
-- Shapes copied in RustyImpress or RustyDraw are pasted in a sheet as shapes, with their colours, text, pictures and links. They came as a picture.
-- A formula that reads another workbook, written before this one had been saved, reads it when it is accepted again: it had to be typed anew.
+- **A menu bar** with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and
+  with their shortcuts. On macOS they are in the bar at the top of the screen. What does not fit in a toolbar goes to a "»" menu,
+  and dialogs and long menus stay within small windows.
+- **User guide** (F1), in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word
+  use, with buttons that carry out their steps.
+- **Several windows** (Window > New Window): a document can be moved to another one from that menu or from its tab. With many
+  documents open the tabs scroll, and a button lists them all.
+- Tools > Change Keyboard Shortcuts, with every command. It applies at once, also in menus and tooltips.
+- Insert Table takes any number of rows and columns, and its grid works with the arrow keys.
+- Pictures: crop, brightness, contrast, greys, transparency and alternative text (right-click > Format Picture), kept between
+  formats. Photos taken with the phone on its side go in upright. A picture dropped on a document is inserted where it falls.
+- A lighter copy to send (File menu): pictures with fewer dots per inch and without what is cropped, showing what they take.
+- Posters: a page on several sheets of paper, with an overlap to glue them and crop marks.
+- Charts: font, size and colour of every text, turned labels, and copying them as charts, with their data, between the four apps.
+- SmartArt is drawn in RustyWriter and RustyCalc too, and saved in ODF as shapes. Shapes can be copied between the apps as shapes,
+  also to a sheet.
+- The macros of an OpenDocument file are kept when it is saved in the same format. They never run. Their signature is not kept.
+- New documents can start with a template, words can be taken out of the dictionary (Tools > Language > Added Words), and measures
+  are shown in the unit chosen in Preferences and typed in any other.
+- Emoji are drawn in colours if the system has a font for them.
+- Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first.
+- What a format has no place for is said on saving, and by `--convert`.
+- Less memory and work: windows take 2 to 5 MB less, and most files open and are typed in with 5 to 18 % less work. Large
+  photos are drawn with 30 % less, and slides with many big shapes over each other five times faster.
+- Many texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole.
 
 ### RustyWriter
-- Tracked changes of format, tables with text around them and the space between cells are kept in ODT. In ODT, the columns at the end of a document are filled one by one, as in Word.
-- Mail merge to e-mail drafts (Mail Merge > E-mail Drafts…): an `.eml` for each record in the folder you choose, with the document as its text or attached as DOCX, ODT or PDF, and fields in the subject and in the name of the attachment. RustyOffice sends nothing: the drafts open in your e-mail program.
-- Master documents of LibreOffice (ODM) open with their chapters joined, and say which ones are missing. Only files in the folder of the master, or below it, are opened, and the master is never written over: saving makes another document.
-- Linked text boxes: the text that does not fit in one goes on in the next (right click > Link To…, and a click on an empty one). Those of DOCX and ODT are read, drawn and saved; the cursor goes from one to another, and deleting one leaves its text to the rest.
-- A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.
-- A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.
-- DOCX, ODT and RTF keep more of each other: uncommon underlines and list numbers, emphasis marks, embossed and boxed letters, the look of the number of a list, the data of the document and the fields that show it, mirrored margins and gutters, what the old form fields ask, and shapes and pictures that are turned and flipped. What a format has no place for is said on saving. Citations read in LibreOffice as they do here.
-- What is typed in a document that was just opened goes in where the text begins, and Ctrl+End to its end: it was lost without a click first.
-- What is written after a check box of a form keeps the font of the text.
-- Table styles (Table > Table Style): those the document brings and 30 of Word's, in the colours of its theme, chosen from a sample, with header row, total row, first and last column and bands. Rows added later get the look of their place. They are saved in DOCX as real styles, and in ODT as the look of each cell. They replace AutoFormat.
-- User fields and properties of the document: a name with its value, shown wherever it is put, which changes everywhere at once (Insert > Fields > User Fields and Properties…). Those of DOCX (`DOCVARIABLE`, `DOCPROPERTY`) and of LibreOffice are read and written, instead of becoming plain text in ODT.
-- Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
-- Deleting a field that has others in its instruction no longer leaves their text behind.
-- Citations and bibliography in ISO 690 (first element and date), MLA (9th edition), Chicago (author-date, 18th edition) and Harvard (Anglia), besides APA and IEEE. Documents of Word that use them are now updated instead of left as they were, and ODT keeps the style.
-- Shapes, lines and text boxes are drawn on the page by dragging (Insert > Shape and Insert > Text Box), or put with their usual size with a click; Enter gives their measures instead.
-- Frames of Word (`w:framePr`: the address of a letter or an envelope, the page number of a header) are drawn where they say, with the text around them, instead of among the paragraphs, and are saved in ODT as text boxes.
-- The page styles of an ODT keep their names when it is saved, instead of becoming «Standard».
-- Works of the same author and year are told apart with a letter (2021a, 2021b), also in APA.
-- The alternative text of a group of shapes is kept when an ODT is opened, and a heading of a list marked as having no number has none.
-- Saving a DOCX as ODT says when the data other programs keep in it (`customXml`) stays out.
-- Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de
-  diciembre de 2026», with the day of the week, short…), as text that stays or as a field that is updated.
-- Table > Cell Margins changes the room between the edges and the text, in the chosen cells or in the whole table, and
-  Table > Cell Properties turns the text of the cells to read upwards or downwards.
-- Typing after a double click on the header no longer closes the program when the text it was opened from changed meanwhile.
-- A list that starts at its second level keeps its numbers when saved as ODT: the first item of the level above came back as 2.
-- An EPUB with text in another font opens in other programs.
-- A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
-- A paragraph that takes off the list of its style has no number, nor its indent, when it is saved as ODT or RTF.
-- Small capitals of an ODT are seen in LibreOffice.
-- The numbers that paragraphs take from their styles (clauses of a contract, numbered headings) are seen in LibreOffice when a DOCX is saved as ODT.
-- Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.
-- F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
-- The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach
-  every section of the document.
-- Indexes and references write page numbers as their section does (i, ii, iii…).
+- **The names of the styles are in the language of the interface**; they were in Spanish in all of them. Those of LibreOffice
+  and Word are shown by their name (Body Text, not `BodyText`) and can be chosen if the document uses them. Files keep the names
+  they had.
+- **Table styles** (Table > Table Style): those of the document and 30 of Word's, in the colours of its theme, with header, total
+  row and bands. Also cell margins, turned text in cells and any background colour.
+- **Linked text boxes**: the text that does not fit in one goes on in the next (right-click > Link To…).
+- **Mail merge to e-mail drafts**: an `.eml` for each record, with the document as its text or attached. RustyOffice sends nothing.
+  Letters can have conditional text, and the `IF` fields of Word are followed.
+- Master documents of LibreOffice (ODM) open with their chapters joined. The master is never written over.
+- User fields and properties of the document, and today's date as fixed text or in another format (Insert > Fields).
+- Citations and bibliography in ISO 690, MLA, Chicago and Harvard, besides APA and IEEE. Those of other styles stay as they are.
+- F5 opens the navigator, which also moves chapters one level up or down and renumbers the references to them.
+- Headers and footers in three zones of several lines, with fields, for every section. Indexes and references write page numbers as
+  their section does (i, ii, iii…).
+- Columns only for the selected text, captions from the menu of a picture, table or chart, overline, and shapes and text boxes drawn
+  on the page by dragging.
+- Frames of Word (the address of a letter or an envelope) are drawn where they say.
 - Text pasted from a web page keeps merged cells, paragraphs inside cells and line breaks.
-- An index takes the place of the empty paragraph it is asked for in.
-- After a page break at the end of a paragraph, the cursor is shown on the page where typing goes.
-- The handles of a selected object are no longer drawn over dialogs.
-- A document that was just opened has its cursor at the start: menus such as File > Page Setup were empty until the text was clicked.
-- Page Down no longer gets stuck on a page with little text, such as a cover.
-- Typing in the last paragraph of a section takes as little as anywhere else (about ten times less in a document of 15 pages).
-- Tracked changes and comments carry the name set in Preferences, and the local time.
-- A citation is set apart from the word before it, and a bibliography under a heading has no second title.
-- The second citation of the same source in a paragraph no longer stays as «?».
-- A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
-- Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
-- Accepting the page format without changes no longer modifies the document.
-- Citations in a style that RustyWriter does not write (GOST, Turabian…) stay as they are when the document is updated with F9, and
-  the style of the document is kept. They were rewritten in APA.
-- Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
-  of 300 pages, and so does Enter in a cell or a footnote.
-- Typing next to a comment, a field or a picture takes about a third of the work in a document of thousands of paragraphs.
-- Typing just after hiding the selected letters no longer fails or replaces the ones that come next.
-- The edges of the cells that have no lines are hinted on screen (View > Table boundaries), a click in the empty part of a cell stays in
-  it, and Borders can be given to the whole table without selecting it.
-- The caption of a table is proposed with its label and above it, and a picture no longer leaves its caption on the next page.
-- A table asked for at the start of a paragraph goes before it.
-- Moving a chapter from the navigator renumbers the references to it in the same step, and a reference to a bookmark takes only
-  the marked text.
-- What is typed after inserting a checkbox is its label, and a space right after one no longer ticks it.
-- ODT files keep which comments are replies and which are resolved, in both directions and with LibreOffice; a new reply goes after
-  the earlier ones.
-- In ODT, tables have the cell margins they have in Word, and the entries of an index are not blue in LibreOffice.
-- Columns go only to the selected text, with the rest of the page as it was, as in Word and LibreOffice; without a selection, to
-  the section of the cursor. In ODT, a page that starts in columns and goes on without them is no longer all in columns.
-- The menu of a picture, a shape, a chart and a table has Insert Caption…; a caption below the last paragraph of a section stays in it.
-- Any colour for the background of the cells (Cell Background Colour… in the menu of the table), and not only nine.
-- The menu of a link also opens it and copies its address; in RustyImpress and RustyDraw too.
-- A new index takes the place of the selected text, instead of going before it.
-- The fields of labels and business cards are chosen from a list, which can come from the file with the data.
-- Overline, of the same kinds and with its own colour as the underline (Format > Character…). It is kept between ODT and DOCX, although Word has
-  none and does not show it, which is told.
-- The fields with the name of the file, the title, the subject and the author follow Save As and the properties at once, and in a document never saved they show something instead of nothing.
-- The particle of a surname is kept in the bibliography («Cervantes, M. de», not «M. D.»), and so is the hyphen of a double name.
-- The number of a footnote of an ODT is set apart from its text in LibreOffice.
-- The charts of a new DOCX were black in LibreOffice.
-- Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
-- The cursor after a field (date, file name, page number) was drawn after its first letter, and only that letter
-  looked selected.
-- The line above the letters is kept in RTF, in EPUB and when copying and pasting.
-- Repeating what was typed (Ctrl+Shift+Y) is a step of its own to undo, apart from the typing before it.
+- Tracked changes and comments carry the name set in Preferences and the local time. ODT keeps which comments are replies and which
+  are resolved, and tracked changes of format.
+- DOCX, ODT and RTF keep much more of each other: numbers that come from styles, page styles, old forms, uncommon underlines, the
+  data of the document, shapes and pictures that are turned, and cell margins.
+- Typing in tables, footnotes and the end of a section takes about ten times less in long documents.
+
+### RustyCalc
+- **Form controls** over the cells (check boxes, options, lists, bars, buttons), seen, printed and used; they change their cell.
+  Buttons run nothing. Kept in XLSX and ODS.
+- **Links to other workbooks**: `='[prices.xlsx]Sheet1'!B2`. No other file is opened by itself: Edit > Links to Other Workbooks
+  updates them. Workbooks of the network are not read.
+- **Pivot tables**: groups by dates and by intervals, timelines, percentages of the total, the row or the column, the largest or
+  smallest items, calculated fields, pivot charts and slicer styles. Tables that come from Excel or LibreOffice with them can be
+  refreshed and changed. A date put in groups brings its years, so that months of different years do not mix.
+- **CSV files** say how they were read (separator, dates, encoding), and Change… reads them again in another way. Texts of fixed
+  width, a type for each column, and amounts as banks write them (`+1.250,00`). Those of DOS programs are read and saved with their
+  accents. Large ones open in a third less time.
+- Tables saved in ODS come back as tables, with their style and the formulas that name them. Renaming one reaches the formulas,
+  charts, validations and formats that use its name.
+- Comments are written in a field of several lines. Lists where several values can be chosen, and justified cells.
+- Find and replace in all the sheets, lists of your own for filling and sorting, charts of columns that are not together, a picture
+  in
+  the header or footer, and a sheet fitted to the width of a page when printing.
+- Subtotals sort the table first and can be taken out, AutoSum takes several columns at once, and rows put among others take their
+  format. Merging cells with data asks what to keep.
+- Between XLSX and ODS much more is kept: heights of rows, grouped rows, margins, headers and footers, conditional formats of the
+  newer Excel kinds, number formats, alignment and the way the sheet is seen.
+- Function names, their help, errors and labels in Galician, Basque, Dutch and Polish.
+- Sheets with thousands of columns, or that repeat a row a million times, open and are edited in tenths of a second. XLSB workbooks
+  with thousands of links open in about a second, not in minutes.
+
+### RustyImpress
+- **Connectors of other programs keep their sides** when a shape moves, and those of the shapes that did not move are left
+  alone: moving one box of an organisation chart routed all of them again.
+- In the slides panel and the sorter, Ctrl+A chooses all the slides, Shift with the arrows picks several and Ctrl+Shift with the
+  arrows moves them. Undo shows the slide it changes.
+- Ctrl+D while typing in a shape duplicates the shape, not the whole slide.
+- In a drawing to scale, the object format dialog (F4) shows and takes the real position and size.
+- The names of the layouts are in the language of the interface; they were in Spanish in all of them.
+- **Slide designs**: eight to start from or to give to a presentation, or the one of another presentation; and the colours and fonts
+  of the theme can be changed.
+- Presenter console: clicks, clips and the laser pointer work over it, and the notes begin at their first line. The screen no longer
+  goes off during a show, and on Windows sounds are heard with no other window.
+- Videos and sounds can start by themselves, loop, go on over the next slides and stop when told.
+- An outline goes from RustyWriter to a presentation and back (File menu).
+- Position and size of an object can be protected (F4), connectors have labels and go round the shapes they join, and the shapes of
+  a group can be animated on their own.
+- The 57 preset shapes of PowerPoint that were drawn as rectangles have their own outline. Glow, soft edges, inner shadows,
+  reflections and fills of groups are drawn, also in PDF and SVG.
+- Kiosk mode (Slide Show > Slide Show Settings): only the timings and the links change the slide, and the show starts again when
+  nobody uses it. The text under the pointer of a link can be written.
+- PPTX and ODP keep much more of each other: gradients, dashes, sections, hidden shapes, bullets, tab stops, patterns, the language
+  of the text and the format of dates. Old PPT presentations open with their links, comments, patterns and alternative texts.
+- Right-to-left text: the cursor, the clicks and the selection go where the letters are. The two buttons for the direction show only
+  where there is such text.
+- Slides exported as SVG keep the bold and the italic of their text, and curves are finer.
 
 ### RustyDraw
-- PDF import: JPEG 2000 pictures, also as soft masks.
-- Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
-  with the real size of every page instead of the largest one for all.
-- In Writer, the arrow keys and Page Down no longer take the cursor from the last line of a page into its footer or its footnotes, where what was typed went unnoticed.
-- In Writer, there is a cursor after replacing everything, and going to a search result takes the cursor there: before, what was typed next was lost or went elsewhere.
-- The macros of an ODS, ODP or ODG file are told to be left out when it is saved, as those of ODT were.
-- Cut, Copy and Paste are in the context menu of pictures, shapes and charts in Writer and Calc too.
+- **Redaction** (Tools > Redact), for drawings and PDFs: areas marked by dragging or by looking for a text, and a new PDF where what
+  was under them is not there, neither as text nor in the pictures, the fonts, the links or the metadata. A page where that is not
+  certain goes as a picture, and it is told.
+- **PDF forms** can be filled in (File > Fill In the PDF Form…) and saved in a copy or in the PDF itself. Their scripts are not run.
+  PDFs open with what was written over their pages: form fields, marker pen, stamps and notes.
+- PDFs can be joined: Page > Insert Pages from File….
+- Correcting the text of a PDF with a letter that its embedded font lacks changes the line to a similar font, instead of mixing two
+  in a word, and the words that go on to the next line keep theirs. JPEG 2000 pictures and letters that are only drawings are read,
+  and titles with their letters spaced out are words.
+- Drawing scale: dimension lines and the status bar give the real measures. Each page can have its own size, from A6 to A0.
+
+### Security
+- Limits on what small, damaged or malicious files can take in memory and time: PDF, ODS, XLSX, CSV, linked workbooks and master
+  documents. A damaged file that says impossible sizes opens. Files with charts, shapes or macros from other programs are checked
+  before they are written again.
 
 ## [0.4.4-alpha] - 2026-12-22
 
@@ -760,6 +578,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.5.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.0-alpha
 [0.4.4-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.4-alpha
 [0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha
 [0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha

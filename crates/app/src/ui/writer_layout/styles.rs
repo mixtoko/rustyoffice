@@ -2,7 +2,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
-use document::edit::{display_name, StyleProps, ParaFormat, StyleInfo};
+use document::edit::{StyleProps, ParaFormat, StyleInfo};
 use document::{Align, LineRule};
 
 pub(super) struct Panel {
@@ -20,6 +20,11 @@ enum Row {
 const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
 const LINE_SPACINGS: [(&str, f32); 5] = [("Sencillo", 1.), ("1,15", 1.15), ("1,5 líneas", 1.5), ("Doble", 2.), ("Triple", 3.)];
 
+/// Its name in the language of the interface.
+fn shown(e: &StyleInfo) -> String {
+    crate::lang::style_name(&e.data.name, e.own)
+}
+
 impl App {
     pub(in crate::ui) fn toggle_styles(&mut self) {
         if self.writer_layout.styles.take().is_some() {
@@ -36,7 +41,7 @@ impl App {
         let id = self.layout_tab();
         let mut l = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.list_styles())).unwrap_or_default();
         // In use first; paragraphs before characters, and then by name.
-        l.light_sort_by_key(|x| (x.uses == 0 && !x.default, x.character, x.data.name.to_lowercase()));
+        l.light_sort_by_key(|x| (x.uses == 0 && !x.default, x.character, shown(x).to_lowercase()));
         if let Some(p) = &mut self.writer_layout.styles {
             (p.list, p.tab) = (l, id);
         }
@@ -103,10 +108,10 @@ impl App {
                     }
                     self.label(o, if e.character { "a" } else { "¶" }, c[0] + 12., y + ROW_H / 2., 12., t.muted, false);
                     let buttons = if over { if e.own { 48. } else { 26. } } else { 0. };
-                    let name = display_name(&e.data.name);
+                    let name = shown(e);
                     let count = if e.uses > 0 { format!("{}", e.uses) } else { String::new() };
                     let wc = if count.is_empty() { 0. } else { self.width(&count, 12., false) + 8. };
-                    self.clipped(o, &name, c[0] + 28., y + ROW_H / 2., c[2] - 36. - buttons - wc, SIZE, t.text);
+                    self.raw_clipped(o, &name, c[0] + 28., y + ROW_H / 2., c[2] - 36. - buttons - wc, SIZE, t.text);
                     if !count.is_empty() {
                         self.label(o, &count, c[0] + c[2] - 8. - buttons - wc + 4., y + ROW_H / 2., 12., t.muted, false);
                     }
@@ -178,10 +183,10 @@ impl App {
         // Bases and following styles: the others of the same kind.
         let other_ones: Vec<&StyleInfo> = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == e.character && o.id != e.id && !o.id.starts_with('+')).collect();
         let mut bases = vec!["(ninguno)".to_string()];
-        bases.extend(other_ones.iter().map(|o| display_name(&o.data.name)));
+        bases.extend(other_ones.iter().map(|o| shown(o)));
         let bi = other_ones.iter().position(|o| o.id == x.based).map_or(0, |i| i + 1);
         let mut v = vec![
-            ("Nombre", Value::Text(TextField::new(&display_name(&x.name)))),
+            ("Nombre", Value::Text(TextField::new(&shown(e)))),
             ("Fuente", Value::Combo(TextField::new(&x.font), picker::Kind::Font)),
             ("Tamaño (pt)", Value::Combo(TextField::new(&format!("{}", x.size).replace('.', ",")), picker::Kind::Size)),
             ("Color", pick_color(x.color)),
@@ -205,7 +210,7 @@ impl App {
                 lines.len() - 1
             });
             let mut next = vec!["(el mismo)".to_string()];
-            next.extend(other_ones.iter().map(|o| display_name(&o.data.name)));
+            next.extend(other_ones.iter().map(|o| shown(o)));
             let on = other_ones.iter().position(|o| o.id == x.next).map_or(0, |i| i + 1);
             v.extend([
                 ("Alineación", Value::Choose(ai, ALIGNMENTS.iter().map(|a| a.0.to_string()).collect())),
@@ -218,7 +223,7 @@ impl App {
                 ("Estilo siguiente", Value::Choose(on, next)),
             ]);
         }
-        Dialog::new(&trf!("Modificar el estilo «{}»", display_name(&x.name)), Target::ModifyStyle(e.id.clone(), e.character), v, self.layout_tab())
+        Dialog::new(&trf!("Modificar el estilo «{}»", shown(e)), Target::ModifyStyle(e.id.clone(), e.character), v, self.layout_tab())
     }
     pub(super) fn accept_style(&mut self, d: &Dialog) -> Result<(), String> {
         match &d.para {
@@ -228,13 +233,13 @@ impl App {
                     return Err("Pon un nombre al estilo".into());
                 }
                 let character = d.selected(1) == 1;
-                if self.writer_layout.styles.iter().flat_map(|p| &p.list).any(|x| display_name(&x.data.name).eq_ignore_ascii_case(&n)) {
+                if self.writer_layout.styles.iter().flat_map(|p| &p.list).any(|x| shown(x).eq_ignore_ascii_case(&n)) {
                     return Err("Ya hay un estilo con ese nombre".into());
                 }
                 self.edit_word(|e, s| e.new_style(s, &n, character).map(|r| r.0));
             }
             Target::ModifyStyle(id, character) => {
-                let Some(before) = self.writer_layout.styles.iter().flat_map(|p| &p.list).find(|x| &x.id == id).map(|x| x.data.clone()) else { return Ok(()) };
+                let Some((before, before_shown)) = self.writer_layout.styles.iter().flat_map(|p| &p.list).find(|x| &x.id == id).map(|x| (x.data.clone(), shown(x))) else { return Ok(()) };
                 let other_ones: Vec<String> = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == *character && &o.id != id && !o.id.starts_with('+')).map(|o| o.id.clone()).collect();
                 let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
                 let name = d.text(0).trim().to_string();
@@ -248,7 +253,7 @@ impl App {
                 }
                 let mut n = StyleProps {
                     // The visible name stays as it was if it was only translated here.
-                    name: if name == display_name(&before.name) { before.name.clone() } else { name },
+                    name: if name == before_shown { before.name.clone() } else { name },
                     font,
                     size,
                     color: chosen_color(&d.fields[3].1, before.color),
@@ -290,7 +295,7 @@ impl App {
 #[cfg(test)]
 impl App {
     pub(super) fn style_names(&self) -> Vec<(String, usize)> {
-        self.writer_layout.styles.iter().flat_map(|p| &p.list).map(|x| (display_name(&x.data.name), x.uses)).collect()
+        self.writer_layout.styles.iter().flat_map(|p| &p.list).map(|x| (shown(x), x.uses)).collect()
     }
 }
 

@@ -174,15 +174,28 @@ fn nearest_site(g: &Xf, p: (f32, f32)) -> u8 {
     }).unwrap_or(0)
 }
 
-/// Moves the glued ends of every connector of a slide to their shapes, choosing on each
-/// shape the site that faces the other end. A shape that is gone ungLues that end.
+/// Moves the glued ends of the connectors of a slide whose shapes have moved, choosing on each
+/// shape the site that faces the other end unless the side is kept. A shape that is gone lets go
+/// of that end.
 pub(crate) fn reconnect(a: &mut Tree) {
+    reconnect_all_of(a, &[]);
+}
+/// Where the file says that the ends of a connector are: some shapes have sites that are not in
+/// the middle of a side.
+fn true_site(c: &Elem, end: usize, g: &Xf, sites: &[(f64, f64)]) -> Option<(f32, f32)> {
+    let u = c.child("nvCxnSpPr")?.child("cNvCxnSpPr")?.child(["stCxn", "endCxn"][end])?;
+    let (x, y) = *sites.get(u.attr("idx")?.parse::<usize>().ok()?)?;
+    let (x, y) = (if g.fh { 1. - x } else { x } as f32, if g.fv { 1. - y } else { y } as f32);
+    Some(g.rotated((g.x + x * g.w, g.y + y * g.h)))
+}
+/// The same, and those of `fresh` in any case.
+fn reconnect_all_of(a: &mut Tree, fresh: &[u32]) {
     let Some(t) = scoped(a) else { return };
     // Those out of the group being edited are still there.
     let bboxes = boxes_by_cnv(tree_of(&a.root).unwrap_or(t));
     let glue: HashMap<u32, Vec<(f32, f32)>> = t.elems().filter_map(|e| Some((cnv(e)?, glue::glue_of(e)))).filter(|g| !g.1.is_empty()).collect();
     let own_sites = label::sites_of(&a.root);
-    let mut changes = vec![];
+    let (mut changes, mut shifted) = (vec![], vec![]);
     for c in t.elems().filter(|e| matches!(e.local(), "cxnSp" | "sp")) {
         let u = joins_of(c, &own_sites);
         if u.iter().all(Option::is_none) {
@@ -191,6 +204,32 @@ pub(crate) fn reconnect(a: &mut Tree) {
         let Some(g) = xf_of(c) else { continue };
         let [mut p0, mut p1] = g.ends();
         let targets = u.map(|x| x.and_then(|(id, _)| bboxes.get(&id).copied().map(|g| (id, g))));
+        // Nothing it is glued to has moved, or both together: it goes as it did.
+        if !fresh.contains(&c.id) && (0..2).all(|k| u[k].is_none() || targets[k].is_some()) {
+            let moved = |k: usize, p: (f32, f32)| {
+                let ((id, g), at) = (targets[k]?, u[k]?.1);
+                let by = |q: (f32, f32)| (q.0 - p.0, q.1 - p.1);
+                let own = glue.get(&id).and_then(|v| Some(g.site(at, v)?.0));
+                if at >= 4 && at < glue::FIXED && own.is_none() {
+                    // That point is gone.
+                    return Some([(f32::NAN, 0.); 2]);
+                }
+                let side = by(own.unwrap_or_else(|| g.position(at % 4)));
+                Some([side, own_sites.get(&id).and_then(|s| true_site(c, k, &g, s)).map_or(side, by)])
+            };
+            let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1;
+            let (d0, d1) = (moved(0, p0), moved(1, p1));
+            let free = |d: Option<[(f32, f32); 2]>| d.is_none_or(|d| d.iter().any(|d| near(*d, (0., 0.))));
+            if free(d0) && free(d1) {
+                continue;
+            }
+            if let (Some(d0), Some(d1)) = (d0, d1) {
+                if let Some(by) = d0.into_iter().find(|a| d1.iter().any(|b| near(*a, *b))) {
+                    shifted.push((c.id, Xf { x: g.x + by.0, y: g.y + by.1, ..g }));
+                    continue;
+                }
+            }
+        }
         let kind = connector::preset_of(c).and_then(|p| connector::ConnectorKind::of_preset(&p)).unwrap_or_default();
         // Glued to the same side of both, which is never the nearest: somebody wanted it so.
         // The sides as they are seen, with their shapes turned.
@@ -237,10 +276,18 @@ pub(crate) fn reconnect(a: &mut Tree) {
         }
         changes.push((c.id, (g, prst, bend), positions));
     }
-    if changes.is_empty() {
+    if changes.is_empty() && shifted.is_empty() {
         return;
     }
     let pa = prefix(&mut a.root, A, "a");
+    for (id, g) in shifted {
+        let Some(mut f) = scoped(a).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
+        set_xf(a, &mut f, g, &pa);
+        label::place(&mut f);
+        if let Some(d) = scoped_mut(a).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
+            *d = f;
+        }
+    }
     let pp = a.root.prefix().to_string();
     for (id, (g, prst, bend), positions) in changes {
         let Some(mut f) = scoped(a).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
@@ -253,7 +300,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
         }
         label::glue_ends(a, &mut f, positions.map(|p| p.map(|(id, k)| (id, k % 4))), &own_sites, &pa, &pp);
         label::place(&mut f);
-        glue::set_joins(a, &mut f, positions.map(|p| p.map_or(0, |p| p.1 / 4)), &pp);
+        glue::set_joins(a, &mut f, positions.map(|p| p.map_or(glue::FIXED / 4, |p| p.1 / 4)), &pp);
         if let Some(d) = scoped_mut(a).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
             *d = f;
         }
@@ -366,7 +413,7 @@ impl Editor {
         let cnvs = self.cnv_of(i, &ids)?;
         let mut k = cnvs.into_iter();
         let glue: Vec<Option<(u32, u8)>> = joins.iter().map(|u| u.and_then(|u| Some((k.next().flatten()?, u.position % 4)))).collect();
-        let own = [0, 1].map(|k| joins[k].map_or(0, |u| u.position / 4));
+        let own = [0, 1].map(|k| joins[k].map_or(glue::FIXED / 4, |u| u.position / 4));
         let sites = label::sites_of(&self.xml(i)?.0.root);
         let connector = glue.iter().any(Option::is_some);
         let g = Xf::from_ends(a, b);
@@ -394,7 +441,10 @@ impl Editor {
                 let (name, geo) = if connector || geo.is_some() { ("Conector", geo.unwrap_or("straightConnector1")) } else if arrowheads.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
                 Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr>{own}</{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), style(p, a, 1, 0, "tx1")))
             },
-            reconnect,
+            |x| {
+                let last = scoped(x).and_then(|t| t.elems().filter(|e| e.is("cxnSp")).last()).map(|e| e.id);
+                reconnect_all_of(x, last.as_slice());
+            },
         )
     }
     /// Moves the ends of a line. `joins`: what each end is glued to now (`None`, free).
@@ -424,9 +474,9 @@ impl Editor {
                 }
                 label::glue_ends(&mut x.0, &mut f, [glue[0], glue[1]], &sites, &pa, &pp);
             }
-            glue::set_joins(&mut x.0, &mut f, joins.map(|u| u.map_or(0, |u| u.position / 4)), &pp);
+            glue::set_joins(&mut x.0, &mut f, joins.map(|u| u.map_or(glue::FIXED / 4, |u| u.position / 4)), &pp);
             *Self::shape_mut(&mut x.0, id)? = f;
-            reconnect(&mut x.0);
+            reconnect_all_of(&mut x.0, &[id]);
             Ok(())
         })
     }
