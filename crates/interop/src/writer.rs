@@ -453,8 +453,11 @@ const FEATURES: &[Feature] = &[
         // that begin again, a table that goes on in another page and the page number in the footer.
         const TEXT: &str = "El informe reúne los datos de las cuatro zonas durante el año y los compara con los del anterior, para decidir dónde hace falta más gente y qué se puede dejar de hacer sin que nadie lo note. ";
         let s = line(e, "")?;
-        e.set_header_text(s, false, &HeaderText { zones: ["Informe anual".into(), String::new(), "2026".into()], more: false })?;
-        e.set_header_text(s, true, &HeaderText { zones: [String::new(), "Página \u{E000} de \u{E001}".into(), String::new()], more: false })?;
+        // In the document with everything, those of the other samples stay.
+        if e.doc.sections.iter().all(|x| x.headers.iter().flatten().next().is_none()) {
+            e.set_header_text(s, false, &HeaderText { zones: ["Informe anual".into(), String::new(), "2026".into()], more: false })?;
+            e.set_header_text(s, true, &HeaderText { zones: [String::new(), "Página \u{E000} de \u{E001}".into(), String::new()], more: false })?;
+        }
         for (k, title) in ["Resumen", "Zonas", "Plan"].iter().enumerate() {
             let s = line(e, title)?;
             heading(e, s, 1)?;
