@@ -4334,11 +4334,56 @@ Llamada de nota final	Áncora de nota final
 Caracteres de nota al pie	Caracteres de nota ao pé
 Caracteres de nota final	Caracteres de nota final
 Texto preformateado	Texto preformatado
+Comentario siguiente	Seguinte comentario
+Comentario anterior	Comentario anterior
 Diapositiva de título	Diapositiva de título
 Título y objetos	Título e contido
 Encabezado de sección	Cabeceira de sección
 Dos objetos	Dous contidos
 Solo el título	Só o título
+A pantalla completa	A pantalla completa
+Al abrirlo	Ao abrilo
+De dos en dos	De dúas en dúas
+De dos en dos, con la primera sola	De dúas en dúas, coa primeira soa
+El ancho de la página	O ancho da páxina
+El del lector	O do lector
+En la página	Na páxina
+La del lector	A do lector
+La página entera	A páxina enteira
+Los marcadores, si hay	Os marcadores, se os hai
+Marcadores y páginas	Marcadores e páxinas
+Miniaturas y páginas	Miniaturas e páxinas
+Solo las páginas	Só as páxinas
+Una tras otra	Unha tras outra
+Ver el PDF al terminar	Ver o PDF ao rematar
+Vista	Vista
+la página en la que se abre tiene que ser una de las que salen	a páxina na que se abre ten que ser unha das que saen
+Debajo de la línea	Debaixo da liña
+Distancia a lo que mide (cm)	Distancia ao que mide (cm)
+Elige antes una línea de cota	Escolle antes unha liña de cota
+En la línea	Na liña
+Encima de la línea	Enriba da liña
+Escribir la unidad	Escribir a unidade
+La del dibujo ({})	A do debuxo ({})
+Unidad	Unidade
+Esquinas	Esquinas
+Extremos	Extremos
+Línea de cota…	Liña de cota…
+Biseladas	Biseladas
+Cuadrados	Cadrados
+En punta	En punta
+Flecha fina	Frecha fina
+Planos	Planos
+Raya y punto	Raia e punto
+Rayas largas	Raias longas
+Redondeadas	Redondeadas
+Redondos	Redondos
+Sin punta	Sen punta
+Pasar de diapositiva también con un clic	Cambiar de diapositiva tamén cun clic
+Puntero del ratón	Punteiro do rato
+Se ve al moverlo	Vese ao movelo
+Se ve siempre	Vese sempre
+No se ve	Non se ve
 Subtítulo	Subtítulo
 Cantidad	Cantidade
 Media	Media
@@ -4363,10 +4408,6 @@ Imagen {} no compatible	Imaxe {} non compatible
 Objeto incrustado	Obxecto incrustado
 Escenario	Escenario
 Cota	Cota
-Sin punta	Sen punta
-Flecha fina	Frecha fina
-Raya y punto	Raia e punto
-Rayas largas	Raias longas
 {}–{} de {}	{}–{} de {}
 (texto demasiado largo)	(texto longo de máis)
 no se han guardado las preferencias: {}	non se gardaron as preferencias: {}

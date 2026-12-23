@@ -118,6 +118,31 @@ mod tests {
         assert_eq!(sample(&bullet_library()[0]), "•   ◦   ▪");
     }
 
+    /// LibreOffice puts its headings in a list whose marker is nothing: they are not bullets.
+    #[test]
+    fn a_list_without_marker_is_not_shown_as_bullets() {
+        let mut b = writer(&["uno"]);
+        b.action(Action::Lists(Op::Menu));
+        b.action(Action::Lists(Op::Pick(true, 1)));
+        let Some(View::Word(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+        let bytes = v.with_editor_mut(|e| e.bytes().unwrap()).unwrap();
+        let dir = testdir::TempDir::new("list-marker");
+        let mut list = |level: &str| {
+            let mut q = ooxml::Package::from_bytes(bytes.clone()).unwrap();
+            let x = String::from_utf8(q.part("word/numbering.xml").unwrap()).unwrap();
+            assert!(x.contains("w:val=\"%1)\""), "{x}");
+            q.set("word/numbering.xml", x.replace("w:val=\"%1)\"", level).into_bytes());
+            let name = format!("{}.docx", level.len());
+            std::fs::write(dir.join(&name), q.write().unwrap()).unwrap();
+            b.app.open(dir.join(&name));
+            b.wait();
+            b.app.prepare_word().unwrap();
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            v.appearance().list
+        };
+        assert_eq!([list("w:val=\"%1)\""), list("w:val=\"-\""), list("w:val=\"\"")], [2, 1, 0]);
+    }
+
     #[test]
     fn library_and_made_to_measure() {
         let mut b = writer(&["uno", "dos"]);

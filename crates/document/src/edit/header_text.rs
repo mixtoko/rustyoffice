@@ -299,4 +299,26 @@ mod tests {
             assert!(p.chunks.iter().all(|c| c.prop.bold && c.prop.size == 20.));
         }
     }
+
+    /// LibreOffice writes a distance of zero when there is no header.
+    #[test]
+    fn a_first_header_is_not_at_the_edge_of_the_paper() {
+        let of = |m: &str| {
+            let mut q = crate::blank::template();
+            q.set("word/document.xml", format!("<w:document xmlns:w=\"{W}\"><w:body><w:p/><w:sectPr><w:pgMar w:top=\"1134\" w:bottom=\"2000\" {m}/></w:sectPr></w:body></w:document>").into_bytes());
+            let mut e = Editor::new(q.write().unwrap()).unwrap();
+            let s = (e.start(), e.start());
+            for footer in [false, true] {
+                e.set_header_text(s, footer, &HeaderText::default()).unwrap();
+            }
+            let v = (e.doc.sections[0].header_dist, e.doc.sections[0].footer_dist);
+            // One that is already there stays where it is put.
+            e.page_format(s, &PageSetup { header_dist: 0., ..PageSetup::from_section(&e.doc.sections[0]) }).unwrap();
+            e.set_header_text(s, false, &HeaderText::default()).unwrap();
+            assert_eq!(e.doc.sections[0].header_dist, 0.);
+            v
+        };
+        assert_eq!(of("w:header=\"0\" w:footer=\"0\""), (28.35, 35.4));
+        assert_eq!(of("w:header=\"300\" w:footer=\"400\""), (15., 20.));
+    }
 }

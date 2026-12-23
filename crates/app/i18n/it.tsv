@@ -4398,11 +4398,56 @@ Llamada de nota final	Ancora nota di chiusura
 Caracteres de nota al pie	Caratteri nota a piè di pagina
 Caracteres de nota final	Caratteri nota di chiusura
 Texto preformateado	Testo preformattato
+Comentario siguiente	Commento successivo
+Comentario anterior	Commento precedente
 Diapositiva de título	Diapositiva titolo
 Título y objetos	Titolo e contenuto
 Encabezado de sección	Intestazione sezione
 Dos objetos	Due contenuti
 Solo el título	Solo titolo
+A pantalla completa	A schermo intero
+Al abrirlo	All'apertura
+De dos en dos	A due a due
+De dos en dos, con la primera sola	A due a due, con la prima da sola
+El ancho de la página	Larghezza della pagina
+El del lector	Quella del lettore
+En la página	Alla pagina
+La del lector	Quella del lettore
+La página entera	La pagina intera
+Los marcadores, si hay	I segnalibri, se ci sono
+Marcadores y páginas	Segnalibri e pagine
+Miniaturas y páginas	Miniature e pagine
+Solo las páginas	Solo le pagine
+Una tras otra	Una dopo l'altra
+Ver el PDF al terminar	Mostra il PDF al termine
+Vista	Vista
+la página en la que se abre tiene que ser una de las que salen	la pagina di apertura deve essere una di quelle esportate
+Debajo de la línea	Sotto la linea
+Distancia a lo que mide (cm)	Distanza da ciò che misura (cm)
+Elige antes una línea de cota	Scegli prima una linea di quota
+En la línea	Sulla linea
+Encima de la línea	Sopra la linea
+Escribir la unidad	Scrivi l'unità
+La del dibujo ({})	Quella del disegno ({})
+Unidad	Unità
+Esquinas	Angoli
+Extremos	Estremità
+Línea de cota…	Linea di quota…
+Biseladas	Smussati
+Cuadrados	Quadrate
+En punta	A punta
+Flecha fina	Freccia sottile
+Planos	Piatte
+Raya y punto	Tratto e punto
+Rayas largas	Tratti lunghi
+Redondeadas	Arrotondati
+Redondos	Rotonde
+Sin punta	Senza punta
+Pasar de diapositiva también con un clic	Cambia diapositiva anche con un clic
+Puntero del ratón	Puntatore del mouse
+Se ve al moverlo	Visibile quando si muove
+Se ve siempre	Sempre visibile
+No se ve	Non visibile
 Subtítulo	Sottotitolo
 Cantidad	Quantità
 Media	Media
@@ -4427,10 +4472,6 @@ Imagen {} no compatible	Immagine {} non supportata
 Objeto incrustado	Oggetto incorporato
 Escenario	Scenario
 Cota	Linea di quotatura
-Sin punta	Senza punta
-Flecha fina	Freccia sottile
-Raya y punto	Tratto e punto
-Rayas largas	Tratti lunghi
 {}–{} de {}	{}–{} di {}
 (texto demasiado largo)	(testo troppo lungo)
 no se han guardado las preferencias: {}	le preferenze non sono state salvate: {}

@@ -12,7 +12,7 @@ fn four() -> Editor {
 fn settings_and_custom_shows_are_saved_and_read_back() {
     let mut e = four();
     assert_eq!(e.show_settings(), ShowSettings::default());
-    let s = ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: None, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Al revés".into(), slides: vec![3, 1] }] };
+    let s = ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: None, by_click: false, pointer: Pointer::Never, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Al revés".into(), slides: vec![3, 1] }] };
     e.set_show_settings(&s).unwrap();
     assert_eq!(e.show_settings(), s);
     let b = e.bytes().unwrap();

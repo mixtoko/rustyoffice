@@ -217,7 +217,8 @@ impl WordView {
     /// Words and characters of the document and of the selection, for the bottom bar.
     pub fn word_count(&mut self) -> Option<String> {
         let (total, selected) = self.counts()?;
-        Some(match selected {
+        // What is only deleted text counts nothing.
+        Some(match selected.filter(|c| c.words + c.letters > 0) {
             Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
             None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
         })

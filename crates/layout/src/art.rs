@@ -35,7 +35,7 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
                 Dash::Points => render::Dash::Points,
                 Dash::Dashed => render::Dash::Dashed,
             };
-            let mut q = Figure { contours: t.contours, fill: None, stroke: Some(Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash }) };
+            let mut q = Figure { contours: t.contours, fill: None, stroke: Some(Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash, cap: Default::default(), join: Default::default() }) };
             q.transform(&place);
             for (i, c) in [(0, q.contours.first()), (1, q.contours.last())] {
                 if let (Some(e), Some((v, false))) = (l.heads[i], c) {
@@ -73,7 +73,7 @@ pub(crate) fn fontwork(a: &Art, w: f32, h: f32, f: &mut render::Fonts) -> Option
         let y = if a.flip.1 { h / 2. - p.1 } else { p.1 - h / 2. };
         (x * cos - y * sin + w / 2., x * sin + y * cos + h / 2.)
     };
-    let stroke = a.line.as_ref().map(|l| Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: render::Dash::Solid });
+    let stroke = a.line.as_ref().map(|l| Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: render::Dash::Solid, cap: Default::default(), join: Default::default() });
     let fill = a.fill.as_ref().map(|x| paint(x, w, h));
     let mut o = vec![];
     if let Some(s) = &warp.shadow {

@@ -58,7 +58,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
             let points: Vec<Option<(f32, f32)>> = (0..n).map(|i| value(i).or((g.blanks == Blanks::Zero || filled).then_some(0.)).map(|v| at(i, s.at(v)))).collect();
             if filled {
                 let c = vec![(points.iter().flatten().copied().collect(), true)];
-                let stroke = Some(crate::Stroke { thickness: 1.5, color: color_of(g, x, i - 1), alpha: 1., dash: Dash::Solid });
+                let stroke = Some(crate::Stroke { thickness: 1.5, color: color_of(g, x, i - 1), alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
                 d.o.push(Command::Figure(Box::new(crate::Figure { contours: c, fill: Some(Paint::Solid(color_of(g, x, i - 1), 0.55)), stroke })));
             } else if x.line {
                 // Closed if no point is missing.

@@ -650,6 +650,23 @@ mod tests {
         assert_eq!(word_text(&mut b), "hola porque si ");
     }
 
+    /// «Sehr geehrte Frau Müller,» and the letter goes on in lower case.
+    #[test]
+    fn after_a_greeting_in_german() {
+        for (lang, gap, want) in [("de-DE", "\n", "hiermit "), ("de-DE", "\n\n", "hiermit "), ("en-GB", "\n", "Hiermit ")] {
+            let mut b = Bench::new();
+            b.app.make(Action::NewDocument);
+            with_auto(&mut b);
+            if let Some(View::Word(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) {
+                v.misspellings.lang = Some(lang.into());
+            }
+            typed(&mut b, &format!("Sehr geehrte Frau Weiss,{gap}hiermit "));
+            assert!(word_text(&mut b).ends_with(want), "{lang} {gap:?}: {}", word_text(&mut b));
+            typed(&mut b, "bitte. danke ");
+            assert!(word_text(&mut b).ends_with("Danke "));
+        }
+    }
+
     #[test]
     fn word_completion_in_word() {
         let mut b = Bench::new();

@@ -444,7 +444,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                         let (cx, cy) = p.at(xpos(s, i), up_to(w));
                         let sides = (k as usize * 2).clamp(12, 60);
                         let points = (0..sides).map(|j| (cx + k * (j as f32 * TAU / sides as f32).cos(), cy + k * (j as f32 * TAU / sides as f32).sin())).collect();
-                        let stroke = Some(crate::Stroke { thickness: 1., color: 0xFFFFFF, alpha: 1., dash: Dash::Solid });
+                        let stroke = Some(crate::Stroke { thickness: 1., color: 0xFFFFFF, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
                         d.o.push(Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill: Some(Paint::Solid(own_color(i), 0.75)), stroke })));
                         if extras {
                             tops.push((i, xpos(s, i), up_to(w), up_to(w)));
