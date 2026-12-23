@@ -15,6 +15,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
+- **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
+- **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.
+- **RustyImpress: Tab at the start of a paragraph moves it in** also in shapes and in texts without bullets, where nothing was seen.
 - **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
   and what was different without a reason is now the same:
   - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
@@ -75,6 +79,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [0.5.2-alpha] - 2026-12-23
 
 ### Fixed
+- **RustyCalc: a name given to a table, to one of its columns or to another name is computed well.** `SUM(Prices)`, with `Prices` being
+  `Table1[Price]`, gave the value of one row and not the sum when it was computed again, without any warning, in all the versions
+  until now. In workbooks with such names that were changed here, Ctrl+Shift+F9 computes everything again; then save them. That
+  could not be done until now, nor saving what F9 computes in a workbook computed by hand: it said that nothing had changed. Names of a
+  list of values (`{1,2,3}`) or of an operation with a range are computed too.
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
   comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
   brings them back after saving. What an earlier version left in a file stays there, as does a tracked deletion until it is
@@ -82,29 +91,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   has only what is seen.
 - **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed
   that sheet empty, although nothing was lost. Opening one of those says so, and saving it repairs it.
-- **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
-  merged cells, notes and validations follow. It was refused before.
-- A row or column put inside of what a VLOOKUP, INDEX or MATCH reads recalculates it at once.
-- What is typed in a cell as `+A1*2`, `-B3+4` or `+sum(A1:A3)` is a formula; `25:00` is a time of more than a day, `1e3` a number and
-  `0 1/2` or `3 1/4` a fraction.
-- The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.
-- The sum of several dates, or of dates and amounts, is seen as a number and not as a date.
-- **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
-  one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.
-- **The fill handle goes on with more**: «Invoice 7» and «Invoice 8» with «Invoice 9» (it repeated them), «1.º» with «2.º», the first of
-  January and of February with the first of March (it counted 31 days), «Jan-26» with «Feb-26» and 10:00 with 11:00.
-- Enter pastes what is marked as copied, as in the other programs.
-- **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
-- **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
-- **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.
-- **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
-  file, and a new sheet could get those of the old one. Undoing brings everything back.
-- Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
-- A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
-- Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
-- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
-- `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.
-- A workbook with characters that XML does not allow (U+FFFE and U+FFFF, of a damaged CSV) is saved as an ODS that other programs open.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
