@@ -412,3 +412,24 @@ fn set_font(rpr: &mut Elem, name: &str, apart: f32) {
         rpr.set_attr("spc", &(spc.round() as i64).to_string());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::grown;
+
+    #[test]
+    fn where_a_line_that_changed_ends() {
+        let (old, rows) = ("abc def ghi jkl", [(0, 8), (8, 15)]);
+        let of = |new: &str| grown(old, rows.into_iter(), new);
+        assert_eq!(of("abc xxxxxx def ghi jkl"), Some((0, 15)));
+        // Where one ends and the next starts, it is of the next.
+        assert_eq!(of("abc def zghi jkl"), Some((8, 16)));
+        assert_eq!(of("abc def ghi jklz"), Some((8, 16)));
+        assert_eq!(of("def ghi jkl"), Some((0, 4)));
+        // In both, or with letters of several bytes.
+        assert_eq!(of("abc z jkl"), None);
+        assert_eq!(of("abc ñññ def ghi jkl"), Some((0, 15)));
+        assert_eq!(grown("ñandú é", [(0, 9)].into_iter(), "ñandü é"), Some((0, 9)));
+        assert_eq!((grown("", [].into_iter(), "z"), grown("", [(0, 0)].into_iter(), "z")), (None, Some((0, 1))));
+    }
+}
