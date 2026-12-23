@@ -58,6 +58,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
+- The macros of an OpenDocument file, and the buttons and events that call them, are kept when it is saved in the same format. They never run. Their signature is not kept, and saving in another format tells that they stay behind.
+- `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the document was lost.
 - Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
 - Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
 - Tools > Change Keyboard Shortcuts: search a command by its name, press the shortcut it should have (it says so if another command has it), take it away or put all of them back as they were. It applies at once to every open window, and menus and tooltips show the shortcuts in force.
@@ -97,6 +99,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Conditional formats of so many standard deviations from the average are shown, and kept in ODS.
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
@@ -161,8 +164,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 - ODS and XLSX keep between them the margins of sheets without header or footer (they went to 0.3 inches at the top and bottom), the letters, colours and file name of headers and footers, the title, author and other data of the document, hairlines, cells filled by repeating their text, and conditional formats of the newer Excel kinds, with their icons hidden, reversed or in stars.
+- Values hidden with the format `;;;` stay hidden in ODS instead of showing, and formats in thousands of the exponent, minutes over the hour, and dates in another language come back as they were.
+- ODS and XLSX also keep between them the messages of cells without a rule, hidden names and their comments, the text under the pointer of a link, links on cells with several formats, what a protected sheet lets do, groups with their total above or to the left, rows and columns to repeat among groups, and the hole of a ring chart. Shapes both mirrored and turned lean the right way in LibreOffice.
+- Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
 
 ### RustyWriter
+- A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.
 - A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.
 - DOCX, ODT and RTF keep more of each other: uncommon underlines and list numbers, emphasis marks, embossed and boxed letters, the look of the number of a list, the data of the document and the fields that show it, mirrored margins and gutters, what the old form fields ask, and shapes and pictures that are turned and flipped. What a format has no place for is said on saving. Citations read in LibreOffice as they do here.
 - What is typed in a document that was just opened goes in where the text begins, and Ctrl+End to its end: it was lost without a click first.
@@ -228,6 +235,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - PDF import: JPEG 2000 pictures, also as soft masks.
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
+- In Writer, the arrow keys and Page Down no longer take the cursor from the last line of a page into its footer or its footnotes, where what was typed went unnoticed.
+- In Writer, there is a cursor after replacing everything, and going to a search result takes the cursor there: before, what was typed next was lost or went elsewhere.
+- The macros of an ODS, ODP or ODG file are told to be left out when it is saved, as those of ODT were.
+- Cut, Copy and Paste are in the context menu of pictures, shapes and charts in Writer and Calc too.
+
 ## [0.4.4-alpha] - 2026-12-22
 
 ### Fixed

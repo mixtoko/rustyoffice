@@ -306,7 +306,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	Els diagrames SmartArt 
 El documento está anidado demasiado hondo.	El document està imbricat massa a fons.
 El documento es demasiado grande.	El document és massa gran.
 No es un documento de texto ODF.	No és un document de text ODF.
-Las macros no se ejecutan ni se conservan al guardar.	Les macros no s'executen ni es conserven en guardar.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Les macros no s'executen, i només es conserven en desar en el mateix format d'OpenDocument.
+Las macros no se han podido conservar: son demasiadas o están dañadas.	No s'han pogut conservar les macros: n'hi ha massa o estan malmeses.
 Los índices se ven como texto: no se actualizan.	Els índexs es veuen com a text: no s'actualitzen.
 Las formas de dibujo no se ven.	Les formes de dibuix no es veuen.
 Los objetos incrustados se ven como imagen fija.	Els objectes incrustats es veuen com a imatge fixa.
@@ -1058,6 +1059,7 @@ las animaciones no se leen	les animacions no es llegeixen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunes accions dels enllaços es perden (en passar-hi el ratolí, macros, programes o presentacions personalitzades)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les trames i els degradats de les cel·les es desen en ODS com un color llis.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posició està protegida: es treu a Posició, mida i efectes (F4)

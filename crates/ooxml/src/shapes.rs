@@ -61,9 +61,11 @@ const SIDES: [(f64, f64); 4] = [(0.5, 0.), (0., 0.5), (0.5, 1.), (1., 0.5)];
 pub fn sites(prst: &str) -> Option<&'static [(f64, f64)]> {
     SITES.iter().find(|s| s.0 == prst).map(|s| s.1)
 }
+/// The first one of the nearest: with a corner as far from two sides, the last digit of the
+/// distance would choose, and it is not the same on every system.
 fn nearest(list: &[(f64, f64)], p: (f64, f64)) -> usize {
-    let d = |q: &(f64, f64)| (q.0 - p.0).hypot(q.1 - p.1);
-    (0..list.len()).min_by(|a, b| d(&list[*a]).total_cmp(&d(&list[*b]))).unwrap_or(0)
+    let d = |q: &(f64, f64)| (((q.0 - p.0) * (q.0 - p.0) + (q.1 - p.1) * (q.1 - p.1)) * 1e6).round() as u64;
+    (0..list.len()).min_by_key(|k| d(&list[*k])).unwrap_or(0)
 }
 /// The side (0 up, 1 left, 2 down, 3 right) of the site `k`.
 pub fn side_of_site(sites: &[(f64, f64)], k: usize) -> u8 {
@@ -90,7 +92,7 @@ mod sites_tests {
     #[test]
     fn sides_and_sites() {
         let e = sites("ellipse").unwrap();
-        assert_eq!([0, 1, 2, 3, 4, 6].map(|k| side_of_site(e, k)), [0, 0, 1, 1, 2, 3]);
+        assert_eq!([0, 1, 2, 3, 4, 5, 6, 7].map(|k| side_of_site(e, k)), [0, 0, 1, 1, 2, 2, 3, 0]);
         assert_eq!([0, 1, 2, 3].map(|k| site_of_side(e, k)), [0, 2, 4, 6]);
         assert_eq!([0, 1, 2, 3].map(|k| site_of_side(sites("triangle").unwrap(), k)), [0, 1, 3, 5]);
         assert_eq!((site_at(e, (0.147, 0.146)), site_at(e, (0.3, 0.3)), side_of_site(e, 99), sites("rect")), (Some(1), None, 3, None));

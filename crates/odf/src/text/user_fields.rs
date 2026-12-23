@@ -1,7 +1,7 @@
 //! What a document keeps under a name (user fields, properties of its own) and the text that
 //! depends on a condition, between Word and OpenDocument.
 use super::dom::{xml_escape, E, H};
-use super::model::{Doc, Field, Ins, MergeSource};
+use super::model::{Doc, Field, Ins};
 use ooxml::condition::{self, Condition, Mark};
 use ooxml::custom::{self, Kind, Property, Variable};
 use ooxml::xml::Node;
@@ -99,7 +99,10 @@ pub(super) fn fits_odf(c: &Condition) -> bool {
 // ---------- OpenDocument ----------
 
 /// The name of a database and of its table, as they go before the ones of the columns.
-pub(super) fn source_names(m: &MergeSource) -> (String, String) {
+pub(super) fn source_names(d: &Doc) -> (String, String) {
+    let Some(m) = &d.merge_source else {
+        return d.merge_database.as_ref().map_or_else(|| ("Datos".into(), "Datos".into()), |b| (b[0].clone(), b[1].clone()));
+    };
     let file = m.url.rsplit(['/', '\\']).next().unwrap_or("");
     let base = file.rsplit_once('.').map_or(file, |x| x.0).replace("%20", " ");
     let base = if base.is_empty() { "Datos".to_string() } else { base };
@@ -273,7 +276,7 @@ impl Used {
             Field::If(_) | Field::OdfCondition(_) => {
                 let [c, yes, no] = match f {
                     Field::If(c) => {
-                        let (base, table) = source_names(&d.merge_source.clone().unwrap_or_default());
+                        let (base, table) = source_names(d);
                         c.each_field(&mut |i| {
                             if let Some(Field::Variable(n, _)) = word_field(i) {
                                 self.declared(&n, "", d);

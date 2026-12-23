@@ -214,3 +214,16 @@ fn many_styles_fields_and_short_rows() {
     assert!(from_docx(&table(500, 5_000)).is_err());
     assert!(t.elapsed().as_secs() < 30, "rows: {:?}", t.elapsed());
 }
+
+/// A field of a database registered in LibreOffice stays in it, with the value it shows.
+#[test]
+fn a_field_of_a_database_keeps_its_source() {
+    let field = |column: &str, shown: &str| format!("<text:database-display text:database-name=\"b &amp; c\" text:table-name=\"t\" text:table-type=\"query\" text:column-name=\"{column}\">{shown}</text:database-display>");
+    let body = format!("<text:p>{} {}</text:p>", field("Name", "Ana &amp; Eva"), field("City", "&lt;City&gt;"));
+    let odt = super::tests::odt("", "", &body, "");
+    let docx = super::to_docx(&odt).unwrap().bytes;
+    let c = String::from_utf8(ooxml::Package::from_bytes(super::from_docx(&docx).unwrap().bytes).unwrap().part("content.xml").unwrap()).unwrap();
+    for x in [field("Name", "Ana &amp; Eva"), field("City", "«City»")] {
+        assert!(c.contains(&x), "{x}: {c}");
+    }
+}

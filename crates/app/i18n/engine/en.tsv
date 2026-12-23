@@ -307,7 +307,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	SmartArt diagrams are s
 El documento está anidado demasiado hondo.	The document is nested too deep.
 El documento es demasiado grande.	The document is too large.
 No es un documento de texto ODF.	Not an ODF text document.
-Las macros no se ejecutan ni se conservan al guardar.	Macros do not run and are not kept when saving.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Macros do not run, and are only kept when saving in the same OpenDocument format.
+Las macros no se han podido conservar: son demasiadas o están dañadas.	The macros could not be kept: there are too many of them or they are damaged.
 Los índices se ven como texto: no se actualizan.	Indexes are shown as text: they do not update.
 Las formas de dibujo no se ven.	Drawing shapes are not shown.
 Los objetos incrustados se ven como imagen fija.	Embedded objects are shown as still pictures.
@@ -1059,6 +1060,7 @@ las animaciones no se leen	animations are not read
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	some link actions are lost (on mouse over, macros, programs or custom shows)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	The patterns and gradients of the cells are saved in ODS as a plain colour.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	The icons chosen one by one in a conditional format are saved in ODS as those of their set.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	The ranges with permission of a protected sheet are not saved in ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	What can be done in a protected sheet is saved in ODS only in part: not sorting, formatting or the ranges with permission.
 las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	the position is protected: this is turned off in Position, size and effects (F4)

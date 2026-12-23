@@ -4136,3 +4136,4 @@ Posición y tamaño protegidos	Position and size protected
 Posición y tamaño sin proteger	Position and size no longer protected
 Quitar la protección de posición y tamaño	Unprotect Position and Size
 Proteger posición y tamaño	Protect Position and Size
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} already exists and is another kind of file: it is not overwritten. The document goes first and the result after it.

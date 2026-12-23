@@ -306,7 +306,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	I diagrammi SmartArt ve
 El documento está anidado demasiado hondo.	Il documento è annidato troppo in profondità.
 El documento es demasiado grande.	Il documento è troppo grande.
 No es un documento de texto ODF.	Non è un documento di testo ODF.
-Las macros no se ejecutan ni se conservan al guardar.	Le macro non vengono eseguite né conservate al salvataggio.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Le macro non vengono eseguite e si conservano solo salvando nello stesso formato OpenDocument.
+Las macros no se han podido conservar: son demasiadas o están dañadas.	Non è stato possibile conservare le macro: sono troppe o danneggiate.
 Los índices se ven como texto: no se actualizan.	Gli indici vengono mostrati come testo: non si aggiornano.
 Las formas de dibujo no se ven.	Le forme di disegno non vengono mostrate.
 Los objetos incrustados se ven como imagen fija.	Gli oggetti incorporati vengono mostrati come immagini fisse.
@@ -1058,6 +1059,7 @@ las animaciones no se leen	le animazioni non vengono lette
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	alcune azioni dei collegamenti vanno perse (al passaggio del mouse, macro, programmi o presentazioni personalizzate)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	I motivi e le sfumature delle celle vengono salvati in ODS come un colore uniforme.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Le icone scelte una per una in una formattazione condizionale vengono salvate in ODS come quelle del loro insieme.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Gli intervalli autorizzati di un foglio protetto non vengono salvati in ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ciò che si può fare in un foglio protetto viene salvato in ODS solo in parte: non l'ordinamento, la formattazione né gli intervalli autorizzati.
 las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posizione è protetta: si toglie in Posizione, dimensione ed effetti (F4)

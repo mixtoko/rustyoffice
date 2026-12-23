@@ -4136,3 +4136,4 @@ Posición y tamaño protegidos	Posizione e dimensione protette
 Posición y tamaño sin proteger	Posizione e dimensione non più protette
 Quitar la protección de posición y tamaño	Rimuovi protezione di posizione e dimensione
 Proteger posición y tamaño	Proteggi posizione e dimensione
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} esiste già ed è un altro tipo di file: non viene sovrascritto. Prima va il documento e poi il risultato.
