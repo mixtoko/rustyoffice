@@ -22,7 +22,90 @@ fn beside_mark(note: &Elem) -> Option<[String; 2]> {
     Some([texts(&r.children[..at]).concat(), texts(&r.children[at..]).concat()])
 }
 
+/// What the elements of this part are.
+fn kind_of(root: &Elem) -> Option<&'static str> {
+    Some(match root.local() {
+        "footnotes" => "footnote",
+        "endnotes" => "endnote",
+        "comments" => "comment",
+        _ => return None,
+    })
+}
+/// The marks of notes and comments there are in a part.
+fn marks(root: &Elem, marked: &mut HashSet<(&'static str, String)>) {
+    root.walk(&mut |x| {
+        let what = match x.local() {
+            "footnoteReference" => "footnote",
+            "endnoteReference" => "endnote",
+            "commentReference" | "commentRangeStart" | "commentRangeEnd" => "comment",
+            _ => return,
+        };
+        marked.extend(x.attr("id").map(|i| (what, i)));
+    });
+}
+
 impl Editor {
+    /// The notes and the comments that are marked in some text: what they are, and their number.
+    pub(super) fn marked(&self) -> HashSet<(&'static str, String)> {
+        let mut marked = HashSet::new();
+        for root in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
+            marks(root, &mut marked);
+        }
+        // An answer goes with what it answers to.
+        let comments = &self.doc.comments;
+        for c in comments {
+            if c.parent.and_then(|p| comments.get(p)).is_some_and(|p| marked.contains(&("comment", p.id.clone()))) {
+                marked.insert(("comment", c.id.clone()));
+            }
+        }
+        marked
+    }
+    /// Those that are in the file that was opened without a mark. `None` if it cannot be told.
+    fn unmarked_before(&mut self) -> Option<HashSet<(&'static str, String)>> {
+        let now = std::mem::take(&mut self.q.changes);
+        let mut names: Vec<String> = self.q.relationships(&self.part).into_values().filter(|r| !r.external && matches!(r.kind.as_str(), "footnotes" | "endnotes" | "comments" | "header" | "footer")).map(|r| r.target).collect();
+        names.push(self.part.clone());
+        let trees: Option<Vec<Tree>> = names.iter().filter(|n| self.q.exists(n)).cloned().collect::<Vec<_>>().iter().map(|n| Tree::read(&self.q.part(n).ok()?).ok()).collect();
+        self.q.changes = now;
+        let trees = trees?;
+        let mut marked = HashSet::new();
+        let mut there = HashSet::new();
+        for t in &trees {
+            marks(&t.root, &mut marked);
+            if let Some(kind) = kind_of(&t.root) {
+                there.extend(t.root.elems().filter_map(|x| x.attr("id")).map(|i| (kind, i)));
+            }
+        }
+        there.retain(|x| !marked.contains(x));
+        Some(there)
+    }
+    /// Takes out of the package, to write it, the notes and the comments whose mark has been deleted
+    /// with the text it was in. Here they stay: undoing brings the mark back. Those that already came
+    /// without a mark are not of the ones deleted, and are written.
+    pub(super) fn leave_out_unmarked(&mut self) {
+        let marked = self.marked();
+        let gone = |kind: &'static str, x: &Elem| is_normal(x, kind) && x.attr("id").is_some_and(|i| !marked.contains(&(kind, i)));
+        if !self.others.iter().any(|p| kind_of(&p.tree.root).is_some_and(|k| p.tree.root.elems().any(|x| gone(k, x)))) {
+            return;
+        }
+        let Some(mut stay) = self.unmarked_before() else { return };
+        // An answer may have no mark of its own: it goes with what it answers to.
+        let comments = &self.doc.comments;
+        for c in comments {
+            if c.parent.and_then(|p| comments.get(p)).is_some_and(|p| !stay.contains(&("comment", p.id.clone()))) {
+                stay.remove(&("comment", c.id.clone()));
+            }
+        }
+        for p in &self.others {
+            let Some(kind) = kind_of(&p.tree.root) else { continue };
+            let gone = |x: &Elem| gone(kind, x) && x.attr("id").is_some_and(|i| !stay.contains(&(kind, i)));
+            if p.tree.root.elems().any(gone) {
+                let mut t = p.tree.clone();
+                t.root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
+                self.q.set(&p.name, t.write());
+            }
+        }
+    }
     /// Position of the part with the footnotes or the endnotes, creating it if there is none.
     pub(super) fn notes_part(&mut self, final_: bool) -> R<usize> {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };

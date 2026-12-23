@@ -17,6 +17,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyCalc: a sum over several sheets (`Jan:Dec!A1:A9`) is computed again when rows or columns come or go in one of them.
+- **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
+  comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
+  brings them back after saving. What an earlier version left in a file stays there, as does a tracked deletion until it is
+  accepted. A PDF
+  has only what is seen.
 - **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed
   that sheet empty, although nothing was lost. Opening one of those says so, and saving it repairs it.
 - **RustyCalc: cells can be cut and pasted on another sheet with whatever uses them**: the formulas that cite them, the names, charts,
