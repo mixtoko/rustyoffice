@@ -101,7 +101,7 @@ impl Editor {
         if self.is_csv() {
             return Err("Un CSV no guarda controles: guárdalo como Excel u ODS".into());
         }
-        if l.sheets.get(i).ok_or("No existe esa hoja")?.protected {
+        if l.sheets.get(i).ok_or("No existe esa hoja")?.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         Ok(())

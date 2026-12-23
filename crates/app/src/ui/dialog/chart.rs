@@ -506,7 +506,7 @@ impl App {
         let Some(h) = v.sheet() else { return };
         let Some(k) = v.selected else { return self.warn("Elige antes un gráfico pulsando en él") };
         let Some(Object::Chart(g)) = h.objects.get(k).map(|o| &o.content) else { return self.warn("Elige antes un gráfico pulsando en él") };
-        if h.protected {
+        if h.forbids(::spreadsheet::protection::Permission::Objects) {
             return self.warn("La hoja está protegida");
         }
         let place = Place::Sheet { sheet: v.idx, object: k };

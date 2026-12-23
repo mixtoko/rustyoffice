@@ -67,6 +67,8 @@ mod order_rows;
 mod along;
 #[cfg(test)]
 mod sort_tests;
+#[cfg(test)]
+mod pasted_links_tests;
 mod inherit;
 mod insert_format;
 pub mod input;

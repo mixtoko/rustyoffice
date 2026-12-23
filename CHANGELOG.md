@@ -35,6 +35,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
   where they were, next to other data.
 - **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.
+- **RustyCalc: links go with the cells that are pasted**, also to another sheet, transposed, cut, dragged with Ctrl, and in the
+  copies of the filters and of sorting. A cell pasted over a link takes it away. Only values, formats or formulas bring none.
+- **RustyCalc: a protected sheet follows what it allows**: sorting asks for its permission and for cells that are not locked, as
+  Excel does, and so do pivot tables and scenarios, that did not ask; links, notes, pictures and charts can be changed if it lets them.
+- **RustyCalc: Text to Columns leaves what is in quotes in a single column**, with its commas, as LibreOffice and Excel do.
+- ODS: a group of rows or columns inside a folded one is no longer folded too when saving.
 - **RustyCalc: the copy of a filter over merged cells hid a part of it.** Now it asks for another place.
 - An ODP or ODS made to hang the program with charts of thousands of ranges is opened at once.
 - A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.

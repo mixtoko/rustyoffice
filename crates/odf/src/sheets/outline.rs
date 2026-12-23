@@ -25,8 +25,8 @@ pub(super) struct Groups {
     open: Vec<u32>,
 }
 impl Groups {
-    /// From stretches in order.
-    pub fn new(v: &[Stretch]) -> Groups {
+    /// From stretches in order, and the ones that say that the group before them is folded.
+    pub fn new(v: &[Stretch], marks: &[u32]) -> Groups {
         let mut all: Vec<Group> = vec![];
         let mut open: Vec<usize> = vec![];
         let mut at = 0;
@@ -43,11 +43,23 @@ impl Groups {
             }
             at = end;
         }
+        // Inside a folded one everything is hidden, and only the mark tells which are folded too:
+        // the rest are open when that one opens.
+        let mut around: Vec<(u32, bool)> = vec![];
+        for g in all.iter_mut() {
+            around.retain(|x| x.0 > g.begin);
+            if let Some(&(end, true)) = around.last() {
+                g.folded &= g.end != end && marks.binary_search(&g.end).is_ok();
+            }
+            let within = around.last().is_some_and(|x| x.1);
+            around.push((g.end, within || g.folded));
+        }
         Groups { all, next: 0, open: vec![] }
     }
     /// Of the rows of a sheet.
     pub fn of_rows(data: &[u8]) -> Groups {
         let mut v: Vec<Stretch> = vec![];
+        let mut marks: Vec<u32> = vec![];
         if memchr::memmem::find(data, b"outlineLevel").is_none() {
             return Groups::default();
         }
@@ -59,6 +71,9 @@ impl Groups {
                     let f = l.attr_num::<u32>("r").filter(|r| *r >= 1 && *r <= MAX_ROWS).map_or(auto, |r| r - 1);
                     let level = l.attr_num::<u32>("outlineLevel").unwrap_or(0);
                     let hidden = matches!(l.attr_bool(b"hidden"), Some(b"1" | b"true"));
+                    if f >= auto && matches!(l.attr_bool(b"collapsed"), Some(b"1" | b"true")) {
+                        marks.push(f);
+                    }
                     if f >= auto && level > 0 {
                         match v.last_mut() {
                             Some(x) if x.1 == f && x.2 == level && x.3 == hidden => x.1 = f + 1,
@@ -74,7 +89,7 @@ impl Groups {
                 _ => {}
             }
         }
-        Self::new(&v)
+        Self::new(&v, &marks)
     }
     /// Where they begin and end.
     pub fn edges(&self) -> impl Iterator<Item = u32> + '_ {
@@ -148,8 +163,8 @@ mod tests {
     fn part(b: &[u8], n: &str) -> String {
         String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()).unwrap()
     }
-    fn written(v: &[Stretch], until: u32) -> String {
-        let mut g = Groups::new(v);
+    fn written(v: &[Stretch], marks: &[u32], until: u32) -> String {
+        let mut g = Groups::new(v, marks);
         let mut t = String::new();
         for i in 0..=until {
             g.reach(i, "row", &mut t);
@@ -159,9 +174,13 @@ mod tests {
     }
     #[test]
     fn groups_nest() {
-        assert_eq!(written(&[(1, 2, 1, false), (2, 4, 2, true), (4, 5, 1, false)], 6), "0<g>1<g->23</g>4</g>56");
-        assert_eq!(written(&[(0, 2, 2, true), (2, 3, 1, false), (4, 5, 9, false)], 5), format!("<g><g->01</g>2</g>3{}4{}5", "<g>".repeat(7), "</g>".repeat(7)));
-        assert_eq!(written(&[], 1), "01");
+        assert_eq!(written(&[(1, 2, 1, false), (2, 4, 2, true), (4, 5, 1, false)], &[4], 6), "0<g>1<g->23</g>4</g>56");
+        assert_eq!(written(&[(0, 2, 2, true), (2, 3, 1, false), (4, 5, 9, false)], &[], 5), format!("<g><g->01</g>2</g>3{}4{}5", "<g>".repeat(7), "</g>".repeat(7)));
+        assert_eq!(written(&[], &[], 1), "01");
+        // In a folded one, those that say so are folded too, and the others are not.
+        let inside = [(1, 2, 1, true), (2, 3, 2, true), (3, 4, 1, true), (4, 5, 2, true), (5, 6, 1, true)];
+        assert_eq!(written(&inside, &[3, 6], 6), "0<g->1<g->2</g>3<g>4</g>5</g>6");
+        assert_eq!(written(&[(0, 2, 2, true)], &[2], 2), "<g-><g>01</g></g>2");
     }
 
     /// LibreOffice did not find the groups of an ODS, and neither did we.

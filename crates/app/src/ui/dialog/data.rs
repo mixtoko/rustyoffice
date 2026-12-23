@@ -160,7 +160,7 @@ impl App {
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
         let l = &v.workbook;
-        let protected = h.protected && !matches!(a, Open::MoveSheet(_) | Open::ShowSheets);
+        let protected = if a == Open::Sort { h.forbids(::spreadsheet::protection::Permission::Sort) } else { h.protected && !matches!(a, Open::MoveSheet(_) | Open::ShowSheets) };
         if protected {
             return self.warn("La hoja está protegida");
         }

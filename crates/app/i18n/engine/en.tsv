@@ -1186,3 +1186,4 @@ los cambios de formato registrados se dan por aceptados	tracked formatting chang
 los párrafos dentro de un marco quedan en su sitio del texto	paragraphs inside a frame stay in their place in the text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	A font inside the document is damaged or too large: it is not saved with it.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	A font inside the document does not allow embedding: it is not saved with it.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Too many links at once: paste only the formulas or the values
