@@ -1069,4 +1069,5 @@ Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
 la selección coge solo una parte de una sección con nombre: selecciónala entera	la selecció només agafa una part d'una secció amb nom: selecciona-la sencera
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
+la tabla es demasiado grande	la taula és massa gran
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden

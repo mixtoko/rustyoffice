@@ -54,6 +54,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
+- Insert Table takes any number of rows and columns: More… under the grid or, in RustyWriter, Table > Insert Table of Any Size… (Ctrl+F12), with its style and the heading row repeated on every page. The grid works with the arrow keys.
 - The macros of an OpenDocument file, and the buttons and events that call them, are kept when it is saved in the same format. They never run. Their signature is not kept, and saving in another format tells that they stay behind.
 - `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the document was lost.
 - Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
@@ -96,6 +97,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### RustyCalc
 - Form controls over the cells (check boxes, options, lists, drop-down lists, bars, buttons): seen, printed and used with the mouse and the keyboard, and they change their cell. Insert > Insert Control makes them, a right click edits or removes them, and rows and columns can be inserted and removed in their sheet: they, their cell and their list follow. Buttons run nothing. Kept in XLSX and ODS.
+- A CSV says over the sheet how it was read (separator, order of the dates, encoding) and Change… reads it again in another way. It stands out when something looks wrong: dates with the month first, everything in one column, misread accents.
+- Shapes, lines and groups of a sheet can be copied and cut, and pasted as shapes in another sheet, a slide or a text. It did nothing, without a word.
+- A picture is left chosen when it is inserted, Fit to Pages starts at one page wide and as many high as needed, Format > Align has Justify, and a pie chart with repeated categories says that each row is a slice.
 - Conditional formats of so many standard deviations from the average are shown, and kept in ODS.
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.

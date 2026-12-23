@@ -1070,4 +1070,5 @@ Los rangos con permiso de una hoja protegida no se guardan en ODS.	The ranges wi
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	What can be done in a protected sheet is saved in ODS only in part: not sorting, formatting or the ranges with permission.
 la selección coge solo una parte de una sección con nombre: selecciónala entera	the selection takes only a part of a named section: select the whole of it
 las columnas no van dentro de una tabla: selecciona también texto de fuera	columns do not go inside a table: select text outside it too
+la tabla es demasiado grande	the table is too large
 las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost

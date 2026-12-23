@@ -4096,6 +4096,25 @@ Opción	Optie
 Usar los controles con el teclado	Besturingselementen met het toetsenbord gebruiken
 vacía: ninguna	leeg: geen
 Insertar control	Besturingselement invoegen
+Más…	Meer…
+Codificación: {}	Codering: {}
+Fechas: {}	Datums: {}
+Hay fechas que parecen {} y se han quedado como texto	Sommige datums lijken {} en zijn tekst gebleven
+Lo que has cambiado en la hoja se pierde.	Wat je in het blad hebt gewijzigd, gaat verloren.
+Puede haber acentos mal leídos	Sommige accenten zijn mogelijk verkeerd gelezen
+Separador: {}	Scheidingsteken: {}
+Todo está en una columna: puede que el separador sea otro	Alles staat in één kolom: het scheidingsteken is misschien een ander
+Volver a leer	Opnieuw lezen
+¿Volver a leer «{}»?	‘{}’ opnieuw lezen?
+Hay conceptos repetidos, cada uno en su porción.	Er zijn herhaalde categorieën, elk met een eigen punt.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Er zijn herhaalde categorieën, elk met een eigen punt: maak eerst een draaitabel om ze op te tellen (Gegevens)
+Súmalos antes con una tabla dinámica.	Tel ze eerst op met een draaitabel.
+{}: escribe un número entre 1 y {}	{}: typ een getal tussen 1 en {}
+No se puede volver a leer el archivo: {}	Het bestand kan niet opnieuw worden gelezen: {}
+Insertar tabla a medida…	Tabel op maat invoegen…
+Copiado como imagen	Gekopieerd als afbeelding
+Este objeto no se puede copiar	Dit object kan niet worden gekopieerd
+Este objeto solo se puede copiar como imagen: no se ha cortado	Dit object kan alleen als afbeelding worden gekopieerd: het is niet geknipt
 1 imagen	1 afbeelding
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Iedereen kan de kopie lezen. Een pdf beveilig je met een eigen wachtwoord op het tabblad Beveiliging, bij het exporteren.
 Cualquiera podrá leerlos.	Iedereen kan ze lezen.

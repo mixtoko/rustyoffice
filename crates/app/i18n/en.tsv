@@ -4160,6 +4160,25 @@ Opción	Option
 Usar los controles con el teclado	Use the Controls with the Keyboard
 vacía: ninguna	empty: none
 Insertar control	Insert Control
+Más…	More…
+Codificación: {}	Encoding: {}
+Fechas: {}	Dates: {}
+Hay fechas que parecen {} y se han quedado como texto	Some dates look like {} and were left as text
+Lo que has cambiado en la hoja se pierde.	What you have changed in the sheet will be lost.
+Puede haber acentos mal leídos	Some accented letters may have been misread
+Separador: {}	Separator: {}
+Todo está en una columna: puede que el separador sea otro	Everything is in one column: the separator may be another one
+Volver a leer	Read Again
+¿Volver a leer «{}»?	Read “{}” again?
+Hay conceptos repetidos, cada uno en su porción.	Some categories are repeated, each in its own slice.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Some categories are repeated, each in its own slice: to add them up, make a pivot table first (Data)
+Súmalos antes con una tabla dinámica.	Add them up first with a pivot table.
+{}: escribe un número entre 1 y {}	{}: type a number between 1 and {}
+No se puede volver a leer el archivo: {}	The file cannot be read again: {}
+Insertar tabla a medida…	Insert Table of Any Size…
+Copiado como imagen	Copied as a picture
+Este objeto no se puede copiar	This object cannot be copied
+Este objeto solo se puede copiar como imagen: no se ha cortado	This object can only be copied as a picture: it has not been cut
 1 imagen	1 picture
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Anyone will be able to read the copy. A PDF is protected with a password of its own in the Security tab when it is exported.
 Cualquiera podrá leerlos.	Anyone will be able to read them.

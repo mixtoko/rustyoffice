@@ -4160,6 +4160,25 @@ Opción	Option
 Usar los controles con el teclado	Steuerelemente mit der Tastatur bedienen
 vacía: ninguna	leer: keine
 Insertar control	Steuerelement einfügen
+Más…	Mehr…
+Codificación: {}	Kodierung: {}
+Fechas: {}	Datumsangaben: {}
+Hay fechas que parecen {} y se han quedado como texto	Einige Datumsangaben sehen nach {} aus und blieben Text
+Lo que has cambiado en la hoja se pierde.	Ihre Änderungen am Blatt gehen verloren.
+Puede haber acentos mal leídos	Umlaute und Akzente sind möglicherweise falsch gelesen
+Separador: {}	Trennzeichen: {}
+Todo está en una columna: puede que el separador sea otro	Alles steht in einer Spalte: Vielleicht ist das Trennzeichen ein anderes
+Volver a leer	Neu einlesen
+¿Volver a leer «{}»?	„{}“ neu einlesen?
+Hay conceptos repetidos, cada uno en su porción.	Kategorien wiederholen sich, jede mit eigenem Segment.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Kategorien wiederholen sich, jede mit eigenem Segment: Zum Summieren zuerst eine Pivot-Tabelle erstellen (Daten)
+Súmalos antes con una tabla dinámica.	Summieren Sie sie zuerst mit einer Pivot-Tabelle.
+{}: escribe un número entre 1 y {}	{}: Geben Sie eine Zahl zwischen 1 und {} ein
+No se puede volver a leer el archivo: {}	Die Datei kann nicht neu eingelesen werden: {}
+Insertar tabla a medida…	Tabelle beliebiger Größe einfügen…
+Copiado como imagen	Als Bild kopiert
+Este objeto no se puede copiar	Dieses Objekt kann nicht kopiert werden
+Este objeto solo se puede copiar como imagen: no se ha cortado	Dieses Objekt lässt sich nur als Bild kopieren: Es wurde nicht ausgeschnitten
 1 imagen	1 Bild
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Jeder kann die Kopie lesen. Ein PDF wird beim Exportieren im Reiter Sicherheit mit einem eigenen Passwort geschützt.
 Cualquiera podrá leerlos.	Jeder kann sie lesen.

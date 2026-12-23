@@ -1069,4 +1069,5 @@ Los rangos con permiso de una hoja protegida no se guardan en ODS.	Die freigegeb
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Was in einem geschützten Blatt erlaubt ist, wird in ODS nur teilweise gespeichert: Sortieren, Formatieren und freigegebene Bereiche nicht.
 la selección coge solo una parte de una sección con nombre: selecciónala entera	die Auswahl enthält nur einen Teil eines benannten Bereichs: wähle ihn ganz aus
 las columnas no van dentro de una tabla: selecciona también texto de fuera	Spalten gehen nicht innerhalb einer Tabelle: wähle auch Text außerhalb aus
+la tabla es demasiado grande	die Tabelle ist zu groß
 las formas dibujadas en las páginas de notas se pierden	die auf den Notizenseiten gezeichneten Formen gehen verloren

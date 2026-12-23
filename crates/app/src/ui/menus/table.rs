@@ -429,7 +429,7 @@ const FORMAT_CALC: &[Row] = &[
         FONT, SIZE, BIGGER, SMALLER, TEXT_COLOR, Line,
         Always("minúsculas", "", more(More::Case(LetterCase::Lower))), Always("MAYÚSCULAS", "", more(More::Case(LetterCase::Upper))), Always("Tipo oración", "", more(More::Case(LetterCase::Sentence))), Always("Poner En Mayúsculas Cada Palabra", "", more(More::Case(LetterCase::Title))), Always("iNVERTIR mAYÚSCULAS y minúsculas", "", more(More::Case(LetterCase::Toggle))),
     ], &[]),
-    Sub("Alinear", &[LEFT, CENTER, RIGHT, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
+    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
     Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
     BRUSH, CLEAR, Line,
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
@@ -473,7 +473,7 @@ const FORMAT_DRAW: &[Row] = &[
 // ---------- Tabla, Hoja, Datos, Diapositiva, Presentación, Página ----------
 
 const TABLE_WRITER: &[Row] = &[
-    Do("Insertar tabla", Action::TableMenu), Line,
+    Do("Insertar tabla", Action::TableMenu), Always("Insertar tabla a medida…", "", opens(Open::NewTable)), Line,
     Sub("Insertar", &[
         Do("Insertar fila encima", wl(Am::TableBefore(false))), Do("Insertar fila debajo", Action::TableCells(false, false)), Do("Insertar columna a la izquierda", wl(Am::TableBefore(true))), Do("Insertar columna a la derecha", Action::TableCells(true, false)), Line,
         Do("Insertar varias filas o columnas…", wt(Wt::InsertMany)),

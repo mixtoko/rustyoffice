@@ -4096,6 +4096,25 @@ Opción	Opcja
 Usar los controles con el teclado	Używaj formantów z klawiatury
 vacía: ninguna	puste: brak
 Insertar control	Wstaw formant
+Más…	Więcej…
+Codificación: {}	Kodowanie: {}
+Fechas: {}	Daty: {}
+Hay fechas que parecen {} y se han quedado como texto	Niektóre daty wyglądają na {} i pozostały tekstem
+Lo que has cambiado en la hoja se pierde.	Zmiany wprowadzone w arkuszu zostaną utracone.
+Puede haber acentos mal leídos	Niektóre znaki diakrytyczne mogły zostać źle odczytane
+Separador: {}	Separator: {}
+Todo está en una columna: puede que el separador sea otro	Wszystko jest w jednej kolumnie: separator może być inny
+Volver a leer	Wczytaj ponownie
+¿Volver a leer «{}»?	Wczytać ponownie „{}”?
+Hay conceptos repetidos, cada uno en su porción.	Kategorie się powtarzają, każda ma własny wycinek.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Kategorie się powtarzają, każda ma własny wycinek: aby je zsumować, najpierw utwórz tabelę przestawną (Dane)
+Súmalos antes con una tabla dinámica.	Najpierw zsumuj je tabelą przestawną.
+{}: escribe un número entre 1 y {}	{}: wpisz liczbę od 1 do {}
+No se puede volver a leer el archivo: {}	Nie można ponownie odczytać pliku: {}
+Insertar tabla a medida…	Wstaw tabelę o dowolnym rozmiarze…
+Copiado como imagen	Skopiowano jako obraz
+Este objeto no se puede copiar	Tego obiektu nie można skopiować
+Este objeto solo se puede copiar como imagen: no se ha cortado	Ten obiekt można skopiować tylko jako obraz: nie został wycięty
 1 imagen	1 obraz
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Każdy będzie mógł przeczytać kopię. Plik PDF zabezpiecza się własnym hasłem na karcie Bezpieczeństwo podczas eksportu.
 Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.

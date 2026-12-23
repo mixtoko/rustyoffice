@@ -1163,6 +1163,14 @@ impl SheetView {
         self.object(i, &c, [0., 0., 100., 80.], 1., &mut Fonts::default(), &mut o);
         o
     }
+    /// An object of the sheet in view drawn alone, of that size and with its corner at the origin.
+    pub fn drawn_object(&mut self, i: usize, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
+        let mut o = vec![];
+        if let Some(c) = self.sheet().and_then(|h| h.objects.get(i).map(|o| o.content.clone())) {
+            self.object(i, &c, [0., 0., w, h], 1., f, &mut o);
+        }
+        o
+    }
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {

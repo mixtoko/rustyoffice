@@ -1069,4 +1069,5 @@ Los rangos con permiso de una hoja protegida no se guardan en ODS.	Les plages au
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ce qui est permis dans une feuille protégée n'est enregistré en ODS qu'en partie : ni le tri, ni la mise en forme, ni les plages autorisées.
 la selección coge solo una parte de una sección con nombre: selecciónala entera	la sélection ne prend qu'une partie d'une section nommée : sélectionnez-la en entier
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
+la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues

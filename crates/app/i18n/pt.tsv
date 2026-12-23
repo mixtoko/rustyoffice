@@ -4160,6 +4160,25 @@ Opción	Opção
 Usar los controles con el teclado	Usar os controlos com o teclado
 vacía: ninguna	vazia: nenhuma
 Insertar control	Inserir controlo
+Más…	Mais…
+Codificación: {}	Codificação: {}
+Fechas: {}	Datas: {}
+Hay fechas que parecen {} y se han quedado como texto	Há datas que parecem {} e ficaram como texto
+Lo que has cambiado en la hoja se pierde.	O que alterou na folha perde-se.
+Puede haber acentos mal leídos	Pode haver acentos mal lidos
+Separador: {}	Separador: {}
+Todo está en una columna: puede que el separador sea otro	Está tudo numa coluna: o separador pode ser outro
+Volver a leer	Ler novamente
+¿Volver a leer «{}»?	Ler novamente «{}»?
+Hay conceptos repetidos, cada uno en su porción.	Há categorias repetidas, cada uma na sua fatia.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Há categorias repetidas, cada uma na sua fatia: para as somar, faça antes uma tabela dinâmica (Dados)
+Súmalos antes con una tabla dinámica.	Some-as antes com uma tabela dinâmica.
+{}: escribe un número entre 1 y {}	{}: escreva um número entre 1 e {}
+No se puede volver a leer el archivo: {}	Não é possível ler novamente o ficheiro: {}
+Insertar tabla a medida…	Inserir tabela à medida…
+Copiado como imagen	Copiado como imagem
+Este objeto no se puede copiar	Este objeto não pode ser copiado
+Este objeto solo se puede copiar como imagen: no se ha cortado	Este objeto só pode ser copiado como imagem: não foi cortado
 1 imagen	1 imagem
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualquer pessoa poderá ler a cópia. Um PDF protege-se com a sua própria palavra-passe no separador Segurança, ao exportá-lo.
 Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.

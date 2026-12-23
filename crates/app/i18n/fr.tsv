@@ -4160,6 +4160,25 @@ Opción	Option
 Usar los controles con el teclado	Utiliser les contrôles au clavier
 vacía: ninguna	vide : aucune
 Insertar control	Insérer un contrôle
+Más…	Plus…
+Codificación: {}	Encodage : {}
+Fechas: {}	Dates : {}
+Hay fechas que parecen {} y se han quedado como texto	Des dates semblent être {} et sont restées du texte
+Lo que has cambiado en la hoja se pierde.	Ce que vous avez modifié dans la feuille sera perdu.
+Puede haber acentos mal leídos	Des accents ont peut-être été mal lus
+Separador: {}	Séparateur : {}
+Todo está en una columna: puede que el separador sea otro	Tout est dans une colonne : le séparateur est peut-être un autre
+Volver a leer	Relire
+¿Volver a leer «{}»?	Relire « {} » ?
+Hay conceptos repetidos, cada uno en su porción.	Des catégories se répètent, chacune dans sa part.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Des catégories se répètent, chacune dans sa part : pour les additionner, faites d'abord un tableau croisé dynamique (Données)
+Súmalos antes con una tabla dinámica.	Additionnez-les d'abord avec un tableau croisé dynamique.
+{}: escribe un número entre 1 y {}	{} : saisissez un nombre entre 1 et {}
+No se puede volver a leer el archivo: {}	Impossible de relire le fichier : {}
+Insertar tabla a medida…	Insérer un tableau sur mesure…
+Copiado como imagen	Copié comme image
+Este objeto no se puede copiar	Cet objet ne peut pas être copié
+Este objeto solo se puede copiar como imagen: no se ha cortado	Cet objet ne peut être copié que comme image : il n'a pas été coupé
 1 imagen	1 image
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	N’importe qui pourra lire la copie. Un PDF se protège avec son propre mot de passe dans l’onglet Sécurité, lors de l’export.
 Cualquiera podrá leerlos.	N’importe qui pourra les lire.

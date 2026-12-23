@@ -47,6 +47,8 @@ pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
 pub use transfer::ClippedChart;
+mod transfer_sheet;
+pub use transfer_sheet::SheetShape;
 mod ink;
 mod resize;
 pub(crate) mod page_size;
