@@ -63,6 +63,44 @@ impl<'a> VmlStyle<'a> {
         Some((x * k).clamp(-4000., 4000.))
     }
 }
+/// Where a VML shape goes, if it is not in the line of the text.
+fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
+    style.has("position", "absolute").then(|| {
+        let axis = |p: &str, rel: &str, d: &str| {
+            let r = match style.0.get(rel).copied() {
+                Some("page") => RelativeTo::Page,
+                Some("margin") => RelativeTo::Margin,
+                _ => RelativeTo::Text,
+            };
+            let x = match style.0.get(p).copied() {
+                Some("center") => Place::Aligned(0.5),
+                Some("right" | "bottom") => Place::Aligned(1.),
+                Some("left" | "top") => Place::Aligned(0.),
+                _ => Place::Offset(style.length(d).unwrap_or(0.)),
+            };
+            (r, x)
+        };
+        Anchor {
+            h: axis("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left"),
+            v: axis("mso-position-vertical", "mso-position-vertical-relative", "margin-top"),
+            fitting: match s.child("wrap").and_then(|w| w.attr("type")) {
+                Some("square" | "tight" | "through") => Wrap::Square,
+                Some("topAndBottom") => Wrap::TopAndBottom,
+                _ => Wrap::Nothing,
+            },
+            side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
+            behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
+            depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
+            distance: [0., 9., 0., 9.],
+        }
+    })
+}
+/// Size, place and alternative text of an old drawing that is a single shape.
+pub(crate) fn vml_place(s: &Node) -> (f32, f32, Option<Anchor>, String) {
+    let style = VmlStyle::from_node(s);
+    let side = |k: &str| style.length(k).unwrap_or(0.).max(0.);
+    (side("width"), side("height"), vml_anchor(s, &style), s.attr("alt").unwrap_or("").to_string())
+}
 /// Pair of numbers `a,b`.
 fn pair(n: &Node, k: &str) -> Option<(f32, f32)> {
     let (a, b) = n.attr(k)?.split_once(',')?;
@@ -921,35 +959,7 @@ impl DocReader<'_> {
         if w <= 0. || h <= 0. {
             return None;
         }
-        let anchor = style.has("position", "absolute").then(|| {
-            let axis = |p: &str, rel: &str, d: &str| {
-                let r = match style.0.get(rel).copied() {
-                    Some("page") => RelativeTo::Page,
-                    Some("margin") => RelativeTo::Margin,
-                    _ => RelativeTo::Text,
-                };
-                let x = match style.0.get(p).copied() {
-                    Some("center") => Place::Aligned(0.5),
-                    Some("right" | "bottom") => Place::Aligned(1.),
-                    Some("left" | "top") => Place::Aligned(0.),
-                    _ => Place::Offset(style.length(d).unwrap_or(0.)),
-                };
-                (r, x)
-            };
-            Anchor {
-                h: axis("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left"),
-                v: axis("mso-position-vertical", "mso-position-vertical-relative", "margin-top"),
-                fitting: match s.child("wrap").and_then(|w| w.attr("type")) {
-                    Some("square" | "tight" | "through") => Wrap::Square,
-                    Some("topAndBottom") => Wrap::TopAndBottom,
-                    _ => Wrap::Nothing,
-                },
-                side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
-                behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
-                depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
-                distance: [0., 9., 0., 9.],
-            }
-        });
+        let anchor = vml_anchor(s, &style);
         let alt = s.attr("alt").map(alt_text).unwrap_or_default();
         Some(Object { width: w, height: h, anchor, drawing, alt })
     }
@@ -981,7 +991,6 @@ impl DocReader<'_> {
             return Some(Drawing::Label(Arc::new(vml_label(s, t))));
         }
         if embedded {
-            self.warn("objeto incrustado no visible");
             return Some(Drawing::Stub("Objeto incrustado".into()));
         }
         self.warn("forma antigua no visible");

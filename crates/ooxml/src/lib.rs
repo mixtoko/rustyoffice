@@ -30,6 +30,7 @@ mod own_names;
 mod text_language;
 pub mod dos;
 pub mod drawing_scale;
+pub mod embedded;
 pub mod groups;
 pub mod untyped;
 pub use own_names::{own_name, set_own_names, NAMES as OWN_NAMES};

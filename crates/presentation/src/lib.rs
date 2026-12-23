@@ -1110,11 +1110,19 @@ impl Slide<'_, '_> {
                 return self.tree(&a.tree, &own, Step { x: g.x, y: g.y, ..Step::IDENTITY }, true, depth + 1, o);
             }
         }
-        // Embedded object: its image.
+        // Embedded object: its image, where the object is. The place it says of its own may not be
+        // that: it is not changed by every program that moves the object.
         if let Some(p) = d.find("pic") {
-            return self.shape(p, rels, step, o);
+            let mut p = p.clone();
+            let place = s.child("xfrm").cloned();
+            if let (Some(x), Some(place)) = (p.children.iter_mut().find(|c| c.is("spPr")).and_then(|c| c.children.iter_mut().find(|c| c.is("xfrm"))), place) {
+                x.children = place.children;
+            }
+            return self.shape(&p, rels, step, o);
         }
-        self.m.warnings.insert("objeto incrustado, no visible".into());
+        if d.find("oleObj").is_none() {
+            self.m.warnings.insert("objeto incrustado, no visible".into());
+        }
         render::stub(&mut o.cmds, self.m.fonts, g.x, g.y, g.w, g.h, "Objeto no compatible");
     }
 }

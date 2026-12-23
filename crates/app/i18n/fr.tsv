@@ -4315,6 +4315,29 @@ Reflejo	Reflet
 Resplandor	Lueur
 Pasar sola a los segundos:	Passer seule après (secondes) :
 el tiempo tiene que ser un número de segundos	le temps doit être un nombre de secondes
+Abrir el objeto	Ouvrir l'objet
+Desde un archivo…	Depuis un fichier…
+El documento no trae lo que tiene dentro el objeto	Le document ne contient pas le contenu de l'objet
+el documento que lo contiene ya no está abierto	le document qui le contient n'est plus ouvert
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Le document qui le contient n'est plus ouvert : enregistrez-le dans un autre fichier
+el objeto es demasiado grande	l'objet est trop volumineux
+el objeto ya no está en el documento	l'objet n'est plus dans le document
+Elige antes un objeto pulsando en él	Sélectionnez d'abord un objet en cliquant dessus
+Este objeto es de otro programa: {}	Cet objet vient d'un autre programme : {}
+Este objeto es un enlace a otro archivo: {}	Cet objet est un lien vers un autre fichier : {}
+Este objeto lleva dentro un archivo: {}	Cet objet contient un fichier : {}
+Guardado en el documento que lo contiene	Enregistré dans le document qui le contient
+Guardar una copia del objeto…	Enregistrer une copie de l'objet…
+No se ha podido poner en el documento lo que has guardado del objeto	Ce que vous avez enregistré dans l'objet n'a pas pu être remis dans le document
+No se puede abrir: {}	Impossible d'ouvrir : {}
+no se puede poner un archivo con contraseña o de otro formato	impossible de placer un fichier protégé par mot de passe ou d'un autre format
+Objeto	Objet
+objeto::Presentación	Présentation
+Objeto actualizado	Objet mis à jour
+Objeto de {}	Objet de {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice n'ouvre pas et n'exécute pas son contenu. Vous pouvez en enregistrer une copie et l'ouvrir avec son programme, si vous faites confiance à la personne qui vous a envoyé le document.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Vous voyez la dernière image qui en a été enregistrée. RustyOffice ne le suit pas.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	seuls des textes, des feuilles de calcul, des présentations et des dessins peuvent être insérés
 Título 1	Titre 1
 Título 2	Titre 2
 Título 3	Titre 3

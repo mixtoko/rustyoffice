@@ -1404,6 +1404,7 @@ impl App {
             if self.chosen_chart() {
                 o.insert(0, super::dialog::edit_chart());
             }
+            o.splice(0..0, self.object_choices());
             o.extend(self.slide_link_menu());
             self.menu_pos = (x, y);
             self.open_menu(x, y, o);

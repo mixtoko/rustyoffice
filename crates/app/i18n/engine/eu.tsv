@@ -1084,6 +1084,8 @@ tiene un campo calculado en el sitio de una columna	eremu kalkulatu bat du zutab
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	ertz biribilduak edo beste forma bat duten irudiak laukizuzen ikusten dira beste programetan
 las imágenes recortadas con una forma libre quedan rectangulares	forma libre batekin moztutako irudiak laukizuzen geratzen dira
 esa imagen no se puede leer	irudi hori ezin da irakurri
+el objeto es demasiado grande	objektua handiegia da
+el objeto ya no está en el documento	objektua ez dago jada dokumentuan
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagramak forma-talde gisa gordetzen dira ODSn.
 Elige antes dos objetos o más	Hautatu lehenik bi objektu edo gehiago
 Elige antes un grupo pulsando en él	Hautatu lehenik talde bat, gainean klik eginda

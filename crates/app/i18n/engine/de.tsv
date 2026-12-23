@@ -1104,6 +1104,8 @@ tiene un campo calculado en el sitio de una columna	sie hat ein berechnetes Feld
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	Bilder mit abgerundeten Ecken oder einer anderen Form erscheinen in anderen Programmen rechteckig
 las imágenes recortadas con una forma libre quedan rectangulares	mit einer freien Form zugeschnittene Bilder werden rechteckig
 esa imagen no se puede leer	dieses Bild kann nicht gelesen werden
+el objeto es demasiado grande	das Objekt ist zu groß
+el objeto ya no está en el documento	das Objekt ist nicht mehr im Dokument
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt-Diagramme werden in ODS als Formengruppen gespeichert.
 Elige antes dos objetos o más	Wählen Sie zuerst zwei oder mehr Objekte aus
 Elige antes un grupo pulsando en él	Wählen Sie zuerst eine Gruppe durch Anklicken aus

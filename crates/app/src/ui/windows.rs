@@ -14,10 +14,12 @@ pub struct Program {
     /// The windows, in the order they were opened.
     list: RefCell<Vec<Listed>>,
     asks: RefCell<Vec<Ask>>,
+    /// The objects of its documents that are open on their own.
+    pub(super) objects: RefCell<Vec<super::embedded::Child>>,
 }
 impl Default for Program {
     fn default() -> Program {
-        Program { numbers: Cell::new(1), list: Default::default(), asks: Default::default() }
+        Program { numbers: Cell::new(1), list: Default::default(), asks: Default::default(), objects: Default::default() }
     }
 }
 struct Listed {

@@ -4315,6 +4315,29 @@ Reflejo	Spiegelung
 Resplandor	Leuchten
 Pasar sola a los segundos:	Automatisch weiter nach (Sekunden):
 el tiempo tiene que ser un número de segundos	die Zeit muss eine Anzahl von Sekunden sein
+Abrir el objeto	Objekt öffnen
+Desde un archivo…	Aus einer Datei…
+El documento no trae lo que tiene dentro el objeto	Das Dokument enthält den Inhalt des Objekts nicht
+el documento que lo contiene ya no está abierto	das Dokument, das es enthält, ist nicht mehr geöffnet
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Das Dokument, das es enthält, ist nicht mehr geöffnet: Speichern Sie es als andere Datei
+el objeto es demasiado grande	das Objekt ist zu groß
+el objeto ya no está en el documento	das Objekt ist nicht mehr im Dokument
+Elige antes un objeto pulsando en él	Wählen Sie zuerst ein Objekt durch Anklicken aus
+Este objeto es de otro programa: {}	Dieses Objekt stammt aus einem anderen Programm: {}
+Este objeto es un enlace a otro archivo: {}	Dieses Objekt ist eine Verknüpfung mit einer anderen Datei: {}
+Este objeto lleva dentro un archivo: {}	Dieses Objekt enthält eine Datei: {}
+Guardado en el documento que lo contiene	In dem Dokument gespeichert, das es enthält
+Guardar una copia del objeto…	Kopie des Objekts speichern…
+No se ha podido poner en el documento lo que has guardado del objeto	Was Sie im Objekt gespeichert haben, konnte nicht in das Dokument übernommen werden
+No se puede abrir: {}	Kann nicht geöffnet werden: {}
+no se puede poner un archivo con contraseña o de otro formato	eine Datei mit Passwort oder in einem anderen Format kann nicht eingesetzt werden
+Objeto	Objekt
+objeto::Presentación	Präsentation
+Objeto actualizado	Objekt aktualisiert
+Objeto de {}	Objekt aus {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice öffnet den Inhalt nicht und führt ihn nicht aus. Sie können eine Kopie speichern und mit dem zugehörigen Programm öffnen, wenn Sie dem Absender des Dokuments vertrauen.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Sie sehen das zuletzt gespeicherte Bild davon. RustyOffice folgt der Verknüpfung nicht.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	es können nur Textdokumente, Tabellen, Präsentationen und Zeichnungen eingefügt werden
 Título 1	Überschrift 1
 Título 2	Überschrift 2
 Título 3	Überschrift 3

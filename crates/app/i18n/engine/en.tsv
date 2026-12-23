@@ -1105,6 +1105,8 @@ tiene un campo calculado en el sitio de una columna	it has a calculated field in
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	pictures with rounded corners or another shape look rectangular in other programs
 las imágenes recortadas con una forma libre quedan rectangulares	pictures cut with a freehand shape become rectangular
 esa imagen no se puede leer	that picture cannot be read
+el objeto es demasiado grande	the object is too large
+el objeto ya no está en el documento	the object is no longer in the document
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagrams are saved in ODS as groups of shapes.
 Elige antes dos objetos o más	Select two or more objects first
 Elige antes un grupo pulsando en él	Select a group first by clicking it

@@ -46,6 +46,7 @@ mod formulas;
 mod area;
 mod arrays;
 mod equation;
+mod embedded;
 mod sheet;
 mod rich_text;
 mod csv_band;
@@ -1051,6 +1052,7 @@ impl App {
         }
         let p = self.tabs.remove(i);
         self.password_closed(&p);
+        self.objects_closed(&p);
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
@@ -2370,7 +2372,7 @@ impl App {
         self.pressed.0 = x;
         if inside(self.content, x, y) {
             self.focus = None;
-            if times == 2 && self.double_click_chart(x, y) {
+            if times == 2 && (self.double_click_chart(x, y) || self.double_click_object(x, y)) {
                 return None;
             }
             if self.is_presentation() {

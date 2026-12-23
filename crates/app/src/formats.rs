@@ -69,7 +69,7 @@ fn empty(p: &Path) -> Option<odf::Kind> {
 }
 
 /// The OOXML of a blank document of a kind.
-fn blank(k: odf::Kind) -> Result<Vec<u8>, String> {
+pub fn blank(k: odf::Kind) -> Result<Vec<u8>, String> {
     let mut q = match k {
         odf::Kind::Text => crate::templates::blank_document(&crate::settings::current()),
         odf::Kind::Sheet => crate::templates::blank_workbook(&crate::settings::current()),

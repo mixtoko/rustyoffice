@@ -28,6 +28,8 @@ pub enum Target {
     Clipboard,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
+    /// Documents inside others (OLE, OOXML and ODF): what they have, taken out, changed and saved.
+    Embedded,
     /// Plain text, Markdown and web pages, read as documents and written back.
     Plain,
     /// PDF import of RustyDraw: the file, its pages as an ODG, and that ODG as the editor reads it.
@@ -41,7 +43,7 @@ pub enum Target {
     Typing,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -56,6 +58,7 @@ impl Target {
             Target::Picture => "picture",
             Target::Clipboard => "clipboard",
             Target::Odf => "odf",
+            Target::Embedded => "embedded",
             Target::Plain => "plain",
             Target::Pdf => "pdf",
             Target::Redact => "redact",
@@ -89,6 +92,7 @@ impl Target {
             Target::Picture => seeds::pictures(),
             Target::Clipboard => seeds::clipboard(),
             Target::Odf => seeds::charts(),
+            Target::Embedded => seeds::embedded(),
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
             Target::Redact => (0..8u8).map(|k| (0..200).map(|i| (i as u8).wrapping_mul(37 + k * 2).wrapping_add(k)).collect()).collect(),
@@ -371,6 +375,7 @@ impl Target {
                 "begincodespacerange <00><FF> endcodespacerange", "1 beginbfrange <00><FF><0041> endbfrange", "1 beginbfchar <01><D83DDE00> endbfchar",
             ],
             Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
+            Target::Embedded => &["Embed", "Link", "embed", "./Object 1", "./Object 1/Object 1", "../Object 1", "Object 1/content.xml", "/", "embeddings/objeto1.xlsx", "rId1", "Package", "Excel.Sheet.12", "position:absolute", "width:1e38pt", "0", "-1", "2147483647"],
             Target::Odf => &[
                 "chart:bar",
                 "chart:line",
@@ -485,6 +490,57 @@ fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
     }
 }
 
+/// What a document has inside is taken out, one of it is changed, and the rest is saved with it.
+fn embedded(b: &[u8]) -> bool {
+    let inside = |b: Vec<u8>| match binary::ole::inside(b) {
+        binary::ole::Inside::Document(b, f) => {
+            assert_eq!(ooxml::embedded::format(&b).map(|g| g.kind), Some(f.kind), "an object is not what it was said to be");
+            true
+        }
+        binary::ole::Inside::File { name, .. } => {
+            assert_eq!(ooxml::embedded::clean_name(&name), name);
+            false
+        }
+    };
+    let mut ok = inside(b.to_vec());
+    let new = ooxml::embedded::by_ext("xlsx").expect("a format of ours");
+    let png = b"\x89PNG\r\n\x1a\n".to_vec();
+    if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
+        let all = e.embedded_objects();
+        for id in all.iter().take(20) {
+            let _ = e.embedded(*id);
+            ok |= e.embedded_data(*id).is_some_and(&inside);
+        }
+        let s = e.start();
+        if let Some(id) = all.first() {
+            if e.set_embedded((s, s), *id, b"PK-new".to_vec(), &new, png.clone(), Some((90., 40.))).is_ok() {
+                assert_eq!(e.embedded_data(*id).as_deref(), Some(&b"PK-new"[..]));
+            }
+            let saved = e.bytes().expect("an edited document is saved");
+            whole("a DOCX with another object", Some(b), &saved);
+            document::edit::Editor::new(saved).expect("an edited document is read again");
+        }
+    }
+    if let Ok(mut e) = presentation::edit::Editor::new(b.to_vec()) {
+        for i in 0..e.num().min(MAX_EACH) {
+            let all = e.embedded_objects(i);
+            for id in all.iter().take(20) {
+                let _ = e.embedded(i, *id);
+                ok |= e.embedded_data(i, *id).is_some_and(&inside);
+            }
+            if let Some(id) = all.first() {
+                if e.set_embedded(i, *id, b"PK-new".to_vec(), &new, png.clone(), None).is_ok() {
+                    assert_eq!(e.embedded_data(i, *id).as_deref(), Some(&b"PK-new"[..]));
+                }
+            }
+        }
+        if let Ok(saved) = e.bytes() {
+            whole("a PPTX with another object", Some(b), &saved);
+        }
+    }
+    ok
+}
+
 fn plain(b: &[u8]) -> bool {
     use document::plain::{from_document, to_docx, Format};
     let mut ok = true;
@@ -556,6 +612,7 @@ impl Runner {
             Target::Picture => picture(b),
             Target::Clipboard => self.clipboard(b),
             Target::Odf => odf(b),
+            Target::Embedded => embedded(b),
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
             Target::Redact => crate::redact::run(b, &mut self.fonts),

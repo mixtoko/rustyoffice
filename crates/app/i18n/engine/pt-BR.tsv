@@ -556,6 +556,8 @@ Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Os v�
 hay demasiados campos	há campos demais
 los datos no tienen ningún campo «{}»	os dados não têm nenhum campo “{}”
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imagens com cantos arredondados ou outra forma aparecem retangulares em outros programas
+el objeto es demasiado grande	o objeto é grande demais
+el objeto ya no está en el documento	o objeto não está mais no documento
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt são salvos em ODS como grupos de formas.
 Elige antes dos objetos o más	Escolha antes dois ou mais objetos
 Elige antes un grupo pulsando en él	Escolha antes um grupo clicando nele

@@ -50,6 +50,7 @@ mod import_styles;
 pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
+pub mod embedded;
 mod linked;
 mod join;
 pub use linked::BoxLinks;
@@ -238,6 +239,8 @@ pub struct Editor {
     touched: HashSet<u32>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
+    /// Those of the objects with a document inside: their contents and their pictures.
+    embedded: Vec<String>,
     /// What changed since the last read.
     pending: Pending,
     /// What changed since the last time it was asked.
@@ -943,6 +946,7 @@ impl Editor {
             saved: 0,
             touched: HashSet::new(),
             charts: vec![],
+            embedded: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
             #[cfg(test)]
@@ -3159,7 +3163,8 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let had = self.without_old_charts()?;
+        let had = self.without_old_charts();
+        let had = self.without_old_objects().map(|c| had.clone().unwrap_or(c)).or(had);
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write().map_err(err);

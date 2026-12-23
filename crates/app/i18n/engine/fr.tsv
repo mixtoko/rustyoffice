@@ -1104,6 +1104,8 @@ tiene un campo calculado en el sitio de una columna	il a un champ calculé à la
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	les images à coins arrondis ou d'une autre forme apparaissent rectangulaires dans d'autres programmes
 las imágenes recortadas con una forma libre quedan rectangulares	les images découpées avec une forme libre deviennent rectangulaires
 esa imagen no se puede leer	cette image ne peut pas être lue
+el objeto es demasiado grande	l'objet est trop volumineux
+el objeto ya no está en el documento	l'objet n'est plus dans le document
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Les diagrammes SmartArt sont enregistrés en ODS comme groupes de formes.
 Elige antes dos objetos o más	Choisissez d’abord deux objets ou plus
 Elige antes un grupo pulsando en él	Choisissez d’abord un groupe en cliquant dessus
