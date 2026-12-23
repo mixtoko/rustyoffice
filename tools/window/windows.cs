@@ -107,7 +107,9 @@ public static class Native {
     public static IntPtr Last;
     static string Name(IntPtr w) {
         uint pid; GetWindowThreadProcessId(w, out pid);
-        try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch (ArgumentException) { return ""; }
+        try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }
+        // It has just closed.
+        catch (ArgumentException) { return ""; } catch (InvalidOperationException) { return ""; }
     }
     static string Class(IntPtr w) { var c = new StringBuilder(256); GetClassNameW(w, c, 256); return c.ToString(); }
     static bool IsOurs(IntPtr w) { string n = Name(w); return Array.Exists(Ours, x => string.Equals(x, n, StringComparison.OrdinalIgnoreCase)); }
