@@ -29,7 +29,7 @@ pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START
 #[cfg(test)]
 pub(super) use letters::{OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
-mod names;
+pub(super) mod names;
 mod new_table;
 pub(super) mod books;
 mod pages;

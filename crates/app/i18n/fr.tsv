@@ -787,6 +787,7 @@ Seleccionar todo	Tout sélectionner
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si vous triez uniquement la sélection, ses lignes ne correspondront plus au reste.
 Solo la selección	Sélection active seulement
 Tachado	Barré
+Promedio: {}    Recuento: {}	Moyenne : {}    Nombre : {}
 Promedio: {}    Recuento: {}    Suma: {}	Moyenne : {}    Nombre : {}    Somme : {}
 Recuento: {}	Nombre : {}
 # Printing
@@ -4399,3 +4400,5 @@ Mover y cambiar de tamaño con las celdas	Déplacer et dimensionner avec les cel
 No mover ni cambiar con las celdas	Ne pas déplacer ni dimensionner avec les cellules
 Posición y tamaño…	Position et taille…
 Seleccionar objetos	Sélectionner des objets
+# Keys of a sheet
+Desplegar la lista de la celda	Dérouler la liste de la cellule

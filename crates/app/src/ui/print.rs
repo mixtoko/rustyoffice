@@ -786,7 +786,9 @@ impl App {
                 (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone()) as imposition::Pages), notes, v.current_page(), v.selected_pages(), None)
             }
             View::Sheet(v) => {
-                let sel = v.selection().map(|s| s.0).filter(|r| r.f0 != r.f1 || r.c0 != r.c1);
+                // A merged cell is one cell: it is not a selection to print.
+                let one = |r: &::spreadsheet::Range| r.f0 == r.f1 && r.c0 == r.c1 || v.sheet().is_some_and(|h| h.merged_at(r.f0, r.c0) == Some(*r));
+                let sel = v.selection().map(|s| s.0).filter(|r| !one(r));
                 (Class::Sheet, None, Arc::default(), 0, None, Some((v.workbook.clone(), p.editor.is_some(), v.idx, sel)))
             }
             _ => return,

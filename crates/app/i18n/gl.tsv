@@ -770,6 +770,7 @@ Seleccionar todo	Seleccionar todo
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordena só a selección, as súas filas deixarán de casar co resto.
 Solo la selección	Só a selección
 Tachado	Riscado
+Promedio: {}    Recuento: {}	Media: {}    Conta: {}
 Promedio: {}    Recuento: {}    Suma: {}	Media: {}    Conta: {}    Suma: {}
 Recuento: {}	Conta: {}
 CUPS no contesta	CUPS non contesta
@@ -4335,3 +4336,5 @@ Mover y cambiar de tamaño con las celdas	Mover e cambiar de tamaño coas celas
 No mover ni cambiar con las celdas	Non mover nin cambiar coas celas
 Posición y tamaño…	Posición e tamaño…
 Seleccionar objetos	Seleccionar obxectos
+# Keys of a sheet
+Desplegar la lista de la celda	Despregar a lista da cela

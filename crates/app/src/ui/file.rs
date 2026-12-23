@@ -93,9 +93,16 @@ impl App {
         }
     }
 
+    /// The button that has the keyboard, once it has moved in this question.
+    pub(super) fn prompt_button(&self) -> Option<usize> {
+        let p = self.prompt.as_ref()?;
+        self.prompt_at.as_ref().filter(|(t, i)| *t == p.text && *i < p.buttons.len()).map(|x| x.1)
+    }
+
     /// Does what was answered, on the tab the question was about, even if another one is showing now.
     pub(super) fn reply(&mut self, a: Action) -> Option<WindowCommand> {
         let p = self.prompt.take()?;
+        self.prompt_at = None;
         if let Some(id) = p.de.filter(|_| a != Action::Cancelled) {
             let i = self.tabs.iter().position(|p| p.id == id)?;
             if i != self.current {

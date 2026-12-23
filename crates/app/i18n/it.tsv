@@ -787,6 +787,7 @@ Seleccionar todo	Seleziona tutto
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordini solo la selezione, le sue righe non corrisponderanno più al resto.
 Solo la selección	Solo la selezione attuale
 Tachado	Barrato
+Promedio: {}    Recuento: {}	Media: {}    Conteggio: {}
 Promedio: {}    Recuento: {}    Suma: {}	Media: {}    Conteggio: {}    Somma: {}
 Recuento: {}	Conteggio: {}
 # Printing
@@ -4399,3 +4400,5 @@ Mover y cambiar de tamaño con las celdas	Sposta e ridimensiona con le celle
 No mover ni cambiar con las celdas	Non spostare né ridimensionare con le celle
 Posición y tamaño…	Posizione e dimensione…
 Seleccionar objetos	Seleziona oggetti
+# Keys of a sheet
+Desplegar la lista de la celda	Apri l'elenco della cella

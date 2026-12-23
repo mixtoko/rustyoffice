@@ -833,7 +833,12 @@ impl App {
     // ---------- Questions ----------
 
     pub(super) fn paint_prompt(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
-        let Some(p) = self.prompt.take() else { return };
+        let at = self.prompt_button();
+        let Some(p) = self.prompt.take() else {
+            // The next question begins at its first button, also when it says the same.
+            self.prompt_at = None;
+            return;
+        };
         self.areas.clear();
         o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.35 });
         let widths: Vec<f32> = p.buttons.iter().map(|b| self.width(b.0, SIZE, false) + 32.).collect();
@@ -855,6 +860,9 @@ impl App {
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if over { t.text } else { t.line }));
             self.label(o, s, bx + widths[i] / 2., c[1] + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
+            if at == Some(i) {
+                o.extend(render::frame(c[0] - 3., c[1] - 3., c[2] + 6., c[3] + 6., 2., t.accent));
+            }
             self.areas.push((c, *a));
             bx -= 8.;
         }

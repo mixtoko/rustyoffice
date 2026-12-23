@@ -770,6 +770,7 @@ Seleccionar todo	Zaznacz wszystko
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Po posortowaniu samego zaznaczenia jego wiersze nie będą już pasować do reszty.
 Solo la selección	Tylko zaznaczenie
 Tachado	Przekreślenie
+Promedio: {}    Recuento: {}	Średnia: {}    Liczba: {}
 Promedio: {}    Recuento: {}    Suma: {}	Średnia: {}    Liczba: {}    Suma: {}
 Recuento: {}	Liczba: {}
 CUPS no contesta	CUPS nie odpowiada
@@ -4335,3 +4336,5 @@ Mover y cambiar de tamaño con las celdas	Przenoś i zmieniaj rozmiar z komórka
 No mover ni cambiar con las celdas	Nie przenoś ani nie zmieniaj rozmiaru z komórkami
 Posición y tamaño…	Położenie i rozmiar…
 Seleccionar objetos	Zaznacz obiekty
+# Keys of a sheet
+Desplegar la lista de la celda	Rozwiń listę komórki

@@ -1325,7 +1325,7 @@ impl SheetView {
             s.cur = s.anchor;
             s.others.clear();
         }
-        self.focus();
+        self.scroll_to_cursor(true);
     }
     /// Follows an internal link of the form `#Sheet!A1`.
     pub fn go_to_reference(&mut self, r: &str) {
@@ -1343,6 +1343,10 @@ impl SheetView {
     }
     /// Scrolls just enough for the moving end of the selection to be visible.
     pub fn focus(&mut self) {
+        self.scroll_to_cursor(false);
+    }
+    /// With `jump`, going back to a cell of the first screen shows that screen, with its titles.
+    fn scroll_to_cursor(&mut self, jump: bool) {
         let Some(h) = self.sheet() else { return };
         let g = self.geo(&h);
         let (f, c) = self.est[self.idx].cur;
@@ -1354,7 +1358,7 @@ impl SheetView {
             let a = e.pos(i) - e.pos(frozen);
             let b = a + e.size(i);
             if a < d {
-                a
+                if jump && b <= vis { 0. } else { a }
             } else if b > d + vis {
                 (b - vis).min(a)
             } else {
@@ -1467,6 +1471,10 @@ impl SheetView {
         }
         // As the first figure is written: amounts add up to an amount.
         let format = style.and_then(|x| self.workbook.total_format(x));
+        if let Some(f) = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0) {
+            // Dates have a middle one, but adding them up says nothing.
+            return Some(trf!("Promedio: {}    Recuento: {}", f.number((s / k as f64).floor(), self.workbook.f1904).text.trim(), n));
+        }
         let g = |v| format.as_ref().map_or_else(|| ooxml::format::general(v, 11), |f| f.number(v, false).text.trim().to_string());
         match (n, k) {
             (0, _) => None,

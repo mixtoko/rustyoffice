@@ -84,6 +84,10 @@ pub(in super::super) struct Format {
     f1904: bool,
 }
 
+/// A code as the language writes it: `dd/mm/aaaa`.
+fn local(code: &str) -> String {
+    ooxml::format_local::to_local(code, ooxml::regional::current())
+}
 /// Format code with those options.
 fn generate(v: &Values, dec: usize, own: &str) -> String {
     let d = if dec > 0 { format!(".{}", "0".repeat(dec.min(15))) } else { String::new() };
@@ -166,7 +170,10 @@ fn recognise(code: &str, base: &Values) -> Option<(Values, usize)> {
 impl Format {
     fn code(&self, c: &HashMap<u8, TextField>) -> String {
         let dec = c.get(&DECIMALS).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as usize;
-        generate(&self.v, dec, c.get(&CODE).map_or("", |x| x.text.as_str()))
+        // What nobody has touched stays as the file has it.
+        let typed = c.get(&CODE).map_or("", |x| x.text.as_str());
+        let own = if typed == local(&self.code0) { self.code0.clone() } else { ooxml::format_local::from_local(typed, ooxml::regional::current()) };
+        generate(&self.v, dec, &own)
     }
     fn sample(&self, c: &HashMap<u8, TextField>, text: Option<String>) -> Box<Preview> {
         let v = &self.v;
@@ -255,7 +262,7 @@ impl Format {
                 right.insert(0, vec![Control::Preview(Box::new(Preview { width: 340., height: 44., text: preview, font: "Carlito".into(), size: 11., align: 2, ..Default::default() }))]);
                 f.push(vec![Control::List { id: 10, width: 160., rows: 11, options: CATEGORIES.iter().map(|s| s.to_string()).collect(), selected: v.category }, Control::Column(340., right)]);
                 if v.category != 10 {
-                    f.push(vec![Control::Muted(trf!("Código: {}", self.code(c)))]);
+                    f.push(vec![Control::Muted(trf!("Código: {}", local(&self.code(c))))]);
                 }
             }
             1 => {
@@ -367,7 +374,7 @@ impl App {
         let rotation = if est.rotation == 255 { 0 } else { est.rotation };
         let fields = vec![
             (DECIMALS, dec.to_string()),
-            (CODE, code0.clone()),
+            (CODE, local(&code0)),
             (INDENT, est.indent.to_string()),
             (ROTATION, rotation.to_string()),
             (SIZE, format!("{}", fu.size).replace('.', ",")),
@@ -395,7 +402,7 @@ impl Content for Format {
         if cat != old_cat {
             if cat == 10 {
                 // What was there, to adjust it.
-                d.set(CODE, &code);
+                d.set(CODE, &local(&code));
             }
             if matches!(cat, 1 | 2 | 3 | 6 | 8) && d.text(DECIMALS).trim().is_empty() {
                 d.set(DECIMALS, "2");

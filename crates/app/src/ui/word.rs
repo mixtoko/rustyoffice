@@ -147,6 +147,8 @@ impl App {
             if let Some(r) = self.copy_writer_object(a == Action::Cut) {
                 return r;
             }
+            // Just opened, only its pages are known: not its tables nor its format.
+            let _ = self.load_word();
             let id = self.tabs.get(self.current)?.id;
             let Some(View::Word(v)) = self.view() else { return None };
             let s = v.copy();

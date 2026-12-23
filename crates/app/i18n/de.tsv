@@ -787,6 +787,7 @@ Seleccionar todo	Alles auswählen
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Wenn Sie nur die Auswahl sortieren, passen ihre Zeilen nicht mehr zum Rest.
 Solo la selección	Nur aktuelle Auswahl
 Tachado	Durchgestrichen
+Promedio: {}    Recuento: {}	Mittelwert: {}    Anzahl: {}
 Promedio: {}    Recuento: {}    Suma: {}	Mittelwert: {}    Anzahl: {}    Summe: {}
 Recuento: {}	Anzahl: {}
 # Printing
@@ -4399,3 +4400,5 @@ Mover y cambiar de tamaño con las celdas	Mit Zellen verschieben und Größe anp
 No mover ni cambiar con las celdas	Nicht mit Zellen verschieben oder anpassen
 Posición y tamaño…	Position und Größe…
 Seleccionar objetos	Objekte auswählen
+# Keys of a sheet
+Desplegar la lista de la celda	Liste der Zelle öffnen

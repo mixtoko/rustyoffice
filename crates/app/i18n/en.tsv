@@ -789,6 +789,7 @@ Seleccionar todo	Select All
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	If you sort only the selection, its rows will no longer match the rest.
 Solo la selección	Current selection only
 Tachado	Strikethrough
+Promedio: {}    Recuento: {}	Average: {}    Count: {}
 Promedio: {}    Recuento: {}    Suma: {}	Average: {}    Count: {}    Sum: {}
 Recuento: {}	Count: {}
 # Printing
@@ -4400,3 +4401,5 @@ Mover y cambiar de tamaño con las celdas	Move and size with cells
 No mover ni cambiar con las celdas	Don’t move or size with cells
 Posición y tamaño…	Position and size…
 Seleccionar objetos	Select objects
+# Keys of a sheet
+Desplegar la lista de la celda	Open the list of the cell

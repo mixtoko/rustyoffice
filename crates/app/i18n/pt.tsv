@@ -787,6 +787,7 @@ Seleccionar todo	Selecionar tudo
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordenar só a seleção, as suas linhas deixarão de corresponder ao resto.
 Solo la selección	Apenas a seleção atual
 Tachado	Rasurado
+Promedio: {}    Recuento: {}	Média: {}    Contagem: {}
 Promedio: {}    Recuento: {}    Suma: {}	Média: {}    Contagem: {}    Soma: {}
 Recuento: {}	Contagem: {}
 # Printing
@@ -4399,3 +4400,5 @@ Mover y cambiar de tamaño con las celdas	Mover e mudar de tamanho com as célul
 No mover ni cambiar con las celdas	Não mover nem mudar com as células
 Posición y tamaño…	Posição e tamanho…
 Seleccionar objetos	Selecionar objetos
+# Keys of a sheet
+Desplegar la lista de la celda	Abrir a lista da célula

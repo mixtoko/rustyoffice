@@ -787,6 +787,7 @@ Seleccionar todo	Selecciona-ho tot
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si ordeneu només la selecció, les seves files deixaran de coincidir amb la resta.
 Solo la selección	Només la selecció actual
 Tachado	Ratllat
+Promedio: {}    Recuento: {}	Mitjana: {}    Recompte: {}
 Promedio: {}    Recuento: {}    Suma: {}	Mitjana: {}    Recompte: {}    Suma: {}
 Recuento: {}	Recompte: {}
 # Printing
@@ -4399,3 +4400,5 @@ Mover y cambiar de tamaño con las celdas	Mou i canvia de mida amb les cel·les
 No mover ni cambiar con las celdas	No moguis ni canviïs amb les cel·les
 Posición y tamaño…	Posició i mida…
 Seleccionar objetos	Selecciona objectes
+# Keys of a sheet
+Desplegar la lista de la celda	Desplega la llista de la cel·la
