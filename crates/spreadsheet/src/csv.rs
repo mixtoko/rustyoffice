@@ -1,4 +1,5 @@
 //! CSV: numbers, amounts and dates are values shown as they were written, and the rest is text.
+use crate::csv_reading::{decoded, Reading};
 use crate::csv_values::{decimal_mark, plain_figure, value, Look};
 use crate::styles::{Style, Styles};
 use crate::{Cell, Axis, Error, Row, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
@@ -124,6 +125,10 @@ fn look_style(looks: &mut Vec<Look>, look: Look) -> u16 {
 }
 /// With `tabs`, tabs separate the values if there is any.
 pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
+    read_noting(s, name, tabs).0
+}
+/// The same, with the separator, the decimal mark and the looks that were found.
+fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Look>) {
     let sep = separator(&s, tabs);
     let mut h = Sheet { name, loaded: true, ..Default::default() };
     let b = s.as_bytes();
@@ -229,7 +234,7 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
         let format = e.add_format(&x.code().unwrap_or_default());
         e.add(Style { format, ..Default::default() });
     }
-    Workbook { sheets: vec![Arc::new(h)], styles: Arc::new(e), csv: true, ..Default::default() }
+    (Workbook { sheets: vec![Arc::new(h)], styles: Arc::new(e), csv: true, ..Default::default() }, sep, mark, looks)
 }
 
 /// Where the field that starts at `i` ends, without the separator or the line break.
@@ -548,7 +553,7 @@ fn each_line<'a>(s: &'a str, o: &Options, each: &mut dyn FnMut(&mut Fields<'a>) 
 }
 /// A date written in the given order, as the day/month/year that the sheet understands, and the time
 /// that comes with it. It may have no separators, as in 20261231.
-fn dmy_date(t: &str, order: u8) -> Option<String> {
+pub(crate) fn dmy_date(t: &str, order: u8) -> Option<String> {
     let t = t.trim();
     let (day, time) = match t.split_once([' ', 'T']) {
         Some((d, h)) => {
@@ -854,12 +859,20 @@ pub fn export_with(l: &Workbook, i: usize, o: &Output) -> Vec<u8> {
 }
 
 pub fn open(p: &Path) -> Result<Workbook, Error> {
+    open_reading(p).map(|x| x.0)
+}
+/// The same, with how it has been read.
+pub fn open_reading(p: &Path) -> Result<(Workbook, Reading), Error> {
     let io = |e: std::io::Error| Error::Io(e.to_string());
     if std::fs::metadata(p).map_err(io)?.len() > MAX {
         return Err(Error::Large);
     }
     let n = p.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
-    Ok(read_with(decode(std::fs::read(p).map_err(io)?), n, prefers_tabs(p)))
+    let (s, code, mixed) = decoded(std::fs::read(p).map_err(io)?);
+    let named = s.starts_with("sep=");
+    let (l, sep, mark, looks) = read_noting(s, n, prefers_tabs(p));
+    let r = Reading::of(&l, (sep, mark, named), &looks, code, mixed);
+    Ok((l, r))
 }
 
 #[cfg(test)]

@@ -85,6 +85,8 @@ pub use cell_text::{CellText, MAX_CELL_MARGIN};
 pub use user_fields::Named;
 pub use table_tools::TableProps;
 mod table_styles;
+mod new_table;
+pub use new_table::MAX_TABLE;
 pub use table_styles::{LookInfo, LookKind, TableLook, LOOK_COLORS, LOOK_KINDS};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
@@ -2852,6 +2854,10 @@ impl Editor {
         if self.in_table(p) { room_in_cell(&s.blocks, p, w) } else { w }
     }
     pub fn insert_table(&mut self, sel: Selection, rows: usize, cols: usize) -> R<Selection> {
+        self.insert_grid(sel, rows, cols, false)
+    }
+    /// The same, with its first row repeated on every page if it is a `header`.
+    fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool) -> R<Selection> {
         let cur = sel.1;
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
@@ -2861,7 +2867,7 @@ impl Editor {
             let t = format!(
                 "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
                 format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols),
-                format!("<w:tr>{}</w:tr>", cell.repeat(cols)).repeat(rows)
+                (0..rows).map(|r| format!("<w:tr>{}{}</w:tr>", if header && r == 0 { "<w:trPr><w:tblHeader/></w:trPr>" } else { "" }, cell.repeat(cols))).collect::<String>()
             );
             let t = e.xml(&t);
             let mut first = 0;

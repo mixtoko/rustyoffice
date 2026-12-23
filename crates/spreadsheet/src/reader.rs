@@ -947,6 +947,11 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
 fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
     if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
 }
+/// A group of a drawing, with its shapes and pictures.
+pub(crate) fn group(g: &ooxml::xml::Node, p: &mut Package, part: &str, theme: &ooxml::theme::Theme) -> Content {
+    let (rels, mut cache) = (p.relationships(part), Pictures::new(MAX_PICTURES));
+    Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, &mut cache, theme))).collect()))
+}
 fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, cache: &mut Pictures, h: &mut Sheet) -> Result<(), Error> {
     let n = p.xml(part)?;
     let rels = p.relationships(part);
