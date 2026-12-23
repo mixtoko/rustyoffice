@@ -21,7 +21,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
   (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
-
 - **RustyCalc: the Standard Filter has up to eight conditions, on any of the columns, joined by AND and OR**, and can copy the rows
   to another place, without the repeated ones. It was of a single column. It works in tables too, and is read from ODS and saved
   in it as in LibreOffice. Excel has no words for conditions of several columns joined by OR: in XLSX it sees the same rows, and the
