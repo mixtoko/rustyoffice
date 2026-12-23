@@ -398,6 +398,10 @@ impl Editor {
             }
         }
         for j in 0..l.sheets.len() {
+            // With thousands of tables and nothing to write in them, copying them for each one takes seconds.
+            if !l.sheets[j].tables.iter().any(|t| t.calculated.iter().any(|x| x.is_some()) || t.totals_row.iter().any(|x| matches!(x, Total::Custom(_)))) {
+                continue;
+            }
             let mut v = l.sheets[j].tables.clone();
             let mut changed = false;
             for t in v.iter_mut() {

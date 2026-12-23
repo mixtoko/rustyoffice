@@ -903,7 +903,8 @@ impl Editor {
             }
             let runs: Vec<_> = runs.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![], carries, apart };
+            let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|(p, t)| Some((*view.get(&p.0)?, p.1 - r.c0, t.clone()))).collect();
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes, rules: vec![], carries, apart };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
@@ -1140,36 +1141,7 @@ impl Editor {
     }
     /// Sorts the rows of the range by one column. Numbers go before texts, and empty ones at the end.
     pub fn sort(&mut self, l: &mut Workbook, i: usize, r: Range, col: u32, descending: bool) -> R<()> {
-        let h = &l.sheets[i];
-        if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-            return Err("No se puede ordenar con celdas combinadas".into());
-        }
-        let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-        if h.arrays.wide().any(|a| crate::areas::intersect(a.range, r).is_some_and(|x| x != a.range || x.f0 != x.f1)) {
-            return Err("No se puede ordenar con fórmulas matriciales que ocupan varias filas".into());
-        }
-        // With a filter, what is visible is sorted.
-        let positions: Vec<u32> = (r.f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
-        let mut rows: Vec<(u32, Value)> = positions.iter().copied().map(|f| (f, crate::eval::cell_value(l, h, f, col))).collect();
-        let is_blank = |v: &Value| *v == Value::Empty;
-        rows.light_sort_by(|a, b| {
-            use std::cmp::Ordering::*;
-            match (is_blank(&a.1), is_blank(&b.1)) {
-                (true, true) => return Equal,
-                (true, _) => return Greater,
-                (_, true) => return Less,
-                _ => {}
-            }
-            let o = match (&a.1, &b.1) {
-                (Value::Error(_), Value::Error(_)) => Equal,
-                (Value::Error(_), _) => Greater,
-                (_, Value::Error(_)) => Less,
-                (x, y) => crate::eval::compare(x, y).unwrap_or(Equal),
-            };
-            if descending { o.reverse() } else { o }
-        });
-        let order: Vec<u32> = rows.iter().map(|x| x.0).collect();
-        self.put_back(l, i, r, &positions, &order)
+        self.sort_by(l, i, r, &[(col, descending)], false)
     }
 
     // ---------- Format ----------

@@ -4734,3 +4734,9 @@ Cerrar de todos modos	Close anyway
 Elige una opción	Choose an option
 Elige una fecha	Choose a date
 Tabla {}	Table {}
+Color de fondo, primero	Background color, first
+Color de fondo, al final	Background color, last
+Color de letra, primero	Font color, first
+Color de letra, al final	Font color, last
+Hay más colores: solo se ofrecen los 24 primeros	There are more colors: only the first 24 are offered
+Todas las celdas de ahí se ven del mismo color	All the cells there show the same color

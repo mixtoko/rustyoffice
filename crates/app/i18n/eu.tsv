@@ -4669,3 +4669,9 @@ Cerrar de todos modos	Itxi hala ere
 Elige una opción	Aukeratu bat
 Elige una fecha	Aukeratu data bat
 Tabla {}	{}. taula
+Color de fondo, primero	Atzeko planoaren kolorea, lehenik
+Color de fondo, al final	Atzeko planoaren kolorea, amaieran
+Color de letra, primero	Letraren kolorea, lehenik
+Color de letra, al final	Letraren kolorea, amaieran
+Hay más colores: solo se ofrecen los 24 primeros	Kolore gehiago daude: lehen 24ak bakarrik eskaintzen dira
+Todas las celdas de ahí se ven del mismo color	Hango gelaxka guztiek kolore bera dute

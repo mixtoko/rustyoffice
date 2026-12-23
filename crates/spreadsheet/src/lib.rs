@@ -65,6 +65,9 @@ pub use pivot_edit::Target;
 mod in_place;
 mod later;
 mod order_rows;
+mod along;
+#[cfg(test)]
+mod sort_tests;
 mod inherit;
 mod insert_format;
 pub mod input;

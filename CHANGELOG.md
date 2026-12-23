@@ -10,6 +10,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
+  where they were, next to other data.
+- **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.
+- **RustyCalc: the copy of a filter over merged cells hid a part of it.** Now it asks for another place.
 - RustyCalc: the wheel stopped at the end of the data, and in a new sheet it did nothing. It goes as far as the sheet does.
 - RustyCalc: what is pasted with the cell scrolled out of sight is brought into view, pictures too, and in a sheet seen from afar a double click
   in the middle of a cell edits it instead of jumping to the end of the data.
@@ -27,6 +31,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
   take its protection away.
 - ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
+
+### Added
+- **RustyCalc: sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in
+  another place** that leaves the data as they were.
 
 ## [0.6.0-alpha] - 2026-12-23
 
