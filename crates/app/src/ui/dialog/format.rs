@@ -172,7 +172,7 @@ impl Format {
         let dec = c.get(&DECIMALS).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as usize;
         // What nobody has touched stays as the file has it.
         let typed = c.get(&CODE).map_or("", |x| x.text.as_str());
-        let own = if typed == local(&self.code0) { self.code0.clone() } else { ooxml::format_local::from_local(typed, ooxml::regional::current()) };
+        let own = if typed == local(&self.code0) { self.code0.clone() } else { ooxml::format_local::from_shown(typed, ooxml::regional::current()) };
         generate(&self.v, dec, &own)
     }
     fn sample(&self, c: &HashMap<u8, TextField>, text: Option<String>) -> Box<Preview> {
