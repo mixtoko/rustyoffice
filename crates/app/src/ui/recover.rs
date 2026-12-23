@@ -819,11 +819,14 @@ mod tests {
         b.app.handle_event(Event::Recover);
         b.paint();
         assert!(!b.app.common.recovery.armed && !made(&mut b));
-        // Answered: now it is only a matter of a moment, twice if something slow came between.
+        // Answered: now it is only a matter of a moment, though the timer goes off before it.
         b.app.make(Action::Cancelled);
         b.app.prompt = None;
         b.paint();
         assert!(b.app.common.recovery.armed);
+        std::thread::sleep(IDLE / 2);
+        b.app.handle_event(Event::Recover);
+        b.paint();
         let times = (0..3).position(|_| {
             b.wait_for(|e| matches!(e, Event::Recover));
             b.paint();

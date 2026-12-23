@@ -626,4 +626,31 @@ mod undo_tests {
         assert!(e.as_one(|e| many(e, &mut s).and(Err::<(), _>(String::new()))).is_err());
         assert!(e.tree.write() == xml && e.done.len() == 1);
     }
+
+    /// With each letter, the styles are not read again until they change, nor the comments of
+    /// other paragraphs.
+    #[test]
+    fn typing_reads_only_what_it_needs() {
+        let mut e = Editor::blank();
+        let at = e.start();
+        let s = e.write((at, at), "una palabra", &[]).unwrap();
+        e.set_comment((at, at), "ojo").unwrap();
+        let s = e.split((s.1, s.1)).unwrap();
+        let s = e.write(s, "ab", &[]).unwrap();
+        let kept = |e: &Editor| e.apart.iter().map(|(k, x)| (k.clone(), x.1.children.as_ptr())).collect::<HashMap<_, _>>();
+        let before = kept(&e);
+        let styles = before.keys().find(|k| k.ends_with("styles.xml")).unwrap().clone();
+        let s = e.write(s, "c", &[]).unwrap();
+        assert!(kept(&e) == before);
+        let (with, without) = (e.tree.root.clone(), e.place(s.1.p).unwrap().2);
+        let comments = |e: &mut Editor, x: &Elem| {
+            let p = e.parts_apart(x).unwrap();
+            p.iter().find(|x| x.0.ends_with("comments.xml")).map(|x| x.1.children.len())
+        };
+        assert_eq!((comments(&mut e, &without), comments(&mut e, &with)), (Some(0), None));
+        let b = e.q.part(&styles).unwrap();
+        e.q.set(&styles, b);
+        e.write(s, "d", &[]).unwrap();
+        assert!(kept(&e)[&styles] != before[&styles]);
+    }
 }

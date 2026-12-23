@@ -1118,15 +1118,8 @@ impl Editor {
         }
         let mut root = self.tree.root.childless();
         root.children.push(Child::E(body));
-        let mut parts = self.parts_apart();
-        // Reading all the comments for each letter is only needed where there is one.
-        let mut commented = false;
-        root.walk(&mut |x| commented |= x.name.contains(":comment"));
+        let mut parts = self.parts_apart(&root)?;
         for r in self.q.relationships(&self.part).into_values() {
-            if !commented && matches!(r.kind.as_str(), "comments" | "commentsExtended") {
-                parts.insert(r.target, ooxml::xml::Node::read(b"<v/>").ok()?);
-                continue;
-            }
             let end = r.kind == "endnotes";
             if end || r.kind == "footnotes" {
                 let empty: String = refs.iter().enumerate().filter(|(_, x)| x.0 == end).map(|(i, _)| format!("<n id=\"{}\"/>", i + 1)).collect();
@@ -1153,12 +1146,18 @@ impl Editor {
         }
         Some((v.into_iter(), d.has_changes))
     }
-    /// The parts that say how paragraphs look, read only when they are others. `read_alone` puts
-    /// them back in `apart`.
-    fn parts_apart(&mut self) -> crate::reader::Parts {
+    /// The parts that say how paragraphs look, read only when they are others: `read_alone` puts
+    /// them back in `apart`. The comments, that may be many, only if there is one in `root`.
+    fn parts_apart(&mut self, root: &Elem) -> Option<crate::reader::Parts> {
+        let mut commented = false;
+        root.walk(&mut |x| commented |= x.name.contains(":comment"));
         let mut old = std::mem::take(&mut self.apart);
         let mut parts = crate::reader::Parts::new();
         for r in self.q.relationships(&self.part).into_values() {
+            if !commented && matches!(r.kind.as_str(), "comments" | "commentsExtended") {
+                parts.insert(r.target, ooxml::xml::Node::read(b"<v/>").ok()?);
+                continue;
+            }
             if r.external || !matches!(r.kind.as_str(), "styles" | "numbering" | "settings" | "theme") {
                 continue;
             }
@@ -1173,7 +1172,7 @@ impl Editor {
             self.apart.insert(r.target.clone(), (now, Default::default()));
             parts.insert(r.target, x);
         }
-        parts
+        Some(parts)
     }
     /// Reads a single paragraph again if it does not affect the rest. The normal case when typing.
     fn reread_paragraph(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
