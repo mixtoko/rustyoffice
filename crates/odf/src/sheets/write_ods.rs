@@ -1275,6 +1275,15 @@ impl Xlsx {
         }
         if let Some(r) = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external) {
             let mut v = ooxml::form_controls::read(q, &r.target, &rels, w.child("controls").or_else(|| w.all_items("AlternateContent").find(|a| a.find("controls").is_some()))).unwrap_or_default();
+            let lines: Vec<_> = v.extract_if(.., |c| c.signature.is_some()).collect();
+            if !lines.is_empty() {
+                let heights = row_heights(&b[begin..end], default_height, default_hidden);
+                for (i, c) in lines.iter().enumerate() {
+                    let (cell, place) = over_cells(c, name, 30_000 + i, &cols, default_width_pt, &heights);
+                    let x = self.signature_line(c);
+                    d.frames.entry(cell).or_default().push_str(&format!("<draw:frame{place} draw:style-name=\"grFrame\" draw:name=\"{}\">{x}</draw:frame>", escaped(&format!("{} {}", ooxml::word("Imagen"), i + 1))));
+                }
+            }
             if !v.is_empty() {
                 self.controls += 1;
                 let id = format!("control{}", self.controls);
@@ -2336,6 +2345,25 @@ impl Xlsx {
         o
     }
 
+    /// What goes in the frame of a line to sign on.
+    fn signature_line(&mut self, c: &ooxml::form_controls::Control) -> String {
+        let Some(l) = &c.signature else { return String::new() };
+        let (b, ext) = match c.picture.as_ref().and_then(|p| Some((p.to_vec(), super::objects::extension(p)?))) {
+            Some(x) => x,
+            None => (l.picture(), "emf"),
+        };
+        let k = ooxml::stand_in::content(&b);
+        let name = match self.object_pictures.get(&k) {
+            Some(n) => n.clone(),
+            None => {
+                let name = format!("Pictures/object{}.{ext}", self.images.len() + 1);
+                self.object_pictures.insert(k, name.clone());
+                self.images.push((name.clone(), b));
+                name
+            }
+        };
+        format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{}", l.odf())
+    }
     /// What goes in the frame of an object: what it has inside, and its picture.
     fn object(&mut self, q: &mut Package, c: &ooxml::form_controls::Control) -> Option<String> {
         let mut x = String::new();

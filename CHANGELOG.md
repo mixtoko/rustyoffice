@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyWriter and RustyCalc: signature lines** (Insert > Signature Line…), with the name, the job title, the email and the instructions of who
+  has to sign, as Word, Excel and LibreOffice have them. Those of their files are seen, changed (double click) and kept, also between formats.
+
 ### Fixed
 - **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
   the index already had.

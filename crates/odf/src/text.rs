@@ -30,7 +30,7 @@ mod odt_read;
 mod typography;
 mod user_fields;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod linked_tests;
 #[cfg(test)]

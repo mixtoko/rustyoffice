@@ -55,6 +55,7 @@ pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
 pub mod embedded;
+pub mod signature_line;
 mod linked;
 mod join;
 pub use linked::BoxLinks;

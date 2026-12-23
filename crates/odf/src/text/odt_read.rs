@@ -2121,6 +2121,9 @@ impl<'a> Reader<'a> {
             super::charts::warn(&mut self.doc, img.is_some());
         }
         let middle = img.and_then(|i| self.middle(i));
+        if let Some(l) = f.child("loext:signatureline").filter(|_| self.object.is_none()) {
+            return self.signature_line(f, l, middle, (width, height), anchor, description);
+        }
         let middle = match (self.object.as_ref().map(|o| o.key((width, height))), middle) {
             (Some(k), Some(m)) if ooxml::stand_in::is(&self.doc.media[m].1) => self.metafile_of(m, k),
             (Some(k), None) => self.stand_in(k),
@@ -2152,10 +2155,21 @@ impl<'a> Reader<'a> {
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4] })));
         }
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
-        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }))
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None }))
     }
 
     /// A picture to be painted from an object that has none.
+    /// A line to sign on. The picture LibreOffice gives it is an SVG, which Word does not show
+    /// there: it gets the one that Word would make.
+    fn signature_line(&mut self, f: &E, l: &E, middle: Option<usize>, (width, height): (f32, f32), anchor: Option<Anchor>, description: String) -> Option<Ins> {
+        let line = ooxml::signature_line::SignatureLine::from_odf(|k| l.attr(&format!("loext:{k}")).map(String::from));
+        let middle = match middle.filter(|m| !is_svg(&self.doc.media[*m].0)) {
+            Some(m) => m,
+            None => self.add_media(line.picture(), Some("signature.emf")),
+        };
+        let name = super::model::picture_name(f.attr("draw:name").unwrap_or(""));
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout: false, look: Default::default(), signature: Some(Box::new(line)) }))
+    }
     fn stand_in(&mut self, k: ooxml::stand_in::Key) -> usize {
         if let Some(i) = self.stand_ins.get(&k) {
             return *i;

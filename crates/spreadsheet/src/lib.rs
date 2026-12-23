@@ -12,6 +12,7 @@ mod carried_rules;
 mod controls_edit;
 mod controls_move;
 mod embedded_edit;
+pub mod signature_line;
 pub mod catalog;
 mod help;
 pub mod wizard;

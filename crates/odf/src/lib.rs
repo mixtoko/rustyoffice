@@ -65,6 +65,8 @@ pub fn kind(b: &[u8]) -> Option<Kind> {
 }
 
 #[cfg(test)]
+mod signature_line_tests;
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]

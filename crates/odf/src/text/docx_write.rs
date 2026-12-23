@@ -1120,6 +1120,15 @@ impl DocxWriter<'_> {
 
     fn image(&mut self, im: &Image, rels: &mut Rels) -> String {
         let Some(rid) = self.middle(im.middle, rels) else { return String::new() };
+        if let Some(l) = &im.signature {
+            let n = self.docpr;
+            self.docpr += 1;
+            let mut x = l.word(n, &rid, (im.width, im.height));
+            if !im.description.is_empty() {
+                x = x.replacen(" style=\"", &format!(" alt=\"{}\" style=\"", xml_escape(&im.description)), 1);
+            }
+            return super::objects::arranged(x, im);
+        }
         let (cx, cy) = (emu(im.width), emu(im.height));
         let n = self.docpr;
         let called = if im.name.is_empty() { ooxml::numbered("Imagen", n) } else { im.name.clone() };

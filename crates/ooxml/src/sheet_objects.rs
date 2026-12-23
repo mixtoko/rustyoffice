@@ -132,6 +132,11 @@ pub fn shape(c: &Control, id: &str, picture: &str, (w, h): (f64, f64), z: usize)
     let printed = if c.printed { "" } else { "<x:PrintObject>False</x:PrintObject>" };
     format!("<v:shape id=\"{id}\" type=\"#_x0000_t75\" style=\"position:absolute;width:{w:.2}pt;height:{h:.2}pt;z-index:{z}\" filled=\"f\" stroked=\"f\" o:insetmode=\"auto\"><v:imagedata o:relid=\"{picture}\" o:title=\"\"/><x:ClientData ObjectType=\"Pict\"><x:SizeWithCells/><x:Anchor>{anchor}</x:Anchor>{printed}<x:CF>Pict</x:CF><x:AutoPict/></x:ClientData></v:shape>")
 }
+/// The same of a line to sign on.
+pub fn signature_shape(c: &Control, id: &str, picture: &str, size: (f64, f64), z: usize) -> String {
+    let line = c.signature.as_ref().map(|l| l.vml()).unwrap_or_default();
+    shape(c, id, picture, size, z).replacen("<x:ClientData ", &format!("{line}<x:ClientData "), 1)
+}
 /// The line of an object in the `oleObjects` of its sheet, by the number of its shape and its
 /// relationships: that of its content and that of its picture. `pre` is the prefix of the sheet.
 pub fn listed(c: &Control, pre: &str, number: u32, data: &str, picture: &str) -> String {

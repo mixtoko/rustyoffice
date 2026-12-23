@@ -10,6 +10,7 @@ mod find_format;
 pub(super) mod lighter;
 mod mail;
 mod qr;
+mod signature_line;
 pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
@@ -35,6 +36,8 @@ pub(super) enum Cmd {
     NewFormat,
     Qr,
     Fontwork,
+    /// Asks who has to sign: in a new line, or in the chosen one.
+    Signature(bool),
     /// An object with a document inside.
     Object(super::embedded::Op),
     /// Save what could not be put back in its document.
@@ -108,6 +111,7 @@ impl App {
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
             Cmd::Fontwork => self.ask_fontwork(),
+            Cmd::Signature(new) => self.ask_signature(new),
             Cmd::Object(o) => return self.embedded_op(o),
             Cmd::ObjectLost => return self.lost_object(),
         }

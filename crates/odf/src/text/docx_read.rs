@@ -1398,7 +1398,7 @@ impl L<'_, '_> {
                 }
             }
             let name = if washout { String::new() } else { super::model::picture_name(&name) };
-            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             let text = w.path(&["wps:txbx", "w:txbxContent"]);
@@ -1432,7 +1432,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default() }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default(), signature: None }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1522,9 +1522,18 @@ impl L<'_, '_> {
             let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
             return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None })));
         }
-        let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
-        let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default() })))
+        let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
+        let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
+        let middle = match (self.middle(rid), &signature) {
+            (Some(m), _) => m,
+            // LibreOffice may leave it without its picture.
+            (None, Some(l)) => {
+                self.doc.media.push((format!("imagen{}.emf", self.doc.media.len() + 1), l.picture()));
+                self.doc.media.len() - 1
+            }
+            _ => return None,
+        };
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" || signature.is_some() { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature })))
     }
 
     // ---------- Tables ----------
