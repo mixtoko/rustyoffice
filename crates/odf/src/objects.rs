@@ -7,14 +7,23 @@ use ooxml::stand_in;
 use ooxml::xml::Node;
 use ooxml::Package;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 use std::sync::{Arc, OnceLock};
+
+/// Said when an object has no picture that is seen.
+pub const UNSEEN: &str = "Algunos objetos incrustados no se ven.";
+/// Said when one of ours goes in the format it had, and not in the one of the document.
+pub const AS_IT_WAS: &str = "Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.";
+/// Said when what changes format had macros inside.
+pub const MACROS: &str = "Las macros de los objetos incrustados no se guardan.";
 
 /// Documents one inside another that are translated. Deeper, they are left as they come.
 const MAX_DEPTH: usize = 3;
 /// More parts than these in an object are not gathered.
 const MAX_PARTS: usize = 5000;
+/// Entries of the manifest that are looked at to gather all the objects of a file.
+const MAX_ENTRIES: usize = 200_000;
 /// What the objects of one file may take, all together.
 const MAX_ALL: usize = 256 << 20;
 /// What the preview LibreOffice paints of an object (StarView metafile) is called.
@@ -44,14 +53,10 @@ impl Object {
             None => Object { data: Arc::new(data), ext: "bin", prog: if prog.is_empty() { "Package".into() } else { prog.into() }, content: Default::default() },
         })
     }
-    /// The picture of a frame of that size in points where it is shown, when the one that comes
-    /// says nothing here: what it is of goes with it, to paint it when it is shown.
-    pub fn picture(&self, comes: Option<&[u8]>, size: (f32, f32)) -> Option<(stand_in::Key, Vec<u8>)> {
-        let b = comes.unwrap_or(stand_in::NO_PICTURE);
-        stand_in::is(b).then(|| {
-            let k = stand_in::Key::new(*self.content.get_or_init(|| stand_in::content(&self.data)), size);
-            (k, stand_in::marked(b, &k))
-        })
+    /// What goes behind the picture of a frame of that size in points where it is shown, when the
+    /// one that comes says nothing here, to paint it when it is shown.
+    pub fn key(&self, size: (f32, f32)) -> stand_in::Key {
+        stand_in::Key::new(*self.content.get_or_init(|| stand_in::content(&self.data)), size)
     }
     /// The kind of the relationship to it, and the type of its content.
     pub fn relationship(&self) -> &'static str {
@@ -66,18 +71,23 @@ impl Object {
     }
 }
 
+/// What the pictures of objects may take that are the same one with something else behind.
+pub(crate) const MAX_COPIES: usize = 64 << 20;
+
 /// The objects of a file as they are found, with what is left to read of them.
 pub(crate) struct Objects {
     count: usize,
     bytes: usize,
-    /// Path and type of each part, as the manifest of the package says.
-    manifest: Option<Vec<(String, String)>>,
-    /// Those already read, by where they were: the uses of one are one.
-    seen: HashMap<String, Object>,
+    /// Entries of the manifest left to look at.
+    entries: usize,
+    /// Type of each part, as the manifest of the package says.
+    manifest: Option<BTreeMap<String, String>>,
+    /// Those already read, by where they were, and those that could not be: the uses of one are one.
+    seen: HashMap<String, Option<Object>>,
 }
 impl Default for Objects {
     fn default() -> Self {
-        Objects { count: MAX_OBJECTS, bytes: MAX_ALL, manifest: None, seen: HashMap::new() }
+        Objects { count: MAX_OBJECTS, bytes: MAX_ALL, entries: MAX_ENTRIES, manifest: None, seen: HashMap::new() }
     }
 }
 type Read<'a> = &'a mut dyn FnMut(&str) -> Option<Vec<u8>>;
@@ -85,6 +95,14 @@ type Read<'a> = &'a mut dyn FnMut(&str) -> Option<Vec<u8>>;
 fn manifest(b: &[u8]) -> Vec<(String, String)> {
     let Ok(n) = Node::read(b) else { return vec![] };
     n.all_items("file-entry").filter_map(|e| Some((e.attr("full-path")?.to_string(), e.attr("media-type").unwrap_or("").to_string()))).collect()
+}
+/// The same to look for one: what is said twice is said once.
+fn by_path(b: Option<Vec<u8>>) -> BTreeMap<String, String> {
+    let mut o = BTreeMap::new();
+    for (p, m) in b.map(|b| manifest(&b)).unwrap_or_default() {
+        o.entry(p).or_insert(m);
+    }
+    o
 }
 /// A path of a package that stays in it.
 fn safe(p: &str) -> bool {
@@ -95,11 +113,11 @@ impl Objects {
     /// The one of Office that is in the part `path`.
     pub fn part(&mut self, path: &str, read: impl FnOnce() -> Option<Vec<u8>>, prog: &str) -> Option<Object> {
         if let Some(o) = self.seen.get(path) {
-            return Some(o.clone());
+            return o.clone();
         }
-        let o = self.file(read(), prog)?;
+        let o = self.file(read(), prog);
         self.seen.insert(path.into(), o.clone());
-        Some(o)
+        o
     }
     fn file(&mut self, b: Option<Vec<u8>>, prog: &str) -> Option<Object> {
         let b = b.filter(|b| self.count > 0 && b.len() <= self.bytes)?;
@@ -112,41 +130,44 @@ impl Objects {
     /// there is no need to see whether it is a formula or a chart.
     pub fn is_document(&mut self, href: &str, read: Read) -> bool {
         let h = href.trim().trim_start_matches("./").trim_end_matches('/');
-        if self.seen.contains_key(h) {
-            return true;
+        if let Some(o) = self.seen.get(h) {
+            return o.is_some();
         }
-        let all = self.manifest.get_or_insert_with(|| read("META-INF/manifest.xml").map(|b| manifest(&b)).unwrap_or_default());
-        let kind = all.iter().find(|e| e.0.strip_suffix('/') == Some(h)).and_then(|e| e.1.strip_prefix("application/vnd.oasis.opendocument."));
+        let all = self.manifest.get_or_insert_with(|| by_path(read("META-INF/manifest.xml")));
+        let kind = all.get(&format!("{h}/")).and_then(|m| m.strip_prefix("application/vnd.oasis.opendocument."));
         kind.is_some_and(|k| ["text", "spreadsheet", "presentation", "graphics"].contains(&k))
     }
     /// The one an `xlink:href` of an ODF points to: a folder, or a part with anything.
     pub fn at(&mut self, href: &str, read: Read) -> Option<Object> {
         let h = href.trim().trim_start_matches("./").trim_end_matches('/');
         if let Some(o) = self.seen.get(h) {
-            return Some(o.clone());
+            return o.clone();
         }
         if self.count == 0 || h.contains("://") || !safe(h) {
             return None;
         }
-        let o = self.folder(h, read)?;
+        let o = self.folder(h, read);
         self.seen.insert(h.into(), o.clone());
-        Some(o)
+        o
     }
     fn folder(&mut self, h: &str, read: Read) -> Option<Object> {
-        let all = self.manifest.get_or_insert_with(|| read("META-INF/manifest.xml").map(|b| manifest(&b)).unwrap_or_default());
+        let all = self.manifest.get_or_insert_with(|| by_path(read("META-INF/manifest.xml")));
         let folder = format!("{h}/");
         let Some(content) = read(&format!("{folder}content.xml")) else {
             let b = read(h);
             return self.file(b, "");
         };
-        let mime = all.iter().find(|e| e.0 == folder).map(|e| e.1.clone()).filter(|m| m.starts_with("application/vnd.oasis.opendocument.")).or_else(|| mime_of(&content))?;
+        let mime = all.get(&folder).cloned().filter(|m| m.starts_with("application/vnd.oasis.opendocument.")).or_else(|| mime_of(&content))?;
         let mut size = content.len();
         let own = version(&content);
         let mut entries = String::new();
         let mut parts = vec![("mimetype".to_string(), mime.clone().into_bytes()), ("content.xml".to_string(), content)];
-        let named = all.iter().filter_map(|(p, m)| Some((p.strip_prefix(&folder)?, m.as_str())));
-        for (p, m) in named.chain([("content.xml", "text/xml"), ("styles.xml", "text/xml")]) {
-            if p.is_empty() || !safe(p.trim_end_matches('/')) || p == "mimetype" || p.starts_with("META-INF/") || parts.len() > MAX_PARTS {
+        // In order, those of a folder are together.
+        let named: Vec<(&str, &str)> = all.range(folder.clone()..).map_while(|(p, m)| Some((p.strip_prefix(&folder)?, m.as_str()))).take(MAX_PARTS.min(self.entries)).collect();
+        self.entries -= named.len();
+        let unsaid = ["content.xml", "styles.xml"].into_iter().filter(|p| !all.contains_key(&format!("{folder}{p}"))).map(|p| (p, "text/xml"));
+        for (p, m) in named.iter().copied().chain(unsaid) {
+            if p.is_empty() || !safe(p.trim_end_matches('/')) || p == "mimetype" || p.starts_with("META-INF/") {
                 continue;
             }
             // An object inside this one says of what it is in the entry of its folder.
@@ -156,17 +177,12 @@ impl Objects {
                 continue;
             }
             if p != "content.xml" {
-                if parts.iter().any(|x| x.0 == p) {
-                    continue;
-                }
                 let Some(b) = read(&format!("{folder}{p}")) else { continue };
                 size += b.len();
                 if size > MAX_BYTES.min(self.bytes) {
                     return None;
                 }
                 parts.push((p.to_string(), b));
-            } else if entries.contains("\"content.xml\"") {
-                continue;
             }
             let _ = write!(entries, "<manifest:file-entry manifest:full-path=\"{0}\" manifest:media-type=\"{1}\"/>", ooxml::tree::escape(p), ooxml::tree::escape(m));
         }
@@ -239,8 +255,13 @@ pub(crate) fn to_folder(o: &Object, n: usize) -> Written {
         // Also what is only of LibreOffice, as a formula: in any other way it could not open it.
         _ => o.data.starts_with(b"PK").then(|| o.data.clone()),
     };
-    if let Some((parts, manifest)) = odf.and_then(|b| unpacked(&b, &name)) {
+    let room = odf.as_ref().is_none_or(|b| fits(unpacked_size(b)));
+    if let Some((parts, manifest)) = odf.filter(|_| room).and_then(|b| unpacked(&b, &name)) {
         return Written { name, raw: false, parts, manifest };
+    }
+    // What is of nobody is always so.
+    if o.ext != "bin" || !room {
+        say(AS_IT_WAS);
     }
     let manifest = format!("<manifest:file-entry manifest:full-path=\"{name}\" manifest:media-type=\"application/vnd.sun.star.oleobject\"/>");
     Written { raw: true, parts: vec![(name.clone(), o.data.to_vec())], manifest, name }
@@ -257,6 +278,7 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
     let v = q.part("content.xml").map(|b| version(&b)).unwrap_or_default();
     let mut out = format!("<manifest:file-entry manifest:full-path=\"{folder}/\"{v} manifest:media-type=\"{}\"/>", ooxml::tree::escape(mime.trim()));
     let mut parts: Parts = vec![];
+    let mut known = HashSet::new();
     let mut size = 0;
     for (p, m) in manifest(&own).into_iter().take(MAX_PARTS) {
         if p == "/" || p == "mimetype" || p.starts_with("META-INF/") || p.starts_with("Thumbnails/") || !safe(p.trim_end_matches('/')) {
@@ -265,7 +287,7 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
         let path = format!("{folder}/{p}");
         let mut v = String::new();
         if !p.ends_with('/') {
-            if parts.iter().any(|x| x.0 == path) {
+            if !known.insert(p.clone()) {
                 continue;
             }
             let Ok(b) = q.part(&p) else { continue };
@@ -289,6 +311,8 @@ struct Left {
     /// Unpacked.
     bytes: u64,
     done: HashMap<(u128, bool), Option<Arc<Vec<u8>>>>,
+    /// What is lost of them, to say it of the document.
+    lost: Vec<String>,
 }
 thread_local! {
     static LEFT: RefCell<Option<Left>> = const { RefCell::new(None) };
@@ -299,10 +323,40 @@ impl Work {
     pub fn begin() -> Work {
         Work(LEFT.with_borrow_mut(|l| {
             let first = l.is_none();
-            l.get_or_insert_with(|| Left { depth: 0, count: MAX_OBJECTS, bytes: MAX_ALL as u64, done: HashMap::new() });
+            l.get_or_insert_with(|| Left { depth: 0, count: MAX_OBJECTS, bytes: MAX_ALL as u64, done: HashMap::new(), lost: vec![] });
             first
         }))
     }
+    /// What was lost of what is inside, for who began it all.
+    pub fn lost(&self) -> Vec<String> {
+        LEFT.with_borrow_mut(|l| l.as_mut().filter(|_| self.0).map(|l| std::mem::take(&mut l.lost)).unwrap_or_default())
+    }
+    /// The same with those of the document, each once.
+    pub fn with_lost(&self, mut warnings: Vec<String>) -> Vec<String> {
+        for w in self.lost() {
+            if !warnings.contains(&w) {
+                warnings.push(w);
+            }
+        }
+        warnings
+    }
+}
+/// Something is lost of an object.
+fn say(w: &str) {
+    LEFT.with_borrow_mut(|l| {
+        if let Some(l) = l.as_mut().filter(|l| l.lost.len() < 100 && !l.lost.iter().any(|x| x == w)) {
+            l.lost.push(w.into());
+        }
+    });
+}
+/// Whether there is room left for something that takes that once unpacked, which is taken.
+fn fits(size: u64) -> bool {
+    LEFT.with_borrow_mut(|l| {
+        let Some(l) = l else { return size <= MAX_ALL as u64 };
+        let left = l.bytes.checked_sub(size);
+        l.bytes = left.unwrap_or(l.bytes);
+        left.is_some()
+    })
 }
 impl Drop for Work {
     fn drop(&mut self) {
@@ -346,7 +400,15 @@ fn translated(kind: Kind, b: &[u8], office: bool) -> Option<Arc<Vec<u8>>> {
         (Kind::Slides, false) => crate::slides::from_pptx(b),
         (Kind::Drawing, false) => crate::slides::from_pptx_drawing(b),
     };
-    let r = r.ok().map(|c| Arc::new(c.bytes)).map(|b| if office { for_office(&b).map_or(b, Arc::new) } else { b });
+    let r = r.ok().map(|c| {
+        // Those of OpenDocument speak of keeping them in the same format.
+        c.warnings.iter().filter(|w| !w.starts_with(crate::macros::NOTICE.trim_end_matches('.'))).for_each(|w| say(w));
+        if has_macros(b) {
+            say(MACROS);
+        }
+        Arc::new(c.bytes)
+    });
+    let r = r.map(|b| if office { for_office(&b).map_or(b, |c| Arc::new(c.bytes)) } else { b });
     LEFT.with_borrow_mut(|l| {
         if let Some(l) = l {
             l.depth -= 1;
@@ -357,16 +419,23 @@ fn translated(kind: Kind, b: &[u8], office: bool) -> Option<Arc<Vec<u8>>> {
     r
 }
 
+fn has_macros(b: &[u8]) -> bool {
+    let Ok(z) = ooxml::archive(b) else { return false };
+    let any = z.file_names().any(|n| n.is_ok_and(|n| crate::macros::is_macro(&n) || n.to_ascii_lowercase().ends_with("vbaproject.bin")));
+    any
+}
+
 /// A document of Office whose objects in ODF are translated, so that Office opens them: they come so
-/// from a file that was ODF. `None` if it has none.
-pub fn for_office(b: &Arc<Vec<u8>>) -> Option<Vec<u8>> {
+/// from a file that was ODF. With what is lost of them; `None` if it has none.
+pub fn for_office(b: &Arc<Vec<u8>>) -> Option<crate::Converted> {
     let mut q = Package::from_shared(b.clone()).ok()?;
-    let odf = |n: &str| [".odt", ".ods", ".odp"].iter().any(|e| n.ends_with(e));
+    // As they are called when they come from ODF: those that Office put there, it does open.
+    let odf = |n: &str| n.contains("embeddings/oleobject") && [".odt", ".ods", ".odp"].iter().any(|e| n.ends_with(e));
     let mut old: Vec<String> = q.names().filter(|n| n.contains("embeddings/") && odf(n)).map(String::from).collect();
     if old.is_empty() {
         return None;
     }
-    let _all = Work::begin();
+    let all = Work::begin();
     old.sort();
     // The names of the parts come in small letters: as they are written, they are in the relationships.
     let rels: Vec<String> = q.names().filter(|n| n.ends_with(".rels")).map(String::from).collect();
@@ -382,7 +451,10 @@ pub fn for_office(b: &Arc<Vec<u8>>) -> Option<Vec<u8>> {
     for n in old.into_iter().take(MAX_OBJECTS) {
         let (Ok(b), Some(s)) = (q.part(&n), spelled(&name(&n))) else { continue };
         let Some(f) = format(&b).filter(|f| f.is_odf() && n.ends_with(&format!(".{}", f.ext))) else { continue };
-        let Some(b) = translated(f.kind, &b, true) else { continue };
+        let Some(b) = translated(f.kind, &b, true) else {
+            say(AS_IT_WAS);
+            continue;
+        };
         let Some(g) = format(&b) else { continue };
         let to = format!("{}{}", &s[..s.len() - f.ext.len()], g.ext);
         let path = format!("{}{to}", &n[..n.len() - s.len()]);
@@ -393,7 +465,9 @@ pub fn for_office(b: &Arc<Vec<u8>>) -> Option<Vec<u8>> {
         }
     }
     if new.is_empty() {
-        return None;
+        // Nothing changes, but there may be something to say.
+        let warnings = all.lost();
+        return (!warnings.is_empty()).then(|| crate::Converted { bytes: b.to_vec(), warnings });
     }
     let renamed: HashMap<&str, &str> = new.iter().map(|(a, b, ..)| (a.as_str(), b.as_str())).collect();
     // What changes in the text is the same for all those of a kind.
@@ -429,7 +503,7 @@ pub fn for_office(b: &Arc<Vec<u8>>) -> Option<Vec<u8>> {
             q.set(&n, t.into_bytes());
         }
     }
-    q.write().ok()
+    Some(crate::Converted { bytes: q.write().ok()?, warnings: all.lost() })
 }
 /// The types without an extension said twice, which Office takes for a broken file.
 fn one_default(s: &str) -> String {

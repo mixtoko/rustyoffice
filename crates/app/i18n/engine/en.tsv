@@ -1153,3 +1153,5 @@ hay demasiadas excepciones	there are too many exceptions
 la excepción debe ser una sola palabra, sin espacios	the exception must be a single word, without spaces
 Algunos objetos incrustados se guardan solo con su imagen.	Some embedded objects are saved only as their picture.
 No caben más objetos	There is no room for more objects
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Some embedded objects are saved as they are, without changing their format: other programs may not open them.
+Las macros de los objetos incrustados no se guardan.	The macros of the embedded objects are not saved.

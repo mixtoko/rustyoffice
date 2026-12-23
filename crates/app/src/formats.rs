@@ -168,8 +168,8 @@ fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec
 
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
-    let (b, warnings) = read_unpainted(p)?;
-    Ok((if odf(p).is_some() { crate::embedded::painted(b) } else { b }, warnings))
+    let (b, mut warnings) = read_unpainted(p)?;
+    Ok((if odf(p).is_some() { crate::embedded::painted(b, &mut warnings) } else { b }, warnings))
 }
 /// The same without painting the objects inside whose picture nobody else understands: for who
 /// shows them (`embedded::shown`) or does not look at them.
@@ -230,22 +230,22 @@ fn read_unpainted(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 
 /// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
-    package_for(p, false)
+    package_for(p, None)
 }
 /// The same for a tab, which paints the objects it has inside as it shows them, until it is closed
 /// (`embedded::closed`).
-pub fn package_to_show(p: &Path) -> Result<(Package, Vec<String>), String> {
-    package_for(p, true)
+pub fn package_to_show(p: &Path, tab: crate::embedded::Shown) -> Result<(Package, Vec<String>), String> {
+    package_for(p, Some(tab))
 }
-fn package_for(p: &Path, shown: bool) -> Result<(Package, Vec<String>), String> {
+fn package_for(p: &Path, shown: Option<crate::embedded::Shown>) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
         return Package::open(p).map(|q| (noted(q, p), vec![])).map_err(|e| e.to_string());
     }
     let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
-    let (b, warnings) = if shown { read_unpainted(p) } else { read(p) }?;
+    let (b, warnings) = if shown.is_some() { read_unpainted(p) } else { read(p) }?;
     let b = std::sync::Arc::new(b);
-    if shown && odf(p).is_some() {
-        crate::embedded::shown(p, &b);
+    if let Some(tab) = shown.filter(|_| odf(p).is_some()) {
+        crate::embedded::shown(tab, &b);
     }
     // One with a password is not left around.
     if odf(p).is_some() && !crate::encrypted::is_known(p) {
@@ -313,7 +313,8 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         return Ok((b, lost));
     }
     // Only ODF keeps the pictures that nobody else understands.
-    let ooxml = if target_kind(target, own).is_none() { crate::embedded::painted(ooxml) } else { ooxml };
+    let mut lost = vec![];
+    let ooxml = if target_kind(target, own).is_none() { crate::embedded::painted(ooxml, &mut lost) } else { ooxml };
     match target_kind(target, own) {
         Some(t) => {
             let c = match t {
@@ -371,12 +372,24 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
-            // What it has inside goes in the formats of Office too.
-            let ooxml = odf(own).and_then(|_| odf::objects::for_office(&std::sync::Arc::new(ooxml.clone()))).unwrap_or(ooxml);
+            let ooxml = inside_for_office(ooxml, &mut lost);
+            lost.retain(|w| !warnings.contains(w));
+            warnings.extend(lost);
             Ok((recompress(&ooxml)?, warnings))
         }
-        None => Ok((document::edit::for_word(ooxml)?.0, vec![])),
+        // It may have come from OpenDocument, and been saved as this since.
+        None => Ok((inside_for_office(document::edit::for_word(ooxml)?.0, &mut lost), lost)),
     }
+}
+
+/// What it has inside goes in the formats of Office too.
+fn inside_for_office(b: Vec<u8>, lost: &mut Vec<String>) -> Vec<u8> {
+    let b = std::sync::Arc::new(b);
+    let new = odf::objects::for_office(&b).map(|c| {
+        lost.extend(c.warnings);
+        c.bytes
+    });
+    new.unwrap_or_else(|| std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
 }
 
 /// The OpenDocument file a tab comes from, without its password, if it has macros.

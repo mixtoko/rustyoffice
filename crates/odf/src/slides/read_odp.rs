@@ -973,14 +973,13 @@ impl<'a, 'b> Odp<'a, 'b> {
                     };
                     let size = (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.);
                     // LibreOffice names them after the object.
-                    let b = if has_object { self.zip.borrow_mut().read(&h).unwrap_or_default() } else { vec![] };
-                    let mark = object.as_ref().and_then(|o| o.picture(Some(&b), size));
-                    let marked = mark.is_some();
-                    let h = mark.map_or(h, |(k, b)| self.zip.borrow_mut().of_object(&k, b));
+                    let stand = has_object.then(|| self.zip.borrow_mut().stand(&h));
+                    let key = object.as_ref().filter(|_| stand.is_some_and(|s| s.nothing)).map(|o| o.key(size));
+                    let marked = key.is_some();
+                    let h = key.map_or(h.clone(), |k| self.zip.borrow_mut().of_object(&k, Some(&h)));
                     let m = p.middle(&h);
-                    if has_object && !marked && !h.contains('.') {
-                        let ext = crate::objects::is_metafile(&b).then_some(crate::objects::METAFILE_EXT).or(crate::text::extension(&b));
-                        p.media[m].ext = ext.unwrap_or("png").into();
+                    if let Some(s) = stand.filter(|_| !marked && !h.contains('.')) {
+                        p.media[m].ext = s.ext.unwrap_or("png").into();
                     }
                     match object {
                         Some(o) => p.set_object(&mut f, o),
@@ -1003,8 +1002,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.line = f.line.filter(|l| l.color.is_some());
                     }
                 } else if let Some(o) = object {
-                    let mark = o.picture(None, (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.));
-                    let h = mark.map(|(k, b)| self.zip.borrow_mut().of_object(&k, b)).unwrap_or_default();
+                    let k = o.key((f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.));
+                    let h = self.zip.borrow_mut().of_object(&k, None);
                     f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
                     p.set_object(&mut f, o);
                 } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {

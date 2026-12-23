@@ -1152,3 +1152,5 @@ hay demasiadas excepciones	es gibt zu viele Ausnahmen
 la excepción debe ser una sola palabra, sin espacios	die Ausnahme muss ein einzelnes Wort ohne Leerzeichen sein
 Algunos objetos incrustados se guardan solo con su imagen.	Einige eingebettete Objekte werden nur als Bild gespeichert.
 No caben más objetos	Es ist kein Platz für weitere Objekte
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Einige eingebettete Objekte werden unverändert gespeichert, ohne ihr Format zu ändern: Andere Programme können sie eventuell nicht öffnen.
+Las macros de los objetos incrustados no se guardan.	Die Makros der eingebetteten Objekte werden nicht gespeichert.

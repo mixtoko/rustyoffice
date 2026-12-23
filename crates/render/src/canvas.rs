@@ -516,7 +516,7 @@ mod tests {
         stand_in::PAINT.get_or_init(|| red);
         let mut q = ooxml::Package::new(&[("[Content_Types].xml", "<Types/>")]);
         q.set("word/embeddings/a.xlsx", DATA.to_vec());
-        stand_in::open("a".into(), &Arc::new(q.write().unwrap()));
+        stand_in::open(1, &Arc::new(q.write().unwrap()), &|| false);
         let d = Arc::new(stand_in::marked(b"VCLMTF", &stand_in::Key::new(stand_in::content(DATA), (10., 10.))));
         let c = [Command::Image { x: 0., y: 0., w: 10., h: 10., data: d, clip: [0.; 4] }];
         let mut px = vec![0xFFFFFFu32; 100];
@@ -534,7 +534,7 @@ mod tests {
         p.unfinished = false;
         p.paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
         assert!(!p.unfinished && px[55] & 0xFFFFFF == 0xFF0000);
-        stand_in::close("a");
+        stand_in::close(1);
     }
 }
 

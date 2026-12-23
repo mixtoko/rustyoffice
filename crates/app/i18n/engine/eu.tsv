@@ -1132,3 +1132,5 @@ hay demasiadas excepciones	salbuespen gehiegi daude
 la excepción debe ser una sola palabra, sin espacios	salbuespena hitz bakarra izan behar da, tarterik gabe
 Algunos objetos incrustados se guardan solo con su imagen.	Kapsulatutako objektu batzuk irudi gisa bakarrik gordetzen dira.
 No caben más objetos	Ez dago objektu gehiagorentzako lekurik
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Kapsulatutako objektu batzuk dauden bezala gordetzen dira, formatua aldatu gabe: baliteke beste programa batzuek ez irekitzea.
+Las macros de los objetos incrustados no se guardan.	Kapsulatutako objektuen makroak ez dira gordetzen.

@@ -71,7 +71,7 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
 
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
-    let _work = crate::objects::Work::begin();
+    let work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();
     let bytes = odt_write::write(&doc)?;
@@ -89,7 +89,7 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     if roundtrip.texts() != doc.texts() || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
     }
-    Ok(Converted { bytes, warnings: doc.warnings })
+    Ok(Converted { bytes, warnings: work.with_lost(doc.warnings) })
 }
 
 pub use looks::rtf_number;

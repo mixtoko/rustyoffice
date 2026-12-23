@@ -1132,3 +1132,5 @@ hay demasiadas excepciones	hai demasiadas excepcións
 la excepción debe ser una sola palabra, sin espacios	a excepción debe ser unha soa palabra, sen espazos
 Algunos objetos incrustados se guardan solo con su imagen.	Algúns obxectos incrustados gárdanse só coa súa imaxe.
 No caben más objetos	Non caben máis obxectos
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Algúns obxectos incrustados gárdanse tal cal, sen cambiar de formato: pode que outros programas non os abran.
+Las macros de los objetos incrustados no se guardan.	As macros dos obxectos incrustados non se gardan.

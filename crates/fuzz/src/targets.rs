@@ -549,9 +549,9 @@ fn embedded(b: &[u8]) -> bool {
         let Ok(c) = to(b) else { continue };
         let c = std::sync::Arc::new(c.bytes);
         ok |= from(&c).is_ok();
-        let c = ooxml::stand_in::painted(&c, &mut |_, _| Some(png.clone())).map_or(c, std::sync::Arc::new);
+        let c = ooxml::stand_in::painted(&c, &|_, _| Some(png.clone())).bytes.map_or(c, std::sync::Arc::new);
         if let Some(o) = odf::objects::for_office(&c) {
-            whole("a file for Office with objects from ODF", Some(&c), &o);
+            whole("a file for Office with objects from ODF", Some(&c), &o.bytes);
         }
         ok |= from(&c).is_ok();
     }

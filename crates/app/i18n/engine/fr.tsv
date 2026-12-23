@@ -1152,3 +1152,5 @@ hay demasiadas excepciones	il y a trop d'exceptions
 la excepción debe ser una sola palabra, sin espacios	l'exception doit être un seul mot, sans espaces
 Algunos objetos incrustados se guardan solo con su imagen.	Certains objets incorporés ne sont enregistrés que sous forme d'image.
 No caben más objetos	Il n'y a plus de place pour d'autres objets
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Certains objets incorporés sont enregistrés tels quels, sans changer de format : d'autres programmes pourraient ne pas les ouvrir.
+Las macros de los objetos incrustados no se guardan.	Les macros des objets incorporés ne sont pas enregistrées.

@@ -1132,3 +1132,5 @@ hay demasiadas excepciones	jest za dużo wyjątków
 la excepción debe ser una sola palabra, sin espacios	wyjątek musi być jednym słowem, bez spacji
 Algunos objetos incrustados se guardan solo con su imagen.	Niektóre osadzone obiekty są zapisywane tylko jako obraz.
 No caben más objetos	Nie ma miejsca na więcej obiektów
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Niektóre osadzone obiekty są zapisywane bez zmian, w swoim formacie: inne programy mogą ich nie otworzyć.
+Las macros de los objetos incrustados no se guardan.	Makra osadzonych obiektów nie są zapisywane.

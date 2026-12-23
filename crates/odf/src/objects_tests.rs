@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "objects_limits_tests.rs"]
+mod limits;
+
 const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" office:version=\"1.3\"";
 const TYPE: &str = "application/vnd.oasis.opendocument";
 
@@ -72,11 +75,11 @@ fn an_object_of_odf_comes_back_as_it_was() {
 fn for_office_everything_is_of_office() {
     for (kind, office, back, dir) in PAIRS {
         let c = office(&outer(kind, &[])).unwrap();
-        let o = for_office(&Arc::new(c.bytes.clone())).expect("there is something to translate");
+        let o = for_office(&Arc::new(c.bytes.clone())).expect("there is something to translate").bytes;
         testdir::package::check("a file for Office", &o);
         assert_eq!(parts(&o, &format!("{dir}/embeddings/")), [format!("{dir}/embeddings/oleobject1.xlsx")]);
         assert_eq!(format(&package(&o).part(&format!("{dir}/embeddings/oleObject1.xlsx")).unwrap()).unwrap().ext, "xlsx");
-        assert_eq!(for_office(&Arc::new(o.clone())), None);
+        assert!(for_office(&Arc::new(o.clone())).is_none());
         // Going to ODF, it is one of ODF again.
         let r = back(&o).unwrap();
         assert!(String::from_utf8(package(&r.bytes).part("Embedded 1/content.xml").unwrap()).unwrap().contains("dentro"));
@@ -122,16 +125,17 @@ fn hostile_folders() {
 fn pictures_nobody_can_see_say_what_they_are_of() {
     for (kind, office, back, _) in PAIRS {
         let c = Arc::new(office(&outer(kind, &[])).unwrap().bytes);
-        let mut asked = vec![];
-        let b = stand_in::painted(&c, &mut |b, size| {
-            asked.push((format(b).unwrap().ext, size.0.round(), size.1.round()));
+        let asked = std::sync::Mutex::new(vec![]);
+        let b = stand_in::painted(&c, &|b, size| {
+            asked.lock().unwrap().push((format(b).unwrap().ext, size.0.round(), size.1.round()));
             Some(b"\x89PNG\r\n\x1a\nnew".to_vec())
         })
+        .bytes
         .expect("there is one to paint");
-        assert_eq!(asked, [("ods", 227., 114.)], "{kind}");
+        assert_eq!(asked.into_inner().unwrap(), [("ods", 227., 114.)], "{kind}");
         testdir::package::check("painted objects", &b);
         let b = Arc::new(b);
-        assert!(stand_in::painted(&b, &mut |_, _| panic!("already painted")).is_none());
+        assert!(stand_in::painted(&b, &|_, _| panic!("already painted")).bytes.is_none());
         // And back it goes with the object.
         let r = back(&b).unwrap();
         let names: Vec<String> = package(&r.bytes).names().map(String::from).collect();
@@ -233,14 +237,16 @@ fn each_without_a_picture_is_seen_as_its_own() {
         let body: String = (1..=3).map(|n| frame(n, "", false)).collect();
         let body = if kind == "text" { format!("<text:p>{body}</text:p>") } else { body };
         let c = Arc::new(office(&several(kind, &objects, "", &body)).unwrap().bytes);
-        let mut seen = vec![];
-        let b = stand_in::painted(&c, &mut |b, _| {
+        let seen = std::sync::Mutex::new(vec![]);
+        let b = stand_in::painted(&c, &|b, _| {
+            let mut seen = seen.lock().unwrap();
             seen.push(package(b).part("content.xml").unwrap());
             Some(format!("\x7f{}", seen.len()).into_bytes())
         });
+        let mut seen = seen.into_inner().unwrap();
         seen.sort();
         seen.dedup();
-        assert_eq!((seen.len(), parts(&b.unwrap(), &format!("{dir}/media/")).len()), (3, 3), "{kind}");
+        assert_eq!((seen.len(), parts(&b.bytes.unwrap(), &format!("{dir}/media/")).len()), (3, 3), "{kind}");
         // They go back without one, and not with a dot.
         let r = back(&c).unwrap();
         let x = text_of(&r.bytes, "content.xml");
@@ -334,7 +340,7 @@ fn the_uses_of_one_are_one() {
         let c = office(&repeated(&outer(kind, &[]))).unwrap();
         assert!(c.warnings.is_empty(), "{kind}: {:?}", c.warnings);
         assert_eq!(parts(&c.bytes, &format!("{dir}/embeddings/")).len(), 1, "{kind}");
-        let mut o = package(&for_office(&Arc::new(c.bytes.clone())).unwrap());
+        let mut o = package(&for_office(&Arc::new(c.bytes.clone())).unwrap().bytes);
         assert!(o.exists(&format!("{dir}/embeddings/oleobject1.xlsx")), "{kind}");
         let r = back(&o.write().unwrap()).unwrap();
         assert_eq!(parts(&r.bytes, "embedded ").iter().filter(|n| n.ends_with("/content.xml")).count(), 1, "{kind}");

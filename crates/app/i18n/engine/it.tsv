@@ -1152,3 +1152,5 @@ hay demasiadas excepciones	ci sono troppe eccezioni
 la excepción debe ser una sola palabra, sin espacios	l'eccezione deve essere una sola parola, senza spazi
 Algunos objetos incrustados se guardan solo con su imagen.	Alcuni oggetti incorporati vengono salvati solo come immagine.
 No caben más objetos	Non c'è spazio per altri oggetti
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alcuni oggetti incorporati vengono salvati così come sono, senza cambiare formato: altri programmi potrebbero non aprirli.
+Las macros de los objetos incrustados no se guardan.	Le macro degli oggetti incorporati non vengono salvate.
