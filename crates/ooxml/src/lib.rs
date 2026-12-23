@@ -95,6 +95,12 @@ pub fn archive(b: &[u8]) -> zip::result::ZipResult<Archive<'_>> {
     zip::ZipArchive::new(Box::new(Cursor::new(b)))
 }
 
+/// The size a part says it has, unless it cannot be: deflating makes nothing more than 1,032 times
+/// smaller. In a damaged file what there is gets read, and never more than any other part.
+fn believed(says: u64, compressed: u64) -> u64 {
+    says.min(compressed.saturating_mul(1040).saturating_add(1024))
+}
+
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
 
@@ -176,7 +182,7 @@ impl Package {
             if e.encrypted() {
                 return Err(Error::Protected);
             }
-            total = total.saturating_add(e.size());
+            total = total.saturating_add(believed(e.size(), e.compressed_size()));
             if let Ok(n) = e.name() {
                 index.insert(normal(&n), i);
             }
@@ -270,7 +276,7 @@ impl Package {
             .ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
-        if e.size() > self.max_part {
+        if believed(e.size(), e.compressed_size()) > self.max_part {
             return Err(Error::Large);
         }
         f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
@@ -590,6 +596,16 @@ mod tests {
     fn ole_is_encrypted() {
         let p = tmp("o", &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0]);
         assert!(matches!(Package::open(&p), Err(Error::Protected)));
+    }
+    #[test]
+    fn a_part_that_says_an_impossible_size_is_read() {
+        let mut z = zip1();
+        // The size in the directory, after its signature, versions, flags, method, time, checksum and compressed size.
+        let i = z.windows(4).position(|w| w == b"PK\x01\x02").unwrap() + 24;
+        z[i..i + 4].copy_from_slice(&3_000_000_000u32.to_le_bytes());
+        let mut q = Package::open(&tmp("s", &z)).unwrap();
+        assert_eq!(q.part("xl/a.xml").unwrap().len(), 100_000);
+        assert_eq!((believed(100, 10), believed(1 << 40, 10)), (100, 11_424));
     }
     #[test]
     fn huge_part_is_too_large() {

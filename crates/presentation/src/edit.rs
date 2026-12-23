@@ -1290,7 +1290,7 @@ impl Editor {
         self.load(i)?;
         let opened = (typed && body != 0).then_some((i, body));
         self.make(opened, |e| {
-            let before = e.body_of_pdf(i, body);
+            let before = e.body_of_pdf(i, shape, body);
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
             let r = with_body(&mut x.0, c, op).ok_or("el texto ya no está")?;

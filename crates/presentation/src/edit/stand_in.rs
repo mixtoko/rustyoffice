@@ -160,9 +160,13 @@ impl Editor {
         }
     }
 
-    /// A text about to change, if its fonts may have to be looked at then.
-    pub(super) fn body_of_pdf(&mut self, i: usize, body: u32) -> Option<Elem> {
-        self.reader.cache.own_fonts.from_pdf.then(|| self.xml(i).ok()?.0.root.find(body).cloned())?
+    /// A text about to change, if its fonts may have to be looked at then. In a group of changes,
+    /// only as it was before the first.
+    pub(super) fn body_of_pdf(&mut self, i: usize, shape: u32, body: u32) -> Option<Elem> {
+        if !self.reader.cache.own_fonts.from_pdf || self.stand_in.waiting.as_ref().is_some_and(|w| w.contains_key(&(i, shape, body))) {
+            return None;
+        }
+        self.xml(i).ok()?.0.root.find(body).cloned()
     }
 
     fn own_face(&mut self, a: &Asked) -> Option<Arc<Face>> {
