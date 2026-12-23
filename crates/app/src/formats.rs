@@ -402,7 +402,12 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
         return None;
     }
     v.push(target.to_path_buf());
-    Some(warnings.join("; "))
+    Some(joined(warnings))
+}
+
+/// The losses in one line: some are written with their full stop.
+pub fn joined(warnings: &[String]) -> String {
+    warnings.iter().map(|w| w.trim_end_matches('.')).collect::<Vec<_>>().join("; ")
 }
 
 /// Formats each kind of tab can be saved in with Save As.
@@ -418,6 +423,11 @@ pub const DRAWING_EXTS: &[&str] = &["odg"];
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn losses_in_one_line() {
+        assert_eq!(joined(&["Uno.".into(), "Dos".into(), "Tres.".into()]), "Uno; Dos; Tres");
+    }
 
     fn minimal_odt() -> Vec<u8> {
         let mut e = document::edit::Editor::blank();

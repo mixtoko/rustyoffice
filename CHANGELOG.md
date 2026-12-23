@@ -187,6 +187,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Printing the whole sheet or whole columns ends where there is something written: the preview never finished.
 - A chart saved after changing its cells has their names, values and title: LibreOffice showed the old title, and viewers the old values.
 - The frame of the chosen cell has its four sides next to the headers and to the line of the frozen rows and columns.
+- The tables of a new XLSX have in LibreOffice the colours they have here: they were green.
 - A bubble chart made here keeps its bubbles in ODS.
 - Accepting Change… in the bar of a CSV as it comes no longer takes the zeros from the codes (`007`).
 - Doing again the insertion of a sheet, or of a report on a new one, shows that sheet.

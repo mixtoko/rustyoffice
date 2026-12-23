@@ -449,7 +449,7 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
     }
     let lost = convert(file.as_ref(), output.as_ref(), pdf)?;
     if !lost.is_empty() {
-        eprintln!("{}", trf!("Puede faltar algo: {}", lost.join("; ")));
+        eprintln!("{}", trf!("Puede faltar algo: {}", formats::joined(&lost)));
     }
     Ok(())
 }
