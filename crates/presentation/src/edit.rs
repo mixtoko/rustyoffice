@@ -28,6 +28,7 @@ mod outline;
 mod media;
 mod media_length;
 mod charts;
+mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
@@ -1658,6 +1659,9 @@ fn set_xfrm(a: &mut Tree, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
     let ext = xf.child_mut("ext").expect("ext");
     ext.set_attr("cx", &emu(w.max(0.)));
     ext.set_attr("cy", &emu(h.max(0.)));
+    if content.is_none() {
+        embedded::picture_follows(s, [x, y, w, h]);
+    }
 }
 #[cfg(test)]
 #[path = "edit_tests.rs"]

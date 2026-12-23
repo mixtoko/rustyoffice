@@ -1,7 +1,8 @@
 //! Images, shapes and text boxes: size, position, text wrapping, border, crop, alternative
-//! text, and new shapes. Only DrawingML drawings (`w:drawing`); old VML ones are shown but
-//! not changed.
+//! text, and new shapes. Only DrawingML drawings (`w:drawing`) and the objects with a document
+//! inside; other old VML ones are shown but not changed.
 use super::*;
+use std::borrow::Cow;
 
 const EMU: f32 = 12700.;
 pub(super) const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
@@ -132,7 +133,7 @@ impl Editor {
         for t in &p.chunks {
             if i == s.i && matches!(t.content, RunContent::Object(_)) {
                 let (_, f) = runs(&p.fonts).find(|(a, y)| *a == i && !y.text && y.len == 1)?;
-                return self.root(s.p).find(f.id).filter(|e| e.is("drawing")).map(|e| e.id);
+                return self.root(s.p).find(f.id).filter(|e| e.is("drawing") || embedded::is_object(e)).map(|e| e.id);
             }
             i += t.content.len() as u32;
             if i > s.i {
@@ -141,14 +142,17 @@ impl Editor {
         }
         None
     }
-    fn drawing(&self, id: u32) -> Option<&Elem> {
-        self.root(id).find(id).filter(|e| e.is("drawing"))
+    /// A drawing. An object with a document inside, as if it were a picture (see `embedded`).
+    fn drawing(&self, id: u32) -> Option<Cow<'_, Elem>> {
+        let e = self.root(id).find(id)?;
+        if e.is("drawing") { Some(Cow::Borrowed(e)) } else { embedded::as_drawing(e).map(Cow::Owned) }
     }
     pub fn alt_text(&self, id: u32) -> Option<String> {
-        frame(self.drawing(id)?)?.child("docPr")?.attr("descr")
+        frame(&*self.drawing(id)?)?.child("docPr")?.attr("descr")
     }
     pub fn object_info(&self, id: u32) -> Option<ObjectInfo> {
-        let m = frame(self.drawing(id)?)?;
+        let d = self.drawing(id)?;
+        let m = frame(&d)?;
         let ext = m.child("extent")?;
         let f = figure(m);
         let sp = f.and_then(|f| f.elems().find(|x| x.is("spPr") || x.is("grpSpPr")));
@@ -164,7 +168,7 @@ impl Editor {
             width: from_emu(ext, "cx"),
             height: from_emu(ext, "cy"),
             wrapper: wrapper_of(m),
-            image: f.is_some_and(|f| f.is("pic")),
+            image: f.is_some_and(|f| f.is("pic")) && matches!(d, Cow::Borrowed(_)),
             shape: f.is_some_and(|f| f.is("wsp")),
             border: color_of(ln).map(|c| (ln.map_or(0.75, |l| from_emu(l, "w").max(0.25)), c)),
             fill: color_of(sp),
@@ -188,10 +192,20 @@ impl Editor {
             let (pp, i, mut x) = e.place(p)?;
             open_alternate(&mut x, id);
             let d = x.find_mut(id).ok_or("no se encuentra el objeto")?;
-            f(e, d)?;
+            e.change_drawing(d, f)?;
             e.set_paragraph(pp, i, x);
             Ok(sel)
         })
+    }
+    /// Changes a drawing, or an object with a document inside as if it were a picture.
+    pub(super) fn change_drawing(&mut self, d: &mut Elem, f: impl FnOnce(&mut Editor, &mut Elem) -> R<()>) -> R<()> {
+        if d.is("drawing") {
+            return f(self, d);
+        }
+        let was = embedded::as_drawing(d).ok_or("ese objeto no se puede cambiar aquí")?;
+        let mut now = was.clone();
+        f(self, &mut now)?;
+        embedded::put_back(&mut self.tree, d, &was, &now)
     }
     /// New element with the prefix and namespace of an element that is already there.
     fn elem_as(&mut self, together: &Elem, s: &str) -> Elem {
@@ -270,8 +284,8 @@ impl Editor {
                 let c = e.tree.copy(rpr);
                 run.children.insert(0, Child::E(c));
             }
-            let d = run.elems_mut().find(|x| x.is("drawing")).ok_or("no se encuentra el objeto")?;
-            fit(e, frame_mut(d).ok_or("dibujo no válido")?)?;
+            let d = run.elems_mut().find(|x| x.id == id).ok_or("no se encuentra el objeto")?;
+            e.change_drawing(d, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?))?;
             // Out of the old place.
             if let Some(r) = xa.at_path_mut(&c[..c.len() - 1]) {
                 r.children.retain(|h| !matches!(h, Child::E(x) if x.id == id));
@@ -370,6 +384,9 @@ impl Editor {
     }
     /// Border of an image or outline of a shape; `None` removes it.
     pub fn object_border(&mut self, sel: Selection, id: u32, border: Option<(f32, u32)>) -> R<Selection> {
+        if self.is_embedded(id) {
+            return Err("este objeto no tiene borde".into());
+        }
         self.with_drawing(sel, id, |e, d| {
             let s = frame_mut(d).and_then(figure_mut).and_then(sppr_mut).ok_or("este objeto no tiene borde")?;
             let a = s.elems().find(|x| x.is("xfrm") || x.is("prstGeom")).map_or("a".to_string(), |x| x.prefix().to_string());
@@ -665,7 +682,8 @@ impl Editor {
     }
     /// Bytes of an image and its extension.
     pub fn image_data(&mut self, id: u32) -> Option<(Vec<u8>, String)> {
-        let m = frame(self.drawing(id)?)?;
+        let d = self.drawing(id)?;
+        let m = frame(&d)?;
         let b = figure(m)?.child("blipFill")?.child("blip")?;
         let rel = b.attr("embed")?;
         let part = match self.part_of_id(id) {
@@ -678,7 +696,8 @@ impl Editor {
     }
     /// Text of a shape or a text box, with one paragraph per line.
     pub fn shape_text(&self, id: u32) -> Option<String> {
-        let f = figure(frame(self.drawing(self.text_owner(id))?)?)?;
+        let d = self.drawing(self.text_owner(id))?;
+        let f = figure(frame(&d)?)?;
         let c = f.child("txbx")?.child("txbxContent")?;
         let mut v = vec![];
         for p in c.elems().filter(|x| x.is("p")) {
