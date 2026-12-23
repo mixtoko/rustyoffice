@@ -632,9 +632,11 @@ impl App {
                 }
                 Key::Char('d') => {
                     let (v, _) = self.slides_view().expect("vista");
-                    if v.sel.is_empty() || v.text.is_some() {
+                    if v.sel.is_empty() {
                         self.impress_op(Op::Duplicate);
                     } else {
+                        // Also the one being typed in, and not the whole slide.
+                        v.leave_text();
                         self.duplicate_apart();
                     }
                     return true;

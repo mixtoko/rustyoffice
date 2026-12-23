@@ -232,6 +232,22 @@ mod tests {
     }
 
     #[test]
+    fn duplicating_while_typing_takes_the_box_and_not_the_slide() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        b.app.make(Action::Impress(Op::Shape(0)));
+        b.paint();
+        let shapes = b.app.slides().unwrap().shapes().len();
+        write(&mut b, "a");
+        assert!(b.app.slides().unwrap().text.is_some());
+        b.app.key(Key::Char('d'), Mods { ctrl: true, ..Mods::default() }, None);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        assert_eq!((v.num(), v.shapes().len(), v.sel.len()), (1, shapes + 1, 1));
+    }
+
+    #[test]
     fn saving_leaves_the_cursor_where_it_was() {
         let mut b = Bench::new();
         b.app.new_presentation();

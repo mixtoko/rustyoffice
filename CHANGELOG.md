@@ -10,6 +10,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - In the slides panel and the sorter: undo keeps the slides that were chosen, Ctrl+A chooses them all, Shift with the arrows picks
   several and Ctrl+Shift with the arrows moves them. Clicking on the slide in view leaves its text and shapes, so Delete does not take
   one. Undo shows the slide it changes.
+- Ctrl+D while typing in a shape duplicates the shape, not the whole slide.
 - In a drawing to scale, the object format dialog (F4) shows and takes the real position and size.
 
 ## [0.5.0-alpha] - 2026-12-23
