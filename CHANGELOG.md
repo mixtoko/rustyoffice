@@ -104,6 +104,7 @@ read it. It is almost 1 MB smaller than 0.4.4.
   with thousands of links open in about a second, not in minutes.
 
 ### RustyImpress
+- The names of the layouts are in the language of the interface; they were in Spanish in all of them.
 - **Slide designs**: eight to start from or to give to a presentation, or the one of another presentation; and the colours and fonts
   of the theme can be changed.
 - Presenter console: clicks, clips and the laser pointer work over it, and the notes begin at their first line. The screen no longer
@@ -111,8 +112,7 @@ read it. It is almost 1 MB smaller than 0.4.4.
 - Videos and sounds can start by themselves, loop, go on over the next slides and stop when told.
 - An outline goes from RustyWriter to a presentation and back (File menu).
 - Position and size of an object can be protected (F4), connectors have labels and go round the shapes they join, and the shapes of
-  a
-  group can be animated on their own.
+  a group can be animated on their own.
 - The 57 preset shapes of PowerPoint that were drawn as rectangles have their own outline. Glow, soft edges, inner shadows,
   reflections and fills of groups are drawn, also in PDF and SVG.
 - Kiosk mode (Slide Show > Slide Show Settings): only the timings and the links change the slide, and the show starts again when

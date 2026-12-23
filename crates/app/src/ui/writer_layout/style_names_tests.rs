@@ -14,7 +14,7 @@ impl Drop for Back {
 fn choose(b: &mut Bench, shown: &str) {
     let v = vw(b).styles();
     let i = v.iter().position(|s| s == shown).unwrap_or_else(|| panic!("no {shown} in {v:?}"));
-    b.app.make(Action::Style(i as u8));
+    b.app.make(Action::Style(i as u16));
     b.paint();
 }
 fn current(b: &mut Bench) -> String {

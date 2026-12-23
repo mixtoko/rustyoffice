@@ -490,7 +490,7 @@ impl App {
                     Some(View::Word(v)) => v.heading_style(n as usize)?,
                     _ => return None,
                 };
-                return self.make(Action::Style(i as u8));
+                return self.make(Action::Style(i as u16));
             }
             Do::RemoveList => self.lists_op(lists::Op::Remove),
             Do::Help => self.open_keys_help(),

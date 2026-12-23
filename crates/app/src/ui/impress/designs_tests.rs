@@ -97,3 +97,29 @@ fn colors_and_fonts_by_hand() {
     b.app.make(Action::Undo);
     assert_eq!(accent(&mut b, 0), had);
 }
+
+/// The layouts of a new presentation are shown in the language of the interface.
+#[test]
+fn the_names_of_the_layouts_in_every_language() {
+    use crate::lang::{set_global, Lang};
+    struct Back;
+    impl Drop for Back {
+        fn drop(&mut self) {
+            set_global(Lang::Es);
+        }
+    }
+    let _back = Back;
+    let mut b = bench();
+    let names = |b: &mut Bench| b.app.new_slide_options().into_iter().take(6).map(|c| c.text.to_string()).collect::<Vec<_>>();
+    let own = names(&mut b);
+    set_global(Lang::En);
+    assert_eq!(names(&mut b), ["Title Slide", "Title and Content", "Section Header", "Two Content", "Title Only", "Blank"]);
+    use Lang::*;
+    for l in [De, Fr, It, Pt, PtBr, Ca, Gl, Eu, Nl, Pl] {
+        set_global(l);
+        let same = names(&mut b).iter().zip(&own).filter(|(a, b)| a == b).count();
+        // Two are spelled in Galician as in Spanish, or nearly.
+        assert!(same <= 1, "{l:?}: {:?}", names(&mut b));
+    }
+    assert_eq!(super::layout_name("Azul · En blanco"), "Azul · Pusty");
+}
