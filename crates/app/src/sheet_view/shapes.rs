@@ -25,11 +25,11 @@ fn head(a: (f32, f32), b: (f32, f32), size: f32) -> Vec<(f32, f32)> {
 
 /// The text of a shape bent along its path.
 fn bent(s: &Shape, k: &Warp, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
-    use render::fontwork::{warp, Contours, Options, Run};
+    use render::fontwork::{warp, Contours, Options, Run, MAX_CHARS, MAX_LINES};
     let (turn, lying) = s.letters();
     let (bw, bh) = if lying { (h, w) } else { (w, h) };
     let face = f.find(k.font.as_deref().unwrap_or("Carlito"), s.bold, s.italic);
-    let lines: Vec<Vec<Run>> = s.text.split('\n').take(render::fontwork::MAX_LINES).map(|t| vec![Run { shape: f.shape_text(&face, t), size: s.size * PT * z, style: 0 }]).collect();
+    let lines: Vec<Vec<Run>> = s.text.split('\n').take(MAX_LINES).map(|t| t.char_indices().nth(MAX_CHARS).map_or(t, |x| &t[..x.0])).map(|t| vec![Run { shape: f.shape_text(&face, t), size: s.size * PT * z, style: 0 }]).collect();
     let align = [0., 0.5, 1.][s.across as usize];
     let Some(r) = warp(f, &k.preset, &k.adjust, bw, bh, &lines, Options { align, same_heights: false }) else { return };
     let (sin, cos) = turn.to_radians().sin_cos();

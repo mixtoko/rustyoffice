@@ -171,7 +171,8 @@ impl Editor {
 
     /// The alphabetical index already in the body.
     fn current_index(&self) -> Option<super::contents::Found> {
-        self.find_index("", &is_index)
+        // Its title is one paragraph.
+        self.find_index("", &is_index).map(|z| super::contents::Found { title: z.title.min(1), ..z })
     }
     /// Whether the index there is groups its entries under their letter; `None` without one.
     pub fn alphabetical_index_letters(&self) -> Option<bool> {

@@ -37,10 +37,11 @@ impl Warp {
         let preset = w.attr("prst").filter(|p| *p != "textNoShape")?;
         let adjust = w.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).take(8);
         let ln = run.and_then(|r| r.child("ln")).filter(|l| l.child("noFill").is_none());
+        let num = |n: &Node, k: &str| n.num::<f64>(k).filter(|v| v.is_finite());
         let shadow = run.and_then(|r| r.path(&["effectLst", "outerShdw"])).and_then(|s| {
-            let (far, way) = (s.num::<f64>("dist").unwrap_or(0.) / EMU, (s.num::<f64>("dir").unwrap_or(0.) / 60_000.).to_radians());
-            let alpha = s.children.iter().find_map(|c| c.child("alpha")).and_then(|a| a.num::<f32>("val")).map_or(1., |a| (a / 100_000.).clamp(0., 1.));
-            let far = if far.is_finite() { far.clamp(0., 200.) } else { 0. };
+            let (far, way) = (num(s, "dist").unwrap_or(0.) / EMU, (num(s, "dir").unwrap_or(0.) / 60_000.).to_radians());
+            let alpha = s.children.iter().find_map(|c| c.child("alpha")).and_then(|a| num(a, "val")).map_or(1., |a| (a / 100_000.).clamp(0., 1.) as f32);
+            let far = far.clamp(0., 200.);
             // The colour as it is, without the white that would be seen through it.
             let mut solid = s.clone();
             solid.children.iter_mut().for_each(|c| c.children.retain(|x| !x.is("alpha")));
@@ -50,7 +51,7 @@ impl Warp {
             preset: preset.into(),
             adjust: adjust.filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse::<f64>().ok().filter(|v| v.is_finite())?))).collect(),
             fill: if run.is_some_and(|r| r.child("noFill").is_some()) { None } else { Some(run.and_then(|r| gradient(r, theme)).unwrap_or((color, color))) },
-            outline: ln.and_then(|l| Some((theme.color_dml(l.child("solidFill")?)?, (l.num::<f64>("w").unwrap_or(9525.) / EMU).clamp(0.25, 100.) as f32))),
+            outline: ln.and_then(|l| Some((theme.color_dml(l.child("solidFill")?)?, (num(l, "w").unwrap_or(9525.) / EMU).clamp(0.25, 100.) as f32))),
             shadow,
             font: run.and_then(|r| r.child("latin")).and_then(|l| l.attr("typeface")).filter(|t| !t.starts_with('+') && !t.is_empty()).map(|t| t.chars().take(100).collect()),
         })

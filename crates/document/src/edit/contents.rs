@@ -144,11 +144,13 @@ impl Editor {
         let mut empty = None;
         for x in body.elems().filter(|x| x.is("sdt")) {
             let Some(c) = x.child("sdtContent") else { continue };
+            let g = x.child("sdtPr").and_then(|p| p.child("docPartObj")).and_then(|p| p.child("docPartGallery")).and_then(|g| g.attr("val"));
             if let Some((i, n)) = spanned(c, is) {
                 let title = c.children[..i].iter().rev().take_while(|h| matches!(h, Child::E(x) if x.is("p") && !has_field(x))).count();
+                // A control that is not of an index may have any other text before it.
+                let title = if g.is_some() { title } else { title.min(1) };
                 return Some(Found { parent: c.id, i, n, title, control: true });
             }
-            let g = x.child("sdtPr").and_then(|p| p.child("docPartObj")).and_then(|p| p.child("docPartGallery")).and_then(|g| g.attr("val"));
             if empty.is_none() && !gallery.is_empty() && g.as_deref() == Some(gallery) && !has_field(c) {
                 let title = usize::from(c.children.len() > 1);
                 empty = Some(Found { parent: c.id, i: title, n: c.children.len() - title, title, control: true });

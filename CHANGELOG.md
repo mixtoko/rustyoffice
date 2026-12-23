@@ -10,6 +10,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyWriter: updating an index that is in a content control with other paragraphs before it** could take away the text just before the
+  index. Only the last of them may be its title.
 - Fontwork: a circle was an oval; the gallery shows the text being typed, and the arrows choose the style from it.
 - With a menu or the list of a field open, a shortcut with Ctrl did nothing. It closes it and does what it says.
 - **The title of an alphabetical index is before its field**, not inside, where Word takes it away when it updates it; also in the index

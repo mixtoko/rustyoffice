@@ -809,7 +809,9 @@ impl OdtWriter<'_> {
             if let Some(p) = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)) {
                 let _ = write!(o, " style:parent-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
-            if let Some(p) = s.next.as_deref().filter(|p| self.by_id.contains_key(p)) {
+            // Only a paragraph has another one after it.
+            let next = s.next.as_deref().filter(|_| s.kind == StyleKind::Paragraph);
+            if let Some(p) = next.filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == StyleKind::Paragraph)) {
                 let _ = write!(o, " style:next-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
             if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {

@@ -334,7 +334,7 @@ impl App {
         self.common.recovery.armed = h.is_ok();
         h.is_ok()
     }
-    #[cfg(any(test, feature = "typing"))]
+    #[cfg(feature = "typing")]
     pub(super) fn timer_set(&self) -> bool {
         self.common.recovery.armed
     }

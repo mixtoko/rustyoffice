@@ -357,3 +357,19 @@ fn the_title_of_the_alphabetical_index_stays() {
         assert_eq!(e.alphabetical_index_title(), None);
     }
 }
+
+/// An index at the end of a control with more text: only the paragraph before it may be its title.
+#[test]
+fn the_text_before_an_index_in_a_control_stays() {
+    let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
+    let index = format!("<w:p>{}<w:r><w:instrText> INDEX \\e \", \" </w:instrText></w:r>{}<w:r><w:t>uva, 3</w:t></w:r>{}</w:p>", fc("begin"), fc("separate"), fc("end"));
+    let body = format!("<w:sdt><w:sdtPr/><w:sdtContent>{}{}{}{index}</w:sdtContent></w:sdt>{}", p("Uno"), p("Dos"), p("Tres"), p("Fin"));
+    for title in ["Tres", "Otro"] {
+        let mut e = editor_with(&body);
+        let s = (e.start(), e.start());
+        e.insert_index_entry(s, "uva", "").unwrap();
+        assert_eq!(e.alphabetical_index_title().as_deref(), Some("Tres"));
+        e.insert_alphabetical_index(s, title, false, &|_| Some(1)).unwrap();
+        assert_eq!(texts(&e), ["Uno", "Dos", title, "uva, 1", "Fin"]);
+    }
+}
