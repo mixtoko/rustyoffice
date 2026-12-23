@@ -335,3 +335,21 @@ fn a_text_without_a_box_is_dimmed_in_its_letters() {
     let line = Command::Line { x0: 0., y0: 0., x1: 9., y1: 9., thickness: 1., color: 3, dash: render::Dash::Solid };
     assert_eq!(colours(&[line], &dim).iter().map(of).collect::<Vec<_>>(), [7]);
 }
+
+/// Thousands of effects with the previous one on the same shape: neither hung nor out of memory.
+#[test]
+fn many_effects_on_one_shape_do_not_hang() {
+    for different in [false, true] {
+        let mut b = show(|e, red, _| e.set_effect(0, &[red], Some((Effect::Fade, false))).unwrap());
+        next(&mut b);
+        let step = b.app.show.as_ref().unwrap().step.as_ref().unwrap();
+        let Run::Effects { plays, .. } = &step.run else { panic!() };
+        let one = plays[0].clone();
+        let plays: Vec<Playing> = (0..20_000).map(|k| Playing { since: if different { k as f32 } else { 0. }, ..one.clone() }).collect();
+        let anim = b.app.show.as_ref().unwrap().anim.as_ref().unwrap();
+        let t = testdir::CpuTimer::start();
+        let s = Scene::build(anim, 0, plays, W, H, &mut Painter::default());
+        at(&s, 250.);
+        assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+    }
+}

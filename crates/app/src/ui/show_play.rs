@@ -11,6 +11,8 @@ use render::sprite::{bounds, recoloured, Placement, sprite, Role, Sprite};
 
 /// Moments of an effect looked at to know how far it reaches.
 const SAMPLES: usize = 48;
+/// The most effects played to know that; past it, it is taken to reach the whole screen.
+const MAX_LOOKS: usize = 4_000_000;
 
 /// An effect that is playing.
 #[derive(Clone)]
@@ -314,11 +316,19 @@ impl Actor {
         let mut r: Option<[f32; 4]> = None;
         // With many letters, a few of them tell where all go.
         let step = (self.pieces.len() / 40).max(1);
+        let mut looks = 0;
         for p in self.pieces.iter().step_by(step).chain(self.pieces.last()) {
             let mut times = vec![0f32, f32::INFINITY];
             for x in self.plays.iter().map(|k| &plays[*k]) {
                 let gap = x.tl.text.map_or(0., |t| t.1 * p.index as f32);
                 times.extend((0..=SAMPLES).map(|i| x.since.max(0.) + gap + x.tl.cycle * i as f32 / SAMPLES as f32));
+            }
+            // Effects that go together share their moments.
+            times.light_sort_by(|a, b| a.total_cmp(b));
+            times.dedup();
+            looks += times.len() * self.plays.len();
+            if looks > MAX_LOOKS {
+                return Some([0., 0., fit.screen.0 as f32, fit.screen.1 as f32]);
             }
             for t in times {
                 let s = self.state(p, plays, t);
