@@ -244,6 +244,41 @@ mod tests {
         assert_eq!(rtl(&mut b), Some(false));
     }
     #[test]
+    fn the_cursor_in_text_from_right_to_left() {
+        let mut b = bench();
+        b.app.make(Action::All);
+        // Two words of four letters.
+        b.write("\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{5e2}\u{5d5}\u{5dc}\u{5dd}");
+        let place = |b: &mut Bench, i: usize| {
+            b.paint();
+            let tv = b.app.slides().unwrap().current_text_view().unwrap();
+            super::super::paint::cursor_pos(tv, BodyPos { p: 0, i }).unwrap().0
+        };
+        for rtl in [false, true] {
+            b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(rtl)));
+            // Each letter further to the left than the one before.
+            let xs: Vec<f32> = [0, 2, 4, 6, 8, 9, 11, 13, 15, 17].map(|i| place(&mut b, i)).to_vec();
+            assert!(xs.windows(2).all(|x| x[0] > x[1] + 0.5), "{rtl} {xs:?}");
+            // A click at each place, and past both ends, goes to it.
+            let v = b.app.slides().unwrap();
+            let (id, h) = (v.text.as_ref().unwrap().shape, v.current_text_view().unwrap().checkpoints[0].clone());
+            let y = h.y + h.h / 2.;
+            for (i, x) in [0, 2, 4, 6, 8, 9, 11, 13, 15, 17].into_iter().zip(&xs).skip(1).take(8) {
+                assert_eq!(v.pos_at(id, *x, y).i, i, "{rtl} {xs:?}");
+            }
+            let ends = [v.pos_at(id, xs[9] - 30., y).i, v.pos_at(id, xs[0] + 30., y).i];
+            assert_eq!(ends, if rtl { [17, 0] } else { [0, 17] });
+        }
+        // What is chosen is marked from its left.
+        b.app.make(Action::All);
+        let mut o = vec![];
+        let v = b.app.slides().unwrap();
+        let f = v.shape(v.text.as_ref().unwrap().shape).unwrap().clone();
+        v.text_marks(&mut o, &f);
+        let marks: Vec<f32> = o.iter().filter_map(|c| if let render::Command::Overlay { w, .. } = c { Some(*w) } else { None }).collect();
+        assert!(!marks.is_empty() && marks.iter().all(|w| *w > 0.), "{marks:?}");
+    }
+    #[test]
     fn superscript_with_the_keyboard() {
         let mut b = bench();
         b.app.make(Action::All);

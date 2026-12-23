@@ -107,12 +107,20 @@ impl SlidesView {
         let far = |h: &presentation::Checkpoint| if sy < h.y { h.y - sy } else if sy > h.y + h.h { sy - h.y - h.h } else { 0. };
         let Some(m) = tv.checkpoints.iter().min_by(|a, b| far(a).total_cmp(&far(b))) else { return BodyPos::default() };
         let row: Vec<&presentation::Checkpoint> = tv.checkpoints.iter().filter(|h| h.para == m.para && h.line == m.line).collect();
-        for h in &row {
+        // Past the ends of the line, its start or its end, by the direction of the paragraph.
+        let rtl = tv.paragraphs.get(m.para).is_some_and(|q| q.rtl);
+        let side = |last: bool| if last { row.iter().map(|h| h.end).max() } else { row.iter().map(|h| h.begin).min() }.unwrap_or(0);
+        for (k, h) in row.iter().enumerate() {
             if sx < h.x + h.shape.width * h.size {
-                return BodyPos { p: h.para, i: if sx <= h.x { h.begin } else { h.byte_at(sx - h.x).min(h.end) } };
+                let i = match sx <= h.x {
+                    true if k == 0 => side(rtl),
+                    true => if h.shape.rtl { h.end } else { h.begin },
+                    false => h.byte_at(sx - h.x).min(h.end),
+                };
+                return BodyPos { p: h.para, i };
             }
         }
-        BodyPos { p: m.para, i: row.iter().map(|h| h.end).max().unwrap_or(0) }
+        BodyPos { p: m.para, i: side(!rtl) }
     }
     /// Starts typing in a shape.
     pub(in crate::ui) fn write_to(&mut self, id: u32, pos: Option<BodyPos>, end: BodyPos) {

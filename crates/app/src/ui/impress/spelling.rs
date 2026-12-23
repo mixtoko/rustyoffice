@@ -17,7 +17,7 @@ impl SlidesView {
         let body = self.text.as_ref().filter(|t| t.shape == id).map(|t| t.body);
         let f = self.shape(id)?;
         let tv = bodies(f).find(|t| f.cells.is_empty() || Some(t.body) == body)?;
-        let h = tv.checkpoints.iter().filter(|h| h.para == p.p && h.begin <= p.i && p.i <= h.end).last()?;
+        let h = tv.checkpoints.iter().filter(|h| h.para == p.p && h.begin <= p.i && p.i <= h.end).max_by_key(|h| h.begin)?;
         if h.log.len() != h.shape.text.len() {
             return None;
         }
