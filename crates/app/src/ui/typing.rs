@@ -7,7 +7,8 @@
 //! `csv es csv` and `tsv es tsv` always begin with one. Each of the others is a step:
 //! `t:` types what follows, `k:` presses a key (`^` with Control, `+` with Shift, `!` with Alt),
 //! `c:x,y` clicks, `m:n,x,y,drag` presses the mouse `n` times that far from the cursor and moves
-//! it with the button held, `a:` does what a button does (see `ACTIONS`), `p:` pastes cells (`|`
+//! it with the button held, `z:dx,dy` turns the wheel over the document (`z:^` with Control, `z:+`
+//! with Shift), `a:` does what a button does (see `ACTIONS`), `p:` pastes cells (`|`
 //! between rows), `b:` draws a text box to type in and `s:` saves.
 //!
 //! At the end everything is undone, which leaves what there was, and redone, which leaves what
@@ -112,7 +113,7 @@ impl Typist {
         let start = d.state();
         for (i, s) in lines.take(MAX_STEPS).enumerate() {
             // Not every key is drawn, as when somebody types fast; what is clicked has been.
-            if i % 3 == 0 || s.starts_with(['a', 'b', 'c', 'm']) {
+            if i % 3 == 0 || s.starts_with(['a', 'b', 'c', 'm', 'z']) {
                 d.paint(&mut self.px);
             }
             d.step(s, &path);
@@ -300,6 +301,15 @@ impl Desk {
                 let n: Vec<f32> = v.split(',').map_while(|x| x.parse().ok()).filter(|x: &f32| x.is_finite()).collect();
                 if let [times, dx, dy, drag] = n[..] {
                     self.mouse_near(times.clamp(1., 3.) as u32, (dx, dy), drag);
+                }
+            }
+            "z" => {
+                let d = v.trim_start_matches(['^', '+']);
+                let mods = &v[..v.len() - d.len()];
+                if let Some((dx, dy)) = xy(d) {
+                    let [x, y, w, h] = self.app.content;
+                    self.app.move_to(x + w / 2., y + h / 2.);
+                    self.app.wheel(dx.clamp(-1e5, 1e5) as f64, dy.clamp(-1e5, 1e5) as f64, Mods { ctrl: mods.contains('^'), shift: mods.contains('+'), alt: false });
                 }
             }
             "a" => {
@@ -556,6 +566,12 @@ mod tests {
         }
         for kind in ["docx es docx file", "docx es odt file", "pptx es pptx file", "pptx es odp file", "odg es odg file"] {
             run(&format!("{kind}\nt:año\nk:Enter\nm:2,-8,0,0\nt:é\na:zoom+\nm:3,-4,0,0\nk:^z\nm:1,-30,0,25\nk:Delete\nk:^y"));
+        }
+    }
+    #[test]
+    fn wheel_and_mouse() {
+        for kind in ["docx es docx file", "docx es odt file", "xlsx es xlsx file", "csv es csv", "pptx es pptx file", "odg es odg file"] {
+            run(&format!("{kind}\nz:0,300\nc:300,300\nt:año\nz:^0,-90\nz:^0,-90\nz:0,-120\nm:2,-8,0,30\nz:+0,200\nk:+Down\nz:40,-900\nc:200,200\nt:x\nk:^z"));
         }
     }
     /// Each closed the program or hung it.

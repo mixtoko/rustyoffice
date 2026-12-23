@@ -1500,3 +1500,6 @@ mod draw_tests;
 #[cfg(test)]
 #[path = "master_tests.rs"]
 mod master_tests;
+#[cfg(test)]
+#[path = "impress/first_gesture_tests.rs"]
+mod first_gesture_tests;
