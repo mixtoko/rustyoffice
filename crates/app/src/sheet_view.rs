@@ -97,6 +97,7 @@ pub struct SheetView {
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
+mod as_object;
 pub mod pages;
 mod group;
 mod outline;

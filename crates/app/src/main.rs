@@ -13,6 +13,7 @@ mod clipboard;
 mod clip;
 mod text_field;
 mod component;
+mod embedded;
 mod encrypted;
 mod file_link;
 mod formats;
@@ -717,10 +718,11 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
     if matches!(paper, instance::Paper::Client) {
         return Ok(());
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         if let Some(d) = libreoffice::cache() {
             libreoffice::clear(&d)
         }
+        embedded::clear(c);
     });
     window::component(c, v, saved_theme(), start, socket, |em| listen(paper, em))
 }

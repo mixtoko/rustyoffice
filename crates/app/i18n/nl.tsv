@@ -4204,3 +4204,26 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Begint opnieuw bij inactiviteit (s)
 escribe un tiempo entre 1 y {} segundos	typ een tijd tussen 1 en {} seconden
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In de kioskmodus wisselen klikken en toetsen niet van dia: alleen de tijden en de koppelingen. Esc beëindigt.
+Abrir el objeto	Object openen
+Desde un archivo…	Uit een bestand…
+El documento no trae lo que tiene dentro el objeto	Het document bevat de inhoud van het object niet
+el documento que lo contiene ya no está abierto	het document waar het in staat is niet meer geopend
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Het document waar het in staat is niet meer geopend: sla het op als een ander bestand
+el objeto es demasiado grande	het object is te groot
+el objeto ya no está en el documento	het object staat niet meer in het document
+Elige antes un objeto pulsando en él	Kies eerst een object door erop te klikken
+Este objeto es de otro programa: {}	Dit object is van een ander programma: {}
+Este objeto es un enlace a otro archivo: {}	Dit object is een koppeling naar een ander bestand: {}
+Este objeto lleva dentro un archivo: {}	Dit object bevat een bestand: {}
+Guardado en el documento que lo contiene	Opgeslagen in het document waar het in staat
+Guardar una copia del objeto…	Een kopie van het object opslaan…
+No se ha podido poner en el documento lo que has guardado del objeto	Wat u in het object hebt opgeslagen, kon niet in het document worden gezet
+No se puede abrir: {}	Kan niet openen: {}
+no se puede poner un archivo con contraseña o de otro formato	een bestand met een wachtwoord of in een andere indeling kan niet worden geplaatst
+Objeto	Object
+objeto::Presentación	Presentatie
+Objeto actualizado	Object bijgewerkt
+Objeto de {}	Object in {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice opent de inhoud niet en voert die niet uit. U kunt een kopie opslaan en die met het bijbehorende programma openen, als u de afzender van het document vertrouwt.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	U ziet de laatste afbeelding die ervan is opgeslagen. RustyOffice volgt de koppeling niet.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	alleen teksten, spreadsheets, presentaties en tekeningen kunnen worden ingevoegd

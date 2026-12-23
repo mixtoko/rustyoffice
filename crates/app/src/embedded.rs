@@ -1,0 +1,252 @@
+//! Objects with a document inside: the file one is opened in, who has it, and its picture.
+//!
+//! Opening one leaves its content in a private file of the cache, with the program that has the
+//! object written beside it (`HOLDER`). Saving that file hands its path back to that program
+//! (`RETURN`), which puts what it has now in the document.
+use crate::component::Component;
+use crate::{platform, sheet_view::SheetView};
+use ooxml::embedded::{by_ext, Format, Kind, MAX_BYTES};
+use render::Fonts;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+
+/// What goes before the path of an object that was saved, in the list of files to open.
+pub const RETURN: &str = "+objeto:";
+const HOLDER: &str = "holder";
+
+fn base() -> Option<PathBuf> {
+    crate::libreoffice::cache().map(|d| d.join("embedded"))
+}
+/// The folder of an object, if the file is one: also when nobody has it any longer.
+fn folder_of(p: &Path) -> Option<&Path> {
+    let d = p.parent()?;
+    (d.parent()? == base()?).then_some(d)
+}
+pub fn is_child(p: &Path) -> bool {
+    folder_of(p).is_some()
+}
+/// The program that has the object of a file, while it has it.
+pub fn holder(p: &Path) -> Option<Component> {
+    let s = std::fs::read_to_string(folder_of(p)?.join(HOLDER)).ok()?;
+    Component::from_id(&s)
+}
+/// Leaves a content in a file to open it. `title` is what is shown of its name.
+pub fn leave(b: &[u8], f: &Format, title: &str, holder: Component) -> std::io::Result<PathBuf> {
+    static N: AtomicU32 = AtomicU32::new(0);
+    let base = base().ok_or_else(|| std::io::Error::other("no hay carpeta de caché"))?;
+    let d = base.join(format!("{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
+    let _ = std::fs::remove_dir_all(&d);
+    platform::private_dir(&d)?;
+    let name = ooxml::embedded::clean_name(title);
+    let p = d.join(format!("{}.{}", if name.is_empty() { "objeto" } else { &name }, f.ext));
+    std::fs::write(&p, b)?;
+    platform::make_private(&p);
+    std::fs::write(d.join(HOLDER), holder.id())?;
+    Ok(p)
+}
+/// Whoever has the object closes: what is saved in the file no longer goes anywhere.
+pub fn release(p: &Path) {
+    if let Some(d) = folder_of(p) {
+        let _ = std::fs::remove_file(d.join(HOLDER));
+    }
+}
+/// The file was closed.
+pub fn remove(p: &Path) {
+    if let Some(d) = folder_of(p) {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+/// As a program starts: nobody has the objects it had when it ended, and old files go.
+pub fn clear(own: Component) {
+    let Some(d) = base().and_then(|b| std::fs::read_dir(b).ok()) else { return };
+    for d in d.flatten().filter(|d| d.file_type().is_ok_and(|t| t.is_dir())).map(|d| d.path()) {
+        let mark = d.join(HOLDER);
+        if std::fs::read_to_string(&mark).is_ok_and(|s| s == own.id()) {
+            let _ = std::fs::remove_file(&mark);
+        }
+        let age = std::fs::metadata(&d).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+        if !mark.exists() && age.is_some_and(|t| t.as_secs() > 86_400) {
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+}
+/// What is handed to a program to tell it that an object was saved.
+pub fn message(p: &Path) -> PathBuf {
+    let mut m = std::ffi::OsString::from(RETURN);
+    m.push(p);
+    m.into()
+}
+/// The file such a message is about.
+pub fn returned(p: &Path) -> Option<PathBuf> {
+    let b = platform::path_to_bytes(p)?;
+    platform::path_from_bytes(b.strip_prefix(RETURN.as_bytes())?).filter(|p| is_child(p))
+}
+/// Of ours, also the empty one that only asks whether there is somebody.
+pub fn is_message(p: &Path) -> bool {
+    p.as_os_str().as_encoded_bytes().starts_with(RETURN.as_bytes())
+}
+/// Whether there is nothing else to open: the window does not come forward for them.
+pub fn only_returned(v: &[PathBuf]) -> bool {
+    !v.is_empty() && v.iter().all(|p| is_message(p))
+}
+
+fn odf_kind(k: Kind) -> odf::Kind {
+    match k {
+        Kind::Text => odf::Kind::Text,
+        Kind::Sheet => odf::Kind::Sheet,
+        Kind::Slides => odf::Kind::Presentation,
+        Kind::Drawing => odf::Kind::Drawing,
+    }
+}
+/// A new one, with nothing in it.
+pub fn blank(k: Kind) -> Result<(Vec<u8>, Format), String> {
+    let b = crate::formats::blank(odf_kind(k))?;
+    let (b, ext) = match k {
+        Kind::Text => (b, "docx"),
+        Kind::Sheet => (b, "xlsx"),
+        Kind::Slides => (b, "pptx"),
+        Kind::Drawing => (odf::slides::from_pptx_drawing(&b)?.bytes, "odg"),
+    };
+    Ok((b, by_ext(ext).ok_or("no se ha podido leer")?))
+}
+/// A file as an object: as it is if it can be inside another, or else translated.
+pub fn from_file(p: &Path) -> Result<(Vec<u8>, Format), String> {
+    const FOREIGN: &str = "solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos";
+    let m = std::fs::metadata(p).map_err(|e| e.to_string())?;
+    if !m.is_file() || m.len() > MAX_BYTES as u64 {
+        return Err("el objeto es demasiado grande".into());
+    }
+    let b = std::fs::read(p).map_err(|e| e.to_string())?;
+    if let Some(f) = ooxml::embedded::format(&b) {
+        return Ok((b, f));
+    }
+    if p.extension().is_some_and(|e| ["csv", "tsv", "tab"].iter().any(|x| e.eq_ignore_ascii_case(x))) {
+        let o = spreadsheet::csv::detect(&b).0;
+        let (l, mut e) = spreadsheet::csv::import(&b, &o, &p.file_stem().unwrap_or_default().to_string_lossy())?;
+        return Ok((e.bytes(&l)?, by_ext("xlsx").ok_or(FOREIGN)?));
+    }
+    let k = match crate::formats::kind(p) {
+        Some(odf::Kind::Text) => Kind::Text,
+        Some(odf::Kind::Sheet) => Kind::Sheet,
+        Some(odf::Kind::Presentation) => Kind::Slides,
+        _ => return Err(FOREIGN.into()),
+    };
+    let b = crate::formats::read(p).map_err(|e| crate::formats::foreign(&e).unwrap_or(e))?.0;
+    match ooxml::embedded::format(&b) {
+        Some(f) if f.kind == k => Ok((b, f)),
+        _ => Err(FOREIGN.into()),
+    }
+}
+
+/// How an object looks: its PNG and its size in points.
+pub struct Look {
+    pub png: Vec<u8>,
+    pub size: (f32, f32),
+}
+/// Paints a content. `before` is the one it takes the place of, to show the same part of it.
+pub fn look(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Result<Look, String> {
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| paint(b, f, before, fonts)));
+    r.unwrap_or_else(|_| Err("no se ha podido leer".into()))
+}
+fn as_ooxml(b: &[u8], f: &Format) -> Result<Vec<u8>, String> {
+    if !f.is_odf() {
+        return Ok(b.to_vec());
+    }
+    Ok(match f.kind {
+        Kind::Text => odf::text::to_docx(b),
+        Kind::Sheet => odf::sheets::to_xlsx(b),
+        Kind::Slides | Kind::Drawing => odf::slides::to_pptx(b),
+    }?
+    .bytes)
+}
+fn paint(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Result<Look, String> {
+    let x = as_ooxml(b, f)?;
+    let e = |e: ooxml::Error| e.to_string();
+    let (mut commands, area) = match f.kind {
+        Kind::Text => {
+            let mut q = ooxml::Package::from_bytes(x).map_err(e)?;
+            let d = document::Document::from_package(&mut q).map_err(e)?;
+            let mut pages = vec![];
+            let _ = layout::layout_first(&d, fonts, 1, &mut pages);
+            let p = match pages.into_iter().next() {
+                Some(p) => p,
+                None => layout::layout(&d, fonts).into_iter().next().ok_or("no se ha podido leer")?,
+            };
+            let [top, right, bottom, left] = p.margin;
+            let (w, h) = ((p.width - left - right).max(20.), (p.height - top - bottom).max(20.));
+            // As tall as what it has, up to the page.
+            let end = render::sprite::bounds(&p.commands.iter().filter(|c| within(c, top, top + h)).cloned().collect::<Vec<_>>()).map_or(0., |b| b[3] - top);
+            (p.commands, [left, top, w, end.clamp(28., h)])
+        }
+        Kind::Sheet => {
+            let read = |x: Vec<u8>| -> Result<spreadsheet::Workbook, String> {
+                let mut q = ooxml::Package::from_bytes(x).map_err(e)?;
+                spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).map_err(e)
+            };
+            let old = before.and_then(|b| read(as_ooxml(b, &ooxml::embedded::format(b)?).ok()?).ok());
+            let shown = shown_cells(&x);
+            let (c, w, h) = SheetView::as_object(read(x)?, shown, old, fonts).ok_or("no se ha podido leer")?;
+            (c, [0., 0., w, h])
+        }
+        Kind::Slides | Kind::Drawing => {
+            let mut e = presentation::edit::Editor::new(x)?;
+            let p = e.draw(0, fonts)?.0;
+            let all = [0., 0., p.width, p.height];
+            // The page of a drawing is not part of it.
+            let area = match f.kind {
+                Kind::Drawing => render::sprite::bounds(&p.commands).filter(|b| b[2] - b[0] > 1. && b[3] - b[1] > 1.).map_or(all, |b| [b[0].max(0.), b[1].max(0.), b[2].min(p.width) - b[0].max(0.), b[3].min(p.height) - b[1].max(0.)]),
+                _ => all,
+            };
+            (p.commands, area)
+        }
+    };
+    render::for_paper(&mut commands);
+    let png = crate::ui::clip_io::paint_png(&commands, area, 72.).ok_or("no se ha podido leer")?;
+    Ok(Look { png, size: (area[2], area[3]) })
+}
+/// Whether something is in the body of the page, and not in its header or footer.
+fn within(c: &render::Command, top: f32, bottom: f32) -> bool {
+    render::sprite::bounds(std::slice::from_ref(c)).is_none_or(|b| b[1] < bottom && b[3] > top + 1.)
+}
+/// The cells a workbook says it shows when it is inside another document.
+fn shown_cells(x: &[u8]) -> Option<spreadsheet::Range> {
+    let mut q = ooxml::Package::from_bytes(x.to_vec()).ok()?;
+    let part = q.primary().ok()?;
+    spreadsheet::Range::read(&q.xml(&part).ok()?.child("oleSize")?.attr("ref")?.replace('$', ""))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_for_an_object_says_who_has_it() {
+        let f = by_ext("xlsx").unwrap();
+        let p = leave(b"PK", &f, "Objeto de ../Informe: 1", Component::Writer).unwrap();
+        assert!(is_child(&p) && p.file_name().unwrap().to_string_lossy().ends_with("Informe 1.xlsx"), "{p:?}");
+        assert_eq!(holder(&p), Some(Component::Writer));
+        assert_eq!(returned(&message(&p)), Some(p.clone()));
+        // Only what is ours comes back.
+        assert_eq!(returned(Path::new("+objeto:/etc/passwd")), None);
+        assert_eq!(returned(&p), None);
+        release(&p);
+        assert!(holder(&p).is_none() && is_child(&p) && p.exists());
+        remove(&p);
+        assert!(!p.exists());
+        assert!(!is_child(Path::new("/tmp/a.xlsx")) && holder(Path::new("/a")).is_none());
+    }
+
+    #[test]
+    fn every_kind_has_a_picture_even_blank() {
+        let mut fonts = Fonts::default();
+        for k in [Kind::Text, Kind::Sheet, Kind::Slides, Kind::Drawing] {
+            let (b, f) = blank(k).unwrap();
+            assert_eq!(f.kind, k);
+            assert_eq!(ooxml::embedded::format(&b), Some(f));
+            let l = look(&b, &f, None, &mut fonts).unwrap();
+            assert!(l.size.0 > 20. && l.size.1 > 20. && l.png.starts_with(b"\x89PNG"), "{k:?} {:?}", l.size);
+        }
+        let docx = by_ext("docx").unwrap();
+        assert!(look(b"PK broken", &docx, None, &mut fonts).is_err());
+    }
+}

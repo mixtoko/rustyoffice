@@ -404,3 +404,17 @@ Mayús+
 Retroceso
 menú
 índice
+Adobe Acrobat
+AutoCAD
+ChemDraw
+CorelDRAW
+Foxit
+MathType
+Microsoft Equation
+Microsoft Excel
+Microsoft PowerPoint
+Microsoft Project
+Microsoft Visio
+Microsoft Word
+Origin
+LibreOffice

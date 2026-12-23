@@ -686,6 +686,8 @@ impl App {
                         // A chart has its dialog, as with a double click.
                         if let Some(a) = crate::ui::dialog::edit_chart().order.filter(|_| self.chosen_chart()) {
                             self.make(a);
+                        } else if !self.object_choices().is_empty() {
+                            self.embedded_op(crate::ui::embedded::Op::Open);
                         }
                         return true;
                     };

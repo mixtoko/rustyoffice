@@ -86,7 +86,7 @@ impl SheetView {
         Some(overlay::PageLayout { areas: areas.collect(), scale: k })
     }
     /// Up to where there is something to show, counting what spills out of its cell.
-    fn content_range(&self, h: &Arc<Sheet>, f: &mut Fonts) -> Option<Range> {
+    pub(super) fn content_range(&self, h: &Arc<Sheet>, f: &mut Fonts) -> Option<Range> {
         let (mut fi, mut co): (Option<u32>, Option<u32>) = (None, None);
         let mut until = |a: u32, b: u32| (fi, co) = (fi.max(Some(a)), co.max(Some(b)));
         let all = Range { f0: 0, c0: 0, f1: h.used.0.min(MAX_ROWS - 1), c1: h.used.1.min(MAX_COLS - 1) };

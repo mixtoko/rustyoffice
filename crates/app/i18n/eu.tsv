@@ -4204,3 +4204,26 @@ Modo quiosco	Kiosko modua
 Vuelve al principio sin uso (s)	Hasierara itzultzen da erabili gabe (s)
 escribe un tiempo entre 1 y {} segundos	idatzi 1 eta {} segundo arteko denbora bat
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Kiosko moduan klikek eta teklek ez dute diapositiba aldatzen: denborek eta estekek bakarrik. Esc sakatuta amaitzen da.
+Abrir el objeto	Ireki objektua
+Desde un archivo…	Fitxategi batetik…
+El documento no trae lo que tiene dentro el objeto	Dokumentuak ez dakar objektuaren edukia
+el documento que lo contiene ya no está abierto	hura daukan dokumentua ez dago jada irekita
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Hura daukan dokumentua ez dago jada irekita: gorde beste fitxategi batean
+el objeto es demasiado grande	objektua handiegia da
+el objeto ya no está en el documento	objektua ez dago jada dokumentuan
+Elige antes un objeto pulsando en él	Aukeratu lehenengo objektu bat, haren gainean klik eginda
+Este objeto es de otro programa: {}	Objektu hau beste programa batena da: {}
+Este objeto es un enlace a otro archivo: {}	Objektu hau beste fitxategi baterako esteka da: {}
+Este objeto lleva dentro un archivo: {}	Objektu honek fitxategi bat dauka barruan: {}
+Guardado en el documento que lo contiene	Hura daukan dokumentuan gordeta
+Guardar una copia del objeto…	Gorde objektuaren kopia bat…
+No se ha podido poner en el documento lo que has guardado del objeto	Ezin izan da dokumentuan jarri objektuan gorde duzuna
+No se puede abrir: {}	Ezin da ireki: {}
+no se puede poner un archivo con contraseña o de otro formato	ezin da pasahitza duen edo beste formatu bateko fitxategirik jarri
+Objeto	Objektua
+objeto::Presentación	Aurkezpena
+Objeto actualizado	Objektua eguneratuta
+Objeto de {}	{} dokumentuko objektua
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOfficek ez du barruan daramana irekitzen, ezta exekutatzen ere. Kopia bat gorde eta bere programarekin ireki dezakezu, dokumentua bidali dizunaz fidatzen bazara.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Hartaz gorde zen azken irudia ikusten da. RustyOfficek ez dio estekari jarraitzen.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	testuak, kalkulu-orriak, aurkezpenak eta marrazkiak soilik txerta daitezke
