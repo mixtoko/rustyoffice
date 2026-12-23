@@ -7,6 +7,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
+- **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
+  shapes in sheets and of new charts; turned shapes in XLSX and ODS; dates, times and vertical text in ODP; and the lines of
+  justified text in ODT. The `_x000D_` of Excel is not seen in ODS, and scenarios are not printed.
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
   however much they are enlarged. A drawing with 3,000 ellipses makes a PDF four times smaller.
 ### RustyImpress and RustyDraw
