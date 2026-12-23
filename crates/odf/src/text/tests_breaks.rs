@@ -229,7 +229,10 @@ fn seen(odt: &[u8], accept: bool) -> (Vec<String>, usize) {
                     *tables += 1;
                     t.rows.iter().flat_map(|r| &r.cells).for_each(|c| walk(&c.blocks, v, tables));
                 }
-                Block::Index(x) => walk(&x.blocks, v, tables),
+                Block::Index(x) => {
+                    walk(&x.title, v, tables);
+                    walk(&x.blocks, v, tables);
+                }
                 Block::Open(_) | Block::Close(_) => {}
             }
         }
@@ -293,6 +296,35 @@ fn one_region(region: &str, body: &str) -> Vec<u8> {
 }
 fn part(b: &[u8]) -> String {
     String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap().to_vec()).unwrap()
+}
+
+/// An index deleted whole goes away with the text around it, and a heading deleted alone is still one.
+#[test]
+fn a_deleted_index_and_a_deleted_heading() {
+    let index = "<text:table-of-content text:name=\"T\"><text:table-of-content-source text:outline-level=\"3\"/><text:index-body><text:index-title text:name=\"H\"><text:p>Index</text:p></text:index-title><text:p>first</text:p><text:p>second</text:p></text:index-body></text:table-of-content>";
+    let b = one_region(&format!("<text:p>two</text:p>{index}<text:p/>"), &format!("<text:p>one</text:p><text:p>{C1}four</text:p>"));
+    // In Writer the paragraph with the end of its field stays, empty.
+    check_seen(&b, (&["one", "", "four"], 0), (&["one", "two", "Index", "first", "second", "four"], 0));
+    let live = part(&saved(&b));
+    let live = live.split("</text:tracked-changes>").nth(1).unwrap();
+    assert!(!live.contains("table-of-content") && live.matches("<text:p").count() == 2, "{live}");
+    let b = one_region("<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">title</text:h>", &format!("<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">{C1}</text:h>"));
+    let region = part(&saved(&b)).split("</text:deletion>").next().unwrap().to_string();
+    assert!(region.contains("<text:h "), "{region}");
+}
+
+/// An insertion with notes and a table is one: with an end inside the note, or one for each cell,
+/// LibreOffice left them there when it was rejected.
+#[test]
+fn an_insertion_with_a_note_and_a_table() {
+    let note = "<text:note text:id=\"n\" text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body><text:p>n</text:p></text:note-body></text:note>";
+    let b = file(&inserted(1, "Ana"), &format!("<text:p>one<text:change-start text:change-id=\"c1\"/>x{note}y</text:p>{TABLE}<text:p>z<text:change-end text:change-id=\"c1\"/>two</text:p>"));
+    check_seen(&b, (&["onex[n]y", "a", "b", "ztwo"], 1), (&["onetwo"], 0));
+    let s = part(&saved(&b));
+    for inside in ["text:note-body", "table:table"] {
+        let x = s.split(&format!("<{inside}")).nth(1).unwrap().split(&format!("</{inside}>")).next().unwrap();
+        assert!(!x.contains("text:change"), "{x}");
+    }
 }
 
 /// The columns of a section that was deleted cannot be put back: it is said.

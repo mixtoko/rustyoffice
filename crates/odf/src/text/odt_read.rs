@@ -1466,13 +1466,16 @@ impl<'a> Reader<'a> {
             }
         }
         // An insertion that goes on in the next paragraph has also this end.
-        let mark = self.open.last().and_then(|o| self.changes.get(&o.0)?.child("text:insertion")).map(|d| {
-            let (author, date) = who(d);
-            Box::new(Mark { kind: ChangeKind::Insertion, author, date })
-        });
+        let mark = self.insertion();
         let mut p = Paragraph { style, pp, pc, list, ins, before, mark };
         super::typography::odt_word_letters(&mut p);
         p
+    }
+
+    /// The insertion that is open, if there is one.
+    fn insertion(&self) -> Option<Box<Mark>> {
+        let (author, date) = who(self.changes.get(&self.open.last()?.0)?.child("text:insertion")?);
+        Some(Box::new(Mark { kind: ChangeKind::Insertion, author, date }))
     }
 
     /// The level and the indents of a paragraph.
@@ -2327,7 +2330,7 @@ impl<'a> Reader<'a> {
         }
     }
     fn row(&mut self, f: &'a E, header: bool, pending: &mut Vec<(u32, u32)>) -> Row {
-        let mut row = Row { header: header, ..Default::default() };
+        let mut row = Row { header, mark: self.insertion(), ..Default::default() };
         if let Some(p) = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties")) {
             row.height = p.attr("style:row-height").and_then(length).map(|a| (a, true)).or_else(|| p.attr("style:min-row-height").and_then(length).map(|a| (a, false)));
             row.cant_split = p.attr("fo:keep-together") == Some("always");

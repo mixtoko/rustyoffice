@@ -1060,7 +1060,7 @@ impl OdtWriter<'_> {
             }
         };
         for (k, b) in bs.iter().enumerate() {
-            let followed = matches!(bs.get(k + 1), Some(Block::P(_)));
+            let followed = super::deletions::insertion_goes_on(bs, k);
             let of_style = match b {
                 Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
                 _ => None,
@@ -1078,6 +1078,14 @@ impl OdtWriter<'_> {
                         self.paragraph(p, o)
                     }
                     Block::T(t) if super::floating_tables::hangs(bs, k) => self.floating_table(t),
+                    // It goes in the insertion that starts in the paragraph before it.
+                    Block::T(t) if self.end_inserted.is_some() => {
+                        let open = self.end_inserted.take();
+                        if let [Block::T(t)] = &super::deletions::unmarked(&[Block::T(t.clone())])[..] {
+                            self.table(t, o);
+                        }
+                        self.end_inserted = open;
+                    }
                     Block::T(t) => self.table(t, o),
                     Block::Index(x) => self.index(x, o),
                     Block::Open(s) => self.open_section(s, o),
@@ -1227,7 +1235,7 @@ impl OdtWriter<'_> {
             let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
         }
         o.push_str(&start);
-        if ins.iter().any(|i| matches!(i, Ins::DeletedBreak(_))) {
+        if ins.iter().any(|i| matches!(i, Ins::ChangeStart { kind: ChangeKind::Deleted, .. })) {
             let mut l = Look::of(p);
             (l.pp.page_break_before, l.pp.drop_cap) = (None, None);
             self.here = Some(l);
@@ -1327,7 +1335,7 @@ impl OdtWriter<'_> {
 
     /// What a deletion had, as it was. `now` is how its first paragraph was, and the last one after.
     fn region(&mut self, ins: &[Ins], now: &mut Option<Look>) -> String {
-        let saved = (self.master_page.take(), self.brk.take(), self.insertion.take(), self.end_inserted.take(), self.object.take());
+        let saved = (self.master_page.take(), self.brk.take(), self.end_inserted.take(), self.object.take());
         let (format, around, floating) = (std::mem::take(&mut self.format_end), std::mem::take(&mut self.around), std::mem::take(&mut self.floating));
         let followed = std::mem::take(&mut self.followed);
         let mut b = String::new();
@@ -1355,16 +1363,18 @@ impl OdtWriter<'_> {
             v.push(Block::P(p));
             self.blocks(&v, &mut b);
         } else {
-            b.push_str("<text:p>");
-            self.inline(ins, &mut b);
-            b.push_str("</text:p>");
+            // LibreOffice gives its style to the paragraph, if nothing else is left of it.
+            let l = Look { list: None, ..now.clone().unwrap_or_default() };
+            self.paragraph(&l.paragraph(ins.to_vec()), &mut b);
         }
-        (self.master_page, self.brk, self.insertion, self.end_inserted, self.object) = saved;
+        (self.master_page, self.brk, self.end_inserted, self.object) = saved;
         (self.format_end, self.around, self.floating, self.followed) = (format, around, floating, followed);
         b
     }
 
     fn inline(&mut self, ins: &[Ins], o: &mut String) {
+        // One that is open around a note does not end in it.
+        let around = self.insertion.take();
         let mut spacing = true;
         let mut open = super::forms::Open::default();
         // How the deleted text was: its breaks change it.
@@ -1724,7 +1734,7 @@ impl OdtWriter<'_> {
             }
         }
         open.close_all(o);
-        if let Some(n) = self.insertion.take() {
+        if let Some(n) = std::mem::replace(&mut self.insertion, around) {
             let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
         }
     }
