@@ -4705,6 +4705,17 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Salva come immagine…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Alcune formattazioni condizionali o convalide sono in troppi pezzi: non hanno seguito le celle.
 {} con fórmula	{} con formula
+menú::Sección	Sezione
+Añadir una sección…	Aggiungi sezione…
+Sección nueva	Nuova sezione
+Sección predeterminada	Sezione predefinita
+Sección sin título	Sezione senza titolo
+ahí ya empieza una sección	lì inizia già una sezione
+esta diapositiva no está en ninguna sección	questa diapositiva non è in nessuna sezione
+Subir la sección	Sposta su la sezione
+Bajar la sección	Sposta giù la sezione
+Quitar la sección sin sus diapositivas	Rimuovi la sezione, non le diapositive
+Eliminar la sección y sus diapositivas	Elimina la sezione e le sue diapositive
 El filtro que hay no cabe aquí: al aceptar se cambia por este.	Il filtro attuale non entra qui: confermando viene sostituito da questo.
 Elige al menos una columna y su condición	Scegli almeno una colonna e la sua condizione
 Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel vedrà queste righe, ma non le condizioni: non sa unire così più colonne

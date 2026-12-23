@@ -4705,6 +4705,17 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El
 Guardar como imagen…	Desa com a imatge…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hi ha formats condicionals o validacions en massa trossos: no han anat amb les cel·les.
 {} con fórmula	{} amb fórmula
+menú::Sección	Secció
+Añadir una sección…	Afig una secció…
+Sección nueva	Secció nova
+Sección predeterminada	Secció predeterminada
+Sección sin título	Secció sense títol
+ahí ya empieza una sección	ací ja comença una secció
+esta diapositiva no está en ninguna sección	esta diapositiva no és en cap secció
+Subir la sección	Puja la secció
+Bajar la sección	Baixa la secció
+Quitar la sección sin sus diapositivas	Lleva la secció sense les diapositives
+Eliminar la sección y sus diapositivas	Elimina la secció i les seues diapositives
 El filtro que hay no cabe aquí: al aceptar se cambia por este.	El filtre que hi ha no hi cap: en acceptar es canvia per aquest.
 Elige al menos una columna y su condición	Tria almenys una columna i la seva condició
 Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	L’Excel veurà aquestes files, però no les condicions: no sap unir així diverses columnes

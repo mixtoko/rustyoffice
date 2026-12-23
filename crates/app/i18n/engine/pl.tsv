@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	Pominięto formatowanie niektór
 Las formas y dibujos de LibreOffice no se ven.	Kształty i rysunki LibreOffice nie są wyświetlane.
 Algún gráfico es de un tipo que no se puede mostrar.	Jeden z wykresów jest typu, którego nie można wyświetlić.
 Hay demasiados gráficos: faltan algunos.	Jest za dużo wykresów: niektórych brakuje.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Jakiś filtr ma za dużo warunków: zostały usunięte, a wiersze pozostają bez zmian.
 Las imágenes incrustadas en un ODS plano no se ven.	Obrazy osadzone w płaskim pliku ODS nie są wyświetlane.
 Algún rango con nombre no se pudo traducir.	Nie udało się przekształcić jednego z nazwanych zakresów.
 Falta alguna imagen dentro del archivo.	W pliku brakuje obrazu.
@@ -1148,9 +1149,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Tekst wokół numeru przypisów jest za długi lub ma obok cyfry: nie jest odczytywany.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Nad komórkami jest za dużo obiektów: brakuje niektórych.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Nad komórkami jest za dużo obiektów: po ponownym otwarciu pliku ODS niektórych zabraknie.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Czcionka zawarta w dokumencie jest skompresowana w sposób, który nie jest odczytywany: nie zostanie z nim zapisana.
 Son demasiadas condiciones	Za dużo warunków
 Hay texto eliminado que no se ha podido leer.	Nie udało się odczytać części usuniętego tekstu.
 Una sección con columnas se queda en una sola columna.	Sekcja z kolumnami pozostaje z jedną kolumną.
+ahí ya empieza una sección	tam już zaczyna się sekcja
+aquí no hay ninguna sección	tu nie ma żadnej sekcji
+no hay ninguna diapositiva	nie ma żadnych slajdów
 hay partes del archivo que no se conocen y se pierden	części pliku nie są rozpoznawane i zostaną utracone
 la protección del documento se pierde	ochrona dokumentu zostanie utracona
 las formas agrupadas quedan sueltas	zgrupowane kształty zostaną rozgrupowane

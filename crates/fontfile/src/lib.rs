@@ -15,7 +15,7 @@ mod type1;
 mod write;
 
 pub use cff::Cff;
-pub use eot::{unwrap as from_eot, wrap as to_eot};
+pub use eot::{compressed as is_compressed_eot, unwrap as from_eot, wrap as to_eot};
 pub use outline::{Matrix, Outline, Pen, Point, MAX_POINTS};
 pub use truetype::TrueType;
 pub use type1::Type1;
@@ -115,16 +115,28 @@ impl Program {
 }
 
 /// Whether the owner of a font lets it go inside documents (`fsType` of its `OS/2` table): not if it
-/// is restricted, nor if only its bitmaps may. One that says nothing may.
+/// is restricted, nor if only its bitmaps may. One that says nothing may, and a collection if all
+/// of its own may.
 pub fn may_be_carried(b: &[u8]) -> bool {
-    let short = |i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?));
-    let kind = || {
-        let e = (0..short(4)? as usize).map(|i| 12 + 16 * i).take_while(|i| i + 16 <= b.len()).find(|i| b[*i..].starts_with(b"OS/2"))?;
-        let at = (short(e + 8)? as usize) << 16 | short(e + 10)? as usize;
-        short(at.checked_add(8)?)
+    let short = |i: usize| Some(u16::from_be_bytes(b.get(i..i.checked_add(2)?)?.try_into().ok()?));
+    let long = |i: usize| Some((short(i)? as usize) << 16 | short(i.checked_add(2)?)? as usize);
+    // The font that starts there.
+    let may = |from: usize| {
+        let kind = || {
+            let first = from.checked_add(12)?;
+            let e = (0..short(from.checked_add(4)?)? as usize).map(|i| first.saturating_add(16 * i)).take_while(|i| *i < b.len()).find(|i| b[*i..].starts_with(b"OS/2"))?;
+            short(long(e.checked_add(8)?)?.checked_add(8)?)
+        };
+        // The least restrictive of those it says counts.
+        kind().is_none_or(|k| k & 0xE != 2 && k & 0x200 == 0)
     };
-    // The least restrictive of those it says counts.
-    kind().is_none_or(|k| k & 0xE != 2 && k & 0x200 == 0)
+    /// Those of a collection that are looked at: one with more is not carried.
+    const MOST: usize = 64;
+    if !b.starts_with(b"ttcf") {
+        return may(0);
+    }
+    let n = long(8).unwrap_or(0);
+    n <= MOST && (0..n).filter_map(|i| long(12 + 4 * i)).all(may)
 }
 
 /// A font of a document written again with what is used of it here: outlines, characters,

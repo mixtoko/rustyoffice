@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	Errenkada huts batzuen formatua 
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice-ren formak eta marrazkiak ez dira ikusten.
 Algún gráfico es de un tipo que no se puede mostrar.	Diagramaren bat erakutsi ezin den mota batekoa da.
 Hay demasiados gráficos: faltan algunos.	Diagrama gehiegi daude: batzuk falta dira.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Iragazkiren batek baldintza gehiegi ditu: kendu egin dira, eta errenkadak zeuden bezala geratzen dira.
 Las imágenes incrustadas en un ODS plano no se ven.	ODS lau batean kapsulatutako irudiak ez dira ikusten.
 Algún rango con nombre no se pudo traducir.	Izendun barrutiren bat ezin izan da bihurtu.
 Falta alguna imagen dentro del archivo.	Irudiren bat falta da fitxategiaren barruan.
@@ -1148,9 +1149,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Oharren zenbakiaren inguruko testua luzeegia da edo zifrak ditu ondoan: ez da irakurtzen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Objektu gehiegi daude gelaxken gainean: batzuk falta dira.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Objektu gehiegi daude gelaxken gainean: ODSa berriro irekitzean batzuk faltako dira.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat irakurtzen ez den modu batean konprimituta dago: ez da harekin gordetzen.
 Son demasiadas condiciones	Baldintza gehiegi dira
 Hay texto eliminado que no se ha podido leer.	Ezabatutako testu bat ezin izan da irakurri.
 Una sección con columnas se queda en una sola columna.	Zutabeak dituen sekzio bat zutabe bakarrean geratzen da.
+ahí ya empieza una sección	hor hasten da jada atal bat
+aquí no hay ninguna sección	hemen ez dago atalik
+no hay ninguna diapositiva	ez dago diapositibarik
 hay partes del archivo que no se conocen y se pierden	fitxategiaren zati batzuk ez dira ezagutzen eta galdu egiten dira
 la protección del documento se pierde	dokumentuaren babesa galdu egiten da
 las formas agrupadas quedan sueltas	taldekatutako formak bereizita geratzen dira

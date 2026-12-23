@@ -10,7 +10,7 @@ use crate::ui::data_tools::{Group, Tool as Dt};
 use crate::ui::objects::Ask;
 use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
-use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, OpX, SnapCmd};
+use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, OpX, SectionCmd, SnapCmd};
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
 use crate::ui::lists::Op as Li;
@@ -535,7 +535,11 @@ const DATA_CALC: &[Row] = &[
 ];
 const SLIDE_IMPRESS: &[Row] = &[
     Always("Diapositiva nueva", "Ctrl+M", im(Im::NewSlideMenu)), Always("Duplicar", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar", "", im(Im::DeleteSlide)), Always("Mostrar u ocultar", "", im(Im::Hide)), Line,
-    Always("Subir un puesto", "Ctrl+Mayús+Arriba", deck(DeckCmd::MoveOne(true))), Always("Bajar un puesto", "Ctrl+Mayús+Abajo", deck(DeckCmd::MoveOne(false))), Always("Mover al principio", "", deck(DeckCmd::MoveTo(true))), Always("Mover al final", "", deck(DeckCmd::MoveTo(false))), Always("Ir a la diapositiva…", "", deck(DeckCmd::GoTo)), Line,
+    Always("Subir un puesto", "Ctrl+Mayús+Arriba", deck(DeckCmd::MoveOne(true))), Always("Bajar un puesto", "Ctrl+Mayús+Abajo", deck(DeckCmd::MoveOne(false))), Always("Mover al principio", "", deck(DeckCmd::MoveTo(true))), Always("Mover al final", "", deck(DeckCmd::MoveTo(false))), Always("Ir a la diapositiva…", "", deck(DeckCmd::GoTo)),
+    Sub("menú::Sección", &[
+        Always("Añadir una sección…", "", deck(DeckCmd::Section(SectionCmd::Add))), Always("Cambiar el nombre…", "", deck(DeckCmd::Section(SectionCmd::Rename))), Always("Subir la sección", "", deck(DeckCmd::Section(SectionCmd::Move(true)))), Always("Bajar la sección", "", deck(DeckCmd::Section(SectionCmd::Move(false)))), Line,
+        Always("Quitar la sección sin sus diapositivas", "", deck(DeckCmd::Section(SectionCmd::Remove))), Always("Eliminar la sección y sus diapositivas", "", deck(DeckCmd::Section(SectionCmd::Delete))),
+    ], &[]), Line,
     Always("Diseño de esta diapositiva", "", im(Im::LayoutMenu)), Always("Diseños de diapositiva…", "", master(OpP::Designs)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Propiedades de la diapositiva…", "", deck(DeckCmd::Properties)), Line,
     Always("Transición", "", im(Im::TransitionMenu)), Always("Animación", "", im(Im::AnimationMenu)),
 ];

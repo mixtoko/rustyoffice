@@ -290,6 +290,10 @@ fn down_goes_from_a_column_to_the_next_one() {
     check(&v, "3*Down Up :x", &["uno", "a", "xb", "c", "d", "tres"]);
     check(&v, "4*Down :x", &["uno", "a", "b", "c", "xd", "tres"]);
     check(&v, "5*Down :x", &["uno", "a", "b", "c", "d", "tresx"]);
+    // One line in each.
+    let v = [a, "b", b, last];
+    check(&v, "2*Down :x", &["uno", "b", "xd", "tres"]);
+    check(&v, "3*Down 2*Up :x", &["uno", "xb", "d", "tres"]);
 }
 #[test]
 fn a_change_of_format_is_tracked() {
@@ -371,8 +375,9 @@ fn a_bookmark_and_a_comment_go_with_their_text() {
     // Not with only a part of it, and undoing brings them back.
     assert_eq!(left("@do Delete"), (1, 1, 1));
     assert_eq!(left("@dos Delete ^z"), (1, 1, 1));
-    // What is cut takes them along, and what is copied does not repeat them.
+    // What is cut takes them along. A name can only be once, but a comment is copied with its text.
     assert_eq!(left("@dos ^x ^End ^v"), (1, 1, 1));
-    assert_eq!(left("@dos ^c ^End ^v"), (1, 1, 1));
-    assert_eq!(left("+Down ^x ^End ^v ^v"), (1, 1, 1));
+    assert_eq!(left("@dos ^c ^End ^v"), (1, 1, 2));
+    assert_eq!(left("@do ^c ^End ^v"), (1, 1, 1));
+    assert_eq!(left("+Down ^x ^End ^v ^v"), (1, 1, 2));
 }

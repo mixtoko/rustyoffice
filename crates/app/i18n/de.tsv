@@ -4705,6 +4705,17 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Als Bild speichern…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Einige bedingte Formate oder Gültigkeitsregeln bestehen aus zu vielen Teilen: Sie wurden nicht mit den Zellen übernommen.
 {} con fórmula	{} mit Formel
+menú::Sección	Abschnitt
+Añadir una sección…	Abschnitt hinzufügen…
+Sección nueva	Neuer Abschnitt
+Sección predeterminada	Standardabschnitt
+Sección sin título	Abschnitt ohne Titel
+ahí ya empieza una sección	dort beginnt schon ein Abschnitt
+esta diapositiva no está en ninguna sección	diese Folie gehört zu keinem Abschnitt
+Subir la sección	Abschnitt nach oben
+Bajar la sección	Abschnitt nach unten
+Quitar la sección sin sus diapositivas	Abschnitt entfernen, Folien behalten
+Eliminar la sección y sus diapositivas	Abschnitt samt Folien löschen
 El filtro que hay no cabe aquí: al aceptar se cambia por este.	Der vorhandene Filter passt nicht hierher: Beim Bestätigen wird er durch diesen ersetzt.
 Elige al menos una columna y su condición	Wählen Sie mindestens eine Spalte und ihre Bedingung
 Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel sieht diese Zeilen, aber nicht die Bedingungen: Mehrere Spalten kann es so nicht verknüpfen

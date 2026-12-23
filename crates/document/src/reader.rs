@@ -742,7 +742,8 @@ impl DocReader<'_> {
             .or_else(|| sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| t.color_dml(f)))
             .or_else(|| if sin(sp) { None } else { style("fillRef") });
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
-        let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+        let own = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map(|w| w / EMU);
+        let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| w.clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
         let art = sp.filter(|s| crate::art::needed(s, &t, style("lnRef").is_some()));
         let is_line = ooxml::shapes::is_line(geo);
@@ -2021,6 +2022,31 @@ mod tests {
         assert_eq!(t, ["", "caja"]);
         let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
         assert_eq!((o.width, o.height, o.anchor.is_some()), (100., 50., true));
+    }
+    /// A line that does not say its width has that of the theme, by the style of its shape.
+    #[test]
+    fn lines_of_the_width_of_the_theme() {
+        let theme = |v: &str| format!("<a:theme><a:themeElements><a:clrScheme><a:accent1><a:srgbClr val='112233'/></a:accent1></a:clrScheme><a:fmtScheme><a:lnStyleLst>{v}</a:lnStyleLst></a:fmtScheme></a:themeElements></a:theme>");
+        let widths = "<a:ln w='9525'/><a:ln w='25400'/><a:ln w='38100'/>";
+        let of = |geometry: &str, ln: &str, idx: u8, lines: &str| {
+            let sp = format!("<wps:spPr><a:prstGeom prst='{geometry}'/>{ln}</wps:spPr><wps:style><a:lnRef idx='{idx}'><a:schemeClr val='accent1'/></a:lnRef></wps:style>");
+            let d = doc(&format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx='1270000' cy='635000'/><a:graphic><a:graphicData><wps:wsp>{sp}</wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"), &[("theme", "theme/theme1.xml", &theme(lines))]);
+            let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
+            match &o.drawing {
+                Drawing::Rect { border, .. } | Drawing::Figure { border, .. } => *border,
+                Drawing::Line { thickness, color, .. } => Some((*thickness, *color)),
+                Drawing::Art(a) => a.line.as_ref().map(|l| (l.thickness, l.color)),
+                x => panic!("{x:?}"),
+            }
+        };
+        for g in ["rect", "ellipse", "star5", "line"] {
+            assert_eq!(of(g, "", 2, widths), Some((2., 0x112233)), "{g}");
+            assert_eq!(of(g, "<a:ln><a:prstDash val='dash'/></a:ln>", 3, widths), Some((3., 0x112233)), "{g}");
+            // Its own goes first, and a theme that says nothing changes nothing.
+            assert_eq!(of(g, "<a:ln w='12700'/>", 2, widths), Some((1., 0x112233)), "{g}");
+            assert_eq!(of(g, "", 2, ""), Some((0.75, 0x112233)), "{g}");
+        }
+        assert_eq!(of("rect", "", 0, widths), None);
     }
     /// LibreOffice ends the section of the preliminaries inside the control of the index.
     #[test]

@@ -26,15 +26,15 @@ impl SlidesView {
         if !inside(s.panel, x, y) || s.step <= 0. {
             return None;
         }
-        let q = y - s.panel[1] - 10. + self.scroll_off;
-        let i = (q / s.step).floor();
-        (i >= 0. && (i as usize) < self.num() && q - i * s.step <= s.mini.1 + 4.).then_some(i as usize)
+        let q = y - s.panel[1] + self.scroll_off;
+        let i = self.minis(|i| self.mini_y(i) <= q).checked_sub(1)?;
+        (q - self.mini_y(i) <= s.mini.1 + 4.).then_some(i)
     }
     /// Nearest gap between thumbnails, to drop one.
     fn gap_at(&self, y: f32) -> usize {
         let s = self.position;
-        let q = y - s.panel[1] - 10. + self.scroll_off + s.step / 2.;
-        ((q / s.step).floor().max(0.) as usize).min(self.num())
+        let q = y - s.panel[1] + self.scroll_off - s.step / 2.;
+        self.minis(|i| self.mini_y(i) <= q)
     }
     /// Handle of the selection under the mouse.
     pub(in crate::ui) fn handle_at(&self, x: f32, y: f32) -> Option<(u32, u8)> {
@@ -264,6 +264,10 @@ impl App {
             // The keys are for the slides from now on, also when it is the one in view.
             v.leave_text();
             v.sel.clear();
+            if self.section_click(x, y, times) {
+                return None;
+            }
+            let (v, _) = self.slides_view()?;
             if let Some(i) = v.thumb_at(x, y) {
                 if let Err(e) = v.pick(i, m) {
                     self.notify(e);

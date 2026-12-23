@@ -119,7 +119,7 @@ impl Shape {
             text: body.map(ooxml::chart::dml_text).unwrap_or_default(),
             fill: if none(sp) || line { None } else { solid(sp).or(other).or_else(|| of_style("fillRef")) },
             border: if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) },
-            width: ln.and_then(|l| l.num::<f32>("w")).map_or(4. / 3., |w| w / EMU as f32).clamp(0.25, 100.),
+            width: ln.and_then(|l| l.num::<f32>("w")).map(|w| w / EMU as f32).or_else(|| Some(theme.line_width(x.path(&["style", "lnRef"]))? * 4. / 3.)).unwrap_or(4. / 3.).clamp(0.25, 100.),
             join: LineJoin::of_shape(ln, x.path(&["style", "lnRef"]).is_some_and(|r| r.attr("idx") != Some("0"))),
             color: first.and_then(|r| r.child("solidFill")).and_then(|f| theme.color_dml(f)).or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f))).unwrap_or(0),
             size: first.and_then(|r| r.num::<f32>("sz")).map_or(11., |s| s / 100.).clamp(1., 400.),
@@ -323,6 +323,15 @@ mod tests {
             Content::Shape(s) => (**s).clone(),
             x => panic!("{x:?}"),
         }
+    }
+    #[test]
+    fn a_line_of_the_width_of_the_theme() {
+        let read = |x: &str| Node::read(x.as_bytes()).unwrap();
+        let theme = Theme::read(&read("<a:theme><a:lnStyleLst><a:ln w='6350'/><a:ln w='25400'/></a:lnStyleLst></a:theme>"));
+        let of = |ln: &str, idx: u8| Shape::read(&read(&format!("<xdr:sp><xdr:spPr><a:prstGeom prst='rect'/>{ln}</xdr:spPr><xdr:style><a:lnRef idx='{idx}'><a:srgbClr val='112233'/></a:lnRef></xdr:style></xdr:sp>")), &theme);
+        // In pixels: 2 points, its own, and the usual one if the theme does not say.
+        assert_eq!([of("", 2).width, of("<a:ln w='9525'/>", 2).width, of("", 3).width], [8. / 3., 1., 4. / 3.]);
+        assert_eq!(of("", 2).border, Some(0x112233));
     }
     fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
         Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap()

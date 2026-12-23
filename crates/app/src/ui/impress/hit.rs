@@ -118,13 +118,13 @@ impl App {
     pub(super) fn drop_empty_box(&mut self) {
         let Some(v) = self.slides() else { return };
         let i = v.current;
-        let Some((_, id)) = v.extra.fresh.take().filter(|f| f.0 == i) else { return };
+        let Some((_, id, step)) = v.extra.fresh.take().filter(|f| f.0 == i) else { return };
         let body = v.shape(id).and_then(|f| f.text.as_ref()).map(|t| t.body);
         let empty = body.is_some_and(|b| v.editor.as_mut().and_then(|e| e.lines_of(i, b)).is_some_and(|l| l.iter().all(|l| l.is_empty())));
         if empty {
             self.with_slides(|v, _| {
                 v.sel.retain(|s| *s != id);
-                v.editor.as_mut().ok_or("no se puede editar")?.delete_shapes(i, &[id])
+                v.editor.as_mut().ok_or("no se puede editar")?.take_back(i, id, step)
             });
         }
     }
