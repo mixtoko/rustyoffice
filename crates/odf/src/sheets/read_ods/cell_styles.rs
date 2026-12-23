@@ -36,6 +36,59 @@ pub(super) struct NamedStyles {
     names: Vec<String>,
 }
 
+/// The format of a percentage or an amount of money, by how it is seen: «12,50 %», «-1.234,50 €» or «$3.00».
+fn shown_format(text: &str) -> Option<String> {
+    let t = text.trim();
+    let ends = (t.chars().next()?, t.chars().next_back()?);
+    let money = |c: char| Some(match c {
+        '€' => "[$€-C0A]",
+        '$' => "[$$-409]",
+        '£' => "[$£-809]",
+        '¥' => "[$¥-411]",
+        _ => return None,
+    });
+    let t = t.trim_start_matches('-');
+    let (before, after) = (t.chars().next().and_then(money), money(ends.1));
+    if ends.1 != '%' && before.is_none() && after.is_none() {
+        return None;
+    }
+    let number = t.trim_matches(|c: char| money(c).is_some() || matches!(c, '%' | ' ' | '\u{a0}' | '\u{202f}'));
+    if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | ' ' | '\'' | '\u{a0}' | '\u{202f}')) {
+        return None;
+    }
+    // One or two digits after the last mark are decimals; three, a thousand.
+    let decimals = number.rfind(['.', ',']).map_or(0, |i| number.len() - i - 1);
+    let decimals = if decimals == 3 && before.or(after).is_some() || decimals > 15 { 0 } else { decimals };
+    let zeros = if decimals > 0 { format!(".{}", "0".repeat(decimals)) } else { String::new() };
+    let space = t.chars().find(|c| matches!(c, ' ' | '\u{a0}' | '\u{202f}'));
+    Some(match (before, after) {
+        (Some(m), _) => format!("{m}#,##0{zeros}"),
+        (_, Some(m)) => format!("#,##0{zeros}{}{m}", space.map(String::from).unwrap_or_default()),
+        _ => format!("0{zeros}{}%", space.map(|s| format!("\"{s}\"")).unwrap_or_default()),
+    })
+}
+
+/// The format of a date or a time, if one of the usual ones shows `value` as `text`.
+fn shown_date(text: &str, value: &str, date1904: bool) -> Option<String> {
+    const DATES: [&str; 11] = ["DD/MM/YYYY", "DD/MM/YY", "D/M/YYYY", "D/M/YY", "MM/DD/YYYY", "MM/DD/YY", "M/D/YYYY", "YYYY-MM-DD", "DD-MM-YYYY", "DD.MM.YYYY", "DD.MM.YY"];
+    const TIMES: [&str; 3] = ["HH:MM", "HH:MM:SS", "[HH]:MM:SS"];
+    let t = text.trim();
+    let marks = t.bytes().skip(1).filter(|b| matches!(b, b'/' | b'-' | b'.' | b':')).count();
+    if t.len() > 20 || marks == 0 || marks == 1 && !t.contains(':') || !t.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'/' | b'-' | b'.' | b':' | b' ')) {
+        return None;
+    }
+    let v = value.parse::<f64>().ok().filter(|v| *v >= 0.)?;
+    // Only those with the same marks are tried: there may be hundreds of thousands of cells.
+    fn marks_of(s: &str) -> impl Iterator<Item = u8> + '_ {
+        s.bytes().filter(|b| matches!(b, b'/' | b'-' | b'.' | b':'))
+    }
+    let same = |code: &str| ooxml::format::format_value(v, code, date1904).text == t;
+    let Some((day, hour)) = t.split_once(' ') else {
+        return DATES.iter().chain(&TIMES).find(|c| marks_of(c).eq(marks_of(t)) && same(c)).map(|c| c.to_string());
+    };
+    DATES.iter().filter(|c| marks_of(c).eq(marks_of(day))).flat_map(|d| TIMES[..2].iter().filter(|h| marks_of(h).eq(marks_of(hour))).map(move |h| format!("{d} {h}"))).find(|c| same(c))
+}
+
 impl Ods {
     /// The common style a cell style is or is based on; `None` for "Default".
     fn named_parent(&self, name: &str) -> Option<String> {
@@ -49,6 +102,15 @@ impl Ods {
             }
         }
         None
+    }
+    /// The cell format `xf` for a formula worth `value` that shows `text`: without a number format of its own,
+    /// LibreOffice shows it with that of the cells it reads, and saves only the text.
+    pub(super) fn inherited(&mut self, xf: u32, text: &str, value: &str) -> u32 {
+        const GENERAL: &str = "<xf numFmtId=\"0\"";
+        let Some(code) = shown_format(text).or_else(|| shown_date(text, value, self.date1904)) else { return xf };
+        let Some(rest) = self.x.xfs.get(xf as usize).and_then(|x| x.strip_prefix(GENERAL)).map(String::from) else { return xf };
+        let id = self.x.format(&code);
+        self.x.intern(b'x', format!("<xf numFmtId=\"{id}\" applyNumberFormat=\"1\"{rest}"))
     }
     /// The `xfId` for the cell style `name`: 0, or its named style, which is added the first time.
     pub(super) fn style_id(&mut self, name: &str) -> u32 {
@@ -92,5 +154,25 @@ impl Ods {
         }
         o.push_str("</cellStyles>");
         o
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn formats_by_what_is_seen() {
+        for (t, code) in [
+            ("395,10 €", "#,##0.00 [$€-C0A]"), ("-1.234,50 €", "#,##0.00 [$€-C0A]"), ("1.234 €", "#,##0 [$€-C0A]"), ("€3.00", "[$€-C0A]#,##0.00"), ("-$1,234.50", "[$$-409]#,##0.00"),
+            ("12%", "0%"), ("4638212,97\u{a0}%", "0.00\"\u{a0}\"%"), ("3.8%", "0.0%"),
+        ] {
+            assert_eq!(shown_format(t).as_deref(), Some(code), "{t}");
+        }
+        for t in ["", "395,1", "€", "%", "1,2E+05", "a 3 €", "12:30", "1/2/26", "hola %"] {
+            assert_eq!(shown_format(t), None, "{t}");
+        }
+        for (t, v, code) in [("18/01/2026", "46040", Some("DD/MM/YYYY")), ("01/18/26", "46040", Some("MM/DD/YY")), ("18/01/26 12:00", "46040.5", Some("DD/MM/YY HH:MM")), ("12:30:00", "0.520833333333333", Some("HH:MM:SS")), ("18/01/2026", "3", None), ("-1.5", "-1.5", None), ("1.234.567", "1234567", None)] {
+            assert_eq!(shown_date(t, v, false).as_deref(), code, "{t}");
+        }
     }
 }

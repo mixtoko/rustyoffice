@@ -1743,7 +1743,10 @@ impl Ods {
                     }
                     let merged_at = a.cspan > 1 || a.rspan > 1;
                     let highlighted = any || merged_at || !a.validation.is_empty();
-                    let xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
+                    let mut xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
+                    if cell.kind == Kind::Num && !cell.f.is_empty() {
+                        xf = self.inherited(xf, &st.content.text, &cell.v);
+                    }
                     if merged_at && xf != 0 && a.rspan <= 1000 && a.cspan <= 256 && st.spans.len() < 1000 {
                         st.spans.push(((row, col, row.saturating_add(a.rspan - 1), col.saturating_add(a.cspan - 1)), xf));
                     }

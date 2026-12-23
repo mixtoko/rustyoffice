@@ -106,18 +106,18 @@ pub fn image_dims(b: &[u8]) -> Option<(u32, u32)> {
     crate::image_read::dimensions(b)
 }
 
-fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
+fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4], look: Filter) -> Option<Scaled> {
     let (iw, ih) = image_dims(b)?;
     if iw as u64 * ih as u64 > MAX_PIXELS || iw == 0 || ih == 0 {
         return None;
     }
-    let im = crate::image_read::decode(b)?;
+    let im = look.cleared(b, crate::image_read::decode(b)?);
     let k = |v: f32, n: u32| (v.clamp(0., 0.99) * n as f32) as u32;
     let (x, y) = (k(r[0], iw), k(r[1], ih));
     let (cw, ch) = ((iw - x).saturating_sub(k(r[2], iw)).max(1), (ih - y).saturating_sub(k(r[3], ih)).max(1));
     let im = if (x, y, cw, ch) == (0, 0, iw, ih) { im } else { im.crop_imm(x, y, cw, ch) };
     let (w2, h2) = (w as u32, h as u32);
-    let im = if (w2, h2) == (cw, ch) { im } else { crate::image_write::resized(im, w2, h2) };
+    let im = if (w2, h2) == (cw, ch) { im } else { look.resized(im, w2, h2) };
     let opaque = !im.color().has_alpha();
     let px = argb(&im.into_rgba8());
     Some(Scaled { w, h, px, opaque, usage: 0 })
@@ -367,17 +367,18 @@ impl Painter {
         let look = if drawn { Filter::default() } else { look };
         let k = (Arc::as_ptr(d) as usize, d.len(), w, h, r.map(f32::to_bits), look);
         if !self.images.contains_key(&k) {
-            let n = if !look.is_plain() {
+            let (first, then) = look.split();
+            let n = if !then.is_plain() {
                 // From the one without changes, which is read only once for all its looks.
-                self.prepare(d, w, h, r, Filter::default()).map(|i| {
+                self.prepare(d, w, h, r, first).map(|i| {
                     let mut px = i.px.clone();
-                    look.apply(&mut px);
-                    Scaled { w: i.w, h: i.h, px, opaque: i.opaque && look.look().alpha >= 1., usage: 0 }
+                    then.apply(&mut px);
+                    Scaled { w: i.w, h: i.h, px, opaque: i.opaque && then.look().alpha >= 1., usage: 0 }
                 })
             } else if drawn {
                 self.metafile(d, w, h, r)
             } else {
-                scale_cmd(d, w, h, r)
+                scale_cmd(d, w, h, r, first)
             };
             let new = n.as_ref().map_or(0, |n| n.px.len() * 4);
             let mut total: usize = self.images.values().flatten().map(|i| i.px.len() * 4).sum();

@@ -266,3 +266,5 @@ Microsoft Word
 Origin
 LibreOffice
 /Volumes
+No Style, No Grid
+No Style, Table Grid
