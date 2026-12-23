@@ -53,7 +53,7 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
             Figure {
                 contours,
                 fill: s.fill.filter(|_| p.fill && !s.line).map(|c| Paint::Solid(shade.tint(c), 1.)),
-                stroke: s.border.filter(|_| p.line).map(|color| render::Stroke { thickness, color, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }),
+                stroke: s.border.filter(|_| p.line).map(|color| render::Stroke { thickness, color, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: s.join }),
             }
             .into(),
         ));

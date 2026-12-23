@@ -37,14 +37,17 @@ pub(super) enum DataAction {
     GroupButton(bool, u32),
     Subtotals,
     SFunction,
+    SFunctionIs(u8),
     SColumn(u16),
     SBy,
+    SByIs(u16),
     SOption(u8),
     // CSV.
     ImportCsv,
     CsvSep(u8),
     CsvOption(u8),
     CsvEncoding,
+    CsvEncodingIs(u8),
     /// The types a column may have, and the one chosen (its place in `ColumnKind::ALL`).
     CsvKind(u16),
     CsvKindIs(u16, u8),
@@ -115,9 +118,9 @@ impl App {
             DataAction::Level(f, n) => self.outline_level(f, n),
             DataAction::GroupButton(f, i) => self.group_button(f, i),
             DataAction::Subtotals => self.open_subtotals(),
-            DataAction::SFunction | DataAction::SColumn(_) | DataAction::SBy | DataAction::SOption(_) => self.subtotals_action(a),
+            DataAction::SFunction | DataAction::SFunctionIs(_) | DataAction::SColumn(_) | DataAction::SBy | DataAction::SByIs(_) | DataAction::SOption(_) => self.subtotals_action(a),
             DataAction::ImportCsv => return self.request_csv(),
-            DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
+            DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvEncodingIs(_) | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
             DataAction::CsvOutput => self.output_options(),
             DataAction::CsvChange => self.change_csv(),
             DataAction::CsvReread => self.reread_csv(),
@@ -307,12 +310,9 @@ impl App {
     pub(super) fn panel_frame(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, w: f32, h: f32, title: &str, t: &Theme) -> (f32, f32) {
         let (x, y) = (((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::Data(DataAction::Cancel)));
-        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
-        o.push(Command::Rect { x, y, w, h, color: t.bar });
-        o.extend(render::frame(x, y, w, h, 1., t.line));
+        self.dialog_panel(o, [x, y, w, h], [aw, ah], 12., title, t);
         // Clicking inside, outside the controls, does nothing.
         self.areas.push(([x, y, w, h], Action::Data(DataAction::Focus(u8::MAX))));
-        self.label(o, title, x + 12., y + 18., SIZE, t.text, false);
         (x, y)
     }
     /// Text field of a panel, with its click zone.
@@ -339,14 +339,7 @@ impl App {
     }
     /// Radio button. Returns the width.
     pub(super) fn panel_option(&mut self, o: &mut Vec<Command>, x: f32, y: f32, s: &str, on: bool, a: Action, t: &Theme) -> f32 {
-        o.push(Command::Rect { x, y: y + 4., w: 14., h: 14., color: t.field });
-        o.extend(render::frame(x, y + 4., 14., 14., 1., if on { t.accent } else { t.muted }));
-        if on {
-            o.push(Command::Rect { x: x + 4., y: y + 8., w: 6., h: 6., color: t.accent });
-        }
-        let w = self.label(o, s, x + 20., y + 11., SIZE, t.text, false);
-        self.areas.push(([x - 2., y, w + 26., ROW_H], a));
-        w + 30.
+        self.radio(o, s, x - 2., y - 2., on, a, t)
     }
     /// Selection in the sheet, after closing any cell edit.
     pub(super) fn sheet_and_selection(&mut self) -> Option<(usize, ::spreadsheet::Range, (u32, u32))> {

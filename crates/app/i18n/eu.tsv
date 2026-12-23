@@ -12,6 +12,7 @@ Nuevo texto	Testu berria
 Presentaciones	Aurkezpenak
 Procesador de textos	Testu-prozesadorea
 Textos	Testuak
+contenido::Textos	Testuak
 Abrir…	Ireki…
 Aquí saldrán los documentos que abras	Hemen agertuko dira irekitzen dituzun dokumentuak
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Fitxategi hori jada ez dago bere lekuan: kendu zerrendatik × sakatuta
@@ -4384,6 +4385,8 @@ Título y objetos	Izenburua eta edukia
 Encabezado de sección	Sekzioaren goiburua
 Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
+Este objeto está en un formato antiguo: {}	Objektu hau formatu zahar batean dago: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Aldatu eta gordetzen baduzu, dokumentuak {} gisa gordeko du.
 A pantalla completa	Pantaila osoan
 Al abrirlo	Irekitzean
 De dos en dos	Binaka
@@ -4547,6 +4550,27 @@ Comillas y excepciones	Komatxoak eta salbuespenak
 Las del idioma ({} {})	Hizkuntzarenak ({} {})
 Palabras con DOs MAyúsculas	BI LArri dituzten hitzak
 Seguido de	Ondoren
+Anchura (%)	Zabalera (%)
+Relieve	Erliebea
+Realzado	Goratua
+Grabado	Grabatua
+La anchura de las letras va del 1 al 600 %	Letren zabalera %1 eta %600 artekoa da
+Línea de las notas al pie…	Oin-oharren marra…
+Línea de las notas al pie	Oin-oharren marra
+Largo (% del texto)	Luzera (testuaren %)
+El largo de la línea va del 1 al 100 %	Marraren luzera %1 eta %100 artekoa da
+El grosor de la línea va de 0,25 a 12 pt	Marraren lodiera 0,25 eta 12 pt artekoa da
+Signo delante del número	Zenbakiaren aurreko zeinua
+Signo detrás del número	Zenbakiaren ondorengo zeinua
+Los signos se escriben en cada nota: pon antes una	Zeinuak ohar bakoitzean idazten dira: jarri lehenbizi bat
+Línea entre párrafos iguales	Marra paragrafo berdinen artean
+Separación del texto (pt)	Testutik dagoen tartea (pt)
+Parte {}	{}. zatia
+Todo el párrafo	Paragrafo osoa
+Separación entre las partes	Zatien arteko bereizlea
+El primer párrafo es el encabezado	Lehen paragrafoa goiburua da
+Barra vertical	Barra bertikala
+     Línea de las notas al pie…	     Oin-oharren marra…
 está vacía	hutsik dago
 no está vacía	ez dago hutsik
 Cifras enteras como mínimo	Zifra osoak gutxienez
@@ -4567,3 +4591,8 @@ relleno::Patrón	Eredua
 Ver las filas de este valor	Ikusi balio honen errenkadak
 Fondo de los datos	Datuen atzeko planoa
 Mostrar en la leyenda	Erakutsi legendan
+Palabras parecidas (Alt+P)	Antzeko hitzak (Alt+P)
+El orden nuevo no queda en el registro de cambios.	Ordena berria ez da aldaketen erregistroan gordetzen.
+Encabezado y pie	Goiburua eta oina
+Encuadernación	Koadernaketa
+Márgenes	Marjinak

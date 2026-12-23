@@ -103,10 +103,10 @@ impl Title {
         self.1[crate::lang::lang() as usize]
     }
 }
-/// The same order, whatever sheet it is for. Two of them open the same panel.
-fn same(a: Action, b: Action) -> bool {
+/// An order without the sheet it is for. Two of them open the same panel.
+fn whole(a: Action) -> Action {
     use super::dialog::{Act, Open::*};
-    let whole = |a: Action| match a {
+    match a {
         Action::RemoveSheet(_) => Action::RemoveSheet(0),
         Action::RenameSheet(_) => Action::RenameSheet(0),
         Action::Dialog(Act::Open(MoveSheet(_))) => Action::Dialog(Act::Open(MoveSheet(0))),
@@ -116,21 +116,26 @@ fn same(a: Action, b: Action) -> bool {
         Action::Dialog(Act::DoSheet(SheetOp::Hide(_))) => Action::Dialog(Act::DoSheet(SheetOp::Hide(0))),
         Action::Writer(writer::Extra::SpecialChars) => Action::Herr(tools::Hr::SpecialChars),
         a => a,
-    };
+    }
+}
+/// The same order, whatever sheet it is for.
+fn same(a: Action, b: Action) -> bool {
     whole(a) == whole(b)
 }
 /// Whether the table of this app has a place for it.
 fn placed(k: Kind, a: Action) -> bool {
+    /// `a` is already without its sheet: a menu asks this of each of its entries.
     fn has(v: &[Row], a: Action) -> bool {
         v.iter().any(|r| match *r {
-            Do(_, b) | Own(_, b) | Always(_, _, b) => same(a, b),
+            Do(_, b) | Own(_, b) | Always(_, _, b) => a == whole(b),
             Sub(_, v, _) => has(v, a),
             Line | Rest => false,
         })
     }
     // Menus that are now in several pieces.
-    let whole = matches!(a, Action::Writer(writer::Extra::ReviewMenu) | Action::Letters(letters::Op::Menu)) || a == super::calc_more::order(super::calc_more::More::CellsMenu);
-    whole || table::bar(k).iter().any(|t| has(t.1, a))
+    let split = matches!(a, Action::Writer(writer::Extra::ReviewMenu) | Action::Letters(letters::Op::Menu)) || a == super::calc_more::order(super::calc_more::More::CellsMenu);
+    let a = whole(a);
+    split || table::bar(k).iter().any(|t| has(t.1, a))
 }
 /// An order by its place in the menus of an app, in Spanish: `Insertar > Encabezado…`. The menu
 /// that has it, the order and the same place in the language of the interface.
@@ -165,6 +170,16 @@ pub(super) fn opens_menu(a: Action) -> bool {
 }
 
 impl App {
+    /// From `--script`: `o:Formato > Párrafo…`.
+    pub fn menus_order(&mut self, s: &str) -> Option<WindowCommand> {
+        match find(self.menus_kind(), s) {
+            Some((_, a, _)) => self.make(a),
+            None => {
+                eprintln!("no order is at {s}");
+                None
+            }
+        }
+    }
     pub(super) fn menus_kind(&self) -> Kind {
         match self.view() {
             Some(View::Sheet(_)) => Kind::Calc,
@@ -374,7 +389,11 @@ impl App {
     /// The entries of some rows. `at` is the place of their menu, for the menus inside it.
     fn menus_rows(&mut self, k: Kind, rows: &[Row], from: &[Source], at: u8) -> Vec<Choice> {
         let pool: Vec<Choice> = from.iter().flat_map(|s| self.menus_source(*s)).filter(|c| c.order.is_some()).collect();
-        let find = |a: Action| pool.iter().find(|c| c.order.is_some_and(|b| same(a, b)));
+        let orders: Vec<Option<Action>> = pool.iter().map(|c| c.order.map(whole)).collect();
+        let find = |a: Action| {
+            let a = Some(whole(a));
+            orders.iter().position(|b| *b == a).map(|i| &pool[i])
+        };
         let mut now = None;
         let mut v: Vec<Choice> = vec![];
         for (i, r) in rows.iter().enumerate() {

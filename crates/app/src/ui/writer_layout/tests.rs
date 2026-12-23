@@ -290,13 +290,23 @@ fn a_style_takes_all_the_format_of_paragraphs_and_letters() {
                 b.app.dialog.as_mut().unwrap().set(p::STOP, "5");
                 b.app.dialog_action(Act::Button(p::ADD));
             }
-            5 => b.app.dialog_action(Act::Button(p::ALL)),
+            5 => {
+                b.app.dialog_action(Act::Button(p::ALL));
+                b.app.dialog_action(Act::Toggle(p::BETWEEN));
+                b.app.dialog_action(Act::Toggle(p::BOX_SHADOW));
+                b.app.dialog.as_mut().unwrap().set(p::GAPS[1], "20");
+            }
             _ => {}
         }
         b.paint();
     }
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());
+    let gaps = |e: &mut document::edit::Editor| {
+        let p = &e.paragraph(e.start().p).unwrap().prop;
+        (p.borders.map(|b| b.unwrap().space), p.border_between.is_some(), p.border_shadow)
+    };
+    assert_eq!(vw(&mut b).with_editor_mut(gaps).unwrap(), ([4., 20., 4., 4.], true, true));
     let look = |e: &mut document::edit::Editor| {
         let p = e.paragraph(e.start().p).unwrap();
         (p.prop.keep_next, p.prop.tabs.len(), p.prop.borders.iter().flatten().count(), p.chunks[0].prop.underline)

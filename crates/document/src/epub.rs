@@ -206,6 +206,8 @@ impl Writer<'_> {
         if let Some(i) = self.by_data.get(&k) {
             return Some(*i);
         }
+        let seen = ooxml::stand_in::of(data).and_then(|_| ooxml::stand_in::now(data));
+        let data = seen.as_ref().unwrap_or(data);
         let (media, ext) = media_type(data)?;
         let i = self.images.len();
         self.images.push(Image { name: format!("images/image{}.{ext}", i + 1), media, data: data.clone() });
@@ -217,7 +219,7 @@ impl Writer<'_> {
         fn picture(d: &Drawing) -> Option<&Arc<Vec<u8>>> {
             match d {
                 Drawing::Image { data, .. } => Some(data),
-                Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => picture(d),
+                Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => picture(d),
                 Drawing::Figure { inside: Some(d), .. } => picture(d),
                 _ => None,
             }

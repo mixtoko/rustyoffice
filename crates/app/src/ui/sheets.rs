@@ -32,7 +32,7 @@ pub struct Sheets {
 }
 impl Default for Sheets {
     fn default() -> Self {
-        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::A4, landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None, poster: None }
+        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::sheet(), landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None, poster: None }
     }
 }
 

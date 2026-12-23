@@ -23,7 +23,7 @@ pub(super) struct Pref {
     lang: String,
     /// Installed dictionaries, as `es-ES`.
     langs: Vec<String>,
-    units: settings::Units,
+    pub(super) units: settings::Units,
     font: String,
     size: f32,
     check: bool,
@@ -59,7 +59,7 @@ fn every_text(m: u32) -> String {
     }
 }
 fn size_text(t: f32) -> String {
-    format!("{t}").replace('.', ",")
+    crate::regional::decimal(format!("{t}"))
 }
 
 fn unit_text(u: settings::Units) -> &'static str {
@@ -158,7 +158,14 @@ impl App {
             Op::PrefUnits(i) => p.units = settings::Units::ALL[i as usize % 4],
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
-            Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied()),
+            Op::Regional(i) => {
+                let of = |r: Option<Regional>| settings::Units::of(r.unwrap_or_else(crate::regional::default_value));
+                let followed = p.units == of(p.regional);
+                p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied());
+                if followed {
+                    p.units = of(p.regional);
+                }
+            }
             Op::UiLang(i) => p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied()),
             _ => {}
         }
@@ -187,7 +194,13 @@ impl App {
             a.set("recuperacion_minutos", p.minutes.to_string());
             a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
             a.set("idioma", &p.lang);
-            a.set("unidades", p.units.key());
+            // Those of the regional settings are not written down, to go on following them.
+            let own = settings::Units::of(p.regional.unwrap_or_else(crate::regional::default_value));
+            if p.units == own {
+                a.remove("unidades");
+            } else {
+                a.set("unidades", p.units.key());
+            }
             a.set("fuente", &p.font);
             a.set("tam", p.size.to_string());
             match p.regional {
@@ -282,7 +295,12 @@ impl App {
         // And the right one the longest check box.
         let checks = ["Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
         let right = checks.iter().map(|s| self.width(s, SIZE, false) + 68.).fold(412f32, f32::max);
-        let (w, h) = (right + col, 56. + if choose_keys { 14. } else { 13. } * ROW_H + 66.);
+        // Without room for both, each label goes over its control.
+        let narrow = right + col > aw - 8.;
+        let above = if narrow { 22. } else { 0. };
+        let col = if narrow { 0. } else { col };
+        const TAGGED: [f32; 9] = [0., 1.4, 3.4, 5.2, 8., 9., 10., 11., 12.];
+        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 14. } else { 13. } * ROW_H + 66. + above * TAGGED.len() as f32);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
         // In a low window the rows scroll, between the title and the buttons.
@@ -295,9 +313,9 @@ impl App {
         if most > 0. {
             o.push(Command::Clip { x: view[0], y: view[1], w: view[2], h: view[3] });
         }
-        let row = |i: f32| y + 56. + i * ROW_H - scroll;
+        let row = |i: f32| y + 56. + i * ROW_H + above * TAGGED.iter().filter(|t| **t <= i).count() as f32 - scroll;
         let tag = |a: &mut App, o: &mut Vec<Command>, s: &str, i: f32| {
-            a.label(o, s, xl, row(i) + 13., SIZE, t.text, false);
+            a.label(o, s, xl, row(i) + 13. - above, SIZE, t.text, false);
         };
         // Who you are.
         tag(self, o, "Tu nombre", 0.);

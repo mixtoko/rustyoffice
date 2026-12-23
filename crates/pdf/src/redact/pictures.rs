@@ -91,6 +91,10 @@ impl<'a> Pictures<'a> {
     }
     /// The picture with only what is seen of it; nothing if it cannot be known or says what it must not.
     fn safe(&mut self, data: &Bytes, crop: [f32; 4], [w, h]: [f32; 2], masks: &[Mask]) -> Option<Bytes> {
+        if ooxml::stand_in::of(data).is_some() {
+            let seen = ooxml::stand_in::now(data).filter(|b| ooxml::stand_in::of(b).is_none())?;
+            return self.safe(&seen, crop, [w, h], masks);
+        }
         let crop = crop.map(|v| if v.is_finite() { v.clamp(0., 0.99) } else { 0. });
         if metafile::is_metafile(data) {
             let f = &mut **self.fonts.get_or_insert_with(Default::default);
@@ -135,6 +139,9 @@ pub(super) fn black_out(data: &mut Bytes, crop: &mut [f32; 4], m: [f32; 6], area
         let p = [(u0, v0), (u1, v0), (u0, v1), (u1, v1)].map(|(u, v)| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]));
         p.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)])
     };
+    if ooxml::stand_in::of(data).is_some() {
+        *data = ooxml::stand_in::now(data).filter(|b| ooxml::stand_in::of(b).is_none()).unwrap_or_else(black);
+    }
     if metafile::is_metafile(data) {
         if !inside(place(0., 0., 1., 1.), 1.) {
             return;

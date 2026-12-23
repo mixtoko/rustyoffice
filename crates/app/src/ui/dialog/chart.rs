@@ -1522,7 +1522,7 @@ impl ChartDialog {
         if self.more {
             let drop = |id, options, selected| Control::Dropdown { id, width: 180., options, selected };
             v.truncate(1);
-            v.push(vec![label("Textos"), drop(A_TEXTS, names(&TEXT_PLACES), index(&TEXT_PLACES, &a.ticks))]);
+            v.push(vec![label("contenido::Textos"), drop(A_TEXTS, names(&TEXT_PLACES), index(&TEXT_PLACES, &a.ticks))]);
             // The second axis is always at the other side.
             if self.axis < 2 && !matches!(kind, ChartKind::Radar { .. }) {
                 let k = if a.cross.is_some() { 2 } else { a.at_end as usize };

@@ -691,13 +691,9 @@ impl Slide<'_, '_> {
             Some("sq") => LineCap::Square,
             _ => LineCap::Flat,
         };
-        let join = all_items().find_map(|n| n.children.iter().find_map(|c| match &*c.name {
-            "round" => Some(LineJoin::Round),
-            "bevel" => Some(LineJoin::Bevel),
-            "miter" => Some(LineJoin::Miter),
-            _ => None,
-        }));
-        Some(Stroke { thickness, color, alpha: alpha as f32, dash, cap, join: join.unwrap_or_default() })
+        // Office and LibreOffice round them if nobody says.
+        let join = all_items().find_map(LineJoin::read).unwrap_or(LineJoin::Round);
+        Some(Stroke { thickness, color, alpha: alpha as f32, dash, cap, join })
     }
 
     fn tree(&mut self, n: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {

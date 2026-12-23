@@ -27,7 +27,7 @@ pub(super) struct PivotPanel {
     shown: usize,
 }
 const WIDTH: f32 = 660.;
-const HEIGHT: f32 = 496.;
+const HEIGHT: f32 = 504.;
 const LIST: usize = 13;
 const BOXES: [&str; 4] = ["Filtros", "Columnas", "Filas", "Valores"];
 
@@ -585,8 +585,12 @@ impl App {
     pub(super) fn paint_pivot(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
         // In a low window the lists are shorter.
-        let short = (HEIGHT + 4. - ah).clamp(0., 160.);
-        let height = HEIGHT - short;
+        let width = WIDTH.min(aw - 4.);
+        // In a narrow one, the options go one below another, under the buttons of the list.
+        let narrow = width < 600.;
+        let full = HEIGHT + if narrow { 100. } else { 0. };
+        let short = (full + 4. - ah).clamp(0., 160.);
+        let height = full - short;
         p.shown = LIST - (short / ROW_H).ceil() as usize - p.items.is_some() as usize;
         p.from = p.from.min(p.len().saturating_sub(p.shown));
         let rows = p.shown;
@@ -594,16 +598,16 @@ impl App {
         let (names, def, items, selected, from, changes, fresh, cell, focus) = (p.names.clone(), p.def.clone(), p.items.clone(), p.selected, p.from, p.changes, p.add_sheet, p.cell.clone(), p.focus);
         let bboxes: Vec<Vec<String>> = (0..4).map(|k| p.bbox(k)).collect();
         let grabbed = p.grabbed.and_then(|c| names.get(c).cloned());
-        let (x, y) = self.panel_frame(o, aw, ah, WIDTH, height, title, t);
+        let (x, y) = self.panel_frame(o, aw, ah, width, height, title, t);
         let origin = trf!("Datos: {}", def.origin.a1());
         let w = self.width(&origin, 13., false);
-        self.label(o, &origin, x + WIDTH - 12. - w, y + 18., 13., t.muted, false);
+        self.label(o, &origin, x + width - 12. - w, y + 22., 13., t.muted, false);
         // Left list: fields, or the items of one.
-        let (lx, ly, lw) = (x + 12., y + 40., 210.);
+        let (lx, ly, lw) = (x + 12., y + 44., (width * 0.32).min(210.));
         let total = items.as_ref().map_or(names.len(), |e| e.1.len());
         match &items {
             Some((c, v)) => {
-                let w = self.button(o, "← Campos", lx - 6., ly - 4., 24., Action::Data(DataAction::DBack), t);
+                let w = self.framed_button(o, "← Campos", lx - 2., ly - 4., 24., Action::Data(DataAction::DBack), t);
                 self.clipped(o, &names[*c], lx + w + 4., ly + 8., lw - w - 4., SIZE, t.text);
                 let all_items = v.iter().all(|x| x.1);
                 self.panel_checkbox(o, lx, ly + 24., "(Todos)", all_items, Action::Data(DataAction::DItem(None)), t);
@@ -643,7 +647,8 @@ impl App {
             o.push(Command::Rect { x: lx + lw - 4., y: y0 + (h - g) * k, w: 4., h: g, color: t.muted });
         }
         // The four boxes.
-        let (cx, cw, ch) = (x + 240., (WIDTH - 240. - 20.) / 2., 150. - short / 2.);
+        let cx = lx + lw + 18.;
+        let (cw, ch) = ((x + width - 20. - cx) / 2., 150. - short / 2.);
         let fit = ((ch - 22.) / ROW_H) as usize;
         for k in 0..4u8 {
             let bx = cx + (k % 2) as f32 * (cw + 8.);
@@ -684,44 +689,50 @@ impl App {
         }
         // Options.
         let mut oy = ly + 2. * (ch + 10.) + 4.;
-        let mut ox = cx;
+        let bottom = y0 + rows as f32 * ROW_H + 6.;
+        let left = if narrow { lx } else { cx };
+        if narrow {
+            oy = oy.max(bottom + 62.);
+        }
+        let mut ox = left;
         ox += self.panel_checkbox(o, ox, oy, "Total de filas", def.total_rows, Action::Data(DataAction::DOption(0)), t);
         ox += self.panel_checkbox(o, ox, oy, "Total de columnas", def.total_columns, Action::Data(DataAction::DOption(1)), t);
+        if narrow {
+            (ox, oy) = (left, oy + ROW_H);
+        }
         self.panel_checkbox(o, ox, oy, "Subtotales", def.subtotals, Action::Data(DataAction::DOption(2)), t);
         oy += ROW_H + 6.;
         if changes.is_none() {
-            let mut ox = cx;
-            self.label(o, "Dónde:", ox, oy + 11., SIZE, t.muted, false);
-            ox += 52.;
+            let mut ox = left;
+            ox += self.label(o, "Dónde:", ox, oy + 11., SIZE, t.muted, false) + 12.;
             ox += self.panel_option(o, ox, oy, "Hoja nueva", fresh, Action::Data(DataAction::DOption(3)), t);
             ox += self.panel_option(o, ox, oy, "En la celda", !fresh, Action::Data(DataAction::DOption(4)), t);
             self.panel_field(o, &cell, [ox, oy - 1., 96., 24.], 0, focus, t);
         }
         let hint = crate::lang::tr("Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.");
-        let lines = self.lines(hint, WIDTH - 24., 12., 2);
+        let lines = self.lines(hint, width - 24., 12., 3);
         for (i, l) in lines.iter().enumerate() {
             self.raw_label(o, l, x + 12., y + height - 52. - (lines.len() - 1 - i) as f32 * 14., 12., t.muted, false);
         }
         if items.is_none() {
             let can = def.in_groups(selected);
-            let by = y0 + rows as f32 * ROW_H + 6.;
+            let by = bottom;
             if def.calculated(selected).is_some() {
-                self.button(o, "Cambiar la fórmula…", lx - 6., by, 26., Action::Data(DataAction::DFormula(true)), t);
-                self.button(o, "Quitar el campo", lx - 6., by + 28., 26., Action::Data(DataAction::DFormula(false)), t);
+                self.framed_button(o, "Cambiar la fórmula…", lx - 2., by, 25., Action::Data(DataAction::DFormula(true)), t);
+                self.framed_button(o, "Quitar el campo", lx - 2., by + 28., 25., Action::Data(DataAction::DFormula(false)), t);
             } else {
-            let gw = self.button(o, "Agrupar…", lx - 6., by, 26., Action::Data(DataAction::DGroups(true)), t);
+            let gw = self.framed_button(o, "Agrupar…", lx - 2., by, 25., Action::Data(DataAction::DGroups(true)), t);
             if can {
-                self.button(o, "Desagrupar", lx + gw, by, 26., Action::Data(DataAction::DGroups(false)), t);
+                self.framed_button(o, "Desagrupar", lx + gw + 4., by, 25., Action::Data(DataAction::DGroups(false)), t);
             }
-            let mut ox = lx - 6.;
+            let mut ox = lx - 2.;
             if def.rows.contains(&selected) || def.columns.contains(&selected) {
-                ox += self.button(o, "Ordenar…", ox, by + 28., 26., Action::Data(DataAction::DOrder), t);
+                ox += self.framed_button(o, "Ordenar…", ox, by + 28., 25., Action::Data(DataAction::DOrder), t) + 6.;
             }
-            self.button(o, "Campo calculado…", ox, by + 28., 26., Action::Data(DataAction::DFormula(true)), t);
+            self.framed_button(o, "Campo calculado…", ox, by + 28., 25., Action::Data(DataAction::DFormula(true)), t);
             }
         }
-        let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
-        self.button(o, "Cancelar", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
+        self.foot_buttons(o, x + width - 12., y + height - 42., &[("Aceptar", Action::Data(DataAction::Accept)), ("Cancelar", Action::Data(DataAction::Cancel))], t);
         // The dragged field follows the mouse.
         if let Some(s) = grabbed.filter(|_| (self.mouse.0 - self.pressed.0).abs() >= 4. || (self.mouse.1 - self.pressed.1).abs() >= 4.) {
             let w = self.width(&s, SIZE, false) + 16.;

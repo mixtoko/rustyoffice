@@ -118,6 +118,8 @@ impl SheetView {
             let ((_, x), (_, y)) = (ends(o.anchor, h, false), ends(o.anchor, h, true));
             until(h.height.index((y - 1.).max(0.), MAX_ROWS), h.width.index((x - 1.).max(0.), MAX_COLS));
         }
+        // Their cells are usually empty.
+        h.sparklines.iter().filter(|m| m.cell.0 < MAX_ROWS && m.cell.1 < MAX_COLS).for_each(|m| until(m.cell.0, m.cell.1));
         for c in h.controls.iter().filter(|c| c.printed) {
             let b = spreadsheet::controls::place(h, c);
             until(h.height.index((b[1] + b[3] - 1.).max(0.), MAX_ROWS), h.width.index((b[0] + b[2] - 1.).max(0.), MAX_COLS));
@@ -358,5 +360,22 @@ mod tests {
         assert!(pages(&l, Some(Range { f0: 0, c0: 0, f1: 3, c1: 3 })).is_empty());
         e.write(&mut l, 1, vec![(0, 0, "text".into())]).unwrap();
         assert_eq!(pages(&l, None).len(), 1);
+    }
+    /// A sparkline is in a cell without a value, often past the last one that has it.
+    #[test]
+    fn sparklines_are_printed() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "1".into()), (0, 1, "3".into())]).unwrap();
+        let bars = |l: &Workbook| {
+            let p = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None).0;
+            p[0].commands.iter().filter(|c| matches!(c, Command::Rect { color: 0x123456, .. })).count()
+        };
+        assert_eq!(bars(&l), 0);
+        let group = spreadsheet::sparklines::Group { class: spreadsheet::sparklines::Class::Column, series: 0x123456, ..Default::default() };
+        let m = spreadsheet::sparklines::Sparkline { cell: (0, 3), sheet: None, data: Range { f0: 0, c0: 0, f1: 0, c1: 1 }, group: Arc::new(group) };
+        Arc::make_mut(&mut l.sheets[0]).sparklines.push(m);
+        assert_eq!(bars(&l), 2);
     }
 }

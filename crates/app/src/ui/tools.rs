@@ -116,13 +116,20 @@ impl App {
                 let o = &mut self.herr.options;
                 match i {
                     4 => o.accents = !o.accents,
+                    8 => {
+                        o.similar = !o.similar;
+                        o.regex &= !o.similar;
+                    }
                     5 => self.only_selected(),
                     3 => self.herr.everywhere = !self.herr.everywhere,
                     0 => o.caps = !o.caps,
                     1 => o.word = !o.word,
                     6 => self.herr.whole = !self.herr.whole,
                     7 => self.herr.formulas = !self.herr.formulas,
-                    _ => o.regex = !o.regex,
+                    _ => {
+                        o.regex = !o.regex;
+                        o.similar &= !o.regex;
+                    }
                 }
                 self.find_again();
             }
@@ -275,6 +282,7 @@ impl App {
                 Key::Char('w') => Hr::Choice(1),
                 Key::Char('r') => Hr::Choice(2),
                 Key::Char('q') => Hr::Choice(4),
+                Key::Char('p') => Hr::Choice(8),
                 Key::Char('x') if self.selection_to_search().is_some() => Hr::Choice(5),
                 Key::Char('s') if self.several_sheets() => Hr::Choice(3),
                 Key::Char('l') if sheet => Hr::Choice(6),
@@ -325,6 +333,7 @@ impl App {
             ("Aa", b.caps, "Distinguir mayúsculas (Alt+C)", choice(0)),
             ("á=a", b.accents, "No distinguir los acentos (Alt+Q)", choice(4)),
             ("«ab»", b.word, "Solo palabras completas (Alt+W)", choice(1)),
+            ("a≈o", b.similar, "Palabras parecidas (Alt+P)", choice(8)),
             (".*", b.regex, "Expresiones regulares (Alt+R)", choice(2)),
             ("A¶", format, "Buscar por formato y estilo (Alt+F)", Action::Shared(shared::Cmd::FindFormat)),
         ];
@@ -605,6 +614,25 @@ mod tests {
         assert_eq!(got(&b).len(), 3);
     }
 
+    #[test]
+    fn each_option_has_its_key() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("casa\ncosa\ncasas y cosas\n");
+        b.a("D9");
+        find(&mut b, "casa");
+        let press = |b: &mut Bench, k: char| b.app.key(Key::Char(k), Mods { alt: true, ..Default::default() }, None);
+        let state = |b: &Bench| (b.app.herr.options.similar, b.app.herr.whole, b.app.herr.formulas);
+        assert_eq!((state(&b), b.app.match_count().0), ((false, false, false), 2));
+        press(&mut b, 'p');
+        assert_eq!((state(&b), b.app.match_count().0), ((true, false, false), 3));
+        press(&mut b, 'l');
+        assert_eq!((state(&b), b.app.match_count().0), ((true, true, false), 2));
+        press(&mut b, 'p');
+        assert_eq!((state(&b), b.app.match_count().0), ((false, true, false), 1));
+        press(&mut b, 'm');
+        assert_eq!(state(&b), (false, true, true));
+    }
     /// What was selected to search in is a place of the workbook as it was: if sheets, rows or
     /// columns move, «replace all» must not change other cells.
     #[test]
@@ -856,6 +884,10 @@ mod tests {
         assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 2));
         alt(&mut b, Key::Char('q'));
         assert_eq!(b.app.match_count().0, 3, "accents aside");
+        alt(&mut b, Key::Char('r'));
+        alt(&mut b, Key::Char('p'));
+        assert!(b.app.herr.options.similar && !b.app.herr.options.regex && b.app.match_count().0 >= 3, "similar");
+        alt(&mut b, Key::Char('p'));
         alt(&mut b, Key::Char('x'));
         assert_eq!(b.app.match_count().0, 4, "everywhere");
         // All of them chosen, and what is done next is for all.

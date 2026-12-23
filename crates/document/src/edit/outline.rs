@@ -148,10 +148,10 @@ impl Editor {
         let mut i = 0u32;
         for t in &p.chunks {
             if let RunContent::Object(o) = &t.content {
-                if matches!(o.drawing, Drawing::Image { .. } | Drawing::Chart(_) | Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) | Drawing::Group(_) | Drawing::Figure { .. } | Drawing::Art(_)) {
+                if matches!(o.drawing, Drawing::Image { .. } | Drawing::Placed(..) | Drawing::Chart(_) | Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) | Drawing::Group(_) | Drawing::Figure { .. } | Drawing::Art(_)) {
                     *images += 1;
                     let what = match o.drawing {
-                        Drawing::Image { .. } => "Imagen",
+                        Drawing::Image { .. } | Drawing::Placed(..) => "Imagen",
                         Drawing::Chart(_) => "Gráfico",
                         Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) => "Cuadro",
                         Drawing::Figure { .. } | Drawing::Art(_) => "Forma",

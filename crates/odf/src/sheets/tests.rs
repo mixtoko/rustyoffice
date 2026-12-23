@@ -1278,3 +1278,36 @@ fn any_paper_of_a_sheet_is_kept() {
         assert!((a - w).abs() < 0.02 && (b - h).abs() < 0.02 && landscape == (w > h), "{w} x {h}: {a} x {b}");
     }
 }
+
+#[test]
+fn a_wide_padding_is_an_indent() {
+    let style = |n: &str, parent: &str, padding: &str, align: &str| format!(r#"<style:style style:name="{n}" style:family="table-cell"{parent}><style:table-cell-properties style:text-align-source="fix" {padding}/><style:paragraph-properties fo:text-align="{align}"/></style:style>"#);
+    let wide = r#"fo:padding-left="0.035cm" fo:padding-right="0.335cm""#;
+    let autos = style("a", "", wide, "end") + &style("b", "", wide, "start") + &style("c", "", r#"fo:padding="0.7cm""#, "start") + &style("d", "", r#"fo:padding="0.035cm""#, "end") + &style("e", "", r#"fo:padding="1e30cm""#, "end");
+    let cells: String = ["a", "b", "c", "d", "e"].iter().map(|s| format!(r#"<table:table-cell table:style-name="{s}" office:value-type="string"><text:p>x</text:p></table:table-cell>"#)).collect();
+    let b = ods(&autos, &format!(r#"<table:table table:name="h"><table:table-row>{cells}</table:table-row></table:table>"#), "", "");
+    let indents = |b: &[u8]| {
+        let l = workbook(b);
+        (0..5).map(|c| l.styles.style(l.sheets[0].style(0, c)).indent).collect::<Vec<_>>()
+    };
+    let x = to_xlsx(&b).unwrap().bytes;
+    assert_eq!(indents(&x)[..4], [1, 0, 2, 0]);
+    assert!(indents(&x)[4] <= 15);
+}
+
+/// LibreOffice writes a format that its headers also have only in `styles.xml`.
+#[test]
+fn a_format_written_only_with_the_headers() {
+    let two = |name: &str, n: u8| format!("<number:number-style style:name=\"{name}\"><number:number number:decimal-places=\"{n}\" number:min-decimal-places=\"{n}\" number:min-integer-digits=\"1\"/></number:number-style>");
+    let cell = |s: &str| format!("<table:table-cell table:style-name=\"{s}\" office:value-type=\"float\" office:value=\"3\"/>");
+    let style = |s: &str, d: &str| format!("<style:style style:name=\"{s}\" style:family=\"table-cell\" style:data-style-name=\"{d}\"/>");
+    let body = format!("<table:table table:name=\"H\"><table:table-row>{}{}</table:table-row></table:table>", cell("ce1"), cell("ce2"));
+    let b = ods(&(two("N3", 1) + &style("ce1", "N2") + &style("ce2", "N3")), &body, "", "");
+    let mut q = Package::from_bytes(b).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    // What the content says of a name is what counts there.
+    let s = s.replacen("</office:styles>", &format!("</office:styles><office:automatic-styles>{}{}</office:automatic-styles>", two("N2", 2), two("N3", 3)), 1);
+    q.set("styles.xml", s.into_bytes());
+    let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
+    assert_eq!((show(&l, 0, "A1"), show(&l, 0, "B1")), ("3,00".into(), "3,0".into()));
+}

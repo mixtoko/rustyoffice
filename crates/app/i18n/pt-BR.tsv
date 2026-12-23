@@ -1376,6 +1376,8 @@ Título de índice	Título do sumário
 Diapositiva de título	Slide de título
 Encabezado de sección	Cabeçalho da seção
 Solo el título	Somente o título
+Este objeto está en un formato antiguo: {}	Este objeto está em um formato antigo: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Se você o alterar e salvar, o documento ficará com ele em {}.
 A pantalla completa	Em tela cheia
 la página en la que se abre tiene que ser una de las que salen	a página em que abre precisa ser uma das que saem
 Debajo de la línea	Abaixo da linha
@@ -1432,6 +1434,7 @@ Comillas y excepciones	Aspas e exceções
 Las del idioma ({} {})	As do idioma ({} {})
 Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
 Seguido de	Seguido de
+El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registro de alterações.
 está vacía	está vazia
 no está vacía	não está vazia
 Cifras enteras como mínimo	Mínimo de dígitos inteiros

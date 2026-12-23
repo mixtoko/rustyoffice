@@ -14,6 +14,7 @@ Nuevo texto	Novo documento
 Presentaciones	Apresentações
 Procesador de textos	Processador de texto
 Textos	Documentos de texto
+contenido::Textos	Textos
 Abrir…	Abrir…
 Aquí saldrán los documentos que abras	Os documentos que abrir aparecerão aqui
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Esse ficheiro já não está no mesmo sítio: remova-o da lista com ×
@@ -4448,6 +4449,8 @@ Título y objetos	Título e conteúdo
 Encabezado de sección	Cabeçalho da secção
 Dos objetos	Dois conteúdos
 Solo el título	Só o título
+Este objeto está en un formato antiguo: {}	Este objeto está num formato antigo: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Se o alterar e guardar, o documento ficará com ele em {}.
 A pantalla completa	Em ecrã inteiro
 Al abrirlo	Ao abrir
 De dos en dos	Duas a duas
@@ -4611,6 +4614,27 @@ Comillas y excepciones	Aspas e exceções
 Las del idioma ({} {})	As do idioma ({} {})
 Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
 Seguido de	Seguido de
+Anchura (%)	Largura (%)
+Relieve	Relevo
+Realzado	Em relevo
+Grabado	Gravado
+La anchura de las letras va del 1 al 600 %	A largura das letras vai de 1 a 600 %
+Línea de las notas al pie…	Linha das notas de rodapé…
+Línea de las notas al pie	Linha das notas de rodapé
+Largo (% del texto)	Comprimento (% do texto)
+El largo de la línea va del 1 al 100 %	O comprimento da linha vai de 1 a 100 %
+El grosor de la línea va de 0,25 a 12 pt	A espessura da linha vai de 0,25 a 12 pt
+Signo delante del número	Sinal antes do número
+Signo detrás del número	Sinal depois do número
+Los signos se escriben en cada nota: pon antes una	Os sinais escrevem-se em cada nota: adicione primeiro uma
+Línea entre párrafos iguales	Linha entre parágrafos iguais
+Separación del texto (pt)	Espaçamento ao texto (pt)
+Parte {}	Parte {}
+Todo el párrafo	Todo o parágrafo
+Separación entre las partes	Separador entre as partes
+El primer párrafo es el encabezado	O primeiro parágrafo é o cabeçalho
+Barra vertical	Barra vertical
+     Línea de las notas al pie…	     Linha das notas de rodapé…
 está vacía	está vazia
 no está vacía	não está vazia
 Cifras enteras como mínimo	Mínimo de algarismos inteiros
@@ -4631,3 +4655,8 @@ relleno::Patrón	Padrão
 Ver las filas de este valor	Ver as linhas deste valor
 Fondo de los datos	Fundo dos dados
 Mostrar en la leyenda	Mostrar na legenda
+Palabras parecidas (Alt+P)	Palavras semelhantes (Alt+P)
+El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registo de alterações.
+Encabezado y pie	Cabeçalho e rodapé
+Encuadernación	Encadernação
+Márgenes	Margens

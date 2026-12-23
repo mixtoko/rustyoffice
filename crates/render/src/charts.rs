@@ -602,6 +602,18 @@ mod tests {
         }
     }
     #[test]
+    fn a_frame_without_a_background() {
+        let n = |spr: &str| ooxml::xml::Node::read(format!("<c:chartSpace xmlns:c=\"c\" xmlns:a=\"a\"><c:chart/><c:spPr>{spr}</c:spPr></c:chartSpace>").as_bytes()).unwrap();
+        let count = |spr: &str, color: u32| {
+            let g = ooxml::chart::read(&n(spr), &Default::default());
+            draw_new(&g, 0., 0., 200., 100., &mut Fonts::default()).iter().filter(|c| matches!(c, Command::Line { color: k, .. } if *k == color)).count()
+        };
+        let line = "<a:ln><a:solidFill><a:srgbClr val=\"123456\"/></a:solidFill></a:ln>";
+        assert_eq!(count(&format!("<a:noFill/>{line}"), 0x123456), 4);
+        assert_eq!(count("<a:noFill/><a:ln><a:noFill/></a:ln>", GRID_COLOR), 0);
+        assert_eq!((count(line, 0x123456), count(line, GRID_COLOR)), (4, 0));
+    }
+    #[test]
     fn pie_adds_up_to_one_turn() {
         let s = Series { values: vec![Some(1.), None, Some(2.), Some(-1.)], ..Default::default() };
         assert!((pie_slices(&s).iter().sum::<f64>() - 1.).abs() < 1e-12);

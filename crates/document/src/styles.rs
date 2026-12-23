@@ -82,10 +82,10 @@ pub fn side(n: Option<&Node>, t: &Theme) -> Option<Option<Side>> {
         .or_else(|| n.attr("color").and_then(hex))
         .unwrap_or(0);
     Some(Some(Side {
-        thickness: (n.num::<f32>("sz").unwrap_or(4.) / 8.).clamp(0.25, 12.),
+        thickness: (n.num::<f32>("sz").filter(|v| v.is_finite()).unwrap_or(4.) / 8.).clamp(0.25, 12.),
         color: c,
         style,
-        space: n.num::<f32>("space").unwrap_or(0.).clamp(0., 31.),
+        space: n.num::<f32>("space").filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 31.),
     }))
 }
 
@@ -247,6 +247,13 @@ impl Styles {
                 "dstrike" => c.double_strike = x.active(),
                 "caps" => c.caps = x.active(),
                 "smallCaps" => c.small_caps = x.active(),
+                "outline" => c.fx.outline = x.active(),
+                "shadow" => c.fx.shadow = x.active(),
+                "emboss" if x.active() => c.fx.relief = 1,
+                "imprint" if x.active() => c.fx.relief = -1,
+                "emboss" if c.fx.relief > 0 => c.fx.relief = 0,
+                "imprint" if c.fx.relief < 0 => c.fx.relief = 0,
+                "w" => c.fx.stretch = x.attr("val").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map_or(100, |v| (v.round() as u16).clamp(*STRETCHES.start(), *STRETCHES.end())),
                 "vanish" => c.hidden = x.active(),
                 // After `noProof` in the same rPr comes `lang`, which does not cancel it.
                 "noProof" if x.active() => c.lang = crate::lang::NO_PROOFING,
@@ -358,6 +365,14 @@ impl Styles {
                         if let Some(l) = side(x.child(k), &self.theme) {
                             p.borders[i] = l;
                         }
+                    }
+                    if let Some(l) = side(x.child("between"), &self.theme) {
+                        p.border_between = l;
+                    }
+                    // Word gives it to the whole box.
+                    let mut of = ["top", "right", "bottom", "left"].iter().filter_map(|k| x.child(k)).peekable();
+                    if of.peek().is_some() {
+                        p.border_shadow = of.any(|k| matches!(k.attr("shadow"), Some("1" | "true" | "on")));
                     }
                 }
                 "tabs" => {

@@ -38,6 +38,7 @@ struct Reader<'z, 'b> {
     default: Option<Node>,
     shapes: usize,
     charts: crate::chart::Budget,
+    objects: crate::objects::Objects,
     diagrams: ooxml::smartart::Budget,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
     hatch_actual: Option<String>,
@@ -54,7 +55,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -864,9 +865,22 @@ impl<'z, 'b> Reader<'z, 'b> {
         // Embedded objects with their preview image.
         if let Some(p) = d.find("pic") {
             let mut g = self.shape(p, part, c, Step::default(), false)?;
-            g.bbox = f.bbox;
+            let turned = g.bbox;
+            g.bbox = Rect { rot: turned.rot, fh: turned.fh, fv: turned.fv, ..f.bbox };
             g.look.held = f.look.held;
-            self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
+            let object = d.find("oleObj").filter(|_| matches!(g.kind, Kind::Image { .. })).and_then(|o| {
+                let r = part.rels.get(o.rel("id")?).filter(|r| !r.external)?;
+                let z = &mut self.z;
+                self.objects.part(&r.target, || z.read(&r.target), o.attr("progId").unwrap_or(""))
+            });
+            match object {
+                Some(o) => {
+                    g.name = std::mem::take(&mut f.name);
+                    g.description = f.description.take();
+                    self.p.set_object(&mut g, o);
+                }
+                None => drop(self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into())),
+            }
             return Some(g);
         }
         if let Some(g) = d.child("chart") {

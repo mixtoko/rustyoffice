@@ -19,6 +19,7 @@ mod master;
 pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
 pub(crate) mod properties;
 mod model;
+mod objects;
 mod named_sections;
 pub(crate) mod odt_write;
 mod references;
@@ -70,6 +71,7 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
 
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
+    let work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();
     let bytes = odt_write::write(&doc)?;
@@ -87,7 +89,7 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     if roundtrip.texts() != doc.texts() || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
     }
-    Ok(Converted { bytes, warnings: doc.warnings })
+    Ok(Converted { bytes, warnings: work.with_lost(doc.warnings) })
 }
 
 pub use looks::rtf_number;
@@ -116,7 +118,7 @@ pub fn same_text(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// Packs the parts. `mimetype` always goes first and uncompressed, as ODF requires.
-fn zip(parts: Vec<(String, Vec<u8>)>, compress: bool) -> Result<Vec<u8>, String> {
+pub(crate) fn zip(parts: Vec<(String, Vec<u8>)>, compress: bool) -> Result<Vec<u8>, String> {
     use std::io::Write;
     use zip::write::SimpleFileOptions;
     let bad = |e: &dyn std::fmt::Display| format!("No se pudo empaquetar: {e}");

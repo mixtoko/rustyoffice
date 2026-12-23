@@ -203,7 +203,7 @@ impl Reader<'_> {
     }
 
     /// The rows of a finished table.
-    pub(super) fn table(&self, o: &mut String, rows: &[RowDone], nested: bool) {
+    pub(super) fn table(&self, o: &mut String, rows: &[RowDone]) {
         let mut rest = rows;
         while !rest.is_empty() {
             // As many rows as share a reasonable number of edges.
@@ -222,11 +222,11 @@ impl Reader<'_> {
             if !std::ptr::eq(now, rows) && rows.len() != now.len() {
                 o.push_str("<w:p/>");
             }
-            self.one_table(o, now, &edges, nested);
+            self.one_table(o, now, &edges);
             rest = later;
         }
     }
-    fn one_table(&self, o: &mut String, rows: &[RowDone], edges: &std::collections::BTreeSet<i32>, nested: bool) {
+    fn one_table(&self, o: &mut String, rows: &[RowDone], edges: &std::collections::BTreeSet<i32>) {
         // Edges closer than a point are the same one, written with rounding.
         let mut grid: Vec<i32> = vec![];
         for e in edges {
@@ -244,8 +244,7 @@ impl Reader<'_> {
         if first.def.align != "left" {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", first.def.align);
         }
-        // That of the text, except inside another table.
-        let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", grid.first().copied().unwrap_or(0) + if nested { 0 } else { gap });
+        let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", grid.first().copied().unwrap_or(0));
         if first.def.borders.iter().any(Option::is_some) {
             o.push_str("<w:tblBorders>");
             for (b, tag) in first.def.borders.iter().zip(["top", "left", "bottom", "right", "insideH", "insideV"]) {
@@ -456,9 +455,10 @@ impl Reader<'_> {
         };
         part(&mut z, "styles.xml", "styles", &self.styles(), Some("styles"))?;
         // LibreOffice puts the endnotes of an RTF on a page of their own.
-        let apart = "<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>";
+        // And justified lines do not shrink their spaces in one.
+        let apart = "<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/><w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>";
         let [first, tabs, notes] = self.settings();
-        let settings = format!("{HEADER}<w:settings {NS}>{first}<w:defaultTabStop w:val=\"{}\"/>{tabs}{}{notes}<w:compat>{}{apart}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" });
+        let settings = format!("{HEADER}<w:settings {NS}>{first}<w:defaultTabStop w:val=\"{}\"/>{tabs}{}{notes}<w:compat>{}{apart}{}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" }, ooxml::WORD_NOW);
         part(&mut z, "settings.xml", "settings", &settings, Some("settings"))?;
         if !self.lists.is_empty() {
             part(&mut z, "numbering.xml", "numbering", &self.numbering(), Some("numbering"))?;
