@@ -4374,6 +4374,57 @@ no se han guardado las preferencias: {}	nie zapisano preferencji: {}
 no se puede leer la plantilla: {}	nie można odczytać szablonu: {}
 Contenido izquierdo	Zawartość po lewej
 Contenido derecho	Zawartość po prawej
+Sumar (Alt+=)	Suma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Tak jak dla pierwszej komórki zakresu, np. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Liczba, tekst lub formuła zaczynająca się od =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Wpisz wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Daty, np. 31.12.2025, lub formuła, np. =DZIŚ()
+Números, o una fórmula que empiece por =	Liczby lub formuła zaczynająca się od =
+no hay escritorio gráfico: {}	brak pulpitu graficznego: {}
+no se puede crear la ventana: {}	nie można utworzyć okna: {}
+no se puede ejecutar {}: {}	nie można uruchomić {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Wpisz na przykład: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
+entre	pomiędzy
+contiene	zawiera
+hoy	dzisiaj
+ayer	wczoraj
+duplicados	zduplikowane
+superiores	największe
+inferiores	najmniejsze
+cancelado	anulowano
+puntos	punkty
+lista	gotowa
+imprimiendo	drukuje
+parada	zatrzymana
+Raya ______	Linia ______
+{} copias	kopie: {}
+{} combinado.pdf	{} korespondencja.pdf
+{} registros, {} elegidos	rekordy: {}, wybrane: {}
+ele	litera l
+grado	stopień
+euro	euro
+libra	funt
+yen	jen
+centavo	cent
+infinito	nieskończoność
+sumatorio	suma sumowanie
+integral	całka
+pi	pi
+micro	mikro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	gwiazda
+rombo	romb
+arroba	małpa at
+almohadilla	krzyżyk kratka
+Entero	Całkowita
 Título y contenido	Tytuł i zawartość
 Organizar los objetos	Rozmieść obiekty
 Ajustar a la celda	Dopasuj do komórki

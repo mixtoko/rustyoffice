@@ -4374,6 +4374,57 @@ no se han guardado las preferencias: {}	non se gardaron as preferencias: {}
 no se puede leer la plantilla: {}	non se pode ler o modelo: {}
 Contenido izquierdo	Contido esquerdo
 Contenido derecho	Contido dereito
+Sumar (Alt+=)	Sumar (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Coma se fose a da primeira cela do intervalo, p. ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un número, un texto ou unha fórmula que empece por =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escribe os valores separados por punto e coma, ou un intervalo como =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datas como 31/12/2025, ou unha fórmula como =HOXE()
+Números, o una fórmula que empiece por =	Números, ou unha fórmula que empece por =
+no hay escritorio gráfico: {}	non hai escritorio gráfico: {}
+no se puede crear la ventana: {}	non se pode crear a xanela: {}
+no se puede ejecutar {}: {}	non se pode executar {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Escribe, por exemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valores separados por punto e coma, ou un intervalo como =$A$1:$A$9
+entre	entre
+contiene	contén
+hoy	hoxe
+ayer	onte
+duplicados	duplicados
+superiores	superiores
+inferiores	inferiores
+cancelado	cancelado
+puntos	puntos
+lista	lista
+imprimiendo	imprimindo
+parada	parada
+Raya ______	Raia ______
+{} copias	{} copias
+{} combinado.pdf	{} combinado.pdf
+{} registros, {} elegidos	{} rexistros, {} escollidos
+ele	ele
+grado	grao
+euro	euro
+libra	libra
+yen	ien
+centavo	centavo
+infinito	infinito
+sumatorio	sumatorio
+integral	integral
+pi	pi
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	estrela
+rombo	rombo
+arroba	arroba
+almohadilla	cancelo
+Entero	Enteiro
 Título y contenido	Título e contido
 Organizar los objetos	Organizar os obxectos
 Ajustar a la celda	Axustar á cela

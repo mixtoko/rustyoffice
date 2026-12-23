@@ -4438,6 +4438,57 @@ no se han guardado las preferencias: {}	le preferenze non sono state salvate: {}
 no se puede leer la plantilla: {}	impossibile leggere il modello: {}
 Contenido izquierdo	Contenuto a sinistra
 Contenido derecho	Contenuto a destra
+Sumar (Alt+=)	Somma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Come se fosse per la prima cella dell’intervallo, ad es. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un numero, un testo o una formula che inizi con =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Scrivi i valori separati da punto e virgola, o un intervallo come =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Date come 31/12/2025, o una formula come =OGGI()
+Números, o una fórmula que empiece por =	Numeri, o una formula che inizi con =
+no hay escritorio gráfico: {}	non c’è un desktop grafico: {}
+no se puede crear la ventana: {}	impossibile creare la finestra: {}
+no se puede ejecutar {}: {}	impossibile eseguire {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Scrivi, ad esempio: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valori separati da punto e virgola, o un intervallo come =$A$1:$A$9
+entre	tra
+contiene	contiene
+hoy	oggi
+ayer	ieri
+duplicados	duplicati
+superiores	primi
+inferiores	ultimi
+cancelado	annullato
+puntos	punti
+lista	pronta
+imprimiendo	in stampa
+parada	ferma
+Raya ______	Linea ______
+{} copias	{} copie
+{} combinado.pdf	{} unione.pdf
+{} registros, {} elegidos	{} record, {} selezionati
+ele	elle
+grado	grado
+euro	euro
+libra	sterlina
+yen	yen
+centavo	centesimo
+infinito	infinito
+sumatorio	sommatoria
+integral	integrale
+pi	pi greco
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	phi
+estrella	stella
+rombo	rombo
+arroba	chiocciola
+almohadilla	cancelletto
+Entero	Intero
 Título y contenido	Titolo e contenuto
 Organizar los objetos	Disponi gli oggetti
 Ajustar a la celda	Adatta alla cella
