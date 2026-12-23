@@ -156,6 +156,9 @@ const MAX_BESIDE: usize = 50;
 /// Rows of a table looked at to know what stays with the paragraph above it: more do not fit a page.
 const MAX_TOGETHER: usize = 300;
 const FIRST: usize = 3;
+// Headers and footers laid out to be drawn.
+#[cfg(test)]
+thread_local!(pub(crate) static STORIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 /// Headers and footers kept while the pages are closed: those of a few sections.
 const MAX_STORIES: usize = 12;
 
@@ -943,7 +946,7 @@ impl<'a> Engine<'a> {
                 } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES {
                     other = Some((c[0] + c[2] - cx, b));
                     b = c[0] - cx;
-                } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left >= right {
+                } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left + 0.1 >= right {
                     b = c[0] - cx;
                 } else {
                     a = c[0] + c[2] - cx;
@@ -1951,6 +1954,8 @@ impl<'a> Engine<'a> {
             background.put(x.0.clone(), 0., 0.);
             return (x.1.clone(), x.2);
         }
+        #[cfg(test)]
+        STORIES.set(STORIES.get() + 1);
         let before = std::mem::take(&mut self.varies);
         let mut b = DrawList::default();
         let (d, h) = self.painted_area(z, s, left, footer, w, &mut b);

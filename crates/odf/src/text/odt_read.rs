@@ -176,6 +176,10 @@ struct Reader<'a> {
     autos_c: HashMap<(&'a str, &'a str), &'a E>,
     autos_s: HashMap<(&'a str, &'a str), &'a E>,
     in_styles: bool,
+    /// Of the values that are usually not worth keeping, the ones that say something here.
+    telling: Vec<&'static str>,
+    /// What each format of letters says and Word cannot, by its element.
+    kept: std::cell::RefCell<HashMap<usize, Kept>>,
     default_style_el: Option<&'a E>,
     master_pages: Vec<&'a E>,
     lists: HashMap<(bool, String), usize>,
@@ -309,6 +313,8 @@ impl<'a> Reader<'a> {
             autos_c: HashMap::new(),
             autos_s: HashMap::new(),
             in_styles: false,
+            telling: vec![],
+            kept: Default::default(),
             default_style_el: None,
             master_pages: vec![],
             lists: HashMap::new(),
@@ -404,6 +410,12 @@ impl<'a> Reader<'a> {
         if plain {
             l.autos_s = l.autos_c.clone();
         }
+        let tables = [super::kept::LETTERS, super::kept::PARAGRAPH, super::kept::BREAKS];
+        for root in [styles.child("office:styles"), styles.child("office:automatic-styles"), content.child("office:automatic-styles")].into_iter().flatten() {
+            for p in root.elems().filter(|e| matches!(e.attr("style:family"), Some("paragraph" | "text"))).flat_map(E::elems) {
+                super::kept::telling(&tables, &mut l.telling, p);
+            }
+        }
         if let Some(m) = styles.child("office:master-styles") {
             l.master_pages = m.children("style:master-page").collect();
         }
@@ -477,9 +489,12 @@ impl<'a> Reader<'a> {
         if let Some(d) = self.default_style_el {
             if let Some(t) = d.child("style:text-properties") {
                 self.doc.default_rp = self.rp_of(t, 12.);
+                self.doc.default_rp.kept.without(super::kept::NO_BREAKS);
             }
             if let Some(p) = d.child("style:paragraph-properties") {
                 self.doc.default_pp = self.para_props_of(p, None);
+                self.doc.default_pp.kept.without(super::kept::LADDER);
+                self.doc.default_pp.breaks = self.breaks_of(d);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
         }
@@ -528,6 +543,10 @@ impl<'a> Reader<'a> {
             }
             let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(e.child("style:text-properties"));
+            pp.breaks = self.breaks_of(e);
+            if kind == StyleKind::Paragraph {
+                pc.kept.without(super::kept::NO_BREAKS);
+            }
             let level = e.attr("style:default-outline-level").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=10).contains(n));
             if let Some(n) = level {
                 pp.outline = Some(n.min(9));
@@ -607,6 +626,10 @@ impl<'a> Reader<'a> {
         self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())
     }
 
+    /// How the words of a style break, besides whether they do.
+    fn breaks_of(&self, style: &E) -> Kept {
+        style.child("style:text-properties").map(|t| Kept::new(super::kept::BREAKS, t, &self.telling, String::new)).unwrap_or_default()
+    }
     fn rp_of(&self, t: &E, base: f32) -> PropC {
         let mut c = PropC::default();
         let a = |k: &str| t.attr(k);
@@ -680,6 +703,7 @@ impl<'a> Reader<'a> {
                 None => l.to_string(),
             });
         }
+        c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::new(super::kept::LETTERS, t, &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
         c
     }
 
@@ -727,24 +751,27 @@ impl<'a> Reader<'a> {
 
     /// A paragraph with a border on some side has its padding on all of them. Word only has it with
     /// its line, so above and below it goes to the space of the paragraph.
-    fn bare_padding(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
+    fn bare_padding(&self, p: &E, parent: Option<&str>, r: &mut PropP) -> bool {
         let of = |ks: [&str; 2]| ks.iter().find_map(|k| p.attr(k)).map(String::from).or_else(|| self.inherited(parent, |e| ks.iter().find_map(|k| e.attr(k)).map(String::from)));
         let sides = ["top", "bottom", "left", "right"];
         let is_said = |k: &str| p.attr(k).is_some();
         if !["fo:border", "fo:padding", "fo:margin-top", "fo:margin-bottom"].iter().any(|k| is_said(k)) && !sides.iter().any(|s| is_said(&format!("fo:border-{s}")) || is_said(&format!("fo:padding-{s}"))) {
-            return;
+            return false;
         }
         let lines = sides.map(|s| of([&format!("fo:border-{s}"), "fo:border"]).is_some_and(|b| border(&b).is_some()));
         if !lines.contains(&true) {
-            return;
+            return false;
         }
+        let mut any = false;
         for (i, k) in ["fo:margin-top", "fo:margin-bottom"].iter().enumerate().filter(|(i, _)| !lines[*i]) {
             let gap = of([&format!("fo:padding-{}", sides[i]), "fo:padding"]).and_then(|v| length(&v)).unwrap_or(0.).clamp(0., 200.);
             if gap > 0. {
                 let own = of([k, "fo:margin"]).and_then(|v| length(&v)).unwrap_or(0.);
                 *(if i == 0 { &mut r.before } else { &mut r.after }) = Some(own + gap);
+                any = true;
             }
         }
+        any
     }
 
     /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
@@ -764,7 +791,7 @@ impl<'a> Reader<'a> {
         r.first_line = a("fo:text-indent").and_then(length);
         r.before = a("fo:margin-top").and_then(length);
         r.after = a("fo:margin-bottom").and_then(length);
-        self.bare_padding(p, parent, &mut r);
+        let outside = self.bare_padding(p, parent, &mut r);
         r.line_spacing = if let Some(l) = a("fo:line-height").filter(|l| *l != "normal") {
             if let Some(p) = l.strip_suffix('%') {
                 p.trim().parse::<f32>().ok().map(|v| LineRule::Prop(v / 100.))
@@ -796,7 +823,7 @@ impl<'a> Reader<'a> {
                             Some("dash") => Some('-'),
                             _ => None,
                         });
-                        Some(Tab { pos, kind, fill })
+                        Some(Tab { pos, kind, fill, sign: x.attr("style:char").and_then(|c| c.chars().next()).filter(|c| *c != ',') })
                     })
                     .take(64)
                     .collect(),
@@ -813,6 +840,10 @@ impl<'a> Reader<'a> {
         }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
+        r.kept = Kept::new(super::kept::PARAGRAPH, p, &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
+        if outside {
+            r.kept.without(super::kept::BOX);
+        }
         r
     }
 
@@ -1014,6 +1045,7 @@ impl<'a> Reader<'a> {
         };
         // Of the header and the footer of this page and of the next one, from where to where they go.
         let mut bands = [[None; 2]; 2];
+        let mut same = next.is_none();
         for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
             let band = |e: (f32, f32, Option<f32>), pl: Option<&E>| e.2.map(|_| (e.0, e.1 - area(pl, kind).1));
             let set = if i == 0 { &p.header } else { &p.footer };
@@ -1040,6 +1072,7 @@ impl<'a> Reader<'a> {
                 bands[i / 2][0] = band(e, pl);
                 (e.0, e.1, [[0.; 2]; 2])
             };
+            same &= even_gap <= 1.;
             let set = if i == 0 { &mut p.header } else { &mut p.footer };
             for (b, [outer, inner]) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])] {
                 for (h, at_start) in [(outer, i == 0), (inner, i == 2)] {
@@ -1054,6 +1087,7 @@ impl<'a> Reader<'a> {
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
         }
+        p.layout = pl.filter(|_| same).and_then(super::page_layout::Layout::read);
         self.page_fills(&mut p, [(Some(m), pl), (next, next_layout)], bands);
         p
     }
@@ -1380,7 +1414,9 @@ impl<'a> Reader<'a> {
             let size = parent.as_deref().map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
             let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref())).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(a.child("style:text-properties"));
-            let pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();
+            pp.breaks = self.breaks_of(a);
+            let mut pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();
+            pc.kept.without(super::kept::NO_BREAKS);
             return (parent, pp, pc, Some(a));
         }
         (Some(n.to_string()), PropP::default(), PropC::default(), None)
@@ -1669,6 +1705,7 @@ impl<'a> Reader<'a> {
                         Ins::TextBox(b) if b.anchor.is_none() => b.rise = self.rise_of(x, b.height, &ctx.pc),
                         _ => {}
                     }
+                    self.keep_frame(x, &mut i);
                     o.extend(self.object.take().map(|b| Ins::Object(Box::new(b))));
                     o.push(i);
                 }
@@ -1934,6 +1971,52 @@ impl<'a> Reader<'a> {
     // ---------- Frames ----------
 
     /// Where a frame or shape goes, from its anchor and its graphic style.
+    /// What `f` says and a DOCX does not, that is `i` for the rest.
+    fn keep_frame(&self, f: &'a E, i: &mut Ins) {
+        use super::kept::{FrameKept, FRAME, GRAPHIC};
+        use super::odt_write::{box_look, figure_look, image_look, placed};
+        let (look, anchor, rise, (width, height), description) = match i {
+            Ins::Image(m) if m.signature.is_none() => (image_look(m), &m.anchor, m.rise, (m.width, m.height), m.description.clone()),
+            Ins::TextBox(b) => (box_look(b), &b.anchor, b.rise, (b.width, b.height), String::new()),
+            Ins::Figure(g) => {
+                let Some(look) = figure_look(g, &self.doc.media) else { return };
+                (look, &g.anchor, 0., g.size(), g.shape.description.clone().unwrap_or_default())
+            }
+            _ => return,
+        };
+        let mut all = E::default();
+        for s in self.graphic(f) {
+            for (n, v) in s.child("style:graphic-properties").iter().flat_map(|p| &p.a) {
+                if !all.a.iter().any(|a| a.0 == *n) {
+                    all.a.push((n.clone(), v.clone()));
+                }
+            }
+        }
+        // The other fills are apart: only their colour is known.
+        if all.attr("draw:fill").is_some_and(|f| !matches!(f, "solid" | "none")) {
+            all.a.retain(|a| !matches!(a.0.as_str(), "draw:fill" | "draw:fill-color" | "draw:opacity" | "fo:background-color"));
+        }
+        let mut own = E { a: f.a.clone(), ..Default::default() };
+        for k in ["svg:title", "svg:desc"] {
+            own.a.extend(f.child(k).map(|d| (k.to_string(), d.text())));
+        }
+        let (_, attrs) = placed(anchor.as_ref(), rise, height);
+        let mut seen = format!("{attrs} svg:width=\"{}\" svg:height=\"{}\"", pt(width), pt(height));
+        if !description.is_empty() {
+            seen.push_str(&format!(" svg:desc=\"{}\"", super::dom::xml_escape(&description)));
+        }
+        let mut frame = Kept::of(FRAME, &own, &seen);
+        if f.child("draw:text-box").is_some_and(|t| t.attr("fo:min-height").is_some()) && own.attr("style:rel-width").is_none() {
+            frame.without(1);
+        }
+        let kept = FrameKept { look: Kept::of(GRAPHIC, &all, &look), frame };
+        match i {
+            Ins::Image(m) => m.kept = kept,
+            Ins::TextBox(b) => b.kept = kept,
+            Ins::Figure(g) => g.kept = kept,
+            _ => {}
+        }
+    }
     fn anchor_of(&self, f: &'a E) -> Option<Anchor> {
         let anchor_type = f.attr("text:anchor-type").unwrap_or("paragraph");
         // The style only says what is different from its parent (`Graphics`, `OLE`…).
@@ -1992,7 +2075,25 @@ impl<'a> Reader<'a> {
                 _ => WrapSide::Both,
             };
             let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
-            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
+            let mut x = f.attr("svg:x").and_then(length).unwrap_or(0.);
+            let mut h_align = h_align;
+            // Inside a margin of the page, that Word measures from the edge of the paper.
+            let margin_h = match ga("style:horizontal-rel") {
+                Some("page-start-margin") => Some((0., self.page.margin[3] + self.page.gutter)),
+                Some("page-end-margin") => Some((self.page.width - self.page.margin[1], self.page.margin[1])),
+                _ => None,
+            };
+            if let Some((from, room)) = margin_h {
+                let free = room - f.attr("svg:width").and_then(length).unwrap_or(0.);
+                x = from
+                    + match h_align.take() {
+                        Some(HAlign::Left) => 0.,
+                        Some(HAlign::Center) => free / 2.,
+                        Some(HAlign::Right) => free,
+                        None => x,
+                    };
+            }
+            Some(Anchor { x, y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
         }
     }
 
@@ -2097,7 +2198,9 @@ impl<'a> Reader<'a> {
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
+            let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
+            let b = TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link, name, kept: Default::default() };
+            return Some(Ins::TextBox(Box::new(b)));
         }
         let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));
         let href = object.and_then(|o| o.attr("xlink:href"));
@@ -2150,7 +2253,9 @@ impl<'a> Reader<'a> {
             (ga("draw:stroke") == Some("solid")).then(|| (ga("svg:stroke-width").and_then(length).unwrap_or(0.75), color))
         });
         let mut anchor = anchor;
-        if let (Some(a), Some((_, x, y))) = (&mut anchor, turned) {
+        // That of a drawing says its place in the turn; a picture of a text turns where it is.
+        let moved = turned.filter(|_| !f.attr("draw:transform").is_some_and(|t| t.trim_start().starts_with("translate")));
+        if let (Some(a), Some((_, x, y))) = (&mut anchor, moved) {
             (a.x, a.y) = (x, y);
         }
         let natural = |m: &(String, Vec<u8>)| crate::slides::dimensions(&m.1).map(|(w, h, x, y)| (w as f64 / x * 72., h as f64 / y * 72.));
@@ -2163,10 +2268,11 @@ impl<'a> Reader<'a> {
             let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
             let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, map, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
-            return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4] })));
+            return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4], kept: Default::default() })));
         }
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
-        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map }))
+        let im = Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map, kept: Default::default() };
+        Some(Ins::Image(im))
     }
 
     /// A line to sign on. The picture LibreOffice gives it is an SVG, which Word does not show
@@ -2183,7 +2289,7 @@ impl<'a> Reader<'a> {
             }
         };
         let name = super::model::picture_name(f.attr("draw:name").unwrap_or(""));
-        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout: false, look: Default::default(), signature: Some(Box::new(line)), map: None }))
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout: false, look: Default::default(), signature: Some(Box::new(line)), map: None, kept: Default::default() }))
     }
     /// A picture to be painted from an object that has none.
     fn stand_in(&mut self, k: ooxml::stand_in::Key) -> usize {
@@ -2263,6 +2369,7 @@ impl<'a> Reader<'a> {
             r.cell_spacing = p.attr("ro:cell-spacing").and_then(length).filter(|v| *v > 0. && *v <= 1000.);
             r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
         }
+        r.name = Kept::of(super::kept::TABLE_NAME, t, "");
         if let Some((f, percent)) = t.attr("ro:float").and_then(super::floating_tables::Float::from_odf) {
             (r.float, r.percent) = (Some(f), percent);
         }
@@ -2320,6 +2427,16 @@ impl<'a> Reader<'a> {
             let missing = r.columns.iter().filter(|c| **c <= 0.).count() as f32;
             let rest = (r.width.unwrap_or(useful) - given).max(missing * 20.) / missing.max(1.);
             r.columns.iter_mut().filter(|c| **c <= 0.).for_each(|c| *c = rest);
+        }
+        if let Some(p) = ts {
+            let mut all = E { a: p.a.clone(), ..Default::default() };
+            // LibreOffice says it only in the default style.
+            if p.attr("table:border-model").is_none() {
+                let default = self.styles.child("office:styles").and_then(|s| s.children("style:default-style").find(|d| d.attr("style:family") == Some("table")));
+                let model = default.and_then(|d| d.child("style:table-properties")).and_then(|p| p.attr("table:border-model"));
+                all.a.extend(model.map(|m| ("table:border-model".to_string(), m.to_string())));
+            }
+            r.kept = Kept::of(super::kept::TABLE, &all, &super::odt_write::table_attrs(&r));
         }
         // Word has them in the paragraphs of each row.
         let said = |k: &str, v: &str| ts.and_then(|p| p.attr(k)) == Some(v);
@@ -2423,6 +2540,12 @@ impl<'a> Reader<'a> {
                         p.ins.insert(0, Ins::Field { field: Field::Formula(f), text, pc });
                     }
                 }
+                if c.attr("table:formula").is_none() && c.attr("office:value-type").is_some_and(|t| t != "string") {
+                    let mut e = E { a: c.a.clone(), ..Default::default() };
+                    let style = c.attr("table:style-name").and_then(|s| self.style_el("table-cell", s)).and_then(|s| s.attr("style:data-style-name"));
+                    e.a.extend(style.and_then(|n| self.number_code(n)).map(|f| ("ro:format".to_string(), f)));
+                    cell.value = Kept::of(super::kept::VALUE, &e, &super::odt_write::cell_text(&cell));
+                }
                 row.cells.push(cell);
                 skip = cs - 1;
                 col += 1;
@@ -2459,6 +2582,9 @@ impl<'a> Reader<'a> {
             Some("top") => Some(CellVAlign::Top),
             _ => None,
         };
+        let mut back = Cell { borders: c.borders.clone(), fill: c.fill, turn: c.turn, ..Default::default() };
+        back.borders.iter_mut().flatten().flatten().for_each(super::kept::word_border);
+        c.kept = Kept::of(super::kept::CELL, p, &super::odt_write::cell_look(&back));
         c
     }
 }

@@ -118,7 +118,7 @@ impl Editor {
                         let k = (l.numbered, if l.numbered { l.index } else { 0 });
                         if !lists.contains_key(&k) {
                             // Each one is a definition of the document: past many, the last one goes on.
-                            let n = if l.numbered && lists.len() >= MAX_LISTS { last } else { self.list(l.numbered, None).ok() };
+                            let n = if l.numbered && lists.len() >= MAX_LISTS { last } else { self.list_from(l.numbered, None, l.start).ok() };
                             last = if l.numbered { n } else { last };
                             lists.insert(k, n);
                         }

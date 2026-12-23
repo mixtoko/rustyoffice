@@ -14,6 +14,8 @@ mod forms;
 mod header_height;
 mod table_gaps;
 mod indents;
+mod kept;
+mod page_layout;
 mod linked;
 mod looks;
 mod marks;
@@ -41,6 +43,8 @@ mod page_tests;
 mod part_columns_tests;
 #[cfg(test)]
 mod fidelity_tests;
+#[cfg(test)]
+mod kept_tests;
 #[cfg(test)]
 mod tests_typography;
 #[cfg(test)]
