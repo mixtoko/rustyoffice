@@ -1458,9 +1458,10 @@ impl Editor {
         let first_line = self.doc.sections.is_empty();
         #[cfg(debug_assertions)]
         let sections = std::mem::take(&mut self.doc.sections);
-        let path = self.doc.field_data.path.take();
+        // What the fields show is told from outside, and may not be in the package yet.
+        let told = std::mem::take(&mut self.doc.field_data);
         self.doc = Document::read_with(&mut self.q, &self.part, &n, &mut self.images, &x).map_err(err)?;
-        self.doc.field_data.path = path;
+        self.doc.field_data = crate::fields::FieldData { custom: self.doc.field_data.custom.clone(), ..told };
         if !first_line {
             (self.doc.show_changes, self.doc.track_changes) = (show, track_changes);
         }
@@ -2132,7 +2133,8 @@ impl Editor {
         if self.ranges_of(sel).is_some() {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.write(d, s, format)));
         }
-        let typed = sel.0 == sel.1 && format.is_empty();
+        // A break is an order of the menus: undoing it does not take what was typed before.
+        let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
         self.step(sel, typed, |e| {
             let (a, b) = e.reach(sel);
             if a.p == b.p {

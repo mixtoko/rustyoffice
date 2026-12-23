@@ -796,7 +796,8 @@ impl OdtWriter<'_> {
         o.push_str(&super::typography::odt_line_numbering_xml(d));
         for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
             let more = super::references::odt_note_rules(n, k == 1);
-            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { "decimal" } else { &n.format }), n.start.max(1) - 1);
+            // The space after the number of a note is part of its text in DOCX, not here.
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-suffix=\" \" {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { "decimal" } else { &n.format }), n.start.max(1) - 1);
         }
         o
     }

@@ -4220,6 +4220,9 @@ Abre antes un documento de {}	Obre abans un document de {}
 Ahora no se puede: haz antes lo que dicen los pasos	Ara no es pot: fes abans el que diuen els passos
 Suprarrayado	Sobreratllat
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	El Word no té sobreratllat i no el mostrarà. En ODT també es veu al LibreOffice.
+índice::Entrada	Entrada
+obra::Libro	Llibre
+texto::Líneas	Línies
 movimiento::Dirección	Direcció
 forma::Duplicar	Duplica
 degradado::Radial	Radial

@@ -83,7 +83,7 @@ impl App {
         let d = now.unwrap_or(DropCapSettings { lines: 3, letters: 1, distance: 0. });
         let fields = vec![
             ("Letra capital", Value::Check(true)),
-            ("Líneas", text(d.lines.to_string())),
+            (crate::lang::trc("texto", "Líneas"), text(d.lines.to_string())),
             ("Letras", text(d.letters.to_string())),
             ("Distancia al texto (cm)", length(d.distance)),
         ];
@@ -171,7 +171,7 @@ impl App {
         match &d.para {
             Target::DropCap => {
                 let s = if d.is_checked(0) {
-                    let lines = num(1, "Líneas")?;
+                    let lines = num(1, crate::lang::trc("texto", "Líneas"))?;
                     let letters = num(2, "Letras")?;
                     if !(2. ..=10.).contains(&lines) {
                         return Err("La letra capital ocupa de 2 a 10 líneas".into());
@@ -237,6 +237,9 @@ impl App {
             Some(View::Word(v)) => (v.cursor_page(), v.pages.len()),
             _ => (1, 1),
         };
+        if self.prepare_word().is_ok() {
+            App::tell_word(&mut self.tabs[self.current], &mut self.fonts);
+        }
         self.edit_word(|e, s| e.insert_field_of_kind(s, k, page, pages));
     }
 }

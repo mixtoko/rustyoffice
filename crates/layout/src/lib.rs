@@ -55,6 +55,15 @@ impl PageText {
     pub fn position(&self, byte: usize) -> u32 {
         self.source.begin + if self.source.fixed { (byte > 0) as u32 } else { byte as u32 }
     }
+    /// The byte of what is shown at a position of the paragraph it spans: `position` backwards.
+    /// The end of what counts as one character goes after all it shows.
+    pub fn byte_of(&self, i: u32) -> usize {
+        match i.saturating_sub(self.source.begin) as usize {
+            0 => 0,
+            _ if self.source.fixed => self.shape.text.len().max(1),
+            n => n,
+        }
+    }
     /// Last position it spans.
     pub fn until(&self) -> u32 {
         self.source.begin + if self.source.fixed { 1 } else { self.shape.text.len() as u32 }

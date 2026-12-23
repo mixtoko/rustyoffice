@@ -100,3 +100,14 @@ fn sources_with_little_in_them() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+#[test]
+fn a_particle_after_the_initials_in_harvard() {
+    let mut s = Source { tag: "q".into(), kind: "Book".into(), title: "El Quijote".into(), year: "1605".into(), ..Default::default() };
+    for (name, shown) in [("Cervantes, Miguel de", "Cervantes, M. de, 1605"), ("Tolkien, John Ronald Reuel", "Tolkien, J.R.R., 1605")] {
+        set_authors(&mut s, name);
+        let (v, order) = ([s.clone()], ["q".to_string()]);
+        let all = Cited::new(&v, &order, Style::Harvard, "es");
+        let e: String = entry(&v[0], &all, None).into_iter().map(|x| x.0).collect();
+        assert!(e.starts_with(shown), "{e}");
+    }
+}

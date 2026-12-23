@@ -653,6 +653,11 @@ pub(crate) fn input(t: &str, kind: ColumnKind, point: bool) -> String {
                 let s = s.strip_prefix(['-', '+']).unwrap_or(s);
                 !s.is_empty() && s.as_bytes()[0].is_ascii_digit() && s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b','))
             };
+            // Codes, phones and card numbers, as a CSV opened without asking: they would lose digits.
+            let own = s.strip_prefix(['-', '+']).unwrap_or(s).as_bytes();
+            if number(s) && (own[0] == b'0' && own.get(1).is_some_and(u8::is_ascii_digit) || own.iter().filter(|b| b.is_ascii_digit()).count() > 15) {
+                return format!("'{s}");
+            }
             // From the file's decimal separator to the locale's, which is what typing takes.
             let decimal = ooxml::regional::current().decimal;
             if point && number(s) {
@@ -751,7 +756,7 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
         (to.cells, to.rows, to.texts, to.used) = (h.cells, h.rows, h.texts, h.used);
     }
     e.made_anew();
-    e.unrecorded(|e| e.heights(&mut l, 0, tall));
+    e.unrecorded(|e| e.grow_rows(&mut l, 0, tall));
     let widths = crate::reader::column_widths(&l.sheets[0], &long);
     for (c, w) in widths.into_iter().enumerate() {
         if w > l.sheets[0].width.size(c as u32) as f32 {
@@ -966,6 +971,19 @@ mod tests {
             assert_eq!(n(t), format!("'{t}"), "{t}");
         }
         assert_eq!(input("1,234.5", ColumnKind::Number, true), "1234,5");
+    }
+    /// Accepting the dialog as it comes does not take the zeros of the codes.
+    #[test]
+    fn codes_keep_their_zeros() {
+        for t in ["007", "0034600", "1234567890123456"] {
+            assert_eq!(input(t, ColumnKind::Standard, false), format!("'{t}"));
+        }
+        for (t, r) in [("0", "0"), ("0,5", "0,5"), ("12", "12"), ("-3,25", "-3,25")] {
+            assert_eq!(input(t, ColumnKind::Standard, false), r);
+        }
+        let (o, _) = detect(b"cod;n\n007;5\n");
+        let (l, _) = import(b"cod;n\n007;5\n", &o, "n").unwrap();
+        assert_eq!((v(&l, 1, 0), v(&l, 1, 1)), ("007".into(), "5".into()));
     }
     #[test]
     fn dates_with_time_and_without_separators() {

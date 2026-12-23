@@ -4220,6 +4220,9 @@ Abre antes un documento de {}	Ouvrez d'abord un document {}
 Ahora no se puede: haz antes lo que dicen los pasos	Impossible pour l'instant : faites d'abord ce que disent les étapes
 Suprarrayado	Trait au-dessus
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word n'a pas de trait au-dessus du texte et ne l'affichera pas. En ODT, LibreOffice l'affiche aussi.
+índice::Entrada	Entrée
+obra::Libro	Livre
+texto::Líneas	Lignes
 movimiento::Dirección	Direction
 forma::Duplicar	Dupliquer
 degradado::Radial	Radial

@@ -539,6 +539,8 @@ impl Editor {
     }
     /// Several operations as a single undo step; if one fails, none stays.
     pub fn as_one<T>(&mut self, f: impl FnOnce(&mut Editor) -> R<T>) -> R<T> {
+        // What was being typed before is not part of it.
+        self.close_step();
         let mark = self.step_mark();
         let r = f(self);
         if r.is_ok() {

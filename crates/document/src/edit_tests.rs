@@ -160,6 +160,22 @@ fn lists_styles_and_new_tables() {
     xml(&mut f);
 }
 
+/// A page break in a cell is a step of its own, not the end of what was being typed.
+#[test]
+fn a_break_in_a_cell_is_undone_alone() {
+    let mut e = editor_with(&p("uno"));
+    let at = pos_at(&e, 0, 3);
+    let s = e.insert_table((at, at), 1, 1).unwrap();
+    let s = e.write(s, "celda", &[]).unwrap();
+    let c = s.1.p;
+    for b in ["\u{c}", "\u{b}"] {
+        e.write((TextPos { p: c, i: 5 }, TextPos { p: c, i: 5 }), b, &[]).unwrap();
+        assert_ne!(e.logical(c), "celda");
+        e.undo(false).unwrap();
+        assert_eq!(e.logical(c), "celda");
+    }
+}
+
 #[test]
 fn paste_and_replace() {
     let mut e = editor_with(&format!("{}{}", p("Casa casa"), p("otra <w:b/>").replace("<w:b/>", "CASA")));
