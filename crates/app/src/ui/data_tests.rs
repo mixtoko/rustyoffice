@@ -233,6 +233,82 @@ fn pivot_groups_from_the_panel_and_the_menu() {
     assert!(b.app.dialog.is_none() && b.cell("A2") == "T1");
 }
 
+/// Grouped before they are in the table: the years go with the months, or those of all of them
+/// would be together.
+#[test]
+fn dates_grouped_before_they_are_placed() {
+    let mut b = Bench::table();
+    b.a("A2");
+    for s in ["05/01/2024", "20/12/2024", "03/01/2025", "07/01/2025"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.action(Action::Data(DataAction::DGroups(true)));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let rows = |b: &Bench| {
+        let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+        (p.def.rows.clone(), p.def.columns.clone())
+    };
+    assert_eq!(rows(&b), (vec![], vec![]));
+    b.key(Key::Char('3'), false);
+    assert_eq!(rows(&b), (vec![2, 0], vec![]));
+    // Moved, only that one: the years may stay where they are.
+    b.key(Key::Char('2'), false);
+    assert_eq!(rows(&b), (vec![2], vec![0]));
+}
+
+/// A comment is one field: its lines, and the long ones in several rows.
+#[test]
+fn a_comment_of_several_lines() {
+    let mut b = Bench::table();
+    b.action(Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Note)));
+    b.paint();
+    let write = |b: &mut Bench, s: &str| s.chars().for_each(|c| {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    });
+    let long = "palabras ".repeat(30);
+    write(&mut b, "uno");
+    b.key(Key::Enter, false);
+    write(&mut b, &long);
+    b.paint();
+    let drawn = |b: &Bench| b.app.drawn_fields.iter().find(|e| e.0 == FieldId::Dialog(1)).unwrap().1.clone();
+    let rows = drawn(&b).wrap;
+    assert!(rows.len() > 3 && rows[1] == 4, "{rows:?}");
+    // Up goes to the row above, not to the line above.
+    b.key(Key::Up, false);
+    let cur = |b: &Bench| b.app.dialog.as_ref().unwrap().fields[&1].cur;
+    assert_eq!(super::impress::wrap::row_of(&rows, cur(&b)), rows.len() - 2);
+    b.key(Key::Home, false);
+    assert_eq!(cur(&b), rows[rows.len() - 2]);
+    // The mouse finds the same rows.
+    let e = drawn(&b);
+    b.click(e.bbox[0] + 1., e.y0 + e.step * 2.5);
+    assert_eq!(cur(&b), rows[2]);
+    // More rows than are seen: the cursor stays in sight.
+    b.app.key(Key::End, Mods { ctrl: true, ..Default::default() }, None);
+    for _ in 0..12 {
+        b.key(Key::Enter, false);
+    }
+    write(&mut b, "fin");
+    b.paint();
+    let e = drawn(&b);
+    let y = e.y0 + (e.wrap.len() as f32 - 0.5) * e.step;
+    assert!(y > e.bbox[1] && y < e.bbox[1] + e.bbox[3]);
+    b.key(Key::Enter, true);
+    assert!(b.app.dialog.is_none());
+    let text = format!("uno\n{long}{}fin", "\n".repeat(12));
+    let v = b.data_workbook();
+    assert_eq!(v.sheet().unwrap().comments.values().next().cloned(), Some(text.clone()));
+    // Opened again, nothing is chosen, and accepting changes nothing.
+    b.action(Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Note)));
+    b.paint();
+    assert_eq!((b.app.dialog.as_ref().unwrap().text(1).to_string(), cur(&b)), (text.clone(), text.len()));
+}
+
 #[test]
 fn group_collapse_and_subtotals() {
     let mut b = Bench::table();

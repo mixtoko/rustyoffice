@@ -216,7 +216,7 @@ La hoja está protegida	Il foglio è protetto
 Mostrar comentario	Mostra commento
 Ocultar comentario	Nascondi commento
 Quitar el hipervínculo	Rimuovi collegamento ipertestuale
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passa alla riga successiva. Senza testo, viene eliminato.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Invio inizia un'altra riga e Ctrl+Invio accetta. Senza testo, viene eliminato.
 Texto       	Testo        
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un sito web (https://…), un'e-mail (ana@…) o una posizione nel foglio elettronico (#Foglio2!A1).
 # Conditional formatting

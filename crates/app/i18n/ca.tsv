@@ -216,7 +216,7 @@ La hoja está protegida	El full està protegit
 Mostrar comentario	Mostra el comentari
 Ocultar comentario	Amaga el comentari
 Quitar el hipervínculo	Suprimeix l'enllaç
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passa a la línia següent. Si no hi ha text, se suprimeix.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Retorn comença una altra línia i Ctrl+Retorn accepta. Sense text, s'esborra.
 Texto       	Text          
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un lloc web (https://…), un correu (ana@…) o un lloc del full de càlcul (#Full2!A1).
 # Conditional formatting

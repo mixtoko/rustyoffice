@@ -554,29 +554,6 @@ impl App {
         }
         self.open_free_dialog(Box::new(w), fields, if cards { CARD } else { TEXT });
     }
-    /// Field with several lines.
-    pub(super) fn dialog_lines(&mut self, o: &mut Vec<Command>, d: &Dialog, id: u8, c: Rect, t: &Theme) {
-        let focus = d.focus == id;
-        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
-        let field = d.fields.get(&id).cloned().unwrap_or_default();
-        let bbox = [c[0] + 6., c[1] + 3., c[2] - 12., c[3] - 6.];
-        let face = self.fonts.find("Carlito", false, false);
-        if focus {
-            let mut v = vec![];
-            // One line would go in the middle, as in ordinary fields: here it goes at the top.
-            let b = if field.text.contains('\n') { bbox } else { [bbox[0], bbox[1], bbox[2], face.height() * SIZE + 2.] };
-            let e = self.paint_field(&mut v, &field, b, &face, SIZE, t.text, t);
-            o.extend(v);
-            self.drawn_fields.push((FieldId::Dialog(id), e));
-        } else {
-            let step = face.height() * SIZE;
-            for (i, l) in field.text.split('\n').take((bbox[3] / step) as usize).enumerate() {
-                self.raw_clipped(o, l, bbox[0], bbox[1] + 1. + step * (i as f32 + 0.5), bbox[2], SIZE, t.text);
-            }
-        }
-        self.areas.push((c, Action::TextField(FieldId::Dialog(id))));
-    }
     /// Entries of the File menu, after the new documents.
     pub(in super::super) fn mailing_options(&self) -> Vec<bar::Choice> {
         use crate::component::Component;

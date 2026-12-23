@@ -218,7 +218,7 @@ La hoja está protegida	The sheet is protected
 Mostrar comentario	Show Comment
 Ocultar comentario	Hide Comment
 Quitar el hipervínculo	Remove Hyperlink
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab moves to the next line. Without text, it is deleted.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter starts another line and Ctrl+Enter accepts. Without text, it is deleted.
 Texto       	Text          
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	A website (https://…), an email (ana@…) or a place in the spreadsheet (#Sheet2!A1).
 # Conditional formatting

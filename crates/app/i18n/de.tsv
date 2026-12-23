@@ -216,7 +216,7 @@ La hoja está protegida	Die Tabelle ist geschützt
 Mostrar comentario	Kommentar anzeigen
 Ocultar comentario	Kommentar ausblenden
 Quitar el hipervínculo	Hyperlink entfernen
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab springt in die nächste Zeile. Ohne Text wird sie gelöscht.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt. Ohne Text wird er gelöscht.
 Texto       	Text          
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…) oder eine Stelle im Tabellendokument (#Tabelle2!A1).
 # Conditional formatting

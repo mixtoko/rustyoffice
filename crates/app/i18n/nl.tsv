@@ -209,7 +209,7 @@ La hoja está protegida	Het werkblad is beveiligd
 Mostrar comentario	Opmerking weergeven
 Ocultar comentario	Opmerking verbergen
 Quitar el hipervínculo	Hyperlink verwijderen
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab gaat naar de volgende regel. Zonder tekst wordt de opmerking verwijderd.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter begint een nieuwe regel en Ctrl+Enter accepteert. Zonder tekst wordt het verwijderd.
 Texto       	Tekst    
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Een website (https://…), een e-mailadres (ana@…) of een plaats in de werkmap (#Blad2!A1).
 2 colores	2 kleuren
