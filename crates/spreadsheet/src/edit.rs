@@ -125,6 +125,8 @@ pub struct Editor {
     gathering: bool,
     /// In a workbook computed by hand, what is waiting; and it has been asked for.
     pub(crate) late: crate::calculation::Late,
+    /// Which charts may no longer say what their cells do.
+    pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
 }
 
@@ -194,7 +196,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), computing: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), stale: Default::default(), computing: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -1419,6 +1421,7 @@ impl Editor {
             let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
             let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
             self.package.set(&self.parts[i].clone(), n.into_bytes());
+            self.stale.touch(&self.parts[i], &self.k[i]);
             self.k[i] = Changes::default();
         }
         if self.compute {
