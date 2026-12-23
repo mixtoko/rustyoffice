@@ -91,8 +91,9 @@ impl ClippedChart {
     pub fn bytes(&self) -> Vec<u8> {
         let (cx, cy) = (emu(self.size.0), emu(self.size.1));
         let descr = self.description.as_ref().map(|d| format!(" descr=\"{}\"", escape(d))).unwrap_or_default();
+        let called = ooxml::word("Gráfico");
         let x = format!(
-            "<clip xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"{A}\" xmlns:r=\"{RNS}\" prefixes=\"p a r\" centred=\"1\"><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"2\" name=\"Gráfico\"{descr}/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{}</a:graphicData></a:graphic></p:graphicFrame></clip>",
+            "<clip xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"{A}\" xmlns:r=\"{RNS}\" prefixes=\"p a r\" centred=\"1\"><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"2\" name=\"{called}\"{descr}/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{}</a:graphicData></a:graphic></p:graphicFrame></clip>",
             parts::reference("rId1")
         );
         let mut o = MAGIC.to_vec();

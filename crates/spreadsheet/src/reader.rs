@@ -367,7 +367,7 @@ impl ReadState<'_> {
                                 let txt_kind = &t[..nt];
                                 let put = |h: &mut Sheet, s: &str| -> Result<(Kind, u64), Error> {
                                     let a = h.texts.len();
-                                    let s = if s.len() >= 1 << 24 { "(texto demasiado largo)" } else { s };
+                                    let s = if s.len() >= 1 << 24 { ooxml::word("(texto demasiado largo)") } else { s };
                                     h.texts.push_str(s);
                                     Ok((Kind::Inline, (a as u64) << 24 | s.len() as u64))
                                 };
@@ -958,7 +958,7 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                 description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
             })
         }
-        _ => Content::Other("Imagen externa".into()),
+        _ => Content::Other(ooxml::word("Imagen externa").into()),
     }
 }
 /// What a group has inside.

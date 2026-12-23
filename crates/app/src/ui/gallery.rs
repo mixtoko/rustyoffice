@@ -131,7 +131,7 @@ impl App {
                     // Handed over as a template file: the other window makes an untitled document of it.
                     let r = (|| {
                         let (b, ext) = templates::to_template(b, p.kind.ext())?;
-                        let r = libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.{ext}", p.name));
+                        let r = libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.{ext}", crate::lang::tr(p.name)));
                         crate::settings::write_atomic(&r, &b).map_err(|e| e.to_string())?;
                         Ok::<_, String>(r)
                     })();
@@ -141,14 +141,14 @@ impl App {
                     }
                     return None;
                 }
-                let title = self.free_title(p.name);
+                let title = self.free_title(crate::lang::tr(p.name));
                 // The blank one RustyImpress starts with, still as it came, gives way.
                 let blank = self.current;
                 let gives_way = self.tabs.get(blank).is_some_and(|t| t.path.as_os_str().is_empty() && !t.is_modified() && matches!(t.view, View::Slides(_)) && t.title == trf!("Presentación {}", 1));
                 match self.tab_from_bytes(title, p.kind.ext(), b) {
                     Err(e) => self.notify(trf!("No se ha creado el documento: {}", e)),
                     Ok(_) if gives_way && p.kind == Kind::Impress => self.close(blank),
-                    Ok(_) => {}
+                    Ok(_) => self.spell_as_template(),
                 }
             }
             Op::Own(i) => {
@@ -186,12 +186,23 @@ impl App {
             self.tab_from_bytes(title.clone(), ext, b)
         });
         match made {
-            Some(Ok(_)) => {}
+            Some(Ok(_)) => {
+                if matches!(templates::start(a, kind), Some(Start::Builtin(_))) {
+                    self.spell_as_template();
+                }
+            }
             None => blank(self, title),
             Some(Err(e)) => {
                 blank(self, title);
                 self.notify(trf!("Empieza en blanco: no se ha podido usar su plantilla ({})", crate::lang::message(&e)));
             }
+        }
+    }
+    /// A workbook does not say its language: one just made from a built-in template is checked in
+    /// the one it was written in.
+    fn spell_as_template(&mut self) {
+        if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|t| &mut t.view) {
+            v.spell.lang = Some(templates::language());
         }
     }
     /// The blank one, the built-in ones and the user's, for the kind in sight.
@@ -534,8 +545,8 @@ fn draw_sketch(o: &mut Vec<Command>, b: Sketch, bbox: Rect, f: &mut Fonts) {
             paragraph(o, x + m, y + 90., an, 5);
         }
         Sketch::Invoice | Sketch::Quote => {
-            let t = if b == Sketch::Invoice { "FACTURA" } else { "PRESUPUESTO" };
-            letters(o, f, t, x + m, y + 15., 8., DARK);
+            let t = crate::lang::tr(if b == Sketch::Invoice { "Factura" } else { "Presupuesto" }).to_uppercase();
+            letters(o, f, &t, x + m, y + 15., 8., DARK);
             for i in 0..2 {
                 rect(o, x + w - m - 26., y + 8. + i as f32 * 6., 26., 3.5, BORDER);
             }

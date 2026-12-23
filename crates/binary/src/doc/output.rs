@@ -252,7 +252,7 @@ fn style_ids(d: &Doc) -> Vec<String> {
                 107 => "NoList".into(),
                 _ => e.name.split(',').next().unwrap_or("").chars().filter(|c| c.is_alphanumeric()).collect(),
             };
-            let base = if base.is_empty() { format!("Estilo{k}") } else { base };
+            let base = if base.is_empty() { format!("{}{k}", ooxml::word("Estilo")) } else { base };
             let mut id = base.clone();
             let mut n = 1;
             while !used.insert(id.clone()) {
@@ -806,7 +806,8 @@ impl Writer<'_, '_> {
                 rels.push(("image", format!("media/{name}")));
                 // In the body it is marked for renumbering; in the other parts it is already valid.
                 let id = format!("rIdD{}", rels.len());
-                let _ = write!(x, "<w:r>{rpr}<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{0}\" cy=\"{1}\"/><wp:docPr id=\"{n}\" name=\"Imagen {n}\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{name}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{id}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{0}\" cy=\"{1}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>", i.width, i.height);
+                let called = ooxml::word("Imagen");
+                let _ = write!(x, "<w:r>{rpr}<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{0}\" cy=\"{1}\"/><wp:docPr id=\"{n}\" name=\"{called} {n}\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{name}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{id}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{0}\" cy=\"{1}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>", i.width, i.height);
                 self.media.push((name, i.bytes));
             }
             Err(a) => warning(&mut self.warnings, a),

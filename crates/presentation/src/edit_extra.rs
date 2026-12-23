@@ -195,10 +195,10 @@ impl Editor {
             let mut n = next_cnv(&x.0.root);
             for (tp, idx) in new_ones {
                 let name = match tp.as_str() {
-                    "title" | "ctrTitle" => "Título",
-                    "subTitle" => "Subtítulo",
-                    "pic" => "Imagen",
-                    _ => "Contenido",
+                    "title" | "ctrTitle" => ooxml::word("Título"),
+                    "subTitle" => ooxml::word("Subtítulo"),
+                    "pic" => ooxml::word("Imagen"),
+                    _ => ooxml::word("Contenido"),
                 };
                 let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
                 let kind = if tp == "obj" { String::new() } else { format!(" type=\"{tp}\"") };

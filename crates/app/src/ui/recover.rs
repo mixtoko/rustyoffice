@@ -406,7 +406,7 @@ impl App {
                     }
                 }
                 if !bad.is_empty() {
-                    self.notify(format!("No se ha recuperado {}", bad.join(", ")));
+                    self.notify(trf!("No se ha recuperado {}", bad.join(", ")));
                 }
                 if !locked.is_empty() {
                     self.common.dialog = Some(Dialog::Recover(locked.clone()));
@@ -529,7 +529,7 @@ impl App {
             .take(fit)
             .map(|h| {
                 let place = if h.info.path.as_os_str().is_empty() { "Documento nuevo, nunca guardado".to_string() } else { h.info.path.display().to_string() };
-                (h.info.title.clone(), place, format!("copia {}", when_text(h.info.date)))
+                (h.info.title.clone(), place, trf!("copia {}", when_text(h.info.date)))
             })
             .collect();
         let w = 700f32.min(aw - 16.);

@@ -417,7 +417,7 @@ fn encode(s: &str) -> String {
             let _ = write!(o, "_{:x}_", c as u32);
         }
     }
-    if o.is_empty() { "Estilo".into() } else { o }
+    if o.is_empty() { ooxml::word("Estilo").into() } else { o }
 }
 
 impl OdtWriter<'_> {
@@ -1214,7 +1214,8 @@ impl OdtWriter<'_> {
         let mut b = String::new();
         self.table(t, &mut b);
         (self.master_page, self.brk) = saved;
-        let _ = write!(self.floating, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Tabla{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{b}</draw:text-box></draw:frame>", pt(width));
+        let called = ooxml::word("Tabla");
+        let _ = write!(self.floating, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{b}</draw:text-box></draw:frame>", pt(width));
     }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
         let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
@@ -1467,7 +1468,8 @@ impl OdtWriter<'_> {
                     let n = self.next_frame;
                     self.next_frame += 1;
                     let z = self.z_index(c.anchor.as_ref(), n);
-                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Gráfico{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
+                    let called = ooxml::word("Gráfico");
+                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
                 }
                 Ins::Formula(f) => {
                     let st = self.autos_c.set("graphic", "fr", None, "", super::formulas::STYLE);
@@ -1642,7 +1644,8 @@ impl OdtWriter<'_> {
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Imagen{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        let called = ooxml::word("Imagen");
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
         if !im.description.is_empty() {
             let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
         }
@@ -1799,7 +1802,8 @@ impl OdtWriter<'_> {
         }
         let mp = master_page.map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
         let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}/>"));
-        let _ = write!(o, "<table:table table:name=\"Tabla{n}\" table:style-name=\"{st}\"{}>", t.float.as_ref().map(|f| f.odf(t.percent)).unwrap_or_default());
+        let called = ooxml::word("Tabla");
+        let _ = write!(o, "<table:table table:name=\"{called}{n}\" table:style-name=\"{st}\"{}>", t.float.as_ref().map(|f| f.odf(t.percent)).unwrap_or_default());
         for (k, v) in [("title", &t.title), ("desc", &t.description)] {
             if !v.is_empty() {
                 let _ = write!(o, "<table:{k}>{}</table:{k}>", xml_escape(v));

@@ -726,10 +726,10 @@ impl App {
         use crate::word_view::spelling::SPENT;
         use std::sync::atomic::Ordering::Relaxed;
         let r = self.rev();
-        let mut v: Vec<String> = r.loads.iter().map(|(c, t)| format!("{c} cargado en {t:.1?}")).collect();
+        let mut v: Vec<String> = r.loads.iter().map(|(c, t)| format!("{c} loaded in {t:.1?}")).collect();
         let (ns, n) = (SPENT[0].load(Relaxed), SPENT[1].load(Relaxed));
         if n > 0 {
-            v.push(format!("{n} páginas mostradas, {:.1?} mirándolas en total", Duration::from_nanos(ns)));
+            v.push(format!("{n} pages shown, {:.1?} looking at them in all", Duration::from_nanos(ns)));
         }
         (!v.is_empty()).then(|| v.join(", "))
     }

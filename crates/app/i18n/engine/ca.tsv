@@ -1104,3 +1104,28 @@ Ya hay un campo que se llama así	Ja hi ha un camp que es diu així
 tiene un campo calculado en el sitio de una columna	té un camp calculat al lloc d’una columna
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	les imatges amb cantonades arrodonides o una altra forma es veuen rectangulars en altres programes
 las imágenes recortadas con una forma libre quedan rectangulares	les imatges retallades amb una forma lliure queden rectangulars
+no se pudieron leer los estilos	no s’han pogut llegir els estils
+esa cadena ya tiene demasiados cuadros	aquesta cadena ja té massa quadres
+Al documento le falta su contenido (content.xml).	Al document li falta el contingut (content.xml).
+falta {}	falta {}
+XML sin cierre	XML sense tancar
+al paquete le falta su manifiesto	al paquet li falta el manifest
+diapositiva sin formas	diapositiva sense formes
+Son demasiados datos: elige como mucho 200 columnas	Són massa dades: tria com a molt 200 columnes
+Son demasiados resultados: caben 20.000	Són massa resultats: n’hi caben 20.000
+falta cerrar unas comillas	falta tancar unes cometes
+{} tiene {} argumentos	{} té {} arguments
+tiene elementos calculados	té elements calculats
+tiene filtros por etiqueta o por valor	té filtres per etiqueta o per valor
+No existe ese escenario	No existeix aquest escenari
+El libro ya tiene demasiadas segmentaciones	El llibre ja té massa segmentacions
+Son demasiadas celdas: caben {}	Són massa cel·les: n’hi caben {}
+Son demasiadas condiciones: caben {}	Són massa condicions: n’hi caben {}
+La hoja tiene controles u objetos incrustados	El full té controls o objectes incrustats
+El libro ya tiene demasiadas tablas	El llibre ja té massa taules
+nombre desconocido: {}	nom desconegut: {}
+XML mal cerrado	XML mal tancat
+fila incompleta	fila incompleta
+celda incompleta	cel·la incompleta
+hoja incompleta	full incomplet
+Escribe la fórmula, como =Ventas*0,21	Escriu la fórmula, com ara =Vendes*0,21

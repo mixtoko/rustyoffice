@@ -111,7 +111,7 @@ impl Editor {
                             FooterDate::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{today}</{pa}:t></{pa}:fld>"),
                             FooterDate::Fixed(s) => r(s),
                         };
-                        new_items.push(ph("dt", "Fecha", n, c));
+                        new_items.push(ph("dt", ooxml::word("Fecha"), n, c));
                         n += 1;
                     }
                     if let Some(s) = footer.text.as_deref().filter(|s| !s.is_empty()) {
@@ -119,11 +119,11 @@ impl Editor {
                             Ok(t) => r(t),
                             Err(k) => format!("<{pa}:fld id=\"{}\" type=\"{}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", IDS[*k], crate::TOKENS[*k].1, ooxml::tree::escape(&shown[*k])),
                         }).collect();
-                        new_items.push(ph("ftr", "Pie de página", n, body));
+                        new_items.push(ph("ftr", ooxml::word("Pie de página"), n, body));
                         n += 1;
                     }
                     if footer.number {
-                        new_items.push(ph("sldNum", "Número de diapositiva", n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
+                        new_items.push(ph("sldNum", ooxml::word("Número de diapositiva"), n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
                     }
                     for s in new_items {
                         let f = x.0.from_text(&s);

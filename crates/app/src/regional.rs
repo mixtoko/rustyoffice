@@ -21,6 +21,7 @@ pub fn apply() {
         ::spreadsheet::fill::set_own(&v);
     }
     ooxml::set_text_language(&a.lang());
+    ooxml::set_words(crate::lang::tr);
 }
 
 pub fn decide(a: &crate::settings::Settings) -> Regional {

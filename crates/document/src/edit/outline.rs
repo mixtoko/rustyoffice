@@ -111,7 +111,7 @@ impl Editor {
                 if let Some(p) = first {
                     let f = t.rows.len();
                     let c = t.grid.len().max(t.rows.first().map_or(0, |x| x.cells.len()));
-                    v.push(Entry { kind: EntryKind::Table, text: format!("Tabla {tables} ({f}×{c}): {}", short(&text)), position: TextPos { p, i: 0 }, order: self.order_of(p).unwrap_or(0) });
+                    v.push(Entry { kind: EntryKind::Table, text: format!("{} ({f}×{c}): {}", ooxml::numbered("Tabla", tables), short(&text)), position: TextPos { p, i: 0 }, order: self.order_of(p).unwrap_or(0) });
                 }
                 // What is inside the cells counts too.
                 for p in inside {

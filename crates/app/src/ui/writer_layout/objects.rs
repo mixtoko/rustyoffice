@@ -429,7 +429,7 @@ impl App {
             let frame = kind == ShapeKind::TextBox;
             let line = kind == ShapeKind::Line;
             let v = Self::shape_fields(frame, line);
-            let d = Dialog::new(&format!("Insertar: {}", name.to_lowercase()), Target::Shape(kind), v, tab);
+            let d = Dialog::new(&trf!("Insertar: {}", crate::lang::tr(name).to_lowercase()), Target::Shape(kind), v, tab);
             return self.open_layout_dialog(d);
         }
         let Some(ov) = self.refreshed_selection() else { return };
@@ -502,7 +502,7 @@ impl App {
         }
     }
     pub(super) fn accept_object(&mut self, d: &Dialog) -> Result<(), String> {
-        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(format!("{what}: escribe un número"));
+        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
         match d.para {
             Target::Size(id, prop) => {
                 let (mut w, mut h) = (d.length(0, 1. ..=4000.)?, d.length(1, 1. ..=4000.)?);

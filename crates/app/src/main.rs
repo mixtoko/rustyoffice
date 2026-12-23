@@ -270,7 +270,7 @@ fn help() -> &'static str {
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
-/// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
+/// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
@@ -569,7 +569,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         }
         let mut px = vec![0u32; w * h];
         l.paint(&mut px, w, h, e);
-        say!("lanzador listo en {:.1?}", t.elapsed());
+        say!("launcher ready in {:.1?}", t.elapsed());
         if let Some(g) = op("--script") {
             script(&mut l, g, &mut |l, _| {
                 l.paint(&mut px, w, h, e);
@@ -654,9 +654,9 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     let t = std::time::Instant::now() - t1;
     app.paint(&mut px, w, h, e);
-    say!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
+    say!("drawing {t1:.1?}, again {:.1?}", t.elapsed() - t1);
     if let Some(s) = app.spelling_report() {
-        say!("ortografía: {s}");
+        say!("spelling: {s}");
     }
     if let Some(p) = app.tabs.first() {
         match &p.view {

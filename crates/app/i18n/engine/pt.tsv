@@ -1104,3 +1104,28 @@ Ya hay un campo que se llama así	Já existe um campo com esse nome
 tiene un campo calculado en el sitio de una columna	tem um campo calculado no lugar de uma coluna
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imagens com cantos arredondados ou outra forma aparecem retangulares noutros programas
 las imágenes recortadas con una forma libre quedan rectangulares	as imagens recortadas com uma forma livre ficam retangulares
+no se pudieron leer los estilos	não foi possível ler os estilos
+esa cadena ya tiene demasiados cuadros	essa cadeia já tem demasiadas caixas
+Al documento le falta su contenido (content.xml).	Falta ao documento o seu conteúdo (content.xml).
+falta {}	falta {}
+XML sin cierre	XML sem fecho
+al paquete le falta su manifiesto	falta ao pacote o seu manifesto
+diapositiva sin formas	diapositivo sem formas
+Son demasiados datos: elige como mucho 200 columnas	São demasiados dados: escolha no máximo 200 colunas
+Son demasiados resultados: caben 20.000	São demasiados resultados: cabem 20 000
+falta cerrar unas comillas	falta fechar umas aspas
+{} tiene {} argumentos	{} tem {} argumentos
+tiene elementos calculados	tem elementos calculados
+tiene filtros por etiqueta o por valor	tem filtros por etiqueta ou por valor
+No existe ese escenario	Esse cenário não existe
+El libro ya tiene demasiadas segmentaciones	O livro já tem demasiadas segmentações
+Son demasiadas celdas: caben {}	São demasiadas células: cabem {}
+Son demasiadas condiciones: caben {}	São demasiadas condições: cabem {}
+La hoja tiene controles u objetos incrustados	A folha tem controlos ou objetos incorporados
+El libro ya tiene demasiadas tablas	O livro já tem demasiadas tabelas
+nombre desconocido: {}	nome desconhecido: {}
+XML mal cerrado	XML mal fechado
+fila incompleta	linha incompleta
+celda incompleta	célula incompleta
+hoja incompleta	folha incompleta
+Escribe la fórmula, como =Ventas*0,21	Escreva a fórmula, como =Vendas*0,21

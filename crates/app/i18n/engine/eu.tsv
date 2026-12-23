@@ -1084,3 +1084,28 @@ Ya hay un campo que se llama así	Badago izen hori duen eremu bat
 tiene un campo calculado en el sitio de una columna	eremu kalkulatu bat du zutabe baten lekuan
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	ertz biribilduak edo beste forma bat duten irudiak laukizuzen ikusten dira beste programetan
 las imágenes recortadas con una forma libre quedan rectangulares	forma libre batekin moztutako irudiak laukizuzen geratzen dira
+no se pudieron leer los estilos	ezin izan dira estiloak irakurri
+esa cadena ya tiene demasiados cuadros	kate horrek kutxa gehiegi ditu dagoeneko
+Al documento le falta su contenido (content.xml).	Dokumentuari edukia falta zaio (content.xml).
+falta {}	{} falta da
+XML sin cierre	itxi gabeko XMLa
+al paquete le falta su manifiesto	paketeari manifestua falta zaio
+diapositiva sin formas	formarik gabeko diapositiba
+Son demasiados datos: elige como mucho 200 columnas	Datu gehiegi dira: aukeratu gehienez 200 zutabe
+Son demasiados resultados: caben 20.000	Emaitza gehiegi dira: 20.000 sartzen dira
+falta cerrar unas comillas	komatxo batzuk ixteke daude
+{} tiene {} argumentos	{} funtzioak {} argumentu ditu
+tiene elementos calculados	elementu kalkulatuak ditu
+tiene filtros por etiqueta o por valor	etiketa edo balio araberako iragazkiak ditu
+No existe ese escenario	Agertoki hori ez dago
+El libro ya tiene demasiadas segmentaciones	Liburuak zatigailu gehiegi ditu dagoeneko
+Son demasiadas celdas: caben {}	Gelaxka gehiegi dira: {} sartzen dira
+Son demasiadas condiciones: caben {}	Baldintza gehiegi dira: {} sartzen dira
+La hoja tiene controles u objetos incrustados	Orriak kontrolak edo objektu kapsulatuak ditu
+El libro ya tiene demasiadas tablas	Liburuak taula gehiegi ditu dagoeneko
+nombre desconocido: {}	izen ezezaguna: {}
+XML mal cerrado	gaizki itxitako XMLa
+fila incompleta	errenkada osatugabea
+celda incompleta	gelaxka osatugabea
+hoja incompleta	orri osatugabea
+Escribe la fórmula, como =Ventas*0,21	Idatzi formula, adibidez =Salmentak*0,21

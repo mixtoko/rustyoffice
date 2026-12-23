@@ -409,13 +409,19 @@ fn sweep(name: &str, make: fn(&mut Walk), size: (usize, usize), depth: usize, fo
     let mut seen: HashSet<Vec<String>> = HashSet::new();
     let middle = (size.0 as f32 * 0.45, size.1 as f32 * 0.4);
     let mut queue: std::collections::VecDeque<Vec<Step>> = [vec![], vec![Step::Right(middle.0, middle.1)]].into();
+    // With the documents made in that language too, says all that can be read.
+    let read = std::env::var("SWEEP_LANG").ok().and_then(|l| lang::supported(&l));
     while let Some(path) = queue.pop_front() {
+        lang::set_global(read.unwrap_or(Lang::Es));
         let mut w = Walk::new(make, size, false);
         if !path.iter().all(|s| w.step(s)) {
             continue;
         }
         let (_, mut texts, panel) = w.look(1.);
         texts.sort();
+        if read.is_some() {
+            texts.iter().for_each(|t| eprintln!("READ\t{t}\t{name} {path:?}"));
+        }
         if !seen.insert(texts) {
             continue;
         }
@@ -427,12 +433,12 @@ fn sweep(name: &str, make: fn(&mut Walk), size: (usize, usize), depth: usize, fo
             eprintln!("{name}-{:04} {short}", found.screens);
         }
         let mut views = vec![];
-        for l in Lang::ALL {
+        for l in Lang::ALL.into_iter().filter(|_| read.is_none()) {
             lang::set_global(l);
             views.extend(w.look(1.).0.into_iter().map(|f| (l, f)));
         }
         // The same in other windows: small, usual and big, with other scales and the dark theme.
-        for (l, (ww, hh), e, dark) in OTHERS {
+        for (l, (ww, hh), e, dark) in OTHERS.into_iter().filter(|_| read.is_none()) {
             lang::set_global(l);
             w.app.dark = dark;
             w.resize(((ww * e) as usize, (hh * e) as usize));
@@ -444,7 +450,7 @@ fn sweep(name: &str, make: fn(&mut Walk), size: (usize, usize), depth: usize, fo
         }
         w.app.dark = false;
         w.resize(size);
-        lang::set_global(Lang::Es);
+        lang::set_global(read.unwrap_or(Lang::Es));
         for (l, (kind, detail)) in views {
             if found.known.insert((kind.into(), detail.clone())) {
                 found.faults.push(format!("{kind} [{name} {l:?}] {detail} — {short}"));
@@ -471,7 +477,7 @@ fn everything_whole() {
             c.args(["ui::sweep::walk", "--exact", "--ignored", "--nocapture"]).env_clear();
             c.env(ALONE, &d).env("SWEEP_ONLY", n).env("HOME", &d).env("PATH", &d).env("TMPDIR", &d).env("XDG_RUNTIME_DIR", &d);
             c.env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}/none", d.display())).env("LANG", "es_ES.UTF-8");
-            for k in ["SWEEP_DEPTH", "RUSTYOFFICE_SWEEP"] {
+            for k in ["SWEEP_DEPTH", "RUSTYOFFICE_SWEEP", "SWEEP_LANG"] {
                 if let Some(v) = std::env::var_os(k) {
                     c.env(k, v);
                 }
@@ -498,6 +504,7 @@ fn walk() {
     // Never with somebody's own files, printers and desktop.
     let Some(alone) = std::env::var_os(ALONE) else { return };
     assert!(["HOME", "PATH", "XDG_RUNTIME_DIR"].iter().all(|k| std::env::var_os(k).as_ref() == Some(&alone)), "not on its own");
+    ooxml::set_words(lang::tr);
     let mut f = Found { faults: vec![], known: HashSet::new(), screens: 0 };
     let only = std::env::var("SWEEP_ONLY").unwrap_or_default();
     let depth = std::env::var("SWEEP_DEPTH").ok().and_then(|s| s.parse().ok()).unwrap_or(2);
