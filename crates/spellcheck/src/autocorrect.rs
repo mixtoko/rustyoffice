@@ -39,6 +39,8 @@ pub const KEYS: [(&str, &str); 10] = [
     ("completar", "Completar palabras"),
     ("listas", "Empezar una lista con «- » o «1. », y trazar una línea con «---»"),
 ];
+/// Written with two capitals on purpose: units, protocols and German taxes.
+const TWO_CAPS: [&str; 14] = ["MHz", "GHz", "THz", "KHz", "MWh", "GWh", "TWh", "IPv", "USt", "ESt", "KSt", "GSt", "VSt", "LSt"];
 impl Options {
     pub fn field(&mut self, key: &str) -> Option<&mut bool> {
         Some(match key {
@@ -406,7 +408,7 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
         let mut w = v.clone();
         let rest_lower = v.len() >= 3 && v[2..].iter().all(|c| !c.is_alphabetic() || c.is_lowercase());
         // «PCs» and «CDs» are plurals of acronyms.
-        if op.two_initial_caps && rest_lower && v[0].is_uppercase() && v[1].is_uppercase() && !(v.len() == 3 && v[2] == 's') {
+        if op.two_initial_caps && rest_lower && v[0].is_uppercase() && v[1].is_uppercase() && !(v.len() == 3 && v[2] == 's') && !TWO_CAPS.contains(&&*n) {
             w[1] = v[1].to_lowercase().next().unwrap_or(v[1]);
         }
         let all_lower = v.iter().all(|c| !c.is_alphabetic() || c.is_lowercase());
@@ -569,6 +571,7 @@ mod tests {
         let o = only("dos_mayusculas");
         let f = |s| type_chars(s, &o, "es", Place::Text).0;
         assert_eq!(f("HOla THe PCs CDs ONU OTan MAdrid, "), "Hola The PCs CDs ONU Otan Madrid, ");
+        assert_eq!(f("MHz MWh IPv6 USt MHZ, "), "MHz MWh IPv6 USt MHZ, ");
         // A single letter is not two.
         assert_eq!(f("Plan B y A, "), "Plan B y A, ");
     }
