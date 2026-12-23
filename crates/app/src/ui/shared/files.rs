@@ -14,6 +14,8 @@ pub(in crate::ui) enum Op {
     SaveOver,
     /// Saves a new document as a text file, already told what that does not keep.
     SavePlain,
+    /// The chosen picture or chart, to a file of its own.
+    SaveObject,
     /// Reads the file again; if there are changes, asks before losing them.
     Reload,
     /// Already asked.
@@ -44,6 +46,10 @@ pub(in crate::ui) struct State {
     pub over_told: bool,
     /// A new document that is to become a text file, while it is told what that does not keep.
     pub plain: Option<(u64, PathBuf)>,
+    /// The RTF of a tab, done while looking at what it loses, for the save that follows.
+    pub rtf: Option<(u64, odf::Converted)>,
+    /// Tab and picture of it, while it is asked where to save it.
+    pub object: Option<(u64, Vec<u8>)>,
     /// Nobody is there to be asked: the command line.
     pub unasked: bool,
     /// Tabs whose RTF was written from here, and so can be written again.
@@ -93,6 +99,7 @@ impl App {
             // Done with the answer (`reply`).
             Op::SaveOver => {}
             Op::SavePlain => return self.save_plain(),
+            Op::SaveObject => return self.ask_object_file(),
             Op::CloseAll => return self.close_all(),
             Op::Reload => self.ask_reload(),
             Op::Revert => self.revert(),

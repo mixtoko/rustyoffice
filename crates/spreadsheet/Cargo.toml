@@ -5,6 +5,7 @@ edition.workspace=true
 license.workspace=true
 repository.workspace=true
 [dependencies]
+memchr="2"
 ooxml.workspace=true
 search.workspace=true
 # Inflates the packed function help (see build.rs); zip already builds it with zlib-rs.

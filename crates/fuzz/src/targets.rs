@@ -41,9 +41,12 @@ pub enum Target {
     /// Somebody typing in a new document of each kind, saved and opened again (`typing.rs`).
     #[cfg(feature = "typing")]
     Typing,
+    /// Files of every kind opened by the whole app and written in other formats, PDF too (`convert.rs`).
+    #[cfg(feature = "typing")]
+    Convert,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -65,6 +68,8 @@ impl Target {
             Target::Signatures => "signatures",
             #[cfg(feature = "typing")]
             Target::Typing => "typing",
+            #[cfg(feature = "typing")]
+            Target::Convert => "convert",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -77,6 +82,9 @@ impl Target {
         match self {
             // A .p12 file may ask for as many rounds of key derivation.
             Target::Encryption | Target::Signatures => 30,
+            // Each file is opened and written three times.
+            #[cfg(feature = "typing")]
+            Target::Convert => 15,
             _ => 5,
         }
     }
@@ -99,6 +107,8 @@ impl Target {
             Target::Signatures => seeds::signatures(),
             #[cfg(feature = "typing")]
             Target::Typing => crate::typing::seeds(),
+            #[cfg(feature = "typing")]
+            Target::Convert => crate::convert::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -106,6 +116,11 @@ impl Target {
         match self {
             #[cfg(feature = "typing")]
             Target::Typing => &[],
+            #[cfg(feature = "typing")]
+            Target::Convert => &[
+                "0", "-1", "1", "4294967295", "1e308", "NaN", "", "rId1", "p:fade", "p:push", "p14:dur", "advTm", "advClick", "fast", "slow", "l", "r", "u", "d", "in", "out", "horz", "vert", "indefinite", "PT0S", "PT99999999S", "-5pt", "0cm", "1e308cm", "A1", "A1:XFD1048576",
+                "PAGE", "true", "false", "none", "auto", "landscape", "#ffffff", "_blank", "http://example.org/a b\"", "#x",
+            ],
             Target::Svg => &[
                 "M0 0",
                 "M1e308 1e308L-1e308-1e308",
@@ -438,15 +453,16 @@ impl Target {
 /// The home of who types: neither the settings nor the dictionaries, templates and recovery
 /// copies of whoever runs the fuzzer, nor a way to their desktop.
 #[cfg(feature = "typing")]
-struct Home(std::path::PathBuf);
+pub(crate) struct Home(pub std::path::PathBuf);
 #[cfg(feature = "typing")]
 impl Home {
-    fn new() -> Home {
+    pub(crate) fn new() -> Home {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         // In memory if possible: each document is written to the disk for good.
         let shm = std::path::PathBuf::from("/dev/shm");
         let exe = std::env::current_exe().expect("the fuzzer has a path");
         let base = if shm.is_dir() { &shm } else { exe.parent().unwrap_or(&shm) };
-        let home = base.join(format!("typing-home-{}", std::process::id()));
+        let home = base.join(format!("typing-home-{}-{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
         std::fs::create_dir_all(&home).expect("the home is made");
         for k in ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"] {
             std::env::set_var(k, &home);
@@ -475,7 +491,9 @@ impl Drop for Home {
 pub struct Runner {
     fonts: render::Fonts,
     #[cfg(feature = "typing")]
-    typist: Option<(rustyoffice::typing::Typist, Home)>,
+    typist: Option<rustyoffice::typing::Typist>,
+    #[cfg(feature = "typing")]
+    home: Option<Home>,
 }
 
 /// At most this many slides or sheets are looked at one by one.
@@ -484,7 +502,7 @@ const MAX_EACH: usize = 16;
 /// What is written must open in other programs. With `from`, only if what it was made from did:
 /// an edited file keeps the parts it brought, good or bad.
 #[track_caller]
-fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
+pub(crate) fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
     if from.is_none_or(|f| testdir::package::problems(f).is_empty()) {
         testdir::package::check(what, b);
     }
@@ -641,8 +659,8 @@ impl Runner {
     #[cfg(feature = "typing")]
     fn typing(&mut self, b: &[u8]) -> bool {
         let Ok(s) = std::str::from_utf8(b) else { return false };
-        let (typist, home) = self.typist.get_or_insert_with(|| (Default::default(), Home::new()));
-        typist.run(s, &home.0)
+        let home = self.home.get_or_insert_with(Home::new);
+        self.typist.get_or_insert_with(Default::default).run(s, &home.0)
     }
 
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
@@ -666,6 +684,8 @@ impl Runner {
             Target::Signatures => signatures(b),
             #[cfg(feature = "typing")]
             Target::Typing => self.typing(b),
+            #[cfg(feature = "typing")]
+            Target::Convert => crate::convert::run(b, &self.home.get_or_insert_with(Home::new).0),
         }
     }
 
@@ -788,6 +808,14 @@ impl Runner {
         let Ok(d) = document::Document::read(&mut q, &part, &n, &mut Default::default()) else { return false };
         let _ = layout::layout(&d, &mut self.fonts);
         lighter(b);
+        // Save as a web page, Markdown or text, which are read again.
+        {
+            use document::plain::{from_document, to_docx, Format};
+            for f in [Format::Html, Format::Markdown, Format::Text] {
+                let (text, _) = from_document(&d, f, None, "<t> & \"t\"");
+                assert!(to_docx(&text, f).is_ok(), "what was written as {f:?} is not read");
+            }
+        }
         // What saving an edited copy does with it.
         if let Ok(c) = odf::text::from_docx(b) {
             whole("DOCX to ODT", Some(b), &c.bytes);
@@ -1158,12 +1186,12 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
 }
 
 /// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
-/// cell: nobody reads it there, and it stays when the table goes. The same with a timeline that the
-/// workbook names out of its extensions.
-fn stray_table(xlsx: &[u8]) -> bool {
+/// cell: nobody reads it there, and it stays when the table goes. The same with a timeline or a slicer
+/// that the workbook names out of its extensions.
+pub(crate) fn stray_table(xlsx: &[u8]) -> bool {
     let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
     testdir::package::parts(xlsx).is_ok_and(|v| {
-        let stray_time = |b: &[u8]| place(b, b"timelineCacheRef ").is_some_and(|i| place(b, b"<extLst").is_none_or(|j| i < j));
+        let stray_time = |b: &[u8]| [&b"timelineCacheRef "[..], b"slicerCache "].iter().any(|w| place(b, w).is_some_and(|i| place(b, b"<extLst").is_none_or(|j| i < j)));
         v.iter().any(|(n, b)| n == "xl/workbook.xml" && stray_time(b)) || v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
             // Nothing among the cells refers to another part.
             let cells = place(b, b"<sheetData").zip(place(b, b"</sheetData>")).and_then(|(i, j)| b.get(i..j)).unwrap_or_default();
@@ -1178,6 +1206,51 @@ fn whole_book(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good
         if good {
             testdir::package::check("an edited XLSX", &b);
         }
+    }
+}
+
+/// Saves with each of the first sheets in front, as whoever changes sheet before saving: the file
+/// opens there. Returns the last one. Only small workbooks: each is saved, checked and read three times.
+pub(crate) fn fronts(xlsx: &[u8], l: &spreadsheet::Workbook, good: bool) -> Option<Vec<u8>> {
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > 5_000 {
+        return None;
+    }
+    let mut e = spreadsheet::edit::Editor::from_package(Package::from_bytes(xlsx.to_vec()).ok()?).ok()?;
+    let mut l = l.clone();
+    let mut last = None;
+    for i in (0..l.sheets.len()).filter(|i| !l.sheets[*i].hidden).take(3).collect::<Vec<_>>().into_iter().rev() {
+        l.active = i;
+        let Ok(b) = e.bytes(&l) else { continue };
+        if good {
+            testdir::package::check("an XLSX with another sheet in front", &b);
+            let again = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b.clone()).expect("a package"), &mut |_| {}).expect("a saved workbook is read again");
+            assert_eq!(again.active, i, "it opens on another sheet");
+        }
+        last = Some(b);
+    }
+    last
+}
+
+/// Rows, columns and sheets come and go: the workbook in memory follows its package without reading the
+/// cells again, and saving compares them.
+fn rows_and_columns(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
+    use spreadsheet::edit::Axis2;
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
+        return;
+    }
+    let before = e.can().0;
+    let mut any = false;
+    for (axis, at, n) in [(Axis2::Rows, 1, 2), (Axis2::Columns, 1, -1), (Axis2::Rows, 2, -1), (Axis2::Columns, 0, 1)] {
+        any |= e.insert(&mut l, 0, axis, at, n).is_ok();
+    }
+    any |= e.copy_sheet(&mut l, 0).is_ok();
+    any |= e.move_sheet(&mut l, 0, 1).is_ok();
+    any |= e.rename(&mut l, 0, "It's new").is_ok();
+    if any {
+        // Rows inside rows and the like may be refused, never saved wrong.
+        whole_book(e, &l, good);
+        while e.can().0 != before && e.undo(&mut l, false).is_some() {}
+        whole_book(e, &l, good);
     }
 }
 
@@ -1336,6 +1409,12 @@ fn sheets(b: &[u8]) -> bool {
             whole_book(&mut e, &l, good);
             slicers(&mut e, l.clone(), good);
         }
+    }
+    fronts(&xlsx, &l, good);
+    // Each change is written and checked: a few bytes may be a million rows.
+    let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
+    if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+        rows_and_columns(&mut e, l.clone(), good);
     }
     if l.sheets.iter().any(|h| !h.objects.is_empty()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {

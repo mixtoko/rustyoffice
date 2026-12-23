@@ -50,7 +50,9 @@ impl Editor {
             return Ok(());
         }
         self.workbook_xml(|a| {
-            if a.root.child("bookViews").is_none() {
+            // A damaged one may have the list without any.
+            if a.root.child("bookViews").is_none_or(|v| v.child("workbookView").is_none()) {
+                a.root.children.retain(|c| !matches!(c, Child::E(e) if e.is("bookViews")));
                 let pre = a.root.name.strip_suffix("workbook").unwrap_or_default().to_string();
                 let (mut views, view) = (a.new(&format!("{pre}bookViews")), a.new(&format!("{pre}workbookView")));
                 views.children.push(Child::E(view));
@@ -188,7 +190,9 @@ impl Editor {
             return Err("La hoja tiene una tabla dinámica: no se puede duplicar".into());
         }
         let base = l.sheets.get(i).ok_or("No existe esa hoja")?.name.clone();
-        let short: String = base.chars().take(25).collect();
+        // The name in a file may be one that cannot be given here: no number would make it good.
+        let allowed: String = base.chars().filter(|c| !matches!(c, '[' | ']' | ':' | '*' | '?' | '/' | '\\') && !c.is_control()).collect();
+        let short: String = allowed.trim_start_matches('\'').chars().take(24).collect();
         let name = (2..).map(|k| format!("{short} ({k})")).find(|n| self.is_valid_name(l, None, n).is_ok()).unwrap_or_default();
         let following = i + 1;
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
@@ -197,10 +201,31 @@ impl Editor {
             let x = crate::chunks::text(&s.package.part(&origin).map_err(err)?).map_err(err)?;
             // External links need their relationship in the copy.
             let rels = s.package.relationships(&origin);
+            // What names a part that is not there would leave the copy pointing at nothing.
+            let there: std::collections::HashSet<&str> = rels.iter().filter(|r| r.1.external || crate::sheet_copy::OF_SHEET.contains(&r.1.kind.as_str()) && s.package.exists(&r.1.target)).map(|r| r.0.as_str()).collect();
             let mut lost = false;
             let (copy, ()) = around(
                 &x,
                 |a, _| {
+                    let gone = |e: &Elem| e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|id| !there.contains(&&*id));
+                    for k in ["drawing", "legacyDrawing", "legacyDrawingHF", "picture"] {
+                        if a.root.child(k).is_some_and(&gone) {
+                            lost |= a.root.remove(k);
+                        }
+                    }
+                    // The embedded objects, that may be inside of a choice.
+                    a.root.children.retain(|c| {
+                        let Child::E(e) = c else { return true };
+                        let mut bad = false;
+                        if e.is("oleObjects") || e.is("AlternateContent") {
+                            e.walk(&mut |x| bad |= x.attr("r:id").is_some_and(|id| !there.contains(&&*id)));
+                        }
+                        lost |= bad;
+                        !bad
+                    });
+                    if let Some(p) = a.root.child_mut("pageSetup").filter(|p| gone(p)) {
+                        p.remove_attr("r:id");
+                    }
                     for k in NOT_COPIED {
                         lost |= a.root.remove(k);
                     }
@@ -244,6 +269,14 @@ impl Editor {
             let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), lost };
             c.of_sheet(&origin, &part).map_err(err)?;
             let lost = c.lost;
+            // If it reads nothing of itself by name, its cells are those of the other.
+            let new = s.package.shared(&part).map_err(err)?;
+            let rows = |t: &str| crate::chunks::split(t).ok().map(|p| p.before.len()..t.len() - p.after.len());
+            if let (Some(a), Some(b)) = (rows(&x), std::str::from_utf8(&new).ok().and_then(rows)) {
+                if x.as_bytes()[a] == new[b] {
+                    s.copied = Some((origin.clone(), part.clone()));
+                }
+            }
             s.sheet_xml(|v, a| {
                 let num = v.iter().filter_map(|e| e.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
                 let mut e = a.copy(&v[i]);
@@ -444,6 +477,22 @@ mod tests {
                     assert!(n <= 1 && chosen == (i == active) && view.contains("a=\"1\"") && view.contains("workbookViewId=\"0\"/>"), "{old} {i}: {view}");
                 }
             }
+        }
+    }
+    /// A damaged workbook with nowhere to say which sheet it opens on.
+    #[test]
+    fn a_workbook_without_windows() {
+        for with in ["", "<bookViews></bookViews>", "<bookViews/>"] {
+            let (mut l, mut e) = three();
+            let xml = String::from_utf8(e.package.part("xl/workbook.xml").unwrap()).unwrap();
+            let (at, end) = (xml.find("<sheets>").unwrap(), xml.find("<bookViews>").zip(xml.find("</bookViews>")));
+            let xml = match end {
+                Some((i, j)) => format!("{}{with}{}", &xml[..i], &xml[j + "</bookViews>".len()..]),
+                None => format!("{}{with}{}", &xml[..at], &xml[at..]),
+            };
+            e.package.set("xl/workbook.xml", xml.into_bytes());
+            l.active = 2;
+            assert_eq!(reread(&mut e, &l).active, 2, "{with}");
         }
     }
     #[test]

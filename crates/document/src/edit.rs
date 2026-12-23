@@ -3436,6 +3436,7 @@ impl Editor {
         let _ = ooxml::untyped::say_types(&mut self.q);
         let had = self.q.changes.clone();
         self.write_notes();
+        self.leave_out_said_of_comments();
         self.without_old_charts();
         self.without_old_objects();
         let b = self.q.write_linked().map_err(err);

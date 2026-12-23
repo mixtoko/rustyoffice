@@ -1276,6 +1276,19 @@ impl L<'_, '_> {
     }
 
     fn drawing(&mut self, d: &E) -> Option<Ins> {
+        let mut i = self.drawn(d)?;
+        if let (Ins::Figure(f), Some(e)) = (&mut i, d.child("wp:inline").and_then(|l| l.child("wp:effectExtent"))) {
+            // LibreOffice looks at that of a picture only if it has an effect.
+            let counts = f.shape.bbox.rot == 0. && d.find("pic:pic").filter(|_| d.find("wpg:wgp").is_none()).is_none_or(|p| p.path(&["pic:spPr", "a:effectLst"]).is_some_and(|e| e.elems().next().is_some()));
+            if counts {
+                for (v, k) in f.room.iter_mut().zip(["t", "r", "b", "l"]) {
+                    *v += e.attr(k).and_then(emu).unwrap_or(0.).clamp(0., 500.);
+                }
+            }
+        }
+        Some(i)
+    }
+    fn drawn(&mut self, d: &E) -> Option<Ins> {
         let frame = d.elems().find(|x| x.is("wp:inline") || x.is("wp:anchor"))?;
         let ext = frame.child("wp:extent");
         let width = ext.and_then(|e| e.attr("cx")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);

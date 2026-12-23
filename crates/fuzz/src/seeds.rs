@@ -350,7 +350,20 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(pivot_groups());
     v.extend(pivot_values());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
+    v.extend(of_libreoffice());
     v
+}
+/// Three sheets as LibreOffice writes them, with every attribute there is, also the false ones; and
+/// the same with all of them selected.
+fn of_libreoffice() -> Vec<Vec<u8>> {
+    let one = include_bytes!("../fixtures/libreoffice_sheets.xlsx").to_vec();
+    let mut q = ooxml::Package::from_bytes(one.clone()).expect("the workbook of LibreOffice is read");
+    for n in 1..=3 {
+        let part = format!("xl/worksheets/sheet{n}.xml");
+        let x = String::from_utf8(q.part(&part).expect("it has three sheets")).expect("in UTF-8");
+        q.set(&part, x.replace("tabSelected=\"false\"", "tabSelected=\"true\"").into_bytes());
+    }
+    vec![one, q.write().expect("it is written again")]
 }
 
 /// Formulas that fill their neighbours, others over a fixed range, and references to them.
@@ -745,7 +758,14 @@ pub fn charts() -> Vec<Vec<u8>> {
     let boxes = linked_boxes().expect("the seed of the linked boxes");
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
+    v.push(object_that_lacks_another());
     v
+}
+/// An ODP with an object that calls another, which is not there: it is kept as it is.
+fn object_that_lacks_another() -> Vec<u8> {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+    let content = format!("{X}<office:document-content {ns} office:version=\"1.3\"><office:body><office:presentation><draw:page draw:name=\"a\"><draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame></draw:page></office:presentation></office:body></office:document-content>");
+    z(&[("mimetype", "application/vnd.oasis.opendocument.presentation".into()), ("content.xml", content.clone()), ("Object 1/content.xml", content)])
 }
 
 /// A master document, with chapters in the text, in a list and inside another section.

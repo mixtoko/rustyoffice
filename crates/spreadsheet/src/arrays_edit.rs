@@ -178,6 +178,9 @@ impl Editor {
     }
     /// The arrays computed on opening, with what the file does not have of them.
     pub(crate) fn mark_fresh(&mut self, i: usize, h: &Sheet) {
+        for p in &h.arrays.left {
+            *self.k[i].cells.entry(*p).or_default() |= CONTENT;
+        }
         for a in h.arrays.iter().filter(|a| a.fresh) {
             for (f, c) in h.in_range(a.range) {
                 *self.k[i].cells.entry((f, c.col as u32)).or_default() |= CONTENT;

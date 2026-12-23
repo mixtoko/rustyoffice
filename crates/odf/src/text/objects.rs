@@ -111,7 +111,7 @@ pub(super) fn dressed(e: &E, style: &str, im: Image) -> Ins {
         return Ins::Image(im);
     }
     let shape = Shape { bbox, line, description: Some(im.description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle: im.middle, clip }) };
-    Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor: im.anchor }))
+    Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor: im.anchor, room: [0.; 4] }))
 }
 /// The object as Word has it.
 pub(super) fn word(o: &Object, n: u32, im: &Image, seen: &Ins, picture: &str, data: &str) -> String {

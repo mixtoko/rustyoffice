@@ -480,6 +480,8 @@ struct Reader<'a> {
     /// Shapes being read: one, or a group and what it has inside.
     shapes: Vec<shape::Shp>,
     shape_count: usize,
+    /// Lines and letters written for the words of the shapes, in the whole document.
+    shape_words: (usize, usize),
     /// Name and value.
     property: (String, String),
     row: Rc<RowDef>,
@@ -563,6 +565,7 @@ impl<'a> Reader<'a> {
             picture: Picture::default(),
             shapes: vec![],
             shape_count: 0,
+            shape_words: (0, 0),
             property: Default::default(),
             row: Rc::new(RowDef::default()),
             nested_row: Rc::new(RowDef::default()),

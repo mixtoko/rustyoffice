@@ -179,6 +179,29 @@ fn the_box_of_a_group_has_its_turned_shapes() {
     assert_eq!(read(5_400_000), [270., 100., 30.]);
 }
 
+/// What a shape asks for around it (its shadow) and the empty part of a group are kept in the line:
+/// in ODT, as margins.
+#[test]
+fn the_room_around_what_goes_in_the_line() {
+    let shape = |x: u32, y: u32, w: u32, h: u32| format!("<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"/><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp>");
+    let line = |kind: &str, x: &str| format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:effectExtent l=\"127000\" t=\"254000\" r=\"381000\" b=\"508000\"/><wp:docPr id=\"1\" name=\"G\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessing{kind}\">{x}</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+    let group = format!("<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"1270000\" cy=\"635000\"/></a:xfrm></wpg:grpSpPr>{}</wpg:wgp>", shape(254_000, 381_000, 1_016_000, 254_000));
+    for (x, size, extra) in [(line("Shape", &shape(0, 0, 1_270_000, 635_000)), (100., 50.), [20., 30., 40., 10.]), (line("Group", &group), (80., 20.), [50., 30., 40., 30.])] {
+        let (odt, back, _) = body(&x);
+        for (k, v) in ["top", "right", "bottom", "left"].iter().zip(extra) {
+            let m = odt.split("<style:graphic-properties").find_map(|s| s.split('>').next()?.split(&format!("fo:margin-{k}=\"")).nth(1)).unwrap_or_else(|| panic!("{k}: {odt}"));
+            assert!((m.split("pt\"").next().unwrap().parse::<f32>().unwrap() - v).abs() < 0.1, "{k} {odt}");
+        }
+        // The line is as wide and as high as it was.
+        let n = |t: &str, k: &str| t.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f32>().unwrap() / 12_700.;
+        let (e, r) = (back.split("<wp:extent").nth(1).unwrap(), back.split("<wp:effectExtent").nth(1).unwrap());
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 0.2, "{a} {b}: {back}");
+        near(n(e, "cx"), size.0);
+        near(n(e, "cy"), size.1);
+        ["t", "r", "b", "l"].iter().zip(extra).for_each(|(k, v)| near(n(r, k), v));
+    }
+}
+
 #[test]
 fn a_turned_picture_with_its_line_and_an_old_box() {
     let autos = r##"<style:style style:name="f" style:family="graphic"><style:graphic-properties fo:border="2pt solid #c00000" style:mirror="horizontal"/></style:style>"##;

@@ -372,6 +372,8 @@ impl App {
         let p = self.tabs.get(self.current)?;
         let ext = if ext == "jpeg" { "jpg".to_string() } else { ext };
         self.writer_layout.saving = Some((p.id, id));
+        // A chart that was going to be saved before, and was not.
+        self.shared.files.object = None;
         let folder = p.path.parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
         Some(WindowCommand::SaveAs { id: p.id, name: format!("{}.{ext}", crate::lang::tr("imagen")), folder, pdf: false, purpose: SavePurpose::Picture })
     }

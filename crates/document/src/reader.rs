@@ -949,9 +949,13 @@ impl DocReader<'_> {
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
             }
         });
+        // For a picture it only counts with an effect, as LibreOffice does; and between 45 and 135
+        // degrees each program measures it in its own way.
+        let counts = anchor.is_none() && !(45. ..135.).contains(&(drawing.turn() % 180.)) && g.child("pic").is_none_or(|p| p.path(&["spPr", "effectLst"]).is_some_and(|e| !e.children.is_empty()));
+        let around = a.child("effectExtent").filter(|_| counts).map_or([0.; 4], |e| ["t", "r", "b", "l"].map(|k| emu(e, k).clamp(0., 500.)));
         let pr = a.child("docPr");
         let alt = pr.and_then(|p| p.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| p.attr("title"))).map(alt_text).unwrap_or_default();
-        Some(Object { width: w, height: h, anchor, drawing, alt })
+        Some(Object { width: w, height: h, anchor, drawing, alt, around })
     }
 
     /// Old drawings (VML).
@@ -971,7 +975,7 @@ impl DocReader<'_> {
             return None;
         }
         if s.attr("hr").is_some() {
-            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new() });
+            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new(), around: [0.; 4] });
         }
         let (w, h) = (style.length("width").unwrap_or(0.).max(0.), style.length("height").unwrap_or(0.).max(0.));
         let drawing = if s.is("group") { self.vml_group(s, w, h) } else { self.vml_shape(s, n.is("object"))? };
@@ -980,7 +984,7 @@ impl DocReader<'_> {
         }
         let anchor = vml_anchor(s, &style);
         let alt = s.attr("alt").map(alt_text).unwrap_or_default();
-        Some(Object { width: w, height: h, anchor, drawing, alt })
+        Some(Object { width: w, height: h, anchor, drawing, alt, around: [0.; 4] })
     }
 
     /// Content of a VML shape, without its size.

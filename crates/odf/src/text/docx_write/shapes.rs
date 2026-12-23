@@ -36,6 +36,13 @@ impl DocxWriter<'_> {
         let g = in_text::graphic(s, &mut Host { w: self, rels, texts: &f.texts });
         let name = if s.name.is_empty() { ooxml::numbered(if group { "Grupo" } else { "Forma" }, self.docpr) } else { s.name.clone() };
         let d = self.drawing(s.bbox.w.max(0), s.bbox.h.max(0), f.anchor.as_ref(), &name, s.description.as_deref().unwrap_or(""), &g);
+        let asked = f.room.map(emu);
+        let d = if f.anchor.is_none() && asked != [0; 4] {
+            let [t, r, b, l] = asked;
+            d.replacen("<wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>", &format!("<wp:effectExtent l=\"{l}\" t=\"{t}\" r=\"{r}\" b=\"{b}\"/>"), 1)
+        } else {
+            d
+        };
         format!("<mc:AlternateContent><mc:Choice Requires=\"{}\">{d}</mc:Choice></mc:AlternateContent>", if group { "wpg" } else { "wps" })
     }
 }

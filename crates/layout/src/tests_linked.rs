@@ -20,7 +20,7 @@ fn rect(id: u32, seq: u32, blocks: Vec<Block>) -> Drawing {
 fn boxed(d: Drawing, w: f32, h: f32) -> Block {
     let mut p = para("");
     let prop = p.end.clone();
-    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { alt: String::new(), width: w, height: h, anchor: None, drawing: d })) });
+    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { around: [0.; 4], alt: String::new(), width: w, height: h, anchor: None, drawing: d })) });
     Block::Paragraph(p)
 }
 fn doc(blocks: Vec<Block>) -> Document {

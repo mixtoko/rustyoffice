@@ -126,6 +126,16 @@ impl Editor {
             Ok(())
         })
     }
+    /// The picture of a shape as it was put in, and its extension.
+    pub fn image_data(&mut self, i: usize, id: u32) -> Option<(Vec<u8>, String)> {
+        let rels = self.rels(i).ok()?;
+        let x = self.xml(i).ok()?;
+        let blip = x.0.root.find(id).filter(|f| f.is("pic"))?.child("blipFill")?.child("blip")?;
+        let part = rels.get(&blip.attr("embed")?).filter(|r| !r.external)?.target.clone();
+        let ext = part.rsplit_once('.').map(|x| x.1.to_lowercase())?;
+        self.q.refresh();
+        Some((self.q.part(&part).ok()?, ext))
+    }
     fn image_part(&mut self, b: Vec<u8>, ext: &str) -> String {
         let ext = if ext == "jpeg" { "jpg" } else { ext };
         let media = self.free_part("ppt/media", "imagen", ext);

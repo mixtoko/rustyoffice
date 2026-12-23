@@ -14,6 +14,8 @@ pub(super) struct Selected {
 #[derive(Clone, Copy)]
 pub(super) struct ObjectDrag {
     handle: Option<u8>,
+    /// Turned in steps of 15 degrees.
+    coarse: bool,
     from: (f32, f32),
     until: (f32, f32),
 }
@@ -43,11 +45,56 @@ const SHAPES: [(&str, ShapeKind); 6] = [
 ];
 /// Half the side of a handle, in window pixels.
 const T: f32 = 4.;
+/// The handle that turns, after the eight that change the size, and how far it is from the box.
+const TURNS: u8 = 8;
+const AWAY: f32 = 22.;
 
-/// The eight handles, clockwise from the top left corner.
-fn handles(c: Rect) -> [(f32, f32); 8] {
+/// A point turned over the centre of a box, clockwise.
+fn turned(p: (f32, f32), c: Rect, degrees: f32) -> (f32, f32) {
+    if degrees == 0. {
+        return p;
+    }
+    let (ox, oy) = (c[0] + c[2] / 2., c[1] + c[3] / 2.);
+    let (s, k) = degrees.to_radians().sin_cos();
+    let (dx, dy) = (p.0 - ox, p.1 - oy);
+    (ox + dx * k - dy * s, oy + dx * s + dy * k)
+}
+/// Where the handle that turns a box is.
+fn turning(c: Rect, turn: f32) -> (f32, f32) {
+    turned((c[0] + c[2] / 2., c[1] - AWAY), c, turn)
+}
+/// The angle that leaves that handle towards a point.
+fn angle_to(c: Rect, x: f32, y: f32, coarse: bool) -> f32 {
+    let g = (x - c[0] - c[2] / 2.).atan2(c[1] + c[3] / 2. - y).to_degrees();
+    let step = if coarse { 15. } else { 1. };
+    let g = (g / step).round() * step;
+    // Square angles hold a little.
+    let r = (g / 90.).round() * 90.;
+    (if (g - r).abs() <= 3. { r } else { g }).rem_euclid(360.)
+}
+/// The outline of a box, turned as it is.
+fn outline(o: &mut Vec<Command>, c: Rect, turn: f32, color: u32) {
+    if turn == 0. {
+        return o.extend(render::frame(c[0], c[1], c[2], c[3], 1., color));
+    }
+    let p = [0, 2, 4, 6].map(|k| handles(c, turn)[k]);
+    for (a, b) in (0..4).map(|k| (p[k], p[(k + 1) % 4])) {
+        o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1., color, dash: render::Dash::Solid });
+    }
+}
+
+/// The eight handles, clockwise from the top left corner, of a box turned like that.
+fn handles(c: Rect, turn: f32) -> [(f32, f32); 8] {
     let [x, y, w, h] = c;
-    [(x, y), (x + w / 2., y), (x + w, y), (x + w, y + h / 2.), (x + w, y + h), (x + w / 2., y + h), (x, y + h), (x, y + h / 2.)]
+    [(x, y), (x + w / 2., y), (x + w, y), (x + w, y + h / 2.), (x + w, y + h), (x + w / 2., y + h), (x, y + h), (x, y + h / 2.)].map(|p| turned(p, c, turn))
+}
+/// The box after dragging a handle by (dx, dy) in the window, for one that is turned: it grows
+/// along its own sides, and the side or the corner in front stays where it is seen.
+fn stretch_turned(c: Rect, turn: f32, t: u8, (dx, dy): (f32, f32), proportional: bool) -> Rect {
+    let (ox, oy) = turned((dx, dy), [0.; 4], -turn);
+    let n = stretch(c, t, ox, oy, proportional);
+    let (x, y) = turned((n[0] + n[2] / 2., n[1] + n[3] / 2.), c, turn);
+    [x - n[2] / 2., y - n[3] / 2., n[2], n[3]]
 }
 /// The box after dragging a handle by (dx, dy); corners keep the proportion if asked to.
 fn stretch(c: Rect, t: u8, dx: f32, dy: f32, proportional: bool) -> Rect {
@@ -115,6 +162,17 @@ impl App {
         }
         ov
     }
+    fn can_turn(&mut self, id: u32) -> bool {
+        // Asked on every frame, and looking for it goes through the document.
+        let tab = self.layout_tab();
+        let Some(of) = self.vw_layout().and_then(|v| v.version()).map(|n| (tab, n, id)) else { return false };
+        if let Some((_, yes)) = self.writer_layout.turns.filter(|t| t.0 == of) {
+            return yes;
+        }
+        let yes = self.vw_layout().and_then(|v| v.with_editor(|e| e.can_turn(id))).unwrap_or(false);
+        self.writer_layout.turns = Some((of, yes));
+        yes
+    }
     fn selected_box(&mut self) -> Option<(ObjectView, Rect)> {
         let ov = self.refreshed_selection()?;
         let c = self.vw_layout()?.to_screen(ov.page_idx, ov.bbox);
@@ -137,9 +195,11 @@ impl App {
         if self.column_click(x, y) {
             return true;
         }
-        if let Some((_, c)) = self.selected_box() {
-            if let Some(t) = handles(c).iter().position(|p| (p.0 - x).abs() <= T + 2. && (p.1 - y).abs() <= T + 2.) {
-                self.writer_layout.drag_obj = Some(ObjectDrag { handle: Some(t as u8), from: (x, y), until: (x, y) });
+        if let Some((ov, c)) = self.selected_box() {
+            let near = |p: &(f32, f32), r: f32| (p.0 - x).abs() <= r && (p.1 - y).abs() <= r;
+            let turns = near(&turning(c, ov.turn), 7.) && self.can_turn(ov.id);
+            if let Some(t) = if turns { Some(TURNS as usize) } else { handles(c, ov.turn).iter().position(|p| near(p, T + 2.)) } {
+                self.writer_layout.drag_obj = Some(ObjectDrag { handle: Some(t as u8), coarse: shift, from: (x, y), until: (x, y) });
                 self.dnd = Drag::WriterLayout;
                 return true;
             }
@@ -161,7 +221,7 @@ impl App {
             self.object_cmd(Am::ShapeText);
             return true;
         }
-        self.writer_layout.drag_obj = Some(ObjectDrag { handle: None, from: (x, y), until: (x, y) });
+        self.writer_layout.drag_obj = Some(ObjectDrag { handle: None, coarse: false, from: (x, y), until: (x, y) });
         self.dnd = Drag::WriterLayout;
         true
     }
@@ -200,20 +260,28 @@ impl App {
         let k = v.scale().max(0.01);
         let image = v.with_editor(|e| e.object_info(ov.id)).flatten().is_some_and(|i| i.image);
         match t.handle {
+            Some(TURNS) => {
+                let g = angle_to(c, x, y, t.coarse);
+                if (g - ov.turn).rem_euclid(360.) > 0.01 {
+                    self.edit_word(|e, s| e.turn_object(s, ov.id, g));
+                }
+            }
             Some(h) => {
-                let n = stretch(c, h, dx, dy, image);
+                let n = stretch_turned(c, ov.turn, h, (dx, dy), image);
                 let (w, hh) = (n[2] / k, n[3] / k);
                 // Floating, from the left or the top: it also moves.
-                let moves = ov.floating && (n[0] != c[0] || n[1] != c[1]);
+                let moves = ov.floating && ((n[0] - c[0]).abs() > 0.01 || (n[1] - c[1]).abs() > 0.01);
                 let target = if moves { v.paragraph_at(n[0], n[1]) } else { None };
                 let page_idx = v.in_page_at(n[0], n[1]);
                 let id = ov.id;
                 self.edit_word(|e, s| {
-                    let s = e.object_size(s, id, w, hh)?;
-                    match (target, page_idx) {
-                        (Some((d, top)), Some((_, px, py))) => e.move_object(s, id, px, d.p, py - top),
-                        _ => Ok(s),
-                    }
+                    e.as_one(|e| {
+                        let s = e.object_size(s, id, w, hh)?;
+                        match (target, page_idx) {
+                            (Some((d, top)), Some((_, px, py))) => e.move_object(s, id, px, d.p, py - top),
+                            _ => Ok(s),
+                        }
+                    })
                 });
             }
             None if ov.floating => {
@@ -310,7 +378,8 @@ impl App {
     }
     pub(in crate::ui) fn paint_object(&mut self, o: &mut Vec<Command>, t: &Theme) {
         self.paint_pen(o, t);
-        let Some((_, c)) = self.selected_box() else { return };
+        let Some((ov, c)) = self.selected_box() else { return };
+        let turns = self.can_turn(ov.id);
         let area = self.content;
         // Only inside the document.
         let short = |x: f32, y: f32| inside(area, x, y);
@@ -318,10 +387,18 @@ impl App {
         let accent = t.accent;
         for ov in self.more_chosen() {
             let Some(c) = self.vw_layout().map(|v| v.to_screen(ov.page_idx, ov.bbox)) else { continue };
-            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent));
+            outline(o, c, ov.turn, accent);
         }
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent));
-        for (x, y) in handles(c) {
+        outline(o, c, ov.turn, accent);
+        if turns {
+            let ((ax, ay), (x, y)) = (handles(c, ov.turn)[1], turning(c, ov.turn));
+            o.push(Command::Line { x0: ax, y0: ay, x1: x, y1: y, thickness: 1., color: accent, dash: render::Dash::Solid });
+            for (r, color) in [(5., accent), (3.5, 0xFFFFFF)] {
+                let points = (0..16).map(|k| (k as f32 * std::f32::consts::TAU / 16.).sin_cos()).map(|(s, k)| (x + r * k, y + r * s)).collect();
+                o.push(Command::Polygon { points, color });
+            }
+        }
+        for (x, y) in handles(c, ov.turn) {
             if short(x, y) {
                 o.push(Command::Rect { x: x - T, y: y - T, w: 2. * T, h: 2. * T, color: 0xFFFFFF });
                 o.extend(render::frame(x - T, y - T, 2. * T, 2. * T, 1., accent));
@@ -334,12 +411,15 @@ impl App {
                     let id = e.ov.id;
                     self.view().and_then(|v| if let View::Word(v) = v { v.with_editor(|ed| ed.object_info(id)).flatten() } else { None })
                 });
-                let n = match tt.handle {
-                    Some(h) => stretch(c, h, dx, dy, image.is_some_and(|i| i.image)),
-                    None => [c[0] + dx, c[1] + dy, c[2], c[3]],
+                let (n, turn) = match tt.handle {
+                    Some(TURNS) => (c, angle_to(c, tt.until.0, tt.until.1, tt.coarse)),
+                    Some(h) => (stretch_turned(c, ov.turn, h, (dx, dy), image.is_some_and(|i| i.image)), ov.turn),
+                    None => ([c[0] + dx, c[1] + dy, c[2], c[3]], ov.turn),
                 };
-                o.push(Command::Overlay { x: n[0], y: n[1], w: n[2], h: n[3], color: accent, alpha: 0.15 });
-                o.extend(render::frame(n[0], n[1], n[2], n[3], 1., accent));
+                if turn == 0. {
+                    o.push(Command::Overlay { x: n[0], y: n[1], w: n[2], h: n[3], color: accent, alpha: 0.15 });
+                }
+                outline(o, n, turn, accent);
             }
         }
         o.push(Command::EndClip);
@@ -362,7 +442,7 @@ impl App {
         let Some(i) = info else { return false };
         let mut m = vec![op("Ajuste del texto…", "", Action::WriterLayout(Am::WrapMenu))];
         if self.chosen_chart() {
-            m.insert(0, crate::ui::dialog::edit_chart());
+            m.splice(0..0, [crate::ui::dialog::edit_chart(), crate::ui::save_picture::chart_entry()]);
         }
         if i.image {
             m.extend([op("Girar 90° a la derecha", "", Action::WriterLayout(Am::Rotate(true))), op("Girar 90° a la izquierda", "", Action::WriterLayout(Am::Rotate(false)))]);
@@ -614,5 +694,24 @@ mod tests {
         assert_eq!((p[2], p[3], p[0] + p[2], p[1] + p[3]), (110., 55., 110., 60.));
         // It never turns inside out.
         assert!(stretch(c, 4, -500., -500., false)[2] >= 4.);
+    }
+    /// The corner in front of the one that is dragged stays where it is seen.
+    #[test]
+    fn stretch_what_is_turned() {
+        let c = [10., 10., 100., 50.];
+        let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01;
+        for turn in [0., 30., 90., 200.] {
+            for (t, front) in [(0, 4), (3, 7), (4, 0), (5, 1)] {
+                let n = stretch_turned(c, turn, t, (7., 12.), false);
+                assert!(near(handles(c, turn)[front], handles(n, turn)[front]), "{turn} {t}");
+            }
+            // And the one that is dragged goes with the mouse.
+            let n = stretch_turned(c, turn, 4, (7., 12.), false);
+            let a = handles(c, turn)[4];
+            assert!(near((a.0 + 7., a.1 + 12.), handles(n, turn)[4]));
+            let (x, y) = turning(c, turn);
+            assert_eq!(angle_to(c, x, y, false), turn);
+        }
+        assert_eq!((angle_to(c, 160., 33., false), angle_to(c, 100., -50., true)), (90., 30.));
     }
 }

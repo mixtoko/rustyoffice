@@ -717,7 +717,6 @@ los controles no se traducen	Steuerelemente werden nicht übernommen
 El archivo de texto es demasiado grande para abrirlo aquí.	Die Textdatei ist zu groß, um sie hier zu öffnen.
 la numeración de las listas pasa a ser de números	die Nummerierung der Listen wird zu einfachen Zahlen
 las celdas combinadas y las tablas dentro de otras quedan separadas	verbundene Zellen und verschachtelte Tabellen werden getrennt
-las imágenes, los dibujos y las ecuaciones no se guardan en este formato	Bilder, Zeichnungen und Formeln werden in diesem Format nicht gespeichert
 las notas quedan como texto al final y los comentarios no se guardan	Fuß- und Endnoten werden zu Text am Ende und Kommentare werden nicht gespeichert
 los colores y otros formatos del texto no se guardan	Farben und andere Textformatierungen werden nicht gespeichert
 los encabezados, los pies y los saltos de página no se guardan	Kopf- und Fußzeilen sowie Seitenumbrüche werden nicht gespeichert
@@ -1158,9 +1157,14 @@ el nombre es demasiado largo o tiene algo que ese disco no admite	der Name ist z
 ese disco es de solo lectura	dieser Datenträger ist schreibgeschützt
 la carpeta ya no está en su sitio	der Ordner ist nicht mehr vorhanden
 todavía no hay notas a las que poner esos signos	es gibt noch keine Fußnoten für diese Zeichen
-los signos de las notas son hasta diez, sin letras ni cifras	die Zeichen der Fuß- und Endnoten sind höchstens zehn, ohne Buchstaben und Ziffern
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	ein Feld, ein Kommentar oder eine Textmarke reicht von einem zum anderen: sie können nicht sortiert werden
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Einige eingebettete Objekte werden unverändert gespeichert, ohne ihr Format zu ändern: Andere Programme können sie eventuell nicht öffnen.
 Las macros de los objetos incrustados no se guardan.	Die Makros der eingebetteten Objekte werden nicht gespeichert.
+hay imágenes que no se guardan: queda su descripción	einige Bilder werden nicht gespeichert: ihre Beschreibung bleibt
+las ecuaciones quedan escritas como texto	Formeln bleiben als Text geschrieben
+las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	Formen, Textfelder und Diagramme werden nicht gezeichnet: nur ihr Text bleibt
+las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	zugeschnittene, gedrehte oder bearbeitete Bilder werden ganz und im ursprünglichen Zustand gespeichert
+lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	was die Nummer der Fuß- und Endnoten umgibt, hat höchstens dreißig Buchstaben, ohne Ziffern daneben
+El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Der Text um die Nummer der Fuß- und Endnoten ist zu lang oder hat Ziffern daneben: er wird nicht gelesen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Es sind zu viele Objekte über den Zellen: Einige fehlen.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Es sind zu viele Objekte über den Zellen: Beim erneuten Öffnen der ODS-Datei werden einige fehlen.

@@ -4693,7 +4693,14 @@ El orden nuevo no queda en el registro de cambios.	Die neue Reihenfolge wird nic
 Encabezado y pie	Kopf- und Fußzeile
 Encuadernación	Bindung
 Márgenes	Seitenränder
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Das Kopierte passt nicht in die Tabelle: Nur ein Teil wurde eingefügt
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	Die Liste hat {} Werte, die ersten {} werden angezeigt: Die übrigen können in die Zelle eingegeben werden
+La de cada hoja	Die jeder Tabelle
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
 No se ha guardado: elige otra vez la contraseña	Nicht gespeichert: Wählen Sie das Kennwort erneut
 «{}» no guardará todo lo que tiene el documento	„{}“ behält nicht alles, was das Dokument enthält
 Imprimir los comentarios al final	Kommentare am Ende drucken
+RustyOffice tiene abierto este archivo ({})	RustyOffice hat diese Datei geöffnet ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
+Guardar como imagen…	Als Bild speichern…
+Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Einige bedingte Formate oder Gültigkeitsregeln bestehen aus zu vielen Teilen: Sie wurden nicht mit den Zellen übernommen.

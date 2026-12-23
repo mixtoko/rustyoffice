@@ -546,12 +546,14 @@ impl App {
         let edge = 3.;
         let picture = Picture { commands, area: [-edge, -edge, w + 2. * edge, h + 2. * edge], ppi: 96. };
         // Those that are not all shapes are whole only here; for the rest they are a picture.
-        let mark = group.unwrap_or_else(|| {
+        let tab = p.id;
+        let object = if group.is_none() { self.sheet_object_out(&picture) } else { None };
+        let mark = group.or(object).unwrap_or_else(|| {
             self.calc.copies += 1;
             format!("rustyoffice sheet objects {} {}", std::process::id(), self.calc.copies).into_bytes()
         });
         let left_out = what.left_out > 0;
-        self.calc.several = Some(Several { tab: p.id, mark: mark.clone(), what });
+        self.calc.several = Some(Several { tab, mark: mark.clone(), what });
         self.offer(Out { mark, picture });
         if cut {
             self.remove_picks();
@@ -559,6 +561,10 @@ impl App {
             self.notify("Algunos objetos no se pueden copiar");
         }
         Some(Some(WindowCommand::Copy(String::new())))
+    }
+    /// Whether these are the last ones copied in this window.
+    pub(super) fn copied_here(&self, b: &[u8]) -> bool {
+        self.calc.several.as_ref().is_some_and(|s| s.mark == b)
     }
     /// Several copied in this window, in the sheet in view. False if that is not what there is.
     pub(super) fn paste_picks(&mut self, b: &[u8]) -> bool {
