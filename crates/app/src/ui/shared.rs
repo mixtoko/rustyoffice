@@ -76,6 +76,8 @@ pub(super) struct State {
     lighter_number: u64,
     /// A QR code, ready to be put.
     qr: Option<Vec<u8>>,
+    /// What is pasted goes as a sheet inside of the document.
+    pub(super) as_sheet: bool,
     /// What an object has inside, while it is asked where to save it.
     pub(super) object: Option<embedded::Copy>,
     /// What was saved in objects and could not be put back in their documents.

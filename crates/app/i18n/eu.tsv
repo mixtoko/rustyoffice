@@ -4612,6 +4612,8 @@ Celdas enteras	Gelaxka osoak
 En las fórmulas	Formuletan
 Celdas enteras o en las fórmulas	Gelaxka osoak edo formuletan
 relleno::Patrón	Eredua
+no hay celdas ni una tabla en el portapapeles	arbelean ez dago ez gelaxkarik ez taularik
+Pegar como hoja incrustada	Itsatsi kapsulatutako orri gisa
 Ver las filas de este valor	Ikusi balio honen errenkadak
 Fondo de los datos	Datuen atzeko planoa
 Mostrar en la leyenda	Erakutsi legendan

@@ -10,7 +10,7 @@ use crate::{letters, cell_ref, Workbook, Range, MAX_COLS, MAX_ROWS};
 use ooxml::form_controls::well_formed;
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::{Error, Package};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -301,6 +301,47 @@ pub(crate) fn remove_part(q: &mut Package, from: &str, part: &str) -> Result<(),
         a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("PartName").is_some_and(|t| t.trim_start_matches('/').eq_ignore_ascii_case(part))));
         Ok(())
     })
+}
+
+/// The parts that can be reached from `start` by their relationships, and it too.
+fn reached(q: &mut Package, start: &str) -> HashMap<String, String> {
+    let mut seen = HashMap::from([(start.to_ascii_lowercase(), start.to_string())]);
+    let mut next = vec![start.to_string()];
+    while let Some(p) = next.pop() {
+        for r in q.relationships(&p).into_values().filter(|r| !r.external) {
+            if let std::collections::hash_map::Entry::Vacant(e) = seen.entry(r.target.to_ascii_lowercase()) {
+                e.insert(r.target.clone());
+                next.push(r.target);
+            }
+        }
+    }
+    seen
+}
+/// The same as [`remove_part`], with its relationships and all the parts that nothing else leads
+/// to: who takes a sheet away does not want what was in it to go on in the file.
+pub(crate) fn remove_whole(q: &mut Package, from: &str, part: &str) -> Result<(), Error> {
+    q.refresh();
+    let own = reached(q, part);
+    remove_part(q, from, part)?;
+    q.delete(&rels_path(part));
+    let still = reached(q, "");
+    let gone: HashMap<String, String> = own.into_iter().filter(|(k, _)| !still.contains_key(k)).collect();
+    for p in gone.values() {
+        for p in [p.clone(), rels_path(p)] {
+            if q.exists(&p) {
+                q.delete(&p);
+            }
+        }
+    }
+    edit(q, "[Content_Types].xml", |a| {
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("PartName").is_some_and(|t| gone.contains_key(&t.trim_start_matches('/').to_ascii_lowercase()))));
+        Ok(())
+    })
+}
+/// The name of the part of a new sheet. One whose sheet is not there may still have its
+/// relationships: the files of other programs, and of ours before.
+pub(crate) fn free_sheet(q: &Package) -> String {
+    (1..).map(|i| format!("xl/worksheets/sheet{i}.xml")).find(|p| !q.exists(p) && !q.exists(&rels_path(p))).unwrap_or_default()
 }
 
 pub(crate) const WORKBOOK: &[&str] = &[
@@ -973,7 +1014,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         self.whole(l, (i, focus), |s, l| {
@@ -1051,7 +1092,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let focus = if rows { Range { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: en, f1: MAX_ROWS - 1, c1: en + k - 1 } };
@@ -1106,7 +1147,7 @@ impl Editor {
         if h.arrays.wide().any(|a| !a.is_dynamic() && cut(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);
@@ -1183,7 +1224,7 @@ impl Editor {
         let name = (1..).map(|i| format!("{base}{i}")).find(|n| self.is_valid_name(l, None, n).is_ok()).unwrap_or_default();
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
             s.dump(l)?;
-            let part = (1..).map(|i| format!("xl/worksheets/sheet{i}.xml")).find(|p| !s.package.exists(p)).unwrap_or_default();
+            let part = free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, crate::blank::blank_sheet().into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
             s.sheet_xml(|v, a| {
@@ -1270,7 +1311,10 @@ impl Editor {
             for r in s.package.relationships(&part).into_values().filter(|r| matches!(r.kind.as_str(), "slicer" | "timeline") && !r.external) {
                 remove_part(&mut s.package, &part, &r.target).map_err(err)?;
             }
-            remove_part(&mut s.package, &workbook, &part).map_err(err)?;
+            // A broken file may have it for another sheet too.
+            if s.parts.iter().filter(|p| p.eq_ignore_ascii_case(&part)).count() == 1 {
+                remove_whole(&mut s.package, &workbook, &part).map_err(err)?;
+            }
             s.sheet_xml(|v, _| {
                 v.remove(i);
             })?;

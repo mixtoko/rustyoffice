@@ -84,7 +84,7 @@ impl App {
             props: None,
             password: None,
             modify: Default::default(),
-            csv_told: vec![],
+            told: vec![],
             csv: None,
         });
         self.choose(self.tabs.len() - 1);
@@ -160,13 +160,13 @@ impl App {
         if self.changed_outside(Action::Overwrite, Action::SaveAs) || self.ask_open_elsewhere(&path) {
             return None;
         }
-        if self.ask_csv() {
+        if self.ask_csv() || self.asks_plain(&path) {
             return None;
         }
         self.write_to(path)
     }
     /// The file of a tab is only read. Not an RTF that was written from here: the document is not a translation of it.
-    pub(super) fn not_written(&self, p: &Tab) -> bool {
+    fn not_written(&self, p: &Tab) -> bool {
         crate::formats::read_only(&p.path) && !self.shared.files.own_rtf.contains(&p.id)
     }
     /// Whether a new document that is saved to `path`, a text, a page or a CSV, becomes that file, as in any other
@@ -180,25 +180,47 @@ impl App {
             _ => false,
         })
     }
-    /// Before a new document becomes a file that does not keep all of it: says what. `true`: asked, nothing to do yet.
-    fn asks_plain(&mut self, path: &Path) -> bool {
-        if !self.becomes(path) || !self.load_editing() {
-            return false;
-        }
+    /// Whether the current tab is, once saved to `path`, a file of the formats that do not keep everything.
+    fn stays_plain(&self, path: &Path) -> bool {
+        let Some(p) = self.tabs.get(self.current).filter(|_| !self.shared.files.copying) else { return false };
+        let ext = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let (own, to) = (ext(&p.path), ext(path));
+        self.becomes(path)
+            || match &p.view {
+                View::Word(_) => to == "rtf" && p.path == path || document::plain::Format::from_extension(&to).is_some_and(|f| crate::formats::plain(&p.path) == Some(f)),
+                View::Sheet(_) => to == "csv" && own == "csv" || [&to, &own].iter().all(|e| matches!(e.as_str(), "tsv" | "tab")),
+                _ => false,
+            }
+    }
+    /// What the current document would lose in `path`. An RTF is left done for `write_to`.
+    fn losses(&mut self, path: &Path) -> Vec<String> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let Some(p) = self.tabs.get_mut(self.current) else { return false };
-        let lost: Vec<String> = match (&mut p.view, &p.editor) {
+        let Some(p) = self.tabs.get_mut(self.current) else { return vec![] };
+        match (&mut p.view, &p.editor) {
             (View::Sheet(v), Some(e)) => e.csv_losses(&v.workbook).into_iter().map(String::from).collect(),
             (View::Word(v), _) => match document::plain::Format::from_extension(&ext) {
                 Some(f) => v.document().map(|d| document::plain::from_document(d, f, None, "").1).unwrap_or_default(),
-                // If it cannot be done, writing it says why.
-                None => v.bytes().and_then(|b| crate::rtf::from_docx(&b)).map(|c| c.warnings).unwrap_or_default(),
+                None => {
+                    // If it cannot be done, writing it says why.
+                    let c = v.bytes().and_then(|b| crate::rtf::from_docx(&b)).ok();
+                    let lost = c.as_ref().map(|c| c.warnings.clone()).unwrap_or_default();
+                    self.shared.files.rtf = c.map(|c| (p.id, c));
+                    lost
+                }
             },
             _ => vec![],
-        };
-        if lost.is_empty() {
+        }
+    }
+    /// Before the document is saved in a file that does not keep all of it: says what, once for each thing.
+    /// `true`: asked, nothing to do yet.
+    fn asks_plain(&mut self, path: &Path) -> bool {
+        if self.shared.files.unasked || !self.stays_plain(path) || !self.load_editing() {
             return false;
         }
+        let lost = self.losses(path);
+        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|t| !p.told.contains(t))) else { return false };
+        // Somebody may go on writing before answering.
+        self.shared.files.rtf = None;
         self.shared.files.plain = Some((p.id, path.to_path_buf()));
         self.prompt = Some(Prompt {
             de: Some(p.id),
@@ -210,10 +232,9 @@ impl App {
     }
     pub(super) fn save_plain(&mut self) -> Option<WindowCommand> {
         let (id, path) = self.shared.files.plain.take()?;
-        let p = self.tabs.get_mut(self.current).filter(|p| p.id == id)?;
-        if let (View::Sheet(v), Some(e)) = (&p.view, &p.editor) {
-            p.csv_told.extend(e.csv_losses(&v.workbook));
-        }
+        self.tabs.get(self.current).filter(|p| p.id == id)?;
+        let lost = self.losses(&path);
+        self.tabs.get_mut(self.current)?.told.extend(lost);
         self.write_to(path)
     }
     /// What the CSV of the current tab would lose, if it is saved as one.
@@ -228,7 +249,7 @@ impl App {
     /// a workbook. `true`: asked, nothing to do yet.
     fn ask_csv(&mut self) -> bool {
         let lost = self.csv_losses();
-        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|x| !p.csv_told.contains(x))) else { return false };
+        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|x| !p.told.iter().any(|t| t == x))) else { return false };
         self.prompt = Some(Prompt {
             de: Some(p.id),
             text: "Un CSV no guarda todo lo que tiene esta hoja".into(),
@@ -240,7 +261,7 @@ impl App {
     pub(super) fn keep_csv(&mut self) -> Option<WindowCommand> {
         let lost = self.csv_losses();
         let p = self.tabs.get_mut(self.current)?;
-        p.csv_told.extend(lost);
+        p.told.extend(lost.into_iter().map(String::from));
         let path = p.path.clone();
         self.write_to(path)
     }
@@ -417,7 +438,9 @@ impl App {
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
         }
         let (id, before) = (p.id, stamp(path));
+        self.shared.files.unasked = true;
         self.save_to(id, path.to_path_buf());
+        self.shared.files.unasked = false;
         let p = &self.tabs[0];
         match stamp(path) {
             after if after.is_some() && (after != before || p.path == path) => Ok(std::mem::take(&mut self.shared.files.lost)),
@@ -425,6 +448,7 @@ impl App {
         }
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
+        let ready = self.shared.files.rtf.take();
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         if self.signing_holds(&path) {
             return None;
@@ -460,14 +484,20 @@ impl App {
                             e.set_csv(std::fs::read(&p.path).unwrap_or_default(), own_tabs);
                         }
                         let b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
-                        lost = e.csv_losses(&v.workbook).iter().filter(|t| !p.csv_told.contains(t)).map(|t| crate::lang::tr(t).to_string()).collect();
+                        lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.iter().any(|t| t == *x)).map(|t| crate::lang::tr(t).to_string()).collect();
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(true);
                     }
                     if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
-                        let b = super::import::export(&v.workbook, v.idx, &output);
+                        let mut b = super::import::export(&v.workbook, v.idx, &output);
+                        if becomes {
+                            // A copy has what is seen. This is all there will be: a number goes with all its decimals.
+                            e.set_csv(b, tabs);
+                            b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
+                            lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.iter().any(|t| t == *x)).map(|t| crate::lang::tr(t).to_string()).collect();
+                        }
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(becomes);
                     }
@@ -486,7 +516,10 @@ impl App {
                 View::Word(v) => {
                     // Text or web page: a copy, and the document stays the one it was.
                     if ext == "rtf" {
-                        let r = crate::rtf::from_docx(&v.bytes()?)?;
+                        let r = match ready.filter(|r| r.0 == p.id) {
+                            Some(r) => r.1,
+                            None => crate::rtf::from_docx(&v.bytes()?)?,
+                        };
                         ooxml::save_atomic(&path, &r.bytes).map_err(|e| e.to_string())?;
                         lost = r.warnings;
                         if crate::formats::with_macros(&p.path).is_some() && !lost.iter().any(|w| w == odf::macros::NOTICE) {
@@ -522,6 +555,8 @@ impl App {
             Ok(true)
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        // What was asked about has been answered.
+        lost.retain(|t| !p.told.contains(t));
         self.shared.files.lost.clone_from(&lost);
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
@@ -659,10 +694,10 @@ impl App {
         }
     }
     pub(super) fn overwrite(&mut self) -> Option<WindowCommand> {
-        if self.ask_csv() {
+        let r = self.tabs.get(self.current)?.path.clone();
+        if self.ask_csv() || self.asks_plain(&r) {
             return None;
         }
-        let r = self.tabs.get(self.current)?.path.clone();
         self.write_to(r)
     }
     /// Prepares the current tab for editing. If that is not possible, explains why.

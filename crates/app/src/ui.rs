@@ -338,8 +338,8 @@ pub struct Tab {
     password: Option<crate::encrypted::Protection>,
     /// Password to modify and read-only recommendation, and whether it is locked for them.
     modify: modify::State,
-    /// What a CSV does not keep of this sheet, already told.
-    csv_told: Vec<&'static str>,
+    /// What the format of its file, a CSV, a text or an RTF, does not keep, already told.
+    told: Vec<String>,
     /// How the CSV it comes from was read, until its band is closed.
     csv: Option<Box<csv_band::Band>>,
 }
@@ -980,7 +980,7 @@ impl App {
             props: None,
             password: None,
             modify: Default::default(),
-            csv_told: vec![],
+            told: vec![],
             csv: None,
         });
         self.choose(self.tabs.len() - 1);
@@ -1029,10 +1029,12 @@ impl App {
         p.closed = Arc::new(AtomicBool::new(false));
         crate::file_lock::let_go(&p.path);
         ooxml::stand_in::renumbered(p.id, id);
+        let before = p.id;
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
+        self.objects_renumbered(before, id);
         self.launch(id, path, closed);
     }
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {

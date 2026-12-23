@@ -4677,6 +4677,8 @@ Celdas enteras	Entire cells
 En las fórmulas	In formulas
 Celdas enteras o en las fórmulas	Entire cells or in formulas
 relleno::Patrón	Pattern
+no hay celdas ni una tabla en el portapapeles	there are no cells or table on the clipboard
+Pegar como hoja incrustada	Paste as Embedded Sheet
 Ver las filas de este valor	Show the Rows of This Value
 Fondo de los datos	Plot Area Fill
 Mostrar en la leyenda	Show in the Legend
