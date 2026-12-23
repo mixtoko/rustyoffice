@@ -278,7 +278,7 @@ impl Editor {
                 }
             }
             s.sheet_xml(|v, a| {
-                let num = v.iter().filter_map(|e| e.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
+                let num = crate::structure::next_id(v);
                 let mut e = a.copy(&v[i]);
                 e.set_attr("name", &name);
                 e.set_attr("sheetId", &num.to_string());

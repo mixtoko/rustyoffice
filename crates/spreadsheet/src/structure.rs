@@ -430,6 +430,13 @@ pub(crate) fn free_sheet(q: &Package) -> String {
     (1..).map(|i| format!("xl/worksheets/sheet{i}.xml")).find(|p| !q.exists(p) && !q.exists(&rels_path(p))).unwrap_or_default()
 }
 
+/// The number of a new sheet: after those there are, or the first free one if they reach the last.
+pub(crate) fn next_id(v: &[Elem]) -> u32 {
+    let used: std::collections::HashSet<u32> = v.iter().filter_map(|e| e.attr("sheetId")?.parse().ok()).collect();
+    let after = used.iter().max().unwrap_or(&0).checked_add(1);
+    after.or_else(|| (1..).find(|n| !used.contains(n))).unwrap_or(1)
+}
+
 pub(crate) const WORKBOOK: &[&str] = &[
     "fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups", "externalReferences", "definedNames", "calcPr",
     "oleSize", "customWorkbookViews", "pivotCaches",
@@ -1549,10 +1556,11 @@ impl Editor {
         let p = self.workbook_part.clone();
         edit(&mut self.package, &p, |a| {
             let Some(s) = a.root.child("sheets").cloned() else { return Err(Error::Corrupt("el libro no tiene hojas".into())) };
-            let mut v: Vec<Elem> = s.elems().cloned().collect();
+            // In a broken file, there may be something else among them, and they are counted without it.
+            let (mut v, others): (Vec<Elem>, Vec<Elem>) = s.elems().cloned().partition(|e| e.is("sheet"));
             f(&mut v, a);
             if let Some(s) = a.root.child_mut("sheets") {
-                s.children = v.into_iter().map(Child::E).collect();
+                s.children = v.into_iter().chain(others).map(Child::E).collect();
             }
             Ok(())
         })
@@ -1572,7 +1580,7 @@ impl Editor {
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, crate::blank::blank_sheet().into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
             s.sheet_xml(|v, a| {
-                let num = v.iter().filter_map(|e| e.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
+                let num = next_id(v);
                 let pre = a.root.prefix().to_string();
                 let mut e = a.new(&if pre.is_empty() { "sheet".into() } else { format!("{pre}:sheet") });
                 e.set_attr("name", &name);
