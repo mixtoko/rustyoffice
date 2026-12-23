@@ -6,7 +6,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - **Windows: the Enter that accepts the system's dialog to save could also reach the document**, and put a new line in place of what was
-  selected, before it was saved. Keys that were already down when the window comes to the front are no longer typed, also with X11.
+  selected, before it was saved. Keys that were already down when the window comes to the front are no longer typed, however long they
+  are held, also with X11.
 - Windows: what was copied could be lost on closing the program, if another one had the clipboard open at that moment.
 - **Windows and macOS: a damaged font installed in the system no longer keeps documents from opening.** Only that font is missed.
 - **RustyCalc: the table and pivot table styles a workbook has of its own are painted**, also in the PDF and saved as ODS. They were seen

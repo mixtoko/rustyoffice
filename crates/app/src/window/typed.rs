@@ -4,6 +4,39 @@
 use super::*;
 use winit::keyboard::PhysicalKey;
 
+/// The keys that were already down when the window came to the front. They are not for it: the
+/// Enter that closes the system's dialog to save would replace what is selected, before it is
+/// saved. winit tells them as pressed (synthetic) on Windows and X11, and then their repetitions.
+#[derive(Default)]
+pub(super) struct Down(Vec<PhysicalKey>);
+impl Down {
+    /// Whether a key that is pressed or let go of is to be typed.
+    pub(super) fn types(&mut self, k: PhysicalKey, state: ElementState, synthetic: bool, repeat: bool) -> bool {
+        self.decide(k, state, synthetic, repeat, cfg!(all(unix, not(target_os = "macos"))))
+    }
+    /// `unmarked`: the first repetition does not say that it is one (X11), so only letting go
+    /// of the key ends it. Otherwise one that is no repetition is a new one: it was let go of
+    /// where it was not seen.
+    fn decide(&mut self, k: PhysicalKey, state: ElementState, synthetic: bool, repeat: bool, unmarked: bool) -> bool {
+        let known = self.0.contains(&k);
+        if state == ElementState::Pressed && synthetic {
+            if !known {
+                self.0.push(k);
+            }
+            return false;
+        }
+        let same = state == ElementState::Pressed && (repeat || unmarked);
+        if known && !same {
+            self.0.retain(|x| *x != k);
+        }
+        state == ElementState::Pressed && !(known && same)
+    }
+    /// The window is no longer in front.
+    pub(super) fn forget(&mut self) {
+        self.0.clear();
+    }
+}
+
 /// The letter a shortcut goes by. With Control on a Greek, Cyrillic, Arabic or Hebrew keyboard it
 /// is the Latin one of the same key, as in any other program. Latin ones have theirs already.
 pub(super) fn shortcut(c: char, at: &PhysicalKey, ctrl: bool) -> char {
@@ -58,6 +91,45 @@ mod tests {
         assert_eq!([at('é', KeyCode::KeyW), at('a', KeyCode::KeyQ), at('ñ', KeyCode::Semicolon)], ['é', 'a', 'ñ']);
         assert_eq!([at('ж', KeyCode::Semicolon), at('€', KeyCode::KeyE)], ['ж', '€'], "not a letter");
         assert_eq!(shortcut('ы', &PhysicalKey::Code(KeyCode::KeyS), false), 'ы');
+    }
+    #[test]
+    fn keys_that_were_already_down() {
+        use ElementState::{Pressed, Released};
+        let (enter, a) = (PhysicalKey::Code(KeyCode::Enter), PhysicalKey::Code(KeyCode::KeyA));
+        for x11 in [false, true] {
+            let mut d = Down::default();
+            let mut go = |k, state, synthetic, repeat| d.decide(k, state, synthetic, repeat, x11);
+            // The usual: pressed, held and let go of.
+            assert_eq!([go(a, Pressed, false, false), go(a, Pressed, false, true), go(a, Released, false, false)], [true, true, false]);
+            // Down before: neither it nor what it repeats, the first time without saying so in X11.
+            assert!(!go(enter, Pressed, true, false));
+            assert!(!go(enter, Pressed, false, !x11));
+            assert!(!go(enter, Pressed, false, true));
+            // Another one meanwhile is typed, and repeats.
+            assert!(go(a, Pressed, false, false) && go(a, Pressed, false, true));
+            assert!(!go(enter, Pressed, false, true));
+            // Let go of and pressed again.
+            assert!(!go(enter, Released, false, false));
+            assert!(go(enter, Pressed, false, false) && go(enter, Pressed, false, true));
+            assert!(!go(enter, Released, false, false));
+            // Two of them, and one is let go of.
+            assert!(!go(enter, Pressed, true, false) && !go(a, Pressed, true, false));
+            assert!(!go(a, Released, false, false));
+            assert!(go(a, Pressed, false, false) && !go(enter, Pressed, false, true));
+            // The window goes to the back: winit lets go of them, or it is forgotten.
+            assert!(!go(enter, Released, true, false));
+            assert!(go(enter, Pressed, false, true));
+            assert!(!go(enter, Pressed, true, false));
+            d.forget();
+            assert!(d.decide(enter, Pressed, false, true, x11));
+        }
+        // Let go of where it was not seen: only where a repetition always says that it is one.
+        for (x11, typed) in [(false, true), (true, false)] {
+            let mut d = Down::default();
+            d.decide(enter, Pressed, true, false, x11);
+            assert_eq!(d.decide(enter, Pressed, false, false, x11), typed);
+            assert_eq!(d.decide(enter, Pressed, false, true, x11), typed);
+        }
     }
     #[test]
     fn text_without_a_key() {
