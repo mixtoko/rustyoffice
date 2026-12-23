@@ -4459,6 +4459,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Tak jak dla pier
 Un número, un texto o una fórmula que empiece por =	Liczba, tekst lub formuła zaczynająca się od =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Wpisz wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Daty, np. 31.12.2025, lub formuła, np. =DZIŚ()
+Escribe un número, o una fórmula que empiece por =	Wpisz liczbę lub formułę zaczynającą się od =
 Números, o una fórmula que empiece por =	Liczby lub formuła zaczynająca się od =
 no hay escritorio gráfico: {}	brak pulpitu graficznego: {}
 no se puede crear la ventana: {}	nie można utworzyć okna: {}

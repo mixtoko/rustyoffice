@@ -4524,6 +4524,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	As if it were fo
 Un número, un texto o una fórmula que empiece por =	A number, a text or a formula starting with =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Type the values separated by semicolons, or a range such as =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Dates such as 12/31/2025, or a formula such as =TODAY()
+Escribe un número, o una fórmula que empiece por =	Type a number, or a formula starting with =
 Números, o una fórmula que empiece por =	Numbers, or a formula starting with =
 no hay escritorio gráfico: {}	there is no graphical desktop: {}
 no se puede crear la ventana: {}	the window cannot be created: {}

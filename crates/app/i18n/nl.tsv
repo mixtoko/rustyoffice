@@ -4459,6 +4459,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Alsof het voor d
 Un número, un texto o una fórmula que empiece por =	Een getal, een tekst of een formule die met = begint
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Typ de waarden gescheiden door puntkomma’s, of een bereik zoals =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Datums zoals 31-12-2025, of een formule zoals =VANDAAG()
+Escribe un número, o una fórmula que empiece por =	Typ een getal, of een formule die met = begint
 Números, o una fórmula que empiece por =	Getallen, of een formule die met = begint
 no hay escritorio gráfico: {}	er is geen grafisch bureaublad: {}
 no se puede crear la ventana: {}	het venster kan niet worden gemaakt: {}

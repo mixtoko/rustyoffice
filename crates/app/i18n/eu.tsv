@@ -4459,6 +4459,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Barrutiko lehen 
 Un número, un texto o una fórmula que empiece por =	Zenbaki bat, testu bat edo = ikurrarekin hasten den formula bat
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Idatzi balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
 Fechas como 31/12/2025, o una fórmula como =HOY()	2025/12/31 bezalako datak, edo =TODAY() bezalako formula bat
+Escribe un número, o una fórmula que empiece por =	Idatzi zenbaki bat, edo = ikurrarekin hasten den formula bat
 Números, o una fórmula que empiece por =	Zenbakiak, edo = ikurrarekin hasten den formula bat
 no hay escritorio gráfico: {}	ez dago mahaigain grafikorik: {}
 no se puede crear la ventana: {}	ezin da leihoa sortu: {}

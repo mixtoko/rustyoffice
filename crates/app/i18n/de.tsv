@@ -4523,6 +4523,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Wie für die ers
 Un número, un texto o una fórmula que empiece por =	Eine Zahl, ein Text oder eine Formel, die mit = beginnt
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Geben Sie die Werte durch Semikolons getrennt ein oder einen Bereich wie =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Datumsangaben wie 31.12.2025 oder eine Formel wie =HEUTE()
+Escribe un número, o una fórmula que empiece por =	Geben Sie eine Zahl oder eine Formel ein, die mit = beginnt
 Números, o una fórmula que empiece por =	Zahlen oder eine Formel, die mit = beginnt
 no hay escritorio gráfico: {}	es gibt keinen grafischen Desktop: {}
 no se puede crear la ventana: {}	das Fenster kann nicht erstellt werden: {}

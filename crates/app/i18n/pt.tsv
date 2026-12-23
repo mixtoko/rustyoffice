@@ -4523,6 +4523,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Como se fosse a 
 Un número, un texto o una fórmula que empiece por =	Um número, um texto ou uma fórmula que comece por =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escreva os valores separados por ponto e vírgula, ou um intervalo como =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Datas como 31/12/2025, ou uma fórmula como =HOJE()
+Escribe un número, o una fórmula que empiece por =	Escreva um número, ou uma fórmula que comece por =
 Números, o una fórmula que empiece por =	Números, ou uma fórmula que comece por =
 no hay escritorio gráfico: {}	não há ambiente gráfico: {}
 no se puede crear la ventana: {}	não é possível criar a janela: {}

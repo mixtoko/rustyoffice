@@ -4523,6 +4523,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Com si fos la de
 Un número, un texto o una fórmula que empiece por =	Un número, un text o una fórmula que comenci per =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escriu els valors separats per punt i coma, o un interval com =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Dates com 31/12/2025, o una fórmula com =AVUI()
+Escribe un número, o una fórmula que empiece por =	Escriu un número, o una fórmula que comenci per =
 Números, o una fórmula que empiece por =	Números, o una fórmula que comenci per =
 no hay escritorio gráfico: {}	no hi ha escriptori gràfic: {}
 no se puede crear la ventana: {}	no es pot crear la finestra: {}
