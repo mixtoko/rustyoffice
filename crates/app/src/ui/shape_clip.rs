@@ -169,10 +169,12 @@ mod tests {
         let mut b = Bench::new();
         b.app.new_presentation();
         b.paint();
-        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
-        let r = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
-        e.write(0, r, r, Default::default(), Default::default(), "Meta", &[]).unwrap();
-        b.app.slides().unwrap().touched();
+        let r = b.app.with_slides(|v, _| {
+            let e = v.editor.as_mut().ok_or("no editor")?;
+            let r = e.insert_shape(0, 0, [100., 100., 200., 100.])?;
+            e.write(0, r, r, Default::default(), Default::default(), "Meta", &[])?;
+            Ok(r)
+        }).unwrap();
         b.paint();
         b.app.slides().unwrap().sel = vec![r];
         b.paint();

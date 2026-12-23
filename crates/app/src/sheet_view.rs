@@ -171,6 +171,10 @@ fn whole_frame([x, y, w, h]: Rect, pane: Rect, px: f32) -> Rect {
     let ((x, w), (y, h)) = (side(x, w, pane[0], pane[2]), side(y, h, pane[1], pane[3]));
     [x, y, w, h]
 }
+/// Room for a number with the letters another program has in place of these, which may be wider:
+/// LibreOffice shows it as `###` if it does not fit.
+const OTHER_LETTERS: f32 = 1.08;
+
 impl SheetView {
     pub fn fresh(workbook: Workbook) -> Self {
         let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
@@ -369,6 +373,8 @@ impl SheetView {
             let face = f.find(&fu.name, fu.bold, fu.italic);
             let t = l.text(&h, x).formatted.text;
             let a = t.lines().take(50).map(|s| f.width(&face, s)).fold(0f32, f32::max);
+            // A number that does not fit is not cut: it is not seen.
+            let a = if l.text(&h, x).number.is_some() { a * OTHER_LETTERS } else { a };
             a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.
         };
         for (fi, x) in h.in_range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).filter(|x| x.1.kind != Kind::Blank).take(20_000) {

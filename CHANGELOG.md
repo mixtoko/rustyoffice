@@ -219,6 +219,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - CSV files of DOS (CP850 and CP437) are read and saved in their encoding. CP850 is recognized by its accents, and when in doubt the file is read as before; the encoding can be chosen when importing or in the band over the sheet.
 - A CSV with a text of exactly 32,767 characters, the most that fit in a cell, is imported.
 - The menu of a cell with a link copies its address.
+- Columns widened for a date or an amount leave some room for the letters of another program: without Calibri or Carlito, LibreOffice showed `###` in an ODS.
 - Justified cells open their spaces to fill the width of the cell in every line but the last of each paragraph, also printed and in PDF.
 - Lists over the cells where several can be chosen can be used, with the mouse or with the arrows and the space bar. What is chosen is kept in XLSX, and in ODS for RustyCalc.
 - Shapes copied in RustyImpress or RustyDraw are pasted in a sheet as shapes, with their colours, text, pictures and links. They came as a picture.
