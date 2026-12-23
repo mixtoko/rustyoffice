@@ -680,7 +680,10 @@ impl DocxWriter<'_> {
     // ---------- Body ----------
 
     fn blocks(&mut self, bs: &[Block], o: &mut String, rels: &mut Rels) {
-        for b in bs {
+        for (k, b) in bs.iter().enumerate() {
+            if let Some(gap) = super::table_gaps::before(bs, k) {
+                o.push_str(&super::table_gaps::word(gap));
+            }
             match b {
                 Block::Open(s) => {
                     self.sections.open(s);
@@ -694,7 +697,7 @@ impl DocxWriter<'_> {
             }
             match b {
                 Block::P(p) => self.paragraph(p, o, rels, None),
-                Block::T(t) => self.table(t, o, rels),
+                Block::T(t) => self.table(t, super::table_gaps::spaces(bs, k), o, rels),
                 Block::Index(x) => self.index(x, o, rels),
                 Block::Open(_) | Block::Close(_) => {}
             }
@@ -1032,7 +1035,8 @@ impl DocxWriter<'_> {
             _ => format!("<wps:txbx{}><w:txbxContent>{b}</w:txbxContent></wps:txbx>", link.map_or(String::new(), |l| format!(" id=\"{}\"", l.chain))),
         };
         let fit = if c.grows && link.is_none() { "<a:spAutoFit/>" } else { "<a:noAutofit/>" };
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
+        let [top, right, bottom, left] = c.padding.map(emu);
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"{left}\" tIns=\"{top}\" rIns=\"{right}\" bIns=\"{bottom}\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
         let d = self.drawing(cx, cy, c.anchor.as_ref(), &ooxml::numbered("Cuadro", n), "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
@@ -1138,9 +1142,9 @@ impl DocxWriter<'_> {
         format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
     }
 
-    fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {
+    fn table(&mut self, t: &Table, space: [f32; 2], o: &mut String, rels: &mut Rels) {
         o.push_str("<w:tbl><w:tblPr");
-        for (k, v) in ["above", "below"].iter().zip(t.space) {
+        for (k, v) in ["above", "below"].iter().zip(space) {
             if v > 0. {
                 let _ = write!(o, " ro:{k}=\"{}\"", tw(v));
             }

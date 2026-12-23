@@ -10,6 +10,7 @@ mod formulas;
 mod frames;
 mod forms;
 mod header_height;
+mod table_gaps;
 mod indents;
 mod linked;
 mod looks;

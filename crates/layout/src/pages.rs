@@ -992,8 +992,11 @@ impl<'a> Engine<'a> {
         let (mut before, mut after) = spaces(p, ant, next, self.doc.add_spacing);
         let mut at = self.atoms(p);
         if p.prop.keep_next && !self.is_blank {
-            let h = self.chain_height(p, ant, rest);
-            if self.y + h > self.background() && h < (self.floor - self.ceiling) * 0.9 {
+            let (h, last) = self.chain_height(p, ant, rest);
+            // An object on the way takes the last line down with it.
+            let y = self.y + h;
+            let y = y.max(self.band(y - last, last).0 + last);
+            if y > self.background() && h < (self.floor - self.ceiling) * 0.9 {
                 self.next_column();
             }
         }
@@ -1187,8 +1190,8 @@ impl<'a> Engine<'a> {
         }
     }
 
-    /// Height of a heading and of what must stay with it.
-    fn chain_height(&mut self, p: &Paragraph, ant: Option<&Paragraph>, rest: &[Block]) -> f32 {
+    /// Height of a heading and of what must stay with it, and that of the last line of it all.
+    fn chain_height(&mut self, p: &Paragraph, ant: Option<&Paragraph>, rest: &[Block]) -> (f32, f32) {
         let w = self.col_width();
         let mut h = 0.;
         let (mut ant, mut current) = (ant, p);
@@ -1197,7 +1200,8 @@ impl<'a> Engine<'a> {
                 Some(Block::Table(t)) => {
                     let mut t = t.clone();
                     t.rows.truncate(1);
-                    return h + self.measure_table(&t, w).rows.first().map_or(0., |f| f.height.min(60.));
+                    let row = self.measure_table(&t, w).rows.first().map_or(0., |f| f.height.min(60.));
+                    return (h + row, row);
                 }
                 Some(Block::Paragraph(q)) => ant = Some(std::mem::replace(&mut current, q)),
                 None => {}
@@ -1208,14 +1212,18 @@ impl<'a> Engine<'a> {
             if k > 0 && !current.prop.keep_next {
                 // Of three lines, two do not stay without the third; and the space under the last
                 // one is not needed.
-                let all = v.len() < 3 || v.len() == 3 && current.prop.widow_control;
+                // Where loose lines are allowed, the first one is enough.
+                let loose = !current.prop.widow_control && !current.prop.keep_lines;
+                let least = if loose { 1 } else { 2 };
+                let all = v.len() <= least || v.len() == 3 && current.prop.widow_control;
                 let under = if all { spaces(current, ant, None, self.doc.add_spacing).1 } else { 0. };
-                let n = if all { 3 } else { 2 }.min(v.len());
-                return h + v[..n].iter().map(|z| z.height).sum::<f32>() - under - v[n - 1].lead;
+                let n = if all { 3 } else { least }.min(v.len());
+                let last = (v[n - 1].height - v[n - 1].lead - under).max(0.);
+                return (h + v[..n - 1].iter().map(|z| z.height).sum::<f32>() + last, last);
             }
             h += v.iter().map(|z| z.height).sum::<f32>();
         }
-        h
+        (h, 0.)
     }
 
     fn table(&mut self, t: &Table) {

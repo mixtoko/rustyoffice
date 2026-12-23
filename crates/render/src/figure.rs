@@ -136,7 +136,7 @@ pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, p: D
         }
     }
     let dashes = match p {
-        Dash::Solid => vec![],
+        Dash::Solid | Dash::Round => vec![],
         Dash::Points => vec![thickness, thickness],
         Dash::Dashed => vec![thickness * 4., thickness * 3.],
         Dash::Pattern(v) => v.iter().map(|k| thickness * *k as f32).collect(),
@@ -145,7 +145,8 @@ pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, p: D
     let len: f64 = c.iter().flat_map(|(v, _)| v.windows(2)).map(|w| ((w[1].0 - w[0].0) as f64).hypot((w[1].1 - w[0].1) as f64)).filter(|x| x.is_finite()).sum();
     let dashes = if len > 10_000. * dashes.iter().sum::<f32>() as f64 { vec![] } else { dashes };
     let mut s = ZenoStroke::new(thickness);
-    s.join(Join::Miter).cap(Cap::Butt).dash(&dashes, 0.);
+    let (join, cap) = if matches!(p, Dash::Round) { (Join::Round, Cap::Round) } else { (Join::Miter, Cap::Butt) };
+    s.join(join).cap(cap).dash(&dashes, 0.);
     let mut outside: Vec<Command> = vec![];
     swash::zeno::apply(&path[..], Style::Stroke(s), None, &mut outside);
     let mut o: Vec<Vec<(f32, f32)>> = vec![];

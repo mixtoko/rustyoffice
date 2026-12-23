@@ -37,6 +37,7 @@ pub mod transition;
 
 use render::figure::GradientStop;
 use render::geometry::{self, GeomPath};
+use render::tiles::tiles;
 use render::{Color, Figure, Fonts, Command, Dash, Paint, Stroke};
 use layout::{PageLink, Page, PageText};
 use ooxml::theme::{mix, Theme};
@@ -683,6 +684,8 @@ impl Slide<'_, '_> {
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
         let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
         let dash = all_items().find_map(|n| n.child("prstDash")).and_then(|d| d.attr("val")).map_or(Dash::Solid, Dash::preset);
+        let round = dash == Dash::Solid && all_items().find_map(|n| n.attr("cap")) == Some("rnd");
+        let dash = if round { Dash::Round } else { dash };
         Some(Stroke { thickness, color, alpha: alpha as f32, dash })
     }
 
@@ -1509,36 +1512,6 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
         }
     }
     shapes
-}
-
-/// Most copies of a picture drawn in a shape; with more, it is stretched.
-const MAX_TILES: f32 = 600.;
-
-/// The copies of the picture of a tiled fill that cover a box.
-fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>> {
-    let Paint::Image { data, clip, alpha, look, .. } = fill else { return None };
-    let (iw, ih, _) = render::canvas::image_size(data)?;
-    let n = |k: &str, d: f32| tile.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(d);
-    let (tw, th) = (iw as f32 * 0.75 * n("sx", 1e5) / 1e5, ih as f32 * 0.75 * n("sy", 1e5) / 1e5);
-    // Nothing is seen of what is this small, and it must not take forever.
-    if tw < 1. || th < 1. || (w / tw + 2.) * (h / th + 2.) > MAX_TILES {
-        return None;
-    }
-    let corner = tile.attr("algn").map_or("tl", |c| if c == "ctr" { "" } else { c });
-    let at = |start: char, end: char, room: f32| if corner.contains(end) { room } else if corner.contains(start) { 0. } else { room / 2. };
-    let (ox, oy) = (at('l', 'r', w - tw) + n("tx", 0.) / 12700., at('t', 'b', h - th) + n("ty", 0.) / 12700.);
-    // Every other one turned over, counted from the first.
-    let flips = |k: char| tile.attr("flip").is_some_and(|f| f.contains(k));
-    let (fx, fy) = (flips('x'), flips('y'));
-    let (bx, by) = ((ox / tw).ceil(), (oy / th).ceil());
-    let (ox, oy) = (x + ox - bx * tw, y + oy - by * th);
-    let side = move |i: usize, flip: bool, before: f32, from: f32, w: f32| if flip && (i as f32 - before).rem_euclid(2.) >= 1. { (-w, from + (i + 1) as f32 * w) } else { (w, from + i as f32 * w) };
-    let count = |from: f32, to: f32, step: f32| ((to - from) / step - 0.001).ceil().max(0.) as usize;
-    let (nx, ny) = (count(ox, x + w, tw), count(oy, y + h, th));
-    Some((0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| {
-        let ((w, x), (h, y)) = (side(i, fx, bx, ox, tw), side(j, fy, by, oy, th));
-        Paint::Image { data: data.clone(), clip: *clip, m: [w, 0., 0., h, x, y], alpha: *alpha, look: *look }
-    }).collect())
 }
 
 #[cfg(test)]

@@ -676,6 +676,7 @@ impl L<'_, '_> {
 
     fn in_body(&mut self, c: &E, blocks: &mut Vec<Block>, headers: &mut [Option<String>; 6]) {
         match c.n.as_str() {
+            "w:p" if super::table_gaps::take(c, blocks) => {}
             "w:p" => {
                 let was = self.index.is_some();
                 self.closed_index = None;
@@ -770,7 +771,9 @@ impl L<'_, '_> {
     fn blocks(&mut self, e: &E) -> Vec<Block> {
         let mut v = vec![];
         for c in e.elems() {
-            v.extend(self.block(c));
+            if !super::table_gaps::take(c, &mut v) {
+                v.extend(self.block(c));
+            }
         }
         v
     }
@@ -1306,7 +1309,9 @@ impl L<'_, '_> {
                     color: l.find("a:srgbClr").and_then(|c| c.attr("val")).map(|c| c.to_ascii_uppercase()).or_else(|| self.theme_color(l.child("a:solidFill")?)).unwrap_or_else(|| "000000".into()),
                     space: 0.,
                 });
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
+                let inset = |k: &str, d: f32| w.child("wps:bodyPr").and_then(|b| b.attr(k)).and_then(emu).unwrap_or(d).clamp(0., 1000.);
+                let padding = [inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6), inset("lIns", 7.2)];
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
             }
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
@@ -1397,7 +1402,11 @@ impl L<'_, '_> {
             let on = |k: &str| !matches!(shape.attr(k), Some("f" | "false"));
             let background = on("filled").then(|| shape.attr("fillcolor").map_or("FFFFFF".into(), |c| vml_color(c).unwrap_or_else(|| "FFFFFF".into())));
             let border = on("stroked").then(|| Border { width: shape.attr("strokeweight").and_then(length).unwrap_or(0.75).clamp(0., 100.), style: BorderStyle::Simple, color: shape.attr("strokecolor").and_then(vml_color).unwrap_or_else(|| "000000".into()), space: 0. });
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, blocks, grows: false, link: None })));
+            // Left, top, right and bottom, where the empty ones are as always.
+            let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
+            let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
+            let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, padding, blocks, grows: false, link: None })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;

@@ -413,7 +413,7 @@ impl State<'_> {
                     stroke(&mut s, &mut col, *color);
                     let g = thickness.max(0.25);
                     let rule = match dash {
-                        Dash::Solid => None,
+                        Dash::Solid | Dash::Round => None,
                         Dash::Points => Some(g.max(1.)),
                         Dash::Dashed | Dash::Pattern(_) => Some(g * 3.),
                     };
@@ -684,6 +684,7 @@ impl State<'_> {
             let g2 = t.thickness.max(0.25);
             let rule = match t.dash {
                 Dash::Solid => String::new(),
+                Dash::Round => "1 J 1 j ".into(),
                 Dash::Points => format!("[{}] 0 d ", n(g2)),
                 Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
                 Dash::Pattern(v) => format!("[{}] 0 d ", v.iter().map(|k| n(g2 * *k as f32)).collect::<Vec<_>>().join(" ")),

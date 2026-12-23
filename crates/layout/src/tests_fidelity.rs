@@ -679,3 +679,36 @@ fn an_endless_header_with_objects_takes_little() {
     let (short, long) = (time(5_000), time(100_000));
     assert!(long < short * 6. + 0.15, "{short} {long}");
 }
+
+/// A heading stays with one line of its text where lines may be left alone, and with two if not.
+#[test]
+fn a_heading_needs_one_line_where_loose_lines_are_allowed() {
+    let page = |fill: usize, widow_control: bool| {
+        let mut b: Vec<Block> = (0..fill).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+        let (mut h, mut t) = (para("Título"), para(&"palabra ".repeat(60)));
+        h.prop.keep_next = true;
+        t.prop.widow_control = widow_control;
+        b.extend([Block::Paragraph(h), Block::Paragraph(t)]);
+        build(&doc(b)).iter().position(|p| p.texts.iter().any(|t| &*t.shape.text == "Título")).unwrap()
+    };
+    let last = |widow_control| (1..60).take_while(|n| page(*n, widow_control) == 0).count();
+    assert_eq!(last(false), last(true) + 1);
+}
+
+/// An object that the text goes under moves the line that a heading needs, and the heading with it.
+#[test]
+fn a_heading_does_not_stay_over_an_object_without_its_text() {
+    let page = |tall: f32| {
+        let mut a = para("ancla");
+        let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(300.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 400., height: tall, anchor: Some(anchor) })));
+        let mut b = vec![Block::Paragraph(a)];
+        b.extend((0..17).map(|i| Block::Paragraph(para(&format!("l{i}")))));
+        let mut h = para("Título");
+        h.prop.keep_next = true;
+        b.extend([Block::Paragraph(h), Block::Paragraph(para("texto"))]);
+        let p = build(&doc(b));
+        ["Título", "texto"].map(|w| p.iter().position(|p| p.texts.iter().any(|t| &*t.shape.text == w)).unwrap())
+    };
+    assert_eq!([page(10.), page(75.)], [[0, 0], [1, 1]]);
+}

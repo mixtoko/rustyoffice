@@ -178,3 +178,37 @@ fn a_drawing_to_scale() {
     let again = to_pptx(&back).unwrap().bytes;
     assert!(part(&again, "ppt/presentation.xml").contains("scale=\"1:100 m\""));
 }
+
+/// OOXML has no skew: the points of the shape take it, turned or not.
+#[test]
+fn a_skewed_line_leans() {
+    let k = 1f64.atan();
+    let line = |t: &str| format!(r#"<draw:polyline draw:name="L" svg:width="4cm" svg:height="2cm" draw:transform="{t}" svg:viewBox="0 0 4000 2000" draw:points="0,0 4000,2000"/>"#);
+    let ends = |t: &str| {
+        let slide = part(&round_trip(&odg("", "", "", &line(t))).0, "ppt/slides/slide1.xml");
+        let shape = &slide[slide.find("name=\"L\"").unwrap()..];
+        // The number of an attribute of the first such element.
+        let n = |tag: &str, k: &str| {
+            let e = &shape[shape.find(tag).unwrap()..];
+            let e = &e[..e.find('>').unwrap()];
+            e.find(&format!(" {k}=\"")).map_or(0., |i| e[i + k.len() + 3..].split('"').next().unwrap().parse::<f64>().unwrap())
+        };
+        let (x, y, w, h) = (n("<a:off", "x") / 360_000., n("<a:off", "y") / 360_000., n("<a:ext", "cx") / 360_000., n("<a:ext", "cy") / 360_000.);
+        let (pw, ph) = (n("<a:path ", "w"), n("<a:path ", "h"));
+        let (s, c) = (n("<a:xfrm", "rot") / 60_000.).to_radians().sin_cos();
+        shape.split("<a:pt x=\"").skip(1).map(|p| {
+            let mut v = p.split('"');
+            let (px, py): (f64, f64) = (v.next().unwrap().parse().unwrap(), v.nth(1).unwrap().parse().unwrap());
+            let (px, py) = ((px / pw - 0.5) * w, (py / ph - 0.5) * h);
+            (x + w / 2. + px * c - py * s, y + h / 2. + px * s + py * c)
+        }).collect::<Vec<_>>()
+    };
+    let near = |v: Vec<(f64, f64)>, w: [(f64, f64); 2]| assert!(v.len() == 2 && v.iter().zip(w).all(|(a, b)| (a.0 - b.0).abs() < 0.02 && (a.1 - b.1).abs() < 0.02), "{v:?} {w:?}");
+    near(ends(&format!("skewX ({}) translate (1cm 1cm)", -k)), [(1., 1.), (7., 3.)]);
+    near(ends(&format!("skewX ({k}) translate (5cm 1cm)")), [(5., 1.), (7., 3.)]);
+    // A quarter turn to the left.
+    near(ends(&format!("skewX ({}) rotate (1.5707963267949) translate (1cm 9cm)", -k)), [(1., 9.), (3., 3.)]);
+    for bad in ["skewX (1.5707963267949)", "skewX (NaN)", "skewX (1e300) scale (1e300)", "skewX"] {
+        round_trip(&odg("", "", "", &line(bad)));
+    }
+}

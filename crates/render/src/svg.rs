@@ -69,6 +69,8 @@ pub struct Style {
     pub fill_opacity: f64,
     pub stroke_opacity: f64,
     pub dashed: bool,
+    /// Round ends and round corners.
+    pub round: [bool; 2],
     visible: bool,
     font: Font,
 }
@@ -84,7 +86,7 @@ struct Font {
 impl Default for Style {
     fn default() -> Style {
         let font = Font { family: "Liberation Sans".into(), size: 16., bold: false, italic: false, anchor: 0. };
-        Style { fill: Some(Fill::Solid(0)), stroke: None, width: 1., opacity: 1., fill_opacity: 1., stroke_opacity: 1., dashed: false, visible: true, font }
+        Style { fill: Some(Fill::Solid(0)), stroke: None, width: 1., opacity: 1., fill_opacity: 1., stroke_opacity: 1., dashed: false, round: [false; 2], visible: true, font }
     }
 }
 pub struct Shape {
@@ -239,8 +241,8 @@ fn rules(css: &str, v: &mut Vec<(String, String)>) {
     }
 }
 
-const PROPERTIES: [&str; 14] = [
-    "fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor",
+const PROPERTIES: [&str; 16] = [
+    "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "fill-opacity", "stroke-opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor",
 ];
 
 fn fraction(v: &str) -> Option<f64> {
@@ -289,17 +291,14 @@ impl<'a> Reader<'a> {
         let mut s = parent.clone();
         let mut own = 1.;
         let mut fills = None;
+        let mut strokes = None;
         self.declared(e, |k, v| {
             let num = |v: &str| fraction(v).map_or(1., |x| x.clamp(0., 1.));
             match k {
                 "fill" => fills = Some(v.to_string()),
-                "stroke" => {
-                    // A gradient in a stroke: its fallback colour.
-                    let v = if reference(v).is_some() { v.split_once(')').map(|x| x.1).filter(|r| !r.trim().is_empty()).unwrap_or("gray") } else { v };
-                    if let Some(c) = color(v) {
-                        s.stroke = c;
-                    }
-                }
+                "stroke" => strokes = Some(v.to_string()),
+                "stroke-linecap" => s.round[0] = v.trim() == "round",
+                "stroke-linejoin" => s.round[1] = v.trim() == "round",
                 "stroke-width" => {
                     if let Some(w) = length(v) {
                         s.width = w.max(0.);
@@ -333,6 +332,20 @@ impl<'a> Reader<'a> {
             }
         });
         s.opacity *= own;
+        if let Some(v) = strokes {
+            // A stroke has one colour: that of its gradient, on average.
+            let id = reference(&v);
+            if let Some(k) = id.and_then(|i| self.gradient(i)) {
+                let (c, a) = mean(&self.d.gradients[k]);
+                s.stroke = Some(c);
+                s.stroke_opacity *= a as f64;
+            } else {
+                let v = if id.is_some() { v.split_once(')').map(|x| x.1).filter(|r| !r.trim().is_empty()).unwrap_or("gray") } else { &v };
+                if let Some(c) = color(v) {
+                    s.stroke = c;
+                }
+            }
+        }
         match fills {
             Some(v) => match reference(&v) {
                 Some(i) => {
@@ -961,7 +974,13 @@ pub(crate) fn play(b: &[u8], f: &mut Fonts, w: f64, h: f64) -> Option<Vec<Comman
                     thickness: (s.style.width * s.k * scale).min(1e5) as f32,
                     color,
                     alpha: (s.style.opacity * s.style.stroke_opacity) as f32,
-                    dash: if s.style.dashed { Dash::Dashed } else { Dash::Solid },
+                    dash: if s.style.dashed {
+                        Dash::Dashed
+                    } else if s.style.round[contours.iter().all(|c| c.1) as usize] {
+                        Dash::Round
+                    } else {
+                        Dash::Solid
+                    },
                 });
                 if fill.is_some() || stroke.is_some() {
                     o.push(Command::Figure(Box::new(Figure { contours, fill, stroke })));
@@ -977,6 +996,23 @@ pub(crate) fn play(b: &[u8], f: &mut Fonts, w: f64, h: f64) -> Option<Vec<Comman
 /// The colour of a gradient where only one can be shown.
 pub fn middle(g: &Gradient) -> Color {
     crate::figure::color_at(&g.stops, 0.5).0
+}
+
+/// The colour and the opacity of a gradient, on average.
+fn mean(g: &Gradient) -> (Color, f32) {
+    const N: usize = 16;
+    let (mut c, mut all) = ([0f32; 3], 0.);
+    for i in 0..N {
+        let (q, a) = crate::figure::color_at(&g.stops, (i as f32 + 0.5) / N as f32);
+        for (c, by) in c.iter_mut().zip([16, 8, 0]) {
+            *c += (q >> by & 255) as f32 * a;
+        }
+        all += a;
+    }
+    if all <= 0. {
+        return (0, 0.);
+    }
+    (c.iter().fold(0, |o, c| o << 8 | (c / all).round() as Color), all / N as f32)
 }
 
 /// A gradient on a shape. `m` takes its units to the picture; `own`, to those of `segs`.
@@ -1091,6 +1127,17 @@ mod tests {
         let [Command::Figure(g)] = &c[..] else { panic!("{c:?}") };
         assert!(matches!(&g.fill, Some(Paint::Linear { a, b, .. }) if a.0.abs() < 0.01 && (b.0 - 100.).abs() < 0.01 && (a.1 - b.1).abs() < 0.01), "{g:?}");
         assert_eq!(pixels("<svg viewBox='0 0 9 9'><radialGradient id='g'><stop stop-color='red'/></radialGradient><rect width='9' height='9' fill='url(#g)'/></svg>")[5050], 0xFFFF0000);
+    }
+    #[test]
+    fn strokes_with_a_gradient_and_round_corners() {
+        let c = commands("<svg viewBox='0 0 10 10'><linearGradient id='g'><stop stop-color='#fff'/><stop offset='1' stop-color='#fff' stop-opacity='.4'/></linearGradient><path d='M1 1H9V9Z' fill='none' stroke='url(#g)' stroke-opacity='.5'/></svg>");
+        let [Command::Figure(g)] = &c[..] else { panic!("{c:?}") };
+        let s = g.stroke.unwrap();
+        assert!(s.color == 0xFFFFFF && (s.alpha - 0.35).abs() < 0.01 && s.dash == Dash::Solid, "{s:?}");
+        // A sharp corner stops at half the width of its line; and the end of an open one goes past it.
+        let of = |a: &str| pixels(&format!("<svg viewBox='0 0 10 10'><path d='M1 4H5L1 6Z' fill='none' stroke='red' {a}/><path d='M1 9H5' stroke='red' {a}/></svg>"));
+        let (sharp, round) = (of(""), of("style='stroke-linejoin:round;stroke-linecap:round'"));
+        assert_eq!([sharp[40 * 100 + 58], round[40 * 100 + 58], sharp[90 * 100 + 53], round[90 * 100 + 53]], [0xFFFF0000, 0, 0, 0xFFFF0000]);
     }
     #[test]
     fn clips_text_and_pictures() {
