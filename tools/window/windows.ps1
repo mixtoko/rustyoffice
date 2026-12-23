@@ -389,7 +389,7 @@ Step 'clipboard and save as' {
     Remove-Item $f -ErrorAction SilentlyContinue
     # Its name is chosen whole when it opens. The accent has no key here. The dialog goes with
     # Enter still down: it is not for the document, where there is something selected.
-    [Native]::Unicode($f); [Native]::Hold($VK.Enter, 300)
+    [Native]::Unicode($f); [Native]::Hold($VK.Enter, 1200)
     Get-Window '*saved by hand.docx*RustyWriter' 10 | Out-Null
     Check (Test-Path $f) 'the dialog of the system saves where it was told'
     Check ([Native]::Answers($w.Handle)) 'the window answers after the dialog'

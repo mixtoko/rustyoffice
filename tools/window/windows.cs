@@ -193,12 +193,15 @@ public static class Native {
         foreach (var k in vks) Send(Key(k, false, l));
         for (int i = vks.Length - 1; i >= 0; i--) Send(Key(vks[i], true, l));
     }
-    // One, for as long as a finger takes: what it does comes while it is still down.
+    // One, held down: what it does comes before it is let go of. A keyboard repeats it, SendInput
+    // does not: it is pressed again, which Windows tells as a repetition. Only while ours is in front.
     public static void Hold(ushort vk, int ms) {
         Guard();
         IntPtr l = Layout();
         Send(Key(vk, false, l));
-        try { Thread.Sleep(ms); } finally { Send(Key(vk, true, l)); }
+        try {
+            for (int t = 250; t < ms; t += 30) { Thread.Sleep(t == 250 ? 250 : 15); if (!OursInFront()) break; Send(Key(vk, false, l)); }
+        } finally { Send(Key(vk, true, l)); }
     }
     static IntPtr Layout() { uint pid; return GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), out pid)); }
     // Each character with the keys it has in the layout of the window in front.
