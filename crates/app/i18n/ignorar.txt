@@ -115,7 +115,6 @@ Comida
 Concepto
 Condiciones: [plazo de entrega, forma de pago, garantía…]
 De:
-Diapositiva de título
 Dic
 Domingo
 Dto.
@@ -267,24 +266,8 @@ yyyy-mm-dd h:mm
 pt-BR
 Strg
 # Names written into documents, or messages already in English
-Título 1
-Título 2
-Título 3
-Título 4
-Título 5
-Título 6
 Mayús
 AvPág
-Fuente de párrafo predeterminada
-Párrafo de lista
-Referencia de nota al pie
-Texto de comentario
-Texto de nota al pie
-Texto de nota final
-Texto en negrita
-Título de índice
-Título del libro
-Título {}
 no spacing
 no encrypted entries
 no manifest
@@ -294,10 +277,7 @@ no EncryptionInfo
 no password key encryptor
 no random source: {}
 Patrón {}
-Solo el título
-Encabezado de sección
 Imagen de la diapositiva
-Título y objetos
 there is no function called {}
 Coeficiente de asimetría
 Desviación estándar
@@ -404,3 +384,17 @@ Mayús+
 Retroceso
 menú
 índice
+Adobe Acrobat
+AutoCAD
+ChemDraw
+CorelDRAW
+Foxit
+MathType
+Microsoft Equation
+Microsoft Excel
+Microsoft PowerPoint
+Microsoft Project
+Microsoft Visio
+Microsoft Word
+Origin
+LibreOffice

@@ -23,10 +23,20 @@ impl Default for Shadow {
         Shadow { color: 0, opacity: 0.4, blur: 4., distance: 3., angle: 45. }
     }
 }
+/// The other effects of a shape.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shine {
+    /// Colour, opacity and how far it gets, in points.
+    pub glow: Option<(Color, f32, f32)>,
+    /// How wide its faded edge is, in points.
+    pub soft: Option<f32>,
+    pub mirror: bool,
+}
 /// What a shape shows besides its geometry, for the dialogs. Only when editing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Look {
     pub shadow: Option<Shadow>,
+    pub shine: Shine,
     /// Radius of its corners, in points, if it is a rectangle or a picture.
     pub corner: Option<f32>,
     /// Transparency of its fill or picture, from 0 to 1, if it has one.

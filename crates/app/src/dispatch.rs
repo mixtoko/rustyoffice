@@ -48,6 +48,19 @@ pub fn forward(c: Component, files: Vec<PathBuf>) -> Result<(), String> {
     }
 }
 
+/// Whether a window of the component answers.
+pub fn is_open(c: Component) -> bool {
+    cfg!(test) || !crate::IN_DESKTOP_SESSION.load(std::sync::atomic::Ordering::Relaxed) || crate::instance::path(c).is_some_and(|s| crate::instance::send(&s, &[crate::embedded::RETURN.into()]).is_ok())
+}
+/// Hands something to a component that is open: it is not launched for it.
+pub fn hand(c: Component, message: PathBuf) -> Result<(), String> {
+    if cfg!(test) || !crate::IN_DESKTOP_SESSION.load(std::sync::atomic::Ordering::Relaxed) {
+        return forward(c, vec![message]);
+    }
+    let s = crate::instance::path(c).ok_or("el documento que lo contiene ya no está abierto")?;
+    crate::instance::send(&s, &[message]).map_err(|_| "el documento que lo contiene ya no está abierto".into())
+}
+
 #[cfg(not(test))]
 fn launch(c: Component, files: &[PathBuf]) -> Result<(), String> {
     use std::process::{Command, Stdio};

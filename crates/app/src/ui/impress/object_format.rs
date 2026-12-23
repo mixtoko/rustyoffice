@@ -5,8 +5,9 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
 use super::*;
+use ooxml::drawing_scale::Scale;
 use presentation::edit::{FrameChange, Lock, MAX_SIDE};
-use presentation::{Fit, Shadow, TextFrame};
+use presentation::{Fit, Shadow, Shine, TextFrame, Way};
 
 const TABS: u8 = 1;
 const X: u8 = 10;
@@ -22,6 +23,8 @@ const WRAP: u8 = 25;
 const ANCHOR: u8 = 26;
 const COLUMNS: u8 = 27;
 const GAP: u8 = 28;
+const CENTERED: u8 = 29;
+const WAY: u8 = 19;
 const CROP: u8 = 30;
 const WHOLE: u8 = 34;
 const WITH_SHADOW: u8 = 40;
@@ -32,6 +35,13 @@ const DISTANCE: u8 = 44;
 const ANGLE: u8 = 45;
 const TRANSPARENCY: u8 = 46;
 const CORNER: u8 = 47;
+const GLOW: u8 = 48;
+const GLOW_COLOR: u8 = 49;
+const GLOW_SIZE: u8 = 50;
+const GLOW_SEE: u8 = 51;
+const SOFT: u8 = 52;
+const SOFT_SIZE: u8 = 53;
+const MIRROR: u8 = 54;
 
 struct ObjectFormat {
     page: u8,
@@ -51,6 +61,11 @@ struct ObjectFormat {
     shadow0: bool,
     shade: u32,
     shade0: u32,
+    /// With glow, its colour, with soft edges and with a reflection.
+    shine: (bool, u32, bool, bool),
+    shine0: (bool, u32, bool, bool),
+    /// Of a drawing to scale: the place and the size are what they stand for.
+    scale: Option<Scale>,
 }
 /// What all of them have, if it is the same.
 fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
@@ -74,8 +89,9 @@ impl App {
         }
         let mut was = vec![];
         let mut field = |id: u8, x: Option<String>| was.push((id, x.unwrap_or_default()));
+        let scale = v.editor.as_ref().map(|e| e.scale()).filter(|s| s.paper != s.real);
         for k in 0..4 {
-            field(X + k as u8, common(shapes.iter().map(|f| f.bbox[k])).map(cm));
+            field(X + k as u8, common(shapes.iter().map(|f| f.bbox[k])).map(|p| scale.map_or_else(|| cm(p), |s| trim(s.value(p) as f32))));
         }
         field(TURN, common(shapes.iter().map(|f| f.rotation)).map(trim));
         let frame = shapes.iter().filter(|f| f.cells.is_empty() && !f.line).find_map(|f| f.text.as_ref()).map(|t| t.frame);
@@ -101,6 +117,12 @@ impl App {
         field(ANGLE, Some(trim(d.angle)));
         field(TRANSPARENCY, common(shapes.iter().filter_map(|f| f.look.transparency)).map(|t| trim(t * 100.)));
         field(CORNER, common(shapes.iter().filter_map(|f| f.look.corner)).map(cm));
+        let shine = shapes.iter().map(|f| f.look.shine).find(|s| *s != Shine::default()).unwrap_or_default();
+        let glow = shine.glow.unwrap_or((0xFFC000, 0.6, 8.));
+        field(GLOW_SIZE, Some(trim(glow.2)));
+        field(GLOW_SEE, Some(trim((1. - glow.1) * 100.)));
+        field(SOFT_SIZE, Some(trim(shine.soft.unwrap_or(5.))));
+        let shine = (shine.glow.is_some(), glow.0, shine.soft.is_some(), shine.mirror);
         let keep = shapes.iter().all(|f| f.look.keep_ratio);
         let hold = Lock { place: shapes.iter().all(|f| f.lock.place), size: shapes.iter().all(|f| f.lock.size) };
         let mut pages = vec![PLACE];
@@ -108,7 +130,7 @@ impl App {
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color };
+        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
@@ -131,6 +153,21 @@ impl ObjectFormat {
         }
         measures::between(s, range).map(Some)
     }
+    /// The same with a place or a size, which in a drawing to scale is that of what is drawn.
+    fn changed_place(&self, d: &Dialog, id: u8, range: std::ops::RangeInclusive<f32>) -> Result<Option<f32>, String> {
+        let s = d.text(id).trim();
+        let (Some(scale), Some(v)) = (self.scale, number(s)) else {
+            // With its own unit, or to be told what is wrong with it.
+            let k = self.scale.map_or(1., |s| s.real as f32 / s.paper as f32);
+            return Ok(self.changed_length(d, id, range.start() * k..=range.end() * k)?.map(|p| p / k));
+        };
+        if self.was.iter().any(|w| w.0 == id && w.1 == s) {
+            return Ok(None);
+        }
+        let (a, b) = (scale.value(*range.start()) as f32, scale.value(*range.end()) as f32);
+        let p = scale.on_paper(v);
+        range.contains(&p).then_some(Some(p)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, trim(a), trim(b)))
+    }
 }
 fn tag(s: &str) -> Control {
     Control::Column(150., vec![vec![Control::Label(units::label(s))]])
@@ -150,13 +187,19 @@ impl Content for ObjectFormat {
         let names = ["Posición y tamaño", "Cuadro de texto", "Recorte", "Efectos"];
         let mut v = vec![vec![Control::Tabs { id: TABS, options: self.pages.iter().map(|p| names[*p as usize]).collect(), selected: self.pages.iter().position(|p| *p == self.page).unwrap_or(0) }]];
         let pair = |a: &str, x: u8, b: &str, y: u8| vec![tag(a), field(x), tag(b), field(y)];
+        // In the unit of the scale, if there is one.
+        let to_scale = |s: &str| match self.scale {
+            Some(c) => Control::Column(150., vec![vec![Control::Label(crate::lang::tr(s).replace("(cm)", &format!("({})", c.unit.name())))]]),
+            None => tag(s),
+        };
         let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
         match self.page {
             FRAME => {
                 let t = self.frame.unwrap_or_default();
                 v.push(pair("Margen izquierdo (cm)", INSET, "Margen derecho (cm)", INSET + 2));
                 v.push(pair("Margen superior (cm)", INSET + 1, "Margen inferior (cm)", INSET + 3));
-                v.push(vec![tag("Texto en vertical"), Control::Dropdown { id: ANCHOR, width: 220., options: list(&["Arriba", "En el centro", "Abajo"]), selected: t.anchor as usize }]);
+                v.push(vec![tag("Texto en vertical"), Control::Dropdown { id: ANCHOR, width: 160., options: list(&["Arriba", "En el centro", "Abajo"]), selected: t.anchor as usize }, Control::Checkbox { id: CENTERED, text: "Centrado a lo ancho".into(), on: t.centered }]);
+                v.push(vec![tag("Dirección del texto"), Control::Dropdown { id: WAY, width: 220., options: list(&["Horizontal", "Girado a la derecha", "Girado a la izquierda", "Letras apiladas"]), selected: t.way as usize }]);
                 v.push(vec![tag("Ajuste automático"), Control::Dropdown { id: FIT, width: 310., options: list(&["No ajustar", "Reducir el texto si no cabe", "Ajustar la forma al texto"]), selected: t.fit as usize }]);
                 v.push(vec![Control::Checkbox { id: WRAP, text: "Ajustar las líneas al ancho de la forma".into(), on: t.wrap }]);
                 v.push(pair(crate::lang::trc("menú", "Columnas"), COLUMNS, "Separación (cm)", GAP));
@@ -174,12 +217,23 @@ impl Content for ObjectFormat {
                     v.push(pair("Distancia (pt)", DISTANCE, "Desenfoque (pt)", BLUR));
                     v.push(vec![tag("Ángulo (°)"), field(ANGLE)]);
                 }
+                let (glow, color, soft, mirror) = self.shine;
+                v.push(vec![Control::Checkbox { id: GLOW, text: "Resplandor".into(), on: glow }]);
+                if glow {
+                    v.push(vec![tag("Color"), Control::Color { id: GLOW_COLOR, color: Some(color) }, tag("Transparencia (%)"), field(GLOW_SEE)]);
+                    v.push(vec![tag("Tamaño (pt)"), field(GLOW_SIZE)]);
+                }
+                v.push(vec![Control::Checkbox { id: SOFT, text: "Bordes suaves".into(), on: soft }]);
+                if soft {
+                    v.push(vec![tag("Anchura (pt)"), field(SOFT_SIZE)]);
+                }
+                v.push(vec![Control::Checkbox { id: MIRROR, text: "Reflejo".into(), on: mirror }]);
                 v.push(vec![Control::Muted("Relleno o imagen".into())]);
                 v.push(pair("Transparencia (%)", TRANSPARENCY, "Radio de esquinas (cm)", CORNER));
             }
             _ => {
-                v.push(pair("Horizontal (cm)", X, "Vertical (cm)", X + 1));
-                v.push(pair("Ancho (cm)", WIDTH, "Alto (cm)", HEIGHT));
+                v.push(vec![to_scale("Horizontal (cm)"), field(X), to_scale("Vertical (cm)"), field(X + 1)]);
+                v.push(vec![to_scale("Ancho (cm)"), field(WIDTH), to_scale("Alto (cm)"), field(HEIGHT)]);
                 v.push(vec![Control::Checkbox { id: KEEP, text: "Mantener la proporción".into(), on: self.keep }]);
                 v.push(vec![tag("Giro (°)"), field(TURN)]);
                 v.push(vec![Control::Checkbox { id: HOLD, text: "Proteger la posición".into(), on: self.hold.place }]);
@@ -197,6 +251,10 @@ impl Content for ObjectFormat {
             Act::Toggle(HOLD_SIZE) => self.hold.size = !self.hold.size,
             Act::Toggle(WITH_SHADOW) => self.shadow = !self.shadow,
             Act::Color(SHADE, c) => self.shade = c.unwrap_or(0),
+            Act::Toggle(GLOW) => self.shine.0 = !self.shine.0,
+            Act::Color(GLOW_COLOR, c) => self.shine.1 = c.unwrap_or(self.shine.1),
+            Act::Toggle(SOFT) => self.shine.2 = !self.shine.2,
+            Act::Toggle(MIRROR) => self.shine.3 = !self.shine.3,
             Act::Button(WHOLE) => (0..4).for_each(|k| d.set(CROP + k, "0")),
             a => {
                 let Some(t) = &mut self.frame else { return };
@@ -204,6 +262,8 @@ impl Content for ObjectFormat {
                     Act::Choose(ANCHOR, k) => t.anchor = k as u8 % 3,
                     Act::Choose(FIT, k) => t.fit = [Fit::None, Fit::Shrink, Fit::Grow][k as usize % 3],
                     Act::Toggle(WRAP) => t.wrap = !t.wrap,
+                    Act::Toggle(CENTERED) => t.centered = !t.centered,
+                    Act::Choose(WAY, k) => t.way = [Way::Level, Way::Down, Way::Up, Way::Stacked][k as usize % 4],
                     _ => {}
                 }
             }
@@ -211,7 +271,7 @@ impl Content for ObjectFormat {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let far = MAX_SIDE as f32;
-        let place = [self.changed_length(d, X, -far..=far)?, self.changed_length(d, X + 1, -far..=far)?, self.changed_length(d, WIDTH, 0.0..=far)?, self.changed_length(d, HEIGHT, 0.0..=far)?];
+        let place = [self.changed_place(d, X, -far..=far)?, self.changed_place(d, X + 1, -far..=far)?, self.changed_place(d, WIDTH, 0.0..=far)?, self.changed_place(d, HEIGHT, 0.0..=far)?];
         let turn = self.changed(d, TURN, -3600.0..=3600.)?.map(|v| v as f32);
         let frame = match (self.frame0, self.frame) {
             (Some(a), Some(mut b)) => {
@@ -240,6 +300,11 @@ impl Content for ObjectFormat {
         let shadow_changed = self.shadow != self.shadow0 || self.shadow && (self.shade != self.shade0 || s.iter().any(|x| x.is_some()));
         let of = |id: u8| number(d.text(id)).unwrap_or(0.) as f32;
         let shadow = self.shadow.then(|| Shadow { color: self.shade, opacity: 1. - of(SEE) / 100., blur: of(BLUR), distance: of(DISTANCE), angle: of(ANGLE) });
+        let g = [self.changed(d, GLOW_SIZE, 0.5..=500.)?, self.changed(d, GLOW_SEE, 0.0..=99.)?];
+        let soft = self.changed(d, SOFT_SIZE, 0.5..=500.)?;
+        let (now, was) = (self.shine, self.shine0);
+        let shine_changed = [now.0 != was.0 || now.0 && (now.1 != was.1 || g.iter().any(|x| x.is_some())), now.2 != was.2 || now.2 && soft.is_some(), now.3 != was.3];
+        let shine = Shine { glow: now.0.then(|| (now.1, 1. - of(GLOW_SEE) / 100., of(GLOW_SIZE))), soft: now.2.then(|| of(SOFT_SIZE)), mirror: now.3 };
         let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
         let corner = self.changed_length(d, CORNER, 0.0..=far)?;
         let (ids, keep, keep_changed) = (self.ids.clone(), self.keep, self.keep != self.keep0);
@@ -296,6 +361,9 @@ impl Content for ObjectFormat {
                 }
                 if shadow_changed {
                     e.set_shadow(i, &ids, shadow)?;
+                }
+                if shine_changed != [false; 3] {
+                    e.set_shine(i, &shapes.iter().map(|f| (f.id, if shadow_changed { None } else { f.look.shadow })).collect::<Vec<_>>(), shine, shine_changed)?;
                 }
                 if let Some(t) = transparency {
                     e.set_transparency(i, &ids, t)?;
@@ -364,6 +432,23 @@ mod tests {
         assert!((f.bbox[2] - 200.).abs() < 0.05 && f.rotation == 0. && !f.look.keep_ratio);
     }
     #[test]
+    fn a_drawing_to_scale_is_measured_as_what_it_stands_for() {
+        let (mut b, id) = bench();
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        e.set_scale(Scale::new(1, 50, ooxml::drawing_scale::Unit::M).unwrap()).unwrap();
+        b.app.key(Key::F4, Mods::default(), None);
+        b.paint();
+        // 200 points are 7.06 cm of paper.
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(WIDTH), "3,53");
+        set(&mut b, WIDTH, "4");
+        set(&mut b, HEIGHT, "250 cm");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        let f = shape(&mut b, id).bbox;
+        let cm = 72. / 2.54;
+        assert!((f[0] - 100.).abs() < 0.05 && (f[2] - 8. * cm).abs() < 0.05 && (f[3] - 5. * cm).abs() < 0.05, "{f:?}");
+    }
+    #[test]
     fn frame_and_effects() {
         let (mut b, id) = bench();
         b.app.make(obj(OpO::Format(FRAME)));
@@ -388,6 +473,30 @@ mod tests {
         b.app.make(Action::Undo);
         let f = shape(&mut b, id);
         assert!(f.look.shadow.is_none() && f.text.unwrap().frame.columns == 1);
+    }
+    #[test]
+    fn glow_soft_edges_reflection_and_which_way_the_text_runs() {
+        let (mut b, id) = bench();
+        b.app.make(obj(OpO::Format(FRAME)));
+        b.app.dialog_action(Act::Toggle(CENTERED));
+        b.app.dialog_action(Act::Choose(WAY, 2));
+        b.paint();
+        b.app.dialog_action(Act::Choose(TABS, 2));
+        for k in [GLOW, SOFT, MIRROR] {
+            b.app.dialog_action(Act::Toggle(k));
+        }
+        b.paint();
+        set(&mut b, GLOW_SIZE, "12");
+        set(&mut b, GLOW_SEE, "25");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        let f = shape(&mut b, id);
+        assert_eq!(f.look.shine, Shine { glow: Some((0xFFC000, 0.75, 12.)), soft: Some(5.), mirror: true });
+        let t = f.text.unwrap().frame;
+        assert!(t.centered && t.way == Way::Up);
+        b.app.make(Action::Undo);
+        let f = shape(&mut b, id);
+        assert!(f.look.shine == Shine::default() && !f.text.unwrap().frame.centered);
     }
     #[test]
     fn several_at_once_only_change_what_is_written() {

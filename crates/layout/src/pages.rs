@@ -736,6 +736,9 @@ impl<'a> Engine<'a> {
         let x = if p.prop.rtl { w - x } else { x };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
         l.d.texts.push(crate::PageText { turn: 0, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
+        if let Some(d) = &p.end.comment {
+            self.balloons(&mut l.d.balloons, d, x, height);
+        }
         l
     }
 

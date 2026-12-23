@@ -5,6 +5,7 @@ mod guide;
 mod bar;
 mod note;
 mod menus;
+mod objects;
 mod picker;
 mod keys;
 mod letters;
@@ -45,6 +46,7 @@ mod formulas;
 mod area;
 mod arrays;
 mod equation;
+mod embedded;
 mod sheet;
 mod rich_text;
 mod csv_band;
@@ -457,7 +459,7 @@ enum Action {
     RemoveSheet(usize),
     RenameSheet(usize),
     // Word only.
-    Style(u8),
+    Style(u16),
     ListText(bool),
     Indent(i8),
     LineSpacingMenu,
@@ -541,8 +543,10 @@ enum Drag {
     Fill(::spreadsheet::Range),
     /// The selected cells, held by one of them.
     Cells { from: ::spreadsheet::Range, cell: (u32, u32) },
-    /// An image or a chart, whole or by its corner.
-    Object { i: usize, size: bool },
+    /// What is chosen of the objects over the cells, held by one of them or by a handle.
+    Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copy: bool, keep: bool },
+    /// A box drawn around some of them.
+    Marquee { add: bool },
     /// A range is being pointed at for a formula.
     ArrowHead,
     TextField(FieldId),
@@ -557,8 +561,8 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
-    /// The thumb of a bar over the cells, or a control being arranged.
-    Control { k: usize, how: controls::Hold },
+    /// The thumb of a bar over the cells, held this far from its beginning.
+    Control { k: usize, grab: f32 },
 }
 
 pub struct App {
@@ -1048,6 +1052,7 @@ impl App {
         }
         let p = self.tabs.remove(i);
         self.password_closed(&p);
+        self.objects_closed(&p);
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
@@ -2082,6 +2087,7 @@ impl App {
             Action::Copy | Action::Cut if matches!(self.view(), Some(View::Sheet(_))) => return self.copy_sheet(a == Action::Cut),
             Action::Impress(o) => return self.impress_op(o),
             Action::All if self.is_presentation() => return self.slides_cmd(a),
+            Action::All if self.all_picks() => {}
             Action::All => match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                 Some(View::Sheet(v)) => v.all(),
                 Some(View::Word(v)) => v.all(),
@@ -2181,13 +2187,8 @@ impl App {
                 self.drag_cells(from, cell, x, y);
                 return (true, Cursor::Hand);
             }
-            Drag::Object { i, size } => {
-                let d = (x - self.pressed.0, y - self.pressed.1);
-                if let Some(v) = self.sheet_view() {
-                    v.ghost = v.drag_object(i, size, d).map(|c| c.0);
-                }
-                return (true, if size { Cursor::Crosshair } else { Cursor::Hand });
-            }
+            Drag::Object { grip, keep, .. } => return self.objects_drag(grip, keep, x, y),
+            Drag::Marquee { .. } => return self.marquee_drag(x, y),
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
             Drag::Split { rows } => {
                 if let Some(v) = self.sheet_view() {
@@ -2197,7 +2198,7 @@ impl App {
             }
             Drag::Break => return self.break_drag(x, y),
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
-            Drag::Control { k, how } => return self.control_drag(k, how, x, y),
+            Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -2216,8 +2217,8 @@ impl App {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
-                    } else if let Some((_, size)) = v.object_at(x, y) {
-                        if size { Cursor::Crosshair } else { Cursor::Arrow }
+                    } else if let Some(c) = Self::objects_cursor(v, x, y) {
+                        c
                     } else if v.on_handle(x, y) {
                         Cursor::Crosshair
                     } else if v.link_at(x, y).is_some() || v.on_edge(x, y) {
@@ -2341,7 +2342,7 @@ impl App {
         if a == Some(Action::MenuOff) {
             return None;
         }
-        if self.prompt.is_none() && (self.time_press(a, m.shift) || self.control_press(a, m, x, y, times)) {
+        if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
             return None;
         }
         if let Some(a) = a {
@@ -2371,7 +2372,7 @@ impl App {
         self.pressed.0 = x;
         if inside(self.content, x, y) {
             self.focus = None;
-            if times == 2 && self.double_click_chart(x, y) {
+            if times == 2 && (self.double_click_chart(x, y) || self.double_click_object(x, y)) {
                 return None;
             }
             if self.is_presentation() {
@@ -2383,6 +2384,10 @@ impl App {
                     return None;
                 }
                 if !self.confirm_cell(0, 0) {
+                    return None;
+                }
+                // The cell that was being typed is in: now an object can be chosen.
+                if self.objects_press(None, m, self.mouse.0, y, times) {
                     return None;
                 }
                 if let Some(a) = self.grab(x, y, times) {
@@ -2447,7 +2452,7 @@ impl App {
             Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::Break => self.release_break(x, y),
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
-            Drag::Control { k, how } => self.control_release(k, how, x, y),
+            Drag::Control { .. } => self.control_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
@@ -2461,15 +2466,8 @@ impl App {
                 }
                 a = Drag::Selection;
             }
-            Drag::Object { i, size } => {
-                let d = (x - self.pressed.0, y - self.pressed.1);
-                if let Some(v) = self.sheet_view() {
-                    v.ghost = None;
-                }
-                if d.0.abs() >= 4. || d.1.abs() >= 4. {
-                    self.move_object(i, size, d);
-                }
-            }
+            Drag::Object { grip, item, then, copy, keep } => self.objects_release(grip, (item, then), (copy, keep), x, y),
+            Drag::Marquee { add } => self.marquee_release(add, x, y),
             Drag::Fill(de) => {
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {

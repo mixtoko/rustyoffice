@@ -59,6 +59,10 @@ impl Scale {
     pub fn value(self, points: f32) -> f64 {
         points as f64 / self.unit.points() * self.real as f64 / self.paper as f64
     }
+    /// The length on the page of what measures `value` in the unit.
+    pub fn on_paper(self, value: f64) -> f32 {
+        (value * self.unit.points() * self.paper as f64 / self.real as f64) as f32
+    }
     /// The same as it is read: two decimals, and a comma but in English.
     pub fn label(self, points: f32) -> String {
         let v = format!("{:.2} {}", self.value(points), self.unit.name());
@@ -74,6 +78,7 @@ mod tests {
         let s = Scale::new(1, 100, Unit::M).unwrap();
         assert_eq!((s.written().as_str(), Scale::read("1:100 m")), ("1:100 m", Some(s)));
         assert!((s.value(72. / 2.54 * 5.) - 5.).abs() < 1e-4);
+        assert!((s.on_paper(5.) - 72. / 2.54 * 5.).abs() < 1e-3);
         assert!((Scale::read("1:12 ft").unwrap().value(72.) - 1.).abs() < 1e-6);
         for bad in ["", "1", "0:1 m", "1:0 m", "1:2 yd", "9999999999:1 m", "-1:2 cm"] {
             assert_eq!(Scale::read(bad), None, "{bad}");

@@ -3594,6 +3594,8 @@ Pluma	Penna
 ✓ Pluma	✓ Penna
 Ir a la diapositiva…	Vai alla diapositiva…
 Mover al final	Sposta alla fine
+Subir un puesto	Sposta su di uno
+Bajar un puesto	Sposta giù di uno
 Mover al principio	Sposta all'inizio
 Propiedades de la diapositiva…	Proprietà della diapositiva…
 Eso no es un archivo	Quello non è un file
@@ -4268,3 +4270,132 @@ Modo quiosco	Modalità chiosco
 Vuelve al principio sin uso (s)	Ricomincia se inattiva (s)
 escribe un tiempo entre 1 y {} segundos	scrivi un tempo tra 1 e {} secondi
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In modalità chiosco i clic e i tasti non cambiano diapositiva: solo i tempi e i collegamenti. Esc termina.
+Abajo a la derecha	In basso a destra
+Abajo a la izquierda	In basso a sinistra
+Arriba a la derecha	In alto a destra
+Arriba a la izquierda	In alto a sinistra
+Añadir un color	Aggiungi un colore
+Celosía	Traliccio
+Centro (%)	Centro (%)
+Colocación	Collocazione
+Confeti grande	Coriandoli grandi
+Confeti pequeño	Coriandoli piccoli
+Cuadros grandes	Quadretti grandi
+Cuadros pequeños	Quadretti piccoli
+En mosaico	Affiancata
+Esferas	Sfere
+Estirada	Allungata
+Hierba	Zolle
+Ladrillos	Mattoni
+Ladrillos en diagonal	Mattoni in diagonale
+Llenar sin deformar	Riempi senza deformare
+Ondas	Onde
+Posición (%)	Posizione (%)
+Puntos al {} %	Punti al {}%
+Rectangular	Rettangolare
+Reflejado	Speculare
+Rejilla de puntos	Griglia di punti
+Rombos	Rombi
+Rombos de puntos	Rombi di punti
+Rombos rellenos	Rombi pieni
+Tamaño (%)	Dimensione (%)
+Tejas	Tegole
+Tejido	Trama intrecciata
+Tela escocesa	Tessuto scozzese
+Una vez, a su tamaño	Una volta, a dimensione originale
+elige antes una imagen	scegli prima un'immagine
+un degradado necesita colores	una sfumatura ha bisogno di colori
+Anchura (pt)	Larghezza (pt)
+Bordes suaves	Bordi sfumati
+Centrado a lo ancho	Centrato in larghezza
+Girado a la derecha	Ruotato a destra
+Girado a la izquierda	Ruotato a sinistra
+Letras apiladas	Lettere impilate
+Reflejo	Riflesso
+Resplandor	Alone
+Pasar sola a los segundos:	Avanza da sola dopo (secondi):
+el tiempo tiene que ser un número de segundos	il tempo deve essere un numero di secondi
+Abrir el objeto	Apri l'oggetto
+Desde un archivo…	Da un file…
+El documento no trae lo que tiene dentro el objeto	Il documento non include il contenuto dell'oggetto
+el documento que lo contiene ya no está abierto	il documento che lo contiene non è più aperto
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Il documento che lo contiene non è più aperto: salvalo in un altro file
+el objeto es demasiado grande	l'oggetto è troppo grande
+el objeto ya no está en el documento	l'oggetto non è più nel documento
+Elige antes un objeto pulsando en él	Seleziona prima un oggetto facendo clic su di esso
+Este objeto es de otro programa: {}	Questo oggetto è di un altro programma: {}
+Este objeto es un enlace a otro archivo: {}	Questo oggetto è un collegamento a un altro file: {}
+Este objeto lleva dentro un archivo: {}	Questo oggetto contiene un file: {}
+Guardado en el documento que lo contiene	Salvato nel documento che lo contiene
+Guardar una copia del objeto…	Salva una copia dell'oggetto…
+No se ha podido poner en el documento lo que has guardado del objeto	Non è stato possibile rimettere nel documento ciò che hai salvato nell'oggetto
+No se puede abrir: {}	Impossibile aprire: {}
+no se puede poner un archivo con contraseña o de otro formato	non si può inserire un file con password o di un altro formato
+Objeto	Oggetto
+objeto::Presentación	Presentazione
+Objeto actualizado	Oggetto aggiornato
+Objeto de {}	Oggetto di {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice non apre né esegue ciò che contiene. Puoi salvarne una copia e aprirla con il suo programma, se ti fidi di chi ti ha mandato il documento.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Si vede l'ultima immagine che ne è stata salvata. RustyOffice non lo segue.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	si possono inserire solo testi, fogli di calcolo, presentazioni e disegni
+Título 1	Titolo 1
+Título 2	Titolo 2
+Título 3	Titolo 3
+Título 4	Titolo 4
+Título 5	Titolo 5
+Título 6	Titolo 6
+Título {}	Titolo {}
+Índice {}	Sommario {}
+estilo::Subtítulo	Sottotitolo
+estilo::Cita	Citazione
+estilo::Figura	Figura
+Cita destacada	Citazione intensa
+Cuerpo del texto	Corpo del testo
+Sin espaciado	Nessuna spaziatura
+Párrafo de lista	Paragrafo elenco
+Texto de nota al pie	Testo nota a piè di pagina
+Texto de nota final	Testo nota di chiusura
+Texto de comentario	Testo commento
+Referencia de comentario	Rimando commento
+Título de índice	Titolo sommario
+Texto en negrita	Enfasi (grassetto)
+Énfasis sutil	Enfasi delicata
+Énfasis intenso	Enfasi intensa
+Referencia sutil	Riferimento delicato
+Referencia intensa	Riferimento intenso
+Título del libro	Titolo del libro
+Fuente de párrafo predeterminada	Carattere predefinito paragrafo
+Referencia de nota al pie	Rimando nota a piè di pagina
+Referencia de nota final	Rimando nota di chiusura
+Texto de globo	Testo fumetto
+Título (base)	Titolo (base)
+Contenido de la tabla	Contenuto tabella
+Título de la tabla	Titolo tabella
+Contenido del marco	Contenuto cornice
+Llamada de nota al pie	Ancora nota a piè di pagina
+Llamada de nota final	Ancora nota di chiusura
+Caracteres de nota al pie	Caratteri nota a piè di pagina
+Caracteres de nota final	Caratteri nota di chiusura
+Texto preformateado	Testo preformattato
+Diapositiva de título	Diapositiva titolo
+Título y objetos	Titolo e contenuto
+Encabezado de sección	Intestazione sezione
+Dos objetos	Due contenuti
+Solo el título	Solo titolo
+Subtítulo	Sottotitolo
+Contenido izquierdo	Contenuto a sinistra
+Contenido derecho	Contenuto a destra
+Imagen de la diapositiva	Immagine della diapositiva
+Título y contenido	Titolo e contenuto
+Organizar los objetos	Disponi gli oggetti
+Ajustar a la celda	Adatta alla cella
+Al cambiar las celdas	Quando le celle cambiano
+Algunos objetos no se pueden copiar	Alcuni oggetti non si possono copiare
+Arrastra un recuadro para elegir objetos. Esc para terminar	Trascina un riquadro per scegliere gli oggetti. Esc per finire
+Elige antes dos objetos o más	Scegli prima due o più oggetti
+Elige antes tres objetos o más	Scegli prima tre o più oggetti
+Mover con las celdas sin cambiar de tamaño	Sposta con le celle senza ridimensionare
+Mover y cambiar de tamaño con las celdas	Sposta e ridimensiona con le celle
+No mover ni cambiar con las celdas	Non spostare né ridimensionare con le celle
+Posición y tamaño…	Posizione e dimensione…
+Seleccionar objetos	Seleziona oggetti

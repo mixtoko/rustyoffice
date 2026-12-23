@@ -45,7 +45,7 @@ impl Content for LoadStyles {
                 let s = &self.from.list[*k];
                 let kind = if s.character { "a" } else { "¶" };
                 let here = if self.here[*k] { format!(" ({})", crate::lang::tr("ya está aquí")) } else { String::new() };
-                format!("{}{kind} {}{here}", if self.on[*k] { "✓ " } else { "     " }, s.name)
+                format!("{}{kind} {}{here}", if self.on[*k] { "✓ " } else { "     " }, crate::lang::style_name(&s.name, s.own))
             })
             .collect();
         let n = self.on.iter().filter(|x| **x).count();
@@ -149,7 +149,7 @@ impl App {
         }
         let Some(here) = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.already_here(&from))) else { return };
         let mut lines: Vec<usize> = (0..from.list.len()).collect();
-        lines.light_sort_by_cached_key(|k| (!from.list[*k].used, from.list[*k].character, from.list[*k].name.to_lowercase()));
+        lines.light_sort_by_cached_key(|k| (!from.list[*k].used, from.list[*k].character, crate::lang::style_name(&from.list[*k].name, from.list[*k].own).to_lowercase()));
         // What that document uses, which is what is usually wanted of it.
         let on = from.list.iter().map(|s| s.used).collect();
         self.open_dialog(Box::new(LoadStyles { from, name: l.name, here, on, lines, replace: false, last: 0 }), vec![], LIST);

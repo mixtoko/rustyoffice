@@ -345,6 +345,8 @@ struct Sheet {
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
     conditional: Option<Node>,
     floating: Vec<Floating>,
+    /// How many went into groups: they count for the most there can be.
+    grouped: usize,
     /// The controls of its forms, and those that have been seen over the cells.
     forms: super::controls::Forms,
     controls: Vec<(Floating, ooxml::form_controls::Control)>,
@@ -398,8 +400,14 @@ enum Placed {
     Chart(usize),
     /// Its XML, with `{who}` where its name goes.
     Shape(String),
+    /// What it has, from the back to the front, each with its own place.
+    Group(Vec<Floating>),
 }
 
+/// Points in the unit of the drawings of OOXML.
+fn emu(v: f64) -> i64 {
+    (v.clamp(-1e7, 1e7) * 12_700.).round() as i64
+}
 /// Attributes of a cell, with strings that are reused.
 #[derive(Default)]
 struct CellAttrs {
@@ -2071,9 +2079,23 @@ impl Ods {
     /// Image or chart (`draw:frame`). `cell`: where it is anchored, if it sits in a cell.
     fn frame(&mut self, h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
         if m.is("g") {
-            // A group is taken apart: its shapes have their own place.
+            let from = h.floating.len();
             for x in m.children.iter().filter(|x| !x.is("#")).take(500) {
                 self.frame(h, x, cell);
+            }
+            // With a chart it stays apart: here they do not go in a group.
+            if h.floating.get(from..).is_some_and(|v| !v.is_empty() && v.iter().all(|f| !matches!(f.content, Placed::Chart(_)))) {
+                let v = h.floating.split_off(from);
+                h.grouped += v.len();
+                let ends = v.iter().map(|f| [f.x, f.y, f.x + f.w, f.y + f.h]).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).unwrap_or_default();
+                let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.).max(0.);
+                let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
+                let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x"), pt("end-y"))));
+                let z = m.num("z-index").or(v.iter().map(|f| f.z).min()).unwrap_or(0);
+                let name = m.attr("name").unwrap_or("").chars().take(250).collect();
+                let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
+                let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, name, description, seen: Default::default(), clip: None, content: Placed::Group(v), z });
             }
             return;
         }
@@ -2087,7 +2109,7 @@ impl Ods {
             }
             return;
         }
-        if h.floating.len() > 500 {
+        if h.floating.len() + h.grouped > 500 {
             return;
         }
         let href = |k: &str| m.child(k).and_then(|i| i.attr("href")).map(|s| s.trim_start_matches("./").to_string());
@@ -2179,7 +2201,7 @@ impl Ods {
     }
     /// A shape or a text box.
     fn shape(&mut self, h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
-        if h.floating.len() > 5000 {
+        if h.floating.len() + h.grouped > 5000 {
             return;
         }
         let find = |family: &str, name: &str, element: &str, k: &str| {
@@ -2224,9 +2246,38 @@ impl Ods {
         target
     }
 
+    /// What an anchor has inside: a picture, a chart, a shape or a group. `rel` is how its part is
+    /// called in the drawing; the pictures are noted with theirs. `next`: the numbers given.
+    fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>) -> String {
+        *next += 1;
+        let (id, e) = (*next, emu);
+        let chart = matches!(m.content, Placed::Chart(_));
+        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => "Gráfico", Placed::Image(_) => "Imagen", Placed::Shape(_) => "Forma", Placed::Group(_) => "Grupo" }) } else { m.name.clone() };
+        let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
+        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
+        if let Placed::Group(v) = &m.content {
+            let inside: String = v.iter().enumerate().map(|(k, x)| self.inside(x, &format!("{rel}g{k}"), next, pictures)).collect();
+            let [x, y, w, h] = [m.x, m.y, m.w, m.h].map(e);
+            return format!("<xdr:grpSp><xdr:nvGrpSpPr>{who}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/><a:chOff x=\"{x}\" y=\"{y}\"/><a:chExt cx=\"{w}\" cy=\"{h}\"/></a:xfrm></xdr:grpSpPr>{inside}</xdr:grpSp>");
+        }
+        if let Placed::Shape(x) = &m.content {
+            x.replacen("{who}", &who, 1)
+        } else if chart {
+            format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
+        } else {
+            if let Placed::Image(p) = &m.content {
+                pictures.push((rel.to_string(), p.clone()));
+            }
+            let natural = m.clip.as_ref().and_then(|c| Some((c, pictures.last()?.1.as_str()))).and_then(|(c, p)| Some((c, super::natural(&self.read_images.iter().find(|i| i.0 == p)?.1)?)));
+            let crop = natural.and_then(|(c, n)| crate::text::clip_of(c, n)).unwrap_or_default();
+            let v = crop.map(|v| (v * 100_000.).round() as i64);
+            let cut = if v == [0; 4] { String::new() } else { format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]) };
+            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
+        }
+    }
+
     /// Anchor of a picture or a chart, with its content in between.
-    fn anchor(h: &Sheet, m: &Floating, id: usize, crop: [f64; 4]) -> String {
-        const EMU: f64 = 12_700.;
+    fn anchor(h: &Sheet, m: &Floating, body: &str) -> String {
         // From a point relative to a cell to the cell it falls in.
         let from = m.cell.map(|(f, c)| {
             let (left, top) = (Self::column_x(h, c), Self::row_y(h, f));
@@ -2234,7 +2285,7 @@ impl Ods {
             let (f, y) = if m.y >= 0. && m.y <= Self::row_y(h, f + 1) - top { (f, m.y) } else { Self::row_at(h, top + m.y) };
             (f, c, x, y)
         });
-        let e = |v: f64| (v.clamp(-1e7, 1e7) * EMU).round() as i64;
+        let e = emu;
         let point = |tag: &str, (f, c, x, y): (u32, u32, f64, f64)| {
             format!("<xdr:{tag}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{tag}>", e(x), e(y))
         };
@@ -2242,19 +2293,6 @@ impl Ods {
             (Some(a), Some(b)) => (format!("<xdr:twoCellAnchor>{}{}", point("from", a), point("to", b)), "</xdr:twoCellAnchor>"),
             (Some(a), None) => (format!("<xdr:oneCellAnchor>{}<xdr:ext cx=\"{}\" cy=\"{}\"/>", point("from", a), e(m.w), e(m.h)), "</xdr:oneCellAnchor>"),
             _ => (format!("<xdr:absoluteAnchor><xdr:pos x=\"{}\" y=\"{}\"/><xdr:ext cx=\"{}\" cy=\"{}\"/>", e(m.x.max(0.)), e(m.y.max(0.)), e(m.w), e(m.h)), "</xdr:absoluteAnchor>"),
-        };
-        let chart = matches!(m.content, Placed::Chart(_));
-        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => "Gráfico", Placed::Image(_) => "Imagen", Placed::Shape(_) => "Forma" }) } else { m.name.clone() };
-        let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
-        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
-        let body = if let Placed::Shape(x) = &m.content {
-            x.replacen("{who}", &who, 1)
-        } else if chart {
-            format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"rId{id}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
-        } else {
-            let v = crop.map(|v| (v * 100_000.).round() as i64);
-            let cut = if v == [0; 4] { String::new() } else { format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]) };
-            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{id}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
         };
         format!("{open}{body}<xdr:clientData/>{close}")
     }
@@ -2550,26 +2588,22 @@ impl Ods {
                 kinds.push_str(&format!("<Override PartName=\"/xl/drawings/drawing{drawings}.xml\" ContentType=\"{T}.drawing+xml\"/>"));
                 let mut d = format!("{X}<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{R}\">");
                 let mut dr = format!("{X}<Relationships xmlns=\"{P}\">");
+                let (mut next, mut pictures) = (0, vec![]);
                 for (j, m) in floating.iter().enumerate() {
-                    let picture = match &m.content {
-                        Placed::Image(p) if m.clip.is_some() => self.read_images.iter().find(|i| i.0 == *p),
-                        _ => None,
-                    };
-                    let crop = picture.and_then(|i| crate::text::clip_of(m.clip.as_ref()?, super::natural(&i.1)?)).unwrap_or_default();
-                    d.push_str(&Self::anchor(&h, m, j + 1, crop));
-                    let (kind, target) = match &m.content {
-                        Placed::Shape(_) => continue,
-                        Placed::Image(p) => ("image", format!("../media/{}", p.rsplit('/').next().unwrap_or(""))),
-                        Placed::Chart(i) => {
-                            charts += 1;
-                            if let Chart::Done(x) = &self.charts[*i] {
-                                set(&mut z, &format!("xl/charts/chart{charts}.xml"), x.as_bytes(), true)?;
-                            }
-                            kinds.push_str(&format!("<Override PartName=\"/xl/charts/chart{charts}.xml\" ContentType=\"{}\"/>", crate::chart::CONTENT_TYPE));
-                            ("chart", format!("../charts/chart{charts}.xml"))
+                    let rel = format!("rId{}", j + 1);
+                    let body = self.inside(m, &rel, &mut next, &mut pictures);
+                    d.push_str(&Self::anchor(&h, m, &body));
+                    if let Placed::Chart(i) = &m.content {
+                        charts += 1;
+                        if let Chart::Done(x) = &self.charts[*i] {
+                            set(&mut z, &format!("xl/charts/chart{charts}.xml"), x.as_bytes(), true)?;
                         }
-                    };
-                    dr.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/{kind}\" Target=\"{target}\"/>", j + 1));
+                        kinds.push_str(&format!("<Override PartName=\"/xl/charts/chart{charts}.xml\" ContentType=\"{}\"/>", crate::chart::CONTENT_TYPE));
+                        dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/chart\" Target=\"../charts/chart{charts}.xml\"/>"));
+                    }
+                }
+                for (rel, p) in pictures {
+                    dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/image\" Target=\"../media/{}\"/>", p.rsplit('/').next().unwrap_or("")));
                 }
                 d.push_str("</xdr:wsDr>");
                 dr.push_str("</Relationships>");

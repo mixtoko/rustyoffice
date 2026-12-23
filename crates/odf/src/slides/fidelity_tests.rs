@@ -254,7 +254,7 @@ fn picture_bullets_both_ways() {
 fn a_date_with_a_format_unlike_that_of_the_master() {
     use presentation::edit::*;
     let mut e = Editor::blank();
-    e.set_footer(&[0], &Footer { date: Some(FooterDate::Auto), ..Default::default() }, false).unwrap();
+    e.set_footer(&[0], &Footer { date: Some(FooterDate::Auto(3)), ..Default::default() }, false).unwrap();
     let b = e.bytes().unwrap();
     for (n, style) in [(3, "Fecha3"), (13, "Hora13")] {
         let name = "ppt/slides/slide1.xml";

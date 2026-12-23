@@ -70,6 +70,9 @@ pub mod arrays;
 mod arrays_edit;
 mod metadata;
 pub mod objects;
+pub mod objects_copy;
+pub mod objects_group;
+pub mod objects_many;
 pub mod recalc;
 pub mod edit;
 #[cfg(test)]
@@ -349,8 +352,12 @@ pub struct Point {
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Anchor {
+    /// Moves and changes its size with the cells.
     TwoCell(Point, Point),
+    /// Moves with its cell and keeps its size.
     OneCell(Point, f64, f64),
+    /// Stays there whatever the cells do: left, top, width and height in pixels.
+    Absolute(f64, f64, f64, f64),
 }
 #[derive(Clone, Debug)]
 pub struct Object {
@@ -358,6 +365,8 @@ pub struct Object {
     pub content: Content,
     /// Which child of the drawing it is.
     pub(crate) n: usize,
+    /// A SmartArt: what is in it is not in the drawing.
+    pub(crate) art: bool,
 }
 
 /// An Excel table (ListObject): a range with a name, named columns and a style.
