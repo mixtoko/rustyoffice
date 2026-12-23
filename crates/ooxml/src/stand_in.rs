@@ -462,6 +462,7 @@ mod tests {
 
     #[test]
     fn painted_when_asked() {
+        // What is painted is kept for all: these contents are of no other test.
         fn draw(b: &[u8], s: (f32, f32)) -> Option<Vec<u8>> {
             (b != b"nada").then(|| format!("{} {}x{}", String::from_utf8_lossy(b), s.0, s.1).into_bytes())
         }
@@ -469,15 +470,15 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let tx = Mutex::new(tx);
         WAKE.get_or_init(|| Box::new(move || tx.lock().unwrap().send(()).unwrap_or(())));
-        let q = Arc::new(Package::new(&[("word/embeddings/a.xlsx", "uno"), ("word/embeddings/b.xlsx", "nada")]).write().unwrap());
+        let q = Arc::new(Package::new(&[("word/embeddings/a.xlsx", "solo aqui"), ("word/embeddings/b.xlsx", "nada")]).write().unwrap());
         let of = |b: &[u8]| marked(NO_PICTURE, &Key::new(content(b), (10., 20.)));
-        assert_eq!(now(&of(b"uno")), None);
+        assert_eq!(now(&of(b"solo aqui")), None);
         open(1, &q, &|| true);
         assert!(state().open.is_empty(), "closed while it was read");
         open(1, &q, &|| false);
-        assert_eq!(soon(&of(b"uno")), None);
+        assert_eq!(soon(&of(b"solo aqui")), None);
         rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
-        assert_eq!(soon(&of(b"uno")).unwrap().unwrap().as_slice(), b"uno 10x20");
+        assert_eq!(soon(&of(b"solo aqui")).unwrap().unwrap().as_slice(), b"solo aqui 10x20");
         assert_eq!(now(&of(b"nada")), None);
         // Closed, nothing of it stays, unless another one has the same.
         open(2, &q, &|| false);
@@ -486,7 +487,7 @@ mod tests {
         assert!(state().painted.values().any(|p| p.0.is_some()));
         close(2);
         assert!(!state().painted.values().any(|p| p.0.is_some()));
-        assert_eq!(now(&of(b"uno")), None);
+        assert_eq!(now(&of(b"solo aqui")), None);
         // What is inside another is found only there.
         let r = Arc::new(Package::new(&[("xl/embeddings/a.xlsx", "dos")]).write().unwrap());
         assert_eq!(within(&r, || now(&of(b"dos"))).unwrap().as_slice(), b"dos 10x20");
