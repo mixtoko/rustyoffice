@@ -881,6 +881,22 @@ fn letter_width(c: char) -> f32 {
 fn text_width(s: &str) -> f32 {
     s.chars().take(2000).map(letter_width).sum()
 }
+/// Whole pixels a text takes in the letter of a new workbook: capitals need more than digits.
+pub(crate) fn pixels(s: &str) -> f32 {
+    (text_width(s) * 13.2).ceil()
+}
+/// The widths of columns whose longest text has those letters, looking at the first rows.
+pub(crate) fn column_widths(h: &Sheet, long: &[usize]) -> Vec<f32> {
+    let mut v: Vec<f32> = long.iter().map(|n| *n as f32 * 7.).collect();
+    let first = Range { f0: 0, f1: 499, c0: 0, c1: v.len().min(200) as u32 };
+    for (_, c) in h.in_range(first).filter(|x| x.1.kind == Kind::Inline) {
+        let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
+        if let (Some(w), Some(t)) = (v.get_mut(c.col as usize), h.texts.get(a..a + n)) {
+            *w = w.max(pixels(t));
+        }
+    }
+    v.into_iter().map(|w| (w + 12.).clamp(40., 420.)).collect()
+}
 /// Lines a paragraph takes in that room (in letter sizes), broken between words.
 fn wrapped(s: &str, room: f32) -> u32 {
     let (mut lines, mut x) = (1, 0f32);

@@ -122,6 +122,10 @@ impl App {
             self.dnd = Drag::WriterLayout;
             return true;
         }
+        if self.links_box() {
+            self.click_to_link(x, y);
+            return true;
+        }
         if self.column_click(x, y) {
             return true;
         }
@@ -135,7 +139,7 @@ impl App {
         let _ = self.click_word();
         let id = self.layout_tab();
         let Some(v) = self.vw_layout() else { return false };
-        let Some(ov) = v.object_at_point(x, y) else {
+        let Some(ov) = v.object_at_point(x, y).filter(|_| !v.on_linked_text(x, y)) else {
             self.writer_layout.object = None;
             return false;
         };
@@ -372,6 +376,7 @@ impl App {
         if i.shape {
             m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
         }
+        m.extend(self.link_options(ov.id));
         if !groups.is_empty() {
             m.push(rule());
             m.extend(groups);

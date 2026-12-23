@@ -715,7 +715,7 @@ pub fn class(p: &Path) -> Class {
     }
     match ext.as_str() {
         "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg" | "fodg" | "ppt" | "pps"
-        | "rtf" | "fodt" | "fods" | "fodp" => Class::Foreign,
+        | "rtf" | "fodt" | "fods" | "fodp" | "odm" => Class::Foreign,
         _ => Class::Unknown,
     }
 }
@@ -2226,7 +2226,7 @@ impl App {
                         Cursor::Cell
                     }
                 }
-                Some(View::Word(_)) if self.draws_shape() => Cursor::Crosshair,
+                Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,

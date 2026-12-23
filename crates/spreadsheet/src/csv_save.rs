@@ -82,7 +82,7 @@ fn fill_between(pairs: &mut [u32], free: &mut [bool]) {
 }
 
 /// Fields a file may have when its lines are written as wide as each other, unless it had many.
-const MAX_FIELDS: usize = 20_000_000;
+pub(crate) const MAX_FIELDS: usize = 20_000_000;
 
 struct Writer<'a> {
     origin: &'a Origin,

@@ -144,7 +144,7 @@ pub(super) fn number_code<'a>(e: &'a E, find: &dyn Fn(&str) -> Option<&'a E>) ->
             v.insert(name(x), node(x, 0));
         }
     }
-    crate::sheets::numbers::to_excel(&name(e), &v).filter(|c| c.len() <= 1000)
+    crate::sheets::numbers::code(&name(e), &v).filter(|c| c.len() <= 1000)
 }
 fn node(e: &E, depth: usize) -> Node {
     let mut n = Node::default();

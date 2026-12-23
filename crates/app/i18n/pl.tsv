@@ -4161,3 +4161,39 @@ degradado::Radial	Promienisty
 menú::Líneas	Linie
 forma::Combinar	Połącz
 vertical::Medio	Środek
+Enlazar con…	Połącz z…
+Quitar enlace	Usuń połączenie
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Kliknij puste pole tekstowe, w którym tekst będzie kontynuowany. Esc przerywa.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Tam nie ma pola. Kliknij puste albo naciśnij Esc, aby przerwać.
+Borradores de correo…	Wersje robocze e-maili…
+Borradores de correo	Wersje robocze e-maili
+Adjunto, en DOCX	Jako załącznik, w DOCX
+Adjunto, en ODT	Jako załącznik, w ODT
+Adjunto, en PDF	Jako załącznik, w PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Wersje robocze zapisane w {}: {}. Niczego nie wysłano
+El documento va	Dokument trafia
+Elegir carpeta…	Wybierz folder…
+En el texto del mensaje	Do treści wiadomości
+Escribe el asunto	Wpisz temat
+Ese campo no tiene direcciones de correo en los registros elegidos	To pole nie zawiera adresów e-mail w wybranych rekordach
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Obrazy, nagłówki i stopki trafiają tylko do załącznika.
+Nombre del adjunto	Nazwa załącznika
+Poner un campo…	Wstaw pole…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice niczego nie wysyła: zapisuje w folderze wersję roboczą (.eml) dla każdego rekordu. Otwórz je w swoim programie pocztowym, przejrzyj i wyślij z niego.
+Sin dirección válida: {} (registros {})	Bez prawidłowego adresu: {} (rekordy {})
+la carpeta ya tiene demasiados borradores de lo mismo	folder ma już zbyt wiele wersji roboczych tego samego
+Carpeta para los borradores	Folder na wersje robocze
+Hacer los borradores sin contraseña	Utwórz wersje robocze bez hasła
+Los borradores de correo quedarán sin contraseña	Wersje robocze e-maili nie będą miały hasła
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	dokument główny nie jest zmieniany: użyj Zapisz jako, aby utworzyć inny dokument
+Capítulos con problemas: {}	Rozdziały z problemami: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Rozdziały, które nie są otwierane, bo nie ma ich w folderze dokumentu głównego: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Dokument główny nie jest zmieniany: zapisanie tworzy inny dokument ze wszystkimi rozdziałami
+Faltan capítulos: {}	Brakujące rozdziały: {}
+No se encuentra la carpeta del documento maestro.	Nie znaleziono folderu dokumentu głównego.
+Solo se abren los primeros {} capítulos	Otwieranych jest tylko pierwszych {} rozdziałów
+es otro documento maestro	to inny dokument główny
+los capítulos son demasiado grandes	rozdziały są zbyt duże
+no se ha podido traer todo	nie udało się przenieść wszystkiego
+solo se pide una sección de ese archivo	wymagana jest tylko jedna sekcja tego pliku
+tiene contraseña	ma hasło

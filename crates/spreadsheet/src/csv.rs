@@ -217,7 +217,7 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
     h.cells.shrink_to_fit();
     h.rows.shrink_to_fit();
     h.texts.shrink_to_fit();
-    let widths = long.iter().enumerate().map(|(i, n)| (i as u32, i as u32 + 1, (*n as f32 * 7. + 12.).clamp(40., 420.)));
+    let widths = crate::reader::column_widths(&h, &long).into_iter().enumerate().map(|(i, w)| (i as u32, i as u32 + 1, w));
     h.width = Axis::new(64., widths.collect());
     if cut {
         h.warnings.push(CUT.into());
@@ -752,8 +752,8 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     }
     e.made_anew();
     e.unrecorded(|e| e.heights(&mut l, 0, tall));
-    for (c, n) in long.into_iter().enumerate() {
-        let w = (n as f32 * 7. + 12.).clamp(40., 420.);
+    let widths = crate::reader::column_widths(&l.sheets[0], &long);
+    for (c, w) in widths.into_iter().enumerate() {
         if w > l.sheets[0].width.size(c as u32) as f32 {
             e.unrecorded(|e| e.width(&mut l, 0, c as u32, c as u32, w))?;
         }
@@ -817,12 +817,25 @@ pub fn export_with(l: &Workbook, i: usize, o: &Output) -> Vec<u8> {
     let h = &l.sheets[i];
     let sep = o.sep as char;
     let mut s = String::new();
+    let last = |f: u32| h.row(f).iter().filter(|c| c.kind != Kind::Blank).map(|c| c.col as u32 + 1).max().unwrap_or(0);
+    let (mut rows, mut wide) = (0, 0);
     for f in 0..h.used.0 {
-        let row = h.row(f);
-        let n = row.iter().filter(|c| c.kind != Kind::Blank).map(|c| c.col as u32 + 1).max().unwrap_or(0);
+        let n = last(f);
+        if n > 0 {
+            (rows, wide) = (f + 1, wide.max(n));
+        }
+    }
+    // Every line has the fields of the widest one, as other programs write them: many readers ask for it.
+    let even = rows as usize * wide as usize <= crate::csv_save::MAX_FIELDS;
+    for f in 0..rows {
+        let full = last(f);
+        let n = if even { wide } else { full };
         for c in 0..n {
             if c > 0 {
                 s.push(sep);
+            }
+            if c >= full {
+                continue;
             }
             let t = l.visible(h, f, c);
             let text = h.cell(f, c).is_some_and(|x| x.kind != Kind::Num);
@@ -1061,6 +1074,12 @@ mod tests {
         testdir::package::check("odd characters", &saved);
         let r = Workbook::from_package(&mut ooxml::Package::from_bytes(saved).unwrap(), &mut |_| {}).unwrap();
         assert_eq!([r.sheets[0].cell(0, 0), r.sheets[0].cell(1, 0)].map(|c| r.raw(&r.sheets[0], c.unwrap()).to_string()), [t, t]);
+    }
+    /// Capitals are wider than the digits a width is counted in.
+    #[test]
+    fn a_column_of_capitals_is_seen_whole() {
+        let l = read("Concepto;Importe\nMERCADONA 4412;-84,12\n1234567890;2\n".into(), "n".into());
+        assert!(l.sheets[0].width.size(0) > 120., "{}", l.sheets[0].width.size(0));
     }
     /// A line without an end, of separators or of letters, and a sheet that is longer than one can be.
     #[test]

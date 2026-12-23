@@ -198,6 +198,7 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
         pc: PropC::default(),
         list: None,
         ins: cap,
+        before: None,
     };
     Some((frame, rest))
 }

@@ -10,6 +10,9 @@ impl Editor {
         let mut parts = vec![(self.part.clone(), self.tree.root.clone())];
         parts.extend(self.others.iter().filter(|p| matches!(p.tree.root.local(), "footnotes" | "endnotes" | "hdr" | "ftr")).map(|p| (p.name.clone(), p.tree.root.clone())));
         let rels = parts.iter().map(|p| crate::compare::rels_of(&mut self.q, &p.0)).collect();
+        self.snapshot_of(parts, rels)
+    }
+    pub(super) fn snapshot_of(&mut self, parts: Vec<(String, Elem)>, rels: Vec<crate::compare::Rels>) -> Snapshot {
         let mut tree = |kind: &str| {
             let n = self.part_of(kind)?;
             Tree::read(&self.q.part(&n).ok()?).ok().map(|t| t.root)
@@ -42,37 +45,20 @@ impl Editor {
     #[allow(clippy::type_complexity)]
     fn put_patch_ops<'f>(&mut self, sel: Selection, p: Patch, put: Option<Box<dyn FnOnce(&mut Editor, Vec<Child>) -> R<Option<u32>> + 'f>>) -> R<Selection> {
         self.step(sel, false, |e| {
-            if p.accept {
-                e.resolve_parts(true);
-            }
-            // The new elements were numbered elsewhere: their identifiers may be taken by now.
-            let (first, shift) = (p.ids.start, e.tree.next_id().saturating_sub(p.ids.start));
-            e.tree.skip_ids(p.ids.end - p.ids.start);
-            let mut ready = |e: &mut Editor, x: &mut Elem| {
-                x.walk_mut(&mut |y| {
-                    if y.id >= first {
-                        y.id += shift;
-                    }
-                    if (matches!(y.local(), "ins" | "del") || y.local().ends_with("Change")) && y.attr("id").as_deref() == Some(NEW_ID) {
-                        let id = e.annotation_id();
-                        y.set_attr("id", &id);
-                    }
-                })
-            };
-            e.bring(p.brought, &mut ready)?;
             if let Some(put) = put {
-                let mut new = p.ops.into_iter().next().map(|o| o.new).unwrap_or_default();
-                for h in &mut new {
-                    if let Child::E(x) = h {
-                        ready(e, x);
-                    }
-                }
+                let new = e.put_pieces(p)?;
                 let target = put(e, new)?;
                 e.pending.all = true;
                 e.reread()?;
                 let s = target.filter(|p| e.exists(TextPos { p: *p, i: 0 })).map_or(sel.1, |p| TextPos { p, i: e.len(p) });
                 return Ok((s, s));
             }
+            if p.accept {
+                e.resolve_parts(true);
+            }
+            let (first, shift) = (p.ids.start, e.make_room(&p.ids));
+            let mut ready = |e: &mut Editor, x: &mut Elem| e.renumber(x, first, shift);
+            e.bring(p.brought, &mut ready)?;
             for mut o in e.gather(p.ops).into_iter().rev() {
                 for h in &mut o.new {
                     if let Child::E(x) = h {
@@ -85,6 +71,36 @@ impl Editor {
             e.reread()?;
             let s = if e.exists(sel.1) { sel.1 } else { e.start() };
             Ok((s, s))
+        })
+    }
+    /// Brings what a patch with only one piece needs, and gives the piece, ready to be put. In a step.
+    pub(super) fn put_pieces(&mut self, p: Patch) -> R<Vec<Child>> {
+        let shift = self.make_room(&p.ids);
+        let mut ready = |e: &mut Editor, x: &mut Elem| e.renumber(x, p.ids.start, shift);
+        self.bring(p.brought, &mut ready)?;
+        let mut new = p.ops.into_iter().next().map(|o| o.new).unwrap_or_default();
+        for h in &mut new {
+            if let Child::E(x) = h {
+                ready(self, x);
+            }
+        }
+        Ok(new)
+    }
+    /// The new elements were numbered elsewhere: their identifiers may be taken by now.
+    fn make_room(&mut self, ids: &std::ops::Range<u32>) -> u32 {
+        let shift = self.tree.next_id().saturating_sub(ids.start);
+        self.tree.skip_ids(ids.end - ids.start);
+        shift
+    }
+    fn renumber(&mut self, x: &mut Elem, first: u32, shift: u32) {
+        x.walk_mut(&mut |y| {
+            if y.id >= first {
+                y.id += shift;
+            }
+            if (matches!(y.local(), "ins" | "del") || y.local().ends_with("Change")) && y.attr("id").as_deref() == Some(NEW_ID) {
+                let id = self.annotation_id();
+                y.set_attr("id", &id);
+            }
         })
     }
     /// With linked controls every replacement looks at the whole document: one for each container.

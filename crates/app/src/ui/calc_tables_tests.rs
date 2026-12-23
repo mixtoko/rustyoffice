@@ -137,13 +137,17 @@ fn saved_as_ods_and_read_again() {
         String::from_utf8(q.part("content.xml").unwrap()).unwrap()
     };
     assert!(content.contains("table:database-range table:name=\"Tabla1\" table:target-range-address=\"Hoja1.A1:Hoja1.B6\" table:display-filter-buttons=\"true\" calcext:contains-footer=\"true\""), "{content}");
-    assert!(!content.contains("Tabla1["), "references to cells, as LibreOffice understands");
+    // References to cells, as LibreOffice understands, and those to the table where only this program looks.
+    assert!(!content.split(" table:formula=\"").skip(1).any(|f| f.split('"').next().unwrap().contains("Tabla1[")), "{content}");
+    assert!(content.contains(" ro:structured=\"") && content.contains(" table:formula=\"of:=SUM([.$B$2:.$B$5])\""), "{content}");
     let h = &l.sheets[0];
     let t = &h.tables[0];
     assert_eq!((t.name.as_str(), t.range, t.totals, t.columns.clone()), ("Tabla1", Range::read("A1:B6").unwrap(), true, vec!["Region".to_string(), "Ventas".into()]));
     assert_eq!((l.visible(h, 8, 0), l.visible(h, 5, 1), l.visible(h, 1, 4)), ("42".into(), "42".into(), "20".into()));
-    // The style stays as formats of the cells.
-    assert!(l.styles.style(h.style(0, 0)).fill.is_some());
+    // The style is that of the table again, and the cells have only their own format.
+    assert_eq!(t.style.as_deref(), Some("TableStyleMedium9"));
+    assert!(l.styles.style(h.style(0, 0)).fill.is_none());
+    assert_eq!(h.formula(8, 0).as_deref(), Some("SUM(Tabla1[Ventas])"));
 }
 
 #[test]

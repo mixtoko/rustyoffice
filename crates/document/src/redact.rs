@@ -179,7 +179,7 @@ fn marked_texts(d: &Document) -> Vec<String> {
 pub fn redact(d: &Document) -> Redacted {
     let mut doc = d.clone();
     let texts = marked_texts(d);
-    let mut w = Walk { secrets: Secrets::new(texts.iter().map(|s| s.as_str())), covered: 0, notes: HashSet::new() };
+    let mut w = Walk { secrets: Secrets::new(texts.iter().map(|s| s.as_str())), covered: 0, notes: HashSet::new(), chains: HashSet::new() };
     doc.comments.clear();
     (doc.show_changes, doc.track_changes, doc.has_changes, doc.forms) = (false, false, false, false);
     for s in &mut doc.sections {
@@ -202,6 +202,7 @@ pub fn redact(d: &Document) -> Redacted {
         let all = w.notes.contains(&i);
         w.blocks(&mut doc.notes[i].blocks, all, 0);
     }
+    w.cover_chains(&mut doc);
     let f = &mut doc.field_data;
     for s in [&mut f.title, &mut f.subject, &mut f.author] {
         if w.secrets.touch(s) {
@@ -231,11 +232,62 @@ struct Walk {
     covered: usize,
     /// Notes whose reference was marked.
     notes: HashSet<usize>,
+    /// Chains of text boxes with some of them covered whole: see `cover_chains`.
+    chains: HashSet<u32>,
 }
+/// The chains with some text box in a drawing that is going to be covered.
+fn chains_in(d: &Drawing, o: &mut HashSet<u32>) {
+    match d {
+        Drawing::Rect { blocks, linked, .. } => {
+            o.extend(linked.map(|l| l.id));
+            chains_in_blocks(blocks, o);
+        }
+        Drawing::Group(v) => v.iter().for_each(|x| chains_in(&x.1, o)),
+        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => chains_in(d, o),
+        Drawing::Art(a) => a.inside.iter().for_each(|d| chains_in(d, o)),
+        Drawing::Image { .. } | Drawing::Figure { inside: None, .. } | Drawing::Chart(_) | Drawing::Label(_) | Drawing::Stub(_) | Drawing::Line { .. } => {}
+    }
+}
+fn chains_in_blocks(v: &[Block], o: &mut HashSet<u32>) {
+    for b in v {
+        match b {
+            Block::Paragraph(p) => p.chunks.iter().for_each(|t| if let RunContent::Object(x) = &t.content { chains_in(&x.drawing, o) }),
+            Block::Table(t) => t.rows.iter().flat_map(|r| &r.cells).for_each(|c| chains_in_blocks(&c.blocks, o)),
+        }
+    }
+}
+/// The drawings of some blocks, one by one and before what is inside them.
+fn each_drawing(v: &mut [Block], f: &mut dyn FnMut(&mut Drawing)) {
+    fn inside(d: &mut Drawing, f: &mut dyn FnMut(&mut Drawing)) {
+        f(d);
+        match d {
+            Drawing::Rect { blocks, .. } => each_drawing(blocks, f),
+            Drawing::Group(v) => v.iter_mut().for_each(|x| inside(&mut x.1, f)),
+            Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => inside(d, f),
+            Drawing::Art(a) => a.inside.iter_mut().for_each(|d| inside(d, f)),
+            _ => {}
+        }
+    }
+    for b in v {
+        match b {
+            Block::Paragraph(p) => {
+                for t in &mut p.chunks {
+                    if let RunContent::Object(x) = &mut t.content {
+                        inside(&mut Arc::make_mut(x).drawing, f);
+                    }
+                }
+            }
+            Block::Table(t) => t.rows.iter_mut().flat_map(|r| &mut r.cells).for_each(|c| each_drawing(&mut c.blocks, f)),
+        }
+    }
+}
+/// Passes looking for more chains, one box inside another, before all of them are covered.
+const MAX_ROUNDS: usize = 20;
 impl Walk {
     fn blocks(&mut self, v: &mut Vec<Block>, all: bool, depth: usize) {
         if depth > MAX_DEPTH {
             // Nobody has looked at it: it does not go.
+            chains_in_blocks(v, &mut self.chains);
             v.clear();
             return;
         }
@@ -340,9 +392,33 @@ impl Walk {
         let prop = PropC { background: Some(0), color: Some(0), underline: None, underline_color: None, overline: None, strike: false, double_strike: false, small_caps: false, position: 0, raise: 0., char_spacing: 0., link: None, ..(*p).clone() };
         o.push(Run { prop: Arc::new(prop), content: RunContent::Text(vec![BLOCK; n.div_ceil(8)].join(" ")) });
     }
+    /// Text boxes whose text goes on from one to the next: the first one has all of it, and what
+    /// each one shows is not known until the lines are made. If one of them is covered, its text
+    /// would be seen in the next one, or go in the file out of sight: all of them are.
+    fn cover_chains(&mut self, doc: &mut Document) {
+        let mut done = 0;
+        for round in 0.. {
+            if self.chains.len() == done {
+                break;
+            }
+            done = self.chains.len();
+            let (chains, covered) = (&mut self.chains, &mut self.covered);
+            let mut f = |d: &mut Drawing| {
+                if matches!(d, Drawing::Rect { linked: Some(l), .. } if round >= MAX_ROUNDS || chains.contains(&l.id)) {
+                    chains_in(d, chains);
+                    *covered += 1;
+                    *d = black();
+                }
+            };
+            doc.sections.iter_mut().for_each(|s| each_drawing(&mut s.blocks, &mut f));
+            doc.sections.iter_mut().flat_map(|s| s.headers.iter_mut().chain(&mut s.footers).flatten()).for_each(|z| each_drawing(Arc::make_mut(z).as_mut_slice(), &mut f));
+            doc.notes.iter_mut().for_each(|n| each_drawing(&mut n.blocks, &mut f));
+        }
+    }
     fn object(&mut self, mut x: Object, whole: bool, depth: usize) -> Object {
         if whole {
             self.covered += 1;
+            chains_in(&x.drawing, &mut self.chains);
             (x.drawing, x.alt) = (black(), String::new());
             return x;
         }
@@ -363,6 +439,7 @@ impl Walk {
         };
         if depth > MAX_DEPTH || said.is_some_and(|s| self.secrets.within(&s)) {
             self.covered += 1;
+            chains_in(d, &mut self.chains);
             *d = black();
             return;
         }
@@ -385,7 +462,7 @@ impl Walk {
     }
 }
 fn black() -> Drawing {
-    Drawing::Rect { blocks: vec![], background: Some(0), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false }
+    Drawing::Rect { blocks: vec![], background: Some(0), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None }
 }
 /// Without the `\u{ad}` that debugging writes for what cannot be seen.
 fn undebugged(s: &str) -> String {
@@ -535,7 +612,7 @@ mod tests {
             n
         };
         assert_eq!((count(&e.doc), count(&redact(&e.doc).doc)), (2, 1));
-        let mut w = Walk { secrets: Secrets::new(["zoraida"]), covered: 0, notes: HashSet::new() };
+        let mut w = Walk { secrets: Secrets::new(["zoraida"]), covered: 0, notes: HashSet::new(), chains: HashSet::new() };
         for (d, gone) in [(Drawing::Stub("ventasZoraida2".into()), true), (Drawing::Stub("ventas".into()), false)] {
             let mut d = d;
             w.drawing(&mut d, 0);
@@ -551,11 +628,11 @@ mod tests {
             s
         };
         assert_eq!(text(&blocks), "Zoraida y zoraida");
-        let bbox = || Box::new(Drawing::Rect { blocks: blocks.clone(), background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false });
+        let bbox = || Box::new(Drawing::Rect { blocks: blocks.clone(), background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None });
         let figure = Drawing::Figure { geometry: "rect".into(), background: None, border: None, inside: Some(bbox()) };
         for d in [*bbox(), Drawing::Grows(bbox()), Drawing::Turned(bbox(), 1), Drawing::Washout(bbox()), figure, Drawing::Group(vec![([0.; 4], Drawing::Grows(bbox()))])] {
             let mut d = d;
-            let mut w = Walk { secrets: Secrets::new(["zoraida"]), covered: 0, notes: HashSet::new() };
+            let mut w = Walk { secrets: Secrets::new(["zoraida"]), covered: 0, notes: HashSet::new(), chains: HashSet::new() };
             w.drawing(&mut d, 0);
             assert!(w.covered == 2 && !format!("{d:?}").to_lowercase().contains("zoraida"), "{d:?}");
         }

@@ -4,6 +4,10 @@ use ooxml::tree::escape;
 use ooxml::xml::Node;
 use std::collections::HashMap;
 
+mod blanks;
+pub use blanks::{code, style};
+use blanks::BLANK;
+
 /// Most common languages: (language, country, Windows LCID).
 const LOCALES: &[(&str, &str, u32)] = &[
     ("es", "ES", 0x0C0A),
@@ -93,8 +97,14 @@ fn color_excel(c: &str) -> Option<&'static str> {
 
 /// Literal text in an Excel code.
 fn literal(t: &str, o: &mut String, pct: bool, date: bool) {
-    for ch in t.chars() {
+    let mut letters = t.chars();
+    while let Some(ch) = letters.next() {
         match ch {
+            BLANK => {
+                // A quote would join those of the texts around.
+                let c = letters.next().filter(|c| *c != '"');
+                o.extend(c.map_or([' ', ' '], |c| ['_', c]).into_iter().take(1 + usize::from(c.is_some())));
+            }
             '%' if pct => o.push('%'),
             '/' if date => o.push('/'),
             ' ' | '-' | '(' | ')' | ':' | '+' | '$' | '€' | '£' | '¥' => o.push(ch),
@@ -181,9 +191,14 @@ fn section(n: &Node) -> Option<String> {
                 let d = num("decimal-places").unwrap_or(0).min(30);
                 let m = num("min-decimal-places").unwrap_or(d).min(d);
                 let mut e = whole(num("min-integer-digits").unwrap_or(1).min(30), h.attr("grouping") == Some("true"));
+                // Those of the integer part that are blank instead of a zero.
+                let blank = num("max-blank-integer-digits").unwrap_or(0).min(30);
+                if blank > 0 {
+                    e = e.chars().scan(0, |n, c| { let q = c == '0' && *n < blank; *n += usize::from(q); Some(if q { '?' } else { c }) }).collect();
+                }
                 // Text placed among the digits (`number:embedded-text`).
                 let mut embedded: Vec<(usize, String)> =
-                    h.all_items("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, t.text.clone()))).collect();
+                    h.all_items("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, blanks::read(t)))).collect();
                 embedded.light_sort_by_key(|x| std::cmp::Reverse(x.0));
                 embedded.retain(|x| x.0 <= 30);
                 // The first text has a digit before it: what does not fit goes there, not after it.
@@ -192,13 +207,13 @@ fn section(n: &Node) -> Option<String> {
                     e = widen(&e, embedded.first().map_or(0, |x| x.0 + 1).max(if indian { 6 } else { 0 }), groups);
                 }
                 for (p, t) in embedded {
-                    let digits = e.chars().filter(|c| matches!(c, '0' | '#')).count();
+                    let digits = e.chars().filter(|c| matches!(c, '0' | '#' | '?')).count();
                     if p <= digits {
                         // Position counting digits from the right.
                         let mut views = 0;
                         let mut cut = 0;
                         for (i, c) in e.char_indices().rev() {
-                            if matches!(c, '0' | '#') {
+                            if matches!(c, '0' | '#' | '?') {
                                 views += 1;
                             }
                             if views == p {
@@ -220,7 +235,7 @@ fn section(n: &Node) -> Option<String> {
                 if d > 0 {
                     o.push('.');
                     o.push_str(&"0".repeat(m));
-                    o.push_str(&"#".repeat(d - m));
+                    o.push_str(&if h.attr("decimal-replacement") == Some(" ") { "?" } else { "#" }.repeat(d - m));
                 }
                 match h.num::<f64>("display-factor") {
                     Some(f) if (f - 1000.).abs() < 0.5 => o.push(','),
@@ -256,7 +271,7 @@ fn section(n: &Node) -> Option<String> {
                 }
                 found_any = true;
             }
-            "text" => literal(&h.text, &mut o, pct, date),
+            "text" => literal(&blanks::read(h), &mut o, pct, date),
             "currency-symbol" => {
                 let s = h.text.trim();
                 let lcid = lcid(h.attr("language"), h.attr("country")).map(|l| format!("-{l:X}")).unwrap_or_default();
@@ -347,8 +362,9 @@ pub enum Class {
 #[derive(Clone, Debug, PartialEq)]
 enum Piece {
     Lit(String),
-    /// `places`: all the digits of the integer part, 0 for General.
-    Digits { int_part: usize, places: usize, groups: bool, dec: usize, min_dec: usize, factor: u32 },
+    /// `places`: all the digits of the integer part, 0 for General. `blank`: those of the integer
+    /// part that leave their room when they are not there (`?`), and whether the decimals do.
+    Digits { int_part: usize, places: usize, groups: bool, dec: usize, min_dec: usize, factor: u32, blank: (usize, bool) },
     /// `step`: the exponent is a multiple of it. `minus`: it only has a sign below zero (`E-`).
     Scientific { int_part: usize, step: usize, dec: usize, exp: usize, minus: bool },
     Fraction { int_part: Option<usize>, num: usize, den: Result<u32, usize> },
@@ -370,6 +386,8 @@ struct Section {
     indian: Option<u32>,
     /// Language of the names of its months and days.
     language: Option<u32>,
+    /// The long date of the system (`[$-F800]`).
+    system: bool,
 }
 
 fn split(c: &str) -> Vec<String> {
@@ -399,7 +417,7 @@ fn split(c: &str) -> Vec<String> {
 }
 
 fn parse_section(s: &str) -> Section {
-    let mut x = Section { color: None, cond: None, pieces: vec![], pct: false, elapsed_hours: false, indian: None, language: None };
+    let mut x = Section { color: None, cond: None, pieces: vec![], pct: false, elapsed_hours: false, indian: None, language: None, system: false };
     let c: Vec<char> = s.chars().collect();
     let mut i = 0;
     let mut lit = String::new();
@@ -429,8 +447,11 @@ fn parse_section(s: &str) -> Section {
                 i += 2;
                 continue;
             }
+            BLANK => {}
             '_' => {
-                lit.push(' ');
+                if let Some(n) = c.get(i + 1).filter(|n| **n != BLANK) {
+                    lit.extend([BLANK, *n]);
+                }
                 i += 2;
                 continue;
             }
@@ -454,6 +475,11 @@ fn parse_section(s: &str) -> Section {
                         x.pieces.push(Piece::Currency(symbol.into(), lcid));
                     } else if ooxml::format::indian_locale(loc) {
                         x.indian = Some(lcid.unwrap_or(0x4009));
+                    } else if lcid == Some(0xF800) || loc.eq_ignore_ascii_case("x-sysdate") {
+                        x.system = true;
+                    } else if lcid == Some(0xF400) || loc.eq_ignore_ascii_case("x-systime") {
+                        // The time of the system: ODF can only say one, that seen here.
+                        return parse_section("h:mm:ss");
                     } else {
                         x.language = lcid.or_else(|| loc.split_once('-').and_then(|(l, c)| self::lcid(Some(l), Some(c))));
                     }
@@ -530,7 +556,7 @@ fn parse_section(s: &str) -> Section {
                     let rep = c[i..].iter().take_while(|k| k.to_ascii_lowercase() == l).count();
                     if l == 'g' && c[i..].iter().collect::<String>().to_ascii_lowercase().starts_with("general") {
                         flush_literal(&mut lit, &mut x.pieces);
-                        x.pieces.push(Piece::Digits { int_part: 1, places: 0, groups: false, dec: 0, min_dec: 0, factor: 0 });
+                        x.pieces.push(Piece::Digits { int_part: 1, places: 0, groups: false, dec: 0, min_dec: 0, factor: 0, blank: (0, false) });
                         i += 7;
                         continue;
                     }
@@ -611,7 +637,7 @@ fn block(b: &str) -> Piece {
     let factor = b.len() - b.trim_end_matches(',').len();
     let b = b.trim_end_matches(',');
     let (int_part, dec) = b.split_once('.').unwrap_or((b, ""));
-    Piece::Digits { int_part: zeros(int_part), places: count(int_part), groups: int_part.contains(','), dec: count(dec), min_dec: zeros(dec), factor: factor as u32 }
+    Piece::Digits { int_part: zeros(int_part), places: count(int_part), groups: int_part.contains(','), dec: count(dec), min_dec: zeros(dec), factor: factor as u32, blank: (int_part.matches('?').count(), dec.ends_with('?')) }
 }
 
 impl Section {
@@ -639,7 +665,7 @@ impl Section {
             Class::Hour
         } else if self.pct {
             Class::Percent
-        } else if self.pieces.iter().any(|p| matches!(p, Piece::Lit(l) if l.contains(['€', '$', '£', '¥']))) {
+        } else if self.pieces.iter().any(|p| matches!(p, Piece::Lit(l) if blanks::seen(l).contains(['€', '$', '£', '¥']))) {
             Class::Currency
         } else {
             Class::Number
@@ -672,7 +698,17 @@ pub fn to_odf(name: &str, code: &str) -> Option<String> {
     for s in &mut secs {
         // With only a colour or a condition, the number is shown as it is.
         if s.pieces.is_empty() && (s.color.is_some() || s.cond.is_some()) {
-            s.pieces.push(Piece::Digits { int_part: 1, places: 0, groups: false, dec: 0, min_dec: 0, factor: 0 });
+            s.pieces.push(Piece::Digits { int_part: 1, places: 0, groups: false, dec: 0, min_dec: 0, factor: 0, blank: (0, false) });
+        }
+    }
+    // In the section of zero the digits that leave their room are never there.
+    if secs.iter().all(|s| s.cond.is_none()) {
+        for p in secs.iter_mut().skip(2).take(1).flat_map(|s| &mut s.pieces) {
+            if let Piece::Digits { int_part: 0, places, dec: 0, blank: (n, _), .. } = p {
+                if *n > 0 && *n == *places {
+                    *p = Piece::Lit([BLANK, '0'].iter().collect::<String>().repeat(*n));
+                }
+            }
         }
     }
     let explicit = secs.iter().any(|s| s.cond.is_some());
@@ -717,19 +753,19 @@ fn lang(lcid: u32) -> Option<(&'static str, &'static str)> {
 /// with how many digits it has to its right. `None` if there is nothing among the digits.
 fn embedded(p: &[Piece]) -> Option<(Piece, Vec<(usize, &str)>, usize)> {
     let mut texts: Vec<(usize, &str)> = vec![];
-    let Some(&Piece::Digits { mut int_part, mut places, mut groups, mut dec, mut min_dec, mut factor }) = p.first() else { return None };
+    let Some(&Piece::Digits { mut int_part, mut places, mut groups, mut dec, mut min_dec, mut factor, mut blank }) = p.first() else { return None };
     let mut used = 1;
-    while let (true, [Piece::Lit(t), Piece::Digits { int_part: i, places: n, groups: g, dec: d, min_dec: m, factor: f }, ..]) = (places > 0 && dec == 0 && factor == 0, &p[used..]) {
+    while let (true, [Piece::Lit(t), Piece::Digits { int_part: i, places: n, groups: g, dec: d, min_dec: m, factor: f, blank: b }, ..]) = (places > 0 && dec == 0 && factor == 0, &p[used..]) {
         if *n == 0 {
             break;
         }
         texts.iter_mut().for_each(|x| x.0 += n);
         texts.push((*n, t));
         (int_part, places, groups) = (int_part + i, places + n, groups || *g);
-        (dec, min_dec, factor) = (*d, *m, *f);
+        (dec, min_dec, factor, blank) = (*d, *m, *f, (blank.0 + b.0, b.1));
         used += 2;
     }
-    (!texts.is_empty()).then_some((Piece::Digits { int_part, places, groups, dec, min_dec, factor }, texts, used))
+    (!texts.is_empty()).then_some((Piece::Digits { int_part, places, groups, dec, min_dec, factor, blank }, texts, used))
 }
 
 fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)]) {
@@ -748,6 +784,9 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
         o.push_str(&format!(" number:language=\"{l}\" number:country=\"{c}\""));
     } else if let (Class::Date, Some((l, c))) = (class, s.language.and_then(lang)) {
         o.push_str(&format!(" number:language=\"{l}\" number:country=\"{c}\""));
+    }
+    if s.system && class == Class::Date {
+        o.push_str(" number:automatic-order=\"true\" number:format-source=\"language\"");
     }
     if s.elapsed_hours {
         o.push_str(" number:truncate-on-overflow=\"false\"");
@@ -769,7 +808,8 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
     let mut text = String::new();
     let close = |o: &mut String, t: &mut String| {
         if !t.is_empty() {
-            o.push_str(&format!("<number:text>{}</number:text>", escape(t)));
+            let (blank, x) = blanks::odf(t);
+            o.push_str(&format!("<number:text{blank}>{x}</number:text>"));
             t.clear();
         }
     };
@@ -802,9 +842,15 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
                 o.push_str("<number:number number:min-integer-digits=\"1\"/>");
                 number_done = true;
             }
-            Piece::Digits { int_part, groups, dec, min_dec, factor, .. } if !number_done && !matches!(class, Class::Date | Class::Hour | Class::Text) => {
+            Piece::Digits { int_part, groups, dec, min_dec, factor, blank, .. } if !number_done && !matches!(class, Class::Date | Class::Hour | Class::Text) => {
                 close(o, &mut text);
-                o.push_str(&format!("<number:number number:decimal-places=\"{dec}\" number:min-decimal-places=\"{min_dec}\" number:min-integer-digits=\"{int_part}\""));
+                o.push_str(&format!("<number:number number:decimal-places=\"{dec}\" number:min-decimal-places=\"{min_dec}\" number:min-integer-digits=\"{}\"", int_part + blank.0));
+                if blank.0 > 0 {
+                    o.push_str(&format!(" loext:max-blank-integer-digits=\"{}\"", blank.0));
+                }
+                if blank.1 {
+                    o.push_str(" number:decimal-replacement=\" \"");
+                }
                 if *groups {
                     o.push_str(" number:grouping=\"true\"");
                 }
@@ -816,7 +862,8 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
                 } else {
                     o.push('>');
                     for (n, t) in among {
-                        o.push_str(&format!("<number:embedded-text number:position=\"{n}\">{}</number:embedded-text>", escape(t)));
+                        let (blank, x) = blanks::odf(t);
+                        o.push_str(&format!("<number:embedded-text number:position=\"{n}\"{blank}>{x}</number:embedded-text>"));
                     }
                     o.push_str("</number:number>");
                 }

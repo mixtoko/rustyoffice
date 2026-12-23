@@ -14,7 +14,12 @@ mod shapes;
 /// The line between columns.
 const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
+
+fn change_info(author: &str, date: &str) -> String {
+    let date = if date.is_empty() { "1970-01-01T00:00:00" } else { date };
+    format!("<office:change-info><dc:creator>{}</dc:creator><dc:date>{}</dc:date></office:change-info>", xml_escape(author), xml_escape(date))
+}
 
 /// Automatic styles without repeats: the same formatting gets the same name.
 #[derive(Default)]
@@ -43,7 +48,7 @@ impl Pool {
             return Some(n.clone());
         }
         let n = format!("N{}", self.n + 1);
-        let xml = if code == super::user_fields::BOOLEAN { format!("<number:boolean-style style:name=\"{n}\"><number:boolean/></number:boolean-style>") } else { crate::sheets::numbers::to_odf(&n, code)? };
+        let xml = if code == super::user_fields::BOOLEAN { format!("<number:boolean-style style:name=\"{n}\"><number:boolean/></number:boolean-style>") } else { crate::sheets::numbers::style(&n, code)? };
         self.xml.push_str(&xml);
         self.n += 1;
         self.keys.insert(key, n.clone());
@@ -136,6 +141,7 @@ struct OdtWriter<'a> {
     next_change: u32,
     media: HashMap<usize, String>,
     next_frame: u32,
+    linked: Option<super::linked::Names>,
     /// Notes with cross-references to their number.
     pointed_notes: HashMap<String, bool>,
     /// MathML of each formula object, in order.
@@ -161,6 +167,10 @@ struct OdtWriter<'a> {
     label_styles: String,
     labels: u32,
     insertion: Option<u32>,
+    /// Tables with text around them that wait for the paragraph they hang from.
+    floating: String,
+    /// What goes right inside the next paragraph, at its start and at its end.
+    around: (String, String),
     /// Width and height of the text area of the page whose headers are being written.
     area: (f32, f32),
     indents: Indents,
@@ -221,6 +231,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_change: 1,
         media: HashMap::new(),
         next_frame: 1,
+        linked: None,
         pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
@@ -239,6 +250,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         label_styles: String::new(),
         labels: 0,
         insertion: None,
+        floating: String::new(),
+        around: Default::default(),
         area: (481.9, 728.5),
         indents: Indents::new(d, To::Odf),
         standard: None,
@@ -305,7 +318,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             b = p + &b;
         }
         if columns {
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns></style:section-properties>", s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
+            // As in Word: only when something goes on below, on the same page.
+            let balanced = d.sections.get(i + 1).is_some_and(|n| n.continuous);
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"{}\"><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns></style:section-properties>", !balanced, s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
             let name = match whole {
                 Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
                 None => {
@@ -978,7 +993,7 @@ impl OdtWriter<'_> {
                 o.push_str("</text:list>");
             }
         };
-        for b in bs {
+        for (k, b) in bs.iter().enumerate() {
             let of_style = match b {
                 Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
                 _ => None,
@@ -992,6 +1007,7 @@ impl OdtWriter<'_> {
                 open_call = None;
                 match b {
                     Block::P(p) => self.paragraph(p, o),
+                    Block::T(t) if super::floating_tables::hangs(bs, k) => self.floating_table(t),
                     Block::T(t) => self.table(t, o),
                     Block::Index(x) => self.index(x, o),
                     Block::Open(s) => self.open_section(s, o),
@@ -1051,6 +1067,18 @@ impl OdtWriter<'_> {
     fn paragraph(&mut self, p: &Paragraph, o: &mut String) {
         let chunks = p.chunks();
         let n = chunks.len();
+        self.around = (std::mem::take(&mut self.floating), String::new());
+        if let Some(b) = &p.before {
+            let mut pp = b.pp.clone();
+            self.indents.paragraph(self.d, &mut pp, b.style.as_deref().or(self.standard.as_deref()), p.list.as_ref());
+            let style = b.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+            let ((a, h), tp) = (self.para_props(&pp, None), super::typography::odt_hyphens(&pp));
+            let tp = if tp.is_empty() { String::new() } else { format!("<style:text-properties{tp}/>") };
+            let name = self.pool().set("paragraph", "P", Some(&style), "", &format!("<style:paragraph-properties{a}>{h}</style:paragraph-properties>{tp}"));
+            let n = self.format_change(&format!(" ro:paragraph-style=\"{}\"", xml_escape(&name)), &b.author, &b.date);
+            let _ = write!(self.around.0, "<text:change-start text:change-id=\"ct{n}\"/>");
+            self.around.1 = format!("<text:change-end text:change-id=\"ct{n}\"/>");
+        }
         for (k, (before, ins, after)) in chunks.into_iter().enumerate() {
             let mut pp = p.pp.clone();
             let before = before.or(self.brk.take());
@@ -1109,7 +1137,10 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<text:p text:style-name=\"{}\"{marker}>", xml_escape(&name));
             }
         }
+        let (start, end) = std::mem::take(&mut self.around);
+        o.push_str(&start);
         self.inline(ins, o);
+        o.push_str(&end);
         o.push_str(if outline.is_some() { "</text:h>" } else { "</text:p>" });
     }
 
@@ -1161,6 +1192,28 @@ impl OdtWriter<'_> {
             }
         }
     }
+    /// The region of a tracked change of format, with its number.
+    fn format_change(&mut self, before: &str, author: &str, date: &str) -> u32 {
+        let n = self.next_change;
+        self.next_change += 1;
+        let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:format-change{before}>{}</text:format-change></text:changed-region>", change_info(author, date));
+        n
+    }
+    /// A table with text around it goes in a frame, as LibreOffice does it.
+    fn floating_table(&mut self, t: &Table) {
+        let Some(f) = &t.float else { return };
+        let (props, attrs) = Self::placement(Some(&f.anchor()));
+        self.frame_style = true;
+        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props} fo:padding=\"0pt\" fo:border=\"none\" fo:background-color=\"transparent\" draw:fill=\"none\"/>"));
+        let n = self.next_frame;
+        self.next_frame += 1;
+        let width = t.width.unwrap_or(t.columns.iter().sum()).max(1.);
+        let saved = (self.master_page.take(), self.brk.take());
+        let mut b = String::new();
+        self.table(t, &mut b);
+        (self.master_page, self.brk) = saved;
+        let _ = write!(self.floating, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Tabla{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{b}</draw:text-box></draw:frame>", pt(width));
+    }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
         let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
         if pc.empty() {
@@ -1175,6 +1228,7 @@ impl OdtWriter<'_> {
         let mut open = super::forms::Open::default();
         // Open deletion: number, author and date, deleted text and its space state.
         let mut deleted: Option<(u32, String, String, bool)> = None;
+        let mut formatted = None;
         let mut i = 0;
         while i < ins.len() {
             let x = &ins[i];
@@ -1463,8 +1517,7 @@ impl OdtWriter<'_> {
                 Ins::ChangeStart { id: _, kind, author, date } => {
                     let n = self.next_change;
                     self.next_change += 1;
-                    let date = if date.is_empty() { "1970-01-01T00:00:00".to_string() } else { date.clone() };
-                    let info = format!("<office:change-info><dc:creator>{}</dc:creator><dc:date>{}</dc:date></office:change-info>", xml_escape(author), xml_escape(&date));
+                    let info = change_info(author, date);
                     match kind {
                         ChangeKind::Insertion => {
                             let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:insertion>{info}</text:insertion></text:changed-region>");
@@ -1475,6 +1528,25 @@ impl OdtWriter<'_> {
                             let _ = write!(o, "<text:change text:change-id=\"ct{n}\"/>");
                             deleted = Some((n, info, String::new(), true));
                         }
+                    }
+                }
+                // What is deleted has no format.
+                Ins::FormatStart(f) if deleted.is_none() => {
+                    let before = match &f.before {
+                        Some((s, pc)) => {
+                            let name = self.text_style_name(s.as_deref(), pc).unwrap_or_else(|| self.pool().set("text", "T", None, "", "<style:text-properties/>"));
+                            format!(" loext:style-name=\"{}\"", xml_escape(&name))
+                        }
+                        None => String::new(),
+                    };
+                    let n = self.format_change(&before, &f.author, &f.date);
+                    let _ = write!(o, "<text:change-start text:change-id=\"ct{n}\"/>");
+                    formatted = Some(n);
+                }
+                Ins::FormatStart(_) => {}
+                Ins::FormatEnd => {
+                    if let Some(n) = formatted.take() {
+                        let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
                     }
                 }
                 Ins::ChangeEnd(_) => {
@@ -1596,7 +1668,12 @@ impl OdtWriter<'_> {
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(c.anchor.as_ref(), n);
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\"{} draw:z-index=\"{z}\"><draw:text-box{}>", pt(c.width), if c.grows { String::new() } else { format!(" svg:height=\"{}\"", pt(c.height)) }, if c.grows { format!(" fo:min-height=\"{}\"", pt(c.height)) } else { String::new() });
+        let d = self.d;
+        let link = c.link.and_then(|l| self.linked.get_or_insert_with(|| super::linked::Names::of(d)).next(l));
+        let grows = c.grows && link.is_none();
+        let (name, next) = link.unwrap_or_else(|| (format!("Cuadro{n}"), None));
+        let next = next.map_or(String::new(), |n| format!(" draw:chain-next-name=\"{n}\""));
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{name}\"{attrs} svg:width=\"{}\"{} draw:z-index=\"{z}\"><draw:text-box{next}{}>", pt(c.width), if grows { String::new() } else { format!(" svg:height=\"{}\"", pt(c.height)) }, if grows { format!(" fo:min-height=\"{}\"", pt(c.height)) } else { String::new() });
         let saved = (self.master_page.take(), self.brk.take());
         let mut b = String::new();
         self.blocks(&c.blocks, &mut b);
@@ -1688,7 +1765,9 @@ impl OdtWriter<'_> {
             Some(Align::Right) => "right",
             _ => "left",
         };
-        let mut props = format!("{} style:width=\"{}\" table:align=\"{align}\"", t.percent.map(|p| format!(" style:rel-width=\"{}%\"", p.round().max(1.))).unwrap_or_default(), pt(width));
+        // In its frame, the share of the text would be that of the frame.
+        let percent = t.percent.filter(|_| t.float.is_none());
+        let mut props = format!("{} style:width=\"{}\" table:align=\"{align}\"", percent.map(|p| format!(" style:rel-width=\"{}%\"", p.round().max(1.))).unwrap_or_default(), pt(width));
         for (k, v) in ["top", "bottom"].iter().zip(t.space) {
             if v > 0. {
                 let _ = write!(props, " fo:margin-{k}=\"{}\"", pt(v));
@@ -1699,6 +1778,9 @@ impl OdtWriter<'_> {
         }
         if let Some(f) = &t.background {
             let _ = write!(props, " fo:background-color=\"#{f}\"");
+        }
+        if let Some(s) = t.cell_spacing {
+            let _ = write!(props, " ro:cell-spacing=\"{}\"", pt(s));
         }
         if t.rtl {
             props.push_str(" style:writing-mode=\"rl-tb\"");
@@ -1715,7 +1797,7 @@ impl OdtWriter<'_> {
         }
         let mp = master_page.map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
         let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}/>"));
-        let _ = write!(o, "<table:table table:name=\"Tabla{n}\" table:style-name=\"{st}\">");
+        let _ = write!(o, "<table:table table:name=\"Tabla{n}\" table:style-name=\"{st}\"{}>", t.float.as_ref().map(|f| f.odf(t.percent)).unwrap_or_default());
         for (k, v) in [("title", &t.title), ("desc", &t.description)] {
             if !v.is_empty() {
                 let _ = write!(o, "<table:{k}>{}</table:{k}>", xml_escape(v));

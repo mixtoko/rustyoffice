@@ -66,7 +66,7 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
         color: 0x1A6FD4,
         categories: "Office;WordProcessor;",
         words: "word;docx;odt;rtf;texto;documento;carta;",
-        extensions: &["docx", "docm", "dotx", "dotm", "odt", "ott", "fodt", "doc", "dot", "rtf"],
+        extensions: &["docx", "docm", "dotx", "dotm", "odt", "ott", "fodt", "odm", "doc", "dot", "rtf"],
         mime: &[
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
@@ -75,6 +75,7 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
             "application/vnd.oasis.opendocument.text",
             "application/vnd.oasis.opendocument.text-template",
             "application/vnd.oasis.opendocument.text-flat-xml",
+            "application/vnd.oasis.opendocument.text-master",
             "application/msword",
             "application/msword-template",
             "application/rtf",

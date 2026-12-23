@@ -45,6 +45,8 @@ struct L<'b, 'p> {
     said: HashMap<String, std::rc::Rc<(PropP, PropC)>>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
     indent_of_text: bool,
+    /// The last tracked change of format, while text may go on with it.
+    last_format: Option<FormatChange>,
     tables: usize,
     abstract_nums: HashMap<String, usize>,
     /// numId → list, changed start values and whether it has its own numbering.
@@ -104,6 +106,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         default_table: None,
         said: HashMap::new(),
         indent_of_text: true,
+        last_format: None,
         tables: 0,
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
@@ -658,6 +661,9 @@ impl L<'_, '_> {
             }
         }
         let continuous = val(s, "w:type") == Some("continuous");
+        if s.child("w:sectPrChange").is_some() {
+            self.doc.warn(FORMAT_CHANGES);
+        }
         p.side = match val(s, "w:type") {
             Some("oddPage") => Some(true),
             Some("evenPage") => Some(false),
@@ -692,7 +698,8 @@ impl L<'_, '_> {
                 }
                 // Word needs a paragraph to close the section after a table or a named section; that one is not visible.
                 let only_closer = s.is_some() && p.ins.is_empty() && match blocks.last() {
-                    Some(Block::T(_)) => true,
+                    // One with text around it hangs from the next paragraph.
+                    Some(Block::T(t)) => t.float.is_none(),
                     Some(Block::Close(_)) => super::named_sections::any_visible(&*blocks),
                     _ => false,
                 };
@@ -808,11 +815,18 @@ impl L<'_, '_> {
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
+                if m.child("w:rPrChange").is_some() {
+                    self.doc.warn(FORMAT_CHANGES);
+                }
             }
-            if pr.child("w:pPrChange").is_some() {
-                self.doc.warn(FORMAT_CHANGES);
+            if let Some(x) = pr.child("w:pPrChange") {
+                r.before = self.paragraph_change(pr, x);
+                if r.before.is_none() {
+                    self.doc.warn(FORMAT_CHANGES);
+                }
             }
         }
+        self.last_format = None;
         if r.style.is_none() {
             r.style = self.default_style.clone();
         }
@@ -930,11 +944,52 @@ impl L<'_, '_> {
         }
     }
 
-    fn run(&mut self, r: &E, o: &mut Vec<Ins>) {
-        let (style, pc) = r.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default();
-        if r.child("w:rPr").is_some_and(|x| x.child("w:rPrChange").is_some()) {
-            self.doc.warn(FORMAT_CHANGES);
+    /// What a paragraph was like before a tracked change, if it is only its format.
+    fn paragraph_change(&mut self, now: &E, x: &E) -> Option<Box<ParagraphChange>> {
+        let was = x.child("w:pPr");
+        let list = |p: Option<&E>| p.and_then(|p| p.child("w:numPr")).map(|n| (val(n, "w:numId").map(String::from), val(n, "w:ilvl").unwrap_or("0").to_string()));
+        if list(Some(now)) != list(was) {
+            return None;
         }
+        let style = was.and_then(|p| val(p, "w:pStyle")).map(String::from).or_else(|| self.default_style.clone());
+        let mut pp = was.map(para_props_of).unwrap_or_default();
+        if pp.tabs.is_some() {
+            let of_style = style.as_ref().and_then(|s| self.tabs.get(s)).or(self.doc.default_pp.tabs.as_ref());
+            add_tabs(&mut pp.tabs, of_style.map_or(&[], |t| t));
+        }
+        let (author, date) = who(x);
+        Some(Box::new(ParagraphChange { author, date, style, pp }))
+    }
+    fn run(&mut self, r: &E, o: &mut Vec<Ins>) {
+        let Some(x) = r.child("w:rPr").and_then(|x| x.child("w:rPrChange")) else { return self.run_inside(r, o) };
+        let simple = |x: &E| match x.n.as_str() {
+            "w:br" => matches!(x.attr("w:type"), None | Some("textWrapping")),
+            n => matches!(n, "w:rPr" | "w:t" | "w:delText" | "w:tab" | "w:ptab" | "w:cr" | "w:noBreakHyphen" | "w:softHyphen" | "w:sym" | "w:lastRenderedPageBreak"),
+        };
+        if !self.fields.is_empty() || !r.elems().all(simple) {
+            self.doc.warn(FORMAT_CHANGES);
+            return self.run_inside(r, o);
+        }
+        let (author, date) = who(x);
+        let f = FormatChange { author, date, before: Some(x.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default()) };
+        // Word cuts the text in many pieces: those that go on with the same change are only one.
+        let goes_on = matches!(o.last(), Some(Ins::FormatEnd)) && self.last_format.as_ref() == Some(&f);
+        if goes_on {
+            o.pop();
+        } else {
+            o.push(Ins::FormatStart(Box::new(f.clone())));
+        }
+        let n = o.len();
+        self.run_inside(r, o);
+        if o.len() == n && !goes_on {
+            o.pop();
+            return;
+        }
+        o.push(Ins::FormatEnd);
+        self.last_format = Some(f);
+    }
+    fn run_inside(&mut self, r: &E, o: &mut Vec<Ins>) {
+        let (style, pc) = r.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default();
         for x in r.elems() {
             match x.n.as_str() {
                 "w:t" | "w:delText" => {
@@ -1236,19 +1291,25 @@ impl L<'_, '_> {
             return Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }));
         }
         if let Some(w) = gd.child("wps:wsp") {
-            if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]).filter(|_| shapes::is_text_box(w)) {
+            let text = w.path(&["wps:txbx", "w:txbxContent"]);
+            let link = super::linked::of_word(w);
+            if (text.is_some() || link.is_some_and(|l| l.seq > 0)) && shapes::is_text_box(w) {
                 let fields = std::mem::take(&mut self.fields);
-                let blocks = self.blocks(t);
+                let blocks = text.map(|t| self.blocks(t)).unwrap_or_default();
                 self.fields = fields;
                 let sp = w.child("wps:spPr");
-                let background = sp.and_then(|s| s.child("a:solidFill")).and_then(|f| f.child("a:srgbClr")).and_then(|c| c.attr("val")).map(|v| v.to_ascii_uppercase());
+                let fill = sp.and_then(|s| s.child("a:solidFill"));
+                let background = fill.and_then(|f| f.child("a:srgbClr")).and_then(|c| c.attr("val")).map(|v| v.to_ascii_uppercase()).or_else(|| self.theme_color(fill?));
                 let border = sp.and_then(|s| s.child("a:ln")).filter(|l| l.child("a:noFill").is_none() && l.child("a:solidFill").is_some()).map(|l| Border {
                     width: l.attr("w").and_then(emu).unwrap_or(0.75),
                     style: BorderStyle::Simple,
-                    color: l.find("a:srgbClr").and_then(|c| c.attr("val")).unwrap_or("000000").to_ascii_uppercase(),
+                    color: l.find("a:srgbClr").and_then(|c| c.attr("val")).map(|c| c.to_ascii_uppercase()).or_else(|| self.theme_color(l.child("a:solidFill")?)).unwrap_or_else(|| "000000".into()),
                     space: 0.,
                 });
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some() })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
+            }
+            if w.child("wps:linkedTxbx").is_some() {
+                self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
             }
             return self.figure(w, (width, height), anchor, name, description);
         }
@@ -1306,6 +1367,12 @@ impl L<'_, '_> {
         self.read_theme();
         super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
     }
+    /// A colour of the theme (`a:solidFill`), as it is seen.
+    fn theme_color(&mut self, fill: &E) -> Option<String> {
+        fill.child("a:schemeClr")?;
+        self.read_theme();
+        self.theme.as_ref()?.color_dml(&super::formulas::node(fill)?).map(|c| format!("{c:06X}"))
+    }
     fn read_theme(&mut self) {
         if self.theme.is_none() {
             let t = self.theme_path.clone().and_then(|p| self.q.xml(&p).ok());
@@ -1330,7 +1397,7 @@ impl L<'_, '_> {
             let on = |k: &str| !matches!(shape.attr(k), Some("f" | "false"));
             let background = on("filled").then(|| shape.attr("fillcolor").map_or("FFFFFF".into(), |c| vml_color(c).unwrap_or_else(|| "FFFFFF".into())));
             let border = on("stroked").then(|| Border { width: shape.attr("strokeweight").and_then(length).unwrap_or(0.75).clamp(0., 100.), style: BorderStyle::Simple, color: shape.attr("strokecolor").and_then(vml_color).unwrap_or_else(|| "000000".into()), space: 0. });
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, blocks, grows: false })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, blocks, grows: false, link: None })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
@@ -1344,6 +1411,10 @@ impl L<'_, '_> {
         let pr = t.child("w:tblPr");
         let mut bt: [Option<Option<Border>>; 6] = Default::default();
         let chain = self.table_chain(pr.and_then(|p| val(p, "w:tblStyle")));
+        let changed = |x: &E, k: &str| x.child(&format!("w:{k}Pr")).is_some_and(|p| p.child(&format!("w:{k}PrChange")).is_some());
+        if changed(t, "tbl") || t.children("w:tr").any(|r| changed(r, "tr") || r.children("w:tc").any(|c| changed(c, "tc"))) {
+            self.doc.warn(FORMAT_CHANGES);
+        }
         let look = table_styles::Look::read(pr.and_then(|p| p.child("w:tblLook")));
         let mut margins = [None; 4];
         for s in &chain {
@@ -1365,14 +1436,13 @@ impl L<'_, '_> {
         // Said also when the file does not: elsewhere the usual is no margin.
         let fill = Some([0, 1, 2, 3].map(|k| margins[k].unwrap_or(usual[k])));
         if let Some(pr) = pr {
-            if pr.child("w:tblpPr").is_some() {
-                self.doc.warn("Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.");
+            if let Some(p) = pr.child("w:tblpPr") {
+                // The place is that of the letters of the first cell, before Word 2013.
+                r.float = Some(super::floating_tables::Float::from_word(p, if self.indent_of_text { fill.map_or(5.4, |m| m[2]) } else { 0. }));
             }
             let text = |k: &str| val(pr, k).unwrap_or("").chars().take(4000).collect();
             (r.title, r.description) = (text("w:tblCaption"), text("w:tblDescription"));
-            if pr.child("w:tblCellSpacing").and_then(|s| s.attr("w:w")).is_some_and(|v| v != "0") {
-                self.doc.warn("El espacio entre las celdas de una tabla no se guarda en ODT.");
-            }
+            r.cell_spacing = pr.child("w:tblCellSpacing").filter(|s| s.attr("w:type") != Some("pct")).and_then(|s| s.attr("w:w")).and_then(tw).filter(|v| *v > 0.).map(|v| v.min(1000.));
             if let Some(b) = pr.child("w:tblBorders") {
                 for (i, x) in table_borders(b).into_iter().enumerate() {
                     if x.is_some() {
@@ -1635,8 +1705,12 @@ fn texts(v: &[Ins]) -> String {
         .collect()
 }
 
+/// Author and date of a tracked change.
+fn who(x: &E) -> (String, String) {
+    (x.attr("w:author").unwrap_or("").into(), x.attr("w:date").unwrap_or("").trim_end_matches('Z').into())
+}
 /// Said once, however many there are.
-const FORMAT_CHANGES: &str = "Los cambios de formato registrados se guardan ya aceptados.";
+pub(super) const FORMAT_CHANGES: &str = "Los cambios de formato registrados se guardan ya aceptados.";
 /// The format of a date.
 fn picture(instr: &str) -> Option<String> {
     let w = ooxml::word_fields::words(instr);

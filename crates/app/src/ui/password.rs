@@ -483,11 +483,12 @@ impl App {
             return false;
         }
         self.password.merge = Some((id, q));
+        let mail = q == super::mail_merge::What::Mail;
         self.prompt = Some(Question {
             de: Some(id),
-            text: "Los PDF combinados quedarán sin contraseña".into(),
+            text: if mail { "Los borradores de correo quedarán sin contraseña" } else { "Los PDF combinados quedarán sin contraseña" }.into(),
             detail: "Cualquiera podrá leerlos.".into(),
-            buttons: vec![("Hacer los PDF sin contraseña", Action::Password(Op::MergePlain)), ("Cancelar", Action::Cancelled)],
+            buttons: vec![(if mail { "Hacer los borradores sin contraseña" } else { "Hacer los PDF sin contraseña" }, Action::Password(Op::MergePlain)), ("Cancelar", Action::Cancelled)],
         });
         true
     }

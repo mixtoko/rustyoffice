@@ -39,6 +39,7 @@ pub(super) fn read_xf(x: &Node) -> Xf {
         align: x.child("alignment").cloned(),
         protect: x.child("protection").cloned(),
         style: 0,
+        plain: None,
     }
 }
 
@@ -74,7 +75,7 @@ impl Xlsx {
             let (name, odf, x) = self.named.list[i].clone();
             let data = self.code(x.format).filter(|_| x.format != 0).and_then(|c| {
                 let n = format!("N{}S{i}", x.format);
-                o.push_str(&numbers::to_odf(&n, &c)?);
+                o.push_str(&numbers::style(&n, &c)?);
                 Some(n)
             });
             o.push_str(&format!("<style:style style:name=\"{odf}\" style:display-name=\"{}\" style:family=\"table-cell\" style:parent-style-name=\"Default\"", escaped(&name)));

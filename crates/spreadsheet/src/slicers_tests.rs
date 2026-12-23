@@ -180,6 +180,24 @@ fn removed_with_everything_of_theirs() {
     clean(&l, &mut e);
 }
 
+/// A broken file, with the list of the workbook also where it should not be.
+#[test]
+fn removed_from_every_list() {
+    let (l, mut e) = summary();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let s = part(&mut q, "xl/workbook.xml");
+    let list = &s[s.find("<ext ").unwrap()..s.find("</extLst>").unwrap()];
+    assert_eq!(list.matches("r:id=").count(), 2);
+    let twice = s.replacen("<sheets>", &format!("<bookViews>{list}<workbookView/></bookViews><sheets>"), 1);
+    q.set("xl/workbook.xml", twice.into_bytes());
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.remove_object(&mut l, 0, 1).unwrap();
+    e.remove_object(&mut l, 0, 0).unwrap();
+    let b = e.bytes(&l).unwrap();
+    assert_eq!(testdir::package::problems(&b), Vec::<String>::new());
+}
+
 #[test]
 fn they_keep_their_size_and_their_names_are_their_own() {
     let (mut l, mut e) = sales();

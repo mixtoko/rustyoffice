@@ -27,6 +27,9 @@ mod named_ui;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
+mod linked_ui;
+#[cfg(test)]
+mod linked_tests;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
 pub(super) mod redact_ui;
@@ -99,6 +102,9 @@ pub(super) enum Am {
     AltText,
     ShapeText,
     DeleteObject,
+    /// The text of the box goes on in another one, or no longer.
+    LinkBox,
+    UnlinkBox,
     ShapesMenu,
     /// A shape with its data in a dialog, or drawn on the page.
     Shape(u8),
@@ -215,6 +221,7 @@ pub(super) struct WriterLayout {
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
     pen: Option<objects::Pen>,
+    linking: Option<linked_ui::Linking>,
     autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
@@ -373,6 +380,7 @@ impl App {
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
+            Am::LinkBox | Am::UnlinkBox => self.link_cmd(a == Am::LinkBox),
             Am::AutoText => self.autotext_cmd(),
             Am::CellMargins => self.cell_margins_dialog(),
             Am::Date => self.date_dialog(),
@@ -402,6 +410,7 @@ impl App {
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
+            Key::Esc if self.links_box() => self.writer_layout.linking = None,
             Key::Esc | Key::Enter if self.draws_shape() => self.leave_pen(k == Key::Enter),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
             _ => {

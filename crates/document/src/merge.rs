@@ -27,7 +27,9 @@ const BODY: char = '\u{E003}';
 const OPTIONAL: char = '\u{E004}';
 /// Around a cell with `NEXT`; its empty version comes first.
 const CELL: char = '\u{E005}';
-const RESERVED: [char; 6] = [FIELD, FIELD_END, ID, BODY, OPTIONAL, CELL];
+/// Around the number of a chain of text boxes.
+const LINK: char = '\u{E006}';
+const RESERVED: [char; 7] = [FIELD, FIELD_END, ID, BODY, OPTIONAL, CELL, LINK];
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -604,6 +606,8 @@ enum Piece {
     Field(usize),
     /// Unique identifier of a drawing.
     Id,
+    /// Number of a chain of linked text boxes, which each copy has of its own.
+    Link(usize),
     /// Paragraph of a cell with only fields: it goes if they all come out empty.
     Optional(Vec<Piece>),
     /// Cell that starts another record, and what it is when there are no more.
@@ -626,6 +630,8 @@ struct Cursor<'a> {
     names: &'a HashMap<String, Option<usize>>,
     rows: &'a [usize],
     at: usize,
+    /// Number of the first chain of text boxes of the copy.
+    links: usize,
 }
 impl Cursor<'_> {
     /// What a field gives here.
@@ -673,6 +679,8 @@ pub struct Template {
     end: Vec<Block2>,
     break_end: Vec<Block2>,
     after: String,
+    /// Chains of text boxes in the body.
+    links: usize,
 }
 /// Removes what cannot be repeated in each copy and puts markers in the drawing identifiers.
 fn clear(e: &mut Elem) {
@@ -686,6 +694,22 @@ fn clear(e: &mut Elem) {
         e.set_attr("id", &ID.to_string());
     }
     e.elems_mut().for_each(clear);
+}
+/// First number for the chains of text boxes of the copies: headers and footers keep theirs.
+const LINKS: usize = 1000;
+/// Puts markers in the numbers of the chains of text boxes, and says how many there are.
+fn mark_links(body: &mut Elem) -> usize {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    body.walk_mut(&mut |x| {
+        if x.is("linkedTxbx") || x.is("txbx") {
+            if let Some(id) = x.attr("id") {
+                let n = seen.len();
+                let k = *seen.entry(id.trim().to_string()).or_insert(n);
+                x.set_attr("id", &format!("{LINK}{k}{LINK}"));
+            }
+        }
+    });
+    seen.len()
 }
 /// Replaces the `id` element with `new`, or removes it.
 fn change(e: &mut Elem, id: u32, new: &mut Option<Elem>) -> bool {
@@ -730,7 +754,7 @@ fn mark(e: &mut Elem, pre: &str, fields: &mut Vec<Field>) {
 fn pieces(s: &str) -> Vec<Piece> {
     let mut v = vec![];
     let mut r = s;
-    while let Some(i) = r.find([FIELD, ID, OPTIONAL, CELL]) {
+    while let Some(i) = r.find([FIELD, ID, OPTIONAL, CELL, LINK]) {
         v.push(Piece::Xml(r[..i].to_string()));
         if r[i..].starts_with([OPTIONAL, CELL]) {
             let (m, x) = r[i..].split_at(OPTIONAL.len_utf8());
@@ -743,6 +767,12 @@ fn pieces(s: &str) -> Vec<Piece> {
                 v.push(Piece::Optional(pieces(inside)));
                 r = x;
             }
+            continue;
+        }
+        if r[i..].starts_with(LINK) {
+            let (n, x) = r[i + LINK.len_utf8()..].split_once(LINK).unwrap_or_default();
+            v.push(Piece::Link(n.parse().unwrap_or(0)));
+            r = x;
             continue;
         }
         if r[i..].starts_with(ID) {
@@ -856,6 +886,7 @@ impl Template {
         }
         let body = a.root.child_mut("body").ok_or("el documento no tiene cuerpo")?;
         clear(body);
+        let links = mark_links(body);
         let mut fields = vec![];
         mark(body, &pre, &mut fields);
         if fields.iter().any(|c| c.condition.is_some()) {
@@ -911,7 +942,7 @@ impl Template {
         body_elem.children = vec![Child::T(BODY.to_string().into()), Child::E(section)];
         let all = String::from_utf8(a.write()).map_err(|e| e.to_string())?;
         let (before, after) = all.split_once(BODY).ok_or("el documento no tiene cuerpo")?;
-        Ok(Template { package: Arc::new(package), part: part.to_string(), pre, fields, before: before.into(), body, end, break_end, after: after.into() })
+        Ok(Template { package: Arc::new(package), part: part.to_string(), pre, fields, before: before.into(), body, end, break_end, after: after.into(), links })
     }
     /// Names of the fields it uses, without repeats.
     pub fn names(&self) -> Vec<String> {
@@ -963,6 +994,7 @@ impl Template {
                     *o += &id.to_string();
                     *id += 1;
                 }
+                Piece::Link(k) => *o += &(c.links + k).to_string(),
                 Piece::Optional(v) => self.write_optional(v, c, id, o),
                 // No records left: not even its fixed text.
                 Piece::Cell(_, empty) if c.at + 1 >= c.rows.len() => {
@@ -997,7 +1029,11 @@ impl Template {
             if !advance(i) {
                 return Err("cancelado".into());
             }
-            let mut c = Cursor { data: d, cols: &cols, names: &names, rows, at: i };
+            let mut c = Cursor { data: d, cols: &cols, names: &names, rows, at: i, links: LINKS + i / by * self.links };
+            // The number of a chain has 16 bits.
+            if self.links > 0 && c.links + self.links > 65_535 {
+                return Err("el resultado sería demasiado grande: elige menos registros".into());
+            }
             self.write(&self.body, &mut c, &mut id, &mut o);
             self.write(if i + by < rows.len() { &self.break_end } else { &self.end }, &mut c, &mut id, &mut o);
             if o.len() > MAX_OUTPUT {

@@ -4225,3 +4225,39 @@ degradado::Radial	Radial
 menú::Líneas	Línies
 forma::Combinar	Combina
 vertical::Medio	Centre
+Enlazar con…	Enllaça amb…
+Quitar enlace	Treu l'enllaç
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Feu clic al quadre de text buit on continuarà el text. Esc ho deixa.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Aquí no hi ha cap quadre. Feu clic en un de buit, o premeu Esc per deixar-ho.
+Borradores de correo…	Esborranys de correu…
+Borradores de correo	Esborranys de correu
+Adjunto, en DOCX	Adjunt, en DOCX
+Adjunto, en ODT	Adjunt, en ODT
+Adjunto, en PDF	Adjunt, en PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Esborranys desats a {}: {}. No s'ha enviat res
+El documento va	El document va
+Elegir carpeta…	Trieu una carpeta…
+En el texto del mensaje	Al text del missatge
+Escribe el asunto	Escriviu l'assumpte
+Ese campo no tiene direcciones de correo en los registros elegidos	Aquest camp no té adreces de correu als registres triats
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Les imatges, les capçaleres i els peus només hi van si s'adjunta.
+Nombre del adjunto	Nom de l'adjunt
+Poner un campo…	Posa un camp…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice no envia res: desa en una carpeta un esborrany (.eml) per a cada registre. Obriu-los amb el vostre programa de correu, repasseu-los i envieu-los des d'allà.
+Sin dirección válida: {} (registros {})	Sense adreça vàlida: {} (registres {})
+la carpeta ya tiene demasiados borradores de lo mismo	la carpeta ja té massa esborranys del mateix
+Carpeta para los borradores	Carpeta per als esborranys
+Hacer los borradores sin contraseña	Fes els esborranys sense contrasenya
+Los borradores de correo quedarán sin contraseña	Els esborranys de correu quedaran sense contrasenya
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	un document mestre no es canvia: useu Anomena i desa per fer un altre document
+Capítulos con problemas: {}	Capítols amb problemes: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Capítols que no s'obren perquè no són a la carpeta del document mestre: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	El document mestre no es canvia: en desar es fa un altre document, amb tots els capítols a dins
+Faltan capítulos: {}	Falten capítols: {}
+No se encuentra la carpeta del documento maestro.	No es troba la carpeta del document mestre.
+Solo se abren los primeros {} capítulos	Només s'obren els primers {} capítols
+es otro documento maestro	és un altre document mestre
+los capítulos son demasiado grandes	els capítols són massa grans
+no se ha podido traer todo	no s'ha pogut portar tot
+solo se pide una sección de ese archivo	només es demana una secció d'aquest fitxer
+tiene contraseña	té contrasenya
