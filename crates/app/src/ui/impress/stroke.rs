@@ -262,21 +262,18 @@ impl SlidesView {
     }
     /// The edges a handle moves, on the guides or the grid.
     pub(super) fn snap_box(&self, c: [f32; 4], handle: u8) -> [f32; 4] {
-        if !self.grid() && self.guides().is_empty() {
-            return c;
-        }
         let (mut x0, mut y0, mut x1, mut y1) = (c[0], c[1], c[0] + c[2], c[1] + c[3]);
         if matches!(handle, 0 | 6 | 7) {
-            x0 = self.snap_axis(true, x0);
+            x0 = self.snap_edge(true, x0);
         }
         if matches!(handle, 2..=4) {
-            x1 = self.snap_axis(true, x1);
+            x1 = self.snap_edge(true, x1);
         }
         if matches!(handle, 0..=2) {
-            y0 = self.snap_axis(false, y0);
+            y0 = self.snap_edge(false, y0);
         }
         if matches!(handle, 4..=6) {
-            y1 = self.snap_axis(false, y1);
+            y1 = self.snap_edge(false, y1);
         }
         [x0, y0, (x1 - x0).max(1.), (y1 - y0).max(1.)]
     }
@@ -290,7 +287,7 @@ impl SlidesView {
         if self.sel.len() != 1 || self.text.is_some() {
             return None;
         }
-        let f = self.shape(self.sel[0]).filter(|f| f.line)?;
+        let f = self.shape(self.sel[0]).filter(|f| f.line && !f.lock.any())?;
         let e = self.screen_endpoints(f);
         let k = e.iter().position(|p| (p.0 - x).abs() <= 6. && (p.1 - y).abs() <= 6.)?;
         let end = ends(f);
@@ -551,7 +548,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.leave_text();
         v.sel.clear();
-        let p = v.snap((sx, sy));
+        let p = if v.tool() == Some(Herr::Connector) { v.snap((sx, sy)) } else { v.snap_corner((sx, sy)) };
         v.gesture = match v.tool() {
             Some(Herr::Freehand) => Gesture::Freehand { points: vec![(sx, sy)] },
             Some(_) => Gesture::Create { from: p, until: p },
@@ -562,7 +559,9 @@ impl App {
     pub(super) fn drawing_drag(&mut self, sx: f32, sy: f32) -> Cursor {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return Cursor::Arrow };
         let k = v.position.k.max(0.01);
-        let p = v.snap((sx, sy));
+        // The ends of a line look for the glue points of a shape, not for its edges.
+        let glued = matches!(v.gesture, Gesture::Endpoint { .. }) || v.tool() == Some(Herr::Connector);
+        let p = if glued { v.snap((sx, sy)) } else { v.snap_corner((sx, sy)) };
         let (shift, linear) = (v.extra.mods.shift && v.tool() != Some(Herr::Connector), matches!(v.tool(), Some(Herr::Line | Herr::Arrow)));
         match &mut v.gesture {
             Gesture::Create { from, until } => *until = if shift { transform::straight(*from, p, linear) } else { p },
@@ -729,7 +728,11 @@ impl App {
                     o.push(op("Estilo de relleno…", "", od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))));
                     o.push(op("Capa…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))));
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
-                    o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
+                    if multiline {
+                        o.push(op("Agrupar", "", Action::Impress(Op::Group)));
+                    } else if v.shape(id).is_some_and(|f| f.group) {
+                        o.push(op("Desagrupar", "", Action::Impress(Op::Ungroup)));
+                    }
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
                     o.extend(self.shape_options(id));
                     if multiline {
@@ -1017,6 +1020,7 @@ pub(in crate::ui) fn simplify(v: &[(f32, f32)], tol: f32) -> Vec<(f32, f32)> {
 
 #[path = "draw_export.rs"]
 mod draw_export;
+pub(super) use draw_export::extent;
 #[path = "draw_layers.rs"]
 mod draw_layers;
 #[path = "draw_page.rs"]

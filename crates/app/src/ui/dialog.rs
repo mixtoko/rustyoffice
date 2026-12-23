@@ -131,6 +131,8 @@ pub(super) enum Control {
     Label(String),
     /// Grey text that takes the rest of the row.
     Muted(String),
+    /// Text to read, in as many lines as it needs, already in the language of the interface.
+    Text(String),
     TextField { id: u8, width: f32 },
     /// A field to type in with a list of fonts or sizes.
     Combo { id: u8, width: f32, kind: picker::Kind },
@@ -327,6 +329,19 @@ impl Dialog {
     /// Another dialog on top of this one, from the same tab.
     pub fn over(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
         self.next = Some(Box::new(Dialog::new(self.tab, what, fields, focus)));
+    }
+    /// The same, when it is not a control that asks for it.
+    pub fn under(self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
+        let tab = self.tab;
+        Dialog { previous: Some(Box::new(self)), ..Dialog::new(tab, what, fields, focus) }
+    }
+    /// The keyboard goes to the next control, or the previous one, of those numbered from `from`.
+    pub fn step(&mut self, d: i64, from: u8) {
+        let v: Vec<u8> = self.order.iter().map(|x| x.0).filter(|i| *i >= from).collect();
+        let at = v.iter().position(|i| *i == self.focus).map_or(0, |i| i as i64);
+        if let Some(i) = v.get((at + d).max(0) as usize) {
+            self.focus = *i;
+        }
     }
     /// Lends the dialog to its content.
     pub(super) fn with_content<T>(&mut self, f: impl FnOnce(&mut dyn Content, &mut Dialog) -> T) -> T {
@@ -729,6 +744,7 @@ impl App {
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
             Control::Paper(s) => s.height,
             Control::Muted(s) => 20. + s.matches('\n').count() as f32 * MUTED_LINE,
+            Control::Text(s) => 4. + (1 + s.matches('\n').count()) as f32 * LINE,
             Control::Tabs { .. } => 30.,
             Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
@@ -846,7 +862,7 @@ impl App {
     fn advance(&mut self, c: &Control) -> f32 {
         match c {
             Control::Label(s) => self.width(s, SIZE, false) + 8.,
-            Control::Muted(_) | Control::Sample(_) | Control::Marks(_) => 0.,
+            Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_) => 0.,
             Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } | Control::Key { width, .. } | Control::Dropdown { width, .. } | Control::List { width, .. } => width + 8.,
             Control::Paper(s) => s.width + 8.,
             Control::Checkbox { text, .. } => self.width(text, SIZE, false) + 36.,
@@ -867,7 +883,7 @@ impl App {
     /// Width a row needs, without the gap after its last control.
     fn row_width(&mut self, row: &[Control]) -> f32 {
         let all: f32 = row.iter().map(|c| self.advance(c)).sum();
-        all - if matches!(row.last(), None | Some(Control::Column(..) | Control::Tabs { .. } | Control::Muted(_) | Control::Sample(_) | Control::Marks(_))) { 0. } else { 8. }
+        all - if matches!(row.last(), None | Some(Control::Column(..) | Control::Tabs { .. } | Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_))) { 0. } else { 8. }
     }
     /// Makes room for the longest texts, which depend on the language, in dialogs measured in one:
     /// columns of labels, drop-downs and the dialog itself get wider, and long notes take several
@@ -878,11 +894,13 @@ impl App {
         self.widen_columns(rows, &wider);
         let need = rows.iter().map(|r| self.row_width(r)).fold(0., f32::max) + 32.;
         let w = w.max(need).min(most).max(200.);
-        // A sample gives way in a narrow window.
+        // A sample gives way in a narrow window, and so does a list beside something.
         for row in rows.iter_mut() {
             let over = self.row_width(row) - (w - 32.);
             if let Some(Control::Chart(_, cw, ..)) = row.iter_mut().find(|c| matches!(c, Control::Chart(..))).filter(|_| over > 0.) {
                 *cw = (*cw - over).max(120.);
+            } else if let [Control::List { width, .. }, _, ..] = &mut row[..] {
+                *width -= over.clamp(0., (*width - 140.).max(0.));
             }
         }
         self.wrap_notes(rows, w - 32.);
@@ -937,6 +955,7 @@ impl App {
                             *s = self.lines(&text, left, 13., 4).join("\n");
                         }
                     }
+                    Control::Text(s) => *s = self.lines(s, left, SIZE, 12).join("\n"),
                     Control::Column(a, v) => self.wrap_notes(v, if i + 1 < n { *a - 8. } else { left }),
                     _ => {}
                 }
@@ -973,6 +992,12 @@ impl App {
             Control::Muted(s) => {
                 for (i, l) in s.split('\n').enumerate() {
                     self.clipped(o, l, xx, yy + 10. + i as f32 * MUTED_LINE, (x + w - xx - 15.).max(10.), 13., t.muted);
+                }
+                0.
+            }
+            Control::Text(s) => {
+                for (i, l) in s.split('\n').enumerate() {
+                    self.raw_label(o, l, xx, yy + 12. + i as f32 * LINE, SIZE, t.text, false);
                 }
                 0.
             }

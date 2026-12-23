@@ -617,6 +617,16 @@ fn sum_finds_what_to_add() {
     choose(&mut b, "A1:C3");
     b.action(Action::Sum);
     assert_eq!((b.value("B4"), b.value("B5"), b.value("C5")), ("30".into(), "30".into(), "36".into()));
+    // With the last column blank the rows are added too, and the corner.
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    choose(&mut b, "B2:D4");
+    b.action(Action::Sum);
+    assert_eq!(["B4", "C4", "D2", "D3", "D4"].map(|c| b.value(c)), ["30", "36", "22", "44", "66"]);
+    b.key(Key::Char('z'), true);
+    choose(&mut b, "B2:D2");
+    b.action(Action::Sum);
+    assert_eq!(["B4", "D2", "D3"].map(|c| b.value(c)), ["", "22", ""]);
 }
 
 #[test]

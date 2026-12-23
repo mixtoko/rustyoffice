@@ -83,6 +83,11 @@ impl Editor {
         if shapes.iter().any(|f| !f.2.is_finite()) {
             return Err("ese giro no vale".into());
         }
+        self.free(i, &shapes.iter().map(|s| s.0).collect::<Vec<_>>())?;
+        self.turn(i, shapes)
+    }
+    /// The same, also for what is protected.
+    pub(super) fn turn(&mut self, i: usize, shapes: &[(u32, [f32; 4], f32)]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -284,7 +289,7 @@ impl Editor {
     fn replace_each(&mut self, mut v: Vec<(&Match, String)>, keep: bool, format: &[TextFormat]) -> R<usize> {
         // From the last to the first, so earlier places stay where they were.
         v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
-        self.group(|e| {
+        self.fonts_at_the_end(|e| {
             for (x, by) in &v {
                 let (mut body, mut until) = (x.body, x.until);
                 if !keep {

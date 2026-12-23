@@ -1024,6 +1024,8 @@ tiene un valor de un campo que no existe	ten un valor dun campo que non existe
 usa una función que no se conoce aquí	usa unha función que aquí non se coñece
 Una tabla dinámica admite 256 valores como mucho	Unha táboa dinámica admite 256 valores como máximo
 tiene más de 256 valores	ten máis de 256 valores
+ahí no se puede marcar	aí non se pode marcar
+hay una marca de censura cuyo sitio no se sabe	hai unha marca de censura da que non se sabe o sitio
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algunha imaxe das cabeceiras non se gardou: entre todas ocupan demasiado.
 El espacio entre las celdas de una tabla no se guarda en ODT.	O espazo entre as celas dunha táboa non se garda en ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As táboas con texto arredor gárdanse no seu sitio do texto, sen texto arredor.
@@ -1047,6 +1049,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse en ODS como as do seu xogo.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos con permiso dunha folla protexida non se gardan en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode facer nunha folla protexida gárdase en ODS só en parte: ordenar, dar formato e os intervalos con permiso non.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algunhas letras do PDF vense, pero o ficheiro non di cales son: non se poden buscar nin corrixir
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	faltan letras do PDF: o ficheiro non trae o seu debuxo nin di cales son
 la selección coge solo una parte de una sección con nombre: selecciónala entera	a selección colle só unha parte dunha sección con nome: selecciónaa enteira
 las columnas no van dentro de una tabla: selecciona también texto de fuera	as columnas non van dentro dunha táboa: selecciona tamén texto de fóra
 la tabla es demasiado grande	a táboa é demasiado grande
@@ -1064,3 +1068,16 @@ son demasiados cuadros enlazados para cambiarlos a la vez	son demasiados cadros 
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	As ligazóns entre formas que non son cadros de texto non se gardan en ODT.
 hay demasiados campos	hai demasiados campos
 los datos no tienen ningún campo «{}»	os datos non teñen ningún campo «{}»
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	a posición está protexida: quítase en Posición, tamaño e efectos (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	o tamaño está protexido: quítase en Posición, tamaño e efectos (F4)
+Un campo calculado solo puede ir en los valores	Un campo calculado só pode ir nos valores
+Escribe el nombre del campo	Escribe o nome do campo
+Ese campo no es calculado	Ese campo non é calculado
+La fórmula de un campo calculado no está bien escrita	A fórmula dun campo calculado non está ben escrita
+La fórmula de un campo calculado se usa a sí misma	A fórmula dun campo calculado úsase a si mesma
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	A fórmula dun campo calculado usa algo que non é un campo da táboa
+La tabla dinámica tiene demasiados campos	A táboa dinámica ten demasiados campos
+Otro campo calculado usa este: quita antes el otro	Outro campo calculado usa este: quita antes o outro
+Un campo calculado no puede usar los grupos de otro	Un campo calculado non pode usar os grupos doutro
+Ya hay un campo que se llama así	Xa hai un campo que se chama así
+tiene un campo calculado en el sitio de una columna	ten un campo calculado no lugar dunha columna

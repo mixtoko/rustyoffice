@@ -1212,6 +1212,21 @@ Fecha (AMD)	Data (AMD)
 Fecha (DMA)	Data (DMA)
 Fecha (MDA)	Data (MDA)
 ese archivo está abierto en otra ventana	esse arquivo está aberto em outra janela
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arraste sobre o que deve ser ocultado; Esc para terminar
+El texto de las imágenes no se busca: márcalo arrastrando	O texto das imagens não é procurado: marque-o arrastando
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Há marcas de ocultação em um mestre: remova-as de lá e coloque-as nas páginas
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	As áreas marcadas para ocultar não cobrem nada: o que está embaixo é visível e pode ser copiado
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	O que foi coberto ainda pode ser lido em outras linhas ou links: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Páginas que vão como imagem, porque algo não podia ser removido com segurança: {}
+Zona marcada para censurar: no tapa nada	Área marcada para ocultar: não cobre nada
+no se puede censurar	não é possível ocultar
+Censurar	Ocultar
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Exportar um PDF com texto ocultado, com as páginas marcadas como imagem…
+Marcar zonas arrastrando	Marcar áreas arrastando
+Ese archivo está abierto: elige otro para el PDF censurado	Esse arquivo está aberto: escolha outro para o PDF com texto ocultado
+En el archivo se ve y se puede copiar.	No arquivo é visível e pode ser copiado.
+Enviar igualmente	Enviar mesmo assim
+Hay zonas marcadas para censurar	Há áreas marcadas para ocultar
 Cuadrícula clara	Grade clara
 Cuadrícula y encabezado	Grade e cabeçalho
 Como de fábrica	Redefinir
@@ -1219,6 +1234,10 @@ Todos como de fábrica	Redefinir todos
 Pulsar otro atajo	Pressionar outro atalho
 Pulsa la combinación, o Esc para dejarlo	Pressione a combinação ou Esc para cancelar
 Alt y una letra abre los menús: añade Ctrl	Alt e uma letra abre os menus: adicione Ctrl
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	a fonte {} do PDF não tem “{}”: essa linha é escrita com {}, que é parecida
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	O original não é alterado. Um novo PDF leva o que você corrigiu; um desenho ODG, além disso, pode continuar sendo editado.
+Guardar como ODG…	Salvar como ODG…
+¿Cómo quieres guardar este PDF?	Como você quer salvar este PDF?
 Apellidos	Sobrenome
 Código postal	CEP
 Elegir archivo…	Escolher arquivo…
@@ -1232,6 +1251,7 @@ Insertar tabla a medida…	Inserir tabela sob medida…
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualquer pessoa poderá ler a cópia. Um PDF é protegido com sua própria senha na guia Segurança, ao exportá-lo.
 Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} já existe e é outro tipo de arquivo: não é substituído. O documento vem primeiro e o resultado depois.
+Guía de uso	Guia de uso
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	O Word não tem linha por cima e não a mostrará. Em ODT, ela também aparece no LibreOffice.
 Enlazar con…	Vincular a…
 Quitar enlace	Remover vínculo

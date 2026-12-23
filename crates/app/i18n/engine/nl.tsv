@@ -1024,6 +1024,8 @@ tiene un valor de un campo que no existe	heeft een waarde uit een veld dat niet 
 usa una función que no se conoce aquí	gebruikt een functie die hier niet bekend is
 Una tabla dinámica admite 256 valores como mucho	Een draaitabel kan hoogstens 256 waarden bevatten
 tiene más de 256 valores	heeft meer dan 256 waarden
+ahí no se puede marcar	daar kan niet worden gemarkeerd
+hay una marca de censura cuyo sitio no se sabe	van een censuurmarkering is de plaats onbekend
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Sommige afbeeldingen in de kopteksten zijn niet opgeslagen: samen zijn ze te groot.
 El espacio entre las celdas de una tabla no se guarda en ODT.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen met tekst eromheen worden op hun plaats in de tekst opgeslagen, zonder tekst eromheen.
@@ -1047,6 +1049,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Pictogrammen die een voor een zijn gekozen in een voorwaardelijke opmaak, worden in ODS opgeslagen als die van hun set.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	De bereiken met toestemming van een beveiligd blad worden niet in ODS opgeslagen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Wat in een beveiligd blad mag, wordt in ODS maar deels opgeslagen: sorteren, opmaken en de bereiken met toestemming niet.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	sommige letters van de PDF zijn zichtbaar, maar het bestand zegt niet welke het zijn: ze kunnen niet worden gezocht of gecorrigeerd
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	er ontbreken letters van de PDF: het bestand bevat hun vorm niet en zegt niet welke het zijn
 la selección coge solo una parte de una sección con nombre: selecciónala entera	de selectie bevat maar een deel van een benoemde sectie: selecteer die helemaal
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolommen kunnen niet binnen een tabel: selecteer ook tekst erbuiten
 la tabla es demasiado grande	de tabel is te groot
@@ -1064,3 +1068,16 @@ son demasiados cuadros enlazados para cambiarlos a la vez	er zijn te veel gekopp
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Koppelingen tussen vormen die geen tekstvak zijn, worden niet in ODT opgeslagen.
 hay demasiados campos	er zijn te veel velden
 los datos no tienen ningún campo «{}»	de gegevens hebben geen veld ‘{}’
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	de positie is beschermd: dat zet u uit in Positie, grootte en effecten (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	de grootte is beschermd: dat zet u uit in Positie, grootte en effecten (F4)
+Un campo calculado solo puede ir en los valores	Een berekend veld kan alleen bij de waarden staan
+Escribe el nombre del campo	Typ de naam van het veld
+Ese campo no es calculado	Dat veld is geen berekend veld
+La fórmula de un campo calculado no está bien escrita	De formule van een berekend veld is niet goed geschreven
+La fórmula de un campo calculado se usa a sí misma	De formule van een berekend veld gebruikt zichzelf
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	De formule van een berekend veld gebruikt iets dat geen veld van de tabel is
+La tabla dinámica tiene demasiados campos	De draaitabel heeft te veel velden
+Otro campo calculado usa este: quita antes el otro	Een ander berekend veld gebruikt dit: verwijder eerst het andere
+Un campo calculado no puede usar los grupos de otro	Een berekend veld kan de groepen van een ander niet gebruiken
+Ya hay un campo que se llama así	Er is al een veld met die naam
+tiene un campo calculado en el sitio de una columna	heeft een berekend veld op de plaats van een kolom

@@ -27,7 +27,7 @@ pub mod sprite;
 pub use figure::{Figure, Paint, Stroke};
 pub use fonts::{families, Face, Shape, Fonts};
 pub use canvas::{image_size, Painter};
-pub use pixels::{Canvas, Dash};
+pub use pixels::{blur, Canvas, Dash};
 pub use ooxml::theme::Color;
 use std::sync::Arc;
 

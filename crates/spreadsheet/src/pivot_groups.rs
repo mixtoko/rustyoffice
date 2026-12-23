@@ -18,12 +18,15 @@ pub enum By {
     Steps { unit: Option<Unit>, start: Option<f64>, end: Option<f64>, step: f64 },
     /// By hand: the group of each item that is in one, by its key.
     Names(BTreeMap<String, String>),
+    /// Not a group: a field computed from the sums of others, with the formula of the file.
+    Formula(String),
 }
-/// Groups that are a field of their own.
+/// Groups that are a field of their own, or a calculated field.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Extra {
     pub name: String,
-    /// The field they are over: a column, or another one of these before it.
+    /// The field they are over: a column, or another one of these before it. None (the biggest
+    /// number) of a calculated one.
     pub base: usize,
     pub by: By,
 }
@@ -78,7 +81,7 @@ impl Definition {
     }
     /// Its groups can be computed.
     pub(crate) fn sound(&self) -> bool {
-        (self.extra.is_empty() || self.len() <= MAX_FIELDS as usize) && self.grouped.iter().all(|(c, by)| *c < self.width() && matches!(by, By::Steps { .. })) && (self.width()..self.len()).all(|f| self.column(f) < self.width())
+        (self.extra.is_empty() || self.len() <= MAX_FIELDS as usize) && self.grouped.iter().all(|(c, by)| *c < self.width() && matches!(by, By::Steps { .. })) && (self.width()..self.len()).all(|f| self.calculated(f).is_some() || self.column(f) < self.width())
     }
     /// The units a column of dates is grouped by.
     pub fn units(&self, column: usize) -> BTreeSet<Unit> {
@@ -177,6 +180,9 @@ impl Definition {
     }
     /// Whether [`Definition::ungroup`] would change something.
     pub fn in_groups(&self, field: usize) -> bool {
+        if self.calculated(field).is_some() {
+            return false;
+        }
         let column = self.column(field);
         self.by(field).is_some() || self.grouped.contains_key(&column) || (self.width()..self.len()).any(|f| self.column(f) == column)
     }
@@ -211,7 +217,7 @@ impl Definition {
         self.drop_extra(&gone);
     }
     /// Takes away those fields; the ones after them move back.
-    fn drop_extra(&mut self, gone: &[usize]) {
+    pub(super) fn drop_extra(&mut self, gone: &[usize]) {
         if gone.is_empty() {
             return;
         }
@@ -225,13 +231,16 @@ impl Definition {
         }
         self.order = small_map(std::mem::take(&mut self.order).into_iter().filter_map(|(f, s)| Some((to(f)?, s))));
         self.top = small_map(std::mem::take(&mut self.top).into_iter().filter_map(|(f, s)| Some((to(f)?, s))));
+        self.values.retain_mut(|v| to(v.field).map(|f| v.field = f).is_some());
         let mut f = w;
         self.extra.retain(|_| {
             f += 1;
             !gone.contains(&(f - 1))
         });
         for x in &mut self.extra {
-            x.base = to(x.base).unwrap_or(x.base);
+            if x.base != usize::MAX {
+                x.base = to(x.base).unwrap_or(x.base);
+            }
         }
     }
 }
@@ -304,6 +313,7 @@ pub(super) fn arrange(d: &Definition, field: usize, raw: &[Item], f1904: bool, r
             let (items, rank) = sorted(&names);
             Ok((items, first.iter().map(|k| rank[to[*k as usize] as usize]).collect()))
         }
+        Some(By::Formula(_)) => Err(super::GONE.into()),
     }
 }
 
@@ -314,7 +324,7 @@ pub(crate) fn group_xml(d: &Definition, field: usize, shared: &[Item], calc: &su
     let items = &calc.items;
     let parent = (0..d.extra.len()).rev().find(|k| d.extra[*k].base == field).map(|k| w + k);
     let par = parent.map(|p| format!(" par=\"{p}\"")).unwrap_or_default();
-    let Some(by) = d.by(field) else { return Ok(if par.is_empty() { par } else { format!("<fieldGroup{par}/>") }) };
+    let Some(by) = d.by(field).filter(|_| d.calculated(field).is_none()) else { return Ok(if par.is_empty() { par } else { format!("<fieldGroup{par}/>") }) };
     let base = field.checked_sub(w).map_or(field, |k| d.extra[k].base);
     let mut o = format!("<fieldGroup{par} base=\"{base}\">");
     let own = items.get(&field).map_or(&[][..], |v| v);
@@ -348,6 +358,7 @@ pub(crate) fn group_xml(d: &Definition, field: usize, shared: &[Item], calc: &su
             }
             o.push_str("</discretePr>");
         }
+        By::Formula(_) => {}
     }
     let _ = write!(o, "<groupItems count=\"{}\">", own.len());
     for x in own {
@@ -370,6 +381,15 @@ pub(crate) fn read_groups(d: &mut Definition, fields: &[&Node], mut shared: Vec<
         return Err(ODD);
     }
     for (f, node) in fields.iter().enumerate() {
+        if let Some(t) = node.attr("formula") {
+            if f < w {
+                return Err("tiene un campo calculado en el sitio de una columna");
+            }
+            let by = By::Formula(t.trim().trim_start_matches('=').trim().to_string());
+            d.extra.push(Extra { name: node.attr("name").unwrap_or("").trim().to_string(), base: usize::MAX, by });
+            shared.push(vec![]);
+            continue;
+        }
         let of = node.child("fieldGroup").filter(|g| g.child("groupItems").is_some());
         let Some(g) = of else {
             if f >= w {

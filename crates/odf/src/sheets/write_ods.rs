@@ -1864,7 +1864,12 @@ impl Xlsx {
                     t.push('"');
                     number = Some(v);
                 } else if let Some(fx) = lost.filter(|_| c.v.trim().is_empty()) {
-                    // It has no value either: what it says, as text.
+                    // It has no value either: what it says, as text. Here it opens as it was.
+                    if !c.f.as_ref().is_some_and(|f| f.starts_with('\u{0}')) && !fx.contains('[') {
+                        t.push_str(" ro:source=\"msoxl:=");
+                        xml_escape(t, fx);
+                        t.push('"');
+                    }
                     t.push_str(" office:value-type=\"string\"");
                     text = Some(format!("={fx}").into());
                 }

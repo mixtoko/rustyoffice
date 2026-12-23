@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	ha un valore di un campo che non esiste
 usa una función que no se conoce aquí	usa una funzione che qui non si conosce
 Una tabla dinámica admite 256 valores como mucho	Una tabella pivot accetta al massimo 256 valori
 tiene más de 256 valores	ha più di 256 valori
+ahí no se puede marcar	lì non si può segnare
+hay una marca de censura cuyo sitio no se sabe	c’è un segno di oscuramento di cui non si sa la posizione
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alcune immagini delle intestazioni non sono state salvate: insieme occupano troppo.
 El espacio entre las celdas de una tabla no se guarda en ODT.	Lo spazio tra le celle di una tabella non viene salvato in ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Le tabelle con testo intorno vengono salvate al loro posto nel testo, senza testo intorno.
@@ -1067,6 +1069,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Le icone scelte una per una in una formattazione condizionale vengono salvate in ODS come quelle del loro insieme.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Gli intervalli autorizzati di un foglio protetto non vengono salvati in ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ciò che si può fare in un foglio protetto viene salvato in ODS solo in parte: non l'ordinamento, la formattazione né gli intervalli autorizzati.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	alcune lettere del PDF si vedono, ma il file non dice quali sono: non si possono cercare né correggere
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	mancano lettere del PDF: il file non ne contiene il disegno né dice quali sono
 la selección coge solo una parte de una sección con nombre: selecciónala entera	la selezione prende solo una parte di una sezione con nome: selezionala per intero
 las columnas no van dentro de una tabla: selecciona también texto de fuera	le colonne non vanno dentro una tabella: seleziona anche del testo fuori
 la tabla es demasiado grande	la tabella è troppo grande
@@ -1084,3 +1088,16 @@ son demasiados cuadros enlazados para cambiarlos a la vez	ci sono troppe caselle
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	I collegamenti tra forme che non sono caselle di testo non vengono salvati in ODT.
 hay demasiados campos	ci sono troppi campi
 los datos no tienen ningún campo «{}»	i dati non hanno nessun campo «{}»
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posizione è protetta: si toglie in Posizione, dimensione ed effetti (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la dimensione è protetta: si toglie in Posizione, dimensione ed effetti (F4)
+Un campo calculado solo puede ir en los valores	Un campo calcolato può stare solo nei valori
+Escribe el nombre del campo	Scrivi il nome del campo
+Ese campo no es calculado	Quel campo non è calcolato
+La fórmula de un campo calculado no está bien escrita	La formula di un campo calcolato non è scritta bene
+La fórmula de un campo calculado se usa a sí misma	La formula di un campo calcolato usa se stessa
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	La formula di un campo calcolato usa qualcosa che non è un campo della tabella
+La tabla dinámica tiene demasiados campos	La tabella pivot ha troppi campi
+Otro campo calculado usa este: quita antes el otro	Un altro campo calcolato usa questo: togli prima l’altro
+Un campo calculado no puede usar los grupos de otro	Un campo calcolato non può usare i gruppi di un altro
+Ya hay un campo que se llama así	C’è già un campo con questo nome
+tiene un campo calculado en el sitio de una columna	ha un campo calcolato al posto di una colonna

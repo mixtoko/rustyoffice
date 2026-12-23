@@ -882,6 +882,11 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
     s
 }
 
+/// The size of a bullet or a number, next to that of the letters of its paragraph.
+fn bullet_size(size: Option<BulletSize>, n: &Paragraph) -> String {
+    let letters = n.end.size.or_else(|| n.runs.iter().find_map(|r| if let Run::Text(_, l) = r { l.size } else { None }));
+    format!(" fo:font-size=\"{}%\"{}", (size.map_or(1., |s| s.part(letters.unwrap_or(18.))) * 100.).round(), size.map_or(String::new(), BulletSize::odf_own))
+}
 /// One level of a list style.
 fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> String {
     let margin = n.margin_left.unwrap_or((k as f64 * 0.9 * CM) as Emu + (0.6 * CM) as Emu);
@@ -891,13 +896,13 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
     let props = format!("<style:list-level-properties text:space-before=\"{}\" text:min-label-width=\"{}\"/>", cm(before), cm(width));
     let level = k + 1;
     match v {
-        Some(Bullet::Num { kind, start }) => {
+        Some(Bullet::Num { kind, start, color, size }) => {
             let (f, pre, suf) = numbering(kind);
-            let mut tp = font_attrs(&Char { color: n.end.color, ..Default::default() }, ctx);
+            let mut tp = font_attrs(&Char { color: color.or(n.end.color), ..Default::default() }, ctx);
             if tp.is_empty() {
                 tp = " style:use-window-font-color=\"true\"".into();
             }
-            format!("<text:list-level-style-number text:level=\"{level}\" style:num-format=\"{f}\" style:num-prefix=\"{pre}\" style:num-suffix=\"{suf}\" text:start-value=\"{start}\">{props}<style:text-properties{tp} fo:font-size=\"100%\"/></text:list-level-style-number>")
+            format!("<text:list-level-style-number text:level=\"{level}\" style:num-format=\"{f}\" style:num-prefix=\"{pre}\" style:num-suffix=\"{suf}\" text:start-value=\"{start}\">{props}<style:text-properties{tp}{}/></text:list-level-style-number>", bullet_size(*size, n))
         }
         Some(Bullet::Image { middle, height, size }) if ctx.media.get(*middle).is_some() => {
             let h = xml_escape(&ctx.media[*middle]);
@@ -916,7 +921,7 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
                 }
                 None => tp += " style:use-window-font-color=\"true\"",
             }
-            let _ = write!(tp, " fo:font-size=\"{}%\"", (size.unwrap_or(1.) * 100.).round());
+            tp += &bullet_size(*size, n);
             format!("<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\">{props}<style:text-properties{tp}/></text:list-level-style-bullet>", xml_escape(c))
         }
         _ => format!("<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"\">{props}</text:list-level-style-bullet>"),
@@ -1026,7 +1031,8 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     // A drawing has no show: there a click only follows links.
     let (listener, address) = if ctx.drawing { (String::new(), click.and_then(|c| super::links::odf_href(c, ctx.p))) } else { (super::links::odf_listener(click, ctx.p), None) };
     if let Some(a) = &address {
-        let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(a));
+        let tip = click.map_or(String::new(), |c| super::links::odf_tip(c, "office:title"));
+        let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>", xml_escape(a));
     }
     let listener = listener + &super::glue::write(f);
     // LibreOffice forgets the action of a shape when its text goes before.
@@ -1131,7 +1137,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     }
     match &f.kind {
         Kind::Group(v) => {
-            let _ = write!(o, "<draw:g{name}>{description}{listener}");
+            let held = super::look::odf_locks(&f.look);
+            let est = if held.is_empty() { String::new() } else { format!(" draw:style-name=\"{}\"", ctx.auto.set("graphic", "gr", format!("><style:graphic-properties{held}/>"))) };
+            let _ = write!(o, "<draw:g{name}{est}>{description}{listener}");
             for h in v {
                 // LibreOffice only looks at that of each shape.
                 if f.hidden && !h.hidden {
@@ -1155,13 +1163,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&bbox));
         }
         Kind::Table(t) => {
-            let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., h: table_height(t), ..f.bbox }));
             table(o, t, ctx);
             let _ = write!(o, "{listener}{description}</draw:frame>");
         }
         Kind::Chart(i) => {
-            let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }), super::charts::object(*i));
         }
         Kind::Connector(prst) => {
@@ -1229,7 +1237,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let t = f.text.clone().unwrap_or_default();
             if !c.fill {
                 // Path without fill (open line): not even the shape's colour fills it.
-                g = " draw:fill=\"none\"".into();
+                g = super::look::odf_style(&f.look, false) + " draw:fill=\"none\"";
                 if let Some(l) = &f.line {
                     g += &line_attrs(l, ctx);
                 }
@@ -1572,8 +1580,8 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
         };
         let tp = font_attrs(&Char { link: None, ..l.clone() }, ctx);
         let mut x = content;
-        if let Some(e) = l.link.as_ref().and_then(|e| super::links::odf_href(e, ctx.p)) {
-            x = format!("<text:a xlink:type=\"simple\" xlink:href=\"{}\">{x}</text:a>", xml_escape(&e));
+        if let Some((e, tip)) = l.link.as_ref().and_then(|e| Some((super::links::odf_href(e, ctx.p)?, super::links::odf_tip(e, "office:title")))) {
+            x = format!("<text:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>{x}</text:a>", xml_escape(&e));
         }
         // The style goes around the link: LibreOffice only keeps the bare text inside one.
         if !tp.is_empty() {

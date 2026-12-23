@@ -1,5 +1,5 @@
 //! Pictures as PNG or JPEG files, and their changes of size: see `pixels`.
-pub use pixels::{jpeg, jpeg_of, png, png_of, png_with, resized};
+pub use pixels::{fast_png, jpeg, jpeg_of, png, png_of, png_with, resized};
 
 #[cfg(test)]
 mod tests {

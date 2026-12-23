@@ -96,7 +96,8 @@ impl Face {
         let m = self.font().metrics(&[]);
         m.average_width / (m.units_per_em as f32).max(1.)
     }
-    fn has(&self, c: char) -> bool {
+    /// Whether it draws `c` itself.
+    pub fn has(&self, c: char) -> bool {
         self.font().charmap().map(c) != 0
     }
     pub fn variations(&self) -> impl Iterator<Item = (&'static str, f32)> {

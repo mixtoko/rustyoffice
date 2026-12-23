@@ -4097,6 +4097,21 @@ Fecha (MDA)	Datum (MTJ)
 ese archivo está abierto en otra ventana	diese Datei ist in einem anderen Fenster geöffnet
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Über das ziehen, was geschwärzt werden soll; Esc zum Beenden
+El texto de las imágenes no se busca: márcalo arrastrando	Text in Bildern wird nicht gesucht: durch Ziehen markieren
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Auf einem Master sind Schwärzungsmarken: dort entfernen und auf den Seiten setzen
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Die zum Schwärzen markierten Bereiche verdecken nichts: was darunter liegt, ist sichtbar und kopierbar
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Das Geschwärzte steht noch in anderen Zeilen oder Links: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Seiten, die als Bild ausgegeben werden, weil etwas nicht sicher entfernt werden konnte: {}
+Zona marcada para censurar: no tapa nada	Zum Schwärzen markierter Bereich: verdeckt nichts
+no se puede censurar	kann nicht geschwärzt werden
+Censurar	Schwärzen
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Geschwärztes PDF exportieren, markierte Seiten als Bild…
+Marcar zonas arrastrando	Bereiche durch Ziehen markieren
+Ese archivo está abierto: elige otro para el PDF censurado	Diese Datei ist geöffnet: eine andere für das geschwärzte PDF wählen
+En el archivo se ve y se puede copiar.	In der Datei ist er sichtbar und kopierbar.
+Enviar igualmente	Trotzdem senden
+Hay zonas marcadas para censurar	Es gibt zum Schwärzen markierte Bereiche
 Cambiar…	Ändern…
 Asignar	Zuweisen
 Cambiar los atajos de teclado	Tastenkürzel ändern
@@ -4127,6 +4142,11 @@ tecla::Espacio	Leertaste
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Zum Zeichnen auf der Seite ziehen. Ein Klick fügt sie in üblicher Größe ein; mit Eingabe geben Sie die Größe ein; Esc bricht ab.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kann nicht gezeichnet werden: Beginnen Sie innerhalb der Seite
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Wählen Sie für ein Diagramm Spalten mit denselben Zeilen oder Zeilen mit denselben Spalten
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	die Schriftart {} der PDF-Datei enthält „{}“ nicht: Diese Zeile wird mit der ähnlichen {} geschrieben
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Das Original wird nicht geändert. Eine neue PDF-Datei enthält Ihre Korrekturen; eine ODG-Zeichnung lässt sich außerdem weiter bearbeiten.
+Guardar como ODG…	Als ODG speichern…
+{} corregido	{} korrigiert
+¿Cómo quieres guardar este PDF?	Wie möchten Sie diese PDF-Datei speichern?
 Apellidos	Nachname
 Código postal	Postleitzahl
 Elegir archivo…	Datei wählen…
@@ -4182,7 +4202,22 @@ Este objeto solo se puede copiar como imagen: no se ha cortado	Dieses Objekt lä
 1 imagen	1 Bild
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Jeder kann die Kopie lesen. Ein PDF wird beim Exportieren im Reiter Sicherheit mit einem eigenen Passwort geschützt.
 Cualquiera podrá leerlos.	Jeder kann sie lesen.
+Proteger el tamaño	Größe schützen
+Proteger la posición	Position schützen
+Posición y tamaño protegidos	Position und Größe geschützt
+Posición y tamaño sin proteger	Position und Größe nicht mehr geschützt
+Quitar la protección de posición y tamaño	Schutz von Position und Größe aufheben
+Proteger posición y tamaño	Position und Größe schützen
+Campo calculado…	Berechnetes Feld…
+Campo calculado	Berechnetes Feld
+Cambiar la fórmula…	Formel ändern…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Es wird aus den Summen der anderen Felder in jeder Zelle der Tabelle berechnet. Ein Name mit Leerzeichen kann in einfachen Anführungszeichen stehen.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} existiert bereits und ist eine andere Art von Datei: Sie wird nicht überschrieben. Zuerst kommt das Dokument, dann das Ergebnis.
+Guía de uso	Anleitung
+No hay ningún tema con esas palabras	Kein Thema mit diesen Wörtern
+Cierra antes el cuadro que hay debajo	Zuerst das Dialogfeld darunter schließen
+Abre antes un documento de {}	Zuerst ein {}-Dokument öffnen
+Ahora no se puede: haz antes lo que dicen los pasos	Jetzt nicht möglich: zuerst die Schritte davor ausführen
 Suprarrayado	Überstrichen
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word kennt keine Überstreichung und zeigt sie nicht an. In ODT zeigt sie auch LibreOffice.
 Enlazar con…	Verknüpfen mit…

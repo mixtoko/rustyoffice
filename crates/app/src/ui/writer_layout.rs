@@ -32,7 +32,6 @@ mod linked_ui;
 mod linked_tests;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
-mod redact_pictures;
 pub(super) mod redact_ui;
 pub(super) mod load_styles;
 #[cfg(test)]

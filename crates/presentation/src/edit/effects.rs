@@ -143,6 +143,7 @@ impl Editor {
         if crop.iter().any(|v| !v.is_finite()) {
             return Err("ese recorte no vale".into());
         }
+        self.free_for(i, &[(id, bbox)])?;
         let c = fit_crop(crop);
         self.each_shape(i, &[id], |x, s, pa| {
             let Some(f) = blip_fill(s) else { return false };

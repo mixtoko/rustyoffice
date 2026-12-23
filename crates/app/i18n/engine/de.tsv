@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	hat einen Wert aus einem Feld, das es n
 usa una función que no se conoce aquí	verwendet eine hier unbekannte Funktion
 Una tabla dinámica admite 256 valores como mucho	Eine Pivot-Tabelle nimmt höchstens 256 Werte auf
 tiene más de 256 valores	hat mehr als 256 Werte
+ahí no se puede marcar	dort kann nicht markiert werden
+hay una marca de censura cuyo sitio no se sabe	die Lage einer Schwärzungsmarke ist unbekannt
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Einige Bilder der Kopfzeilen wurden nicht gespeichert: Zusammen sind sie zu groß.
 El espacio entre las celdas de una tabla no se guarda en ODT.	Der Abstand zwischen den Zellen einer Tabelle wird in ODT nicht gespeichert.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen mit Textumlauf werden an ihrer Stelle im Text gespeichert, ohne Umlauf.
@@ -1067,6 +1069,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Einzeln gewählte Symbole einer bedingten Formatierung werden in ODS als die ihres Satzes gespeichert.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Die freigegebenen Bereiche eines geschützten Blatts werden in ODS nicht gespeichert.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Was in einem geschützten Blatt erlaubt ist, wird in ODS nur teilweise gespeichert: Sortieren, Formatieren und freigegebene Bereiche nicht.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	einige Buchstaben der PDF-Datei werden angezeigt, aber die Datei gibt nicht an, welche es sind: Sie lassen sich weder suchen noch korrigieren
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	in der PDF-Datei fehlen Buchstaben: Die Datei enthält weder ihre Form noch die Angabe, welche es sind
 la selección coge solo una parte de una sección con nombre: selecciónala entera	die Auswahl enthält nur einen Teil eines benannten Bereichs: wähle ihn ganz aus
 las columnas no van dentro de una tabla: selecciona también texto de fuera	Spalten gehen nicht innerhalb einer Tabelle: wähle auch Text außerhalb aus
 la tabla es demasiado grande	die Tabelle ist zu groß
@@ -1084,3 +1088,16 @@ son demasiados cuadros enlazados para cambiarlos a la vez	es sind zu viele verkn
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Verknüpfungen zwischen Formen, die keine Textfelder sind, werden nicht in ODT gespeichert.
 hay demasiados campos	es gibt zu viele Felder
 los datos no tienen ningún campo «{}»	die Daten haben kein Feld „{}“
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	die Position ist geschützt: das wird in Position, Größe und Effekte (F4) aufgehoben
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	die Größe ist geschützt: das wird in Position, Größe und Effekte (F4) aufgehoben
+Un campo calculado solo puede ir en los valores	Ein berechnetes Feld kann nur bei den Werten stehen
+Escribe el nombre del campo	Geben Sie den Namen des Feldes ein
+Ese campo no es calculado	Dieses Feld ist kein berechnetes
+La fórmula de un campo calculado no está bien escrita	Die Formel eines berechneten Feldes ist nicht richtig geschrieben
+La fórmula de un campo calculado se usa a sí misma	Die Formel eines berechneten Feldes verwendet sich selbst
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Die Formel eines berechneten Feldes verwendet etwas, das kein Feld der Tabelle ist
+La tabla dinámica tiene demasiados campos	Die Pivot-Tabelle hat zu viele Felder
+Otro campo calculado usa este: quita antes el otro	Ein anderes berechnetes Feld verwendet dieses: Entfernen Sie zuerst das andere
+Un campo calculado no puede usar los grupos de otro	Ein berechnetes Feld kann die Gruppen eines anderen nicht verwenden
+Ya hay un campo que se llama así	Es gibt bereits ein Feld mit diesem Namen
+tiene un campo calculado en el sitio de una columna	sie hat ein berechnetes Feld an der Stelle einer Spalte

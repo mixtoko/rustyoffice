@@ -520,6 +520,8 @@ usa una función que no se conoce aquí	usa uma função que não é conhecida a
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são salvos em ODT.
+ahí no se puede marcar	não é possível marcar aí
+hay una marca de censura cuyo sitio no se sabe	há uma marca de ocultação cujo lugar não se conhece
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram salvas: juntas, elas ocupam espaço demais.
 El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as células de uma tabela não é salvo em ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto ao redor são salvas no seu lugar do texto, sem texto ao redor.
@@ -537,6 +539,8 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Os ícones escolhidos um a um em um formato condicional são salvos em ODS como os do seu conjunto.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos com permissão de uma planilha protegida não são salvos em ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer em uma planilha protegida é salvo em ODS só em parte: ordenar, formatar e os intervalos com permissão não.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algumas letras do PDF aparecem, mas o arquivo não diz quais são: não podem ser pesquisadas nem corrigidas
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	faltam letras do PDF: o arquivo não traz o desenho delas nem diz quais são
 la selección coge solo una parte de una sección con nombre: selecciónala entera	a seleção abrange só uma parte de uma seção com nome: selecione-a inteira
 la tabla es demasiado grande	a tabela é grande demais
 las formas dibujadas en las páginas de notas se pierden	as formas desenhadas nas páginas de anotações são perdidas

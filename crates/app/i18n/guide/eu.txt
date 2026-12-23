@@ -1,0 +1,158 @@
+= writer
+* Idazpuru bat jarri | goiburua, logotipoa
+Idatzi izena eta helbidea.
+Lehen orrirako bakarrik bada, markatu {}.
+* Orriak zenbakitu | orri-zenbakia, orri-oina
+Aukeratu {} edo {}.
+* Bigarren orritik zenbakitu | azala zenbakirik gabe, orri-desplazamendua
+Jarri zenbakia orri-oinean.
+Markatu {}: azala zenbakirik gabe geratzen da.
+Bigarrena 1 izan dadin, idatzi 0 hemen: {}.
+* Aurkibide bat egin | edukien taula, laburpena
+Eman izenburu bakoitzari bere estiloa: {} 1, {} 2…
+Jarri kurtsorea bere lekuan eta aukeratu {}.
+Izenburuak aldatzean, eguneratu.
+* Izenburuak zenbakitu | kapituluen zenbakitzea, maila anitzeko zerrenda, 1.1
+Eman izenburu bakoitzari bere estiloa: {} 1, {} 2…
+* Orri bat horizontalean jarri | orientazioa, orri-estiloa
+Hautatu orri horretan doana.
+Aukeratu {}.
+* Zutabeetan idatzi | egunkaria, buletina
+Hurrengo zutabean jarraitzeko:
+* Gutun bat jende askori idatzi | posta konbinatu, zirkularra, datu-baseko eremuak
+Sakatu {} eta bilatu datuak dituen kalkulu-orria.
+Jarri kurtsorea testuan eta sakatu behar diren eremuak.
+{} atalean, aukeratu dokumentua ala PDFa.
+* Etiketak edo txartelak inprimatu | itsasgarriak, bisita-txartelak
+* Testu bat besteekin zuzendu | aldaketen kontrola, berrikuspena, iruzkinak
+Hemendik aurrera, aldatzen dena markatuta geratzen da.
+Testua aldatu gabe zerbait esateko:
+Onartu edo baztertu aldaketa bakoitza.
+* Bi bertsio alderatu | dokumentuen arteko aldeak
+Ireki bertsio berria eta aukeratu gero zaharra.
+* Oin-ohar bat jarri | amaiera-oharra, erreferentzia
+Jarri kurtsorea hitzaren atzean.
+Zenbakiak edo lekua aldatzeko:
+* Taula baten izenburuak errepikatu | goiburuko errenkada orri bakoitzean
+Jarri kurtsorea taulan.
+Markatu {}.
+* Irudi bat testuz inguratu | testua egokitu, ainguraketa, diseinua
+Egin klik irudian eskuineko botoiarekin eta aukeratu {}.
+Aukeratu {} eta arrastatu irudia bere lekura.
+* Kolorerik eta letra-tiporik gabe itsatsi | garbitu zuzeneko formatua, formaturik gabeko testua
+Itsatsita badago, hautatu.
+* Datuak estali bidali aurretik | zentsura, anonimizatu
+Hautatu datua eta aukeratu {}.
+Menu berean, aukeratu {}.
+= calc
+* Izenburuen errenkada finkatu | izoztu panelak, immobilizatu
+Gehiago finkatzeko, joan mugitzen den lehen gelaxkara.
+* Orri bakarrean inprimatu | doitu, eskala, txikitu
+Aukeratu {} eta idatzi 1 hemen: {}.
+Utzi {} hutsik zerrenda luzea bada.
+* Izenburuak errepikatu inprimatzean | errepikatzeko errenkadak, inprimatu tituluak
+{} eremuan idatzi 1:1.
+* Zati bat bakarrik inprimatu | inprimatze-area, barrutia
+Hautatu gelaxkak.
+* Errenkada batzuk bakarrik ikusi | iragazki automatikoa
+Joan zerrendara.
+Sakatu zutabe baten gezia eta utzi markatuta ikusi nahi duzuna.
+* Zerrenda bat ordenatu | alfabetikoki, dataren arabera
+Joan zerrendara.
+Markatu {} eta aukeratu zutabea.
+* Balioaren arabera koloreztatu | baldintzapeko formatua, semaforoak
+Hautatu gelaxkak.
+Aukeratu baldintza eta kolorea.
+* Gelaxkan zerrenda batetik aukeratu | goitibeherakoa, baliozkotasuna, datuen balidazioa
+Hautatu gelaxkak.
+{} eremuan aukeratu {}.
+{} eremuan idatzi balioak edo dauden barrutia.
+* Datu bat beste taula batean bilatu | {}, {}, {}
+Bilatu {}: datua, hura bilatzeko zutabea eta emaitzaren zutabea eskatzen ditu.
+* Zerrenda bat laburtu | taula dinamikoa, datu-pilotua
+Joan zerrendara.
+Arrastatu eremuak hauetara: {}, {} eta {}.
+* Grafiko bat egin | diagrama, barrak, lerroak
+Hautatu datuak beren izenburuekin.
+Egin klik bikoitza grafikoan aldatzeko.
+* Aurreko zeroak gorde | posta-kodea, telefonoa, testu-formatua
+Hautatu gelaxkak idatzi aurretik.
+Aukeratu {}.
+* Izena eta abizenak banandu | testua zutabeetara, zatitu
+Hautatu zutabea.
+Markatu zerk bereizten dituen.
+* Errepikatutako errenkadak kendu | bikoiztuak, bakarrak
+Joan zerrendara.
+* Formulak babestu | gelaxkak blokeatu, orriaren pasahitza
+Hautatu alda daitezkeen gelaxkak.
+{} fitxan, kendu marka honi: {}.
+= impress
+* Aurkezlearentzako oharrak idatzi | hizlariaren oharrak, oharren orria
+Idatzi diapositibaren azpian.
+Inprimatzeko, aukeratu {} hemen: {}.
+* Oharrak irakurri aurkeztu bitartean | aurkezlearen kontsola, bi pantaila
+Sakatu C: oharrak, erlojua eta hurrengo diapositiba ikusten dira.
+* Diapositibak zenbakitu | zenbakia, data, orri-oina
+Markatu {} eta sakatu {}.
+* Guztien itxura aldatu | gaia, txantiloia, atzeko planoa
+Koloreak edo letra bakarrik aldatzeko:
+* Logotipoa guztietan jarri | diapositiba maisua, patroia
+Diapositibetara itzultzeko:
+* Zerbait klik egitean agertu | animazioa, sarrera-efektua
+Hautatu objektua eta aukeratu efektua.
+* Batetik bestera igarotzea animatu | trantsizioa, desagertzea
+Aukeratu efektua eta gero {}.
+* Ezer ukitu gabe aurkeztu | automatikoa, kioskoa, begizta, denborak
+Pasatu diapositibak zure erritmoan: bakoitzaren denbora gordetzen da.
+Markatu {}.
+* Bideo bat edo musika jarri | audioa, multimedia, filma
+Objektua hautatuta, esan noiz hasten den eta noiz gelditzen den.
+* Beste aurkezpen bateko diapositibak ekarri | inportatu, berrerabili
+Aukeratu {}.
+* Beste diapositiba batera jauzi egin | botoia, interakzioa, hiperesteka
+Hautatu botoi izango den objektua.
+Aukeratu {}.
+* 16:9tik 4:3ra aldatu | tamaina, diapositibaren formatua
+Aukeratu tamaina eta markatu {}.
+* Orri bakoitzean hainbat inprimatu | esku-orriak
+{} eremuan aukeratu zenbat doazen orri bakoitzean.
+* Diapositiba batzuk saltatu | ezkutatu, aurkezpen pertsonalizatua
+Beraren hainbat bertsio izateko:
+* Ordena aldatu | diapositibak mugitu, ikuspegi orokorra
+Arrastatu beren lekura.
+= draw
+* Bi forma lerro batez lotu | konektorea, organigrama, fluxu-diagrama
+Arrastatu forma batetik bestera: lerroak jarraitu egiten die mugitzean.
+* PDF bat bete | inprimakia
+* PDFak elkartu edo orriak kendu | konbinatu, batu, zatitu
+Ireki lehena.
+Ikusten dena kentzeko:
+* PDF bat sinatu | sinadura digitala, ziurtagiria
+* Irudi gisa gorde | PNG, JPG, SVG
+* Formak lerrokatu eta banatu | tartea
+Hautatu hainbat, Maius sakatuta klik eginez.
+* Zerbait aurrean edo atzean jarri | ordena, ekarri aurrera
+* Hainbat forma batera mugitu | taldekatu
+Hautatu, Maius sakatuta klik eginez.
+Bat bakarrik aldatzeko:
+* Forma batean idatzi | testua, etiketa
+Egin klik bikoitza forman eta idatzi.
+* Gradiente edo irudi batez bete | area, itzaleztadura, gardentasuna
+Hautatu forma.
+* Eskalan marraztu | kotak, neurriak, planoa
+{} eremuan idatzi, adibidez, 1 : 100.
+Arrastatu neurtzeko.
+* Papera aldatu | tamaina, A3, horizontala
+* Geruzekin lan egin | ezkutatu, blokeatu
+* Zehatz kokatu | sareta, gidak, posizioa eta tamaina
+* Formak gehitu edo moztu | elkartu, kendu, ebaki
+Hautatu bi eta aukeratu {} edo {}.
+= writer calc impress draw
+* PDF gisa gorde | esportatu, PDF/A
+Aukeratu orriak eta sakatu {}.
+* Bilatu eta ordeztu | aldatu
+* Pasahitza jarri | zifratu, fitxategia babestu
+Idatzi nonbait: ahaztuz gero, fitxategia ezin da ireki.
+* Ortografia egiaztatu | zuzentzailea, hiztegia, hizkuntza
+Hizkuntza falta bada, deskargatu.
+* Agindu bat aurkitu edo haren lasterbidea aldatu | teklatua pertsonalizatu
