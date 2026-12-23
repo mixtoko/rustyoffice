@@ -634,6 +634,10 @@ impl Sheet {
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
         self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
     }
+    /// The bytes it takes, more or less.
+    pub(crate) fn weight(&self) -> usize {
+        self.cells.len() * std::mem::size_of::<Cell>() + self.rows.len() * std::mem::size_of::<Row>() + self.fixed_heights.len() * 4 + self.texts.len() + self.formulas.len() * 40
+    }
     /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {
         self.rows.iter().map(|r| r.len()).sum()

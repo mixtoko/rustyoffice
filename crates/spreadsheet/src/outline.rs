@@ -489,6 +489,47 @@ mod tests {
         while e.undo(&mut l, false).is_some() {}
         assert_eq!((l.sheets[0].num_cells(), look(&l, 15, 3)), (0, (f, f, f, f)));
     }
+    /// Each saving writes the parts again, and the steps that can be undone keep those there were:
+    /// their size counts.
+    #[test]
+    fn the_parts_kept_to_undo_have_a_limit() {
+        let lines: Vec<String> = (0..2000).map(|i| format!("{i};texto {i}")).collect();
+        let (mut l, mut e) = workbook(&lines.iter().map(String::as_str).collect::<Vec<_>>());
+        e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: 1999, c1: 1 }, &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let kept = |e: &Editor| {
+            let v: std::collections::HashMap<_, usize> = e.done.iter().filter_map(|s| crate::edit::last_whole(&s.what)).flat_map(|s| s.parts_kept()).collect();
+            v.values().sum::<usize>()
+        };
+        for i in 0..30 {
+            e.write(&mut l, 0, vec![(5, 5, format!("{i}"))]).unwrap();
+            e.bytes(&l).unwrap();
+            e.width(&mut l, 0, 0, 0, 50. + i as f32).unwrap();
+        }
+        let (all, said) = (kept(&e), e.done.iter().map(|s| s.weight).sum::<usize>());
+        assert!(all > 2_000_000 && said >= all * 9 / 10, "{all} {said}");
+        e.forget_old_steps(1_000_000);
+        assert!(kept(&e) < 1_300_000 && e.done.len() > 3, "{} {}", kept(&e), e.done.len());
+        while e.undo(&mut l, false).is_some() {}
+        assert!(e.bytes(&l).is_ok());
+    }
+    /// A row copied whole goes once in another row, however many columns the sheet uses.
+    #[test]
+    fn a_whole_row_is_pasted_once() {
+        let row = |f| Range { f0: f, c0: 0, f1: f, c1: MAX_COLS - 1 };
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        let what = Editor::copy(&l, 0, row(0), "a\t1".into(), false);
+        e.paste(&mut l, 0, row(4), &what, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), 6);
+        // Over a longer one, nothing of it is left.
+        e.write(&mut l, 0, vec![(7, 5, "queda".into())]).unwrap();
+        e.paste(&mut l, 0, Range { f1: 8, ..row(7) }, &what, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), 10);
+        assert!(l.sheets[0].cell(7, 5).is_none() && l.sheets[0].cell(8, 1).is_some());
+        // One cell does fill the columns that are chosen.
+        let one = Editor::copy(&l, 0, Range { f0: 0, c0: 0, f1: 0, c1: 0 }, "a".into(), false);
+        e.paste(&mut l, 0, Range { f0: 20, c0: 0, f1: 20, c1: 7 }, &one, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), 18);
+    }
     #[test]
     fn group_fold_and_save() {
         let (mut l, mut e) = workbook(&["a;1", "b;2", "c;3", "d;4", "e;5", "f;6", "g;7"]);

@@ -47,7 +47,7 @@ impl Content {
     }
 }
 
-struct State {
+pub(crate) struct State {
     workbook: Workbook,
     parts: Vec<String>,
     package: ooxml::Changes,
@@ -57,9 +57,37 @@ struct State {
     /// The cells of a workbook made from a CSV were not in its part yet.
     fresh: bool,
 }
+impl State {
+    /// Bytes that `o`, the next one kept, does not have.
+    fn weight_without(&self, o: Option<&State>) -> usize {
+        let other = |i: usize, h: &Arc<Sheet>| !o.and_then(|o| o.workbook.sheets.get(i)).is_some_and(|x| Arc::ptr_eq(x, h));
+        let sheets: usize = self.workbook.sheets.iter().enumerate().filter(|(i, h)| other(*i, h)).map(|(_, h)| h.weight()).sum();
+        // What is noted of each cell written since the file was opened.
+        let noted: usize = self.k.iter().map(|k| k.cells.len() * 12 + k.rows.len() * 24 + k.cols.len() * 24).sum();
+        sheets + noted + o.map_or(0, |o| self.parts_without(o)) + 1000
+    }
+    /// The same of the parts of the file alone: each saving writes those of the sheets that changed.
+    fn parts_without(&self, o: &State) -> usize {
+        let theirs = o.parts_kept();
+        self.parts_kept().iter().filter(|(p, _)| !theirs.contains_key(*p)).map(|x| x.1).sum()
+    }
+    /// The parts it keeps, each once, and their size.
+    pub(crate) fn parts_kept(&self) -> HashMap<*const Vec<u8>, usize> {
+        let lifted = self.k.iter().filter_map(|k| k.moved.as_ref()).flat_map(|m| m.parts());
+        self.package.values().filter_map(|x| x.1.as_ref()).chain(lifted).map(|b| (Arc::as_ptr(b), b.len())).collect()
+    }
+}
+/// The last state that is kept whole in a step made of several.
+pub(crate) fn last_whole(w: &What) -> Option<&State> {
+    match w {
+        What::All(e) => Some(e),
+        What::Several(v) => v.iter().rev().find_map(|p| last_whole(&p.what)),
+        _ => None,
+    }
+}
 /// The size of a row or a column without one of its own.
 pub(crate) const USUAL: f32 = f32::NAN;
-enum What {
+pub(crate) enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
     /// Cells, and the tables of a sheet as they were: those that grew as they were typed in.
@@ -77,10 +105,10 @@ type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32)
 pub(crate) struct Step {
     before: u64,
     after: u64,
-    what: What,
+    pub(crate) what: What,
     /// Sheet and cells to show.
     focus: (usize, Range),
-    weight: usize,
+    pub(crate) weight: usize,
 }
 
 pub struct Editor {
@@ -291,10 +319,12 @@ impl Editor {
             What::Widths(..) => 100,
             What::Heights(_, v) => v.len() * 8 + 100,
             What::All(e) => {
-                let sheets: usize = e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum();
-                // What is noted of each cell written since the file was opened.
-                let noted: usize = e.k.iter().map(|k| k.cells.len() * 12 + k.rows.len() * 24 + k.cols.len() * 24).sum();
-                sheets + noted + 1000
+                // What the one before has and this one does not is only there for it.
+                if let Some((u, b, alone)) = self.done.iter_mut().rev().find_map(|u| Some((&mut u.weight, last_whole(&u.what)?, matches!(u.what, What::All(_))))) {
+                    let own = b.weight_without(Some(e));
+                    *u = if alone { own } else { own.max(*u) };
+                }
+                e.weight_without(None)
             }
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
@@ -304,11 +334,11 @@ impl Editor {
         if self.gathering {
             return;
         }
-        self.forget_old_steps();
+        self.forget_old_steps(MAX_WEIGHT);
     }
-    fn forget_old_steps(&mut self) {
+    pub(crate) fn forget_old_steps(&mut self, most: usize) {
         let mut total: usize = self.done.iter().map(|p| p.weight).sum();
-        while self.done.len() > 1 && (total > MAX_WEIGHT || self.done.len() > 500) {
+        while self.done.len() > 1 && (total > most || self.done.len() > 500) {
             total -= self.done.remove(0).weight;
         }
     }
@@ -404,7 +434,7 @@ impl Editor {
         let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
         self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight } });
         if !self.gathering {
-            self.forget_old_steps();
+            self.forget_old_steps(MAX_WEIGHT);
         }
         r
     }
@@ -934,13 +964,22 @@ impl Editor {
         let o = what.range;
         let whole = (o.f1 - o.f0 == MAX_ROWS - 1, o.c1 - o.c0 == MAX_COLS - 1);
         let h = &l.sheets[what.sheet.min(l.sheets.len() - 1)];
-        let (al, an) = (
+        let (mut al, mut an) = (
             if whole.0 { h.used.0.max(1) } else { o.f1 - o.f0 + 1 },
             if whole.1 { h.used.1.max(1) } else { o.c1 - o.c0 + 1 },
         );
-        // A target that is a multiple of what was copied is filled entirely.
-        let times = |a: u32, b: u32, n: u32| if !what.cut && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
-        let (vf, vc) = (times(en.f0, en.f1, al), times(en.c0, en.c1, an));
+        // A target that is a multiple of what was copied is filled entirely. A whole row goes once,
+        // however many of its columns are used.
+        let times = |a: u32, b: u32, n: u32, whole: bool| if !what.cut && !whole && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
+        let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
+        if !what.cut {
+            // It takes the place of all that the row had there.
+            let used = l.sheets[i].used;
+            let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
+            if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
+                (al, an) = more;
+            }
+        }
         let total = al as u64 * an as u64 * vf as u64 * vc as u64;
         if total > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());

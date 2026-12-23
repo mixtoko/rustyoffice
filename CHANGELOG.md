@@ -18,6 +18,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **After 500 changes in RustyImpress and RustyDraw, what was one change was undone in several steps.** In RustyWriter, a change that failed
   halfway could stay half made if it was made of more than 500.
 - RustyWriter: tables could be put one inside another until the last one was not seen and nothing could be typed. It is said before.
+- **RustyCalc: a row copied whole and pasted over another came out repeated to the end of the row** if the sheet used 1, 2, 4, 8… columns.
+  It goes once, and nothing is left of what the row had, also when it was longer.
+- **RustyCalc: saving a big sheet many times while working took more and more memory.** What is kept to undo has a limit that counts the
+  copies of the sheet too.
 - **RustyCalc: giving a format to the whole sheet, or to whole rows, made a thousand empty cells for each row** when the rows or the columns
   already had a format, and the book took hundreds of megabytes. And formatting whole columns many times left thousands of column entries
   that said the same in the file, which made each change and each saving slower.
