@@ -128,6 +128,8 @@ function Get-Window([string]$title, [double]$seconds = 30) {
     if (-not $w) { throw "no window '$title'; there are: $((Windows | ForEach-Object Title) -join ' | ')" }
     $w
 }
+# Processor used so far, in ms.
+function Used { (Ours | Measure-Object -Sum { $_.TotalProcessorTime.TotalMilliseconds }).Sum }
 # Colours: from how many on there is a document to see, and not only the bars.
 function Start-Office([string[]]$a, [string]$title, [int]$colours = 60) {
     foreach ($n in 1..3) {
@@ -141,19 +143,28 @@ function Start-Office([string[]]$a, [string]$title, [int]$colours = 60) {
     Check ($o.How -eq 'front') "it comes to the front by itself: $($o.Who)"
     [Native]::Last = $w.Handle
     [Native]::Guard()
-    # The document is read in another thread, and the first time Windows looks at everything.
+    # The document is read in another thread, and the first time Windows looks at everything. Twice
+    # the same, as a window that is still fading in shows what is behind it.
     $t = Get-Date
-    if (-not (Wait { (Look (Capture) $w).Colours -gt $colours } 20)) { Write-Host "::warning::$($script:step): nothing to see in 20 s" }
-    Write-Host ('  seen after {0:n1} s more' -f ((Get-Date) - $t).TotalSeconds)
+    $script:look = -1
+    $drawn = Wait {
+        $n = (Look (Capture) $w).Colours
+        $same = $n -gt $colours -and $n -eq $script:look
+        $script:look = $n
+        $same
+        Start-Sleep -Milliseconds 200
+    } 30
+    Check ([bool]$drawn) ('the document is seen, {0:n1} s after its window' -f ((Get-Date) - $t).TotalSeconds)
     # And the dictionaries: until it has had nothing to do for a while.
     $script:before = -1000.0; $script:quiet = 0
-    Wait {
+    $still = Wait {
         Start-Sleep -Milliseconds 400
-        $now = (Ours | Measure-Object -Sum { $_.TotalProcessorTime.TotalMilliseconds }).Sum
+        $now = Used
         if ($now - $script:before -lt 5) { $script:quiet++ } else { $script:quiet = 0 }
         $script:before = $now
         $script:quiet -ge 3
-    } 20 | Out-Null
+    } 30
+    Check ([bool]$still) ('it has nothing left to do, {0:n1} s after its window' -f ((Get-Date) - $t).TotalSeconds)
     [Native]::Guard()
     # The keyboard that another step chose stays for the next windows.
     [Native]::UseLayout($w.Handle, '00000409'); Start-Sleep -Milliseconds 300
@@ -256,9 +267,7 @@ Step 'writer' {
     Check-Inside $w
     Check-Painted $w 'writer opened'
     # Nothing to do: no processor.
-    $a = (Ours | Measure-Object -Sum { $_.TotalProcessorTime.TotalMilliseconds }).Sum
-    Start-Sleep 4
-    $b = (Ours | Measure-Object -Sum { $_.TotalProcessorTime.TotalMilliseconds }).Sum
+    $a = Used; Start-Sleep 4; $b = Used
     Check ($b - $a -lt 100) "at rest uses $($b - $a) ms of processor in 4 s"
     Press Ctrl, End
     Press Enter
