@@ -91,7 +91,7 @@ fn esc(s: &str) -> String {
             '>' => o.push_str("&gt;"),
             '"' => o.push_str("&quot;"),
             // Not allowed in XML, or not text.
-            c if (c as u32) < 0x20 || ('\u{fffe}'..='\u{ffff}').contains(&c) => o.push(' '),
+            c if (c as u32) < 0x20 && c != '\t' || ('\u{fffe}'..='\u{ffff}').contains(&c) => o.push(' '),
             c => o.push(c),
         }
     }
@@ -108,6 +108,10 @@ fn spaces(s: &str) -> String {
             continue;
         }
         flush(&mut o, &mut n);
+        if c == '\t' {
+            o.push_str("<text:tab/>");
+            continue;
+        }
         o.push(c);
     }
     flush(&mut o, &mut n);
@@ -159,6 +163,7 @@ fn spacing(b: &Block, width: f64) -> Vec<i32> {
     (0..b.lines.len())
         .map(|i| {
             let l = &b.lines[i];
+            let width = if i > 0 { width - b.lines[0].hang.unwrap_or(0.) } else { width };
             let Some((plain, n)) = plain(l) else { return l.apart.map_or(0, |a| (a * 100.).round() as i32) };
             let differs = l.width - plain;
             let needed = l.apart.is_some() || match b.lines.get(i + 1) {
@@ -367,7 +372,10 @@ impl<'a> Writer<'a> {
         let multi = b.lines.len() > 1;
         let x = b.lines.iter().map(|l| l.x).fold(f64::MAX, f64::min);
         let right = b.lines.iter().map(|l| l.x + l.width).fold(f64::MIN, f64::max);
-        let width = if multi { (right - x) * 1.01 + 1. } else { first.width.max(1.) };
+        // A justified text ends where its box does. With another font, a little more, for it to break
+        // where it did.
+        let same_fonts = || b.lines.iter().all(|l| l.spans.iter().all(|s| s.variant != embed::NONE));
+        let width = if multi && b.justify && same_fonts() { right - x + 0.1 } else if multi { (right - x) * 1.01 + 1. } else { first.width.max(1.) };
         let top_gap = first.ascent;
         let height = if multi { b.step * b.lines.len() as f64 } else { first.size * 1.17 };
         let frame = if multi {
@@ -381,7 +389,12 @@ impl<'a> Writer<'a> {
             let _ = write!(para, " fo:line-height=\"{}\"", pt(b.step));
         }
         para.push_str(if b.justify { " fo:text-align=\"justify\"" } else { " fo:text-align=\"start\"" });
-        para.push_str("/>");
+        match first.hang {
+            Some(h) => {
+                let _ = write!(para, " fo:margin-left=\"{}\" fo:text-indent=\"{}\"><style:tab-stops><style:tab-stop style:position=\"{}\"/></style:tab-stops></style:paragraph-properties>", pt(h), pt(-h), pt(0.));
+            }
+            None => para.push_str("/>"),
+        }
         let ps = self.style("paragraph", para);
         let mut body = String::new();
         let mut spans: Vec<(String, String)> = vec![];
@@ -401,6 +414,10 @@ impl<'a> Writer<'a> {
                 );
                 let ts = self.style("text", props);
                 let mut t = s.text.clone();
+                // The only tab is the one after the bullet of an item.
+                if (k, j) != (0, 0) || l.hang.is_none() {
+                    t = t.replace('\t', " ");
+                }
                 // Lines of one paragraph are joined by a space, or by nothing after a hyphen.
                 if k > 0 && j == 0 {
                     let prev = b.lines[k - 1].spans.last().map(|s| s.text.ends_with('-')).unwrap_or(false);

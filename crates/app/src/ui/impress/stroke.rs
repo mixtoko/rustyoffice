@@ -476,7 +476,7 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_arrowheads(v.current, &ids, Some(a), Some(b)));
             }
             OpD::Flip(h) => {
-                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.flip_shapes(v.current, &ids, h));
+                self.flip_together(&ids, h);
             }
             OpD::AlignMenu => {
                 let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(crate::lang::trc("vertical", n), "", od(OpD::Align(k as u8)))).collect();
@@ -487,11 +487,18 @@ impl App {
             OpD::Align(_) | OpD::Distribute(_) => {
                 let bboxes = self.selected();
                 let page = self.slides()?.sizes();
+                // Turned ones, by the room they take up.
+                let taken: Vec<(u32, [f32; 4])> = self.slides().map(|v| bboxes.iter().map(|(id, c)| (*id, transform::extent(*c, v.shape(*id).map_or(0., |f| f.rotation)))).collect()).unwrap_or_default();
                 let new_items = match d {
-                    OpD::Align(k) => align(&bboxes, k, page),
-                    OpD::Distribute(h) => distribute(&bboxes, h),
+                    OpD::Align(k) => align(&taken, k, page),
+                    OpD::Distribute(h) => distribute(&taken, h),
                     _ => vec![],
                 };
+                let of = |v: &[(u32, [f32; 4])], id: u32| v.iter().find(|x| x.0 == id).map_or([0.; 4], |x| x.1);
+                let new_items: Vec<(u32, [f32; 4])> = new_items.into_iter().map(|(id, n)| {
+                    let (c, t) = (of(&bboxes, id), of(&taken, id));
+                    (id, [c[0] + n[0] - t[0], c[1] + n[1] - t[1], c[2], c[3]])
+                }).collect();
                 if new_items.is_empty() {
                     self.notify(if matches!(d, OpD::Distribute(_)) { "Para distribuir hacen falta tres formas o más" } else { "Elige antes una forma" });
                     return None;
@@ -637,6 +644,7 @@ impl App {
                     };
                     v.sel = vec![id];
                     if text {
+                        v.extra.fresh = Some(id);
                         v.text = Some(InText { shape: id, body: 0, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], x: None });
                     }
                     Ok(())

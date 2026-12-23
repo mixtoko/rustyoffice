@@ -1288,7 +1288,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             let _ = write!(o, "{description}</{tag}>");
         }
-        Kind::Custom(v) if ctx.drawing && v.len() == 1 && !v[0].cmds.is_empty() => {
+        Kind::Custom(v) if ctx.drawing && v.len() == 1 && !v[0].cmds.is_empty() && super::native::write(f, "").is_none() => {
             let c = &v[0];
             let t = f.text.clone().unwrap_or_default();
             if !c.fill {
@@ -1332,7 +1332,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
                 _ => String::new(),
             };
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"{}\"{g}", if t.warp.is_some() || t.centered { "center" } else { "justify" }), Some(&t))));
+            let across = if t.warp.is_some() || t.centered { "center" } else { grows_from(&t, text_box) };
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"{across}\"{g}"), Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -1345,6 +1346,21 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             o.push_str(&odf_geometry(f));
             let _ = write!(o, "{description}</draw:custom-shape>");
         }
+    }
+}
+
+/// Where the text of a shape is, across. A box that grows with its text does it from the side its
+/// text is aligned to: LibreOffice would grow it from its middle, and move it, when the font is not
+/// quite the same.
+fn grows_from(t: &Body, text_box: bool) -> &'static str {
+    let first = t.paragraphs.first();
+    if t.wrap != Some(false) || !text_box || first.is_some_and(|p| p.rtl == Some(true)) {
+        return "justify";
+    }
+    match first.and_then(|p| p.align) {
+        None | Some(Align::Left | Align::Just) => "left",
+        Some(Align::Right) => "right",
+        Some(Align::Center) => "justify",
     }
 }
 
@@ -1414,6 +1430,9 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
     }
     if let Some(w) = f.text.as_ref().and_then(|t| t.warp.as_ref()) {
         return super::fontwork::write(w, &mirror);
+    }
+    if let Some(x) = super::native::write(f, &mirror) {
+        return x;
     }
     // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
     let areas = |prst: &str, w: f64, h: f64, aj: &dyn Fn(&str) -> Option<f32>| {

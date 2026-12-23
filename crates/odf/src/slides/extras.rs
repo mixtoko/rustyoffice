@@ -10,8 +10,9 @@ use ooxml::xml::Node;
 /// Extension URI and namespace of RustyOffice's ODF attributes.
 pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
-/// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`).
-pub const KEYS: [&str; 7] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends"];
+/// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
+/// of LibreOffice was made of (`native`).
+pub const KEYS: [&str; 8] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends", super::native::KEY];
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
@@ -33,7 +34,7 @@ pub fn ext(attrs: &str) -> String {
 /// The carried attributes of a shape, from its non-visual properties (`p:nvSpPr`...).
 pub fn read_shape(nv: &Node) -> Vec<(String, String)> {
     let Some(e) = nv.child("nvPr").and_then(|n| n.child("extLst")).and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(URI))).and_then(|e| e.child("odf")) else { return vec![] };
-    KEYS.iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.chars().take(1000).collect()))).collect()
+    KEYS.iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.chars().take(if *k == super::native::KEY { super::native::MAX } else { 1000 }).collect()))).collect()
 }
 
 /// Value of a carried attribute.
