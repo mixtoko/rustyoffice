@@ -8,7 +8,7 @@ use crate::labels::label;
 use crate::recalc::Pos;
 use crate::tables::{self, Total};
 use crate::{areas, Kind, Name, Range, Sheet, Table, Workbook, MAX_COLS, MAX_ROWS};
-use ooxml::tree::{Child, Tree};
+use ooxml::tree::{Child, Elem, Tree};
 use ooxml::xml::Node;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -414,6 +414,67 @@ impl Editor {
         }
         self.put_rewritten(l, all)
     }
+    /// Rewrites with `f` what names the table `name` and is not in a cell: validations, conditional
+    /// formats, links, charts, and with `source` the pivot tables that take their data from it.
+    fn rewrite_parts(&mut self, l: &mut Workbook, name: &str, f: &dyn Fn(&str) -> Option<String>, source: &dyn Fn(&mut Elem)) -> R<()> {
+        // Letters with accents can be written as `&#241;`: when in doubt, look.
+        let mentions = |s: &str| tables::mentions(s, name) || s.contains("&#");
+        let fix = |root: &mut Elem| {
+            let mut changed = false;
+            root.walk_mut(&mut |e| {
+                if crate::structure::has_formula(e) {
+                    if let Some(n) = f(&e.text()) {
+                        e.set_text(&n);
+                        changed = true;
+                    }
+                }
+                let k = match e.local() {
+                    "cfvo" if e.attr("type").as_deref() == Some("formula") => "val",
+                    "hyperlink" => "location",
+                    _ => "",
+                };
+                if let Some(n) = e.attr(k).filter(|_| !k.is_empty()).and_then(|t| f(&t)) {
+                    e.set_attr(k, &n);
+                    changed = true;
+                }
+                if e.is("worksheetSource") && e.attr("ref").is_none() && e.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(name)) {
+                    source(e);
+                    changed = true;
+                }
+            });
+            changed
+        };
+        self.dump(l)?;
+        let mut any = false;
+        for part in self.parts.clone() {
+            let s = crate::chunks::text(&self.package.part(&part).map_err(err)?).map_err(err)?;
+            if !["dataValidation", "conditionalFormatting", "hyperlink"].iter().any(|x| s.contains(x)) || !mentions(&s) {
+                continue;
+            }
+            let (n, changed) = crate::dump::around(&s, |a, _| Ok(fix(&mut a.root)), |x, _, o| {
+                o.push_str(x);
+                Ok(())
+            })
+            .map_err(err)?;
+            if changed {
+                self.package.set(&part, n.into_bytes());
+                any = true;
+            }
+        }
+        let parts: Vec<String> = self.package.names().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/pivotcache/pivotcachedefinition"))).map(String::from).collect();
+        for part in parts {
+            let b = self.package.part(&part).map_err(err)?;
+            if !mentions(&String::from_utf8_lossy(&b)) {
+                continue;
+            }
+            let mut a = Tree::read(&b).map_err(err)?;
+            if fix(&mut a.root) {
+                self.package.set(&part, a.write());
+                any = true;
+            }
+        }
+        if any { self.reread(l) } else { Ok(()) }
+    }
     /// Writes formulas that say the same in another way, also in the headers of tables.
     #[allow(clippy::type_complexity)]
     pub(crate) fn put_rewritten(&mut self, l: &mut Workbook, all: Vec<(usize, Vec<(u32, u32, Option<Content>, Option<u16>)>)>) -> R<()> {
@@ -453,7 +514,7 @@ impl Editor {
                 let mut v = l.sheets[i].tables.clone();
                 v[k].name = name.clone();
                 s.swap_tables(l, i, v);
-                s.rewrite_everywhere(l, &|_, _, f| tables::renamed(f, &t, false, &name, None))?;
+                s.rewrite_formulas(l, true, &|_, _, f| tables::renamed(f, &t, false, &name, None))?;
             }
             if x.header != t.header {
                 s.switch_header(l, i, k, x.header)?;
@@ -476,6 +537,9 @@ impl Editor {
             s.swap_tables(l, i, v);
             if filtered && !x.filter_buttons {
                 s.show_table_rows(l, i, k);
+            }
+            if name != t.name {
+                s.rewrite_parts(l, &t.name, &|f| tables::renamed(f, &t, false, &name, None), &|e| e.set_attr("name", &name))?;
             }
             Ok(())
         })
@@ -684,7 +748,12 @@ impl Editor {
             let mut v = l.sheets[i].tables.clone();
             v.remove(k);
             s.swap_tables(l, i, v);
-            s.tidy_slicers(l)
+            s.tidy_slicers(l)?;
+            s.rewrite_parts(l, &t.name, &|f| tables::to_a1(f, &t, Some(&sheet), (0, 0), false), &|e| {
+                e.remove_attr("name");
+                e.set_attr("ref", &t.range.a1());
+                e.set_attr("sheet", &sheet);
+            })
         })
     }
     /// Removes the part of a table and what points to it.
@@ -874,7 +943,7 @@ impl Editor {
             }
             if n < 0 {
                 let out = |j: usize| (en..en + n.unsigned_abs() as u32).contains(&(t.range.c0 + j as u32));
-                self.rewrite_everywhere(l, &|h, at, f| tables::without_columns(f, t, h == i && t.range.contains(at.0, at.1), &out))?;
+                self.rewrite_formulas(l, true, &|h, at, f| tables::without_columns(f, t, h == i && t.range.contains(at.0, at.1), &out))?;
                 if (0..t.columns.len()).all(out) {
                     self.show_table_rows(l, i, k);
                     gone.push(t.part.clone());
