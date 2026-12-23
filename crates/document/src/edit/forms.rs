@@ -270,6 +270,14 @@ impl Editor {
         self.filling = false;
         r
     }
+    /// What an empty field says: only some of them are written in.
+    fn hint_of(&self, kind: &FormKind) -> &str {
+        match kind {
+            FormKind::List { free: false, .. } => &self.pick_hints[0],
+            FormKind::Date { .. } => &self.pick_hints[1],
+            _ => &self.form_hint,
+        }
+    }
     /// Gives a field its value.
     pub fn set_form(&mut self, f: &FormField, value: FormValue) -> R<Selection> {
         if f.locked {
@@ -290,7 +298,7 @@ impl Editor {
             }
             let hint = text.is_empty() && !matches!(value, FormValue::Check(_));
             if hint {
-                text = e.form_hint.clone();
+                text = e.hint_of(&f.kind).to_string();
             }
             let mut x = e.root(f.id).find(f.id).cloned().ok_or("no se encuentra el campo")?;
             if !f.hint && !is_simple(&x) {
@@ -629,10 +637,11 @@ impl Editor {
         };
         let content = match kind {
             FormKind::Check(b) => format!("<w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:hint=\"eastAsia\"/></w:rPr><w:t>{}</w:t></w:r>", if *b { '☒' } else { '☐' }),
-            _ => format!("<w:r><w:rPr><w:color w:val=\"808080\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(&self.form_hint)),
+            _ => format!("<w:r><w:rPr><w:color w:val=\"808080\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(self.hint_of(kind))),
         };
         let sdt = self.xml(&format!("<w:sdt><w:sdtPr>{named}<w:id w:val=\"{id}\"/>{own}</w:sdtPr><w:sdtContent>{content}</w:sdtContent></w:sdt>"));
         let check = matches!(kind, FormKind::Check(_));
+        let hint_len = self.hint_of(kind).len() as u32;
         if check {
             self.declare_w14(at.p);
         }
@@ -655,7 +664,7 @@ impl Editor {
             }
             e.set_paragraph(pp, k, x);
             // Nothing is written in a checkbox: what comes next is its label.
-            let end = TextPos { i: at.i + if check { 3 } else { e.form_hint.len() as u32 }, ..at };
+            let end = TextPos { i: at.i + if check { 3 } else { hint_len }, ..at };
             Ok((if check { end } else { at }, end))
         })
     }

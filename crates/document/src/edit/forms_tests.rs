@@ -191,6 +191,7 @@ fn a_table_of_contents_is_no_field() {
 fn creates_and_changes() {
     let mut e = Editor::blank();
     e.form_hint = "Escribe".into();
+    e.pick_hints = ["Elige".into(), "Un día".into()];
     let mut s = (e.start(), e.start());
     let list = FormKind::List { items: vec!["Sí".into(), " ".into(), "No & no".into(), "Sí".into()], free: false };
     for k in [FormKind::Text, FormKind::Check(true), list, FormKind::Date { picture: "dd/MM/yyyy".into(), language: "es-ES".into() }] {
@@ -205,7 +206,7 @@ fn creates_and_changes() {
         let end = TextPos { i: e.len(s.1.p), ..s.1 };
         s = (end, end);
     }
-    assert_eq!(text(&e), "Escribe ☒ Acepto Escribe Escribe ");
+    assert_eq!(text(&e), "Escribe ☒ Acepto Elige Un día ");
     let b = e.bytes().unwrap();
     let mut e = Editor::new(b).unwrap();
     let f = e.next_form((at(&e, 7), at(&e, 7)), false).unwrap();

@@ -840,6 +840,12 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             let p = layout::layout_with(&d, &mut f, &mut |p| send(p));
             let mut warnings = conv;
             warnings.extend(d.warnings.iter().cloned());
+            // The font of a checkbox, which is drawn the same without it. It is said if there is Japanese.
+            let japanese = |c: char| matches!(c as u32, 0x3000..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
+            let has = |f: &dyn Fn(char) -> bool| p.iter().any(|p| p.text().contains(f));
+            if !f.substituted.is_empty() && has(&|c| matches!(c, '☐' | '☑' | '☒')) && !has(&japanese) {
+                f.substituted.retain(|(a, _)| !a.eq_ignore_ascii_case("MS Gothic"));
+            }
             set_fonts(&mut warnings, &f);
             send(p);
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
@@ -2502,10 +2508,15 @@ impl App {
                 }
             }
             self.record(c, x, y, m.shift);
+            // The second click chooses the word in a text that is written; an address or a number, whole.
+            let words = matches!(c, FieldId::Cell | FieldId::Formula | FieldId::Notes) || matches!(c, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.has_lines(i)));
             if times >= 2 {
                 if let Some(c) = self.field(c) {
-                    c.all();
+                    if times > 2 || !words || !c.word() {
+                        c.all();
+                    }
                 }
+                return None;
             }
             self.dnd = Drag::TextField(c);
             return None;
@@ -3200,6 +3211,8 @@ mod writer_tests;
 mod odf_tests;
 #[cfg(test)]
 mod plain_tests;
+#[cfg(test)]
+mod by_hand_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]

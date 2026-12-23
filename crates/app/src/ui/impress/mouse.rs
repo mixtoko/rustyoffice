@@ -608,9 +608,11 @@ impl App {
                 return r;
             }
         }
+        let rows = self.drawn_fields.iter().find(|e| e.0 == FieldId::Notes).and_then(|e| e.1.rich.clone());
         let Some((v, _)) = self.slides_view() else { return false };
         if let Some(c) = &mut v.notes_field {
             match k {
+                Key::Up | Key::Down | Key::Home | Key::End if !m.ctrl && !m.alt && rows.as_ref().is_some_and(|r| r.move_by_rows(c, k, m.shift)) => {}
                 Key::Esc => {
                     if let Err(e) = v.leave_notes() {
                         self.notify(e);

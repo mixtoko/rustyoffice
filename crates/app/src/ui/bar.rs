@@ -903,12 +903,12 @@ impl App {
         let step = face.height() * size;
         let lines: Vec<&str> = c.text.split('\n').collect();
         let single = lines.len() == 1;
-        let shapes: Vec<_> = lines.iter().map(|l| self.fonts.shape_text(face, l)).collect();
+        let shapes: Vec<_> = lines.iter().map(|l| self.fonts.shape_line(face, l, None)).collect();
         // Line and position of the cursor.
         let position = |i: usize| {
             let l = c.text[..i].matches('\n').count();
             let begin = c.text[..i].rfind('\n').map_or(0, |k| k + 1);
-            (l, shapes[l].x_of(i - begin) * size)
+            (l, shapes[l].x_of(i - begin) * size + from_right(&shapes[l], w, size))
         };
         let (lc, xc) = position(c.cur);
         let dx = (xc - w + 4.).max(0.);
@@ -916,17 +916,28 @@ impl App {
         o.push(Command::Clip { x: x - 1., y, w: w + 2., h });
         let (a, b) = c.range();
         if a != b {
-            let ((la, xa), (lb, xb)) = (position(a), position(b));
-            for (l, f) in shapes.iter().enumerate().take(lb + 1).skip(la) {
-                let p = if l == la { xa } else { 0. };
-                let q = if l == lb { xb } else { f.width * size + size * 0.3 };
-                o.push(Command::Overlay { x: x + p - dx, y: y0 + l as f32 * step, w: q - p, h: step, color: t.accent, alpha: 0.3 });
+            let mut begin = 0;
+            for (l, (f, s)) in shapes.iter().zip(&lines).enumerate() {
+                let end = begin + s.len();
+                if a <= end && b >= begin {
+                    let left = x + from_right(f, w, size) - dx;
+                    let mut mark = |p: f32, q: f32| o.push(Command::Overlay { x: left + p, y: y0 + l as f32 * step, w: q - p, h: step, color: t.accent, alpha: 0.3 });
+                    for (p, q) in f.spans(a.max(begin) - begin, b.min(end) - begin) {
+                        mark(p * size, q * size);
+                    }
+                    // The line break, where the line ends.
+                    if b > end {
+                        let (p, q) = if f.rtl { (-size * 0.3, 0.) } else { (f.width * size, (f.width + 0.3) * size) };
+                        mark(p, q);
+                    }
+                }
+                begin = end + 1;
             }
         }
         for (l, f) in shapes.iter().enumerate() {
             let base = y0 + l as f32 * step + (face.ascent + face.line_gap) * size;
             if base > y - step && base < y + h + step {
-                o.push(Command::Text { x: x - dx, y: base, size, color, shape: f.clone(), rotation: 0. });
+                o.push(Command::Text { x: x - dx + from_right(f, w, size), y: base, size, color, shape: f.clone(), rotation: 0. });
             }
         }
         o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
@@ -945,13 +956,18 @@ impl App {
         let n = c.text.matches('\n').count();
         for (k, s) in c.text.split('\n').enumerate() {
             if k == l.min(n) {
-                let f = self.fonts.shape_text(&e.face, s);
-                return begin + f.byte_at((x - e.bbox[0] + e.dx) / e.size).min(s.len());
+                let f = self.fonts.shape_line(&e.face, s, None);
+                return begin + f.byte_at((x - e.bbox[0] + e.dx - from_right(&f, e.bbox[2], e.size)) / e.size).min(s.len());
             }
             begin += s.len() + 1;
         }
         c.text.len()
     }
+}
+/// How far from the left edge of a field `w` wide a line starts: text that begins right to left
+/// leans on the right one, as long as it fits.
+pub(super) fn from_right(s: &render::Shape, w: f32, size: f32) -> f32 {
+    if s.rtl { (w - 2. - s.width * size).max(0.) } else { 0. }
 }
 /// How a field was drawn, to know where a click lands.
 #[derive(Clone)]

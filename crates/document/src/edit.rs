@@ -240,6 +240,8 @@ pub struct Editor {
     forms_only: bool,
     /// What an empty form field shows, in the language of the program.
     pub form_hint: String,
+    /// The same in a list and in a date, where something is chosen.
+    pub pick_hints: [String; 2],
     /// A field is being filled in.
     filling: bool,
     /// The change is to the sections themselves, not to what they hold.
@@ -1030,6 +1032,7 @@ impl Editor {
             linked: false,
             forms_only,
             form_hint: "Escribe aquí".into(),
+            pick_hints: ["Elige una opción".into(), "Elige una fecha".into()],
             filling: false,
             on_sections: false,
             refused: None,
@@ -3222,10 +3225,14 @@ impl Editor {
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
-            let cell = format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>");
+            let (pp, i, now) = e.place(cur.p)?;
+            // In a right-to-left paragraph the first column is on the right, and its cells are written that way.
+            let rtl = now.child("pPr").is_some_and(|p| table_tools::is_on(p, "bidi"));
+            let (visual, bidi) = if rtl { ("<w:bidiVisual/>", "<w:bidi/>") } else { ("", "") };
+            let cell = format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr>{bidi}<w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>");
             let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
             let t = format!(
-                "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
+                "<w:tbl><w:tblPr>{visual}<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
                 format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols),
                 (0..rows).map(|r| format!("<w:tr>{}{}</w:tr>", if header && r == 0 { "<w:trPr><w:tblHeader/></w:trPr>" } else { "" }, cell.repeat(cols))).collect::<String>()
             );
@@ -3236,7 +3243,6 @@ impl Editor {
                     first = x.id
                 }
             });
-            let (pp, i, _) = e.place(cur.p)?;
             // At the start of a paragraph it goes before it, as in Word and LibreOffice.
             let before = cur.i == 0 && e.len(cur.p) > 0;
             let empty = e.len(cur.p) == 0;

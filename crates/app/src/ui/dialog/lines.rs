@@ -37,21 +37,28 @@ impl App {
         o.push(Command::Clip { x: x - 1., y, w: w + 2., h });
         for r in s.from..(s.from + room + 1).min(starts.len()) {
             let (p, q) = wrap::row(&field.text, &starts, r);
-            let shape = self.fonts.shape_text(&face, &field.text[p..q]);
+            let shape = self.fonts.shape_line(&face, &field.text[p..q], None);
+            let left = x + bar::from_right(&shape, w, SIZE);
             let top = y0 + r as f32 * step;
             // A selected line break is seen too.
             let next = starts.get(r + 1).copied().unwrap_or(q);
             if a < b && a < next.max(q) && b > p {
-                let from = if a > p { shape.x_of(a.min(q) - p) * SIZE } else { 0. };
-                let to = shape.x_of(b.min(q) - p) * SIZE + if b > q { SIZE * 0.3 } else { 0. };
-                o.push(Command::Overlay { x: x + from, y: top, w: to - from, h: step, color: t.accent, alpha: 0.3 });
+                let mut mark = |from: f32, to: f32| o.push(Command::Overlay { x: left + from, y: top, w: to - from, h: step, color: t.accent, alpha: 0.3 });
+                for (from, to) in shape.spans(a.clamp(p, q) - p, b.min(q) - p) {
+                    mark(from * SIZE, to * SIZE);
+                }
+                if b > q {
+                    let (from, to) = if shape.rtl { (-SIZE * 0.3, 0.) } else { (shape.width * SIZE, (shape.width + 0.3) * SIZE) };
+                    mark(from, to);
+                }
             }
-            o.push(Command::Text { x, y: top + (face.ascent + face.line_gap) * SIZE, size: SIZE, color: t.text, shape, rotation: 0. });
+            o.push(Command::Text { x: left, y: top + (face.ascent + face.line_gap) * SIZE, size: SIZE, color: t.text, shape, rotation: 0. });
         }
         if focus {
             let (p, q) = wrap::row(&field.text, &starts, now);
             // The spaces at the end of a row may go past it.
-            let xc = (self.fonts.shape_text(&face, &field.text[p..q]).x_of(field.cur.min(q) - p) * SIZE).min(w);
+            let shape = self.fonts.shape_line(&face, &field.text[p..q], None);
+            let xc = (shape.x_of(field.cur.min(q) - p) * SIZE + bar::from_right(&shape, w, SIZE)).min(w);
             let top = y0 + now as f32 * step;
             o.push(Command::Rect { x: x + xc, y: top, w: 1.3, h: step, color: t.text });
             self.compose.field = Some([x + xc, top.clamp(y, y + h), 1.3, step]);
@@ -81,10 +88,17 @@ impl App {
             Key::Up if r == 0 => 0,
             Key::Down if r + 1 == starts.len() => field.text.len(),
             _ => {
-                let x = self.fonts.shape_text(&e.face, &field.text[a..b]).x_of(field.cur.min(b) - a);
+                let row = |f: &mut Fonts, s: &str| {
+                    let s = f.shape_line(&e.face, s, None);
+                    let left = bar::from_right(&s, e.bbox[2], e.size) / e.size;
+                    (s, left)
+                };
+                let (now, left) = row(&mut self.fonts, &field.text[a..b]);
+                let x = now.x_of(field.cur.min(b) - a) + left;
                 let (p, q) = wrap::row(&field.text, &starts, if k == Key::Up { r - 1 } else { r + 1 });
                 let goes_on = starts.contains(&q) && q > p;
-                let i = p + self.fonts.shape_text(&e.face, &field.text[p..q]).byte_at(x).min(q - p);
+                let (other, left) = row(&mut self.fonts, &field.text[p..q]);
+                let i = p + other.byte_at(x - left).min(q - p);
                 if goes_on && i == q { field.text[p..q].char_indices().last().map_or(q, |x| p + x.0) } else { i }
             }
         };

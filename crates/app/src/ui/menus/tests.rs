@@ -151,8 +151,23 @@ fn rows_have_a_source() {
         a.key(Key::Char('h'), Mods::default(), Some("h"));
         a.make(Action::All);
     };
+    // With the cursor in a pivot table.
+    let pivot = |a: &mut App| {
+        a.new_workbook();
+        a.edit(|e, v| {
+            let l = &mut v.workbook;
+            e.write(l, 0, ["Zona", "Norte", "Sur"].iter().enumerate().map(|(f, t)| (f as u32, 5, t.to_string())).chain(["Importe", "1", "2"].iter().enumerate().map(|(f, t)| (f as u32, 6, t.to_string()))).collect())?;
+            let mut d = ::spreadsheet::pivot::Definition::fresh(0, ::spreadsheet::Range::read("F1:G3").unwrap());
+            d.rows = vec![0];
+            d.values = vec![::spreadsheet::pivot::Data::new(1, ::spreadsheet::pivot::Function::Sum)];
+            e.create_pivot(l, &d, ::spreadsheet::Target::Cell(0, 0, 0))?;
+            v.go_to_cell(1, 0);
+            Ok(())
+        })
+        .unwrap();
+    };
     let mut bad = vec![];
-    for (k, make) in [(Kind::Writer, vec![App::new_document as fn(&mut App), |a| { a.new_document(); a.make(Action::Table(2, 2)); }]), (Kind::Calc, vec![App::new_workbook]), (Kind::Impress, vec![App::new_presentation, slides]), (Kind::Draw, vec![App::new_drawing, drawing])] {
+    for (k, make) in [(Kind::Writer, vec![App::new_document as fn(&mut App), |a| { a.new_document(); a.make(Action::Table(2, 2)); }]), (Kind::Calc, vec![App::new_workbook, pivot]), (Kind::Impress, vec![App::new_presentation, slides]), (Kind::Draw, vec![App::new_drawing, drawing])] {
         let mut benches: Vec<Bench> = make.into_iter().map(bench).collect();
         assert!(benches.iter().all(|b| b.app.menus_kind() == k));
         for t in table::bar(k) {

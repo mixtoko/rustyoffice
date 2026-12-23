@@ -31,7 +31,7 @@ pub struct TableProps {
 fn twips(v: f32) -> String {
     ((v * 20.).round() as i64).to_string()
 }
-fn is_on(f: &Elem, n: &str) -> bool {
+pub(super) fn is_on(f: &Elem, n: &str) -> bool {
     f.child(n).is_some_and(|h| !matches!(h.attr("val").as_deref(), Some("0" | "false" | "off")))
 }
 /// Whether a row stays with the next one: the first paragraph of all its cells does.

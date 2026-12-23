@@ -171,6 +171,7 @@ impl WordView {
         ed.take_change();
         sign(&mut ed, &crate::settings::user_name());
         ed.form_hint = crate::lang::tr("Escribe aquí").into();
+        ed.pick_hints = [crate::lang::tr("Elige una opción").into(), crate::lang::tr("Elige una fecha").into()];
         let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());
         let sel = self.sel.filter(|_| equal);
         let matches = std::mem::take(&mut self.matches);
