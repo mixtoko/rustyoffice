@@ -147,7 +147,7 @@ pub fn parse(instr: &str) -> Option<LiveField> {
         let i = t.find("\\@")?;
         let r = t[i + 2..].trim_start();
         let p = if let Some(q) = r.strip_prefix('"') { q.split('"').next()? } else { r.split_whitespace().next()? };
-        Some(p.chars().take(100).collect::<String>())
+        Some(ooxml::word_fields::date_picture(&p.chars().take(100).collect::<String>()))
     };
     Some(match name.as_str() {
         "DATE" => LiveField::Date { picture: picture(), time: false },
@@ -411,6 +411,13 @@ mod tests {
         assert_eq!(parse("PAGE"), None);
         assert_eq!(parse("SAVEDATE"), None);
         assert_eq!(case_of("TITLE \\* Upper \\* MERGEFORMAT"), Some('U'));
+    }
+    #[test]
+    fn an_escaped_letter_of_a_date_is_only_itself() {
+        let of = |t: &str| if let Some(LiveField::Date { picture: Some(p), .. }) = parse(t) { format_date(0, &p, "es-ES") } else { panic!() };
+        // LibreOffice writes the bars so.
+        assert_eq!(of(r#" DATE \@"dd\/MM\/yyyy" "#), "01/01/1970");
+        assert_eq!(of(r#"DATE \@ "yyyy\d\\M\""#), r"1970d\1");
     }
     #[test]
     fn dates() {
