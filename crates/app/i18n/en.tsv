@@ -4185,3 +4185,6 @@ Cualquiera podrá leerlos.	Anyone will be able to read them.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} already exists and is another kind of file: it is not overwritten. The document goes first and the result after it.
 Suprarrayado	Overline
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word has no overline and will not show it. In ODT, LibreOffice shows it too.
+índice::Entrada	Entry
+obra::Libro	Book
+texto::Líneas	Lines

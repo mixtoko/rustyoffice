@@ -338,6 +338,19 @@ mod tests {
         }
     }
 
+    /// With the whole sheet or whole columns selected, only what is written is printed.
+    #[test]
+    fn whole_columns_end_where_the_content_does() {
+        let (l, _) = workbook(vec![(0, 0, "a".into()), (1, 1, "b".into())]);
+        let with = |l: &Workbook, only| SheetPages::new(l.clone(), true, &[0], "x", &AtomicBool::new(false), only);
+        let (rows, cols) = (spreadsheet::MAX_ROWS - 1, spreadsheet::MAX_COLS - 1);
+        for (f1, c1) in [(rows, cols), (rows, 1), (1, cols)] {
+            let p = with(&l, Some(Range { f0: 0, c0: 0, f1, c1 }));
+            assert_eq!(p.inner.plan.iter().map(|p| p.range).collect::<Vec<_>>(), [Range { f0: 0, c0: 0, f1: 1, c1: 1 }]);
+        }
+        assert_eq!(with(&l, Some(Range { f0: 0, c0: 7, f1: rows, c1: 7 })).inner.plan.len(), 0);
+    }
+
     /// Across and then down if the sheet says so, and no page for zeros that are not seen.
     #[test]
     fn page_order_and_hidden_zeros() {

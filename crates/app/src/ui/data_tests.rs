@@ -288,7 +288,7 @@ fn import_with_fixed_width() {
     assert_eq!(cuts(&b), [5, 9, 18]);
     b.action(Action::Data(DataAction::Accept));
     assert!(b.app.data.panel.is_none());
-    assert_eq!([b.cell("A1"), b.cell("B1"), b.cell("C1"), b.cell("D1"), b.cell("D2")], ["1", "ana", "31/12/2026", "-5", "7"]);
+    assert_eq!([b.cell("A1"), b.cell("B1"), b.cell("C1"), b.cell("D1"), b.cell("D2")], ["0001", "ana", "31/12/2026", "-5", "7"]);
 }
 
 #[test]

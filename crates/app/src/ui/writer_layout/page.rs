@@ -83,14 +83,12 @@ impl App {
         };
         let (a, b) = (crate::lang::tr("Página "), crate::lang::tr(" de "));
         self.edit_word(|e, s| {
-            let s = e.write(s, a, &[])?;
-            let s = e.insert_field(s, NewField::Page, page, total)?;
-            let s = e.write(s, b, &[])?;
-            let s = e.insert_field(s, NewField::Pages, page, total)?;
-            for _ in 0..3 {
-                e.merge_undo_steps();
-            }
-            Ok(s)
+            e.as_one(|e| {
+                let s = e.write(s, a, &[])?;
+                let s = e.insert_field(s, NewField::Page, page, total)?;
+                let s = e.write(s, b, &[])?;
+                e.insert_field(s, NewField::Pages, page, total)
+            })
         });
     }
 

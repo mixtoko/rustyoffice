@@ -30,6 +30,29 @@ impl App {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Documento {}", n))).unwrap_or(1);
         self.begin(crate::templates::Kind::Writer, trf!("Documento {}", n), App::blank_document);
     }
+    /// Tells a document its name and its properties, for the fields that show them. One never saved
+    /// goes by the name of its tab, and by who uses the program.
+    pub(super) fn tell_word(p: &mut super::Tab, f: &mut Fonts) {
+        let View::Word(v) = &mut p.view else { return };
+        let Some(e) = v.editor_mut() else { return };
+        let mut now = e.doc.field_data.clone();
+        let path = p.path.to_string_lossy();
+        now.path = Some(if path.is_empty() { p.title.as_str().into() } else { (&*path).into() });
+        match &p.props {
+            Some(x) => (now.title, now.subject, now.author) = (x.0.title.clone(), x.0.subject.clone(), x.0.author.clone()),
+            None if path.is_empty() && now.author.is_empty() => now.author = crate::settings::user_name(),
+            None => {}
+        }
+        if now == e.doc.field_data {
+            return;
+        }
+        e.doc.field_data = now;
+        let mut shown = false;
+        document::all_paragraphs(&e.doc, &mut |p| shown |= p.chunks.iter().any(|t| matches!(t.content, document::RunContent::Field(_))));
+        if shown {
+            v.relayout(f);
+        }
+    }
     fn blank_document(&mut self, title: String) {
         let mut v = WordView::fresh(vec![]);
         let e = Editor::from_package(crate::templates::blank_document(&crate::settings::current())).unwrap_or_else(|_| Editor::blank());

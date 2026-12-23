@@ -97,6 +97,32 @@ fn more_fields_from_insert() {
     assert!(p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Field(f) if matches!(f.kind, document::fields::LiveField::FileName { .. }))));
 }
 
+/// The fields about the file say what it is called now, and what its properties say.
+#[test]
+fn fields_follow_the_name_and_the_properties() {
+    let mut b = bench("");
+    b.app.insert_more_field(document::edit::FieldKind::FileName);
+    b.app.insert_more_field(document::edit::FieldKind::Title);
+    let shown = |b: &mut Bench| {
+        let d = vw(b).document().unwrap();
+        let mut s = vec![];
+        document::all_paragraphs(d, &mut |p| s.extend(p.chunks.iter().filter_map(|t| if let document::RunContent::Field(f) = &t.content { Some(f.value(&d.field_data, "es-ES")) } else { None })));
+        s
+    };
+    let title = b.app.tabs[b.app.current].title.clone();
+    assert!(!title.is_empty());
+    assert_eq!(shown(&mut b)[0], title);
+    let i = b.app.current;
+    b.app.tabs[i].path = "/tmp/carta.docx".into();
+    b.app.tabs[i].props = Some(Box::new((ooxml::properties::Properties { title: "Informe".into(), ..Default::default() }, true)));
+    App::tell_word(&mut b.app.tabs[i], &mut b.app.fonts);
+    assert_eq!(shown(&mut b), ["carta.docx", "Informe"]);
+    // Undoing something else does not go back to the old ones.
+    b.app.edit_word(|e, s| e.write(s, "x", &[]));
+    b.app.word_cmd(Action::Undo);
+    assert_eq!(shown(&mut b), ["carta.docx", "Informe"]);
+}
+
 #[test]
 fn thesaurus_replaces_the_word() {
     let dir = testdir::TempDir::new("thesaurus");

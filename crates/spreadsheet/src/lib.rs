@@ -251,6 +251,16 @@ impl Axis {
         v.retain(|t| t.0 < t.1);
         *self = Axis::new(self.default, v);
     }
+    /// The size of its own that `i` has, if it has one.
+    pub(crate) fn own(&self, i: u32) -> Option<f32> {
+        let k = self.runs.partition_point(|t| t.0 <= i);
+        k.checked_sub(1).map(|k| self.runs[k]).filter(|t| i < t.1).map(|t| t.2)
+    }
+    /// From `a` to `b`, both included, have the usual size again.
+    pub(crate) fn clear(&mut self, a: u32, b: u32) {
+        let v = self.list().flat_map(|(x, y, t)| [(x, y.min(a), t), (x.max(b + 1), y, t)]).filter(|t| t.0 < t.1).collect();
+        *self = Axis::new(self.default, v);
+    }
     pub fn pos(&self, i: u32) -> f64 {
         let k = self.runs.partition_point(|t| t.0 <= i);
         match k.checked_sub(1).map(|k| self.runs[k]) {

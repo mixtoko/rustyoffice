@@ -378,7 +378,8 @@ impl Editor {
         self.close_step();
         Ok(s)
     }
-    fn close_step(&mut self) {
+    /// What is typed next is not undone together with what came before.
+    pub fn close_step(&mut self) {
         if let Some(u) = self.done.last_mut() {
             u.opened = false;
         }

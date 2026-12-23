@@ -88,6 +88,14 @@ fn borders_watermark_and_even_pages() {
     b.app.writer_layout_cmd(Am::PageXOfY);
     let t = vw(&mut b).document().unwrap().sections[0].blocks.iter().find_map(|x| if let document::Block::Paragraph(p) = x { Some(p.chunks.iter().filter(|t| matches!(t.content, document::RunContent::PageNum | document::RunContent::PageCount)).count()) } else { None });
     assert_eq!(t, Some(2));
+    // Undone, it takes nothing of what was typed before.
+    b.app.word_cmd(Action::Undo);
+    b.app.edit_word(|e, s| e.write(s, "antes ", &[]));
+    let before = vw(&mut b).with_editor(|e| e.logical(e.start().p)).unwrap();
+    b.app.writer_layout_cmd(Am::PageXOfY);
+    b.app.word_cmd(Action::Undo);
+    assert!(before.contains("antes "));
+    assert_eq!(vw(&mut b).with_editor(|e| e.logical(e.start().p)).unwrap(), before);
 }
 
 #[test]

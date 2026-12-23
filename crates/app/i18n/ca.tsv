@@ -4185,3 +4185,6 @@ Cualquiera podrá leerlos.	Qualsevol podrà llegir-los.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} ja existeix i és una altra classe de fitxer: no se sobreescriu. El document va primer i el resultat després.
 Suprarrayado	Sobreratllat
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	El Word no té sobreratllat i no el mostrarà. En ODT també es veu al LibreOffice.
+índice::Entrada	Entrada
+obra::Libro	Llibre
+texto::Líneas	Línies

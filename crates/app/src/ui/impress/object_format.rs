@@ -153,7 +153,7 @@ impl Content for ObjectFormat {
                 v.push(vec![tag("Texto en vertical"), Control::Dropdown { id: ANCHOR, width: 220., options: list(&["Arriba", "En el centro", "Abajo"]), selected: t.anchor as usize }]);
                 v.push(vec![tag("Ajuste automático"), Control::Dropdown { id: FIT, width: 310., options: list(&["No ajustar", "Reducir el texto si no cabe", "Ajustar la forma al texto"]), selected: t.fit as usize }]);
                 v.push(vec![Control::Checkbox { id: WRAP, text: "Ajustar las líneas al ancho de la forma".into(), on: t.wrap }]);
-                v.push(pair("Columnas", COLUMNS, "Separación (cm)", GAP));
+                v.push(pair(crate::lang::trc("menú", "Columnas"), COLUMNS, "Separación (cm)", GAP));
             }
             PICTURE => {
                 v.push(pair("Izquierda (cm)", CROP, "Derecha (cm)", CROP + 2));

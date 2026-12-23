@@ -95,6 +95,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Then another 3.5 MB smaller, and most files open, scroll and are typed in with 5 to 15 % less work; large photos, with 30 % less. Windows take 2 to 4 MB less memory.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
+- Accepting Change Keyboard Shortcuts right after pressing a combination gives it to the command, without Assign in between.
 
 ### RustyCalc
 - Form controls over the cells (check boxes, options, lists, drop-down lists, bars, buttons): seen, printed and used with the mouse and the keyboard, and they change their cell. Insert > Insert Control makes them, a right click edits or removes them, and rows and columns can be inserted and removed in their sheet: they, their cell and their list follow. Buttons run nothing. Kept in XLSX and ODS.
@@ -169,6 +170,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Values hidden with the format `;;;` stay hidden in ODS instead of showing, and formats in thousands of the exponent, minutes over the hour, and dates in another language come back as they were.
 - ODS and XLSX also keep between them the messages of cells without a rule, hidden names and their comments, the text under the pointer of a link, links on cells with several formats, what a protected sheet lets do, groups with their total above or to the left, rows and columns to repeat among groups, and the hole of a ring chart. Shapes both mirrored and turned lean the right way in LibreOffice.
 - Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
+- A workbook opens on the sheet that was in front when it was saved, in XLSX and ODS.
+- A larger font or a heading style on whole columns or rows makes their rows grow, and undoing a format gives back the height of the row and the width of the column it changed.
+- Printing the whole sheet or whole columns ends where there is something written: the preview never finished.
+- A bubble chart made here keeps its bubbles in ODS.
+- Accepting Change… in the bar of a CSV as it comes no longer takes the zeros from the codes (`007`).
+- Doing again the insertion of a sheet, or of a report on a new one, shows that sheet.
 
 ### RustyWriter
 - A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.
@@ -241,6 +248,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The fields of labels and business cards are chosen from a list, which can come from the file with the data.
 - Overline, of the same kinds and with its own colour as the underline (Format > Character…). It is kept between ODT and DOCX, although Word has
   none and does not show it, which is told.
+- The fields with the name of the file, the title, the subject and the author follow Save As and the properties at once, and in a document never saved they show something instead of nothing.
+- The particle of a surname is kept in the bibliography («Cervantes, M. de», not «M. D.»), and so is the hyphen of a double name.
+- The charts of a new DOCX were black in LibreOffice.
+- Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.

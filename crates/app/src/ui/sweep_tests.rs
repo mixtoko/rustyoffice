@@ -606,3 +606,5 @@ fn nothing_left_behind() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+#[path = "orders_tests.rs"]
+mod orders;

@@ -82,7 +82,16 @@ impl App {
         let panel = self.herr.special_chars.take();
         match self.view() {
             Some(View::Word(_)) => {
-                self.in_word(|v, f| v.write(f, &s));
+                self.in_word(|v, f| {
+                    if let Some(e) = v.editor_mut() {
+                        e.close_step();
+                    }
+                    let r = v.write(f, &s);
+                    if let Some(e) = v.editor_mut() {
+                        e.close_step();
+                    }
+                    r
+                });
             }
             // As if typed: a cell starts or goes on being written, a shape's text too.
             Some(View::Sheet(_)) => {

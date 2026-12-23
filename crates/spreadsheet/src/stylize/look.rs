@@ -47,7 +47,7 @@ impl Editor {
                 v.push((*f, *c, None, Some(e.restyled(l, &mut memo, base, what.clone())?)));
             }
             e.change_unrecorded(l, vec![(i, v)])?;
-            e.heights(l, i, places.iter().map(|x| x.0).collect());
+            e.grow_rows(l, i, places.iter().map(|x| x.0).collect());
             Ok(())
         })
     }

@@ -287,7 +287,7 @@ impl Content for Manager {
                     ],
                 ),
             ],
-            vec![Control::Button { id: ADD, text: "Añadir".into() }, Control::Button { id: CHANGE, text: "Cambiar".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }],
+            vec![Control::Button { id: ADD, text: "Añadir".into() }, Control::Button { id: CHANGE, text: "Modificar".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }],
         ]
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {

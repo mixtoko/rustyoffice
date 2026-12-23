@@ -204,7 +204,7 @@ impl App {
         let mut names = vec![crate::lang::tr("Todas las hojas").to_string()];
         names.extend(from.sheets.iter().map(|h| h.name.clone()));
         let one = from.sheets.len() == 1;
-        let items = vec![Item::Choice(1, "Hoja", names, one as usize), Item::Note("Con sus fórmulas y formatos, detrás de la hoja actual.")];
+        let items = vec![Item::Choice(1, crate::lang::trc("menú", "Hoja"), names, one as usize), Item::Note("Con sus fórmulas y formatos, detrás de la hoja actual.")];
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let which: Vec<usize> = match v.choice(1) {
                 0 => (0..from.sheets.len()).collect(),
