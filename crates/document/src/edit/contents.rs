@@ -246,7 +246,8 @@ impl Editor {
             let named = |s: &ooxml::xml::Node| s.child("name").and_then(|x| x.attr("val")).is_some_and(|v| names.iter().any(|n| v.eq_ignore_ascii_case(n)));
             let s = n.all_items("style").find(|s| s.attr("type") == Some("paragraph") && named(s))?;
             let tabs = s.child("pPr").and_then(|p| p.child("tabs")).into_iter().flat_map(|t| t.all_items("tab"));
-            let tabs = tabs.filter(|t| t.attr("val") != Some("clear")).filter_map(|t| t.attr("pos").map(String::from)).collect();
+            // Word takes 64 of them at most; each entry of the index will carry what is taken here.
+            let tabs = tabs.filter(|t| t.attr("val") != Some("clear")).filter_map(|t| t.attr("pos").map(String::from)).take(64).collect();
             Some((s.attr("styleId")?.to_string(), tabs))
         })
     }

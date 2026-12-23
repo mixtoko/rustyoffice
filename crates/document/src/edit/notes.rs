@@ -75,7 +75,10 @@ impl Editor {
             *x = pp;
         }
         let mut runs = like.elems().filter(|x| x.is("r")).skip_while(|x| !x.elems().any(|y| y.is("footnoteRef") || y.is("endnoteRef")));
-        let mark = runs.next().and_then(|r| r.child("rPr")).map(|x| self.tree.copy(x));
+        let mut mark = runs.next().and_then(|r| r.child("rPr")).map(|x| self.tree.copy(x));
+        if let Some(m) = &mut mark {
+            m.remove("rPrChange");
+        }
         let gap = runs.next().and_then(|r| r.elems().find(|x| !x.is("rPr"))).filter(|x| x.is("tab")).map(|x| self.tree.copy(x));
         for (i, r) in p.children.iter_mut().filter_map(|c| if let Child::E(x) = c { Some(x) } else { None }).filter(|x| x.is("r")).enumerate() {
             match i {
