@@ -278,3 +278,17 @@ fn a_style_that_says_no_fill_has_one() {
         assert!(!shape(n).contains("<a:solidfill"), "{x}");
     }
 }
+
+/// LibreOffice writes their angles in degrees without saying so: they were read as a tenth.
+#[test]
+fn slices_and_arcs_go_as_far_as_they_say() {
+    let one = |kind: &str| format!(r#"<draw:ellipse draw:name="{kind}" draw:kind="{kind}" draw:start-angle="30" draw:end-angle="120" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"/>"#);
+    let c = to_pptx(&odg("", "", "", &["section", "cut", "arc"].map(one).concat())).unwrap();
+    let x = part(&c.bytes, "ppt/slides/slide1.xml");
+    let shape = |n: &str| x.split("<p:sp>").find(|s| s.contains(&format!("name=\"{n}\""))).unwrap();
+    for (n, preset) in [("section", "pie"), ("cut", "chord"), ("arc", "arc")] {
+        let s = shape(n);
+        assert!(s.contains(&format!("prst=\"{preset}\"")) && s.contains("val 14400000") && s.contains("val 19800000"), "{s}");
+    }
+    assert!(shape("arc").contains("<a:noFill/>"));
+}

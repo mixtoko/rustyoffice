@@ -482,6 +482,11 @@ fn degrees(s: &str) -> f64 {
     }
 }
 
+/// Those of the ends of an arc, which without a unit have always been degrees.
+fn arc_degrees(s: &str) -> f64 {
+    s.trim().parse().ok().filter(|v: &f64| v.is_finite()).unwrap_or_else(|| degrees(s))
+}
+
 /// First value of a property attribute along the style chain.
 fn prop<'x>(c: &[&'x El], kind: &str, k: &str) -> Option<&'x str> {
     c.iter().find_map(|e| {
@@ -1096,8 +1101,12 @@ impl<'a, 'b> Odp<'a, 'b> {
             "draw:ellipse" | "draw:circle" => {
                 with_text(&mut f, e);
                 let kind = e.attr("draw:kind").unwrap_or("full");
-                let (a0, a1) = (e.attr("draw:start-angle").map(degrees).unwrap_or(0.), e.attr("draw:end-angle").map(degrees).unwrap_or(360.));
+                let (a0, a1) = (e.attr("draw:start-angle").map(arc_degrees).unwrap_or(0.), e.attr("draw:end-angle").map(arc_degrees).unwrap_or(360.));
                 let ooxml = |g: f64| (((360. - g) % 360. + 360.) % 360. * 60_000.) as i64;
+                if kind == "arc" {
+                    // It is only a line; here it would be filled as a slice.
+                    f.fill = Some(Fill::Nothing);
+                }
                 f.kind = match kind {
                     "section" => Kind::Geom { prst: "pie".into(), aj: vec![("adj1".into(), ooxml(a1)), ("adj2".into(), ooxml(a0))] },
                     "cut" => Kind::Geom { prst: "chord".into(), aj: vec![("adj1".into(), ooxml(a1)), ("adj2".into(), ooxml(a0))] },

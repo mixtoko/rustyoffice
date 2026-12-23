@@ -317,11 +317,10 @@ impl Editor {
         // From the last to the first, so earlier places stay where they were.
         v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
         self.fonts_at_the_end(|e| {
-            for (x, by) in &v {
-                if x.body == Match::NOTES {
-                    e.replace_in_notes(x, (!keep).then_some(by.as_str()), format)?;
-                    continue;
-                }
+            for some in v.chunk_by(|a, b| a.0.slide == b.0.slide).filter_map(|c| c.split(|x| x.0.body != Match::NOTES).next()) {
+                e.replace_in_notes(some, keep, format)?;
+            }
+            for (x, by) in v.iter().filter(|x| x.0.body != Match::NOTES) {
                 let (mut body, mut until) = (x.body, x.until);
                 if !keep {
                     (body, until) = e.write(x.slide, x.shape, x.body, x.from, x.until, by, &[])?;
@@ -530,6 +529,43 @@ mod tests {
         assert_eq!(e.replace(&h, "Pez").unwrap(), 2);
         let mut e = Editor::new(e.bytes().unwrap()).unwrap();
         assert_eq!(e.find("Pez", true).len(), 2);
+    }
+
+    /// Hundreds of changes in a paragraph leave it in one piece, with its look: in as many as
+    /// changes, each one would take longer than the one before.
+    #[test]
+    fn many_changes_do_not_split_the_text() {
+        let mut e = Editor::blank();
+        let id = e.insert_shape(0, 0, [20., 300., 100., 60.]).unwrap();
+        let text = "un gato, ".repeat(300);
+        e.write(0, id, 0, BodyPos::default(), BodyPos::default(), &text, &[]).unwrap();
+        e.set_notes(0, &format!("{text}\n{text}")).unwrap();
+        e.format_notes(0, 0..text.len(), &TextFormat::Bold(true)).unwrap();
+        let h = e.find("gato", false);
+        assert_eq!(e.replace(&h, "perrito").unwrap(), 900);
+        let after = "un perrito, ".repeat(300);
+        assert!(e.notes(0) == format!("{after}\n{after}"));
+        let look = e.rich_notes(0).runs;
+        assert!(look.len() <= 3 && look[0].1.bold && !look.last().unwrap().1.bold, "{look:?}");
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        for part in ["ppt/slides/slide1.xml", "ppt/notesSlides/notesSlide1.xml"] {
+            let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+            assert!(x.matches("perrito").count() >= 300 && x.matches("<a:r>").count() < 10, "{part}");
+        }
+        e.undo(false);
+        assert_eq!(e.find("gato", false).len(), 900);
+    }
+    /// Longer notes than can be written here, from another program: a change does not cut them.
+    #[test]
+    fn very_long_notes_are_not_cut() {
+        let mut e = Editor::blank();
+        e.set_notes(0, &"a".repeat(100_000)).unwrap();
+        let h = e.find("a", false);
+        e.replace(&h[..1], "bcd").unwrap();
+        let now = e.notes(0);
+        assert_eq!(now.len(), 100_002);
+        e.set_notes(0, &now.replace("bcd", "xyz")).unwrap();
+        assert_eq!(e.notes(0).len(), 100_002);
     }
 
     #[test]

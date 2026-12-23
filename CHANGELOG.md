@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: slices, segments and arcs of a circle made in LibreOffice had a tenth of their angle**, so almost nothing of them was
+  seen.
+- RustyImpress and RustyDraw: replacing something found thousands of times in a paragraph took very long, and left it in as many pieces.
 - **RustyImpress and RustyDraw: Find and Replace look inside groups too, and in the speaker notes.** What was there stayed unchanged after
   Replace All, without a word.
 - **RustyImpress: with the cursor in a cell of a table, the menu of another cell acted on the one with the cursor**, so Delete Row could take
