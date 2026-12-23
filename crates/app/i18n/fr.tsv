@@ -4823,3 +4823,11 @@ Plegar todas las secciones	Réduire toutes les sections
 Desplegar todas las secciones	Développer toutes les sections
 Plegar o desplegar la sección	Réduire ou développer la section
 Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído	Une police de ces diapos n'autorise pas l'incorporation dans un autre document : elle n'a pas été reprise
+La sección «{}» tiene contraseña	La section « {} » a un mot de passe
+Contraseña de la sección «{}»	Mot de passe de la section « {} »
+Con contraseña	Avec un mot de passe
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Ce mot de passe est d'un type inconnu : retirez-le avec le programme qui l'a mis
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Il est demandé pour modifier la section ou retirer sa protection. Il ne chiffre pas le texte.
+En un DOCX solo la pide este programa.	Dans un DOCX, seul ce programme le demande.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX n'a pas de place pour le mot de passe d'une section protégée : seul ce programme le demande
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	le mot de passe d'une feuille ou de la structure du classeur est d'un type qu'Excel ne comprend pas : la protection s'y retire sans lui

@@ -4,10 +4,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### Added
-- **RustyImpress: sections fold**, with the triangle of their heading, and a heading dragged takes its slides elsewhere. The slide sorter
-  shows them too.
-
 ### Changed
 - **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
   the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
@@ -74,6 +70,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
 
 ### Added
+- **RustyWriter: protected sections with a password** (Insert > Named Sections…), as in LibreOffice: it is asked for before the section is
+  changed. Those of an ODT, that were lost, are asked for and kept. A DOCX has no place for it, and there only this suite asks for it.
+- Saving an ODS as XLSX says it when the password of a sheet or of the workbook is of a kind that Excel does not understand.
+- **RustyImpress: sections fold**, with the triangle of their heading, and a heading dragged takes its slides elsewhere. The slide sorter
+  shows them too.
 - **Image maps** (Format > Image Map…, in RustyWriter, RustyImpress and RustyDraw): areas of a picture, drawn over it as rectangles, circles or
   polygons, that lead to a web page, an email, a bookmark or a slide. They work in the text, in the slide show, in PDF and in HTML, and go to
   LibreOffice and back; in the formats of Office only this suite sees them.
