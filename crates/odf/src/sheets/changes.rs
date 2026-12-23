@@ -10,8 +10,8 @@ use std::borrow::Cow;
 use std::fmt::Write;
 
 /// Parts of the book in memory, with what goes to the file and what comes from it.
-pub(super) const OWN: &str = "rustyoffice/track.xml";
-pub(super) const STANDARD: &str = "rustyoffice/changes.xml";
+pub(super) const OWN: &str = "customXml/rustyoffice-track.xml";
+pub(super) const STANDARD: &str = "customXml/rustyoffice-changes.xml";
 /// The file of its own.
 pub(super) const FILE: &str = "RustyOffice/changes.xml";
 /// Bytes of the changes of a file, once read.
@@ -174,6 +174,8 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
     }
     let mut body = String::new();
     let size = o.len();
+    // A broken file may say them more than once.
+    let (mut signed, mut dated) = (false, false);
     each(l, &mut |l| {
         if size + body.len() > MAX_BYTES {
             *large = true;
@@ -201,10 +203,10 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
                 let mut note: Vec<String> = vec![];
                 each(l, &mut |l| {
                     match l.name() {
-                        b"creator" => {
+                        b"creator" if !std::mem::replace(&mut signed, true) => {
                             let _ = write!(head, " author=\"{}\"", escaped(&l.text_until_end()?));
                         }
-                        b"date" => {
+                        b"date" if !std::mem::replace(&mut dated, true) => {
                             let _ = write!(head, " date=\"{}\"", escaped(&l.text_until_end()?));
                         }
                         b"p" => note.push(paragraph(l)?),

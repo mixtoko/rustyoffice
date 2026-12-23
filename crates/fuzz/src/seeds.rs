@@ -343,6 +343,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(circles());
     v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(tracked());
     v.extend(grouped());
     v.extend(timeline());
     v.extend(links());
@@ -675,6 +676,32 @@ fn timeline() -> Vec<Vec<u8>> {
     e.bytes(&l).into_iter().collect()
 }
 
+/// Tracked changes of each kind: in XLSX, in ODS, and in ODS as another program writes them.
+fn tracked() -> Vec<Vec<u8>> {
+    use spreadsheet::edit::{Axis2, Editor};
+    use spreadsheet::{Range, Workbook};
+    let mut q = spreadsheet::blank::template("Uno");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let _ = e.write(&mut l, 0, (0..8).flat_map(|f| (0..5).map(move |c| (f, c, if c == 4 { format!("=SUM(A{0}:D{0})", f + 1) } else { format!("{}", f * 10 + c) }))).collect());
+    let _ = e.add_sheet(&mut l, 0);
+    let _ = e.write(&mut l, 1, vec![(0, 0, "=Uno!A5*2".into()), (1, 1, "dos".into())]);
+    e.sign_as("Eva <&>");
+    let _ = e.record_changes(&mut l, true);
+    let _ = e.write(&mut l, 0, vec![(0, 0, "x".into()), (1, 1, "=B1+1".into()), (1, 1, "7".into())]);
+    let _ = (e.insert(&mut l, 0, Axis2::Rows, 2, 3), e.insert(&mut l, 0, Axis2::Rows, 3, -1), e.insert(&mut l, 0, Axis2::Columns, 1, -1), e.insert(&mut l, 0, Axis2::Rows, 5, -2));
+    let clip = Editor::copy(&l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 1 }, String::new(), true);
+    let _ = e.paste(&mut l, 0, Range::single(4, 1), &clip, false);
+    let _ = (e.add_sheet(&mut l, 1), e.remove_sheet(&mut l, 1));
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = spreadsheet::for_ods(&xlsx).ok().flatten().and_then(|b| odf::sheets::from_xlsx(&b).ok()).map(|c| c.bytes);
+    let other = ods.clone().and_then(|b| {
+        let mut q = ooxml::Package::from_bytes(b).ok()?;
+        q.delete("RustyOffice/changes.xml");
+        q.write().ok()
+    });
+    ods.into_iter().chain(other).chain([xlsx]).collect()
+}
 /// Check boxes, options, lists and bars over the cells: XLSX and ODS.
 pub fn controls() -> Vec<Vec<u8>> {
     let mut q = spreadsheet::blank::template("Hoja1");

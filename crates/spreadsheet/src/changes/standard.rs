@@ -5,6 +5,7 @@
 //! those of now: what is in deleted lines is where those lines were, and goes inside the deletion.
 //! A deletion of several lines is one for each line, and each one names the one before it.
 use super::*;
+use crate::areas::{inside, intersect};
 use crate::edit::R;
 use ooxml::xml::{Ev, Node, Reader};
 use std::collections::{BTreeMap, HashSet};
@@ -246,7 +247,8 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
     let ghosts: HashMap<Spot, &Was> = t.ghosts.iter().map(|g| (g.at, &g.was)).collect();
     let bare = last.keys().filter(|s| s.now().is_none() && !ghosts.contains_key(s)).map(|s| (*s, &empty));
     let mut taken: Vec<(Spot, &Was)> = ghosts.iter().map(|(s, w)| (*s, *w)).chain(bare).collect();
-    taken.sort_unstable_by_key(|(s, _)| (s.sheet, s.row, s.col, s.under));
+    // Those of two deletions first: that is how they are told from the others (see `of_two`).
+    taken.sort_unstable_by_key(|(s, _)| (s.row.gone == 0 || s.col.gone == 0, s.sheet, s.row, s.col, s.under));
     for (s, was) in taken {
         let id = last.get(&s);
         if id.is_none() && was.is_empty() {
@@ -270,9 +272,9 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
         }
         let mut of: Vec<Line> = [s.sheet, s.row, s.col].into_iter().filter(|x| x.gone != 0).collect();
         of.sort_unstable();
-        // One that two deletions took, and nothing says which it is: it would be taken for another.
+        // Of a deleted sheet, which rows it took says it already.
         if id.is_none() && of.len() > 1 {
-            continue;
+            of.retain(|x| *x != s.sheet);
         }
         for x0 in of {
             inside.entry((x0.gone, x0.n)).or_default().push_str(&x);
@@ -298,13 +300,26 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
             What::Insert { spans, .. } => {
                 let all = spans.iter().all(|s| s.line.gone != 0);
                 let latest = spans.iter().filter(|s| s.line.gone != 0).map(|s| (s.line.gone, s.line.n + s.n - 1)).max();
-                for s in spans.iter().filter(|s| s.line.gone != 0) {
-                    for k in s.line.n..s.line.n + s.n {
-                        if all && latest == Some((s.line.gone, k)) {
-                            let _ = write!(inside.entry((s.line.gone, k)).or_default(), "<table:change-deletion table:id=\"{}\"/>", w.id(c.id, 0));
-                        } else {
-                            let _ = write!(cuts.entry((s.line.gone, k)).or_default(), "<table:insertion-cut-off table:id=\"{}\" table:position=\"{}\"/>", w.id(c.id, 0), w.now(s.line));
-                        }
+                // In the order they were deleted: LibreOffice says whether each one was the first (1) or
+                // the last (-1) of those that were left, and nothing of those in the middle.
+                let lines: Vec<Line> = spans.iter().flat_map(|s| (0..if s.line.gone != 0 { s.n } else { 1 }).map(|k| Line { gone: s.line.gone, n: s.line.n + k })).collect();
+                let mut order: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].gone != 0).collect();
+                order.sort_unstable_by_key(|i| lines[*i]);
+                let mut taken = vec![false; lines.len()];
+                let (mut first, mut last) = (0, lines.len().saturating_sub(1));
+                for i in order {
+                    let x = lines[i];
+                    if all && latest == Some((x.gone, x.n)) {
+                        let _ = write!(inside.entry((x.gone, x.n)).or_default(), "<table:change-deletion table:id=\"{}\"/>", w.id(c.id, 0));
+                    } else if i == first || i == last {
+                        let _ = write!(cuts.entry((x.gone, x.n)).or_default(), "<table:insertion-cut-off table:id=\"{}\" table:position=\"{}\"/>", w.id(c.id, 0), if i == first { 1 } else { -1 });
+                    }
+                    taken[i] = true;
+                    while first < last && taken[first] {
+                        first += 1;
+                    }
+                    while last > first && taken[last] {
+                        last -= 1;
                     }
                 }
             }
@@ -362,7 +377,6 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
                     Some((n, _)) => if *axis == Axis::Rows { (sheet.n, Some(n), None) } else { (sheet.n, None, Some(n)) },
                     None => continue,
                 },
-                What::Delete(d) if d.sheet.gone == 0 && d.at.gone == 0 && d.axis != Axis::Sheets => if d.axis == Axis::Rows { (d.sheet.n, Some(d.at.n), None) } else { (d.sheet.n, None, Some(d.at.n)) },
                 _ => continue,
             };
             for (id, v) in moves.iter().take_while(|m| m.0 < c.id) {
@@ -370,6 +384,25 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
                     needs.entry(w.id(*id, 0)).or_default().push(w.id(c.id, 0));
                 }
             }
+        }
+    }
+    // The deletions that took a part of a move are not at the lines it has now. All of them, line by line:
+    // that is how it is known whether anything is left of it.
+    let mut lines = 0;
+    for c in &t.list {
+        if let What::Move(m) = &c.what {
+            let by: Vec<Span> = [&m.from, &m.to].iter().flat_map(|r| r.rows.iter().chain(&r.cols)).filter(|s| s.line.gone > c.id).copied().collect();
+            if by.is_empty() {
+                continue;
+            }
+            let v = needs.entry(w.id(c.id, 0)).or_default();
+            for s in by {
+                lines += s.n as usize;
+                let n = if lines <= MAX_LINES as usize { s.n } else { 1 };
+                v.extend((s.line.n..s.line.n + n).map(|k| w.id(s.line.gone, k)));
+            }
+            v.sort_unstable();
+            v.dedup();
         }
     }
     let mut o = String::from("<table:tracked-changes");
@@ -390,7 +423,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
             paragraphs(&mut info, n);
         }
         info.push_str("</office:change-info>");
-        let on_it = |id: &str| needs.get(id).map_or(String::new(), |v| format!("<table:dependencies>{}</table:dependencies>", v.iter().map(|x| format!("<table:dependency table:id=\"{x}\"/>")).collect::<String>()));
+        let on_it = |id: &str| needs.get(id).filter(|v| !v.is_empty()).map_or(String::new(), |v| format!("<table:dependencies>{}</table:dependencies>", v.iter().map(|x| format!("<table:dependency table:id=\"{x}\"/>")).collect::<String>()));
         if !matches!(c.what, What::Insert { .. }) {
             info.push_str(&on_it(&w.id(c.id, 0)));
         }
@@ -516,6 +549,105 @@ fn was_of(n: &Node, from_1904: bool) -> Was {
     }
     w
 }
+/// A cell that a deletion of rows and one of columns took is said in both, at the place of the next one
+/// there is now, and before it. Here it is once, in the two lines it was in.
+fn of_two(alone: &[Alone], ghosts: &mut [(Result<Spot, usize>, Was)], place: &[Option<Spot>], steps: &mut usize) -> Option<()> {
+    let mut v: Vec<((Line, u32, u32), Axis, Line, usize)> = alone.iter().filter_map(|a| Some(((ghosts[a.ghost].0.as_ref().ok()?.sheet, a.at.0, a.at.1), a.axis, a.line, a.ghost))).collect();
+    v.sort_unstable_by_key(|x| (x.0, x.1 as u8, x.2, x.3));
+    // Those that have a change of their own are named by it, and are not here.
+    let named: HashSet<(Line, Line)> = place.iter().flatten().filter(|s| s.row.gone != 0 && s.col.gone != 0).map(|s| (s.row, s.col)).collect();
+    for x in v.chunk_by(|a, b| a.0 == b.0) {
+        let (rows, cols) = x.split_at(x.partition_point(|x| x.1 as u8 == Axis::Rows as u8));
+        if rows.is_empty() || cols.is_empty() {
+            continue;
+        }
+        let rows: Vec<_> = rows.chunk_by(|a, b| a.2 == b.2).collect();
+        let cols: Vec<_> = cols.chunk_by(|a, b| a.2 == b.2).collect();
+        *steps += rows.len().saturating_mul(cols.len());
+        if *steps > MAX_STEPS {
+            return None;
+        }
+        // One of a line is not of two if there is one for each line of the others already: the last one,
+        // or the first one when LibreOffice has saved again what it read. It is the one that is like none.
+        let up_to = |n: usize, others: usize| if n > others { n - 1 } else { n };
+        let free = |r: Line, c: Line| !named.contains(&(r, c));
+        let mut left: Vec<(usize, Vec<usize>)> = cols.iter().map(|c| (up_to(c.len(), rows.iter().filter(|r| free(r[0].2, c[0].2)).count()), c.iter().map(|x| x.3).collect())).collect();
+        // First those that have as many as there can be: of the others, some may be missing.
+        let mut rows: Vec<_> = rows.into_iter().map(|r| (r, (0..cols.len()).filter(|k| free(r[0].2, cols[*k][0].2)).collect::<Vec<usize>>())).collect();
+        rows.sort_by_key(|(r, others)| (others.len() + 1).saturating_sub(r.len()));
+        for (r, mut others) in rows {
+            let mut most = up_to(r.len(), others.len());
+            for x in r {
+                if most == 0 {
+                    break;
+                }
+                let mut found = None;
+                'all: for (o, k) in others.iter().enumerate() {
+                    for (n, g) in left[*k].1.iter().enumerate().filter(|_| left[*k].0 > 0) {
+                        *steps += 1;
+                        if ghosts[*g].1 == ghosts[x.3].1 {
+                            found = Some((o, *k, n));
+                            break 'all;
+                        }
+                    }
+                }
+                if *steps > MAX_STEPS {
+                    return None;
+                }
+                let Some((o, k, n)) = found else { continue };
+                others.remove(o);
+                most -= 1;
+                left[k].0 -= 1;
+                let (g, col) = (left[k].1.remove(n), cols[k][0].2);
+                if let Ok(s) = &mut ghosts[x.3].0 {
+                    s.col = col;
+                }
+                ghosts[g].0 = ghosts[x.3].0.clone();
+            }
+        }
+    }
+    Some(())
+}
+/// Moves whose cells a later one took or covered cannot be undone before it.
+fn held(list: &mut [Arc<Change>]) {
+    type Ends = [Option<(usize, Range)>; 2];
+    let moves: Vec<(usize, u32, Ends)> = list.iter().enumerate().filter(|c| c.1.state == State::Pending).filter_map(|(k, c)| if let What::Move(m) = &c.what { Some((k, c.id, [m.from.now(), m.to.now()])) } else { None }).collect();
+    let known = moves.len().saturating_mul(moves.len()) <= MAX_PAIRS;
+    let meet = |a: Option<(usize, Range)>, b: Option<(usize, Range)>| a.zip(b).filter(|(a, b)| a.0 == b.0).and_then(|(a, b)| intersect(a.1, b.1)).is_some();
+    for (n, (k, _, [from, to])) in moves.iter().enumerate() {
+        let (mut on_from, mut on_to) = (vec![], vec![]);
+        if !known {
+            on_to.push(NEVER);
+        }
+        for (_, id, [source, dest]) in moves[n + 1..].iter().filter(|_| known) {
+            if meet(*from, *dest) {
+                on_from.push(*id);
+            }
+            if meet(*to, *dest) && to.zip(*dest).is_some_and(|(a, b)| inside(a.1, b.1)) {
+                // Nothing says whether it covered them or brought them.
+                on_to.push(NEVER);
+            } else if meet(*to, *dest) || meet(*to, *source) {
+                on_to.push(*id);
+            }
+        }
+        if on_from.is_empty() && on_to.is_empty() {
+            continue;
+        }
+        if let What::Move(m) = &mut Arc::make_mut(&mut list[*k]).what {
+            m.from.blocked.extend(on_from);
+            m.to.blocked.extend(on_to);
+        }
+    }
+}
+/// A cell that only a deletion of rows or columns names: which one of `ghosts`, the first change of
+/// that deletion, the line of it and the row and column it says.
+struct Alone {
+    ghost: usize,
+    axis: Axis,
+    first: usize,
+    line: Line,
+    at: (u32, u32),
+}
 /// The changes of a file of another program, as `odf::sheets` gives them.
 /// Whether it is not known which sheet some of them are of goes with them.
 pub(crate) fn read(b: &[u8], l: &Workbook) -> R<(Track, bool)> {
@@ -633,6 +765,8 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
     }
     // Those deleted and moved, in what is later.
     let mut ghosts: Vec<(Result<Spot, usize>, Was)> = vec![];
+    // Those of them that nobody else names, with the deletion that says them.
+    let mut alone: Vec<Alone> = vec![];
     let mut cut: HashMap<usize, Vec<Line>> = HashMap::new();
     let mut whole: HashSet<usize> = HashSet::new();
     // The line of a later deletion that follows an earlier one, and the deleted sheet of a change.
@@ -726,6 +860,9 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
                     if let Some((s, f, c)) = i.at {
                         let mut s = Spot { sheet: Line::at(s), row: Line::at(f), col: Line::at(c), under: 0 };
                         put(&mut s);
+                        if axis != Axis::Sheets {
+                            alone.push(Alone { ghost: ghosts.len(), axis, first, line: mine, at: (f, c) });
+                        }
                         ghosts.push((Ok(s), was_of(cell)));
                     }
                 }
@@ -759,6 +896,12 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
     };
     place.iter_mut().flatten().for_each(there);
     ghosts.iter_mut().filter_map(|g| g.0.as_mut().ok()).for_each(there);
+    for a in &alone {
+        if let (Ok(s), Some(x)) = (&mut ghosts[a.ghost].0, of_sheet.get(&a.first)) {
+            s.sheet = *x;
+        }
+    }
+    of_two(&alone, &mut ghosts, &place, &mut steps)?;
     // The order of those that are at the same line.
     let mut ties: HashMap<(Axis, Line, Line), Vec<usize>> = HashMap::new();
     let mut seat: HashMap<usize, (Line, Line)> = HashMap::new();
@@ -809,6 +952,12 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
             let (axis, sheet, first, end) = insertion(k)?;
             let mut spans: Vec<Span> = vec![];
             let mut gone = cut.remove(&k).unwrap_or_default();
+            // Of the lines deleted among them, LibreOffice only says that they need this one.
+            if !whole.contains(&k) {
+                let after = x.n.child("dependencies").into_iter().flat_map(|d| d.all_items("dependency")).filter_map(&find).filter(|d| *d > k && raw[*d].n.is("deletion") && state(*d) == State::Pending);
+                let of = after.filter(|d| raw[*d].n.attr("type") == x.n.attr("type") && raw[*d].n.num("table").unwrap_or(0) == sheet);
+                gone.extend(of.filter_map(|d| line[d]).map(|(first, n)| Line { gone: raw[first].id, n }));
+            }
             gone.sort_unstable();
             gone.dedup();
             let add = |line: Line, n: u32, spans: &mut Vec<Span>| match spans.last_mut() {
@@ -844,14 +993,38 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
             };
             let (mut from, mut to) = (rect("source-range-address")?, rect("target-range-address")?);
             // One that is no longer what was moved cannot be undone.
-            let deleted = x.n.child("dependencies").is_some_and(|d| d.all_items("dependency").filter_map(&find).any(|d| d > k && raw[d].n.is("deletion") && state(d) == State::Pending));
-            if from.rows[0].n != to.rows[0].n || from.cols[0].n != to.cols[0].n || of_sheet.contains_key(&k) || deleted {
+            let deleted: Vec<usize> = x.n.child("dependencies").into_iter().flat_map(|d| d.all_items("dependency")).filter_map(&find).filter(|d| *d > k && raw[*d].n.is("deletion") && state(*d) == State::Pending).collect();
+            // An end that a deletion took whole says the line that is there now, and it is not of it.
+            for axis in [Axis::Rows, Axis::Columns] {
+                let of = |r: &Rect| if axis == Axis::Rows { r.rows[0] } else { r.cols[0] };
+                let sizes = [of(&from).n, of(&to).n];
+                for end in [&mut from, &mut to] {
+                    let Span { line: at, n } = of(end);
+                    if n != 1 || sizes[0].min(sizes[1]) != 1 {
+                        continue;
+                    }
+                    let mut those = deleted.iter().filter(|d| raw[**d].n.attr("type") == Some(kind(axis)));
+                    // With some of its lines left, it would say as many as there are.
+                    if sizes[0] != sizes[1] && those.clone().count() < sizes[0].max(sizes[1]) as usize {
+                        continue;
+                    }
+                    let by = those.find(|d| {
+                        let d = &raw[**d].n;
+                        sizes[0] != sizes[1] || d.num::<u32>("position") == Some(at.n) && Line::at(d.num::<u32>("table").unwrap_or(0)) == end.sheet
+                    });
+                    if let Some((first, n)) = by.and_then(|d| line[*d]) {
+                        let line = Line { gone: raw[first].id, n };
+                        if axis == Axis::Rows { end.rows[0].line = line } else { end.cols[0].line = line }
+                    }
+                }
+            }
+            if from.rows[0].n != to.rows[0].n || from.cols[0].n != to.cols[0].n || of_sheet.contains_key(&k) || !deleted.is_empty() {
                 from.blocked.push(NEVER);
                 to.blocked.push(NEVER);
             }
             // The ends that went with a sheet are nowhere now.
             if let Some(s) = of_sheet.get(&k) {
-                let gone = raw.get(s.gone as usize - 1).and_then(|d| d.n.num("position")).map(Line::at);
+                let gone = raw.get(s.gone as usize - 1).and_then(|d| d.n.num::<u32>("position")).map(|p| Line::at(p.min((l.sheets.len() as u32).saturating_sub(1))));
                 [&mut from, &mut to].into_iter().filter(|r| Some(r.sheet) == gone).for_each(|r| r.sheet = *s);
             }
             What::Move(Box::new(Moved { from, to }))
@@ -864,6 +1037,7 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
         let note = x.n.child("note").map(|n| n.text.as_str()).filter(|n| !n.is_empty()).map(Into::into);
         t.list.push(Arc::new(Change { id: x.id, author: x.author, date: x.n.attr("date").unwrap_or("").into(), note, state: state(k), rejects, what }));
     }
+    held(&mut t.list);
     t.next = raw.len() as u32 + 1;
     let mut there = HashSet::new();
     let ghosts: Vec<Ghost> = ghosts.into_iter().filter_map(|(s, was)| {

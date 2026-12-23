@@ -16,9 +16,9 @@ use std::fmt::Write;
 const NS: &str = "urn:rustyoffice:changes";
 const ITEM_ID: &str = "{B4C5D9A6-7E1D-4E0B-9C33-52A7F1E60D48}";
 /// Where they come from an OpenDocument file, that has already looked whether they are of it.
-pub(crate) const FROM_ODS: &str = "rustyoffice/track.xml";
+pub(crate) const FROM_ODS: &str = "customXml/rustyoffice-track.xml";
 /// The same as the standard says them, with the formulas in English.
-pub(crate) const STANDARD: &str = "rustyoffice/changes.xml";
+pub(crate) const STANDARD: &str = "customXml/rustyoffice-changes.xml";
 pub(crate) const FOREIGN: &str = "los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa";
 pub(super) const UNSURE: &str = "el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después";
 pub(crate) const BROKEN: &str = "los cambios registrados no se han podido leer";

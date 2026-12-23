@@ -2,6 +2,7 @@ use super::*;
 use crate::edit::{Axis2, Editor};
 use crate::moved_at_random_tests::{book, Dice};
 use ooxml::Package;
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 fn open(b: &[u8]) -> (Workbook, Editor) {
@@ -103,6 +104,10 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor, order: bool) -> String
         _ => e.write(l, i, vec![(f, c, text.clone())]),
     };
     format!("{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc} {text} {done:?}")
+}
+/// A cell of an array with a formula of its own is only in a broken file.
+fn broken(l: &Workbook) -> bool {
+    l.sheets.iter().any(|h| h.formulas.iter().any(|x| h.arrays.covering(x.0, x.1 as u32).is_some_and(|a| a.anchor() != (x.0, x.1 as u32))))
 }
 fn begin(seed: u64) -> (Dice, Vec<u8>) {
     let mut d = Dice(seed.wrapping_mul(6_151) + 5);
@@ -429,6 +434,9 @@ fn saved_as_opendocument() {
         let (mut d, b) = begin(seed);
         // What that format changes is changed from the start.
         let (mut l, mut e) = open(&through_ods(&through_ods(&b, true), true));
+        if broken(&l) {
+            continue;
+        }
         let bare = seen_with(&l, false);
         e.sign_as("Ana & <Luis>");
         e.record_changes(&mut l, true).unwrap();
@@ -436,7 +444,7 @@ fn saved_as_opendocument() {
         for _ in 0..1 + d.roll(7) {
             let _ = writeln!(said, "{}", change(&mut d, &mut l, &mut e, false));
             if d.roll(3) == 0 {
-                let b = e.bytes(&l).unwrap();
+                let b = e.bytes(&l).unwrap_or_else(|x| panic!("{said}{x}"));
                 let (l2, e2) = open(&through_ods(&b, true));
                 let (a, b) = (l.changes.as_ref().unwrap(), l2.changes.as_ref().unwrap_or_else(|| panic!("{said}{:?}", l2.warnings)));
                 assert_eq!((a.recording, a.next, &a.authors, a.list.len(), a.ghosts.len()), (b.recording, b.next, &b.authors, b.list.len(), b.ghosts.len()));
@@ -449,6 +457,48 @@ fn saved_as_opendocument() {
             assert_eq!((r.done, r.left), (ids.len(), 0), "{said}\n{r:?}");
         }
         same(&bare, &seen_with(&l, false), &format!("{said}\nrejected"));
+    }
+}
+/// Whether two cells at one place, one of a deleted row and one of a deleted column, say the same: in
+/// the standard, they look like one that was in both.
+fn ambiguous(t: &Track) -> bool {
+    let now = |mut x: Line| {
+        while x.gone != 0 {
+            let What::Delete(d) = &t.get(x.gone).unwrap().what else { panic!() };
+            x = d.at;
+        }
+        x.n
+    };
+    let own: HashSet<Spot> = t.list.iter().filter_map(|c| if let What::Cell { at, .. } = &c.what { Some(*at) } else { None }).collect();
+    let mut places: HashMap<(Line, u32, u32), Vec<&Ghost>> = HashMap::new();
+    for g in t.ghosts.iter().filter(|g| g.at.under == 0 && (g.at.row.gone != 0 || g.at.col.gone != 0) && !g.was.is_empty() && !own.contains(&g.at)) {
+        places.entry((g.at.sheet, now(g.at.row), now(g.at.col))).or_default().push(g);
+    }
+    places.values().any(|v| {
+        let mut said = HashSet::new();
+        v.iter().any(|g| g.at.row.gone != 0) && v.iter().any(|g| g.at.col.gone != 0) && v.iter().any(|g| {
+            // Any error is like another one.
+            let value = if matches!(g.was.value, Value::Error(_)) { "error".into() } else { format!("{:?}", g.was.value) };
+            !said.insert((value, g.was.formula.clone()))
+        })
+    })
+}
+/// What LibreOffice writes of the lines deleted among those inserted: whether they were the first or the
+/// last ones of those that were left.
+#[test]
+fn what_an_insertion_lost() {
+    for (at, n, cuts) in [(4, 4, "3:1 4:1"), (8, 4, "2:-1"), (6, 2, "1:1 2:1"), (9, 1, "1:-1"), (7, 2, ""), (9, 2, "1:-1"), (6, 1, "1:1"), (5, 2, "2:1")] {
+        let (_, b) = begin(1);
+        let (mut l, mut e) = open(&b);
+        e.record_changes(&mut l, true).unwrap();
+        e.insert(&mut l, 0, Axis2::Rows, 6, 4).unwrap();
+        e.insert(&mut l, 0, Axis2::Rows, at, -n).unwrap();
+        let x = standard::write(l.changes.as_ref().unwrap(), &l).unwrap();
+        let said: Vec<String> = x.split("<table:deletion ").skip(1).enumerate().filter_map(|(k, d)| {
+            let c = d.split("<table:insertion-cut-off ").nth(1)?;
+            Some(format!("{}:{}", k + 1, c.split("table:position=\"").nth(1)?.split('"').next()?))
+        }).collect();
+        assert_eq!(said.join(" "), cuts, "{at} {n}: {x}");
     }
 }
 /// The changes with their places, by their order and not by their numbers.
@@ -501,6 +551,9 @@ fn as_the_standard_says_them() {
         for _ in 0..1 + d.roll(7) {
             let _ = writeln!(said, "{}", change(&mut d, &mut l, &mut e, false));
         }
+        if ambiguous(l.changes.as_ref().unwrap()) {
+            continue;
+        }
         let (l2, _) = open(&through_ods(&e.bytes(&l).unwrap(), false));
         let (a, b) = (l.changes.as_ref().unwrap(), l2.changes.as_ref().unwrap_or_else(|| panic!("{said}{:?}", l2.warnings)));
         assert_eq!((a.recording, a.list.len()), (b.recording, b.list.len()), "{said}\n{}\n{}", places(a), places(b));
@@ -511,9 +564,68 @@ fn as_the_standard_says_them() {
     }
     println!("{equal} equal");
 }
-/// Without the moves that are nowhere in the first one.
+/// The values that nobody computes, which is what the history of another program brings back whole.
+fn typed(l: &Workbook) -> String {
+    let mut o = String::new();
+    for (i, h) in l.sheets.iter().enumerate() {
+        // The name of a deleted one is not said.
+        let _ = writeln!(o, "[{i}]");
+        for r in &h.rows {
+            for (f, c) in h.in_range(Range { f0: r.num, f1: r.num, c0: 0, c1: crate::MAX_COLS - 1 }) {
+                let Some(was) = Was::of(l, h, f, c.col as u32) else { continue };
+                match (&was.value, h.formula(f, c.col as u32)) {
+                    (Value::Empty, None) => {}
+                    (Value::Log(b), None) => drop(writeln!(o, "{f} {} {:?}", c.col, Value::Num(*b as u8 as f64))),
+                    (Value::Error(_), None) => drop(writeln!(o, "{f} {} error", c.col)),
+                    (Value::Txt(t), None) if t.starts_with('#') => drop(writeln!(o, "{f} {} error", c.col)),
+                    (v, None) => drop(writeln!(o, "{f} {} {v:?}", c.col)),
+                    (_, Some(_)) => drop(writeln!(o, "{f} {} formula", c.col)),
+                }
+            }
+        }
+    }
+    o
+}
+/// Rejecting everything a file of another program says leaves what there was before.
+#[test]
+fn those_of_others_rejected() {
+    let (mut whole, mut left) = (0, 0);
+    for seed in of("FROM", 0)..of("UNTIL", 200) {
+        let (mut d, b) = begin(seed);
+        let (mut l, mut e) = open(&through_ods(&b, true));
+        if broken(&l) {
+            continue;
+        }
+        let before = typed(&l);
+        e.record_changes(&mut l, true).unwrap();
+        let mut said = format!("seed {seed}:\n");
+        for _ in 0..1 + d.roll(7) {
+            let _ = writeln!(said, "{}", change(&mut d, &mut l, &mut e, false));
+        }
+        if ambiguous(l.changes.as_ref().unwrap()) {
+            continue;
+        }
+        let (mut l, mut e) = open(&through_ods(&e.bytes(&l).unwrap_or_else(|x| panic!("{said}{x}")), false));
+        let ids = all(&l);
+        if ids.is_empty() {
+            continue;
+        }
+        let _ = writeln!(said, "{}", places(l.changes.as_ref().unwrap()));
+        match e.decide(&mut l, &ids, false) {
+            Ok(r) if r.left == 0 => {
+                whole += 1;
+                same(&before, &typed(&l), &said);
+            }
+            _ => left += 1,
+        }
+    }
+    println!("{whole} whole, {left} with something left");
+    assert!(whole > left);
+}
+/// Without the moves that are nowhere in one of them: of one that lost lines, what is left may look
+/// like what was there.
 fn without_lost(a: &str, b: &str) -> [String; 2] {
-    let gone: Vec<usize> = a.lines().enumerate().filter(|x| x.1.contains(" move ") && x.1.contains("None")).map(|x| x.0).collect();
+    let gone: Vec<usize> = a.lines().zip(b.lines()).enumerate().filter(|(_, (a, b))| [a, b].iter().any(|x| x.contains(" move ") && x.contains("None"))).map(|x| x.0).collect();
     [a, b].map(|t| t.lines().enumerate().filter(|x| !gone.contains(&x.0) && !gone.iter().any(|g| x.1.contains(&format!("^{} ", g + 1)))).map(|x| x.1.to_string() + "\n").collect::<String>())
 }
 /// Our files opened and saved by LibreOffice have the same changes. It has no name for the sheet a
@@ -525,7 +637,7 @@ fn as_libreoffice_reads_them() {
     let d = dir.path().to_path_buf();
     std::fs::create_dir_all(d.join("out")).unwrap();
     let (from, until) = (of("FROM", 0), of("UNTIL", 40));
-    let mut ours = vec![];
+    let (mut ours, mut skipped) = (vec![], HashSet::new());
     for seed in from..until {
         let (mut dice, b) = begin(seed);
         let (mut l, mut e) = open(&b);
@@ -535,6 +647,10 @@ fn as_libreoffice_reads_them() {
         for _ in 0..1 + dice.roll(7) {
             let _ = writeln!(said, "{}", change(&mut dice, &mut l, &mut e, false));
         }
+        // It computes the formulas of the history again, and two that were equal no longer are.
+        if ambiguous(l.changes.as_ref().unwrap()) {
+            skipped.insert(seed);
+        }
         let b = crate::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();
         std::fs::write(d.join(format!("x{seed}.ods")), odf::sheets::from_xlsx(&b).unwrap().bytes).unwrap();
         ours.push((seed, said, places(l.changes.as_ref().unwrap())));
@@ -543,11 +659,11 @@ fn as_libreoffice_reads_them() {
     let st = std::process::Command::new("timeout").args(["-k", "5", "600", "soffice", &format!("-env:UserInstallation=file://{}", d.join("profile").display()), "--headless", "--norestore", "--convert-to", "ods", "--outdir"]).arg(d.join("out")).args(files).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().unwrap();
     assert!(st.success());
     for (seed, said, x) in ours {
-        let b = std::fs::read(d.join("out").join(format!("x{seed}.ods"))).unwrap();
+        let b = std::fs::read(d.join("out").join(format!("x{seed}.ods"))).unwrap_or_else(|x| panic!("seed {seed}: {x}"));
         let (l, _) = open(&odf::sheets::to_xlsx(&b).unwrap().bytes);
         let y = l.changes.as_ref().map(|t| places(t)).unwrap_or_else(|| format!("{:?}", l.warnings));
         // It did not say which sheet they are of, and they are not left where they were.
-        if l.warnings.iter().any(|w| w == part::UNSURE) {
+        if l.warnings.iter().any(|w| w == part::UNSURE) || skipped.contains(&seed) {
             continue;
         }
         let [x, y] = without_lost(&x, &y);
@@ -702,4 +818,42 @@ fn nothing_left_after_accepting() {
     e.decide(&mut l, &ids, true).unwrap();
     assert!(l.is_recording());
     assert_eq!(say(&l, &mut e), [[false; 3]; 2]);
+}
+/// A broken file that says twice who made a change.
+#[test]
+fn signed_twice() {
+    let (_, b) = begin(1);
+    let (mut l, mut e) = open(&b);
+    e.sign_as("Eva");
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(4, 0, "9".into())]).unwrap();
+    let mut q = Package::from_bytes(odf::sheets::from_xlsx(&crate::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap()).unwrap().bytes).unwrap();
+    q.delete("RustyOffice/changes.xml");
+    let c = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    let info = "<office:change-info><dc:creator>Ana</dc:creator><dc:date>2026-01-01T00:00:00</dc:date></office:change-info>";
+    q.set("content.xml", c.replace("</office:change-info>", &format!("</office:change-info>{info}")).into_bytes());
+    let (l, _) = open(&odf::sheets::to_xlsx(&q.write().unwrap()).unwrap().bytes);
+    let t = l.changes.unwrap();
+    assert_eq!(t.list().iter().map(|c| t.author(c).to_string()).collect::<Vec<_>>(), ["Eva"]);
+}
+/// Of a row deleted among those inserted, LibreOffice only says that it depends on them.
+#[test]
+fn deleted_among_the_inserted() {
+    let b = crate::blank::template("Uno").write().unwrap();
+    let (mut l, mut e) = open(&b);
+    e.write(&mut l, 0, (0..6).map(|f| (f, 0, format!("{f}"))).collect()).unwrap();
+    let before = seen_with(&l, false);
+    e.record_changes(&mut l, true).unwrap();
+    e.insert(&mut l, 0, Axis2::Rows, 3, 3).unwrap();
+    e.write(&mut l, 0, vec![(4, 0, "9".into())]).unwrap();
+    e.insert(&mut l, 0, Axis2::Rows, 4, -1).unwrap();
+    let mut q = Package::from_bytes(odf::sheets::from_xlsx(&crate::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap()).unwrap().bytes).unwrap();
+    q.delete("RustyOffice/changes.xml");
+    let c = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    assert!(!c.contains("<table:cut-offs>"), "{c}");
+    let (mut l, mut e) = open(&odf::sheets::to_xlsx(&q.write().unwrap()).unwrap().bytes);
+    let ids = all(&l);
+    assert_eq!(ids.len(), 3);
+    e.decide(&mut l, &ids, false).unwrap();
+    same(&before, &seen_with(&l, false), "");
 }

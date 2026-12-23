@@ -383,6 +383,8 @@ impl Editor {
     }
     fn reject_insertion(&mut self, l: &mut Workbook, axis: Axis, sheet: Line, spans: &[Span]) -> R<()> {
         // From the last one, so that the others stay where they are; those that a deletion took, on their own.
+        let mut spans = spans.to_vec();
+        spans.sort_unstable_by_key(|s| s.line);
         for s in spans.iter().rev() {
             let cut = Cut { at: Space { axis, sheet, gone: s.line.gone }, p: s.line.n, n: s.n, act: Act::Drop };
             if s.line.gone != 0 || axis != Axis::Sheets && sheet.gone != 0 {

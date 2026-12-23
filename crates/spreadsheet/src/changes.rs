@@ -96,10 +96,9 @@ impl Rect {
 }
 /// First and last of the lines there are now.
 pub fn ends(v: &[Span]) -> Option<(u32, u32)> {
-    let mut v = v.iter().filter(|s| s.line.gone == 0 && s.n > 0);
-    let first = v.next()?;
-    let last = v.next_back().unwrap_or(first);
-    Some((first.line.n, last.line.n + last.n - 1))
+    // A broken file may have them in any order.
+    let v = v.iter().filter(|s| s.line.gone == 0 && s.n > 0).map(|s| (s.line.n, s.line.n.saturating_add(s.n - 1)));
+    v.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
 }
 /// What a cell had.
 #[derive(Clone, PartialEq, Debug)]
