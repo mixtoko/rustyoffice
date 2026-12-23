@@ -1184,7 +1184,12 @@ impl Editor {
     /// that the document has as the numbers in `notes`; their text is not read. It also says
     /// whether there are changes in them.
     fn read_alone(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize]) -> Option<(std::vec::IntoIter<Block>, bool)> {
-        if before.iter().chain(after).any(|x| self.doc.spans.contains_key(&x.id)) {
+        // Nor may the paragraphs of a table be inside a comment that begins before.
+        let mut inside = false;
+        if !self.doc.spans.is_empty() {
+            before.iter().chain(after).for_each(|x| x.walk(&mut |e| inside |= self.doc.spans.contains_key(&e.id)));
+        }
+        if inside {
             return None;
         }
         self.read_alone_inside(before, after, notes, Default::default())
@@ -1287,7 +1292,11 @@ impl Editor {
         if !only_text_but(old, new, true) {
             return None;
         }
-        let spans = [(new.id, self.doc.spans.get(&new.id).cloned().unwrap_or_default())].into_iter().collect();
+        let open = self.doc.spans.get(&new.id).cloned().unwrap_or_default();
+        if open.many {
+            return None;
+        }
+        let spans = [(new.id, open)].into_iter().collect();
         let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == new.id))?)))?;
         let notes = notes_of(&self.doc.sections[s].blocks[b..=b]);
         let (mut v, changes) = self.read_alone_inside(&[old], &[new], &notes, spans)?;

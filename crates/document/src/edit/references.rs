@@ -672,6 +672,33 @@ mod undo_tests {
         assert_eq!(has(&e), [1, 0]);
     }
 
+    /// With more comments open than are kept, the first letter of an empty paragraph was in none.
+    #[test]
+    fn an_empty_paragraph_inside_many_comments() {
+        let mut e = Editor::blank();
+        let at = e.start();
+        let s = e.write((at, at), "uno", &[]).unwrap();
+        let first = s.1.p;
+        let s = e.split((s.1, s.1)).unwrap();
+        let s = e.insert_table(s, 1, 2).unwrap();
+        let cell = s.1;
+        let mut last = cell.p;
+        while let Some(p) = e.neighbor(last, 1) {
+            last = p;
+        }
+        let at = TextPos { p: last, i: 0 };
+        let s = e.write((at, at), "fin", &[]).unwrap();
+        for _ in 0..25 {
+            e.set_comment((TextPos { p: first, i: 0 }, s.1), "ojo").unwrap();
+        }
+        e.write((cell, cell), "r", &[]).unwrap();
+        assert_eq!(commented(e.paragraph(cell.p).unwrap()).len(), 25);
+        // And in one that is not in a table.
+        let s = e.split((TextPos { p: first, i: 3 }, TextPos { p: first, i: 3 })).unwrap();
+        e.write(s, "x", &[]).unwrap();
+        assert_eq!(commented(e.paragraph(s.1.p).unwrap()).len(), 25);
+    }
+
     /// With each letter, the styles are not read again until they change, nor the comments of
     /// other paragraphs.
     #[test]
