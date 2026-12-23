@@ -319,14 +319,15 @@ fn the_rarer_options_and_the_hidden_rows() {
     b.paint();
     b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t2\t6\nmar\t4\t3\n");
     b.paint();
+    b.app.edit(|e, w| e.show_rows(&mut w.workbook, 0, true, &[(2, 2)], false)).unwrap();
     b.app.make(Action::Chart(0));
     b.paint();
-    b.app.edit(|e, w| e.show_rows(&mut w.workbook, 0, true, &[(2, 2)], false)).unwrap();
     act(&mut b, Act::Open(Open::Chart));
     let shown = |b: &Bench| -> usize {
         let d = dialog(b);
-        let Some(Control::Chart(g, ..)) = d.content.rows(d).into_iter().flatten().find(|c| matches!(c, Control::Chart(..))) else { panic!("no preview") };
-        g.series().next().unwrap().values.len()
+        let Some(Control::Chart(g, ..)) = d.content().rows(d).into_iter().flatten().find(|c| matches!(c, Control::Chart(..))) else { panic!("no preview") };
+        let n = g.series().next().unwrap().values.len();
+        n
     };
     write(&mut b, OVERLAP, "101");
     act(&mut b, Act::Choose(TAB, 2));
