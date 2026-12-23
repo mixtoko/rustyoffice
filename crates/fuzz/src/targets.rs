@@ -1210,8 +1210,11 @@ fn whole_book(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good
 }
 
 /// Saves with each of the first sheets in front, as whoever changes sheet before saving: the file
-/// opens there. Returns the last one.
+/// opens there. Returns the last one. Only small workbooks: each is saved, checked and read three times.
 pub(crate) fn fronts(xlsx: &[u8], l: &spreadsheet::Workbook, good: bool) -> Option<Vec<u8>> {
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > 5_000 {
+        return None;
+    }
     let mut e = spreadsheet::edit::Editor::from_package(Package::from_bytes(xlsx.to_vec()).ok()?).ok()?;
     let mut l = l.clone();
     let mut last = None;
