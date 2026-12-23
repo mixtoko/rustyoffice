@@ -4,12 +4,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyImpress: sections fold**, with the triangle of their heading, and a heading dragged takes its slides elsewhere. The slide sorter
+  shows them too.
+
 ### Changed
 - **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
   the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyImpress: cutting a whole paragraph changed the level and the look of the next one**, and pasting it back before another did too.
+- **Changing the chapters of a signed master document took away its signatures without saying so.** It asks first.
+- RustyWriter: a signature line that is pasted has a number of its own, and changing one keeps the signing program it was made for.
+- RustyCalc: with frozen rows or columns, a chart, a shape or a control that the scroll had left under them still took the clicks there.
+- RustyWriter: over a picture, a shape or a chart the mouse is an arrow, and over the handles of the chosen one it says how they stretch.
 - **RustyWriter: updating an index that is in a content control with other paragraphs before it** could take away the text just before the
   index. Only the last of them may be its title.
 - Fontwork: a circle was an oval; the gallery shows the text being typed, and the arrows choose the style from it.
