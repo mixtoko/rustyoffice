@@ -138,6 +138,16 @@ fn a_page_with_two_tables_goes_whole() {
     // Without a table it is text, and what a sheet copies has nothing else.
     assert!(read_html_page("<p>no table</p>").is_none());
     assert_eq!(rows(read_html_page("<html><head><meta charset=utf-8><!--[if gte mso 9]><xml>x</xml><![endif]--><table><tr><td>a</td></tr></table>").unwrap()), ["a"]);
+    // A second table beyond the limits does not take the first one with it.
+    let h = format!("<table><tr><td>a</td></tr></table><table>{}</table>", "<tr><td rowspan=1000 colspan=1000>x</td></tr>".repeat(100));
+    assert_eq!(rows(read_html_page(&h).unwrap()), ["a"]);
+    // What is too much for a sheet, once its rows and its columns are multiplied, is not a reason to paste nothing.
+    let h = format!("<table><tr><td>a</td></tr></table>{}<table><tr>{}</tr></table>", "<p>x</p>".repeat(1_000), "<td>y</td>".repeat(1_500));
+    let p = read_html_page(&h).unwrap();
+    assert!(!p.fits((0, 0)) && p.rows.len() > 1_000);
+    let (mut l, mut e) = empty();
+    assert!(e.paste_table(&mut l, 0, (0, 0), &p, true).is_err());
+    assert!(read_html(&h).unwrap().fits((0, 0)));
     // Within the limits of the tables.
     let h = format!("<table></table>{}", "<p>x".repeat(3_000_000));
     let n = quick("loose lines", || read_html_page(&h)).map_or(0, |p| p.rows.len());

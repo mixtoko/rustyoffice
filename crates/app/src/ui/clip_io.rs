@@ -209,6 +209,8 @@ impl App {
             return true;
         }
         let Some((_, _, a)) = self.active() else { return true };
+        // A page too big for the sheet does not take its first table with it.
+        let t = if t.fits(a) { t } else { c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))).unwrap_or(t) };
         let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
@@ -451,6 +453,15 @@ mod tests {
         b.app.paste_from(&mut m);
         let bytes = b.app.tabs[b.app.current].bytes().unwrap();
         assert!(String::from_utf8_lossy(&bytes).contains("media/") || bytes.windows(4).any(|w| w == b"\x89PNG"), "the image went in");
+    }
+
+    #[test]
+    fn a_page_too_big_for_a_sheet_leaves_its_first_table() {
+        let page = format!("<table><tr><td>a</td><td>2</td></tr></table>{}<table><tr>{}</tr></table>", "<p>x</p>".repeat(1_000), "<td>y</td>".repeat(1_500));
+        let mut b = sheet();
+        b.app.paste_from(&mut Memory(Some(Offer::new("a\t2".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(page.into_bytes()))))))));
+        b.paint();
+        assert_eq!([cell(&mut b, 0, 0), cell(&mut b, 0, 1), cell(&mut b, 1, 0)], ["a", "2", ""]);
     }
 
     #[test]

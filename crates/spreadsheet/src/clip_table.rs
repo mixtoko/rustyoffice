@@ -743,7 +743,8 @@ pub fn read_html(html: &str) -> Option<Pasted> {
 /// Reads all there is around and after that table too: a report with two of them, or with some
 /// lines over it, goes whole. Each paragraph is a row.
 pub fn read_html_page(html: &str) -> Option<Pasted> {
-    read(html, true)
+    // What comes after may be too much: the first table alone then, as before.
+    read(html, true).or_else(|| read(html, false))
 }
 /// What ends a line of loose text.
 fn is_block(name: &str) -> bool {
@@ -1068,6 +1069,24 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     (!grid.is_empty()).then_some(Pasted { rows: grid })
 }
 
+impl Pasted {
+    /// Whether it can be pasted there: not too many cells, and within the sheet.
+    pub fn fits(&self, at: (u32, u32)) -> bool {
+        self.misfit(at).is_none()
+    }
+    fn misfit(&self, at: (u32, u32)) -> Option<&'static str> {
+        let rows = self.rows.len() as u64;
+        let cols = self.rows.iter().map(|r| r.len()).max().unwrap_or(0) as u64;
+        if rows * cols.max(1) > MAX_CELLS {
+            Some("Son demasiadas celdas de una vez")
+        } else if at.0 as u64 + rows > MAX_ROWS as u64 || at.1 as u64 + cols > MAX_COLS as u64 {
+            Some("No cabe en la hoja")
+        } else {
+            None
+        }
+    }
+}
+
 impl Editor {
     /// Pastes a table from another program at `at`: values as if typed (numbers, dates and
     /// percentages in the language set), the exact number where the program wrote one, and bold,
@@ -1075,11 +1094,8 @@ impl Editor {
     pub fn paste_table(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), t: &Pasted, formats: bool) -> R<Range> {
         let rows = t.rows.len() as u64;
         let cols = t.rows.iter().map(|r| r.len()).max().unwrap_or(0) as u64;
-        if rows * cols.max(1) > MAX_CELLS {
-            return Err("Son demasiadas celdas de una vez".into());
-        }
-        if at.0 as u64 + rows > MAX_ROWS as u64 || at.1 as u64 + cols > MAX_COLS as u64 {
-            return Err("No cabe en la hoja".into());
+        if let Some(why) = t.misfit(at) {
+            return Err(why.into());
         }
         if formats {
             self.table_styles()?;
