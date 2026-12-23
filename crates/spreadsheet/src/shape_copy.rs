@@ -12,6 +12,8 @@ const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU: f64 = 9525.;
 const MOST_BYTES: usize = 64 << 20;
+/// Pictures and links of a shape: each one rewrites the lists of the file.
+const MOST_REFERENCES: usize = 500;
 /// Pictures that a shape may be filled with.
 const PICTURES: [(&str, &str); 6] = [("png", "image/png"), ("jpeg", "image/jpeg"), ("jpg", "image/jpeg"), ("gif", "image/gif"), ("bmp", "image/bmp"), ("svg", "image/svg+xml")];
 
@@ -127,7 +129,7 @@ impl Editor {
             return Err("Ya hay demasiados objetos en la hoja".into());
         }
         let bad = || "no se entienden las formas copiadas".to_string();
-        if s.xml.len() > MOST_BYTES || s.references.iter().any(|r| matches!(&r.1, Reference::Picture(_, b) if b.len() > MOST_BYTES)) {
+        if s.xml.len() > MOST_BYTES || s.references.len() > MOST_REFERENCES || s.references.iter().any(|r| matches!(&r.1, Reference::Picture(_, b) if b.len() > MOST_BYTES)) {
             return Err(bad());
         }
         let open = format!("<x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\">");
@@ -270,6 +272,8 @@ mod tests {
         }
         let evil = |ext: &str| LooseShape { xml: good.into(), references: vec![("a".into(), Reference::Picture(ext.into(), vec![1]))], size: (f64::NAN, f64::INFINITY) };
         assert!(e.paste_shape(&mut l, 0, (0, 0), &evil("exe")).is_err() && e.paste_shape(&mut l, 0, (0, 0), &evil("../../x.png")).is_err());
+        let many = LooseShape { references: vec![evil("png").references.remove(0); MOST_REFERENCES + 1], ..evil("png") };
+        assert!(e.paste_shape(&mut l, 0, (0, 0), &many).is_err());
         assert!(l.sheets[0].objects.is_empty());
         e.paste_shape(&mut l, 0, (u32::MAX, u32::MAX), &evil("png")).unwrap();
         reread(&mut e, &l);
