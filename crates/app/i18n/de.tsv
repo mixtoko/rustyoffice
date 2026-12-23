@@ -787,6 +787,7 @@ Seleccionar todo	Alles auswählen
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Wenn Sie nur die Auswahl sortieren, passen ihre Zeilen nicht mehr zum Rest.
 Solo la selección	Nur aktuelle Auswahl
 Tachado	Durchgestrichen
+Promedio: {}    Recuento: {}	Mittelwert: {}    Anzahl: {}
 Promedio: {}    Recuento: {}    Suma: {}	Mittelwert: {}    Anzahl: {}    Summe: {}
 Recuento: {}	Anzahl: {}
 # Printing
@@ -4587,6 +4588,8 @@ Posición y tamaño…	Position und Größe…
 Seleccionar objetos	Objekte auswählen
 un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	eine DOCX hat keine Fußnoten in Kopf- und Fußzeilen und Textfeldern und keine Kommentare in Kopf- und Fußzeilen: Ihr Inhalt steht im Text
 Nombre, fecha y hora al pie	Name, Datum und Uhrzeit darunter
+# Keys of a sheet
+Desplegar la lista de la celda	Liste der Zelle öffnen
 Margen interior (cm)	Innerer Rand (cm)
 Margen exterior (cm)	Äußerer Rand (cm)
 Margen de encuadernación (cm)	Bundsteg (cm)

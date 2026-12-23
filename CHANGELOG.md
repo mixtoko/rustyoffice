@@ -122,12 +122,33 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
 - New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
   Spanish.
+### RustyCalc
+- **Formulas over several sheets, `=SUM(Jan:Dec!B5)`**, are calculated: they kept what the file said, and typed here they showed no
+  result, nor did the cells that used them. A defined name can say it too. They follow sheets that are renamed, moved, copied or removed.
+- **A table copied from a text document that was just opened** lost its columns when pasted in a sheet, and its titles came once for
+  each page. As plain text, the cells of a row have tabs between them.
+- The summary of scenarios shows each value with the format of its cell: 3.5 %, not 0.035.
+- Ctrl+Page Up and Page Down change the sheet while a formula is being written, to point at cells of another one without the mouse.
+- The status bar says the average of several dates as a date.
+- **Pasting a page with several tables**: all of them go into the sheet, with their titles and the text around them. Only the first one was
+  pasted.
+- **ODS files of LibreOffice**: a table with borders or colours no longer goes on down to the last row, and the colours of conditional
+  formats are not lost. The format of a whole column is now seen there too.
+- Custom number formats are shown and typed as in each language: `dd/mm/aaaa`, `TT.MM.JJJJ`, `#.##0,00`; in `TEXT()` too.
+- The formula bar shows the whole value of a cell: a date with the format «Fri 1» could not be read there.
+- Alt+Down opens the list of a cell, F5 goes to the Name Box, and Ctrl++ and Ctrl+- insert and delete the chosen rows or columns.
+- Pasted dates and amounts widen their column instead of being `####`, and payments (`PMT`, `PV`, `FV`…) are amounts.
+- In a protected form, Enter after going along a row with Tab begins the next one.
+- Going back to a cell of the first screen with the Name Box shows the titles; pivot tables of a CSV take the format of its amounts.
 ### In every app
 - **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
   language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
+- **Questions with the keyboard alone**: Tab and the arrows go from one button to the next, and Enter or the space bar press it. Before, Enter
+  could only press the first one.
+- Typing MHz, GWh, IPv6 or USt no longer makes a small letter of the second one.
 - **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
   program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
   new one or takes it from a file. What is of other programs is never run: RustyOffice says what it is and saves a copy of it.

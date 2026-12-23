@@ -787,6 +787,7 @@ Seleccionar todo	Selecciona-ho tot
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si ordeneu només la selecció, les seves files deixaran de coincidir amb la resta.
 Solo la selección	Només la selecció actual
 Tachado	Ratllat
+Promedio: {}    Recuento: {}	Mitjana: {}    Recompte: {}
 Promedio: {}    Recuento: {}    Suma: {}	Mitjana: {}    Recompte: {}    Suma: {}
 Recuento: {}	Recompte: {}
 # Printing
@@ -4587,6 +4588,8 @@ Posición y tamaño…	Posició i mida…
 Seleccionar objetos	Selecciona objectes
 un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	un DOCX no té notes en capçaleres, peus i quadres de text, ni comentaris en capçaleres i peus: el que deien és al text
 Nombre, fecha y hora al pie	Nom, data i hora al peu
+# Keys of a sheet
+Desplegar la lista de la celda	Desplega la llista de la cel·la
 Margen interior (cm)	Marge interior (cm)
 Margen exterior (cm)	Marge exterior (cm)
 Margen de encuadernación (cm)	Marge d'enquadernació (cm)
