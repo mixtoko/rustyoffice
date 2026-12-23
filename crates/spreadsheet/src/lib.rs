@@ -119,6 +119,7 @@ pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
 pub mod dump;
+mod old_texts;
 
 use styles::{HAlign, Styles};
 use ooxml::format::{general, Formatted, Format};
