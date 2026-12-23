@@ -170,6 +170,13 @@ impl WordView {
         let g = self.pages.get(page_idx)?;
         g.objects.iter().rev().filter(|o| o.source.p != 0 && o.holds(px, py)).find_map(|o| self.seen(page_idx, o))
     }
+    /// Whether there is one there, also before the document can be changed.
+    pub fn over_object(&self, x: f32, y: f32) -> bool {
+        if self.editing.is_some() {
+            return self.object_at_point(x, y).is_some() && !self.on_linked_text(x, y);
+        }
+        self.in_page(x, y).and_then(|(i, px, py)| Some(self.pages.get(i)?.objects.iter().any(|o| o.holds(px, py)))).unwrap_or(false)
+    }
     /// An object that was seen before, where it is now. Usually it is where it was; if not, it is
     /// looked for by its element.
     pub fn object_now(&self, e: ObjectView) -> Option<ObjectView> {
@@ -181,6 +188,11 @@ impl WordView {
         let n = self.pages.len();
         // From the page where it was, outwards.
         (0..n).flat_map(|d| [near.checked_sub(d), (d > 0).then_some(near + d)]).flatten().filter(|p| *p < n).take(n).find_map(|page_idx| self.pages[page_idx].objects.iter().filter(|o| o.source.p != 0).find_map(|o| self.seen(page_idx, o).filter(|v| v.id == id)))
+    }
+    /// Where the objects of the text are in the window.
+    #[cfg(test)]
+    pub fn object_places(&self) -> Vec<Rect> {
+        self.pages.iter().enumerate().flat_map(|(i, g)| g.objects.iter().map(move |o| self.to_screen(i, o.bbox))).collect()
     }
     /// Box of the window for a box of a page.
     pub fn to_screen(&self, page_idx: usize, c: [f32; 4]) -> Rect {

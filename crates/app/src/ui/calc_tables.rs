@@ -311,8 +311,16 @@ impl App {
         if !h.objects.iter().any(|x| matches!(&x.content, ::spreadsheet::Content::Chart(g) if g.pivot.is_some())) {
             return;
         }
-        let boxes: Vec<(usize, Rect, Vec<String>)> = (0..h.objects.len()).filter_map(|n| Some((n, v.seen(v.object_box(n)?), v.workbook.pivot_chart_fields(v.idx, n)?.1))).collect();
-        for (n, c, names) in boxes {
+        let mut boxes: Vec<(usize, Rect, Rect, Vec<String>)> = vec![];
+        for n in 0..h.objects.len() {
+            for (b, pane) in v.object_boxes(n) {
+                if let Some((_, names)) = v.workbook.pivot_chart_fields(v.idx, n) {
+                    boxes.push((n, v.seen(b), v.seen(pane), names));
+                }
+            }
+        }
+        for (n, c, pane, names) in boxes {
+            o.push(Command::Clip { x: pane[0], y: pane[1], w: pane[2], h: pane[3] });
             let (mut x, y) = (c[0] + 6., c[1] + 6.);
             for (b, s) in names.into_iter().enumerate() {
                 let w = (self.raw_width(&s, 12., false) + 22.).min(c[0] + c[2] - x - 6.);
@@ -324,9 +332,12 @@ impl App {
                 o.extend(render::frame(x, y, w, 20., 1., 0x9AA0A6));
                 self.raw_clipped(o, &s, x + 5., y + 10., w - 20., 12., t.text);
                 o.push(Command::Polygon { points: vec![(x + w - 12., y + 8.), (x + w - 5., y + 8.), (x + w - 8.5, y + 13.)], color: 0x4B5058 });
-                self.areas.push((q, Action::Data(data::DataAction::Tool(data_tools::Tool::PivotField(n as u16, b as u8)))));
+                if let Some(q) = crate::sheet_view::slicers::cut(q, pane) {
+                    self.areas.push((q, Action::Data(data::DataAction::Tool(data_tools::Tool::PivotField(n as u16, b as u8)))));
+                }
                 x += w + 4.;
             }
+            o.push(Command::EndClip);
         }
     }
     /// A field button of a pivot chart: the items of that field, to choose which are shown. That
