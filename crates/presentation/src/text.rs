@@ -579,8 +579,8 @@ impl Slide<'_, '_> {
             _ => 0.,
         };
         let more = ps.iter().flat_map(|p| p.lines.iter().map(|l| l.width + p.left)).fold(0f32, f32::max);
-        // Centred in its box even if the text is not.
-        let dx = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
+        // Centred in its box even if the text is not: all together, as wide as its longest line.
+        let side = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         let y0 = y + if cols == 1 { (a - total) * if total > a && anchor == 0.5 { 0.5 } else if total > a { 0. } else { anchor } } else { 0. };
@@ -594,6 +594,12 @@ impl Slide<'_, '_> {
                 yy = y;
             }
             let (p, l) = (&ps[i], &line_para(&ps, i, j));
+            // Each line is placed below in the whole width: already centred, or at the other end.
+            let dx = match p.align {
+                1 => 0.,
+                2 => -side,
+                _ => side,
+            };
             let xc = x + dx + (wc + stub) * col as f32;
             if j == 0 {
                 began = (d.cmds.len(), yy);

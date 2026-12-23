@@ -294,7 +294,7 @@ impl App {
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Curve(c))), v);
             }
             CurveCmd::CombineMenu => {
-                let v = COMBINE.iter().enumerate().map(|(k, n)| op(n.0, "", curve(CurveCmd::Combine(k as u8)))).collect();
+                let v = COMBINE.iter().enumerate().map(|(k, n)| op(crate::lang::trc("forma", n.0), "", curve(CurveCmd::Combine(k as u8)))).collect();
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Curve(c))), v);
             }
             CurveCmd::Pen(kind) => {
@@ -411,7 +411,7 @@ impl App {
         let on = self.slides().is_some_and(|v| v.editing_points());
         let mut v: Vec<bar::Choice> = PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve(CurveCmd::Pen(k as u8)))).collect();
         v.extend([rule(), op(if on { "Terminar de editar puntos" } else { "Editar puntos" }, "F8", curve(CurveCmd::Points)), op("Convertir en curva", "", curve(CurveCmd::ToCurve)), op("Dividir en líneas", "", curve(CurveCmd::Apart)), op("Conectar líneas", "", curve(CurveCmd::Together)), rule()]);
-        v.extend(COMBINE.iter().enumerate().map(|(k, n)| op(n.0, "", curve(CurveCmd::Combine(k as u8)))));
+        v.extend(COMBINE.iter().enumerate().map(|(k, n)| op(crate::lang::trc("forma", n.0), "", curve(CurveCmd::Combine(k as u8)))));
         v
     }
     /// A change to the points in view, written in the shape as one step.

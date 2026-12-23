@@ -132,6 +132,32 @@ struct State {
     /// The embedded fonts brought with slides of other files (`carry_fonts`).
     fonts: Arc<Vec<Arc<carry_fonts::Family>>>,
 }
+impl Slide {
+    fn same(&self, o: &Slide) -> bool {
+        let read = match (&self.x, &o.x) {
+            (Some(a), Some(b)) => a.0.root == b.0.root && a.1.root == b.1.root,
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        read && (&self.part, self.sid, &self.rid, self.size) == (&o.part, o.sid, &o.rid, o.size) && kept(&self.notes, &o.notes) && kept(&self.comments, &o.comments)
+    }
+}
+fn kept<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+    a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr)
+}
+impl State {
+    /// Whether nothing is different, though something was written again.
+    fn same(&self, o: &State) -> bool {
+        let all = |a: &[Arc<Slide>], b: &[Arc<Slide>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b) || a.same(b));
+        kept(&self.designs, &o.designs)
+            && kept(&self.doc, &o.doc)
+            && kept(&self.show, &o.show)
+            && kept(&self.notes_master, &o.notes_master)
+            && Arc::ptr_eq(&self.infos, &o.infos)
+            && Arc::ptr_eq(&self.fonts, &o.fonts)
+            && all(&self.masters, &o.masters)
+            && all(&self.slides, &o.slides)
+    }
+}
 struct Step {
     id: u64,
     before: State,
@@ -627,6 +653,11 @@ impl Editor {
         let before = self.state.clone();
         let next_version = self.next_version;
         match f(self) {
+            // As it was (a dialog accepted untouched): nothing to undo or to save.
+            Ok(()) if opened.is_none() && self.inside.is_none() && self.state.same(&before) => {
+                self.state = before;
+                Ok(())
+            }
             Ok(()) => {
                 let mut before = before;
                 if self.inside.is_some() {
@@ -717,6 +748,11 @@ impl Editor {
     }
     pub fn can(&self) -> (bool, bool) {
         (!self.done.is_empty(), !self.undone.is_empty())
+    }
+
+    /// How many changes can be undone.
+    pub fn undo_steps(&self) -> usize {
+        self.done.len()
     }
 
     // ---------- Slides ----------

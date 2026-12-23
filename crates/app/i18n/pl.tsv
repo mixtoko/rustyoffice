@@ -4121,3 +4121,9 @@ Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} już istnieje i jest plikiem innego rodzaju: nie zostanie zastąpiony. Najpierw podaje się dokument, a potem wynik.
 Suprarrayado	Nadkreślenie
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word nie ma nadkreślenia i go nie pokaże. W ODT widać je także w LibreOffice.
+movimiento::Dirección	Kierunek
+forma::Duplicar	Duplikuj
+degradado::Radial	Promienisty
+menú::Líneas	Linie
+forma::Combinar	Połącz
+vertical::Medio	Środek

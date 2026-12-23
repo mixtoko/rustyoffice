@@ -385,14 +385,19 @@ impl SlidesView {
         if show >= 1 && show as usize <= self.read_cells.len() {
             return self.read_cells.get(show as usize - 1).cloned();
         }
-        if let Some(h) = self.sheet.as_ref().filter(|h| h.i == i && h.show == show) {
+        // Fontwork being typed in is flat only where it is typed: here, always bent.
+        let flat = self.editor.as_ref().and_then(|e| e.flat());
+        if let Some(h) = self.sheet.as_ref().filter(|h| h.i == i && h.show == show && flat.is_none()) {
             return Some(h.page.clone());
         }
         if let Some(p) = self.finished.get(&show) {
             return Some(p.clone());
         }
         let e = self.editor.as_mut()?;
-        let p = Arc::new(catch_unwind(AssertUnwindSafe(|| e.draw(i, f))).ok()?.ok()?.0);
+        e.set_flat(None);
+        let r = catch_unwind(AssertUnwindSafe(|| e.draw(i, f)));
+        e.set_flat(flat);
+        let p = Arc::new(r.ok()?.ok()?.0);
         self.store_done(show, p.clone());
         Some(p)
     }
@@ -441,7 +446,9 @@ impl SlidesView {
         self.sheet = match r {
             Ok(Ok((p, shapes))) => {
                 let p = Arc::new(p);
-                self.store_done(show, p.clone());
+                if self.editor.as_ref().is_some_and(|e| e.flat().is_none()) {
+                    self.store_done(show, p.clone());
+                }
                 Some(Sheet { i, show, page: p, shapes })
             }
             _ => None,
@@ -483,7 +490,9 @@ impl SlidesView {
         }
         h.show = show;
         let p = h.page.clone();
-        self.store_done(show, p);
+        if self.editor.as_ref().is_some_and(|e| e.flat().is_none()) {
+            self.store_done(show, p);
+        }
     }
     /// After its text changed: the shape as tall as it, or its letters smaller, if it is set so.
     fn refit(&mut self, id: u32, f: &mut Fonts) {
@@ -1313,6 +1322,11 @@ impl App {
                     let cell = v.cell_at(id, sx, sy).map(|c| (c.row, c.col));
                     v.extra.menu_cell = cell;
                     let multiline = v.sel.len() > 1;
+                    let group = if multiline {
+                        Some(op("Agrupar", "", Action::Impress(Op::Group)))
+                    } else {
+                        v.shape(id).filter(|f| f.group).map(|_| op("Desagrupar", "", Action::Impress(Op::Ungroup)))
+                    };
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
                     if cell.is_some() {
                         o.extend(self.table_options());
@@ -1321,7 +1335,7 @@ impl App {
                     }
                     o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", obj(OpO::Beside(true))), op("Detrás de un objeto…", "", obj(OpO::Beside(false)))]);
                     o.extend(self.shape_options(id));
-                    o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
+                    o.extend(group);
                     o.extend([op("Animación…", "", Action::Impress(Op::AnimationMenu)), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {

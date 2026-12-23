@@ -374,6 +374,8 @@ fn draw_shape(w: &mut Walk) {
     draw(w);
     w.app.make(Action::Impress(impress::Op::Shape(2)));
 }
+#[path = "orders_tests.rs"]
+mod orders;
 type Start = (&'static str, fn(&mut Walk));
 const MORE: [Start; 8] = [
     ("writer table", writer_table),

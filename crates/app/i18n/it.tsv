@@ -4185,3 +4185,9 @@ Cualquiera podrá leerlos.	Chiunque potrà leggerli.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} esiste già ed è un altro tipo di file: non viene sovrascritto. Prima va il documento e poi il risultato.
 Suprarrayado	Sopralineato
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word non ha la sopralineatura e non la mostrerà. In ODT si vede anche in LibreOffice.
+movimiento::Dirección	Direzione
+forma::Duplicar	Duplica
+degradado::Radial	Radiale
+menú::Líneas	Linee
+forma::Combinar	Combina
+vertical::Medio	Centro
