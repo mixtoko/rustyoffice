@@ -69,6 +69,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Four more topics in the user guide: a caption for a picture, text into a table, a spreadsheet inside a text or a slide, and moving
   several objects of a sheet together. The dialogs with lists fit in narrower windows.
 ### Fixed
+- A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
 - **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
   RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
   version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents

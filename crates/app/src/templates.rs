@@ -909,4 +909,26 @@ mod tests {
         assert_eq!(civil(-1), (1969, 12, 31));
         assert_eq!(civil(11_016), (2000, 2, 29));
     }
+
+    /// What the templates have changes with the language: names of sheets, formulas, dates.
+    #[test]
+    fn office_opens_them_in_every_language() {
+        let mut bad = vec![];
+        for l in crate::lang::Lang::ALL {
+            crate::lang::set_global(l);
+            for a in [Settings::default(), settings()] {
+                let blank = [("a blank document", blank_document(&a)), ("a blank workbook", blank_workbook(&a))].map(|(n, mut q)| (n, q.write().unwrap()));
+                for (n, b) in blank.into_iter().chain(BUILTIN.iter().map(|b| (b.name, builtin(b.sketch, &a)))) {
+                    bad.extend(interop::strict::problems(&b).into_iter().map(|e| format!("{n} in {l:?}: {e}")));
+                    // Without it Word opens them in compatibility mode.
+                    let mut q = Package::from_bytes(b).unwrap();
+                    if q.exists("word/document.xml") && !q.part("word/settings.xml").is_ok_and(|x| String::from_utf8_lossy(&x).contains("compatibilityMode")) {
+                        bad.push(format!("{n} in {l:?}: of no version of Word"));
+                    }
+                }
+            }
+        }
+        crate::lang::set_global(crate::lang::Lang::Es);
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
 }
