@@ -913,9 +913,11 @@ impl<'a, 'b> Odp<'a, 'b> {
         };
         match &*e.n {
             "draw:frame" => {
-                let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
+                let inside = e.child("draw:object").or_else(|| e.child("draw:object-ole")).and_then(|x| x.attr("xlink:href"));
+                let document = inside.is_some_and(|h| self.objects_inside.borrow_mut().is_document(h, &mut |p| self.zip.borrow_mut().read(p)));
+                let chart = if document { None } else { super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut()) };
                 let has_object = chart.is_none() && (e.child("draw:object").is_some() || e.child("draw:object-ole").is_some());
-                let object = e.child("draw:object").or_else(|| e.child("draw:object-ole")).filter(|_| has_object).and_then(|x| x.attr("xlink:href")).and_then(|h| {
+                let object = inside.filter(|_| has_object).and_then(|h| {
                     let mut z = self.zip.borrow_mut();
                     self.objects_inside.borrow_mut().at(h, &mut |p| z.read(p))
                 });
@@ -941,10 +943,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                         p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
                         return None;
                     };
+                    let size = (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.);
+                    // LibreOffice names them after the object.
+                    let b = if has_object { self.zip.borrow_mut().read(&h).unwrap_or_default() } else { vec![] };
+                    let mark = object.as_ref().and_then(|o| o.picture(Some(&b), size));
+                    let marked = mark.is_some();
+                    let h = mark.map_or(h, |(k, b)| self.zip.borrow_mut().of_object(&k, b));
                     let m = p.middle(&h);
-                    if has_object && !h.contains('.') {
-                        // LibreOffice names them after the object.
-                        let b = self.zip.borrow_mut().read(&h).unwrap_or_default();
+                    if has_object && !marked && !h.contains('.') {
                         let ext = crate::objects::is_metafile(&b).then_some(crate::objects::METAFILE_EXT).or(crate::text::extension(&b));
                         p.media[m].ext = ext.unwrap_or("png").into();
                     }
@@ -969,7 +975,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.line = f.line.filter(|l| l.color.is_some());
                     }
                 } else if let Some(o) = object {
-                    let h = self.zip.borrow_mut().no_picture();
+                    let mark = o.picture(None, (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.));
+                    let h = mark.map(|(k, b)| self.zip.borrow_mut().of_object(&k, b)).unwrap_or_default();
                     f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
                     p.set_object(&mut f, o);
                 } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {

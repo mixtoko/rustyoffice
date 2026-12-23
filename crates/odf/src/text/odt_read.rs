@@ -185,6 +185,8 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// Pictures that stand for an object: the one they were, if any, and what they are of.
+    stand_ins: HashMap<(Option<usize>, ooxml::stand_in::Key), usize>,
     charts: crate::chart::Budget,
     objects: crate::objects::Objects,
     /// What the frame just read has inside, besides its picture.
@@ -304,6 +306,7 @@ impl<'a> Reader<'a> {
             last: HashMap::new(),
             next_inst: 1,
             media: HashMap::new(),
+            stand_ins: HashMap::new(),
             charts: Default::default(),
             objects: Default::default(),
             object: None,
@@ -1903,11 +1906,20 @@ impl<'a> Reader<'a> {
             let border = ga("fo:border").and_then(border);
             return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: t.attr("fo:min-height").is_some(), link })));
         }
-        if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
-            return Some(i);
-        }
-        if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
-            return Some(c.placed(width, height, anchor, description));
+        let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));
+        let href = object.and_then(|o| o.attr("xlink:href"));
+        // Each is read once: a file has a limit of what can be read of it, and the pictures count too.
+        let document = match (href, self.q.as_mut()) {
+            (Some(h), Some(q)) => self.objects.is_document(h, &mut |p| q.part(p).ok()),
+            _ => false,
+        };
+        if !document {
+            if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
+                return Some(i);
+            }
+            if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
+                return Some(c.placed(width, height, anchor, description));
+            }
         }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();
@@ -1916,17 +1928,24 @@ impl<'a> Reader<'a> {
         let svg = svg.filter(|i| imgs.len() == 1 || self.q.as_mut().and_then(|q| q.part(&path(i)).ok()).is_some_and(|b| render::svg::readable(&b)));
         let img = svg.or(imgs.iter().find(|i| !is_svg(&path(i)))).or(imgs.first()).copied();
         self.object = None;
-        let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));
-        if let Some((q, h)) = object.and_then(|o| Some((self.q.as_mut()?, o.attr("xlink:href")?))) {
+        if let (Some(h), Some(q)) = (href, self.q.as_mut()) {
             self.object = self.objects.at(h, &mut |p| q.part(p).ok());
         }
         if object.is_some() && self.object.is_none() {
             super::charts::warn(&mut self.doc, img.is_some());
         }
-        let middle = match img.and_then(|i| self.middle(i)) {
-            Some(m) => m,
-            None if self.object.is_some() => self.add_media(crate::objects::NO_PICTURE.to_vec(), None),
-            None => return None,
+        let middle = img.and_then(|i| self.middle(i));
+        let mark = self.object.as_ref().and_then(|o| o.picture(middle.map(|m| self.doc.media[m].1.as_slice()), (width, height)));
+        let middle = match (mark, middle) {
+            (Some((k, b)), m) => match self.stand_ins.get(&(m, k)) {
+                Some(i) => *i,
+                None => {
+                    let i = self.add_media(b, None);
+                    self.stand_ins.insert((m, k), i);
+                    i
+                }
+            },
+            (None, m) => m?,
         };
         let washout = ga("draw:color-mode") == Some("watermark");
         let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };

@@ -29,6 +29,10 @@ impl<'b> Shapes<'b> {
         let mut v = vec![];
         r.tree(&tree, &part, &self.c, &mut v, Step::default(), 0, false);
         self.p = r.p;
+        if !self.p.objects.is_empty() {
+            self.p.objects.clear();
+            self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
+        }
         v.pop()
     }
 

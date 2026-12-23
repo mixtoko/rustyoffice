@@ -147,7 +147,7 @@ struct OdtWriter<'a> {
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
     charts: Vec<String>,
-    objects: Vec<crate::objects::Written>,
+    objects: crate::objects::Folders,
     /// The one of the next picture.
     object: Option<crate::objects::Object>,
     drawings: shapes::Drawings,
@@ -238,7 +238,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
-        objects: vec![],
+        objects: Default::default(),
         object: None,
         drawings: Default::default(),
         frame_style: false,
@@ -399,11 +399,15 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             Some(crate::objects::METAFILE_EXT) => crate::objects::METAFILE_KIND,
             _ => "image/png",
         };
+        let (picture, object) = ooxml::stand_in::split(&d.media[*i].1);
+        if object.is_some() && picture == ooxml::stand_in::NO_PICTURE {
+            continue;
+        }
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", xml_escape(path));
-        parts.push((path.clone(), d.media[*i].1.clone()));
+        parts.push((path.clone(), picture.to_vec()));
     }
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
-    for w in std::mem::take(&mut e.objects) {
+    for w in std::mem::take(&mut e.objects).into_all() {
         manifest.push_str(&w.manifest);
         parts.extend(w.parts);
     }
@@ -1471,13 +1475,24 @@ impl OdtWriter<'_> {
                 }
                 Ins::Object(b) => self.object = Some((**b).clone()),
                 x if self.object.is_some() && super::objects::picture(x).is_some() => {
-                    let (Some(b), Some(im)) = (self.object.take(), super::objects::picture(x)) else { continue };
+                    let Some(b) = self.object.take() else { continue };
                     let from = o.len();
-                    self.image(&im, o);
-                    if let Some(k) = o[from..].find("<draw:image") {
-                        let w = crate::objects::to_folder(&b, self.objects.len());
-                        o.insert_str(from + k, &crate::objects::reference(&w));
-                        self.objects.push(w);
+                    let middle = match x {
+                        Ins::Figure(f) => {
+                            self.figure(f, o);
+                            super::objects::picture(x).map(|i| i.middle)
+                        }
+                        Ins::Image(im) => {
+                            self.image(im, o);
+                            Some(im.middle)
+                        }
+                        _ => None,
+                    };
+                    if let Some(k) = o[from..].find("<draw:image").map(|k| from + k) {
+                        // Without one of its own, that place is for the program that opens it.
+                        let none = middle.and_then(|m| self.d.media.get(m)).is_some_and(|m| ooxml::stand_in::split(&m.1).0 == ooxml::stand_in::NO_PICTURE);
+                        let end = o[k..].find("/>").filter(|_| none).map_or(k, |e| k + e + 2);
+                        o.replace_range(k..end, &self.objects.set(&b));
                     }
                 }
                 Ins::Image(im) => self.image(im, o),

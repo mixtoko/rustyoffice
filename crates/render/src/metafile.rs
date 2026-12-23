@@ -6,6 +6,7 @@
 //! equivalent in commands; the usual pair of a mask and a picture is turned into transparency.
 //! Clip regions that are not rectangles are replaced by the rectangle around them.
 use crate::{Canvas, Color, Command, Figure, Fonts, Paint, Painter};
+use ooxml::stand_in;
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -164,6 +165,9 @@ pub fn fallback(b: &[u8], f: &mut Fonts) -> Option<Vec<u8>> {
 
 /// Any picture that can be shown, as a PNG.
 pub fn any_as_png(b: &[u8]) -> Option<Vec<u8>> {
+    if stand_in::of(b).is_some() {
+        return stand_in::now(b).map(|b| b.to_vec());
+    }
     if is_metafile(b) || crate::svg::readable(b) {
         return fallback(b, &mut Fonts::default());
     }
@@ -172,26 +176,54 @@ pub fn any_as_png(b: &[u8]) -> Option<Vec<u8>> {
     bitmap::png(w, h, im.into_raw(), true)
 }
 
+/// The picture a command paints.
+fn picture_of(c: &Command) -> Option<&Arc<Vec<u8>>> {
+    match c {
+        Command::Image { data, .. } => Some(data),
+        Command::Figure(g) => match &g.fill {
+            Some(Paint::Image { data, .. }) => Some(data),
+            _ => None,
+        },
+        _ => None,
+    }
+}
 /// The metafile a command paints.
 fn metafile_of(c: &Command) -> Option<&Arc<Vec<u8>>> {
-    let d = match c {
-        Command::Image { data, .. } => data,
-        Command::Figure(g) => match &g.fill {
-            Some(Paint::Image { data, .. }) => data,
-            _ => return None,
-        },
-        _ => return None,
-    };
-    is_metafile(d).then_some(d)
+    picture_of(c).filter(|d| is_metafile(d))
+}
+/// The same commands with what is seen of the embedded objects whose picture does not say it.
+/// `None` if there are none.
+fn stood_in(commands: &[Command]) -> Option<Vec<Command>> {
+    if !commands.iter().any(|c| picture_of(c).is_some_and(|d| stand_in::of(d).is_some())) {
+        return None;
+    }
+    let mut v = commands.to_vec();
+    for c in &mut v {
+        let d = match c {
+            Command::Image { data, .. } => data,
+            Command::Figure(g) => match &mut g.fill {
+                Some(Paint::Image { data, .. }) => data,
+                _ => continue,
+            },
+            _ => continue,
+        };
+        if stand_in::of(d).is_some() {
+            *d = stand_in::now(d).unwrap_or_else(|| Arc::new(stand_in::NO_PICTURE.to_vec()));
+        }
+    }
+    Some(v)
 }
 
 /// Commands per unit of a PDF or SVG page: a metafile is a bitmap in them only if it is turned
 /// or clipped by a shape, with this many pixels per unit.
 const PIXELS_PER_UNIT: f32 = 3.;
 
-/// The same commands with the metafiles replaced by what they draw, for outputs that keep
-/// vectors. `None` if there are none (the usual case). `fonts` is created if text needs it.
+/// The same commands with the metafiles, and what stands for an embedded object, replaced by
+/// what they draw, for outputs that keep vectors. `None` if there are none (the usual case). `fonts` is created if text needs it.
 pub fn expand(commands: &[Command], fonts: &mut Option<Box<Fonts>>) -> Option<Vec<Command>> {
+    if let Some(v) = stood_in(commands) {
+        return Some(expand(&v, fonts).unwrap_or(v));
+    }
     if !commands.iter().any(|c| metafile_of(c).is_some()) {
         return None;
     }

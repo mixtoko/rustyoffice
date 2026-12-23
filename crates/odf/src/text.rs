@@ -68,6 +68,7 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
 
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
+    let _work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();
     let bytes = odt_write::write(&doc)?;

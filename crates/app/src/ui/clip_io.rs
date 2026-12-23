@@ -156,7 +156,7 @@ impl App {
             return false;
         }
         let here = matches!(self.view(), Some(View::Word(_) | View::Sheet(_)));
-        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
+        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_object(&b) || self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
             return true;
         }
         match c.image() {
@@ -231,7 +231,7 @@ impl App {
         }
         if c.has(clip::SHAPES) {
             if let Some(b) = c.read(clip::SHAPES) {
-                if self.paste_foreign_shapes(&b) {
+                if self.paste_object(&b) || self.paste_foreign_shapes(&b) {
                     return true;
                 }
             }
@@ -309,7 +309,9 @@ impl App {
 impl App {
     /// Ctrl+C on a picture chosen in RustyWriter: the picture, not the (empty) text selection.
     pub(super) fn copy_writer_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
-        if !self.copy_writer_chart() {
+        if let Some(o) = self.copy_word_object() {
+            self.outgoing = Some(o);
+        } else if !self.copy_writer_chart() {
             let (b, _) = self.selected_image()?;
             self.outgoing = Some(Arc::new(Image(Arc::new(b))));
         }

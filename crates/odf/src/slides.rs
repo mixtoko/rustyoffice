@@ -83,6 +83,7 @@ pub fn is_shaped_picture(w: &str) -> bool {
 
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
+    let _work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     fields::name_by_title(&mut p);
@@ -92,6 +93,7 @@ pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
 
 /// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
 pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
+    let _work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     drawing_warnings(&mut p);
@@ -224,16 +226,17 @@ impl<'b> Zip<'b> {
         // No entry of a file can be called so.
         let name = format!("\0{prst} {front:06x} {behind:06x?}.png");
         if !self.made.iter().any(|m| m.0 == name) {
-            let b = Some(self.made.len()).filter(|n| *n < MAX_MADE).and_then(|_| render::pattern::picture(prst, front, behind))?;
+            let b = Some(self.made.iter().filter(|m| !m.0.starts_with("\0object ")).count()).filter(|n| *n < MAX_MADE).and_then(|_| render::pattern::picture(prst, front, behind))?;
             self.made.push((name.clone(), b.to_vec()));
         }
         Some(name)
     }
-    /// The picture of an object that comes without one.
-    pub fn no_picture(&mut self) -> String {
-        let name = "\0object.png".to_string();
+    /// The picture of an object, when the one it has says nothing here (`objects::Object::picture`).
+    pub fn of_object(&mut self, k: &ooxml::stand_in::Key, b: Vec<u8>) -> String {
+        let ext = if crate::objects::is_metafile(&b) { crate::objects::METAFILE_EXT } else { "png" };
+        let name = format!("\0object {:032x} {:?}.{ext}", k.content, k.size());
         if self.made(&name).is_none() {
-            self.made.push((name.clone(), crate::objects::NO_PICTURE.to_vec()));
+            self.made.push((name.clone(), b));
         }
         name
     }

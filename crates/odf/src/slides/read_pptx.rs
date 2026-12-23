@@ -865,11 +865,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         // Embedded objects with their preview image.
         if let Some(p) = d.find("pic") {
             let mut g = self.shape(p, part, c, Step::default(), false)?;
-            g.bbox = f.bbox;
+            let turned = g.bbox;
+            g.bbox = Rect { rot: turned.rot, fh: turned.fh, fv: turned.fv, ..f.bbox };
             g.look.held = f.look.held;
             let object = d.find("oleObj").filter(|_| matches!(g.kind, Kind::Image { .. })).and_then(|o| {
                 let r = part.rels.get(o.rel("id")?).filter(|r| !r.external)?;
-                self.objects.file(self.z.read(&r.target), o.attr("progId").unwrap_or(""))
+                let z = &mut self.z;
+                self.objects.part(&r.target, || z.read(&r.target), o.attr("progId").unwrap_or(""))
             });
             match object {
                 Some(o) => {

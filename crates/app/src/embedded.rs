@@ -6,9 +6,11 @@
 use crate::component::Component;
 use crate::{platform, sheet_view::SheetView};
 use ooxml::embedded::{by_ext, Format, Kind, MAX_BYTES};
+use ooxml::stand_in;
 use render::Fonts;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::Arc;
 
 /// What goes before the path of an object that was saved, in the list of files to open.
 pub const RETURN: &str = "+objeto:";
@@ -151,31 +153,55 @@ pub fn look(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> R
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| paint(b, f, before, fonts)));
     r.unwrap_or_else(|_| Err("no se ha podido leer".into()))
 }
-fn as_ooxml(b: &[u8], f: &Format) -> Result<Vec<u8>, String> {
+fn as_ooxml(b: &[u8], f: &Format) -> Result<Arc<Vec<u8>>, String> {
     if !f.is_odf() {
-        return Ok(b.to_vec());
+        return Ok(Arc::new(b.to_vec()));
     }
-    Ok(match f.kind {
+    Ok(Arc::new(match f.kind {
         Kind::Text => odf::text::to_docx(b),
         Kind::Sheet => odf::sheets::to_xlsx(b),
         Kind::Slides | Kind::Drawing => odf::slides::to_pptx(b),
     }?
-    .bytes)
+    .bytes))
 }
-/// A document just translated, with the objects whose picture only other programs understand drawn
-/// from what they have inside.
+/// How the picture of an object that has none we understand is painted.
+fn seen(b: &[u8], size: (f32, f32)) -> Option<Vec<u8>> {
+    let f = ooxml::embedded::format(b)?;
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fitted(b, &f, size, &mut Fonts::default()))).ok()?.ok()
+}
+/// Those pictures, painted, for the formats that others read.
 pub fn painted(b: Vec<u8>) -> Vec<u8> {
-    let mut fonts = None;
-    let new = odf::objects::painted(&b, &mut |b, size| {
-        let f = ooxml::embedded::format(b)?;
-        let fonts = fonts.get_or_insert_with(Fonts::default);
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fitted(b, &f, size, fonts))).ok()?.ok()
-    });
-    new.unwrap_or(b)
+    let b = Arc::new(b);
+    let new = stand_in::painted(&b, &mut seen);
+    new.unwrap_or_else(|| Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
+}
+/// A document that a tab is going to show: its objects are painted as they are seen.
+pub fn shown(p: &Path, package: &Arc<Vec<u8>>) {
+    stand_in::PAINT.get_or_init(|| seen);
+    stand_in::open(p.to_string_lossy().into(), package);
+}
+/// The same for one that comes from no file, with the number of its tab.
+pub fn shown_copy(id: u64, package: &[u8]) {
+    if !ooxml::archive(package).is_ok_and(|z| z.file_names().any(|n| n.is_ok_and(|n| n.contains("/embeddings/")))) {
+        return;
+    }
+    stand_in::PAINT.get_or_init(|| seen);
+    stand_in::open(format!("#{id}"), &Arc::new(package.to_vec()));
+}
+pub fn closed(p: &Path, id: u64) {
+    stand_in::close(&p.to_string_lossy());
+    stand_in::close(&format!("#{id}"));
+}
+/// Whether the windows are told when an object is ready, and so do not wait for it.
+pub fn later() -> bool {
+    stand_in::WAKE.get().is_some()
+}
+pub fn wake_with(e: crate::ui::EventSender) {
+    stand_in::WAKE.get_or_init(|| Box::new(move || e(crate::ui::Event::Painted)));
 }
 /// The PNG of a content for a frame of that size: as big as it is, and smaller if it does not fit.
 pub fn fitted(b: &[u8], f: &Format, (w, h): (f32, f32), fonts: &mut Fonts) -> Result<Vec<u8>, String> {
-    let (commands, mut a) = drawn(b, f, None, fonts)?;
+    let (commands, mut a, inside) = drawn(b, f, None, fonts)?;
     if f.kind == Kind::Text {
         // Its lines are as wide as they are, not as the page.
         let seen: Vec<_> = commands.iter().filter(|c| within(c, a[1], a[1] + a[3])).cloned().collect();
@@ -185,20 +211,22 @@ pub fn fitted(b: &[u8], f: &Format, (w, h): (f32, f32), fonts: &mut Fonts) -> Re
         let k = (a[2] / w).max(a[3] / h).max(1.);
         (a[2], a[3]) = (w * k, h * k);
     }
-    Ok(crate::ui::clip_io::paint_png(&commands, a, 72.).ok_or("no se ha podido leer")?)
+    Ok(stand_in::within(&inside, || crate::ui::clip_io::paint_png(&commands, a, 72.)).ok_or("no se ha podido leer")?)
 }
 fn paint(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Result<Look, String> {
-    let (commands, area) = drawn(b, f, before, fonts)?;
-    let png = crate::ui::clip_io::paint_png(&commands, area, 72.).ok_or("no se ha podido leer")?;
+    let (commands, area, inside) = drawn(b, f, before, fonts)?;
+    let png = stand_in::within(&inside, || crate::ui::clip_io::paint_png(&commands, area, 72.)).ok_or("no se ha podido leer")?;
     Ok(Look { png, size: (area[2], area[3]) })
 }
-/// What a content has to paint, and the part of it that is seen.
-fn drawn(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Result<(Vec<render::Command>, [f32; 4]), String> {
-    let x = as_ooxml(b, f)?;
+/// What a content has to paint, the part of it that is seen, and the package where its own objects are.
+type Drawn = (Vec<render::Command>, [f32; 4], Arc<Vec<u8>>);
+fn drawn(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Result<Drawn, String> {
+    let package = as_ooxml(b, f)?;
+    let x = package.clone();
     let e = |e: ooxml::Error| e.to_string();
     let (mut commands, area) = match f.kind {
         Kind::Text => {
-            let mut q = ooxml::Package::from_bytes(x).map_err(e)?;
+            let mut q = ooxml::Package::from_shared(x).map_err(e)?;
             let d = document::Document::from_package(&mut q).map_err(e)?;
             let mut pages = vec![];
             let _ = layout::layout_first(&d, fonts, 1, &mut pages);
@@ -213,8 +241,8 @@ fn drawn(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Resu
             (p.commands, [left, top, w, end.max(28.).min(h)])
         }
         Kind::Sheet => {
-            let read = |x: Vec<u8>| -> Result<spreadsheet::Workbook, String> {
-                let mut q = ooxml::Package::from_bytes(x).map_err(e)?;
+            let read = |x: Arc<Vec<u8>>| -> Result<spreadsheet::Workbook, String> {
+                let mut q = ooxml::Package::from_shared(x).map_err(e)?;
                 spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).map_err(e)
             };
             let old = before.and_then(|b| read(as_ooxml(b, &ooxml::embedded::format(b)?).ok()?).ok());
@@ -223,7 +251,7 @@ fn drawn(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Resu
             (c, [0., 0., w, h])
         }
         Kind::Slides | Kind::Drawing => {
-            let mut e = presentation::edit::Editor::new(x)?;
+            let mut e = presentation::edit::Editor::new(x.to_vec())?;
             let mut p = e.draw(0, fonts)?.0;
             let all = [0., 0., p.width, p.height];
             // The page of a drawing is not part of it, unless it has a color of its own.
@@ -239,7 +267,7 @@ fn drawn(b: &[u8], f: &Format, before: Option<&[u8]>, fonts: &mut Fonts) -> Resu
         }
     };
     render::for_paper(&mut commands);
-    Ok((commands, area))
+    Ok((commands, area, package))
 }
 /// Whether something is in the body of the page, and not in its header or footer.
 fn within(c: &render::Command, top: f32, bottom: f32) -> bool {

@@ -271,6 +271,7 @@ impl App {
         let kind = if ext == "csv" { Some(Kind::Calc) } else if drawing { Some(Kind::Impress) } else { Kind::from_ext(&ext) };
         let fonts = &mut self.fonts;
         // An odd file must not bring the application down.
+        crate::embedded::shown_copy(self.program.next_number(), &b);
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<(View, Option<::spreadsheet::edit::Editor>), String> {
             match kind {
                 Some(Kind::Writer) => {

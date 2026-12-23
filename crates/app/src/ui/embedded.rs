@@ -110,6 +110,13 @@ impl App {
             return Err("no se puede editar".into());
         }
         let l = embedded::look(&b, f, None, &mut self.fonts)?;
+        self.put_look(b, f, l)
+    }
+    /// The same when it is known how it is seen.
+    pub(super) fn put_look(&mut self, b: Vec<u8>, f: &Format, l: embedded::Look) -> Result<(), String> {
+        if !self.can_edit() {
+            return Err("no se puede editar".into());
+        }
         let done = match self.view() {
             Some(View::Word(_)) => {
                 let before = self.word_objects();

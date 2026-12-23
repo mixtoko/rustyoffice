@@ -420,6 +420,7 @@ impl App {
                     None => "Guardado".into(),
                 };
                 p.note = Some(super::impress::redact::warned(p, note));
+                ooxml::stand_in::renamed_to(&p.path.to_string_lossy(), path.to_string_lossy().into());
                 p.path = path.clone();
                 p.title = name;
                 super::impress::names::tell(p);

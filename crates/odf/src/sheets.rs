@@ -59,6 +59,7 @@ pub fn to_xlsx(odf: &[u8]) -> ConvResult {
 
 /// XLSX to ODS, in memory.
 pub fn from_xlsx(ooxml: &[u8]) -> ConvResult {
+    let _work = crate::objects::Work::begin();
     write_ods::convert(ooxml)
 }
 

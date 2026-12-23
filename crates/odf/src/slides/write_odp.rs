@@ -164,14 +164,26 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         Kind::Image { middle, clip } if clip.iter().any(|v| *v != 0.) => Some(*middle),
         _ => None,
     }).collect();
+    let of_objects: std::collections::HashSet<usize> = every(p).filter(|f| f.object.is_some()).filter_map(|f| if let Kind::Image { middle, .. } = &f.kind { Some(*middle) } else { None }).collect();
     for (i, m) in p.media.iter().enumerate() {
+        // One that only stood for an object goes as it came, or not at all.
+        let stands = if of_objects.contains(&i) { z.read(&m.origin).filter(|b| ooxml::stand_in::is(b)) } else { None };
+        let stands = stands.map(|b| ooxml::stand_in::split(&b).0.to_vec());
+        if stands.as_deref() == Some(ooxml::stand_in::NO_PICTURE) {
+            media.push(String::new());
+            continue;
+        }
         let n = m.name.as_ref().map_or_else(|| format!("Pictures/imagen{}.{}", i + 1, m.ext), |n| super::media::sound_path(i + 1, n));
         if clipped.contains(&i) || bullets.contains(&i) {
             if let Some(t) = z.natural_size(&m.origin) {
                 sizes.insert(i, t);
             }
         }
-        if z.copy(&m.origin, &n, &mut w) {
+        let written = match stands {
+            Some(b) => w.start_file(n.as_str(), op).is_ok() && w.write_all(&b).is_ok(),
+            None => z.copy(&m.origin, &n, &mut w),
+        };
+        if written {
             let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{}\"/>", xml_escape(&n), super::write_pptx::image_kind(&m.ext));
         }
         media.push(n);
@@ -230,6 +242,13 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
 }
 
 /// All the shapes, including those inside groups and masters.
+/// The picture of a frame. An object may have none.
+fn picture(path: &str) -> String {
+    if path.is_empty() {
+        return String::new();
+    }
+    format!("<draw:image xlink:href=\"{path}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>")
+}
 fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
     fn collect<'a>(v: &'a [Shape], o: &mut Vec<&'a Shape>) {
         for f in v {
@@ -1133,7 +1152,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         match &f.kind {
             Kind::Image { middle, .. } => {
                 let h = ctx.media.get(*middle).cloned().unwrap_or_default();
-                let _ = write!(o, "{}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>", ctx.object(f));
+                let _ = write!(o, "{}{}", ctx.object(f), picture(&h));
             }
             Kind::Table(t) => table(o, t, ctx),
             Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
@@ -1187,7 +1206,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}{}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&bbox), ctx.object(f));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}{}{}{listener}{description}</draw:frame>", position(&bbox), ctx.object(f), picture(&h));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));

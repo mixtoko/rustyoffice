@@ -168,6 +168,12 @@ fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec
 
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
+    let (b, warnings) = read_unpainted(p)?;
+    Ok((if odf(p).is_some() { crate::embedded::painted(b) } else { b }, warnings))
+}
+/// The same without painting the objects inside whose picture nobody else understands: for who
+/// shows them (`embedded::shown`) or does not look at them.
+fn read_unpainted(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
     if b.is_empty() {
         if let Some(k) = empty(p) {
@@ -217,19 +223,30 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
                 odf::Kind::Presentation | odf::Kind::Drawing => odf::slides::to_pptx(&b),
             }
             .map_err(|e| format!("{FOREIGN}{e}"))?;
-            Ok((if t == odf::Kind::Sheet { c.bytes } else { crate::embedded::painted(c.bytes) }, c.warnings))
+            Ok((c.bytes, c.warnings))
         }
     }
 }
 
 /// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
+    package_for(p, false)
+}
+/// The same for a tab, which paints the objects it has inside as it shows them, until it is closed
+/// (`embedded::closed`).
+pub fn package_to_show(p: &Path) -> Result<(Package, Vec<String>), String> {
+    package_for(p, true)
+}
+fn package_for(p: &Path, shown: bool) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
         return Package::open(p).map(|q| (noted(q, p), vec![])).map_err(|e| e.to_string());
     }
     let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
-    let (b, warnings) = read(p)?;
+    let (b, warnings) = if shown { read_unpainted(p) } else { read(p) }?;
     let b = std::sync::Arc::new(b);
+    if shown && odf(p).is_some() {
+        crate::embedded::shown(p, &b);
+    }
     // One with a password is not left around.
     if odf(p).is_some() && !crate::encrypted::is_known(p) {
         crate::kept::read(p, before, &warnings, &b, start.elapsed());
@@ -241,7 +258,7 @@ pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
 
 /// The OOXML of a file that is already open, to start editing it.
 pub fn read_again(p: &Path) -> Result<Vec<u8>, String> {
-    crate::kept::take(p).map_or_else(|| read(p).map(|x| x.0), Ok)
+    crate::kept::take(p).map_or_else(|| read_unpainted(p).map(|x| x.0), Ok)
 }
 
 /// A package about to be read by a tab: what it says about changing it is noted, and where it is.
@@ -295,6 +312,8 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         lost.extend(warnings);
         return Ok((b, lost));
     }
+    // Only ODF keeps the pictures that nobody else understands.
+    let ooxml = if target_kind(target, own).is_none() { crate::embedded::painted(ooxml) } else { ooxml };
     match target_kind(target, own) {
         Some(t) => {
             let c = match t {
@@ -315,7 +334,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 warnings.retain(|w| !odf::slides::is_shaped_picture(w));
             }
             // Whatever was not translated on opening does not reach the new file either.
-            let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read(own).ok()).map(|x| x.1));
+            let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read_unpainted(own).ok()).map(|x| x.1));
             if let Some(mut before) = known {
                 before.retain(|a| !warnings.contains(a));
                 warnings.splice(0..0, before);
@@ -349,7 +368,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
             // What it has inside goes in the formats of Office too.
-            let ooxml = odf(own).and_then(|_| odf::objects::for_office(&ooxml)).unwrap_or(ooxml);
+            let ooxml = odf(own).and_then(|_| odf::objects::for_office(&std::sync::Arc::new(ooxml.clone()))).unwrap_or(ooxml);
             Ok((recompress(&ooxml)?, warnings))
         }
         None => Ok((ooxml, vec![])),

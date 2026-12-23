@@ -237,7 +237,13 @@ impl Editor {
                 vec![]
             };
             let kind = if carried { self.kind_of(&rel.target).unwrap_or_default() } else { String::new() };
-            let head = format!("{id}\0{}\0{}\0{}\0{kind}\0", rel.kind, rel.target, rel.external as u8);
+            // The picture of an object that only this program sees goes as anybody sees it.
+            let (mut target, mut data) = (rel.target.clone(), data);
+            if ooxml::stand_in::of(&data).is_some() {
+                data = ooxml::stand_in::now(&data).map_or(ooxml::stand_in::NO_PICTURE.to_vec(), |b| b.to_vec());
+                target += ".png";
+            }
+            let head = format!("{id}\0{}\0{target}\0{}\0{kind}\0", rel.kind, rel.external as u8);
             let mut b = head.into_bytes();
             b.extend(data);
             record(&mut o, 3, &b);

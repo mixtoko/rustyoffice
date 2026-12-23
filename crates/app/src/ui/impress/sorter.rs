@@ -140,7 +140,7 @@ impl SlidesView {
             let (wp, hp) = ((tw * e).round() as usize, (th * e).round() as usize);
             if !self.thumbnails.contains_key(&show) {
                 if let Some(p) = self.page(i, f) {
-                    self.thumbnails.insert(show, Map::from_page(&p, wp, hp, 0xFFFFFF, painter));
+                    self.keep_thumbnail(show, &p, (wp, hp), painter);
                 }
             }
             if i == self.current {
