@@ -4204,3 +4204,47 @@ Modo quiosco	Kiosko modua
 Vuelve al principio sin uso (s)	Hasierara itzultzen da erabili gabe (s)
 escribe un tiempo entre 1 y {} segundos	idatzi 1 eta {} segundo arteko denbora bat
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Kiosko moduan klikek eta teklek ez dute diapositiba aldatzen: denborek eta estekek bakarrik. Esc sakatuta amaitzen da.
+Título 1	1. izenburua
+Título 2	2. izenburua
+Título 3	3. izenburua
+Título 4	4. izenburua
+Título 5	5. izenburua
+Título 6	6. izenburua
+Título {}	{}. izenburua
+Índice {}	{}. aurkibidea
+estilo::Subtítulo	Azpititulua
+estilo::Cita	Aipua
+estilo::Figura	Irudia
+Cita destacada	Aipu nabarmendua
+Cuerpo del texto	Testuaren gorputza
+Sin espaciado	Tarterik gabe
+Párrafo de lista	Zerrendako paragrafoa
+Texto de nota al pie	Oin-oharraren testua
+Texto de nota final	Amaiera-oharraren testua
+Texto de comentario	Iruzkinaren testua
+Referencia de comentario	Iruzkinaren erreferentzia
+Título de índice	Aurkibidearen izenburua
+Texto en negrita	Testu lodia
+Énfasis sutil	Enfasi leuna
+Énfasis intenso	Enfasi bizia
+Referencia sutil	Erreferentzia leuna
+Referencia intensa	Erreferentzia bizia
+Título del libro	Liburuaren titulua
+Fuente de párrafo predeterminada	Paragrafoaren letra-tipo lehenetsia
+Referencia de nota al pie	Oin-oharraren erreferentzia
+Referencia de nota final	Amaiera-oharraren erreferentzia
+Texto de globo	Bunbuiloko testua
+Título (base)	Izenburua (oinarria)
+Contenido de la tabla	Taularen edukia
+Título de la tabla	Taularen izenburua
+Contenido del marco	Markoaren edukia
+Llamada de nota al pie	Oin-oharraren aingura
+Llamada de nota final	Amaiera-oharraren aingura
+Caracteres de nota al pie	Oin-oharraren karaktereak
+Caracteres de nota final	Amaiera-oharraren karaktereak
+Texto preformateado	Aurrez formateatutako testua
+Diapositiva de título	Izenburu-diapositiba
+Título y objetos	Izenburua eta edukia
+Encabezado de sección	Sekzioaren goiburua
+Dos objetos	Bi eduki
+Solo el título	Izenburua soilik

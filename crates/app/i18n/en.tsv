@@ -4268,3 +4268,48 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+# Names of the styles of a text: only shown, never written in the file
+Título 1	Heading 1
+Título 2	Heading 2
+Título 3	Heading 3
+Título 4	Heading 4
+Título 5	Heading 5
+Título 6	Heading 6
+Título {}	Heading {}
+Índice {}	Contents {}
+estilo::Subtítulo	Subtitle
+estilo::Cita	Quote
+estilo::Figura	Figure
+Cita destacada	Intense Quote
+Cuerpo del texto	Body Text
+Sin espaciado	No Spacing
+Párrafo de lista	List Paragraph
+Texto de nota al pie	Footnote Text
+Texto de nota final	Endnote Text
+Texto de comentario	Comment Text
+Referencia de comentario	Comment Reference
+Título de índice	Contents Heading
+Texto en negrita	Strong
+Énfasis sutil	Subtle Emphasis
+Énfasis intenso	Intense Emphasis
+Referencia sutil	Subtle Reference
+Referencia intensa	Intense Reference
+Título del libro	Book Title
+Fuente de párrafo predeterminada	Default Paragraph Font
+Referencia de nota al pie	Footnote Reference
+Referencia de nota final	Endnote Reference
+Texto de globo	Balloon Text
+Título (base)	Heading (base)
+Contenido de la tabla	Table Contents
+Título de la tabla	Table Heading
+Contenido del marco	Frame Contents
+Llamada de nota al pie	Footnote Anchor
+Llamada de nota final	Endnote Anchor
+Caracteres de nota al pie	Footnote Characters
+Caracteres de nota final	Endnote Characters
+Texto preformateado	Preformatted Text
+Diapositiva de título	Title Slide
+Título y objetos	Title and Content
+Encabezado de sección	Section Header
+Dos objetos	Two Content
+Solo el título	Title Only

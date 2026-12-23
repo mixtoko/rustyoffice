@@ -519,7 +519,7 @@ impl App {
             Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).collect(),
             Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
             Action::StylesMenu => match self.view() {
-                Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u8))).collect(),
+                Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },

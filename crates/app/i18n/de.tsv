@@ -4268,3 +4268,47 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Neustart bei Inaktivität (s)
 escribe un tiempo entre 1 y {} segundos	geben Sie eine Zeit zwischen 1 und {} Sekunden ein
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Im Kioskmodus wechseln Klicks und Tasten die Folie nicht: nur die Zeiten und die Links. Esc beendet.
+Título 1	Überschrift 1
+Título 2	Überschrift 2
+Título 3	Überschrift 3
+Título 4	Überschrift 4
+Título 5	Überschrift 5
+Título 6	Überschrift 6
+Título {}	Überschrift {}
+Índice {}	Verzeichnis {}
+estilo::Subtítulo	Untertitel
+estilo::Cita	Zitat
+estilo::Figura	Abbildung
+Cita destacada	Intensives Zitat
+Cuerpo del texto	Textkörper
+Sin espaciado	Kein Leerraum
+Párrafo de lista	Listenabsatz
+Texto de nota al pie	Fußnotentext
+Texto de nota final	Endnotentext
+Texto de comentario	Kommentartext
+Referencia de comentario	Kommentarzeichen
+Título de índice	Verzeichnisüberschrift
+Texto en negrita	Fett
+Énfasis sutil	Schwache Hervorhebung
+Énfasis intenso	Intensive Hervorhebung
+Referencia sutil	Schwacher Verweis
+Referencia intensa	Intensiver Verweis
+Título del libro	Buchtitel
+Fuente de párrafo predeterminada	Absatz-Standardschriftart
+Referencia de nota al pie	Fußnotenzeichen
+Referencia de nota final	Endnotenzeichen
+Texto de globo	Sprechblasentext
+Título (base)	Überschrift (Basis)
+Contenido de la tabla	Tabelleninhalt
+Título de la tabla	Tabellenüberschrift
+Contenido del marco	Rahmeninhalt
+Llamada de nota al pie	Fußnotenanker
+Llamada de nota final	Endnotenanker
+Caracteres de nota al pie	Fußnotenzeichen (Text)
+Caracteres de nota final	Endnotenzeichen (Text)
+Texto preformateado	Vorformatierter Text
+Diapositiva de título	Titelfolie
+Título y objetos	Titel und Inhalt
+Encabezado de sección	Abschnittsüberschrift
+Dos objetos	Zwei Inhalte
+Solo el título	Nur Titel
