@@ -267,11 +267,13 @@ impl App {
                 let page_idx = v.in_page_at(n[0], n[1]);
                 let id = ov.id;
                 self.edit_word(|e, s| {
-                    let s = e.object_size(s, id, w, hh)?;
-                    match (target, page_idx) {
-                        (Some((d, top)), Some((_, px, py))) => e.move_object(s, id, px, d.p, py - top),
-                        _ => Ok(s),
-                    }
+                    e.as_one(|e| {
+                        let s = e.object_size(s, id, w, hh)?;
+                        match (target, page_idx) {
+                            (Some((d, top)), Some((_, px, py))) => e.move_object(s, id, px, d.p, py - top),
+                            _ => Ok(s),
+                        }
+                    })
                 });
             }
             None if ov.floating => {
