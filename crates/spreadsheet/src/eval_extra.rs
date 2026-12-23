@@ -126,7 +126,12 @@ impl<'a> Ctx<'a> {
         match e {
             Expr::R(_) => true,
             Expr::F(n, _) if n == "," => true,
-            Expr::Name(n) => !matches!(self.variable(n), Some(Bound::Value(_) | Bound::Mat(_) | Bound::Fun(_) | Bound::Omitted)),
+            Expr::Name(n) => match self.variable(n) {
+                Some(Bound::Value(_) | Bound::Mat(_) | Bound::Fun(_) | Bound::Omitted) => false,
+                Some(_) => true,
+                // A list of values with a name, or something that is computed.
+                None => n.contains('[') || self.range(e).is_some() || !self.workbook.defined(n),
+            },
             e => da_ref(e),
         }
     }

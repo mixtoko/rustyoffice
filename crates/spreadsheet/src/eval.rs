@@ -410,7 +410,8 @@ impl<'a> Ctx<'a> {
                     self.doubt();
                     return Some(Err(REF));
                 }
-                (matches!(e, Expr::R(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten()
+                // Of a table, or of another name: `abs` counts how deep they go.
+                (matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten()
             }
             Expr::F(n, a) if n == "IF" || n == "CHOOSE" => self.depth(|| self.branch_range(n, a)).flatten(),
             Expr::F(n, a) if da_ref(e) => {
@@ -589,6 +590,12 @@ impl<'a> Ctx<'a> {
             match self.range(e) {
                 None => match e {
                     Expr::F(n, l) if n == "," => v.append(&mut self.values(l)),
+                    Expr::Name(n) if self.variable(n).is_none() => match self.named_values(n) {
+                        Some(Ok(m)) if m.v.len() > 1 => v.extend(m.v.into_iter().map(|x| (x, false))),
+                        Some(Ok(m)) => v.extend(m.v.into_iter().map(|x| (x, true))),
+                        Some(Err(x)) => v.push((Error(x), true)),
+                        None => v.push((self.eval(e), true)),
+                    },
                     Expr::Matrix(m) => v.extend(m.iter().flatten().map(|x| (x.clone(), false))),
                     _ if self.returns_array(e) => match self.matrix(e) {
                         Ok(m) => v.extend(m.v.into_iter().map(|x| (x, false))),
@@ -716,6 +723,24 @@ impl<'a> Ctx<'a> {
             },
         }
     }
+    /// All the values of a defined name that is not a reference: a list, or what is computed with a range.
+    fn named_values(&self, n: &str) -> Option<Result<Mat, u8>> {
+        if self.variable(n).is_some() {
+            return None;
+        }
+        let i = self.workbook.sheets.iter().position(|h| h.name == self.sheet.name).unwrap_or(0);
+        let e = crate::parse::parse(&self.workbook.name(n, i)?.formula)?;
+        let x = self.abs();
+        if matches!(e, Expr::V(_)) || x.count.depth.get() >= 16 {
+            return None;
+        }
+        let m = x.matrix(&e);
+        if x.count.doubtful.get() {
+            self.doubt();
+        }
+        self.spend(x.count.cells.get());
+        Some(m)
+    }
     /// Defined name that is not a reference.
     fn name(&self, e: &Expr) -> Value {
         let Expr::Name(n) = e else {
@@ -842,6 +867,9 @@ impl<'a> Ctx<'a> {
         if let Some(r) = self.range(e) {
             let (h, r) = r?;
             return self.range_values(h, r);
+        }
+        if let Some(m) = if let Expr::Name(n) = e { self.named_values(n) } else { None } {
+            return m;
         }
         let apply = |v: &[Mat], g: &dyn Fn(&[Value]) -> Value| {
             let (f, c) = (v.iter().map(|m| m.f).max().unwrap_or(1), v.iter().map(|m| m.c).max().unwrap_or(1));
