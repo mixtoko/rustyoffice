@@ -365,6 +365,7 @@ no existe esa columna	quella colonna non esiste
 una tabla necesita al menos una columna	una tabella ha bisogno di almeno una colonna
 Imagen no compatible	Immagine non supportata
 elige antes un conector	seleziona prima un connettore
+los extremos del conector están a la misma altura	gli estremi del connettore sono alla stessa altezza
 elige antes una forma con relleno	seleziona prima una forma con riempimento
 ese tamaño de página no vale	quella dimensione di pagina non è valida
 ya hay otra página con ese nombre	esiste già un'altra pagina con quel nome
@@ -1150,6 +1151,7 @@ este grupo no se puede separar	questo gruppo non si può separare
 los comentarios solo se ponen en el texto del documento	i commenti si possono inserire solo nel testo del documento
 hay demasiadas excepciones	ci sono troppe eccezioni
 la excepción debe ser una sola palabra, sin espacios	l'eccezione deve essere una sola parola, senza spazi
+Elige un valor de la tabla dinámica	Scegli un valore della tabella pivot
 el nombre es demasiado largo o tiene algo que ese disco no admite	il nome è troppo lungo o contiene qualcosa che quel disco non accetta
 ese disco es de solo lectura	quel disco è di sola lettura
 la carpeta ya no está en su sitio	la cartella non è più al suo posto

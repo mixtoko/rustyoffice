@@ -117,7 +117,8 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let (nw, nh) = p.notes_master.as_ref().map_or((6_858_000, 9_144_000), |m| m.size);
     let has_notes = p.slides.iter().any(|l| !l.notes.is_empty());
     let mut notes_ids = String::new();
-    if has_notes {
+    // Its header, footer, date and number are also those of the handouts, with notes or without.
+    if has_notes || p.notes_master.as_ref().is_some_and(super::notes_master::says_something) {
         let k = n_master + 1;
         s.part("ppt/notesMasters/notesMaster1.xml", Some(&format!("{CT}.notesMaster+xml")), &notes_master(p))?;
         let mut r = Rels::default();

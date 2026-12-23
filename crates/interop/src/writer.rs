@@ -161,6 +161,31 @@ const FEATURES: &[Feature] = &[
         e.set_rows_height(s, false, Some((30., true)))?;
         Ok(())
     }),
+    ("tables", &[("<table:table ", 3), ("table:number-rows-spanned=\"3\"", 1), ("table:number-columns-spanned=\"4\"", 1)], &["celda19", "Tabla", "Primera tabla", "dentro3"], |e| {
+        // A title over the whole width, a group down several rows and a table inside of a cell.
+        let s = line(e, "")?;
+        e.insert_caption(s, "Tabla", "Primera tabla")?;
+        let s = table(e, 5, 4)?;
+        let cell = |e: &mut Editor, k: usize| (0..k).try_fold(s.1, |at, _| e.adjacent_cell(at, 1).map(|x| x.0));
+        let (first, last) = (cell(e, 4)?, cell(e, 12)?);
+        let (top, side) = (cell(e, 0)?, cell(e, 3)?);
+        let inside = cell(e, 10)?;
+        e.merge_cells((first, last))?;
+        e.merge_cells((top, side))?;
+        let mut at = e.insert_table((inside, inside), 2, 2)?;
+        for k in 0..4 {
+            at = e.write(at, &format!("dentro{k}"), &[])?;
+            if k < 3 {
+                at = e.adjacent_cell(at.1, 1)?;
+                at = (at.1, at.1);
+            }
+        }
+        let s = table(e, 2, 2)?;
+        e.table(s.1, false, false)?;
+        let s = line(e, "")?;
+        e.insert_caption(s, "Tabla", "Segunda tabla")?;
+        Ok(())
+    }),
     ("table-formula", &[("<table:table ", 1)], &["12"], |e| {
         let s = line(e, "")?;
         let s = e.insert_table(s, 3, 1)?;

@@ -77,6 +77,7 @@ mod user_fields;
 mod frames;
 mod find_format;
 mod cell_block;
+mod whole_text;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
@@ -2161,6 +2162,9 @@ impl Editor {
             self.subst(pa, ia, ib - ia + 1, vec![Child::E(ea)]);
             return Ok(a);
         }
+        if let Some(a) = self.delete_across(a, b)? {
+            return Ok(a);
+        }
         // Between different cells or boxes only the text is emptied.
         for p in self.spans((a, b)) {
             let f = self.fonts(p);
@@ -2248,14 +2252,14 @@ impl Editor {
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
         self.step(sel, typed, |e| {
-            let (a, b) = e.reach(sel);
+            let (mut a, b) = e.reach(sel);
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
                 e.replace_in(&mut x, &f, a.i, b.i, s);
                 e.set_paragraph(pp, i, x);
             } else {
-                e.delete_sel(sel)?;
+                a = e.delete_sel(sel)?;
                 e.reread()?;
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;

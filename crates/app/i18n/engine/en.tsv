@@ -366,6 +366,7 @@ no existe esa columna	that column does not exist
 una tabla necesita al menos una columna	a table needs at least one column
 Imagen no compatible	Unsupported picture
 elige antes un conector	select a connector first
+los extremos del conector están a la misma altura	the ends of the connector are at the same height
 elige antes una forma con relleno	select a shape with a fill first
 ese tamaño de página no vale	that page size is not valid
 ya hay otra página con ese nombre	there is already another page with that name
@@ -1151,6 +1152,7 @@ este grupo no se puede separar	this group cannot be ungrouped
 los comentarios solo se ponen en el texto del documento	comments can only go in the document text
 hay demasiadas excepciones	there are too many exceptions
 la excepción debe ser una sola palabra, sin espacios	the exception must be a single word, without spaces
+Elige un valor de la tabla dinámica	Choose a value of the pivot table
 el nombre es demasiado largo o tiene algo que ese disco no admite	the name is too long or has something that disk does not accept
 ese disco es de solo lectura	that disk is read-only
 la carpeta ya no está en su sitio	the folder is no longer there

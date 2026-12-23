@@ -285,6 +285,7 @@ pub struct SlidesView {
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
     transitions: Vec<Transition>,
+    advances: Vec<Option<u32>>,
     pub(super) editor: Option<Editor>,
     pub(super) read_only: Option<String>,
     /// Pages of changed slides, by version.
@@ -323,6 +324,7 @@ impl SlidesView {
             read_notes_page: p.notes_page,
             read_comments: p.comments,
             transitions: p.transitions,
+            advances: p.advances,
             editor: None,
             read_only: None,
             finished: HashMap::new(),
@@ -347,7 +349,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -374,6 +376,13 @@ impl SlidesView {
         match &mut self.editor {
             Some(e) => e.transition(i),
             None => self.transitions.get(i).copied().unwrap_or_default(),
+        }
+    }
+    /// Milliseconds after which a slide goes on by itself, if it does.
+    pub fn advance(&mut self, i: usize) -> Option<u32> {
+        match &mut self.editor {
+            Some(e) => e.advance(i),
+            None => self.advances.get(i).copied().flatten(),
         }
     }
     /// Title of a slide, if it can be read.

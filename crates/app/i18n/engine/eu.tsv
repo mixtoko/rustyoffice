@@ -356,6 +356,7 @@ no existe esa columna	zutabe hori ez da existitzen
 una tabla necesita al menos una columna	taula batek gutxienez zutabe bat behar du
 Imagen no compatible	Irudi bateraezina
 elige antes un conector	hautatu lehenik konektore bat
+los extremos del conector están a la misma altura	konektorearen muturrak altuera berean daude
 elige antes una forma con relleno	hautatu lehenik betegarria duen forma bat
 ese tamaño de página no vale	orri-tamaina horrek ez du balio
 ya hay otra página con ese nombre	badago lehendik izen hori duen beste orri bat
@@ -1130,6 +1131,7 @@ este grupo no se puede separar	talde hau ezin da banandu
 los comentarios solo se ponen en el texto del documento	iruzkinak dokumentuaren testuan soilik jartzen dira
 hay demasiadas excepciones	salbuespen gehiegi daude
 la excepción debe ser una sola palabra, sin espacios	salbuespena hitz bakarra izan behar da, tarterik gabe
+Elige un valor de la tabla dinámica	Hautatu taula dinamikoko balio bat
 el nombre es demasiado largo o tiene algo que ese disco no admite	izena luzeegia da edo disko horrek onartzen ez duen zerbait dauka
 ese disco es de solo lectura	disko hori irakurtzeko soilik da
 la carpeta ya no está en su sitio	karpeta ez dago jada bere lekuan

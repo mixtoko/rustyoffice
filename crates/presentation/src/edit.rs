@@ -70,7 +70,7 @@ pub use locks::{Lock, HELD, SIZED};
 mod paint;
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
-pub use arrange::Look;
+pub use arrange::{Look, Series};
 mod links;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
@@ -80,7 +80,7 @@ pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};
-pub use stroke::{ConnectorKind, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
+pub use stroke::{ConnectorKind, Leg, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {
@@ -1030,6 +1030,10 @@ impl Editor {
     }
     /// Fill colour (`None`, no fill) or outline colour of the shapes.
     pub fn set_color(&mut self, i: usize, ids: &[u32], shape_outline: bool, c: Option<u32>) -> R<()> {
+        self.color_sites(i, ids, &|_| Some(shape_outline), c)
+    }
+    /// The same, asking of each shape whether it is its outline (`true`), its fill, or neither.
+    fn color_sites(&mut self, i: usize, ids: &[u32], which: &dyn Fn(&Elem) -> Option<bool>, c: Option<u32>) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -1040,6 +1044,7 @@ impl Editor {
                     if !matches!(s.local(), "sp" | "cxnSp" | "pic") {
                         continue;
                     }
+                    let Some(shape_outline) = which(s) else { continue };
                     let pre = s.prefix().to_string();
                     if s.child("spPr").is_none() {
                         let sp = x.0.new(&if pre.is_empty() { "spPr".into() } else { format!("{pre}:spPr") });

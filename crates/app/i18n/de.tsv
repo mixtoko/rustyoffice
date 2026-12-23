@@ -2282,6 +2282,10 @@ Opciones de la transición…	Übergangsoptionen…
 Dibujar…	Zeichnen…
 Otra	Andere
 Repetición, texto y sonido…	Wiederholung, Text und Klang…
+Después de la animación	Nach der Animation
+No cambia	Keine Änderung
+Atenuar con un color	Mit Farbe abblenden
+Ocultar con el siguiente clic	Beim nächsten Klick ausblenden
 Trayectoria	Animationspfad
 10 veces	10-mal
 2 veces	2-mal
@@ -4452,6 +4456,7 @@ Solo el título	Nur Titel
 Este objeto está en un formato antiguo: {}	Dieses Objekt hat ein altes Format: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Wenn Sie es ändern und speichern, behält das Dokument es als {}.
 A pantalla completa	Im Vollbild
+Transiciones y tiempos de las diapositivas	Folienübergänge und Zeiten
 Al abrirlo	Beim Öffnen
 De dos en dos	Je zwei nebeneinander
 De dos en dos, con la primera sola	Je zwei nebeneinander, die erste allein
@@ -4491,6 +4496,25 @@ Redondos	Rund
 Sin punta	Ohne Spitze
 Pasar de diapositiva también con un clic	Folien auch mit einem Klick wechseln
 Puntero del ratón	Mauszeiger
+Desvío del tramo central del conector (cm)	Versatz des mittleren Verbinderabschnitts (cm)
+Separación entre el conector y las formas (cm)	Abstand zwischen Verbinder und Formen (cm)
+Arriba en el centro	Oben Mitte
+Centro a la izquierda	Mitte links
+Centro a la derecha	Mitte rechts
+Abajo en el centro	Unten Mitte
+Punto de base	Basispunkt
+Alrededor de	Um
+Aumento del ancho (cm)	Zunahme der Breite (cm)
+Aumento del alto (cm)	Zunahme der Höhe (cm)
+Cambiar el color de una copia a otra	Farbe von Kopie zu Kopie ändern
+Del color	Von Farbe
+al color	bis Farbe
+Notas y documentos	Notizen und Handzettel
+Se ven al imprimir las notas y los documentos para el público.	Zu sehen, wenn Notizen und Handzettel gedruckt werden.
+Pantalla de la presentación	Bildschirm der Präsentation
+Consola del presentador en la otra pantalla	Presenter-Konsole auf dem anderen Bildschirm
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	Die Präsentation ist schreibgeschützt: Hier wird gewählt, was zu diesem Computer gehört.
+{} (no conectada)	{} (nicht angeschlossen)
 Se ve al moverlo	Beim Bewegen sichtbar
 Se ve siempre	Immer sichtbar
 No se ve	Nicht sichtbar
@@ -4652,6 +4676,9 @@ Celdas enteras	Ganze Zellen
 En las fórmulas	In Formeln
 Celdas enteras o en las fórmulas	Ganze Zellen oder in Formeln
 relleno::Patrón	Muster
+Ver las filas de este valor	Zeilen dieses Werts anzeigen
+Fondo de los datos	Hintergrund der Daten
+Mostrar en la leyenda	In der Legende anzeigen
 El archivo está vacío.	Die Datei ist leer.
 Archivo de solo lectura: para guardar cambios usa Guardar como	Schreibgeschützte Datei: Zum Speichern von Änderungen „Speichern unter“ verwenden
 Guardar de todos modos	Trotzdem speichern

@@ -1,6 +1,6 @@
 //! Drawing charts from their stored data.
 use crate::{Color, Command, Dash, Face, Figure, Fonts, Paint};
-use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Marks, Pos, Series, Symbol, Ticks, TrendKind};
+use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Look, Marks, Pos, Series, Symbol, Ticks, TrendKind};
 use ooxml::format::Format;
 use ooxml::theme::mix;
 use std::collections::VecDeque;
@@ -411,12 +411,8 @@ fn make(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Comm
     let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
     let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS };
     d.o.push(Command::Clip { x, y, w: w + 1., h: h + 1. });
-    if !g.transparent {
-        d.o.push(Command::Rect { x, y, w, h, color: 0xFFFFFF });
-        d.o.extend(crate::frame(x, y, w, h, 1., GRID_COLOR));
-    } else if let Some(c) = g.outline {
-        d.o.extend(crate::frame(x, y, w, h, 1., c));
-    }
+    let see_through = g.area.fill == AxisLine::None;
+    look(&mut d, &g.area, [x, y, w, h], (Some(0xFFFFFF), Some(GRID_COLOR).filter(|_| !see_through)));
     let m = t * 0.8;
     let mut a = Area { x: x + m, y: y + m, w: w - 2. * m, h: h - 2. * m };
     if let Some(s) = g.shown_title() {
@@ -447,6 +443,21 @@ fn make(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Comm
     d.o
 }
 
+/// The background and the border of an area; `usual` are those that do not say it.
+fn look(d: &mut D, k: &Look, [x, y, w, h]: [f32; 4], usual: (Option<Color>, Option<Color>)) {
+    let color = |p, usual| match p {
+        AxisLine::Automatic => usual,
+        AxisLine::None => None,
+        AxisLine::Color(c) => Some(c),
+    };
+    if let Some(color) = color(k.fill, usual.0) {
+        d.o.push(Command::Rect { x, y, w, h, color });
+    }
+    if let Some(c) = color(k.line, usual.1) {
+        d.o.extend(crate::frame(x, y, w, h, 1., c));
+    }
+}
+
 /// How something is shown in the legend.
 #[derive(Clone, Copy)]
 enum Sample<'a> {
@@ -471,6 +482,9 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
         let c = color_of(g, s, i);
         for t in &s.trends {
             trends.push((t.name.clone().unwrap_or_else(|| format!("f({label})")), Sample::Line(t.color.unwrap_or(c), None, true)));
+        }
+        if s.unlisted {
+            continue;
         }
         let shown = if q.kind.is_line() { Sample::Line(c, Some((s, q.markers)), s.dashed) } else { Sample::Box(c) };
         e.push((label, shown));
@@ -559,6 +573,24 @@ pub fn contrast(c: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The colours of the areas are painted, and a series can be out of the legend.
+    #[test]
+    fn areas_and_what_is_not_in_the_legend() {
+        let s = |name: &str| Series { name: name.into(), values: vec![Some(1.), Some(2.)], ..Default::default() };
+        let mut g = Chart { groups: vec![Group { series: vec![s("a"), s("b"), s("c")], ..Default::default() }], legend: Some(Pos::Right), ..Default::default() };
+        let rects = |g: &Chart| draw_new(g, 0., 0., 400., 300., &mut Fonts::default()).iter().filter_map(|c| if let Command::Rect { w, color, .. } = c { Some((*w, *color)) } else { None }).collect::<Vec<_>>();
+        let usual = rects(&g);
+        assert_eq!(usual[0], (400., 0xFFFFFF));
+        g.groups[0].series[1].unlisted = true;
+        assert_eq!(rects(&g).len(), usual.len() - 1);
+        g.area.fill = AxisLine::Color(0x111111);
+        g.wall.fill = AxisLine::Color(0x222222);
+        let v = rects(&g);
+        assert_eq!(v[0], (400., 0x111111));
+        assert!(v.iter().any(|r| r.1 == 0x222222 && r.0 > 200. && r.0 < 400.), "{v:?}");
+        g.area.fill = AxisLine::None;
+        assert!(rects(&g).iter().all(|r| r.0 < 400.));
+    }
     #[test]
     fn scales() {
         assert_eq!(scale(0., 9.5, (None, None), 5.), (0., 10., 2.));
@@ -579,7 +611,7 @@ mod tests {
         let line = "<a:ln><a:solidFill><a:srgbClr val=\"123456\"/></a:solidFill></a:ln>";
         assert_eq!(count(&format!("<a:noFill/>{line}"), 0x123456), 4);
         assert_eq!(count("<a:noFill/><a:ln><a:noFill/></a:ln>", GRID_COLOR), 0);
-        assert_eq!((count(line, 0x123456), count(line, GRID_COLOR)), (0, 4));
+        assert_eq!((count(line, 0x123456), count(line, GRID_COLOR)), (4, 0));
     }
     #[test]
     fn pie_adds_up_to_one_turn() {

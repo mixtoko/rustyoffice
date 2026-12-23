@@ -1434,6 +1434,16 @@ Comillas y excepciones	Aspas e exceções
 Las del idioma ({} {})	As do idioma ({} {})
 Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
 Seguido de	Seguido de
+Transiciones y tiempos de las diapositivas	Transições e tempos dos slides
+Pantalla de la presentación	Tela da apresentação
+Consola del presentador en la otra pantalla	Console do apresentador na outra tela
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	A apresentação é somente leitura: aqui se escolhe o que é deste computador.
+{} (no conectada)	{} (não conectada)
+Arriba en el centro	Em cima no centro
+Abajo en el centro	Embaixo no centro
+Alrededor de	Ao redor de
+Se ven al imprimir las notas y los documentos para el público.	Aparecem ao imprimir as anotações e os folhetos para o público.
+Notas y documentos	Anotações e folhetos
 El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registro de alterações.
 está vacía	está vazia
 no está vacía	não está vazia
@@ -1452,6 +1462,9 @@ Raya y punto inclinados	Traço e ponto inclinados
 Celdas enteras	Células inteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Células inteiras ou nas fórmulas
+Ver las filas de este valor	Ver as linhas deste valor
+Fondo de los datos	Fundo dos dados
+Mostrar en la leyenda	Mostrar na legenda
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O LibreOffice está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
 No se ha guardado: elige otra vez la contraseña	Não foi salvo: escolha a senha novamente
 LibreOffice tiene abierto este archivo ({})	O LibreOffice está com este arquivo aberto ({})
