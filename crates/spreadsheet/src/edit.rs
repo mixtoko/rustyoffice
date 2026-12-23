@@ -1254,8 +1254,18 @@ impl Editor {
                 v.push((f, c.col as u32, None, Some(new(s, l, c.style, f, c.col as u32)?)));
             }
             if rows {
-                // Where a row with its own style crosses the column, a cell is needed.
+                // Where a row with its own style crosses the column, a cell is needed; the whole of the
+                // row only needs its style.
                 for f in h.rows.iter().filter(|f| f.style().is_some()) {
+                    if cols {
+                        let e = new(s, l, f.style().unwrap_or(0), f.num, MAX_COLS - 1)?;
+                        let hm = Arc::make_mut(&mut l.sheets[i]);
+                        if let Ok(k) = hm.rows.binary_search_by_key(&f.num, |x| x.num) {
+                            hm.rows[k].set_style(Some(e));
+                        }
+                        s.k[i].rows.entry(f.num).or_default().1 = true;
+                        continue;
+                    }
                     for c in (r.c0..=r.c1).take(1000).filter(|c| h.cell(f.num, *c).is_none()) {
                         v.push((f.num, c, None, Some(new(s, l, h.style(f.num, c), f.num, c)?)));
                     }
@@ -1293,15 +1303,23 @@ impl Editor {
                 if r.f1 - r.f0 > 20_000 {
                     return Err("Son demasiadas filas de una vez".into());
                 }
-                for (a, b, _) in &h.col_styles {
-                    for c in (*a..=*b).take(1000) {
-                        for f in (r.f0..=r.f1).filter(|f| h.cell(*f, c).is_none()) {
-                            v.push((f, c, None, Some(new(s, l, h.style(f, c), f, c)?)));
+                // A row without a style takes that of the columns that go on to the end, and only the
+                // others that have one, or the ones before with none, need cells.
+                let end = h.col_style(MAX_COLS - 1).filter(|e| e.0 < 1000);
+                let usual = end.map_or(0, |e| e.2);
+                let mut crossed: Vec<u32> = match end {
+                    Some(e) => (0..e.0).collect(),
+                    None => h.col_styles.iter().flat_map(|(a, b, _)| (*a..=*b).take(1000)).collect(),
+                };
+                crossed.retain(|c| h.col_style(*c).map_or(0, |e| e.2) != usual);
+                for f in (r.f0..=r.f1).filter(|f| !h.filtered(*f)) {
+                    let own = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style());
+                    if own.is_none() {
+                        for c in crossed.iter().filter(|c| h.cell(f, **c).is_none()) {
+                            v.push((f, *c, None, Some(new(s, l, h.style(f, *c), f, *c)?)));
                         }
                     }
-                }
-                for f in (r.f0..=r.f1).filter(|f| !h.filtered(*f)) {
-                    let base = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style()).unwrap_or(0);
+                    let base = own.unwrap_or(usual);
                     let e = new(s, l, base, f, MAX_COLS - 1)?;
                     let hm = Arc::make_mut(&mut l.sheets[i]);
                     match hm.rows.binary_search_by_key(&f, |x| x.num) {

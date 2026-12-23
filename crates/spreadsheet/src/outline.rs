@@ -455,6 +455,40 @@ mod tests {
             assert_eq!(look(&r), look(&l), "{c}");
         }
     }
+    /// Rows formatted over columns that have a format, and the whole sheet over rows that have one,
+    /// make no cells but where columns with different formats need them.
+    #[test]
+    fn whole_rows_and_sheets_make_no_cells() {
+        let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+        let rows = |f0, f1| Range { f0, f1, ..all };
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        let had = l.sheets[0].num_cells();
+        e.style(&mut l, 0, all, &|_, _| vec![Restyle::Italic(true)]).unwrap();
+        e.style(&mut l, 0, rows(10, 210), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        e.style(&mut l, 0, rows(20, 30), &|_, _| vec![Restyle::Strike(true)]).unwrap();
+        e.style(&mut l, 0, all, &|_, _| vec![Restyle::Underline(true)]).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), had);
+        // Bold, italic, struck out and underlined.
+        let look = |l: &Workbook, f: u32, c: u32| {
+            let x = l.styles.font(l.styles.style(l.sheets[0].style(f, c)));
+            (x.bold, x.italic, x.strike, x.underline)
+        };
+        let seen = |l: &Workbook| [(0, 0), (0, 9), (5, 9), (10, 0), (15, 16_000), (25, 3), (300, 3)].map(|(f, c)| look(l, f, c));
+        let (t, f) = (true, false);
+        assert_eq!(seen(&l), [(f, t, f, t), (f, t, f, t), (f, t, f, t), (t, t, f, t), (t, t, f, t), (t, t, t, t), (f, t, f, t)]);
+        // Two columns without the format of the rest: only they have cells in the rows.
+        e.style(&mut l, 0, Range { c0: 2, c1: 3, ..all }, &|_, _| vec![Restyle::Italic(false)]).unwrap();
+        let had = l.sheets[0].num_cells();
+        e.style(&mut l, 0, rows(400, 409), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        assert!(l.sheets[0].num_cells() - had <= 40, "{}", l.sheets[0].num_cells() - had);
+        assert_eq!([1, 2, 3, 4, 16_000].map(|c| look(&l, 405, c).1), [t, f, f, t, t]);
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let r = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(seen(&r), seen(&l));
+        assert_eq!([1, 2, 3, 4, 16_000].map(|c| look(&r, 405, c)), [1, 2, 3, 4, 16_000].map(|c| look(&l, 405, c)));
+        while e.undo(&mut l, false).is_some() {}
+        assert_eq!((l.sheets[0].num_cells(), look(&l, 15, 3)), (0, (f, f, f, f)));
+    }
     #[test]
     fn group_fold_and_save() {
         let (mut l, mut e) = workbook(&["a;1", "b;2", "c;3", "d;4", "e;5", "f;6", "g;7"]);
