@@ -950,6 +950,7 @@ impl App {
                 self.close(i);
             } else {
                 self.choose(i);
+                crate::recent::record(&path);
                 return self.check();
             }
         }

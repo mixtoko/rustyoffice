@@ -289,7 +289,7 @@ impl App {
             (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
             _ => true,
         };
-        named && whole && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp
+        named && whole && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && !self.not_written(p)
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];
@@ -483,7 +483,13 @@ impl App {
             None => (None, Store::read(h)?),
         };
         let modify = super::modify::State::recovered(&b);
-        let title = if elsewhere || h.info.path.as_os_str().is_empty() {
+        // One that never had a file keeps its name, or takes the next number.
+        let numbered = |t: &str| t.rsplit_once(' ').filter(|x| !x.1.is_empty() && x.1.bytes().all(|b| b.is_ascii_digit())).map(|x| x.0.to_string());
+        let title = if h.info.path.as_os_str().is_empty() && !self.tabs.iter().any(|p| p.title == h.info.title) {
+            h.info.title.clone()
+        } else if let Some(base) = numbered(&h.info.title).filter(|_| h.info.path.as_os_str().is_empty()) {
+            self.free_title(&base)
+        } else if elsewhere || h.info.path.as_os_str().is_empty() {
             self.free_title(h.info.title.rsplit_once('.').map_or(h.info.title.as_str(), |x| x.0))
         } else {
             h.info.title.clone()
@@ -783,6 +789,45 @@ mod tests {
             assert_eq!(text(&mut recovered(&d)), "una frase más");
             std::fs::remove_dir_all(&d).ok();
         }
+    }
+    /// What is only read does not save itself either, whatever its format can hold.
+    #[test]
+    fn an_rtf_that_was_opened_is_not_written_over_by_itself() {
+        let d = folder("auto-rtf");
+        let t = testdir::TempDir::new("auto-rtf");
+        let p = t.join("a.rtf");
+        std::fs::write(&p, r"{\rtf1\ansi hola\par}").unwrap();
+        let before = std::fs::read(&p).unwrap();
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.common.recovery.autosave = Some(true);
+        b.app.open(p.clone());
+        b.wait();
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.paint();
+        tic(&mut b);
+        assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty());
+        assert!(std::fs::read(&p).unwrap() == before);
+        std::fs::remove_dir_all(&d).ok();
+    }
+    #[test]
+    fn a_new_workbook_recovered_keeps_its_name() {
+        let d = folder("nombre");
+        let mut former = Store::with_pid(d.clone(), dead(), 1);
+        for (id, title) in [(1, "Libro 1"), (2, "Libro 1")] {
+            let b = crate::formats::blank(odf::Kind::Sheet).unwrap();
+            former.save(id, Info { path: PathBuf::new(), title: title.into(), ext: "xlsx".into(), date: crate::recovery::now(), stamp: None, protected: None }, b);
+        }
+        former.wait(Duration::from_secs(5));
+        drop(former);
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.paint();
+        b.action(Action::Common(Op::RecoverAll));
+        let mut v: Vec<_> = b.app.tabs.iter().map(|p| p.title.clone()).collect();
+        v.sort();
+        assert_eq!(v, ["Libro 1", "Libro 2"]);
+        std::fs::remove_dir_all(&d).ok();
     }
     /// A file that LibreOffice has open, or had: it does not save itself, and says so once.
     #[test]

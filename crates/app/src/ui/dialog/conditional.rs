@@ -693,6 +693,10 @@ impl Content for CfRule {
                     _ => 0,
                 };
                 self.usual_limits(d);
+                // What there is to type, if there is only that.
+                if let Some(f) = [(0, V1), (1, TEXT), (7, FORMULA)].iter().find(|x| x.0 == self.kind && !d.by_key) {
+                    d.focus = f.1;
+                }
             }
             Act::Choose(11, i) => {
                 self.op = i as usize;
@@ -840,6 +844,19 @@ mod tests {
             b.app.dialog_action(a);
             b.paint();
         };
+        // Choosing what there is to type goes to it; going through the list with the keys stays there.
+        for (k, f) in [(7, FORMULA), (1, TEXT), (0, V1), (3, 10)] {
+            act(&mut b, Act::Choose(10, k));
+            assert_eq!(b.app.dialog.as_ref().unwrap().focus, f);
+        }
+        b.app.dialog.as_mut().unwrap().focus = 10;
+        for _ in 0..4 {
+            b.key(Key::Down, false);
+        }
+        assert_eq!(b.app.dialog.as_ref().unwrap().focus, 10);
+        act(&mut b, Act::Choose(10, 7));
+        b.key(Key::Char('z'), false);
+        assert_eq!(b.app.dialog.as_ref().unwrap().fields[&FORMULA].text, "z");
         act(&mut b, Act::Choose(10, 8));
         act(&mut b, Act::Choose(LIMIT_KIND, 2));
         b.app.dialog.as_mut().unwrap().set(LIMIT, "2");
