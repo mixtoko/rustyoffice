@@ -255,6 +255,9 @@ struct Ods {
     /// Package images that must be copied: path in the ODS → name in the XLSX.
     media: Vec<(String, String)>,
     read_images: Vec<(String, Vec<u8>)>,
+    signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
+    /// The part of each picture of those, by where it is.
+    signature_parts: HashMap<*const Vec<u8>, String>,
     charts: Vec<Chart>,
     /// Height of a row of one line of the default style.
     row_height: f64,
@@ -2255,7 +2258,7 @@ impl Ods {
             if h.controls.len() < fc::MAX {
                 // The picture LibreOffice gives it is an SVG, which Excel does not show there.
                 let line = ooxml::signature_line::SignatureLine::from_odf(|k| l.attr(k).map(String::from));
-                let c = fc::Control { kind: fc::Kind::Signature, picture: Some(Arc::new(line.picture())), signature: Some(Box::new(line)), ..Default::default() };
+                let c = fc::Control { kind: fc::Kind::Signature, picture: Some(self.signatures.of(&line, Arc::new)), signature: Some(Box::new(line)), ..Default::default() };
                 h.controls.push((Self::place_of(m, cell), c));
             }
             return;
@@ -2840,10 +2843,14 @@ impl Ods {
                     }
                     for (n, (c, size)) in lines.iter().enumerate() {
                         let (number, rel) = (1025 + h.comments.len() + controls.len() + objects.len() + n, objects.len() + n + 1);
-                        let name = format!("xl/media/signature{}.emf", self.read_images.len() + 1);
+                        let Some(p) = &c.picture else { continue };
+                        let name = self.signature_parts.entry(Arc::as_ptr(p)).or_insert_with(|| {
+                            let name = format!("xl/media/signature{}.emf", self.read_images.len() + 1);
+                            self.read_images.push((name.clone(), p.to_vec()));
+                            name
+                        });
                         said.shape_rels.push_str(&format!("<Relationship Id=\"rId{rel}\" Type=\"{R}/image\" Target=\"../{}\"/>", &name[3..]));
                         v.push_str(&ooxml::sheet_objects::signature_shape(c, &format!("_x0000_s{number}"), &format!("rId{rel}"), *size, number));
-                        self.read_images.push((name, c.picture.as_ref().map(|p| p.to_vec()).unwrap_or_default()));
                     }
                     v.push_str("</xml>");
                 }

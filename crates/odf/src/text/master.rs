@@ -183,6 +183,7 @@ pub fn arranged(b: &[u8], new: &[Put]) -> Result<Vec<u8>, String> {
     }
     if let Some(b) = body(&mut t.root) {
         b.children = all;
+        b.set_attr("text:global", "true");
     }
     crate::repack::repack(b, vec![("content.xml".into(), "text/xml", Some(t.write()))], Some(&String::from_utf8_lossy(MIME)))
 }
@@ -228,7 +229,7 @@ mod tests {
         assert!(is_master(&r));
         assert_eq!(pieces(&r).unwrap(), [c("x"), c("b"), own("Title"), c("a"), c("<&\"")]);
         let x = String::from_utf8(ooxml::Package::from_bytes(r.clone()).unwrap().part("content.xml").unwrap()).unwrap();
-        assert!(x.contains("<office:text><text:sequence-decls/><text:section text:name=\"b (2)\"") && x.contains("text:name=\"b (3)\"") && !x.contains("between"), "{x}");
+        assert!(x.contains("<office:text text:global=\"true\"><text:sequence-decls/><text:section text:name=\"b (2)\"") && x.contains("text:name=\"b (3)\"") && !x.contains("between"), "{x}");
         // The same twice, or one there is not.
         assert!(arranged(&b, &[Put::Old(0), Put::Old(0)]).is_err() && arranged(&b, &[Put::Old(9)]).is_err());
         // From a text, and with nothing left.

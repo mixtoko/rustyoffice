@@ -6,7 +6,9 @@ use super::*;
 pub struct Chapters {
     package: Package,
     part: String,
+    /// Without what the body has, which is apart.
     tree: Tree,
+    all: Vec<Child>,
     /// Title of each chapter, and its first child of the body.
     starts: Vec<(String, usize)>,
 }
@@ -17,14 +19,16 @@ impl Editor {
     pub fn cut_in_chapters(&mut self, levels: u8) -> R<Chapters> {
         let bytes = self.bytes()?;
         let titles: HashMap<u32, String> = self.outline().into_iter().filter(|e| matches!(e.kind, EntryKind::Title(n) if n < levels)).map(|e| (e.position.p, e.text)).collect();
-        let tree = self.tree.clone();
-        let body = tree.root.child("body").ok_or("el documento no tiene texto")?;
-        let starts = body.children.iter().enumerate().filter_map(|(i, h)| match h {
+        let mut tree = self.tree.clone();
+        let mut all = tree.root.child_mut("body").map(|b| std::mem::take(&mut b.children)).ok_or("el documento no tiene texto")?;
+        // Between them there are only the line breaks of the file.
+        all.retain(|h| matches!(h, Child::E(_)));
+        let starts = all.iter().enumerate().filter_map(|(i, h)| match h {
             Child::E(x) if x.is("p") => titles.get(&x.id).map(|t| (t.clone(), i)),
             _ => None,
         });
         let starts = starts.collect();
-        Ok(Chapters { package: Package::from_bytes(bytes).map_err(|e| e.to_string())?, part: self.part.clone(), tree, starts })
+        Ok(Chapters { package: Package::from_bytes(bytes).map_err(|e| e.to_string())?, part: self.part.clone(), tree, all, starts })
     }
 }
 
@@ -43,7 +47,7 @@ impl Chapters {
     /// The document with only what comes before the first chapter (0), or with that chapter.
     pub fn piece(&mut self, k: usize) -> R<Vec<u8>> {
         let body = self.tree.root.child("body").ok_or("el documento no tiene texto")?;
-        let all = &body.children;
+        let all = &self.all;
         let from = if k == 0 { 0 } else { self.starts.get(k - 1).ok_or("no hay más capítulos")?.1 };
         let to = self.starts.get(k).map_or(all.len(), |s| s.1);
         let mut new: Vec<Child> = all[from..to].iter().filter(|h| !matches!(h, Child::E(x) if x.is("sectPr"))).cloned().collect();

@@ -149,6 +149,29 @@ impl SignatureLine {
         m.end(w / 10, h / 10)
     }
 }
+/// Different pictures that are made for the lines of a file that come without theirs.
+const MAX_MADE: usize = 2_000;
+/// The pictures made for the lines of a file, by what is seen in them. `T` is how they are kept.
+pub struct Pictures<T>(std::collections::HashMap<[String; 2], T>);
+impl<T> Default for Pictures<T> {
+    fn default() -> Self {
+        Pictures(Default::default())
+    }
+}
+impl<T: Clone> Pictures<T> {
+    /// The one of a line: `keep` is only called with those that were not there. With too many
+    /// different ones, the rest have no words.
+    pub fn of(&mut self, l: &SignatureLine, keep: impl FnOnce(Vec<u8>) -> T) -> T {
+        let bare = self.0.len() >= MAX_MADE;
+        let k = if bare { Default::default() } else { [l.name.clone(), l.title.clone()] };
+        if let Some(t) = self.0.get(&k) {
+            return t.clone();
+        }
+        let t = keep(if bare { SignatureLine::default().picture() } else { l.picture() });
+        self.0.insert(k, t.clone());
+        t
+    }
+}
 /// A text for an attribute, where a line break would be read as a space.
 fn in_attribute(t: &str) -> String {
     escape(t).replace('\n', "&#10;").replace('\t', "&#9;")
@@ -252,7 +275,7 @@ mod tests {
         let n = crate::xml::Node::read(x.as_bytes()).unwrap();
         assert_eq!(SignatureLine::from_odf(|k| n.attr(k).map(String::from)), l);
         assert_ne!(SignatureLine::default().id, SignatureLine::default().id);
-let new = SignatureLine::default().id;
+        let new = SignatureLine::default().id;
         assert_eq!(guid(&new), Some(new));
     }
     #[test]
@@ -269,5 +292,15 @@ let new = SignatureLine::default().id;
         let (t, size) = fitted(&l.name, 2340.);
         assert!(t.ends_with('…') && size == 90 && t.chars().map(letter).sum::<f32>() * 90. <= 2341.);
         assert_eq!(fitted("Ann", 2340.), ("Ann".into(), 120));
+        // Many without their picture share it, and there is an end to the different ones.
+        let (mut p, mut n) = (Pictures::default(), 0);
+        for i in 0..3 * MAX_MADE {
+            let l = SignatureLine { name: (i / 2).to_string(), ..Default::default() };
+            p.of(&l, |b| {
+                n += 1;
+                b.len()
+            });
+        }
+        assert_eq!(n, MAX_MADE + 1);
     }
 }

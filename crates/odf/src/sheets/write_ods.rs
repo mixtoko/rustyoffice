@@ -1325,7 +1325,9 @@ impl Xlsx {
             .filter_map(|c| Some((c.num::<u32>("min")?.checked_sub(1)?, c.num::<u32>("max")?.min(MAX_COLS), c.num::<u32>("outlineLevel").filter(|n| *n > 0)?, matches!(c.attr("hidden"), Some("1" | "true")))))
             .collect();
         outline.light_sort_by_key(|c| c.0);
-        let mut groups = super::outline::Groups::new(&outline);
+        let mut marks: Vec<u32> = w.child("cols").iter().flat_map(|c| c.all_items("col")).filter(|c| matches!(c.attr("collapsed"), Some("1" | "true"))).filter_map(|c| c.num::<u32>("min")?.checked_sub(1)).collect();
+        marks.light_sort();
+        let mut groups = super::outline::Groups::new(&outline, &marks);
         // Columns, with the column header if it is a print-titles range.
         let mut col = 0;
         let def = default_width_pt;

@@ -143,7 +143,7 @@ impl Editor {
             return Err("Un CSV no guarda formas: guárdalo como Excel u ODS".into());
         }
         let sheet = l.sheets.get(i).cloned().ok_or("No existe esa hoja")?;
-        if sheet.protected {
+        if sheet.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         if sheet.objects.len() + v.len() > 5000 {

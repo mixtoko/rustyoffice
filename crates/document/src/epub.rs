@@ -374,7 +374,12 @@ impl Writer<'_> {
         let class = self.class_of(p);
         let mut inner = String::new();
         self.runs(p, &mut inner);
-        let text = p.text();
+        let mut text = p.text();
+        if let Some(m) = p.list_mark().filter(|_| p.prop.outline.is_some()) {
+            let m = m.text.trim();
+            text = format!("{m} {text}");
+            inner = format!("{} {inner}", crate::export::escape(m));
+        }
         let level = p.prop.outline.filter(|n| *n < 6 && tag != "li");
         let tag = level.map_or(tag.to_string(), |n| format!("h{}", n + 1));
         let mut id = String::new();
@@ -424,7 +429,8 @@ impl Writer<'_> {
             }
             match b {
                 Block::Paragraph(p) => {
-                    let numbered = p.prop.num.and_then(|(_, l)| p.mark.as_ref().map(|m| (m.text.chars().any(char::is_alphanumeric), l.min(8))));
+                    // A numbered heading has its number in it: each chapter would start again at 1.
+                    let numbered = p.prop.num.filter(|_| p.prop.outline.is_none()).and_then(|(_, l)| p.list_mark().map(|m| (m.text.chars().any(char::is_alphanumeric), l.min(8))));
                     match numbered {
                         Some((n, l)) => {
                             close_to(&mut lists, Some(l), out);

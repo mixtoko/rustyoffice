@@ -272,6 +272,11 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
         }
         // The lines of the file are not those of the text.
         let says = says.split(BREAK).map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n").trim().chars().take(MAX_TEXT).collect();
+        // Without its picture, what it says is seen.
+        let says = match &line {
+            Some(l) if picture.is_none() => format!("X {}\n{}", l.name, l.title),
+            _ => says,
+        };
         v.push(Control {
             kind,
             anchor,

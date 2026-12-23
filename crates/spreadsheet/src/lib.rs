@@ -1,4 +1,5 @@
 //! Compact model of an Excel workbook, read-only.
+pub mod accessibility;
 pub mod parse;
 use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
@@ -64,7 +65,13 @@ mod places;
 mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod later;
 mod order_rows;
+mod along;
+#[cfg(test)]
+mod sort_tests;
+#[cfg(test)]
+mod pasted_links_tests;
 mod inherit;
 mod insert_format;
 pub mod input;

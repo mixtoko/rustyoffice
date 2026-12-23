@@ -279,9 +279,16 @@ impl Workbook {
     }
 }
 
+impl crate::Sheet {
+    /// It is protected and does not let that be done.
+    pub fn forbids(&self, p: Permission) -> bool {
+        self.protected && !self.permissions.allows(p)
+    }
+}
+
 /// Whether a protected sheet allows `p`. An unprotected one allows everything.
 pub(crate) fn allowed(h: &crate::Sheet, p: Permission) -> R<()> {
-    if h.protected && !h.permissions.allows(p) {
+    if h.forbids(p) {
         return Err("La hoja está protegida".into());
     }
     Ok(())

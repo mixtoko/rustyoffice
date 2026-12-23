@@ -9,7 +9,7 @@ use crate::outline::{runs_of, Run};
 use crate::structure::{dangling, fix, fix_tree, move_range, place, whole_after, Op};
 use crate::stylize::Restyle;
 use crate::{Kind, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use ooxml::tree::{Child, Tree};
+use ooxml::tree::Tree;
 use std::sync::Arc;
 
 /// Most ranges a selection can have for these operations.
@@ -259,33 +259,7 @@ impl Editor {
         // Old-style notes repeat their cell in a separate drawing.
         for p in dangling(q, &part, "vmlDrawing") {
             let Ok(mut a) = Tree::read(&ooxml::form_controls::well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
-            let cell = |e: &ooxml::tree::Elem| {
-                let n = |k: &str| e.child(k)?.text().trim().parse::<u32>().ok();
-                Some((n("Row")?, n("Column")?))
-            };
-            let gone = |e: &ooxml::tree::Elem| e.is("shape") && e.child("ClientData").and_then(cell).is_some_and(|(f, c)| place(op, f, c).is_none());
-            a.root.children.retain(|h| !matches!(h, Child::E(e) if gone(e)));
-            a.root.walk_mut(&mut |e| {
-                if !e.is("ClientData") {
-                    return;
-                }
-                let Some((f, c)) = cell(e) else { return };
-                let Some((nf, nc)) = place(op, f, c).filter(|p| *p != (f, c)) else { return };
-                for (k, v) in [("Row", nf), ("Column", nc)] {
-                    if let Some(x) = e.child_mut(k) {
-                        x.set_text(&v.to_string());
-                    }
-                }
-                if let Some(x) = e.child_mut("Anchor") {
-                    let mut n: Vec<i64> = x.text().split(',').filter_map(|t| t.trim().parse().ok()).collect();
-                    if n.len() == 8 {
-                        for (k, d) in [(0, nc as i64 - c as i64), (4, nc as i64 - c as i64), (2, nf as i64 - f as i64), (6, nf as i64 - f as i64)] {
-                            n[k] = (n[k] + d).max(0);
-                        }
-                        x.set_text(&n.iter().map(i64::to_string).collect::<Vec<_>>().join(", "));
-                    }
-                }
-            });
+            crate::along::move_boxes(&mut a, &|f, c| place(op, f, c));
             q.set(&p, a.write());
         }
         Ok(())
@@ -423,6 +397,7 @@ impl Editor {
         let (Some(first), Some(mark)) = (v.first().copied(), bounds(&v)) else { return Err("No hay nada que copiar".into()) };
         let mut cells = vec![];
         let mut merged = vec![];
+        let mut links = vec![];
         let mut pieces = vec![];
         let mut apart: Option<(Vec<u32>, Vec<u32>)> = None;
         // Rows or columns already put.
@@ -448,6 +423,7 @@ impl Editor {
             }
             pieces.push(Spread { from: c.range, to: Range { f0: first.f0 + df, c0: first.c0 + dc, f1: first.f0 + df + c.range.f1 - c.range.f0, c1: first.c0 + dc + c.range.c1 - c.range.c0 }, transpose: false });
             cells.extend(c.cells.into_iter().map(|(f, q, e, x, value)| (f + df, q + dc, e, x, value)));
+            links.extend(c.links.into_iter().map(|x| crate::Link { range: Range { f0: x.range.f0 + df, f1: x.range.f1 + df, c0: x.range.c0 + dc, c1: x.range.c1 + dc }, ..x }));
             merged.extend(c.merged.into_iter().map(|m| Range { f0: m.f0 + df, f1: m.f1 + df, c0: m.c0 + dc, c1: m.c1 + dc }));
             at += if down { rows } else { cols };
         }
@@ -457,7 +433,7 @@ impl Editor {
         let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![], carries, apart })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, links, notes: vec![], rules: vec![], carries, apart })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {
