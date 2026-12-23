@@ -4817,3 +4817,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	No es pod
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Només els documents OpenDocument desen versions: desa abans aquest com a .odt, .ods, .odp o .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Només es mostren les {} primeres; les altres continuen al fitxer
 ¿Borrar la versión del {}?	Vols suprimir la versió del {}?
+Plegar la sección	Plega la secció
+Desplegar la sección	Desplega la secció
+Plegar todas las secciones	Plega totes les seccions
+Desplegar todas las secciones	Desplega totes les seccions
+Plegar o desplegar la sección	Plega o desplega la secció

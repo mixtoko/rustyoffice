@@ -4753,3 +4753,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Ezingo da
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	OpenDocument dokumentuek bakarrik gordetzen dituzte bertsioak: gorde lehenik hau .odt, .ods, .odp edo .odg gisa
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Lehenengo {} bakarrik erakusten dira; besteak fitxategian daude oraindik
 ¿Borrar la versión del {}?	{} datako bertsioa ezabatu?
+Plegar la sección	Tolestu atala
+Desplegar la sección	Zabaldu atala
+Plegar todas las secciones	Tolestu atal guztiak
+Desplegar todas las secciones	Zabaldu atal guztiak
+Plegar o desplegar la sección	Tolestu edo zabaldu atala

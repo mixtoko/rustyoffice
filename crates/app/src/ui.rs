@@ -2401,6 +2401,7 @@ impl App {
             }
             Drag::No => {}
         }
+        let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
         } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
@@ -2428,7 +2429,8 @@ impl App {
                 }
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
-                Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
+                Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
+                Some(View::Word(_)) if object.is_some() => object.unwrap_or(Cursor::Arrow),
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
                 Some(View::Slides(v)) => v.cursor(x, y),
                 _ => Cursor::Arrow,
@@ -3238,6 +3240,8 @@ mod odf_tests;
 mod plain_tests;
 #[cfg(test)]
 mod by_hand_tests;
+#[cfg(test)]
+mod over_objects_tests;
 #[cfg(test)]
 mod first_gesture_tests;
 #[cfg(test)]

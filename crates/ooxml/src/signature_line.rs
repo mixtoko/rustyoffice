@@ -22,7 +22,15 @@ pub struct SignatureLine {
     pub show_date: bool,
     /// Who signs may write a comment.
     pub comments: bool,
+    /// Another program that signs instead of Office, as the file says it: attributes that are kept.
+    pub provider: Vec<(&'static str, String)>,
 }
+/// Who signs, where that is found and what it wants to know. It is not understood here.
+const PROVIDER: [&str; 3] = ["provid", "sigprovurl", "addlxml"];
+const NOBODY: &str = "{00000000-0000-0000-0000-000000000000}";
+/// Letters of what a provider keeps: cut, it would be of no use.
+const MAX_PROVIDER: usize = 64 << 10;
+
 fn cut(s: &str) -> String {
     s.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).take(MAX_TEXT).collect()
 }
@@ -39,7 +47,7 @@ fn new_id() -> String {
 }
 impl Default for SignatureLine {
     fn default() -> Self {
-        SignatureLine { id: new_id(), name: String::new(), title: String::new(), email: String::new(), instructions: String::new(), show_date: true, comments: false }
+        SignatureLine { id: new_id(), name: String::new(), title: String::new(), email: String::new(), instructions: String::new(), show_date: true, comments: false, provider: vec![] }
     }
 }
 impl SignatureLine {
@@ -59,6 +67,7 @@ impl SignatureLine {
             // They are shown unless it is said that they are not.
             show_date: !matches!(get("showsigndate").as_deref(), Some("f" | "false" | "0")),
             comments: on("allowcomments"),
+            provider: PROVIDER.iter().filter_map(|k| Some((*k, get(k).filter(|v| !v.is_empty() && v.len() <= MAX_PROVIDER && v != NOBODY)?))).collect(),
         })
     }
     /// The one of a shape of an old drawing.
@@ -68,7 +77,13 @@ impl SignatureLine {
     }
     /// Its element for a shape of an old drawing.
     pub fn vml(&self) -> String {
-        let mut o = format!("<o:signatureline xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:v=\"urn:schemas-microsoft-com:vml\" v:ext=\"edit\" id=\"{}\" provid=\"{{00000000-0000-0000-0000-000000000000}}\"", escape(&self.id));
+        let mut o = format!("<o:signatureline xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:v=\"urn:schemas-microsoft-com:vml\" v:ext=\"edit\" id=\"{}\"", escape(&self.id));
+        if !self.provider.iter().any(|p| p.0 == "provid") {
+            let _ = write!(o, " provid=\"{NOBODY}\"");
+        }
+        for (k, v) in &self.provider {
+            let _ = write!(o, " {k}=\"{}\"", in_attribute(v));
+        }
         // The norm has the last one without a prefix.
         for (k, t) in [("o:suggestedsigner", &self.name), ("o:suggestedsigner2", &self.title), ("o:suggestedsigneremail", &self.email), ("signinginstructions", &self.instructions)] {
             if !t.is_empty() {
@@ -109,6 +124,7 @@ impl SignatureLine {
             instructions: text("signing-instructions"),
             show_date: get("show-sign-date").as_deref() == Some("true"),
             comments: get("can-add-comment").as_deref() == Some("true"),
+            provider: vec![],
         }
     }
     pub fn odf(&self) -> String {
@@ -269,8 +285,13 @@ mod tests {
     #[test]
     fn there_and_back() {
         let l = SignatureLine { name: "Ann \"A\" <Example>".into(), title: "Director & co".into(), email: "ann@example.org".into(), instructions: "Read it\nand sign".into(), show_date: false, comments: true, ..Default::default() };
-        let t = Tree::read(format!("<v:shape xmlns:v=\"v\">{}</v:shape>", l.vml()).as_bytes()).unwrap();
-        assert_eq!(SignatureLine::of_shape(&t.root).unwrap(), l);
+        let back = |l: &SignatureLine| SignatureLine::of_shape(&Tree::read(format!("<v:shape xmlns:v=\"v\">{}</v:shape>", l.vml()).as_bytes()).unwrap().root).unwrap();
+        assert_eq!(back(&l), l);
+        assert!(l.vml().contains(NOBODY));
+        // The one of another program stays its own.
+        let own = SignatureLine { provider: vec![("provid", "{0123ABCD-0000-0000-0000-000000000001}".into()), ("sigprovurl", "https://example.org/?a&b".into()), ("addlxml", "<a b=\"1\"/>".into())], ..l.clone() };
+        assert_eq!(back(&own), own);
+        assert!(!own.vml().contains(NOBODY));
         let x = l.odf().replace("<loext:signatureline", "<loext:signatureline xmlns:loext=\"l\"");
         let n = crate::xml::Node::read(x.as_bytes()).unwrap();
         assert_eq!(SignatureLine::from_odf(|k| n.attr(k).map(String::from)), l);
@@ -286,7 +307,7 @@ mod tests {
             "id" => "no".into(),
             _ => long.clone(),
         })).unwrap();
-        assert!(l.name.len() == MAX_TEXT && guid(&l.id).is_some());
+        assert!(l.name.len() == MAX_TEXT && l.provider.is_empty() && guid(&l.id).is_some());
         assert_eq!(SignatureLine::from_vml(|_| None), None);
         assert!(l.picture().len() < 20_000);
         let (t, size) = fitted(&l.name, 2340.);

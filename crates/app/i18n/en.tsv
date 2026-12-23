@@ -4818,3 +4818,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	It cannot
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Only OpenDocument files keep versions: first save this one as .odt, .ods, .odp or .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Only the first {} are shown; the others are still in the file
 ¿Borrar la versión del {}?	Delete the version of {}?
+Plegar la sección	Collapse section
+Desplegar la sección	Expand section
+Plegar todas las secciones	Collapse all sections
+Desplegar todas las secciones	Expand all sections
+Plegar o desplegar la sección	Collapse or expand section

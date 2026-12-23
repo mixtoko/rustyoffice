@@ -1536,3 +1536,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Não pode
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Só os documentos OpenDocument guardam versões: salve antes este como .odt, .ods, .odp ou .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Só são mostradas as primeiras {}; as outras continuam no arquivo
 ¿Borrar la versión del {}?	Excluir a versão de {}?
+Plegar la sección	Recolher a seção
+Desplegar la sección	Expandir a seção
+Plegar todas las secciones	Recolher todas as seções
+Desplegar todas las secciones	Expandir todas as seções
+Plegar o desplegar la sección	Recolher ou expandir a seção
