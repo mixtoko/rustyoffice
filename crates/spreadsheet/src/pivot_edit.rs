@@ -253,7 +253,7 @@ impl Editor {
         let part = free(&self.package, "xl/pivotCache/pivotCacheDefinition");
         let records = free(&self.package, "xl/pivotCache/pivotCacheRecords");
         let w = self.package.xml(&workbook).map_err(err)?;
-        let id = w.child("pivotCaches").map_or(0, |p| p.all_items("pivotCache").filter_map(|c| c.num::<u32>("cacheId")).max().map_or(0, |m| m + 1)).max(1);
+        let id = ooxml::parts::free_number(w.child("pivotCaches").iter().flat_map(|p| p.all_items("pivotCache")).filter_map(|c| c.num::<u32>("cacheId")).map(i64::from), 1, i32::MAX as i64) as u32;
         add_part(&mut self.package, &workbook, &part, Vec::new(), "pivotCacheDefinition", &format!("{KIND}.pivotCacheDefinition+xml")).map_err(err)?;
         let rid = self.package.relationships(&workbook).iter().find(|(_, r)| r.target.eq_ignore_ascii_case(&part)).map(|(k, _)| k.clone()).unwrap_or_default();
         let rr = add_part(&mut self.package, &part, &records, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?;

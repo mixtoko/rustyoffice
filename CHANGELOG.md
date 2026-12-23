@@ -10,6 +10,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- Adding a sheet, a list or a number format to a file that already uses the highest number there is gave it a wrong one.
 - **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
   where they were, next to other data.
 - **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.

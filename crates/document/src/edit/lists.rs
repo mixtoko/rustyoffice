@@ -165,12 +165,12 @@ impl Editor {
             let linked = |i: usize| level_of(x, None, i).and_then(|l| val(&l, "pStyle"));
             read_levels(x, None) == levels && (0..9).all(|i| linked(i) == headings.iter().find(|h| h.0 == i).map(|h| h.1.clone()))
         });
-        let highest = |a: &Tree, tag: &str, id: &str| a.root.elems().filter(|x| x.is(tag)).filter_map(|x| x.attr(id)?.parse::<i64>().ok()).max();
+        let free = |a: &Tree, tag: &str, id: &str, first: i64| ooxml::parts::free_number(a.root.elems().filter(|x| x.is(tag)).filter_map(|x| x.attr(id)?.parse().ok()), first, i32::MAX as i64);
         let pre = a.root.prefix().to_string();
         let abs = match same.and_then(|x| x.attr("abstractNumId")) {
             Some(id) => id,
             None => {
-                let id = highest(a, "abstractNum", "abstractNumId").unwrap_or(-1) + 1;
+                let id = free(a, "abstractNum", "abstractNumId", 0);
                 let mut x = a.from_text(&format!("<{pre}:abstractNum xmlns:{pre}=\"{W}\" {pre}:abstractNumId=\"{id}\"><{pre}:multiLevelType {pre}:val=\"multilevel\"/></{pre}:abstractNum>"));
                 for (i, l) in levels.iter().enumerate().take(9) {
                     let before = former[i].as_ref();
@@ -268,7 +268,7 @@ impl Editor {
                 id.to_string()
             }
         };
-        let n = highest(a, "num", "numId").unwrap_or(0).max(0) + 1;
+        let n = free(a, "num", "numId", 1);
         let start = levels.first().map_or(1, |l| l.start);
         let starts = if restart { format!("<{pre}:lvlOverride {pre}:ilvl=\"0\"><{pre}:startOverride {pre}:val=\"{start}\"/></{pre}:lvlOverride>") } else { String::new() };
         let x = a.from_text(&format!("<{pre}:num xmlns:{pre}=\"{W}\" {pre}:numId=\"{n}\"><{pre}:abstractNumId {pre}:val=\"{abs}\"/>{starts}</{pre}:num>"));
