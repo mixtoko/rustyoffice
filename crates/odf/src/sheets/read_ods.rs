@@ -73,9 +73,11 @@ pub(super) const MANY_ROWS: u32 = 4096;
 /// Empty cells written with the format of their column, in a row and in all: beyond, the columns
 /// keep it down to the last row.
 const MAX_INHERITED: (u32, u64) = (1024, 500_000);
-/// Written by this program.
-fn is_own(meta: &[u8]) -> bool {
-    memchr::memmem::find(meta, b"<meta:generator>RustyOffice<").is_some()
+/// Written by this program, and whether it was up to 0.5.0, which did not say its version.
+pub(super) fn is_own(meta: &[u8]) -> (bool, bool) {
+    let k = b"<meta:generator>RustyOffice";
+    let next = memchr::memmem::find(meta, k).and_then(|i| meta.get(i + k.len()));
+    (matches!(next, Some(b'<' | b'/')), next == Some(&b'<'))
 }
 fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
     match read_with(b, structured, None) {
@@ -109,7 +111,7 @@ fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods
         if q.exists("styles.xml") && q.with_part("styles.xml", |r| x.document(r, Part::Styles)).is_err() {
             x.warning("Los estilos estaban dañados: se usan los de por defecto.");
         }
-        x.own = q.part("meta.xml").is_ok_and(|b| is_own(&b));
+        (x.own, x.escaped_already) = q.part("meta.xml").map_or((false, false), |b| is_own(&b));
         let r = q.with_part("content.xml", |r| x.document(r, Part::Content));
         if x.measure {
             return Err(MEASURE.into());
@@ -127,7 +129,7 @@ fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods
         if !b[begin..].starts_with(b"<") && !b.starts_with(&[0xEF, 0xBB, 0xBF]) {
             return Err("No es una hoja de cálculo de OpenDocument.".into());
         }
-        x.own = is_own(b);
+        x.own = is_own(b).0;
         let r = x.document(b, Part::Flat);
         if x.measure {
             return Err(MEASURE.into());
@@ -181,6 +183,8 @@ struct Ods {
     tables: usize,
     /// Empty cells written because their column has a format.
     inherited: u64,
+    /// Our files up to 0.5.0 had the texts with the `_x000D_` of Excel as they came: they are left so.
+    escaped_already: bool,
     /// Named styles (`office:styles`), by `family/name`.
     common: HashMap<String, Node>,
     /// Automatic styles of `content.xml`.
@@ -1982,7 +1986,7 @@ impl Ods {
         if c.kind != Kind::Blank {
             o.push_str("<v>");
             if c.kind == Kind::Str {
-                xml_escape(o, &ooxml::escape_x(&c.v));
+                xml_escape(o, &c.v);
             } else {
                 o.push_str(&c.v);
             }
@@ -2121,7 +2125,7 @@ impl Ods {
                 }
                 if formula {
                     x.kind = Kind::Str;
-                    x.v.push_str(t);
+                    x.v.push_str(&self.escape_x(t));
                 } else if !t.is_empty() || a.kind == "string" && a.string.is_some() {
                     if a.kind.is_empty() && t.is_empty() {
                         return false;
@@ -2137,12 +2141,18 @@ impl Ods {
         formula || x.kind != Kind::Blank || !c.text.is_empty()
     }
 
+    /// A text for the XLSX, where what looks like an escape of Excel has to say that it is not.
+    fn escape_x<'t>(&self, t: &'t str) -> std::borrow::Cow<'t, str> {
+        if self.escaped_already { t.into() } else { ooxml::escape_x(t) }
+    }
     fn string(&mut self, t: &str, runs: &[(usize, usize, String)]) -> u32 {
+        let older = self.escaped_already;
+        let escape_x = |t| if older { std::borrow::Cow::Borrowed(t) } else { ooxml::escape_x(t) };
         let styled_runs: Vec<(usize, usize, String)> = runs.iter().filter_map(|(a, b, e)| Some((*a, *b, self.rpr(e)?))).collect();
         if styled_runs.is_empty() {
             return self.sst.index(t, |o| {
                 o.push_str("<si><t xml:space=\"preserve\">");
-                xml_escape(o, &ooxml::escape_x(t));
+                xml_escape(o, &escape_x(t));
                 o.push_str("</t></si>");
             });
         }
@@ -2153,7 +2163,7 @@ impl Ods {
                 xml.push_str("<r>");
                 xml.push_str(rpr.unwrap_or(""));
                 xml.push_str("<t xml:space=\"preserve\">");
-                xml_escape(xml, &ooxml::escape_x(s));
+                xml_escape(xml, &escape_x(s));
                 xml.push_str("</t></r>");
             }
         };
@@ -2723,7 +2733,7 @@ impl Ods {
             let controls = Self::placed_controls(&mut h);
             if !h.comments.is_empty() || !controls.is_empty() {
                 notes += 1;
-                let (c, mut v) = comments_xml(&h.comments);
+                let (c, mut v) = comments_xml(&h.comments, |t| self.escape_x(t));
                 if !controls.is_empty() {
                     v.truncate(v.len() - "</xml>".len());
                     v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
@@ -3819,7 +3829,7 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
 }
 
 /// Comments and their VML drawing (Excel does not show comments without it).
-fn comments_xml(v: &[(u32, u32, String, String, bool)]) -> (String, String) {
+fn comments_xml<'a>(v: &'a [(u32, u32, String, String, bool)], escape_x: impl Fn(&'a str) -> std::borrow::Cow<'a, str>) -> (String, String) {
     let mut authors: Vec<&str> = vec![];
     let mut list = String::new();
     let mut vml = String::from("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/><v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>");
@@ -3833,7 +3843,7 @@ fn comments_xml(v: &[(u32, u32, String, String, bool)]) -> (String, String) {
         };
         let mut r = String::new();
         cell(&mut r, *f, *c);
-        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&ooxml::escape_x(text))));
+        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&escape_x(text))));
         vml.push_str(&format!(
             "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
             1025 + i,
