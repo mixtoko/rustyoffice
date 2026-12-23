@@ -13,7 +13,7 @@ pub(crate) const WORKBOOK: &[&str] = &[
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
 /// What a sheet copy does not take along: it points to parts that cannot be shared.
-const NOT_COPIED: &[&str] = &["oleObjects", "controls", "tableParts", "webPublishItems"];
+const NOT_COPIED: &[&str] = &["controls", "tableParts", "webPublishItems"];
 const AREA: &str = "_xlnm.Print_Area";
 
 impl Editor {
@@ -217,7 +217,7 @@ impl Editor {
                 },
             )
             .map_err(err)?;
-            let part = (1..).map(|k| format!("xl/worksheets/sheet{k}.xml")).find(|p| !s.package.exists(p)).unwrap_or_default();
+            let part = crate::structure::free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
             let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), lost };

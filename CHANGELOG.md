@@ -16,6 +16,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
+  file, and a new sheet could get those of the old one. Undoing brings everything back.
 - Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
 - A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
 - Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
@@ -70,6 +72,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Embedded objects** are kept in ODT, ODP and ODG too, and from one format to another. Opening a document does not wait for the
   pictures of the objects of LibreOffice: each one is drawn when it is seen, and the original is kept. An object copied in a text is
   pasted as an object in another text or a slide.
+- **RustyCalc can have objects inside too**: Insert > Object puts a text, a presentation, a drawing or another sheet over the cells,
+  new or from a file, and they are kept in XLSX and ODS. Copied cells or a table are pasted in a text, a slide or a sheet as an
+  embedded sheet (Edit > Paste as Embedded Sheet).
 
 ### Changed
 - **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page

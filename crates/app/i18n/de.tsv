@@ -4676,6 +4676,8 @@ Celdas enteras	Ganze Zellen
 En las fórmulas	In Formeln
 Celdas enteras o en las fórmulas	Ganze Zellen oder in Formeln
 relleno::Patrón	Muster
+no hay celdas ni una tabla en el portapapeles	die Zwischenablage enthält weder Zellen noch eine Tabelle
+Pegar como hoja incrustada	Als eingebettete Tabelle einfügen
 Ver las filas de este valor	Zeilen dieses Werts anzeigen
 Fondo de los datos	Hintergrund der Daten
 Mostrar en la leyenda	In der Legende anzeigen

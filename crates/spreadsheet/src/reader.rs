@@ -555,7 +555,7 @@ impl ReadState<'_> {
     }
     fn sheet(&self, p: &mut Package, part: &str, h: &mut Sheet) -> Result<(), Error> {
         let (mut drawing, mut logos) = (None, None);
-        let (mut notes, mut controls) = (None, None);
+        let (mut notes, mut controls, mut objects) = (None, None, None);
         let mut tables = vec![];
         p.with_part(part, |r| {
             let mut l = Reader::new(r)?;
@@ -732,10 +732,11 @@ impl ReadState<'_> {
                                     h.warnings.push("regla de formato condicional no compatible".into());
                                 }
                             }
-                            b"oleObjects" => h.warnings.push("controles u objetos incrustados no visibles".into()),
+                            b"oleObjects" => objects = Some(n),
                             b"controls" => controls = Some(n),
                             // As Excel wraps them.
                             b"AlternateContent" if n.find("controls").is_some() => controls = Some(n),
+                            b"AlternateContent" if n.find("oleObjects").is_some() => objects = Some(n),
                             b"legacyDrawing" => notes = n.rel("id").map(String::from),
                             _ => {}
                         }
@@ -754,8 +755,22 @@ impl ReadState<'_> {
         if let Some(id) = logos {
             h.print.logos = Arc::new(crate::logos::read(p, &mut self.logos.borrow_mut(), &self.rels, &id));
         }
-        if let Some(r) = notes.and_then(|i| self.rels.get(&i)).filter(|r| !r.external) {
+        let drawn = notes.and_then(|i| self.rels.get(&i)).filter(|r| !r.external);
+        if let Some(r) = drawn {
             h.controls = Arc::new(ooxml::form_controls::read(p, &r.target, &self.rels, controls.as_ref()).unwrap_or_default());
+        }
+        if let Some(n) = objects {
+            let found = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n, &mut self.pictures.borrow_mut());
+            let v = found.objects;
+            if found.missed {
+                h.warnings.push("controles u objetos incrustados no visibles".into());
+            }
+            let all = Arc::make_mut(&mut h.controls);
+            let mixed = !all.is_empty() && !v.is_empty();
+            all.extend(v);
+            if let Some(r) = drawn.filter(|_| mixed) {
+                ooxml::sheet_objects::sort(p, &r.target, all);
+            }
         }
         // The ActiveX ones are not among them.
         if let Some(n) = controls {
