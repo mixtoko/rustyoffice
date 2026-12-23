@@ -287,7 +287,7 @@ fn key(cmds: &[Command], o: (f32, f32), radius: f32, kind: Kind, from: &mut Vec<
                 for g in f.fill.iter().filter_map(|f| f.stops()).flatten() {
                     (g.0.to_bits(), g.1, g.2.to_bits()).hash(s);
                 }
-                f.stroke.map(|t| (len(s, t.thickness), t.color, t.alpha.to_bits(), format!("{:?}", t.dash))).hash(s);
+                f.stroke.map(|t| (len(s, t.thickness), t.color, t.alpha.to_bits(), t.cap, t.join, format!("{:?}", t.dash))).hash(s);
             }
             Command::Clip { x, y, w, h } => {
                 at(s, *x, *y);

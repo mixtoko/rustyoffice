@@ -53,8 +53,8 @@ fn regional_text(r: Option<Regional>) -> String {
 
 fn every_text(m: u32) -> String {
     match m {
-        0 => "Nunca".into(),
-        1 => "Cada minuto".into(),
+        0 => crate::lang::tr("Nunca").into(),
+        1 => crate::lang::tr("Cada minuto").into(),
         m => trf!("Cada {} minutos", m),
     }
 }

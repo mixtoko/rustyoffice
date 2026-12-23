@@ -151,6 +151,8 @@ const BOTH_SIDES: f32 = 72.;
 const MAX_PAGES: usize = 20_000;
 /// Objects of a cell or a box that its text goes round.
 const MAX_BESIDE: usize = 50;
+/// Rows of a table looked at to know what stays with the paragraph above it: more do not fit a page.
+const MAX_TOGETHER: usize = 300;
 const FIRST: usize = 3;
 
 pub(crate) struct Engine<'a> {
@@ -805,7 +807,7 @@ impl<'a> Engine<'a> {
                     .into_iter()
                     .map(|t| render::Figure {
                         fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(t.tint(c), 1.)),
-                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid }),
+                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }),
                         contours: t.contours,
                     })
                     .collect();
@@ -1203,10 +1205,26 @@ impl<'a> Engine<'a> {
         for (k, b) in std::iter::once(None).chain(rest.iter().map(Some)).take(8).enumerate() {
             match b {
                 Some(Block::Table(t)) => {
-                    let mut t = t.clone();
-                    t.rows.truncate(1);
-                    let row = self.measure_table(&t, w).rows.first().map_or(0., |f| f.height.min(60.));
-                    return (h + row, row);
+                    // Whatever moves to the next page together takes this along: the rows that stay
+                    // with the next one, or the heading with some of the first one under it.
+                    let shown = |f: &&Row| self.doc.show_changes || !f.deleted;
+                    let header = t.rows.iter().filter(shown).take_while(|f| f.header).count();
+                    let together = t.rows.iter().filter(shown).take_while(|f| crate::table::keeps(f)).count();
+                    // Only those are measured: the table may have thousands, and all of them are
+                    // measured again when it is placed.
+                    let rows: Vec<Row> = t.rows.iter().filter(shown).take((header.max(together) + 1).min(MAX_TOGETHER)).cloned().collect();
+                    let header = if header < rows.len() { header } else { 0 };
+                    let group = together > 0 && together < MAX_TOGETHER;
+                    let above = if self.doc.add_spacing { t.space[0] } else { (t.space[0] - current.prop.after).max(0.) };
+                    let t = Table { rows, grid: t.grid.clone(), ..*t };
+                    let t = self.measure_table(&t, w);
+                    let first = t.rows.first().map_or(0., |f| f.height.min(60.));
+                    let group = if group { self.rows_together(&t, 0, &rest[k..]) } else { 0. };
+                    let heading = if header > 0 { t.rows[..header].iter().map(|f| f.height).sum::<f32>() + t.rows[header].height.min(40.) } else { 0. };
+                    let page = (self.floor - self.ceiling) * 0.9;
+                    // One too tall for the page is cut, right under this.
+                    let least = [group, heading].into_iter().filter(|x| h + above + x < page).fold(first, f32::max);
+                    return (h + above + least, least);
                 }
                 Some(Block::Paragraph(q)) => ant = Some(std::mem::replace(&mut current, q)),
                 None => {}
@@ -1231,7 +1249,33 @@ impl<'a> Engine<'a> {
         (h, 0.)
     }
 
-    fn table(&mut self, t: &Table) {
+    /// The height of the rows that stay together from `i` on, with the start of what follows the
+    /// table if the last one stays with it; 0 if none does or they do not fit a page.
+    fn rows_together(&mut self, t: &crate::table::LaidTable, i: usize, rest: &[Block]) -> f32 {
+        let (mut h, max) = (0., (self.floor - self.ceiling) * 0.95);
+        for f in &t.rows[i..] {
+            h += f.height;
+            if h > max {
+                return 0.;
+            }
+            if !f.keep {
+                return h;
+            }
+        }
+        let next = match rest.first() {
+            Some(Block::Paragraph(q)) => {
+                let mut v = vec![];
+                self.stack_paragraph(q, None, None, self.col_width(), f32::INFINITY, &mut v, None);
+                v.iter().filter(|z| !z.floating).take(2).map(|z| z.height).sum()
+            }
+            _ => 0.,
+        };
+        if h + next > max { 0. } else { h + next }
+    }
+
+    /// `follows`: it is under a paragraph that stays with it, which has already looked for the page
+    /// where both fit.
+    fn table(&mut self, t: &Table, follows: bool, rest: &[Block]) {
         // A page break in the first paragraph of the table goes before the table, as in Word
         // and LibreOffice.
         let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first());
@@ -1252,6 +1296,24 @@ impl<'a> Engine<'a> {
         while i < t.rows.len() {
             let stub = self.background() - self.y;
             let mut height = t.rows[i].height;
+            // Looked at once for all those that stay together.
+            if t.rows[i].keep && (i == 0 && !follows || i > 0 && !t.rows[i - 1].keep) && !self.is_blank {
+                let h = self.rows_together(&t, i, rest);
+                if h > stub + 0.1 {
+                    self.page_idx().body.cmds.append(&mut borders);
+                    if self.page_list.len() >= MAX_PAGES {
+                        return;
+                    }
+                    self.next_column();
+                    if repeat_header && i >= header {
+                        for k in 0..header {
+                            self.row(&mut t, k, &mut borders, true);
+                        }
+                        self.is_blank = true;
+                    }
+                    continue;
+                }
+            }
             if i < header {
                 // The heading is not left alone at the bottom.
                 height = header_height + t.rows.get(header).map_or(0., |f| f.height.min(40.));
@@ -1410,7 +1472,7 @@ impl<'a> Engine<'a> {
                     if !self.is_blank {
                         self.y += above;
                     }
-                    self.table(t);
+                    self.table(t, matches!(i.checked_sub(1).map(|k| &b[k]), Some(Block::Paragraph(p)) if p.prop.keep_next), &b[i + 1..]);
                     self.y += below;
                     ant = None;
                 }

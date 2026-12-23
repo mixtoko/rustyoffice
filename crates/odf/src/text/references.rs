@@ -4,7 +4,7 @@ use super::dom::{xml_escape, E};
 use super::model::*;
 use ooxml::bibliography as bib;
 use ooxml::word_fields::words;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
 // ---------- Word ----------
@@ -109,6 +109,51 @@ pub fn index_instruction(x: &Index) -> (String, Option<&'static str>) {
 }
 pub const GALLERIES: [&str; 3] = ["Table of Contents", "Table of Figures", "Bibliographies"];
 
+/// The sequences of the captions, with the level of the heading whose number they carry and the sign
+/// after it.
+pub type Declared = BTreeMap<String, Option<(u8, char)>>;
+
+/// The number of a chapter that starts here, what goes after it and the sequence of a caption, if ODF
+/// can say them: the declaration of the sequence, one for all, has the level and the sign.
+fn chapter_caption<'a>(ins: &'a [Ins], declared: &mut Declared) -> Option<(&'a str, char, &'a Sequence, &'a str, &'a PropC)> {
+    let [Ins::Field { field: Field::ChapterNumber(level), text: above, .. }, Ins::Text { t, .. }, Ins::Field { field: Field::Sequence(s), text, pc }, ..] = ins else { return None };
+    let mut c = t.chars();
+    let sign = c.next().filter(|x| !x.is_alphanumeric() && c.next().is_none() && s.restart.is_some() && !text.contains(*x))?;
+    // One without it, before, says nothing against it.
+    let said = *declared.entry(s.name.clone()).or_default().get_or_insert((*level, sign));
+    (said == (*level, sign)).then_some((above, sign, s, text, pc))
+}
+/// The numbers of chapters that ODF cannot say become what they show.
+pub fn settle_chapters(ins: &mut [Ins], declared: &mut Declared) {
+    for i in 0..ins.len() {
+        let Ins::Field { field: Field::ChapterNumber(_), .. } = &ins[i] else { continue };
+        if chapter_caption(&ins[i..], declared).is_some() {
+            continue;
+        }
+        if let Ins::Field { text, pc, .. } = &ins[i] {
+            ins[i] = Ins::Text { t: text.as_str().into(), style: None, pc: pc.clone() };
+        }
+    }
+}
+/// Those that it can, as a single sequence. None if there are none.
+pub fn join_chapters(ins: &[Ins], declared: &mut Declared) -> Option<Vec<Ins>> {
+    if !ins.iter().any(|i| matches!(i, Ins::Field { field: Field::ChapterNumber(_), .. })) {
+        return None;
+    }
+    let mut v: Vec<Ins> = Vec::with_capacity(ins.len());
+    let mut i = 0;
+    while i < ins.len() {
+        if let Some((above, sign, s, text, pc)) = chapter_caption(&ins[i..], declared) {
+            v.push(Ins::Field { field: Field::Sequence(s.clone()), text: format!("{above}{sign}{text}"), pc: pc.clone() });
+            i += 3;
+        } else {
+            v.push(ins[i].clone());
+            i += 1;
+        }
+    }
+    Some(v)
+}
+
 // ---------- ODF: reading ----------
 
 /// What `text:reference-format` asks for, if Word can.
@@ -137,6 +182,8 @@ fn caption_part(x: &E) -> Option<&'static str> {
 #[derive(Default)]
 pub struct Pointed {
     notes: HashSet<String>,
+    /// The sequences with the number of the chapter: its level and what goes after it.
+    chapters: HashMap<String, (u8, char)>,
     captions: HashMap<String, HashSet<&'static str>>,
 }
 impl Pointed {
@@ -144,6 +191,12 @@ impl Pointed {
         fn walk(e: &E, p: &mut Pointed) {
             for x in e.elems() {
                 match x.n.as_str() {
+                    "text:sequence-decl" => {
+                        let level = x.attr("text:display-outline-level").and_then(|l| l.parse().ok()).filter(|l| (1..=9).contains(l));
+                        if let (Some(l), Some(n)) = (level, x.attr("text:name").and_then(sequence_name)) {
+                            p.chapters.insert(n, (l, x.attr("text:separation-character").and_then(|c| c.chars().next()).unwrap_or('.')));
+                        }
+                    }
                     "text:note-ref" => {
                         p.notes.extend(x.attr("text:ref-name").map(String::from));
                     }
@@ -159,6 +212,9 @@ impl Pointed {
         let mut p = Pointed::default();
         walk(content, &mut p);
         p
+    }
+    pub fn chapter_of(&self, sequence: &str) -> Option<(u8, char)> {
+        self.chapters.get(sequence).copied()
     }
     /// The bookmark a note needs around its reference.
     pub fn note_mark(&self, note: &E) -> Option<String> {
@@ -177,10 +233,12 @@ impl Pointed {
         while let Some((k, name)) = ins.iter().enumerate().find_map(|(k, i)| if let Ins::BookmarkStart(n) = i { Some((k, n.strip_prefix('\u{1}')?.to_string())) } else { None }) {
             ins.remove(k);
             let Some(parts) = self.captions.get(&name) else { continue };
+            // With the number of the chapter and what goes after it.
+            let wide = if matches!(ins.get(k), Some(Ins::Field { field: Field::ChapterNumber(_), .. })) { 3 } else { 1 };
             let mark = |p: &str| (Ins::BookmarkStart(format!("_RefSeq_{name}_{p}")), Ins::BookmarkEnd(format!("_RefSeq_{name}_{p}")));
             // From the end to the start, so that the positions hold.
             if parts.contains("c") {
-                let mut at = k + 1;
+                let mut at = k + wide;
                 let separator = |c: char| matches!(c, ':' | '.' | ' ' | '-' | '–' | '—' | '\u{a0}');
                 while let Some(i) = ins.get(at) {
                     match i {
@@ -210,10 +268,10 @@ impl Pointed {
             let k = if parts.contains("t") { k + 1 } else { k };
             let (n, l) = (parts.contains("n"), parts.contains("l"));
             if l {
-                ins.insert(k + 1, mark("l").1);
+                ins.insert(k + wide, mark("l").1);
             }
             if n {
-                ins.insert(k + 1, mark("n").1);
+                ins.insert(k + wide, mark("n").1);
                 ins.insert(k, mark("n").0);
             }
             if l {

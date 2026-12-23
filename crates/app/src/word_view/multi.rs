@@ -36,7 +36,7 @@ impl WordView {
     pub fn has_ranges(&self) -> bool {
         !self.more().is_empty()
     }
-    fn set_ranges(&mut self, v: Vec<Range>, corner: Option<(usize, f32, f32)>) {
+    pub(super) fn set_ranges(&mut self, v: Vec<Range>, corner: Option<(usize, f32, f32)>) {
         self.multi = Multi { main: self.sel, more: v, corner, count: None };
     }
     /// Another selection starts here, and those there were stay.

@@ -136,6 +136,43 @@ fn several_shapes_are_sized_and_turned_together() {
 }
 
 #[test]
+fn a_dimension_line_and_the_finish_of_a_line() {
+    use crate::ui::dialog::Act;
+    use crate::ui::impress::stroke::DrawCmd as T;
+    use ooxml::drawing_scale::{MeasurePlace, Unit};
+    let mut b = drawing();
+    let run = |b: &mut Bench, c: T| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(c))));
+    run(&mut b, T::MeasureTool);
+    drag_with(&mut b, (100., 300.), (300., 300.), Mods::default());
+    let id = vd(&mut b).sel[0];
+    run(&mut b, T::MeasureDialog);
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(14, "1");
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.app.dialog_action(Act::Choose(12, 1));
+    b.app.dialog_action(Act::Choose(13, 2));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let m = shape(&mut b, id).measure.unwrap();
+    assert_eq!((m.decimals, m.unit, m.place, m.show_unit), (0, Some(Unit::Mm), MeasurePlace::Below, true));
+    // It is taken where it is seen, not over what it measures.
+    let f = shape(&mut b, id);
+    assert!(crate::ui::impress::mouse::over(&f, 200., 300. - 28.3, 3.) && !crate::ui::impress::mouse::over(&f, 200., 300., 3.));
+    b.key(Key::Char('z'), true);
+    assert_eq!(shape(&mut b, id).measure, Some(Default::default()));
+    // Of the line itself: its ends, its corners and a smaller head.
+    vd(&mut b).sel = vec![id];
+    run(&mut b, T::LineDialog);
+    b.paint();
+    b.app.dialog_action(Act::Choose(18, 0));
+    b.app.dialog_action(Act::Choose(19, 1));
+    b.app.dialog_action(Act::Choose(20, 1));
+    b.app.dialog_action(Act::Accept);
+    let x = slide(&mut b);
+    assert!(x.contains(" cap=\"rnd\"") && x.contains("<a:round/>") && x.contains("<a:tailEnd type=\"triangle\" w=\"sm\" len=\"sm\"/>") && x.contains("<a:headEnd type=\"triangle\" w=\"lg\" len=\"lg\"/>"), "{x}");
+}
+
+#[test]
 fn line_and_area_dialogs() {
     use crate::ui::dialog::Act;
     use presentation::{FillLook, Gradient, LineLook, Spread};

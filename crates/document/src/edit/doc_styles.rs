@@ -160,6 +160,9 @@ pub struct StyleInfo {
     pub own: bool,
     pub default: bool,
     pub data: StyleProps,
+    /// All of its format, with what it inherits.
+    pub para: PropP,
+    pub letters: PropC,
 }
 
 impl Editor {
@@ -276,7 +279,7 @@ impl Editor {
             };
             let next = val(s, "next").filter(|x| *x != id).unwrap_or_default();
             let data = StyleProps::from_props(name, &p, &c, val(s, "basedOn").unwrap_or_default(), next);
-            v.push(StyleInfo { own, default: id == default, id, character, uses: u, data });
+            v.push(StyleInfo { own, default: id == default, id, character, uses: u, data, para: p, letters: c });
         }
         // The usual ones, even if the document does not have them.
         for (k, to_view, pp, rp) in super::STYLES {
@@ -292,7 +295,7 @@ impl Editor {
             if let Some(q) = x.child("rPr") {
                 e.apply_char(&mut c, q);
             }
-            v.push(StyleInfo { id: format!("+{k}"), character: false, uses: 0, own: false, default: false, data: StyleProps::from_props(to_view.to_string(), &p, &c, default.clone(), String::new()) });
+            v.push(StyleInfo { id: format!("+{k}"), character: false, uses: 0, own: false, default: false, data: StyleProps::from_props(to_view.to_string(), &p, &c, default.clone(), String::new()), para: p, letters: c });
         }
         v
     }
@@ -421,129 +424,82 @@ impl Editor {
 
     /// Changes a style: only what differs from what it already had is written.
     pub fn modify_style(&mut self, sel: Selection, id: &str, new: &StyleProps) -> R<Selection> {
+        let before = self.list_styles().into_iter().find(|x| x.id == id).ok_or("no existe ese estilo")?;
+        let a = &before.data;
+        let mut c = vec![];
+        if new.font != a.font && !new.font.trim().is_empty() {
+            c.push(CharFormat::Font(new.font.trim().to_string()));
+        }
+        if (new.size - a.size).abs() > 0.01 {
+            c.push(CharFormat::Size(new.size));
+        }
+        if new.color != a.color {
+            c.push(CharFormat::Color(new.color));
+        }
+        if new.bold != a.bold {
+            c.push(CharFormat::Bold(new.bold));
+        }
+        if new.italic != a.italic {
+            c.push(CharFormat::Italic(new.italic));
+        }
+        let to = PropP {
+            align: new.align,
+            left: new.left,
+            right: new.right,
+            first_line: new.first_line,
+            before: new.before.max(0.),
+            after: new.after.max(0.),
+            line_spacing: new.line_spacing,
+            ..before.para.clone()
+        };
+        self.change_style(sel, id, [&new.name, &new.based, &new.next], &ParaChange::between(&before.para, &to), &c)
+    }
+    /// Gives a style another name, base and next style (empty for itself), and changes its format.
+    pub fn change_style(&mut self, sel: Selection, id: &str, [name, based, next]: [&str; 3], p: &ParaChange, c: &[CharFormat]) -> R<Selection> {
         let id = if id.starts_with('+') { self.style_id(id)? } else { id.to_string() };
         let before = self.list_styles().into_iter().find(|x| x.id == id).ok_or("no existe ese estilo")?;
-        if new.based == id || !new.based.is_empty() && self.style_chain(&new.based).iter().any(|x| *x == id) {
+        if based == id || !based.is_empty() && self.style_chain(based).iter().any(|x| *x == id) {
             return Err("Un estilo no puede basarse en sí mismo".into());
         }
-        let a = &before.data;
-        let character = before.character;
+        let (a, character) = (&before.data, before.character);
         self.step(sel, false, |e| {
-            let (i, root, k, mut s) = e.style_elem(&id)?;
-            let pre = s.prefix().to_string();
-            let child = |e: &mut Editor, s: &mut Elem, n: &str, at: &[(&str, &str)]| {
+            let (_, root, k, mut s) = e.style_elem(&id)?;
+            // What is written takes the prefix of this part.
+            let main = std::mem::replace(&mut e.pre, s.prefix().to_string());
+            let child = |e: &mut Editor, s: &mut Elem, n: &str, v: &str| {
                 s.remove(n);
-                let x = e.styles_xml(i, &format!("<w:{n} {}/>", at.iter().map(|(k, v)| format!("w:{k}=\"{}\"", ooxml::tree::escape(v))).collect::<Vec<_>>().join(" ")));
+                let x = e.e(n, &[("val", v)]);
                 insert(s, x, STYLE_ORDER);
             };
-            if new.name.trim() != a.name && !new.name.trim().is_empty() {
-                child(e, &mut s, "name", &[("val", new.name.trim())]);
+            let name = name.trim();
+            if name != a.name && !name.is_empty() {
+                child(e, &mut s, "name", name);
             }
-            if new.based != a.based {
-                if new.based.is_empty() {
+            if based != a.based {
+                if based.is_empty() {
                     s.remove("basedOn");
                 } else {
-                    child(e, &mut s, "basedOn", &[("val", &new.based)]);
+                    child(e, &mut s, "basedOn", based);
                 }
             }
-            if new.next != a.next && !character {
-                let v = if new.next.is_empty() { id.clone() } else { new.next.clone() };
-                child(e, &mut s, "next", &[("val", &v)]);
+            if next != a.next && !character {
+                child(e, &mut s, "next", if next.is_empty() { &id } else { next });
             }
-            // Character properties.
-            let mut r = s.child("rPr").cloned().unwrap_or_else(|| e.styles_xml(i, "<w:rPr/>"));
-            let set = |e: &mut Editor, r: &mut Elem, names: &[&str], at: &[(&str, String)]| {
-                for n in names {
-                    r.remove(n);
-                    let x = e.styles_xml(i, &format!("<w:{n} {}/>", at.iter().map(|(k, v)| format!("w:{k}=\"{}\"", ooxml::tree::escape(v))).collect::<Vec<_>>().join(" ")));
-                    insert(r, x, R_ORDER);
+            let mut part = |e: &mut Editor, n: &str, change: &mut dyn FnMut(&mut Editor, &mut Elem)| {
+                let mut x = s.child(n).cloned().unwrap_or_else(|| e.e(n, &[]));
+                change(e, &mut x);
+                s.remove(n);
+                if x.elems().next().is_some() {
+                    insert(&mut s, x, STYLE_ORDER);
                 }
             };
-            let on = |b: bool| if b { "1".to_string() } else { "0".to_string() };
-            if new.font != a.font && !new.font.trim().is_empty() {
-                let f = new.font.trim().to_string();
-                set(e, &mut r, &["rFonts"], &[("ascii", f.clone()), ("hAnsi", f.clone()), ("eastAsia", f.clone()), ("cs", f)]);
+            if !c.is_empty() {
+                part(e, "rPr", &mut |e, r| e.character(r, c));
             }
-            if (new.size - a.size).abs() > 0.01 {
-                let t = ((new.size * 2.).round().clamp(2., 3276.) as i32).to_string();
-                set(e, &mut r, &["sz", "szCs"], &[("val", t)]);
+            if !character && !p.is_empty() {
+                part(e, "pPr", &mut |e, q| e.change_ppr(q, p, &before.para));
             }
-            if new.color != a.color {
-                set(e, &mut r, &["color"], &[("val", new.color.map_or("auto".into(), |c| format!("{c:06X}")))]);
-            }
-            if new.bold != a.bold {
-                set(e, &mut r, &["b", "bCs"], &[("val", on(new.bold))]);
-            }
-            if new.italic != a.italic {
-                set(e, &mut r, &["i", "iCs"], &[("val", on(new.italic))]);
-            }
-            s.remove("rPr");
-            if r.elems().next().is_some() {
-                insert(&mut s, r, STYLE_ORDER);
-            }
-            // Paragraph properties.
-            if !character {
-                let mut q = s.child("pPr").cloned().unwrap_or_else(|| e.styles_xml(i, "<w:pPr/>"));
-                let tw = |v: f32| ((v * 20.).round() as i32).to_string();
-                let set = |e: &mut Editor, q: &mut Elem, n: &str, at: &[(&str, String)]| {
-                    let mut x = q.child(n).cloned().unwrap_or_else(|| e.styles_xml(i, &format!("<w:{n}/>")));
-                    q.remove(n);
-                    for (k, v) in at {
-                        x.set_attr(&format!("{pre}:{k}"), v);
-                    }
-                    insert(q, x, PPR_ORDER);
-                };
-                if new.align != a.align {
-                    let k = match new.align {
-                        Align::Left => "left",
-                        Align::Center => "center",
-                        Align::Right => "right",
-                        Align::Justified => "both",
-                    };
-                    q.remove("jc");
-                    set(e, &mut q, "jc", &[("val", k.into())]);
-                }
-                if new.left != a.left || new.right != a.right || new.first_line != a.first_line {
-                    let mut x = q.child("ind").cloned().unwrap_or_else(|| e.styles_xml(i, "<w:ind/>"));
-                    for k in ["start", "end", "firstLine", "hanging", "firstLineChars", "hangingChars", "leftChars", "rightChars", "startChars", "endChars"] {
-                        x.remove_attr(k);
-                    }
-                    q.remove("ind");
-                    x.set_attr(&format!("{pre}:left"), &tw(new.left));
-                    x.set_attr(&format!("{pre}:right"), &tw(new.right));
-                    if new.first_line < 0. {
-                        x.set_attr(&format!("{pre}:hanging"), &tw(-new.first_line));
-                    } else {
-                        x.set_attr(&format!("{pre}:firstLine"), &tw(new.first_line));
-                    }
-                    insert(&mut q, x, PPR_ORDER);
-                }
-                let mut sp: Vec<(&str, String)> = vec![];
-                if new.before != a.before {
-                    sp.push(("before", tw(new.before.max(0.))));
-                    sp.push(("beforeAutospacing", "0".into()));
-                }
-                if new.after != a.after {
-                    sp.push(("after", tw(new.after.max(0.))));
-                    sp.push(("afterAutospacing", "0".into()));
-                }
-                if new.line_spacing != a.line_spacing {
-                    let (l, rule) = match new.line_spacing {
-                        LineRule::Multiple(m) => (((m * 240.).round().max(1.) as i32).to_string(), "auto"),
-                        LineRule::AtLeast(m) => (tw(m.max(1.)), "atLeast"),
-                        LineRule::Exact(m) => (tw(m.max(1.)), "exact"),
-                    };
-                    sp.push(("line", l));
-                    sp.push(("lineRule", rule.into()));
-                }
-                if !sp.is_empty() {
-                    set(e, &mut q, "spacing", &sp);
-                }
-                s.remove("pPr");
-                if q.elems().next().is_some() {
-                    insert(&mut s, q, STYLE_ORDER);
-                }
-            }
+            e.pre = main;
             e.subst(root, k, 1, vec![Child::E(s)]);
             Ok(sel)
         })

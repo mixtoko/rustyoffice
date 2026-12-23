@@ -100,7 +100,7 @@ mod tests {
             }
             assert_eq!((read(""), read("cm"), read("1 m"), read("x")), (None, None, None, None));
             assert_eq!(label("Ancho (cm)"), crate::lang::tr("Ancho (cm)").replace("(cm)", &format!("({name})")));
-            assert!(label("Ancho (cm; vacío: automático)").contains(&format!("({name}; ")));
+            assert!(label("Ancho (cm o %; vacío: automático)").contains(&format!("({name} ")));
             assert!(label("Separación (mm)").ends_with(&format!("({name})")));
             assert_eq!(label("Ancho"), "Ancho");
             // Not touched, the exact value and not the one shown.

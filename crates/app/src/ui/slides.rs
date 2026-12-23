@@ -543,7 +543,7 @@ impl App {
         if let Some(r) = self.link_click(x, y) {
             return r;
         }
-        if self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some()) {
+        if self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some() || p.extra.no_click) {
             return None;
         }
         self.move_show(1)
@@ -579,14 +579,14 @@ impl App {
     }
     /// The pointer should be hidden over the show.
     pub(super) fn show_cursor_hidden(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.laser || p.moved_at.elapsed() >= CURSOR_IDLE) && (p.separate || !p.console.visible))
+        self.show.as_ref().is_some_and(|p| p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.laser || p.extra.hides_pointer(p.moved_at.elapsed() >= CURSOR_IDLE)) && (p.separate || !p.console.visible))
     }
     /// When something has to change by itself: the console clock or hiding the pointer.
     pub(super) fn show_next_tick(&self) -> Option<Instant> {
         let p = self.show.as_ref()?;
         let now = Instant::now();
         let clock = p.with_console().then(|| p.console.next_tick(now));
-        let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
+        let cursor = (p.extra.pointer == Default::default() && !self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
         let clip = p.media.next().into_iter().chain(p.sound.next()).min();
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
         [clock, cursor, only, clip, p.extra.next_tick(), p.abandoned_at()].into_iter().flatten().min()

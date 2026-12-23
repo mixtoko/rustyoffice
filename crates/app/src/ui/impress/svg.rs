@@ -33,7 +33,6 @@ fn n(v: f32) -> String {
 fn dash_attr(p: Dash, g: f32) -> String {
     match p {
         Dash::Solid => String::new(),
-        Dash::Round => " stroke-linecap=\"round\" stroke-linejoin=\"round\"".into(),
         Dash::Points => format!(" stroke-dasharray=\"{} {}\"", n(g), n(g * 2.)),
         Dash::Dashed => format!(" stroke-dasharray=\"{} {}\"", n(g * 4.), n(g * 3.)),
         Dash::Pattern(v) => format!(" stroke-dasharray=\"{}\"", v.iter().map(|k| n(g * *k as f32)).collect::<Vec<_>>().join(" ")),
@@ -174,7 +173,7 @@ pub(super) fn from_page(p: &Page) -> String {
                     }
                 };
                 let stroke = match f.stroke {
-                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\"{}", color(t.color), n(t.alpha), n(t.thickness), dash_attr(t.dash, t.thickness)),
+                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"{}\" stroke-linecap=\"{}\"{}", color(t.color), n(t.alpha), n(t.thickness), ["miter", "round", "bevel"][t.join as usize], ["butt", "round", "square"][t.cap as usize], if t.cap == render::LineCap::Flat || t.dash == Dash::Solid { dash_attr(t.dash, t.thickness) } else { format!(" stroke-dasharray=\"{}\"", t.dashes(t.thickness).into_iter().map(n).collect::<Vec<_>>().join(" ")) }),
                     None => String::new(),
                 };
                 let _ = writeln!(s, "<path d=\"{}\" fill=\"{fill}\" fill-rule=\"evenodd\"{stroke}/>", path(f));

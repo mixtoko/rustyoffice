@@ -192,6 +192,34 @@ fn caption_and_table_of_figures_from_menu() {
     assert!(t.iter().any(|x| x == "Tabla 1: Ventas\t1"), "{t:?}");
 }
 
+/// A label of one's own stays in the list, and the next caption is written as the last one.
+#[test]
+fn captions_of_ones_own() {
+    let mut b = bench();
+    b.app.writer_layout_cmd(Am::Legend);
+    set(&mut b, 1, "Costa");
+    set(&mut b, 3, "Mapa 2");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some(), "the number is not of the label");
+    set(&mut b, 3, "Mapa");
+    set(&mut b, 5, " - ");
+    choose(&mut b, 4, 4);
+    choose(&mut b, 6, 1);
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some(), "no numbered headings");
+    choose(&mut b, 6, 0);
+    accept(&mut b);
+    b.app.writer_layout_cmd(Am::Legend);
+    choose(&mut b, 0, 4);
+    set(&mut b, 1, "Sierra");
+    b.paint();
+    accept(&mut b);
+    let mut t = vec![];
+    document::paragraphs(&vw(&mut b).editor().unwrap().doc.sections[0].blocks, &mut |p| t.push(p.text()));
+    t.retain(|x| x.starts_with("Mapa"));
+    assert_eq!(t, ["Mapa I - Costa", "Mapa II - Sierra"]);
+}
+
 /// Every measure is shown in the unit in use and can be typed in any; the rest does not move.
 #[test]
 fn measures_in_any_unit() {

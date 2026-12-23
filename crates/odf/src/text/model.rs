@@ -298,6 +298,30 @@ pub enum RefShow {
     Direction,
 }
 #[derive(Clone, Debug, PartialEq)]
+pub struct Sequence {
+    pub name: String,
+    /// How its number is written, by Word's name.
+    pub format: &'static str,
+    /// It starts again at each heading of this level.
+    pub restart: Option<u8>,
+}
+/// Word's switches for the number of a field, and their names in lists.
+const NUMBER_SWITCHES: [(&str, &str); 5] = [("ARABIC", "decimal"), ("alphabetic", "lowerLetter"), ("ALPHABETIC", "upperLetter"), ("roman", "lowerRoman"), ("ROMAN", "upperRoman")];
+impl Sequence {
+    pub fn from_word(instr: &str) -> Option<Sequence> {
+        let w = ooxml::word_fields::words(instr);
+        let name = super::docx_read::sequence_name(w.get(1)?)?;
+        let after = |k: &str| w.iter().position(|x| x == k).and_then(|i| w.get(i + 1));
+        let is_upper = |s: &str| s.starts_with(char::is_uppercase);
+        let format = w.windows(2).filter(|p| p[0] == "\\*").find_map(|p| NUMBER_SWITCHES.iter().skip(1).find(|f| f.0.eq_ignore_ascii_case(&p[1]) && is_upper(f.0) == is_upper(&p[1])));
+        Some(Sequence { name, format: format.map_or("decimal", |f| f.1), restart: after("\\s").and_then(|n| n.parse().ok()).filter(|n| (1..=9).contains(n)) })
+    }
+    pub fn word(&self) -> String {
+        let switch = NUMBER_SWITCHES.iter().find(|f| f.1 == self.format).map_or("ARABIC", |f| f.0);
+        format!(" SEQ {} \\* {switch}{} ", self.name, self.restart.map(|n| format!(" \\s {n}")).unwrap_or_default())
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Page,
     /// With a format of its own, by Word's name.
@@ -318,7 +342,10 @@ pub enum Field {
     /// Another property of the document, by Word's name of the field (`properties`).
     Info(&'static str),
     /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
-    Sequence(String),
+    Sequence(Sequence),
+    /// The number of the heading of this level: `STYLEREF 1 \s`. In ODF it goes in the
+    /// `text:sequence` after it.
+    ChapterNumber(u8),
     /// A cross-reference to a bookmark: `REF`, `PAGEREF`, `text:bookmark-ref`.
     Ref { target: String, show: RefShow },
     /// The number of the note inside a bookmark: `NOTEREF`, `text:note-ref`.
@@ -922,6 +949,18 @@ impl Doc {
                 _ => {}
             }, &alone);
         };
+        // The number of a chapter is only in the caption it goes with.
+        let mut declared = Default::default();
+        for s in &mut self.sections {
+            let stories = [&mut s.page.header, &mut s.page.footer].into_iter().flat_map(|h| [&mut h.normal, &mut h.first_line, &mut h.even_pages]).flatten();
+            for b in std::iter::once(&mut s.blocks).chain(stories) {
+                each_block(b, true, &mut |b, _| {
+                    if let Block::P(p) = b {
+                        super::references::settle_chapters(&mut p.ins, &mut declared);
+                    }
+                }, &alone);
+            }
+        }
         for s in &mut self.sections {
             all(&mut s.blocks, &mut settle);
             for h in [&mut s.page.header, &mut s.page.footer] {

@@ -339,6 +339,8 @@ pub struct Run {
 #[derive(Clone, Debug)]
 pub struct Mark {
     pub text: String,
+    /// Where the number itself is in it, in bytes: «1» in «Chapter 1.». Empty for a bullet.
+    pub number: (u16, u16),
     pub prop: Arc<PropC>,
     pub align: Align,
     /// After the marker: tab, or space, or nothing.

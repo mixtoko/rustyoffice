@@ -14,8 +14,6 @@ pub type Color = u32;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Dash {
     Solid,
-    /// Without gaps, with round ends and corners.
-    Round,
     Points,
     Dashed,
     /// Any other: how long each dash and each gap are, in widths of the line.
@@ -247,7 +245,7 @@ impl<'a> Canvas<'a> {
         let g = thickness.max(1.).round();
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let chunk = match p {
-            Dash::Solid | Dash::Round => 0.,
+            Dash::Solid => 0.,
             Dash::Points => g.max(1.),
             Dash::Dashed | Dash::Pattern(_) => g * 3.,
         };

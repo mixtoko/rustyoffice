@@ -153,7 +153,7 @@ const FEATURES: &[Feature] = &[
         let props = CellProps { shading: Some(Some(0xDDEEFF)), vertical: Some(Vertical::Center), header: Some(true), cant_split: Some(true), borders: None };
         e.cell_props(s, &props)?;
         e.cell_borders(s, Sides { top: true, bottom: true, left: true, right: true, rows: true, columns: true }, Some(CellLine { kind: LineKind::Double, width: 1.5, color: 0xAA0000 }))?;
-        e.set_table_props(s, &TableProps { width: Some(300.), align: Align::Center, indent: 0., header: true, rows_split: false })?;
+        e.set_table_props(s, &TableProps { width: Some(300.), share: None, align: Align::Center, indent: 0., header: 1, rows_split: false, whole: false, with_next: false })?;
         e.set_rows_height(s, false, Some((30., true)))?;
         Ok(())
     }),

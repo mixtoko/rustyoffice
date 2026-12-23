@@ -6,7 +6,7 @@
 //! expanded, and there are limits on elements, points and painted area. Patterns, masks and
 //! filters are left out, and a clip path is the rectangle around it.
 use crate::figure::GradientStop;
-use crate::{Color, Command, Dash, Figure, Fonts, Paint, Stroke};
+use crate::{Color, Command, Dash, Figure, Fonts, LineCap, LineJoin, Paint, Stroke};
 use ooxml::xml::Node;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -69,8 +69,8 @@ pub struct Style {
     pub fill_opacity: f64,
     pub stroke_opacity: f64,
     pub dashed: bool,
-    /// Round ends and round corners.
-    pub round: [bool; 2],
+    pub cap: LineCap,
+    pub join: LineJoin,
     visible: bool,
     font: Font,
 }
@@ -86,7 +86,7 @@ struct Font {
 impl Default for Style {
     fn default() -> Style {
         let font = Font { family: "Liberation Sans".into(), size: 16., bold: false, italic: false, anchor: 0. };
-        Style { fill: Some(Fill::Solid(0)), stroke: None, width: 1., opacity: 1., fill_opacity: 1., stroke_opacity: 1., dashed: false, round: [false; 2], visible: true, font }
+        Style { fill: Some(Fill::Solid(0)), stroke: None, width: 1., opacity: 1., fill_opacity: 1., stroke_opacity: 1., dashed: false, cap: LineCap::Flat, join: LineJoin::Miter, visible: true, font }
     }
 }
 pub struct Shape {
@@ -297,8 +297,20 @@ impl<'a> Reader<'a> {
             match k {
                 "fill" => fills = Some(v.to_string()),
                 "stroke" => strokes = Some(v.to_string()),
-                "stroke-linecap" => s.round[0] = v.trim() == "round",
-                "stroke-linejoin" => s.round[1] = v.trim() == "round",
+                "stroke-linecap" => {
+                    s.cap = match v.trim() {
+                        "round" => LineCap::Round,
+                        "square" => LineCap::Square,
+                        _ => LineCap::Flat,
+                    }
+                }
+                "stroke-linejoin" => {
+                    s.join = match v.trim() {
+                        "round" => LineJoin::Round,
+                        "bevel" => LineJoin::Bevel,
+                        _ => LineJoin::Miter,
+                    }
+                }
                 "stroke-width" => {
                     if let Some(w) = length(v) {
                         s.width = w.max(0.);
@@ -974,13 +986,9 @@ pub(crate) fn play(b: &[u8], f: &mut Fonts, w: f64, h: f64) -> Option<Vec<Comman
                     thickness: (s.style.width * s.k * scale).min(1e5) as f32,
                     color,
                     alpha: (s.style.opacity * s.style.stroke_opacity) as f32,
-                    dash: if s.style.dashed {
-                        Dash::Dashed
-                    } else if s.style.round[contours.iter().all(|c| c.1) as usize] {
-                        Dash::Round
-                    } else {
-                        Dash::Solid
-                    },
+                    dash: if s.style.dashed { Dash::Dashed } else { Dash::Solid },
+                    cap: s.style.cap,
+                    join: s.style.join,
                 });
                 if fill.is_some() || stroke.is_some() {
                     o.push(Command::Figure(Box::new(Figure { contours, fill, stroke })));

@@ -378,7 +378,7 @@ fn a_kiosk_and_closed_conversations_are_kept() {
     assert!(s.looping && s.kiosk == Some(60_000));
     let odf = show::to_odp(&s, &|_| None);
     let e = super::dom::read(format!("<office:presentation xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:presentation=\"urn:oasis:names:tc:opendocument:xmlns:presentation:1.0\" xmlns:ro=\"{}\">{odf}</office:presentation>", super::extras::URI).as_bytes()).unwrap();
-    let back = show::from_odp(&e, &[]);
+    let back = show::from_odp(&e, &[], true);
     assert_eq!(back, s, "{odf}");
     assert!(show::pptx_show_pr(&back, 1).contains("<p:kiosk restart=\"60000\"/><p:sldAll/>"));
 

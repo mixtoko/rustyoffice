@@ -1103,6 +1103,8 @@ Ya hay un campo que se llama así	Es gibt bereits ein Feld mit diesem Namen
 tiene un campo calculado en el sitio de una columna	sie hat ein berechnetes Feld an der Stelle einer Spalte
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	Bilder mit abgerundeten Ecken oder einer anderen Form erscheinen in anderen Programmen rechteckig
 las imágenes recortadas con una forma libre quedan rectangulares	mit einer freien Form zugeschnittene Bilder werden rechteckig
+falta lo que separa las celdas	das Trennzeichen zwischen den Zellen fehlt
+los títulos de nivel 1 no están numerados	die Überschriften der Ebene 1 sind nicht nummeriert
 no se pudieron leer los estilos	die Vorlagen konnten nicht gelesen werden
 esa cadena ya tiene demasiados cuadros	diese Kette hat schon zu viele Rahmen
 Al documento le falta su contenido (content.xml).	Dem Dokument fehlt der Inhalt (content.xml).
@@ -1113,7 +1115,6 @@ diapositiva sin formas	Folie ohne Formen
 Son demasiados datos: elige como mucho 200 columnas	Zu viele Daten: Wählen Sie höchstens 200 Spalten
 Son demasiados resultados: caben 20.000	Zu viele Ergebnisse: höchstens 20.000
 falta cerrar unas comillas	ein Anführungszeichen ist nicht geschlossen
-{} tiene {} argumentos	{} hat {} Argumente
 tiene elementos calculados	sie hat berechnete Elemente
 tiene filtros por etiqueta o por valor	sie hat Filter nach Beschriftung oder Wert
 No existe ese escenario	Dieses Szenario gibt es nicht
@@ -1128,6 +1129,15 @@ fila incompleta	unvollständige Zeile
 celda incompleta	unvollständige Zelle
 hoja incompleta	unvollständige Tabelle
 Escribe la fórmula, como =Ventas*0,21	Geben Sie die Formel ein, etwa =Umsatz*0,21
+falta content.xml	content.xml fehlt
+falta /Size	/Size fehlt
+tiene DOCTYPE	enthält ein DOCTYPE
+comentario sin cerrar	Kommentar nicht geschlossen
+CDATA sin cerrar	CDATA nicht geschlossen
+etiqueta sin cerrar	Tag nicht geschlossen
+tabla sin padre	Tabelle ohne übergeordnetes Element
+{} tiene pocos argumentos	{} hat zu wenige Argumente
+{} tiene demasiados argumentos	{} hat zu viele Argumente
 esa imagen no se puede leer	dieses Bild kann nicht gelesen werden
 el objeto es demasiado grande	das Objekt ist zu groß
 el objeto ya no está en el documento	das Objekt ist nicht mehr im Dokument

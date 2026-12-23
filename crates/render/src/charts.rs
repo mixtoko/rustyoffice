@@ -112,7 +112,7 @@ impl D<'_> {
     fn path(&mut self, contours: Vec<(Vec<(f32, f32)>, bool)>, thickness: f32, color: Color, dash: Dash) {
         let contours: Vec<_> = contours.into_iter().filter(|c| c.0.len() > 1).collect();
         if !contours.is_empty() {
-            self.o.push(Command::Figure(Box::new(Figure { contours, fill: None, stroke: Some(crate::Stroke { thickness, color, alpha: 1., dash }) })));
+            self.o.push(Command::Figure(Box::new(Figure { contours, fill: None, stroke: Some(crate::Stroke { thickness, color, alpha: 1., dash, cap: Default::default(), join: Default::default() }) })));
         }
     }
     /// Size of a point (1/72 inch) on this chart, in proportion to its texts.

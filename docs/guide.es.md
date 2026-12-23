@@ -72,7 +72,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Repetir los títulos de una tabla
 
 1. Pon el cursor en la tabla.
-2. Marca «Repetir la primera fila en cada página». **Tabla > Propiedades de la tabla…**
+2. Escribe 1 en «Filas de título, que se repiten en cada página». **Tabla > Propiedades de la tabla…**
 
 ### Rodear una imagen con texto
 

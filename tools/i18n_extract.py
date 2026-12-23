@@ -35,8 +35,9 @@ IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
 OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
-         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs',
-         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs', 'crates/presentation/src/designs.rs', 'crates/presentation/src/edit/stroke.rs']
+         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/line_names.rs', 'crates/presentation/src/edit/sounds.rs',
+         'crates/presentation/src/edit/animations.rs', 'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs',
+         'crates/presentation/src/designs.rs', 'crates/presentation/src/edit/stroke.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
@@ -51,7 +52,7 @@ PALABRAS = {'word', 'numbered'}
 DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
 # `signatures` only writes developer errors: the app says what failed in its own words.
 SIN_MENSAJES = ('app', 'fuzz', 'testdir', 'interop', 'signatures')
-FRASE = re.compile(r'(?i:[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para|son|ese|esa|esta|sin|tiene|tienen|falta|escribe)\b)')
+FRASE = re.compile(r'(?i:[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para|son|ese|esa|esta|sin|tiene|tienen|falta|escribe|por)\b)')
 
 # Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).
 ATAJO = re.compile(r'((Ctrl|Mayús|Alt)\+)+\S+')
@@ -165,6 +166,9 @@ def parece_ui(s):
     t = s.strip()
     if len(t) < 2 or ATAJO.fullmatch(t) or not ESPANOL.search(t):
         return False
+    # A sentence about formulas (a value or =$A$1), not markup.
+    if len(FRASE.findall(t)) > 1 and ' ' in t and not re.search(r'</|/>|="|[\\|]', t) or re.fullmatch(r'\w+ \(Alt\+=\)', t):
+        return True
     # ' > ' is a menu path (File > Save), not markup.
     if any(x in t.replace(' > ', ' ') for x in ('<', '>', '\\', '{', '}', '::', '=', '_', '#', '@')):
         return False
@@ -207,6 +211,10 @@ def rs_de(rutas):
 # Names that go through a function or a table before `word`.
 NOMBRES = [('crates/presentation/src/template.rs', r'\b(?:ph|foot)\(\d, "([^"]+)"|=> "([^"]+)"|\("([A-ZÁ][^"]+)", "\w+"\)'),
            ('crates/odf/src/slides/write_pptx.rs', r'\("\w+", "([A-ZÁ][^"]+)"\)')]
+# Lists of choices with words in lower case, which would pass for identifiers: only the first
+# text of each pair is seen.
+_PARES = r'const (?:OPERATORS|TEXTS|PERIODS|DUPLICATES|ENDS|EMPTY|SPECIAL_CHARS)\b[^=]*=(.*?)\n?\];'
+MINUSCULAS = [('crates/app/src/ui/dialog/conditional.rs', _PARES), ('crates/app/src/ui/dialog/validation.rs', _PARES), ('crates/app/src/ui/writer.rs', _PARES)]
 
 
 def extraer():
@@ -231,6 +239,10 @@ def extraer():
     for rel, patron in NOMBRES:
         for grupos in re.findall(patron, open(os.path.join(RAIZ, rel), encoding='utf-8').read()):
             ui.setdefault(''.join(grupos) if isinstance(grupos, tuple) else grupos, rel)
+    for rel, tabla in MINUSCULAS:
+        for bloque in re.findall(tabla, open(os.path.join(RAIZ, rel), encoding='utf-8').read(), re.S):
+            for s in re.findall(r"""(?:\(|\[|', )"([^"]+)\"""", bloque):
+                ui.setdefault(s, rel)
     for ruta in rs_de(['crates']):
         rel = os.path.relpath(ruta, RAIZ)
         if not rel.startswith(('crates/app/', 'crates/fuzz/')):
