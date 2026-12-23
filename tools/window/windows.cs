@@ -137,6 +137,13 @@ public static class Native {
             Send(i);
         }
     }
+    // With the left button held, in steps, as a hand does.
+    public static void Drag(int x0, int y0, int x1, int y1) {
+        Aware(); SetCursorPos(x0, y0); Thread.Sleep(100);
+        var i = new INPUT { Type = 0 }; i.U.Mouse = new MOUSEINPUT { Flags = 2 }; Send(i);
+        for (int n = 1; n <= 20; n++) { SetCursorPos(x0 + (x1 - x0) * n / 20, y0 + (y1 - y0) * n / 20); Thread.Sleep(20); }
+        i.U.Mouse = new MOUSEINPUT { Flags = 4 }; Send(i);
+    }
     public static void Click(int x, int y) {
         Aware(); SetCursorPos(x, y); Thread.Sleep(60);
         foreach (uint f in new uint[] { 2, 4 }) { var i = new INPUT { Type = 0 }; i.U.Mouse = new MOUSEINPUT { Flags = f }; Send(i); }

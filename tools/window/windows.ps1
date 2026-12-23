@@ -5,7 +5,7 @@
 # Usage: pwsh tools/window/windows.ps1 -Exe rustyoffice.exe -Samples DIR -Out DIR [-Only text]
 #   Out gets a screenshot of each step. Only: just the steps whose name has that text.
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Samples, [Parameter(Mandatory)][string]$Out, [string]$Only = '')
-Set-StrictMode -Version 3
+Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
 $Samples = (Resolve-Path $Samples).Path
@@ -67,13 +67,22 @@ function Start-Office([string[]]$a, [string]$title) {
     $q = @($a | ForEach-Object { "`"$_`"" })
     if ($q.Count) { Start-Process -FilePath $Exe -ArgumentList $q } else { Start-Process -FilePath $Exe }
     $w = Get-Window $title
-    # What is read in another thread, and the dictionaries.
-    Start-Sleep -Milliseconds 1500
+    # What is read in another thread, and the dictionaries: until it has nothing to do.
+    $script:before = -1.0
+    Wait {
+        Start-Sleep -Milliseconds 700
+        $now = (Ours | Measure-Object -Sum { $_.TotalProcessorTime.TotalMilliseconds }).Sum
+        $still = $now - $script:before -lt 20
+        $script:before = $now
+        $still
+    } 20 | Out-Null
     if (-not (Wait { [Native]::GetForegroundWindow() -eq $w.Handle } 3)) {
         Write-Host "::warning::$($script:step): the window did not come to the front by itself"
         [Native]::SetForegroundWindow($w.Handle) | Out-Null
         Start-Sleep -Milliseconds 300
     }
+    # The keyboard that another step chose stays for the next windows.
+    [Native]::UseLayout($w.Handle, '00000409'); Start-Sleep -Milliseconds 300
     $w
 }
 function Gone([double]$seconds = 15) { [bool](Wait { @(Ours).Count -eq 0 } $seconds) }
@@ -129,6 +138,7 @@ function Step([string]$name, [scriptblock]$what) {
     $t = Get-Date
     try { & $what } catch { Check $false "$_ ($($_.InvocationInfo.ScriptLineNumber))" }
     # The next one starts clean.
+    Get-Process notepad, OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     if (@(Ours).Count) {
         Ours | Stop-Process -Force
         Start-Sleep -Milliseconds 500
@@ -254,8 +264,8 @@ Step 'clipboard and save as' {
     $note = Join-Path $Work 'note.txt'
     $from = 'From Notepad: café 12'
     [IO.File]::WriteAllText($note, "$from`r`n")
-    $n = Start-Process notepad -ArgumentList "`"$note`"" -PassThru
-    $nw = Wait { [Native]::Windows(@()) | Where-Object { $_.Title -like '*note*' -and $_.Class -eq 'Notepad' } | Select-Object -First 1 }
+    $n = Start-Process (Join-Path $env:WINDIR 'System32\notepad.exe') -ArgumentList "`"$note`"" -PassThru
+    $nw = Wait { [Native]::Windows(@()) | Where-Object { $_.Class -eq 'Notepad' } | Select-Object -First 1 }
     if (-not $nw) { throw 'Notepad did not open' }
     [Native]::SetForegroundWindow($nw.Handle) | Out-Null; Start-Sleep 1
     Press Ctrl, A; Press Ctrl, C; Start-Sleep -Milliseconds 300
@@ -297,11 +307,18 @@ Step 'clipboard and save as' {
 Step 'sizes' {
     $f = Copy-Sample 'budget.xlsx' 'sizes.xlsx'
     $w = Start-Office $f '*sizes.xlsx*'
-    foreach ($s in @(700, 500), @(1500, 900), @(200, 100)) {
+    # Another program may make it as small as it wants; by hand it has an end (below).
+    foreach ($s in @(200, 100), @(1500, 900), @(700, 500)) {
         [Native]::Place($w.Handle, 40, 40, $s[0], $s[1]); Start-Sleep -Milliseconds 700
         $w = Get-Window '*sizes.xlsx*'
         Check-Painted $w "size $($s[0])x$($s[1])"
     }
+    # The border is just outside of what is painted.
+    $x, $y, $cx, $cy = [Native]::ClientOnScreen($w.Handle)
+    [Native]::Drag($x + $cx + 2, $y + $cy + 2, $x + 100, $y + 60); Start-Sleep -Milliseconds 700
+    $w = Get-Window '*sizes.xlsx*'
+    Check ($w.Width -lt 700 -and $w.Height -lt 500) "its corner is dragged: $($w.Width)x$($w.Height)"
+    Check-Painted $w 'as small as it can be'
     Check ($w.Width -ge 420 -and $w.Height -ge 300) "no smaller than it can be: $($w.Width)x$($w.Height)"
     Press Win, Up; Start-Sleep 1
     if (-not [Native]::IsZoomed($w.Handle)) { [Native]::ShowWindow($w.Handle, 3) | Out-Null; Start-Sleep 1 }

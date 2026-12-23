@@ -365,9 +365,17 @@ run("emoji panel") {
     type("grinning")
     pause(2)
     shot("emoji panel searched")
-    press(down)
-    press(enter)
-    pause(1)
+    // The panel belongs to another program. Its first emoji is under the search field.
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    let frames = all.compactMap { d -> (String, CGRect)? in
+        guard let b = d[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b as CFDictionary) else { return nil }
+        return (d[kCGWindowOwnerName as String] as? String ?? "", r)
+    }
+    if let p = frames.first(where: { (250...420).contains($0.1.width) && (300...480).contains($0.1.height) }) {
+        print("  the panel: \(p)")
+        click(CGPoint(x: p.1.minX + 37, y: p.1.minY + 70))
+    } else { print("  no panel in \(frames)") }
+    pause(2)
     painted("emoji.docx", "emoji")
     press(escape)
     command("s")
