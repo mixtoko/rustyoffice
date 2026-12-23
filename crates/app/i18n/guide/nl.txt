@@ -35,7 +35,7 @@ Zet de cursor achter het woord.
 Om de nummers of de plaats te veranderen:
 * De koppen van een tabel herhalen | veldnamenrij op elke pagina
 Zet de cursor in de tabel.
-Vink {} aan.
+Typ 1 bij {}.
 * Tekst om een afbeelding laten lopen | tekstterugloop, omloop, anker
 Klik met rechts op de afbeelding en kies {}.
 Kies {} en sleep de afbeelding naar haar plaats.

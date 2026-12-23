@@ -35,7 +35,7 @@ Pon o cursor detrás da palabra.
 Para cambiar os números ou o sitio:
 * Repetir os títulos dunha táboa | cabeceira de táboa en cada páxina
 Pon o cursor na táboa.
-Marca {}.
+Escribe 1 en {}.
 * Rodear unha imaxe con texto | axuste de liña, ancoraxe, deseño
 Preme a imaxe co botón dereito e escolle {}.
 Escolle {} e arrastra a imaxe ao seu sitio.

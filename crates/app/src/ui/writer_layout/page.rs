@@ -27,7 +27,7 @@ impl App {
         let line = v.section().is_some_and(|s| s.column_line);
         let mut o = vec![rule(), op("     Formato de página…", "", Action::WriterLayout(Am::PageFormat)), op("     Girar la página de la selección", "", Action::WriterLayout(Am::TurnPage))];
         o.push(rule());
-        o.extend(COLUMNS.iter().enumerate().map(|(i, t)| op(format!("{}{t}", if n == i + 1 { "✓ " } else { "     " }), "", Action::WriterLayout(Am::Columns(i as u8 + 1)))));
+        o.extend(COLUMNS.iter().enumerate().map(|(i, t)| op(format!("{}{}", if n == i + 1 { "✓ " } else { "     " }, crate::lang::tr(t)), "", Action::WriterLayout(Am::Columns(i as u8 + 1)))));
         o.push(op(format!("{}{}", if n > COLUMNS.len() { "✓ " } else { "     " }, crate::lang::tr("Más columnas…")), "", Action::WriterLayout(Am::ColumnsDialog)));
         if n > 1 {
             o.push(op(format!("{}{}", if line { "✓ " } else { "     " }, crate::lang::tr("Línea entre columnas")), "", Action::WriterLayout(Am::ColumnLine)));
@@ -49,7 +49,7 @@ impl App {
                     Some(View::Word(v)) => v.with_editor(|e| e.doc.background).flatten(),
                     _ => None,
                 };
-                let v = COLORS.iter().enumerate().filter(|c| c.1 .1 != Some(0x000000)).map(|(i, c)| op(format!("{}{}", if c.1 == current { "✓ " } else { "     " }, c.0), "", Action::WriterLayout(Am::PageColor(i as u8)))).collect();
+                let v = COLORS.iter().enumerate().filter(|c| c.1 .1 != Some(0x000000)).map(|(i, c)| op(format!("{}{}", if c.1 == current { "✓ " } else { "     " }, crate::lang::tr(c.0)), "", Action::WriterLayout(Am::PageColor(i as u8)))).collect();
                 self.open_menu(self.mouse.0, self.mouse.1, v);
             }
             Am::PageColor(i) => {

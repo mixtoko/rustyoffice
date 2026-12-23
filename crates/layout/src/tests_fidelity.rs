@@ -536,3 +536,177 @@ fn a_long_inner_row_takes_time_by_its_length() {
     let (short, long) = (time(1500), time(12_000));
     assert!(long < short * 32 + std::time::Duration::from_millis(200), "{short:?} {long:?}");
 }
+
+fn floating(w: f32, h: f32, k: f32, fitting: Wrap) -> RunContent {
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Aligned(k)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) }))
+}
+
+#[test]
+fn an_object_of_the_header_is_beside_the_text() {
+    let page = |w: f32, h: f32, fitting: Wrap| {
+        let mut head = para("cabecera");
+        push_run(&mut head, floating(w, h, 0., fitting));
+        let mut d = doc((0..60).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+        d.sections[0].margin[0] = 60.;
+        d.sections[0].header_dist = 20.;
+        d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
+        build(&d)
+    };
+    let first = |p: &[Page]| (word(&p[0], "l0").x, word(&p[0], "l0").y);
+    // It ends inside the header: the text does not notice.
+    assert_eq!(first(&page(100., 38., Wrap::Square)), (20., 60.));
+    // It goes down to the text, which starts at the same height, beside it and on every page.
+    let p = page(100., 80., Wrap::Square);
+    assert_eq!(first(&p), (120., 60.));
+    assert!(p.len() > 1 && p[1].texts.iter().any(|t| t.x == 120. && t.y == 60.));
+    // With nothing beside it, it makes the header taller.
+    assert!((first(&page(100., 80., Wrap::TopAndBottom)).1 - 100.).abs() < 0.1);
+    // One that would leave no room for the text is not taken into account.
+    let p = page(360., 390., Wrap::Square);
+    assert!(p.len() < 5 && first(&p) == (20., 60.));
+}
+
+#[test]
+fn the_text_of_a_cell_goes_round_its_objects() {
+    let page = |w: f32, text: &str| {
+        let mut a = para(text);
+        a.chunks.insert(0, Run { prop: a.end.clone(), content: floating(w, 60., 0., Wrap::Square) });
+        let cell = Cell { columns: 1, blocks: vec![Block::Paragraph(a), Block::Paragraph(para("dos"))], turn: 0, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+        let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+        build(&doc(vec![Block::Table(t), Block::Paragraph(para("después"))])).remove(0)
+    };
+    let p = page(100., "uno");
+    let (one, two, after) = (word(&p, "uno"), word(&p, "dos"), word(&p, "después"));
+    assert!(one.x >= 120. && two.x >= 120. && one.y < 30. && two.y < 45., "{} {} {} {}", one.x, one.y, two.x, two.y);
+    // The row holds the whole object.
+    assert!(after.y >= 80. && after.y < 90., "{}", after.y);
+    // Without room beside it, the text goes below.
+    let p = page(290., "uno");
+    assert!(word(&p, "uno").y >= 80. && word(&p, "uno").x < 40.);
+}
+
+fn story(w: f32, h: f32, at: (f32, f32), side: WrapSide) -> Option<Arc<Vec<Block>>> {
+    let mut p = para("cabecera");
+    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(at.0)), v: (RelativeTo::Page, Place::Offset(at.1)), fitting: Wrap::Square, side, behind: false, depth: 0, distance: [0.; 4] };
+    push_run(&mut p, RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) })));
+    Some(Arc::new(vec![Block::Paragraph(p)]))
+}
+
+/// Each object counts by the height it takes from the text: a wide footer does not undo the room of the
+/// logo, and a strip that leaves its text no place is ignored.
+#[test]
+fn what_is_beside_the_text_leaves_it_room() {
+    let page = |header, footer| {
+        let mut d = doc((0..60).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+        d.sections[0].margin = [60., 20., 60., 20.];
+        (d.sections[0].headers[0], d.sections[0].footers[0]) = (header, footer);
+        build(&d)
+    };
+    let logo = || story(100., 80., (20., 20.), WrapSide::Both);
+    let p = page(logo(), story(360., 60., (20., 320.), WrapSide::Both));
+    assert!(word(&p[0], "l0").x == 120. && p[0].texts.iter().all(|t| !t.shape.text.starts_with('l') || t.y + t.h < 320.2));
+    let plain = page(None, None).len();
+    // All the text would go to the left of a strip that is at the left margin.
+    let p = page(story(10., 390., (20., 5.), WrapSide::Left), None);
+    assert_eq!((p.len(), word(&p[0], "l0").x), (plain, 20.));
+    // On the right there is room.
+    assert_eq!(word(&page(story(10., 390., (20., 5.), WrapSide::Right), None)[0], "l0").x, 30.);
+    // Two halves, one over the other, are as much as a whole one.
+    let mut two = story(300., 150., (20., 60.), WrapSide::Both).unwrap().to_vec();
+    two.extend(story(300., 150., (80., 210.), WrapSide::Both).unwrap().to_vec());
+    assert_eq!(page(Some(Arc::new(two)), None).len(), plain);
+}
+
+fn cell_page(b: Vec<Block>, change: impl Fn(&mut Document)) -> Page {
+    let cell = Cell { columns: 1, blocks: b, turn: 0, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+    let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    let mut d = doc(vec![Block::Table(t), Block::Paragraph(para("después"))]);
+    change(&mut d);
+    build(&d).remove(0)
+}
+
+#[test]
+fn a_deleted_object_of_a_cell_goes_with_the_changes() {
+    let page = |shown: bool| {
+        let mut a = para("uno");
+        let change = Revision { kind: RevisionKind::Deleted, author: "".into(), date: "".into() };
+        a.chunks.insert(0, Run { prop: Arc::new(PropC { change: Some(change.into()), ..PropC::clone(&a.end) }), content: floating(100., 60., 0., Wrap::Square) });
+        cell_page(vec![Block::Paragraph(a)], |d| d.show_changes = shown)
+    };
+    let stubs = |p: &Page| p.commands.iter().filter(|c| matches!(c, Command::Text { shape, .. } if &*shape.text == "x")).count();
+    let (with, without) = (page(true), page(false));
+    assert_eq!((stubs(&with), word(&with, "uno").x >= 120.), (1, true));
+    assert_eq!((stubs(&without), word(&without, "uno").x < 40., word(&without, "después").y < 45.), (0, true, true));
+}
+
+/// However many there are, all of them are drawn; and one placed on the page does not stretch its row.
+#[test]
+fn every_object_of_a_cell_is_drawn_and_its_row_stays_low() {
+    let count = |n: usize| {
+        let mut a = para("uno");
+        (0..n).for_each(|_| a.chunks.insert(0, Run { prop: a.end.clone(), content: floating(5., 5., 0., Wrap::Square) }));
+        let p = cell_page(vec![Block::Paragraph(a)], |d| (d.sections[0].height, d.sections[0].width) = (4000., 400.));
+        p.commands.iter().filter(|c| matches!(c, Command::Text { shape, .. } if &*shape.text == "x")).count()
+    };
+    assert_eq!([count(3), count(70)], [3, 70]);
+    let mut a = para("uno");
+    let RunContent::Object(o) = floating(100., 20., 0., Wrap::Square) else { unreachable!() };
+    let mut o = Object::clone(&o);
+    o.anchor.as_mut().unwrap().v = (RelativeTo::Page, Place::Offset(300.));
+    push_run(&mut a, RunContent::Object(Arc::new(o)));
+    assert!(word(&cell_page(vec![Block::Paragraph(a)], |_| ()), "después").y < 70.);
+}
+
+/// A box inside another, and so on, is drawn once.
+#[test]
+fn nested_boxes_do_not_double_the_work() {
+    let time = |n: usize| {
+        let mut a = para("dentro");
+        for _ in 0..n {
+            let mut b = para("caja");
+            let RunContent::Object(o) = floating(200., 100., 0., Wrap::Square) else { unreachable!() };
+            let drawing = Drawing::Rect { blocks: vec![Block::Paragraph(a)], background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
+            push_run(&mut b, RunContent::Object(Arc::new(Object { drawing, ..Object::clone(&o) })));
+            a = b;
+        }
+        let t = testdir::CpuTimer::start();
+        let p = cell_page(vec![Block::Paragraph(a)], |_| ());
+        assert!(!p.commands.is_empty());
+        t.elapsed().as_secs_f64()
+    };
+    time(4);
+    let (short, long) = (time(10), time(20));
+    assert!(long < short * 20. + 0.2, "{short} {long}");
+}
+
+/// The text of a header past the end of the paper is not laid out, in any of the sections.
+#[test]
+fn an_endless_header_with_objects_takes_little() {
+    let time = |words: usize| {
+        let mut head = para(&"palabra larga ".repeat(words));
+        head.chunks.insert(0, Run { prop: head.end.clone(), content: floating(20., 20., 0., Wrap::Square) });
+        let head = Some(Arc::new(vec![Block::Paragraph(head.clone()), Block::Paragraph(head)]));
+        let mut d = doc(vec![Block::Paragraph(para("texto"))]);
+        d.sections[0].headers[0] = head;
+        d.sections = vec![d.sections[0].clone(); 10];
+        let t = testdir::CpuTimer::start();
+        assert_eq!(build(&d).len(), 10);
+        t.elapsed().as_secs_f64()
+    };
+    time(100);
+    let (short, long) = (time(5_000), time(100_000));
+    assert!(long < short * 6. + 0.15, "{short} {long}");
+}
+
+/// What is cut of a header taller than the paper is of the header: the first table of the text is whole.
+#[test]
+fn a_header_too_tall_leaves_the_text_whole() {
+    let blocks = (0..6).map(|i| Block::Paragraph(para(&format!("celda{i}")))).collect();
+    let p = cell_page(blocks, |d| {
+        let mut head = story(20., 20., (20., 20.), WrapSide::Both).unwrap().to_vec();
+        head.extend((0..200).map(|i| Block::Paragraph(para(&format!("alto{i}")))));
+        d.sections[0].headers[0] = Some(Arc::new(head));
+    });
+    assert!((0..6).all(|i| p.texts.iter().any(|t| *t.shape.text == format!("celda{i}"))));
+}
