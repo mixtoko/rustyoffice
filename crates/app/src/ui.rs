@@ -1689,7 +1689,10 @@ impl App {
         let any = !query.text.is_empty() || !self.shared.format.empty();
         for (i, (k, track, which)) in [(Some(query), "Buscar", FieldId::Search), (changes.clone(), "Reemplazar por", FieldId::ReplaceField)].into_iter().enumerate() {
             let Some(k) = k else { continue };
-            let c = [x + 6., y + 6. + i as f32 * 34., (w - right_side - 12. - options).max(20.), 26.];
+            let whole = w - right_side - 12.;
+            // In a narrow window the second one also takes the room under the options.
+            let wide = if i == 1 && whole - options < 130. { whole } else { whole - options };
+            let c = [x + 6., y + 6. + i as f32 * 34., wide.max(20.), 26.];
             let focus = self.focus == Some(which);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
             o.extend(render::frame(c[0], c[1], c[2], c[3], if focus { 2. } else { 1. }, if focus { t.accent } else { t.line }));
