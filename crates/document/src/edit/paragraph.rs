@@ -416,6 +416,7 @@ impl Editor {
         if let Some(p) = self.done.last_mut() {
             p.changes.extend(u.changes);
             p.within.extend(u.within);
+            p.weight += u.weight;
             p.after = u.after;
             p.opened = false;
             p.id = u.id;

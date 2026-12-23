@@ -161,6 +161,9 @@ pub struct Package {
     pub author: Option<String>,
     /// Its table of fonts once read, and the mark of the part it came from.
     fonts: Option<(u64, Arc<font_table::FontTable>)>,
+    /// The last relationships read, by their file and what it had been changed to: those of a
+    /// document are asked for with every letter typed.
+    last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
 }
 
 impl Package {
@@ -189,7 +192,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None };
+        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -218,7 +221,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None })
+        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -342,6 +345,10 @@ impl Package {
         })
     }
 
+    /// What it has been changed to, if it has.
+    pub fn changed(&self, n: &str) -> Option<Arc<Vec<u8>>> {
+        self.changes.get(&normal(n))?.1.clone()
+    }
     /// The same without a copy, if it has been changed.
     pub fn shared(&mut self, n: &str) -> Result<Arc<Vec<u8>>, Error> {
         if let Some((_, Some(b))) = self.changes.get(&normal(n)) {
@@ -374,9 +381,22 @@ impl Package {
 
     /// Relationships of a part; empty if it has none. `""` gives the package's own.
     pub fn relationships(&mut self, part: &str) -> Relationships {
+        let k = normal(&parts::rels_path(part));
+        let now = self.changes.get(&k).map(|c| c.1.clone());
+        // Taken out of the package: there are none.
+        if now == Some(None) {
+            return Relationships::new();
+        }
+        let now = now.flatten();
+        if let Some((_, _, m)) = self.last_rels.as_ref().filter(|(n, b, _)| *n == k && b.as_ref().map(Arc::as_ptr) == now.as_ref().map(Arc::as_ptr)) {
+            return m.clone();
+        }
         let mut m = Relationships::new();
         for (id, r) in self.relationship_list(part) {
             m.entry(id).or_insert(r);
+        }
+        if !m.is_empty() {
+            self.last_rels = Some((k, now, m.clone()));
         }
         m
     }
@@ -647,6 +667,20 @@ mod tests {
         let r = p.relationships("word/document.xml");
         assert_eq!(r.len(), 1);
         assert_eq!(r["rId1"].target, "https://good.example/");
+    }
+    /// Asked for again and again, they are those of now.
+    #[test]
+    fn relationships_kept_are_those_of_now() {
+        let rels = |t: &str| format!("<Relationships><Relationship Id=\"a\" Type=\"t/image\" Target=\"{t}\"/></Relationships>");
+        let mut p = Package::new(&[("w/_rels/d.xml.rels", &rels("1.png")), ("w/_rels/e.xml.rels", &rels("2.png"))]);
+        let at = |p: &mut Package, n: &str| p.relationships(n).get("a").map(|r| r.target.clone());
+        for _ in 0..2 {
+            assert_eq!((at(&mut p, "w/d.xml"), at(&mut p, "w/e.xml")), (Some("w/1.png".into()), Some("w/2.png".into())));
+        }
+        p.set("w/_rels/e.xml.rels", rels("3.png").into_bytes());
+        assert_eq!(at(&mut p, "w/e.xml").unwrap(), "w/3.png");
+        p.delete("w/_rels/e.xml.rels");
+        assert_eq!(at(&mut p, "w/e.xml"), None);
     }
     #[test]
     fn days_of_a_date() {

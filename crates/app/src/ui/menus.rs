@@ -666,3 +666,20 @@ pub(super) fn outline(k: Kind) -> Vec<(&'static str, Vec<Entry>)> {
     }
     table::bar(k).iter().map(|t| (t.0.text(), entries(t.1))).collect()
 }
+
+/// Every order of the menus of an app, with its name in Spanish.
+#[cfg(any(test, feature = "typing"))]
+pub(super) fn every(k: Kind) -> Vec<(String, Action)> {
+    fn of(v: &[Row], o: &mut Vec<(String, Action)>) {
+        for r in v {
+            match *r {
+                Do(s, a) | Own(s, a) | Always(s, _, a) => o.push((s.into(), a)),
+                Sub(_, v, _) => of(v, o),
+                Line | Rest => {}
+            }
+        }
+    }
+    let mut o = vec![];
+    table::bar(k).iter().for_each(|t| of(t.1, &mut o));
+    o
+}

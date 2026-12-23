@@ -290,7 +290,12 @@ impl Editor {
             What::Several(v) => v.iter().map(|p| p.weight).sum(),
             What::Widths(..) => 100,
             What::Heights(_, v) => v.len() * 8 + 100,
-            What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
+            What::All(e) => {
+                let sheets: usize = e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum();
+                // What is noted of each cell written since the file was opened.
+                let noted: usize = e.k.iter().map(|k| k.cells.len() * 12 + k.rows.len() * 24 + k.cols.len() * 24).sum();
+                sheets + noted + 1000
+            }
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
         self.undone.clear();
