@@ -290,7 +290,7 @@ impl App {
             Extra::ReviewMenu => {
                 let Some(View::Word(w)) = self.view() else { return };
                 let (tracks, show) = w.editor().map_or((false, true), |e| (e.doc.track_changes, e.doc.show_changes));
-                let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
+                let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                 let mut v = vec![
                     op(mark(tracks, "Registrar cambios"), "Ctrl+Mayús+C", f(Extra::Track)),
                     op(mark(show, "Ver los cambios"), "", f(Extra::ShowChanges)),

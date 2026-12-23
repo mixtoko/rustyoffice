@@ -51,7 +51,7 @@ fn shown_align(i: usize, rtl: bool) -> usize {
     if rtl && i % 2 == 0 { 2 - i } else { i }
 }
 
-const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
+pub(super) const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
 const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
 const SPECIALS: [&str; 3] = ["Ninguna", "Primera línea", "Francesa"];
 const RULES: [&str; 6] = ["Sencillo", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos"];
@@ -72,12 +72,12 @@ fn read_points(s: &str) -> Option<f32> {
     number(s.trim().trim_end_matches("pt")).map(|v| v as f32)
 }
 
-struct Form {
-    before: PropP,
+pub(super) struct Form {
+    pub before: PropP,
     now: PropP,
     cap_before: Option<DropCapSettings>,
     cap: bool,
-    page: usize,
+    pub page: usize,
     special: usize,
     rule: usize,
     stop: usize,
@@ -99,6 +99,19 @@ impl App {
             _ => None,
         };
         let Some((p, cap)) = found else { return self.notify("Pon el cursor en el texto del documento") };
+        let (f, fields) = Form::of(p, cap, page);
+        self.open_dialog(Box::new(f), fields, match page {
+            0 => LEFT,
+            2 => STOP,
+            4 => CAP_LINES,
+            _ => PAGE,
+        });
+    }
+}
+
+impl Form {
+    /// The dialog for a paragraph, with what its fields say.
+    pub fn of(p: PropP, cap: Option<DropCapSettings>, page: usize) -> (Form, Vec<(u8, String)>) {
         let units = measures::unit();
         let c = cap.unwrap_or(DropCapSettings { lines: 3, letters: 1, distance: 0. });
         let (rule, line) = match p.line_spacing {
@@ -123,16 +136,8 @@ impl App {
         let special = if p.first_line > 0. { 1 } else if p.first_line < 0. { 2 } else { 0 };
         let mut f = Form { before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, units };
         f.show_stop();
-        self.open_dialog(Box::new(f), fields, match page {
-            0 => LEFT,
-            2 => STOP,
-            4 => CAP_LINES,
-            _ => PAGE,
-        });
+        (f, fields)
     }
-}
-
-impl Form {
     fn show_stop(&mut self) {
         if let Some(t) = self.now.tabs.get(self.stop) {
             self.kind = KINDS.iter().position(|k| (k.1, k.2) == (t.kind, t.decimal)).unwrap_or(if t.decimal { 3 } else { 0 });
@@ -208,6 +213,20 @@ impl Form {
             p.borders.iter_mut().flatten().for_each(|b| b.space = v.round());
         }
         Ok(p)
+    }
+    /// What has to change in the paragraph; if something is wrong, its page is shown.
+    pub fn changes(&mut self, d: &Dialog) -> Result<ParaChange, String> {
+        // One that was typed and not put.
+        let typed = d.text(STOP).to_string();
+        let shown = self.now.tabs.get(self.stop).map_or(String::new(), |t| measure(t.pos, self.units));
+        if self.page == 2 && !typed.trim().is_empty() && (typed != shown || d.focus == STOP) {
+            self.add_stop(&typed)?;
+        }
+        let to = self.result(d).map_err(|(page, e)| {
+            self.page = page;
+            e
+        })?;
+        Ok(ParaChange::between(&self.before, &to))
     }
     fn result_cap(&self, d: &Dialog) -> Result<Option<Option<DropCapSettings>>, (usize, String)> {
         let cap = if self.cap {
@@ -410,19 +429,11 @@ impl Content for Form {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        // One that was typed and not put.
-        let typed = d.text(STOP).to_string();
-        let shown = self.now.tabs.get(self.stop).map_or(String::new(), |t| measure(t.pos, self.units));
-        if self.page == 2 && !typed.trim().is_empty() && (typed != shown || d.focus == STOP) {
-            self.add_stop(&typed)?;
-        }
-        let wrong = |s: &mut Self, (page, e): (usize, String)| {
-            s.page = page;
+        let change = self.changes(d)?;
+        let cap = self.result_cap(d).map_err(|(page, e)| {
+            self.page = page;
             e
-        };
-        let to = self.result(d).map_err(|e| wrong(self, e))?;
-        let cap = self.result_cap(d).map_err(|e| wrong(self, e))?;
-        let change = ParaChange::between(&self.before, &to);
+        })?;
         if !change.is_empty() || cap.is_some() {
             app.edit_word(|e, s| e.paragraph_format(s, &change, cap));
         }

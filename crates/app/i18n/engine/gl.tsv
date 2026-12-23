@@ -1083,6 +1083,41 @@ Ya hay un campo que se llama así	Xa hai un campo que se chama así
 tiene un campo calculado en el sitio de una columna	ten un campo calculado no lugar dunha columna
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imaxes con esquinas redondeadas ou outra forma vense rectangulares noutros programas
 las imágenes recortadas con una forma libre quedan rectangulares	as imaxes recortadas cunha forma libre quedan rectangulares
+falta lo que separa las celdas	falta o que separa as celas
+los títulos de nivel 1 no están numerados	os títulos de nivel 1 non están numerados
+no se pudieron leer los estilos	non se puideron ler os estilos
+esa cadena ya tiene demasiados cuadros	esa cadea xa ten demasiados cadros
+Al documento le falta su contenido (content.xml).	Ao documento fáltalle o contido (content.xml).
+falta {}	falta {}
+XML sin cierre	XML sen pechar
+al paquete le falta su manifiesto	ao paquete fáltalle o manifesto
+diapositiva sin formas	diapositiva sen formas
+Son demasiados datos: elige como mucho 200 columnas	Son demasiados datos: escolle como moito 200 columnas
+Son demasiados resultados: caben 20.000	Son demasiados resultados: caben 20.000
+falta cerrar unas comillas	falta pechar unhas comiñas
+tiene elementos calculados	ten elementos calculados
+tiene filtros por etiqueta o por valor	ten filtros por etiqueta ou por valor
+No existe ese escenario	Non existe ese escenario
+El libro ya tiene demasiadas segmentaciones	O libro xa ten demasiadas segmentacións
+Son demasiadas celdas: caben {}	Son demasiadas celas: caben {}
+Son demasiadas condiciones: caben {}	Son demasiadas condicións: caben {}
+La hoja tiene controles u objetos incrustados	A folla ten controis ou obxectos incrustados
+El libro ya tiene demasiadas tablas	O libro xa ten demasiadas táboas
+nombre desconocido: {}	nome descoñecido: {}
+XML mal cerrado	XML mal pechado
+fila incompleta	fila incompleta
+celda incompleta	cela incompleta
+hoja incompleta	folla incompleta
+Escribe la fórmula, como =Ventas*0,21	Escribe a fórmula, como =Vendas*0,21
+falta content.xml	falta content.xml
+falta /Size	falta /Size
+tiene DOCTYPE	ten un DOCTYPE
+comentario sin cerrar	comentario sen pechar
+CDATA sin cerrar	CDATA sen pechar
+etiqueta sin cerrar	etiqueta sen pechar
+tabla sin padre	táboa sen elemento superior
+{} tiene pocos argumentos	{} ten poucos argumentos
+{} tiene demasiados argumentos	{} ten demasiados argumentos
 esa imagen no se puede leer	esa imaxe non se pode ler
 el objeto es demasiado grande	o obxecto é demasiado grande
 el objeto ya no está en el documento	o obxecto xa non está no documento

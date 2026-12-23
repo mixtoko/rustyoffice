@@ -23,7 +23,8 @@ fn body_id(a: &mut Tree) -> Option<u32> {
         }
         None => {
             let next = next_cnv(&a.root);
-            let s = a.from_text(&format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{next}\" name=\"{}\"/><{pp}:cNvSpPr/><{pp}:nvPr><{pp}:ph type=\"body\" idx=\"1\"/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/>{empty}</{pp}:sp>", crate::own_name("Notas")));
+            let called = ooxml::word("Notas");
+            let s = a.from_text(&format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{next}\" name=\"{called}\"/><{pp}:cNvSpPr/><{pp}:nvPr><{pp}:ph type=\"body\" idx=\"1\"/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/>{empty}</{pp}:sp>"));
             tree_mut(&mut a.root)?.children.push(Child::E(s));
         }
     }
@@ -45,8 +46,9 @@ fn position(tx: &Elem, mut at: usize) -> BodyPos {
     BodyPos::default()
 }
 fn fresh() -> Tree {
-    let ps = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"{} 1\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"{} 2\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody></p:sp>", crate::own_name("Imagen de la diapositiva"), crate::own_name("Notas"));
-    let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<p:notes {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>", template::tree("", &ps));
+    let (picture, notes) = (ooxml::word("Imagen de la diapositiva"), ooxml::word("Notas"));
+    let ps = &format!("<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"{picture} 1\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"{notes} 2\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody></p:sp>");
+    let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<p:notes {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>", template::tree("", ps));
     Tree::read(crate::in_text_language(x).as_bytes()).expect("own notes")
 }
 

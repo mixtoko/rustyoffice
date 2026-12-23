@@ -61,7 +61,7 @@ fn formulas_in_new_locales() {
     assert_eq!(fr("=SUM(A1;A2").as_deref(), Ok("SUM(A1,A2)"));
     assert_eq!(fr("=ANNEE(AUJOURDHUI())").as_deref(), Ok("YEAR(TODAY())"));
     assert_eq!(fr("=1/0+#DIV/0 !").as_deref(), Ok("1/0+#DIV/0!"));
-    assert_eq!(fr("=TRUC(1)"), Err("there is no function called TRUC".into()));
+    assert_eq!(fr("=TRUC(1)"), Err("no existe la función TRUC".into()));
     let de = |t: &str| from_regional(t, &DE_DE);
     assert_eq!(de("=zahlenwenn(A:A;1)").as_deref(), Ok("COUNTIF(A:A,1)"));
     assert_eq!(de("=LÄNGE(\"ab\")").as_deref(), Ok("LEN(\"ab\")"));

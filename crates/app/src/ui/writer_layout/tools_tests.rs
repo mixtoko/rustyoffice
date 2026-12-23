@@ -111,13 +111,21 @@ fn table_formula_properties_and_styles_from_menu() {
     if let Some((_, Value::Choose(k, _))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(1) {
         *k = 1;
     }
-    if let Some((_, Value::Check(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(3) {
-        *c = true;
-    }
+    set(&mut b, 0, "60 %");
+    set(&mut b, 3, "2");
     accept(&mut b);
     let s = vw(&mut b).current_selection().unwrap();
     let p = vw(&mut b).editor().unwrap().table_props(s.1.p).unwrap();
-    assert!(p.header && p.align == document::Align::Center);
+    assert!(p.header == 2 && p.share == Some(0.6) && p.align == document::Align::Center);
+    // Widths that cannot be typed are not touched for having opened the dialog.
+    let odd = document::edit::TableProps { share: Some(5104. / 5000.), ..p };
+    b.app.edit_word(|e, s| e.set_table_props(s, &odd));
+    b.app.writer_layout_cmd(Am::TableProps);
+    set(&mut b, 3, "1");
+    accept(&mut b);
+    let s = vw(&mut b).current_selection().unwrap();
+    let p = vw(&mut b).editor().unwrap().table_props(s.1.p).unwrap();
+    assert_eq!((p.header, p.share), (1, Some(5104. / 5000.)));
     b.app.writer_layout_cmd(Am::SplitTable);
     b.paint();
     let tables = vw(&mut b).document().unwrap().sections[0].blocks.iter().filter(|x| matches!(x, document::Block::Table(_))).count();

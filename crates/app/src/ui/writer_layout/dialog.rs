@@ -10,8 +10,6 @@ pub(super) enum Value {
     Lines(TextField),
     Check(bool),
     Choose(usize, Vec<String>),
-    /// Text with a list of fonts or sizes.
-    Combo(TextField, picker::Kind),
     Color(Option<u32>),
     /// Something to choose from a long list, with a box to look for it.
     List(Listing),
@@ -62,7 +60,6 @@ pub(super) enum Target {
     NewStyle,
     /// A text to mark in the whole document.
     Redact,
-    ModifyStyle(String, bool),
     AltText(u32),
     Size(u32, f32),
     Clip(u32),
@@ -88,6 +85,8 @@ pub(super) enum Target {
     HyphenOptions,
     TableFormula,
     TableProps,
+    /// Text to table (true) or table to text.
+    Convert(bool),
     /// The width and the height as they were written.
     TableSize(String, String),
     TableBorders,
@@ -173,7 +172,7 @@ impl Dialog {
     }
     pub fn text(&self, i: usize) -> String {
         match self.fields.get(i).map(|c| &c.1) {
-            Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _) | Value::Length(c, ..)) => c.text.clone(),
+            Some(Value::Text(c) | Value::Lines(c) | Value::Length(c, ..)) => c.text.clone(),
             _ => String::new(),
         }
     }
@@ -214,7 +213,7 @@ impl Dialog {
     }
     pub fn paste(&mut self, s: &str) {
         match self.fields.get_mut(self.focus).map(|c| &mut c.1) {
-            Some(Value::Text(c) | Value::Combo(c, _) | Value::Length(c, ..)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
+            Some(Value::Text(c) | Value::Length(c, ..)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
             Some(Value::List(l)) => {
                 l.filter.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
                 l.go_to(0);
@@ -286,7 +285,7 @@ impl App {
             Key::Enter => self.accept_layout_dialog(),
             Key::Tab => {
                 d.focus = (d.focus + if m.shift { n - 1 } else { 1 }) % n;
-                if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Combo(c, _) | Value::Length(c, ..))) = d.fields.get_mut(d.focus) {
+                if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.get_mut(d.focus) {
                     c.all();
                 }
             }
@@ -294,10 +293,9 @@ impl App {
             _ => {
                 let i = d.focus;
                 match d.fields.get_mut(i).map(|c| &mut c.1) {
-                    Some(Value::Combo(..)) if k == Key::Down => self.pick_in_form(i as u8),
                     Some(Value::Color(_)) if matches!(k, Key::Down | Key::Char(' ')) => self.pick_in_form(i as u8),
                     Some(Value::Color(_)) if matches!(k, Key::Left | Key::Right) => d.change(i, if k == Key::Left { -1 } else { 1 }),
-                    Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _) | Value::Length(c, ..)) => {
+                    Some(Value::Text(c) | Value::Lines(c) | Value::Length(c, ..)) => {
                         c.key(k, m, text);
                     }
                     Some(Value::List(l)) => match k {
@@ -390,7 +388,7 @@ impl App {
                     }
                     o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
                 }
-                Value::Text(k) | Value::Lines(k) | Value::Combo(k, _) | Value::Length(k, ..) => {
+                Value::Text(k) | Value::Lines(k) | Value::Length(k, ..) => {
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
                     if focus {
@@ -402,9 +400,6 @@ impl App {
                         }
                     }
                     self.areas.push((c, Action::WriterLayout(Am::Focus(i as u8))));
-                    if matches!(v, Value::Combo(..)) {
-                        self.form_arrow(o, i, c, t);
-                    }
                 }
                 Value::Color(k) => {
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
@@ -483,18 +478,11 @@ impl App {
         let Some(d) = &mut self.writer_layout.dialog else { return };
         d.focus = i as usize;
         let (kind, text) = match d.fields.get(i as usize) {
-            Some((_, Value::Combo(c, k))) => (*k, c.text.clone()),
             Some((_, Value::Color(c))) => (picker::Kind::Color(true), c.map(picker::color_text).unwrap_or_default()),
             _ => return,
         };
         let Some(at) = self.areas.iter().find(|z| matches!(z.1, Action::WriterLayout(Am::Focus(k) | Am::Pick(k)) if k == i)).map(|z| z.0) else { return };
         self.open_picker(kind, picker::Target::Form(i), at, &text);
-    }
-    /// What was chosen in the list of a field.
-    pub(in crate::ui) fn form_picked(&mut self, i: u8, s: &str) {
-        if let Some((_, Value::Combo(c, _))) = self.writer_layout.dialog.as_mut().and_then(|d| d.fields.get_mut(i as usize)) {
-            *c = TextField::new(s);
-        }
     }
     /// Does what the dialog is for; if something is wrong it stays open with the reason.
     fn accept_layout_dialog(&mut self) {
@@ -503,7 +491,7 @@ impl App {
             return;
         }
         let r = match &d.para {
-            Target::NewStyle | Target::ModifyStyle(..) => self.accept_style(&d),
+            Target::NewStyle => self.accept_style(&d),
             Target::Sort => self.accept_table(&d),
             Target::Page(_) | Target::PageBorders | Target::Watermark => self.accept_page(&d),
             Target::StartList => self.accept_start_list(&d),
@@ -511,6 +499,7 @@ impl App {
             Target::HyphenOptions => self.accept_hyphen_options(&d),
             Target::TableFormula => self.accept_formula(&d),
             Target::TableProps => self.accept_table_props(&d),
+            Target::Convert(to_table) => self.accept_convert(&d, *to_table),
             Target::TableSize(..) => self.accept_table_size(&d),
             Target::Columns(..) | Target::Notes(_) | Target::AnyShape | Target::NamedSections | Target::NamedSection(_) => self.accept_sections(&d),
             Target::NewAutoText(_) | Target::AutoText => self.accept_autotext(&d),

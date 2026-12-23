@@ -83,6 +83,39 @@ fn libreoffice_reads_what_we_write() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The captions were not renumbered, the total of a table was an error and the plain text had
+/// a style of its own.
+#[test]
+fn libreoffice_calculates_what_we_write() {
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-calc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let field = |i: &str, v: &str| format!(r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>{v}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#);
+    let caption = |v: &str| format!(r#"<w:p><w:r><w:t xml:space="preserve">Tabla </w:t></w:r>{}</w:p>"#, field("SEQ Tabla \\* ARABIC", v));
+    let row = |x: String| format!("<w:tr><w:tc><w:p>{x}</w:p></w:tc></w:tr>");
+    let number = |n: u32| row(format!("<w:r><w:t>{n}</w:t></w:r>"));
+    let table = format!("<w:tbl>{}{}{}</w:tbl>", number(12), number(9), row(field("=SUM(ABOVE)", "21")));
+    let mut q = document::blank::template();
+    q.set("word/document.xml", format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}{}{table}<w:p/></w:body></w:document>"#, caption("1"), caption("2")).into_bytes());
+    let own = dir.join("propio.odt");
+    std::fs::write(&own, odf::text::from_docx(&q.write().unwrap()).unwrap().bytes).unwrap();
+    // As plain text it gives what the file says, without calculating; as PDF it calculates.
+    let pdf = convert(&dir, "pdf", &[&own]).remove(0);
+    if let Ok(t) = Command::new("pdftotext").arg(&pdf).arg("-").output() {
+        let t = String::from_utf8_lossy(&t.stdout);
+        assert_eq!(t.split_whitespace().collect::<Vec<_>>().join(" "), "Tabla 1 Tabla 2 12 9 21");
+    }
+    // It gives back the formulas it understood, and one plain style, not its own and another with the name of ours.
+    let back = std::fs::read_to_string(convert(&dir, "fodt:OpenDocument Text Flat XML", &[&own]).remove(0)).unwrap();
+    assert_eq!((back.matches("text:formula=\"ooow:").count(), back.matches("table:formula=\"ooow:sum").count()), (2, 1));
+    assert!(back.contains("style:name=\"Standard\"") && !back.contains("Default_20_Paragraph_20_Style"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A two-page ODG with text, shapes, a line with an arrow and a connector glued to two shapes.
 fn sample_drawing() -> Vec<u8> {
     use std::io::Write;

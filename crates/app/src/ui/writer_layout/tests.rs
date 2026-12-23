@@ -41,12 +41,7 @@ fn styles_panel_creates_applies_and_deletes() {
     assert_eq!(n[i].1, 1, "se aplica al párrafo");
     // Changed: bigger, and every paragraph with it changes at once.
     b.app.writer_layout_cmd(Am::Modify(i as u16));
-    let d = b.app.writer_layout.dialog.as_mut().unwrap();
-    d.focus = 2;
-    typed(&mut b, "");
-    if let Some((_, dialog::Value::Combo(c, _))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(2) {
-        *c = TextField::new("30");
-    }
+    b.app.dialog.as_mut().unwrap().set(crate::ui::dialog::LETTERS_SIZE, "30");
     key(&mut b, Key::Enter, Mods::default());
     assert!(vw(&mut b).pages[0].texts.iter().any(|t| t.size == 30.));
     let i = b.app.style_names().iter().position(|e| e.0 == "Mío").unwrap();
@@ -192,6 +187,7 @@ fn tables_from_menu_and_widths_by_dragging() {
     }
     key(&mut b, Key::Home, Mods { ctrl: true, shift: true, ..Default::default() });
     b.app.writer_layout_cmd(Am::TextToTable);
+    b.app.writer_layout_cmd(Am::Accept);
     b.paint();
     let t = vw(&mut b).pages[0].tables.clone();
     assert_eq!(t.len(), 1, "one table on the page");
@@ -210,6 +206,7 @@ fn tables_from_menu_and_widths_by_dragging() {
     assert!((n[2] - t[0].borders[2]).abs() < 0.5, "the table keeps its width");
     b.app.writer_layout_cmd(Am::TableBefore(false));
     b.app.writer_layout_cmd(Am::TableToText);
+    b.app.writer_layout_cmd(Am::Accept);
     b.paint();
     assert!(vw(&mut b).pages[0].tables.is_empty());
     assert!(vw(&mut b).pages[0].text().contains("c\td"));
@@ -269,4 +266,53 @@ fn shapes_are_drawn_on_the_page() {
     b.app.writer_layout_cmd(Am::Draw(2));
     key(&mut b, Key::Enter, Mods::default());
     assert!(!b.app.draws_shape() && b.app.writer_layout.dialog.is_some());
+}
+
+#[test]
+fn a_style_takes_all_the_format_of_paragraphs_and_letters() {
+    use crate::ui::dialog::{paragraph as p, style, Act, LETTERS_UNDERLINE};
+    let mut b = bench();
+    typed(&mut b, "Hola");
+    b.app.edit_word(|e, s| e.new_style(s, "Aviso", false).map(|r| r.0));
+    key(&mut b, Key::F11, Mods::default());
+    let i = b.app.style_names().iter().position(|e| e.0 == "Aviso").unwrap();
+    b.app.writer_layout_cmd(Am::Modify(i as u16));
+    b.paint();
+    // Every page paints, and what is touched in one is there in the end.
+    for page in 0..6 {
+        b.app.dialog_action(Act::Choose(100, page));
+        b.paint();
+        match page {
+            0 => b.app.dialog.as_mut().unwrap().set(style::NAME, "Aviso grande"),
+            1 => b.app.dialog_action(Act::Choose(LETTERS_UNDERLINE, 2)),
+            3 => b.app.dialog_action(Act::Toggle(p::KEEP_NEXT)),
+            4 => {
+                b.app.dialog.as_mut().unwrap().set(p::STOP, "5");
+                b.app.dialog_action(Act::Button(p::ADD));
+            }
+            5 => b.app.dialog_action(Act::Button(p::ALL)),
+            _ => {}
+        }
+        b.paint();
+    }
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let look = |e: &mut document::edit::Editor| {
+        let p = e.paragraph(e.start().p).unwrap();
+        (p.prop.keep_next, p.prop.tabs.len(), p.prop.borders.iter().flatten().count(), p.chunks[0].prop.underline)
+    };
+    let want = (true, 1, 4, Some(document::Underline::Double));
+    assert_eq!(vw(&mut b).with_editor_mut(look).unwrap(), want);
+    assert!(b.app.style_names().iter().any(|e| e.0 == "Aviso grande"));
+    // In the style and not in the paragraph, also through ODT.
+    let docx = vw(&mut b).with_editor_mut(|e| e.bytes()).unwrap().unwrap();
+    let odt = odf::text::from_docx(&docx).unwrap().bytes;
+    for x in [docx, odf::text::to_docx(&odt).unwrap().bytes] {
+        let mut e = document::edit::Editor::new(x).unwrap();
+        assert_eq!(look(&mut e), want);
+        let s = e.list_styles().into_iter().find(|s| s.data.name == "Aviso grande").unwrap();
+        assert!(s.para.keep_next && s.letters.underline == want.3 && s.para.tabs.len() == 1);
+    }
+    b.app.make(Action::Undo);
+    assert_eq!(vw(&mut b).with_editor_mut(look).unwrap(), (false, 0, 0, None));
 }

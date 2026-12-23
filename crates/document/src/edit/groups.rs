@@ -159,8 +159,9 @@ impl Editor {
             let mut anchor = anchor.ok_or("dibujo no válido")?;
             let pre = anchor.prefix().to_string();
             let (cx, cy) = (emu(w), emu(h));
+            let called = ooxml::word("Grupo");
             let mut d = e.xml(&format!(
-                "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"page\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{cx}\" cy=\"{cy}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"Grupo {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{WPG}\"><wpg:wgp xmlns:wpg=\"{WPG}\"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></wpg:grpSpPr></wpg:wgp></a:graphicData></a:graphic></{pre}:anchor></w:drawing>",
+                "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"page\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{cx}\" cy=\"{cy}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"{called} {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{WPG}\"><wpg:wgp xmlns:wpg=\"{WPG}\"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></wpg:grpSpPr></wpg:wgp></a:graphicData></a:graphic></{pre}:anchor></w:drawing>",
                 emu(x.clamp(-2000., 4000.)),
                 emu((y - top).clamp(-4000., 4000.)),
             ));
@@ -286,8 +287,9 @@ impl Editor {
             self.tree.from_text(&format!("<{pre}:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><{pre}:wrapNone/></{pre}:anchor>", 251_658_240 + n))
         };
         declare(&mut anchor, ns);
+        let called = ooxml::word("Objeto");
         let mut d = self.xml(&format!(
-            "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"page\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{}\" cy=\"{}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"Objeto {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{uri}\"/></a:graphic></{pre}:anchor></w:drawing>",
+            "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"page\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{}\" cy=\"{}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"{called} {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{uri}\"/></a:graphic></{pre}:anchor></w:drawing>",
             emu(x.clamp(-2000., 4000.)),
             emu(y.clamp(-4000., 4000.)),
             emu(w),

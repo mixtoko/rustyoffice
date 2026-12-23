@@ -219,6 +219,55 @@ fn restart_and_continue_lists() {
     assert_eq!(marks(&f), ["1.", "2.", "", "3.", "7."]);
 }
 
+/// The number of the chapter, its own kind of number and separator, and starting again in each chapter.
+#[test]
+fn captions_with_the_chapter() {
+    use crate::edit::CaptionLook;
+    let h = |n: &str, t: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/>{n}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let mut e = editor_with(&["Uno", "a", "b", "Dos", "c"].map(|t| if t.len() > 1 { h("", t) } else { p(t) }).concat());
+    let all = |e: &Editor| {
+        let (mut v, mut q) = (vec![], Some(e.start().p));
+        while let Some(x) = q {
+            v.push((x, e.paragraph(x).unwrap().text()));
+            q = e.neighbor(x, 1);
+        }
+        v
+    };
+    let at = |e: &Editor, t: &str| {
+        let p = all(e).into_iter().find(|x| x.1 == t).unwrap().0;
+        (TextPos { p, i: 0 }, TextPos { p, i: 0 })
+    };
+    let look = CaptionLook { chapter: Some('-'), format: "lowerRoman", separator: ". ".into(), above: false };
+    let s = at(&e, "a");
+    assert!(e.insert_caption_with(s, None, "Mapa", "x", &look).is_err(), "the headings have no number");
+    for t in ["Uno", "Dos"] {
+        let s = at(&e, t);
+        e.paragraphs_with(s, &ParaFormat::List(Some(true))).unwrap();
+    }
+    let s = at(&e, "Dos");
+    e.restart_list(s, None).unwrap();
+    for t in ["c", "b", "a"] {
+        let s = at(&e, t);
+        e.insert_caption_with(s, None, "Mapa", &t.to_uppercase(), &look).unwrap();
+    }
+    let captions = |e: &Editor| all(e).into_iter().map(|x| x.1).filter(|t| t.starts_with("Mapa")).collect::<Vec<_>>();
+    let want = ["Mapa 1-i. A", "Mapa 1-ii. B", "Mapa 2-i. C"];
+    assert_eq!(captions(&e), want);
+    assert_eq!(e.caption_labels(), [("Mapa".to_string(), look.clone())]);
+    let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!((captions(&f), f.caption_labels()), (want.map(String::from).to_vec(), e.caption_labels()));
+    let x = part(&mut f, "word/document.xml");
+    assert!(x.contains("STYLEREF 1 \\s") && x.contains("SEQ Mapa \\* roman \\s 1"), "{x}");
+    // Without the second chapter, all of them are of the first one.
+    let s = at(&f, "Dos");
+    f.paragraphs_with(s, &ParaFormat::Change(Box::new(crate::edit::ParaChange { outline: Some(None), ..Default::default() }))).unwrap();
+    let s = f.start();
+    f.update_references((s, s), &|_| None).unwrap();
+    assert_eq!(captions(&f), ["Mapa 1-i. A", "Mapa 1-ii. B", "Mapa 1-iii. C"]);
+    f.undo(false);
+    assert_eq!(captions(&f), want);
+}
+
 #[test]
 fn captions_and_table_of_figures() {
     let mut e = editor_with(&format!("{}{}", p("imagen uno"), p("imagen dos")));
@@ -256,4 +305,26 @@ fn captions_and_table_of_figures() {
     e.undo(false);
     e.undo(false);
     assert_eq!(texts(&e), ["imagen uno", "imagen dos", "Ilustración 1: Segunda"]);
+}
+
+#[test]
+fn captions_carry_only_the_number_of_the_chapter() {
+    use crate::edit::{chapter_library, CaptionLook};
+    let h = |t: &str| format!("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let mut e = editor_with(&format!("{}{}{}", p("Uno"), p("a"), h("x")));
+    let first = (e.start(), e.start());
+    let k = e.styles().into_iter().find(|s| s.1 == "Título 1").unwrap().0;
+    e.paragraphs_with(first, &ParaFormat::Style(k)).unwrap();
+    let mut l = chapter_library("Capítulo")[0].clone();
+    l[0].text = "Capítulo %1.".into();
+    e.set_chapters(first, Some(&l)).unwrap();
+    assert_eq!(e.paragraph(first.0.p).unwrap().mark.as_ref().unwrap().text, "Capítulo 1.");
+    let a = e.neighbor(first.0.p, 1).unwrap();
+    let s = (TextPos { p: a, i: 0 }, TextPos { p: a, i: 0 });
+    let look = CaptionLook { chapter: Some('-'), ..Default::default() };
+    e.insert_caption_with(s, None, "Figura", "x", &look).unwrap();
+    e.insert_caption_with(s, None, "Figura", "y", &look).unwrap();
+    e.update_references(s, &|_| Some(1)).unwrap();
+    let t: Vec<String> = [1, 2].iter().scan(a, |q, _| { *q = e.neighbor(*q, 1)?; Some(e.paragraph(*q)?.text()) }).collect();
+    assert_eq!(t, ["Figura 1-1: y", "Figura 1-2: x"]);
 }

@@ -35,7 +35,7 @@ Ustaw kursor za słowem.
 Aby zmienić numery lub miejsce:
 * Powtarzaj nagłówki tabeli | wiersz nagłówka na każdej stronie
 Ustaw kursor w tabeli.
-Zaznacz {}.
+Wpisz 1 w polu {}.
 * Otocz obraz tekstem | opływanie, zawijanie tekstu, zakotwiczenie
 Kliknij obraz prawym przyciskiem i wybierz {}.
 Wybierz {} i przeciągnij obraz na miejsce.

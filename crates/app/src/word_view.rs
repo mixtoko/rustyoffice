@@ -483,6 +483,7 @@ impl WordView {
         };
         if master.empty() {
             if let Some(ok) = ok {
+                let ok = self.cut_to_within(ok);
                 self.find_ranges(&ok);
             }
             return;
@@ -510,7 +511,7 @@ impl WordView {
                         _ => r.push((*q, *a, *b)),
                     }
                 }
-                if ok.as_ref().is_some_and(|ok| !Self::in_ranges(p, &r, ok)) {
+                if [ok.as_ref(), self.within()].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
                     continue;
                 }
                 if !r.is_empty() {

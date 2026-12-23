@@ -24,6 +24,7 @@ pub(in crate::ui) enum DrawCmd {
     LayersDialog,
     /// The line tool, drawing a dimension line.
     MeasureTool,
+    MeasureDialog,
     LineDialog,
     /// Name, title and description of a shape.
     NamesDialog,
@@ -151,6 +152,7 @@ impl App {
                 v.zoom_to(b);
             }
             DrawCmd::LineDialog => self.open_line_dialog(),
+            DrawCmd::MeasureDialog => self.open_measure_dialog(),
             DrawCmd::AreaDialog => self.open_area_dialog(),
             DrawCmd::PictureFill => return self.ask_picture_fill(),
             DrawCmd::MeasureTool => {

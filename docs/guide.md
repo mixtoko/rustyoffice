@@ -72,7 +72,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Repeat the headings of a table
 
 1. Put the cursor in the table.
-2. Tick “Repeat the first row on each page”. **Table > Table Properties…**
+2. Type 1 in “Heading rows, repeated on each page”. **Table > Table Properties…**
 
 ### Wrap text around a picture
 

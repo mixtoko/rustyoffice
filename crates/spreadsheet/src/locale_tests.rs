@@ -96,9 +96,9 @@ fn formulas_in_each_locale() {
     assert_eq!(en("=sum(a1;b1)*1.5").as_deref(), Ok("SUM(A1,B1)*1.5"));
     assert_eq!(en("=if(a1>0,true,false").as_deref(), Ok("IF(A1>0,TRUE,FALSE)"));
     assert_eq!(en("={1,2;3,4}").as_deref(), Ok("{1,2;3,4}"));
-    assert_eq!(en("=SUMA(A1)"), Err("there is no function called SUMA".into()));
-    assert_eq!(en("=ROUND(1)"), Err("ROUND has too few arguments".into()));
-    assert_eq!(en("=\"a"), Err("a quotation mark is not closed".into()));
+    assert_eq!(en("=SUMA(A1)"), Err("no existe la función SUMA".into()));
+    assert_eq!(en("=ROUND(1)"), Err("ROUND tiene pocos argumentos".into()));
+    assert_eq!(en("=\"a"), Err("falta cerrar unas comillas".into()));
     // Spanish still takes the file's English names.
     assert_eq!(from_regional("=SUM(A1;1,5)", &ES_ES).as_deref(), Ok("SUM(A1,1.5)"));
     assert_eq!(from_regional("=1+", &ES_ES), Err("la fórmula no está bien escrita".into()));

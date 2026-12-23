@@ -16,7 +16,7 @@ impl SheetView {
         let mut v = SheetView::fresh(workbook);
         v.paper = true;
         let mut h = v.workbook.sheets.get(v.idx)?.clone();
-        let used = v.content_range(&h, f);
+        let used = v.content_range(&h, f, false);
         let within = |a: &Range, b: &Range| a.f1 <= b.f1 && a.c1 <= b.c1;
         let mut r = match (used, shown) {
             (None, s) => s.unwrap_or(BLANK),
@@ -25,7 +25,7 @@ impl SheetView {
                 let was = old.and_then(|o| {
                     let o = SheetView::fresh(o);
                     let h = o.workbook.sheets.get(o.idx)?.clone();
-                    o.content_range(&h, f)
+                    o.content_range(&h, f, false)
                 });
                 // It showed all there was: it goes on doing so.
                 if !within(&u, &s) && was.is_some_and(|w| within(&w, &s)) { Range { f1: s.f1.max(u.f1), c1: s.c1.max(u.c1), ..s } } else { s }

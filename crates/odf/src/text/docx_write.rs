@@ -340,7 +340,7 @@ impl DocxWriter<'_> {
                 Some(c) => c.1.to_string(),
                 None => {
                     let b: String = s.id.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-                    if b.is_empty() { "Estilo".into() } else { b }
+                    if b.is_empty() { ooxml::word("Estilo").into() } else { b }
                 }
             };
             let mut id2 = id.clone();
@@ -809,8 +809,12 @@ impl DocxWriter<'_> {
                             seq = xml_escape(&super::references::word_instruction(field).unwrap_or_default());
                             seq.as_str()
                         }
-                        Field::Sequence(n) => {
-                            seq = format!(" SEQ {n} \\* ARABIC ");
+                        Field::Sequence(s) => {
+                            seq = s.word();
+                            seq.as_str()
+                        }
+                        Field::ChapterNumber(n) => {
+                            seq = format!(" STYLEREF {n} \\s ");
                             seq.as_str()
                         }
                         Field::Merge(n) => {
@@ -927,7 +931,7 @@ impl DocxWriter<'_> {
                     let rid = rels.set("chart", &format!("charts/chart{}.xml", self.charts.len() + 1), false);
                     self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), ..Default::default() });
                     let n = self.docpr;
-                    let x = self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &format!("Gráfico {n}"), &c.description, &super::charts::graphic(&rid));
+                    let x = self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &ooxml::numbered("Gráfico", n), &c.description, &super::charts::graphic(&rid));
                     self.run(o, "", &x);
                 }
                 Ins::TextBox(c) => {
@@ -1010,8 +1014,9 @@ impl DocxWriter<'_> {
         let Some(rid) = self.middle(im.middle, rels) else { return String::new() };
         let (cx, cy) = (emu(im.width), emu(im.height));
         let n = self.docpr;
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Imagen {n}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
-        self.drawing(cx, cy, im.anchor.as_ref(), &format!("Imagen {n}"), &im.description, &g)
+        let called = ooxml::word("Imagen");
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{called} {n}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
+        self.drawing(cx, cy, im.anchor.as_ref(), &ooxml::numbered("Imagen", n), &im.description, &g)
     }
 
     fn frame(&mut self, c: &TextBox, rels: &mut Rels) -> String {
@@ -1033,7 +1038,7 @@ impl DocxWriter<'_> {
         let fit = if c.grows && link.is_none() { "<a:spAutoFit/>" } else { "<a:noAutofit/>" };
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
-        let d = self.drawing(cx, cy, c.anchor.as_ref(), &format!("Cuadro {n}"), "", &g);
+        let d = self.drawing(cx, cy, c.anchor.as_ref(), &ooxml::numbered("Cuadro", n), "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
     }
 

@@ -1994,6 +1994,7 @@ dependencies = [
  "equations",
  "fontfile",
  "image",
+ "layout",
  "memchr",
  "ooxml",
  "presentation",

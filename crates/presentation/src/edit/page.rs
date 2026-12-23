@@ -2,7 +2,7 @@
 //! page size and the layer set. They are kept in the undo state (`State::doc`) and written into
 //! `presentation.xml` only when saving. Also page names (`p:cSld name`).
 use super::*;
-use ooxml::drawing_scale::Scale;
+use ooxml::drawing_scale::{MeasureLook, Scale};
 
 /// Extension URI and namespace of RustyOffice's ODF attributes (as in `odf::slides::extras`).
 pub(crate) const ODF_URI: &str = "urn:rustyoffice:odf";
@@ -228,7 +228,7 @@ impl Editor {
                 let mut f = Self::shape_mut(&mut x.0, id)?.clone();
                 f.walk_mut(&mut |c| {
                     if c.is("cNvPr") {
-                        c.set_attr("name", "Cota");
+                        c.set_attr("name", ooxml::word("Cota"));
                     }
                 });
                 let o = odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
@@ -238,6 +238,22 @@ impl Editor {
                 Ok(())
             })?;
             Ok(id)
+        })
+    }
+    /// How the dimension lines among these shapes say their length.
+    pub fn set_measure(&mut self, i: usize, ids: &[u32], look: &MeasureLook) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pp = x.0.root.prefix().to_string();
+            for id in ids {
+                let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
+                match odf_ext_mut(&mut x.0, &mut f, &pp) {
+                    Some(o) if o.attr("measure").is_some() => o.set_attr("measure", &look.written()),
+                    _ => continue,
+                }
+                *Self::shape_mut(&mut x.0, *id)? = f;
+            }
+            Ok(())
         })
     }
     /// Moves shapes to a layer (`None`: the default one).

@@ -257,6 +257,8 @@ impl Artist {
         let title_cols = self.view.workbook.repeated_columns(sheet);
         let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, &mut self.fonts) else { return };
         let z = k * 0.75;
+        // A page with nothing but backgrounds is not printed, as in LibreOffice.
+        let solid = if h.print.gridlines || h.print.headings { None } else { Some(self.view.content_range(&h, &mut self.fonts, true)) };
         for (_, rows, cols) in &areas {
             let (outer, inner) = if h.print.across { (rows, cols) } else { (cols, rows) };
             for a in outer {
@@ -267,10 +269,15 @@ impl Artist {
                     }
                     let range = Range { f0: *f0, c0: *c0, f1: *f1, c1: *c1 };
                     let titles = (titles.filter(|t| t.1 < *f0), title_cols.filter(|t| t.1 < *c0));
+                    if solid.is_some_and(|s| s.is_none_or(|s| *f0 > s.f1 || *c0 > s.c1)) {
+                        continue;
+                    }
                     // Pages that would be blank are not used.
                     if shows_something(&self.view.workbook, &h, range, &self.view.lookups) || {
+                        let background = solid.is_some() && !has_solid(&self.view.workbook, &h, range);
+                        let titles = if background { (None, None) } else { titles };
                         let p = self.view.on_paper(&h, range, titles, z, &mut self.fonts);
-                        p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip))
+                        p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
                     } {
                         plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false });
                     }
@@ -278,6 +285,20 @@ impl Artist {
             }
         }
     }
+}
+
+/// Whether a stretch has something more than backgrounds: a value, a border or an object.
+fn has_solid(l: &Workbook, h: &Sheet, r: Range) -> bool {
+    let inside = |f0: u32, c0: u32, f1: u32, c1: u32| f0 <= r.f1 && f1 >= r.f0 && c0 <= r.c1 && c1 >= r.c0;
+    let boxed = |[x, y, w, a]: [f64; 4]| inside(h.height.index(y.max(0.), MAX_ROWS), h.width.index(x.max(0.), MAX_COLS), h.height.index((y + a).max(0.), MAX_ROWS), h.width.index((x + w).max(0.), MAX_COLS));
+    h.in_range(r).any(|(_, c)| {
+        let b = l.styles.border(l.styles.style(c.style));
+        c.kind != Kind::Blank || [&b.left, &b.right, &b.up, &b.bottom].iter().any(|s| s.is_some())
+    }) || h.controls.iter().any(|c| c.printed && boxed(spreadsheet::controls::place(h, c)))
+        || h.objects.iter().any(|o| {
+            let ((x0, x1), (y0, y1)) = (ends(o.anchor, h, false), ends(o.anchor, h, true));
+            boxed([x0, y0, x1 - x0, y1 - y0])
+        })
 }
 
 /// Whether one of the first cells is sure to be drawn. `false` when it is not known.
@@ -309,6 +330,24 @@ mod tests {
     }
     fn draw(p: &SheetPages, i: usize) -> String {
         format!("{:?}", p.page(i).unwrap().commands)
+    }
+
+    /// Pages with only a background do not count, wherever they are; those with borders do.
+    #[test]
+    fn a_background_alone_takes_no_paper() {
+        use spreadsheet::{styles::Stroke, BorderSide, Restyle};
+        let of = |look: &dyn Fn(u32) -> Restyle, rows: (u32, u32)| {
+            let (mut l, mut e) = workbook(vec![(0, 0, "1".into()), (400, 0, "2".into())]);
+            for r in rows.0..rows.1 {
+                e.style(&mut l, 0, Range { f0: r, c0: 0, f1: r, c1: 3 }, &|_, _| vec![look(r)]).unwrap();
+            }
+            pages(&l, &[0]).len()
+        };
+        let stripes = |r: u32| Restyle::Fill(Some([0xDDEEFF, 0xFFEEDD][r as usize % 2]));
+        // The first one and that of the last value, though all are painted.
+        assert_eq!(of(&stripes, (1, 1200)), 2);
+        let all = of(&|r| Restyle::Border(BorderSide::Down, Some((Stroke::Thin, r))), (1, 390));
+        assert!(all > 5, "{all}");
     }
 
     /// In order with the thread, out of order, and again: always the same page.

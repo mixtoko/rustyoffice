@@ -401,7 +401,7 @@ impl App {
         let mut v = vec![op("Cuadro de texto", "", Action::WriterLayout(Am::Draw(0))), op("Forma…", "", Action::WriterLayout(Am::ShapesMenu))];
         let several = matches!(self.view(), Some(View::Word(w)) if !w.in_table() && w.with_editor(|_| ()).is_some() && w.cursor_pos().is_some());
         if several {
-            v.push(op("Convertir texto en tabla", "", Action::WriterLayout(Am::TextToTable)));
+            v.push(op("Convertir texto en tabla…", "", Action::WriterLayout(Am::TextToTable)));
         }
         v
     }
@@ -439,7 +439,7 @@ impl App {
             let frame = kind == ShapeKind::TextBox;
             let line = kind == ShapeKind::Line;
             let v = Self::shape_fields(frame, line);
-            let d = Dialog::new(&format!("Insertar: {}", name.to_lowercase()), Target::Shape(kind), v, tab);
+            let d = Dialog::new(&trf!("Insertar: {}", crate::lang::inside(name)), Target::Shape(kind), v, tab);
             return self.open_layout_dialog(d);
         }
         let Some(ov) = self.refreshed_selection() else { return };
@@ -447,7 +447,7 @@ impl App {
         let Some(i) = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten() else { return };
         match a {
             Am::WrapMenu => {
-                let v = WRAPS.iter().enumerate().map(|(k, e)| op(format!("{}{}", if e.1 == i.wrapper { "✓ " } else { "     " }, e.0), "", Action::WriterLayout(Am::Wrap(k as u8)))).collect();
+                let v = WRAPS.iter().enumerate().map(|(k, e)| op(format!("{}{}", if e.1 == i.wrapper { "✓ " } else { "     " }, crate::lang::tr(e.0)), "", Action::WriterLayout(Am::Wrap(k as u8)))).collect();
                 self.open_menu(self.mouse.0, self.mouse.1, v);
             }
             Am::Wrap(k) => {
@@ -512,7 +512,7 @@ impl App {
         }
     }
     pub(super) fn accept_object(&mut self, d: &Dialog) -> Result<(), String> {
-        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(format!("{what}: escribe un número"));
+        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
         match d.para {
             Target::Size(id, prop) => {
                 let (mut w, mut h) = (d.length(0, 1. ..=4000.)?, d.length(1, 1. ..=4000.)?);

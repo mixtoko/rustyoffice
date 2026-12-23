@@ -4,6 +4,32 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyWriter
+- **Modify Style has everything** that the Paragraph and Character dialogs have: underlines, borders, tab stops, text flow, outline
+  level and the rest, and not only fourteen fields.
+- **Find and Replace** looks only in the selection (Alt+X; by itself when several paragraphs are selected) and can ignore accents
+  (Alt+Q, in every app). **Select All** in the list of results selects them in the text or in the sheet, to format or delete them at once.
+- Table properties: several heading rows, width as a percentage, whole table on one page and table with the next paragraph. Tables
+  that Word or LibreOffice keep together are now also laid out together.
+- Captions with a label of one's own, 1, a, A, i or I, any separator, and the number of the chapter («Figure 2-1»), starting again in
+  each chapter; the next one is written as the last. Those of Word and LibreOffice are now renumbered too, and keep it in ODT.
+- Text to table with semicolons, commas or any other separator, and a heading row; table to text with a separator, or with a
+  paragraph for each cell.
+### OpenDocument with a designed page
+- **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.
+- Letterheads: the height of the header and the footer, also when only the first page has them; text goes beside the logos of a
+  header, a footer or a table cell; and the padding of a paragraph with a line on one side only.
+- The picture, gradient or hatch behind the pages of an ODT, and the colour behind its headers and footers.
+- Sheets print their empty cells with borders or a background, as an empty form has them, not only those beside a value. Pages with
+  nothing but a background are not printed.
+- Slides: text of automatic colour is white over a dark fill, background or picture; text that shrinks to fit has the size and
+  spacing LibreOffice gives it; circular gradients have their real radius; paragraphs outside a list have no hanging indent.
+- **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
+  language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
+  those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
+- New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
+  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles. Errors in a formula are
+  explained in it too, and not always in English.
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
@@ -22,6 +48,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Accepting it no longer reduces a gradient to its first and last colours.
 - Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
 - Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
+- The Line dialog also has the size of each arrowhead, the corners (pointed, rounded or bevelled) and the ends (flat, round or
+  square), which are drawn like that on screen, in PDF and in SVG; rounded lines of other programs were drawn with sharp corners.
+- Dimension lines can be away from what they measure, with their text above, on or below the line, in their own unit or without
+  it, and with up to six decimals. Those of LibreOffice drawings are now shown where LibreOffice shows them.
+- Slide Show Settings: whether a click changes the slide, and whether the mouse pointer is seen always, never or while it moves.
+- The names of some dashes and arrowheads were always in Spanish.
+
+### PDF
+- The export dialog has a View tab: what is seen beside the pages, the page and the size it opens at, how the pages are arranged,
+  full screen, and opening the PDF once it is made. A text can be written across every page as a watermark.
+- The comments of slides and drawings can go as PDF notes.
 - What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
 - New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
   Spanish.
@@ -32,6 +69,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
   align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
 - Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
+- **LibreOffice calculates the table formulas of our ODT files, and renumbers their captions**: it showed the totals as a wrong expression, and the captions kept their numbers when one was added or removed. The plain text is also its default style, and not one more.
+- Changing the format of everything in a long document (bold, alignment, spacing, lists), undoing it, replacing a word everywhere
+  and cutting it all no longer take longer the longer the document: at 1,000 pages, over ten times less.
+- Inserting and deleting rows and columns in sheets with formulas or tables takes about half as long. Numbers are written faster
+  too: copying, searching and exporting big sheets.
 
 ## [0.5.0-alpha] - 2026-12-23
 

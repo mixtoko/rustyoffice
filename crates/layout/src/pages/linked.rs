@@ -240,7 +240,7 @@ impl<'a> Engine<'a> {
             let last = i >= at.len();
             let column = l.brk == Some(Break::Column);
             let mut v = vec![];
-            self.stack_line(p, l, &e, (first, last), f.width(), &mut v);
+            self.stack_line(p, l, &e, (first, last), f.width(), &mut 0, &mut v);
             f.put(v);
             first = false;
             if last {

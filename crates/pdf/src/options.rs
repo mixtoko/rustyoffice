@@ -74,10 +74,14 @@ pub struct Options {
     /// Nothing that is not seen on the pages: no fonts as they were, nor the colours of pixels
     /// that are not seen. For a redacted file.
     pub only_seen: bool,
+    /// How it is shown when it is opened.
+    pub view: crate::View,
+    /// A text across every page.
+    pub watermark: Option<Arc<render::Shape>>,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None, tags: None, forms: Arc::default(), only_seen: false }
+        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None, tags: None, forms: Arc::default(), only_seen: false, view: Default::default(), watermark: None }
     }
 }
 impl Options {

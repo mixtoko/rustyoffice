@@ -1,0 +1,142 @@
+=letter
+L {name}
+L [Morada]
+L [Código postal e localidade]
+L [Telefone] · [E-mail]
+P
+R [Nome do destinatário]
+R [Cargo]
+R [Empresa ou instituição]
+R [Morada]
+R [Código postal e localidade]
+P
+D [Localidade], {date}
+P
+B Assunto: [motivo da carta]
+P Exmo.(a) Senhor(a) [apelido],
+J [Primeiro parágrafo: apresente-se e explique em poucas linhas o motivo por que escreve.]
+J [Segundo parágrafo: desenvolva a informação, o pedido ou a proposta com os dados necessários.]
+J [Parágrafo final: agradeça a atenção e indique como pode ser contactado.]
+P Com os melhores cumprimentos,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Profissão ou cargo a que se candidata]
+P [Telefone] · [E-mail] · [Localidade] · [Site ou perfil profissional]
+1 Perfil
+J [Duas ou três linhas sobre quem é, o que faz bem e o que procura.]
+1 Experiência
+2 [Cargo], [Empresa]
+I [Mês e ano de início] – [Mês e ano de fim ou «presente»] · [Localidade]
+* [Resultado ou responsabilidade, de preferência com números]
+* [Outro resultado ou responsabilidade]
+2 [Cargo anterior], [Empresa]
+I [Datas] · [Localidade]
+* [Resultado ou responsabilidade]
+1 Formação
+2 [Habilitação]
+I [Estabelecimento de ensino] · [Ano]
+1 Línguas
+* Português: língua materna
+* [Língua]: [nível, por exemplo B2]
+1 Competências
+* [Ferramentas, programas ou conhecimentos técnicos]
+* [Competências pessoais]
+=report
+T [Título do relatório]
+S [Subtítulo, departamento ou projeto]
+P {name} · {date}
+1 1. Resumo
+J [Resuma num parágrafo o objetivo, o que se encontrou e o que se recomenda.]
+1 2. Introdução
+J [Contexto: por que se faz este relatório e o que abrange.]
+1 3. Desenvolvimento
+2 3.1. [Secção]
+J [Dados, análise e explicações.]
+H Item|Valor|Comentário
+W [Item]|[Valor]|[Comentário]
+W [Item]|[Valor]|[Comentário]
+W [Item]|[Valor]|[Comentário]
+P
+2 3.2. [Secção]
+J [Dados, análise e explicações.]
+1 4. Conclusões
+J [O que se conclui da análise.]
+1 5. Recomendações
+* [Primeira recomendação]
+* [Segunda recomendação]
+=fax
+F Fax ou memorando
+W Para:|[Nome e empresa]
+W De:|{name}
+W Fax ou telefone:|[Número]
+W Data:|{date}
+W Assunto:|[Assunto]
+W Páginas:|[Número, incluindo esta]
+P
+P ☐ Urgente     ☐ Para rever     ☐ Responder     ☐ Para sua informação
+1 Mensagem
+J [Escreva aqui a mensagem.]
+=bill
+[NIF]
+[Morada]
+[Código postal e localidade]
+[Telefone] · [E-mail]
+Cliente
+[Nome ou denominação social]
+Data
+Descrição
+Quantidade
+Preço unitário
+Valor
+Total sem IVA
+IVA
+TOTAL
+=invoice
+Fatura
+FATURA
+Fatura n.º
+[{year}-001]
+Pagamento: [transferência para o IBAN PT50 0000 0000 0000 0000 0000 0]
+Vencimento: [30 dias a contar da data da fatura]
+=quote
+Orçamento
+ORÇAMENTO
+Número
+[O-{year}-001]
+Válido até
+Desc.
+Condições: [prazo de entrega, forma de pagamento, garantia…]
+Aceite pelo cliente (assinatura e data):
+=expenses
+Orçamento
+Orçamento mensal {year}
+Escreva as receitas e as despesas de cada mês: os totais, a média e a poupança calculam-se sozinhos.
+Categoria
+Total
+Média
+Receitas
+Despesas
+Habitação (renda ou crédito)
+Eletricidade
+Água
+Gás
+Internet e telefone
+Alimentação
+Transportes
+Seguros
+Saúde
+Educação
+Lazer
+Outros
+Total de despesas
+Poupança
+% de poupança
+=timetable
+Horário
+Horário semanal
+Semana de [data]
+Hora
+Ocupadas

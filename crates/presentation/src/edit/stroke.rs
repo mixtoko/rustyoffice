@@ -13,10 +13,9 @@ pub struct Union {
     pub position: u8,
 }
 
-/// Arrowheads that can be put on a line end.
-pub const ARROWHEADS: [(&str, &str); 6] = [("Sin punta", "none"), ("Triángulo", "triangle"), ("Flecha", "arrow"), ("Flecha fina", "stealth"), ("Círculo", "oval"), ("Rombo", "diamond")];
-/// Line dashes: name and `prstDash`.
-pub const DASHES: [(&str, &str); 5] = [("Continua", "solid"), ("Puntos", "sysDot"), ("Rayas", "dash"), ("Raya y punto", "dashDot"), ("Rayas largas", "lgDash")];
+#[path = "line_names.rs"]
+mod line_names;
+pub use line_names::*;
 
 /// Place of a shape in slide points, with its rotation in degrees.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -439,7 +438,7 @@ impl Editor {
                     t => format!("<{p}:nvPr><{p}:extLst><{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{t}/></{p}:ext></{p}:extLst></{p}:nvPr>", page::ODF_URI),
                 };
                 let (name, geo) = if connector || geo.is_some() { ("Conector", geo.unwrap_or("straightConnector1")) } else if arrowheads.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
-                let name = crate::own_name(name);
+                let name = ooxml::word(name);
                 Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr>{own}</{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), style(p, a, 1, 0, "tx1")))
             },
             |x| {
@@ -505,7 +504,7 @@ impl Editor {
                 let fill = if closed { "" } else { " fill=\"none\"" };
                 let geo = format!("<{a}:custGeom><{a}:avLst/><{a}:gdLst/><{a}:ahLst/><{a}:cxnLst/><{a}:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/><{a}:pathLst><{a}:path w=\"{w}\" h=\"{h}\"{fill}>{path}</{a}:path></{a}:pathLst></{a}:custGeom>");
                 let (name, est, ln) = if closed { ("Polígono", style(p, a, 2, 1, "lt1"), String::new()) } else { ("Línea a mano alzada", style(p, a, 1, 0, "tx1"), format!("<{a}:noFill/><{a}:ln w=\"19050\"/>")) };
-                let name = crate::own_name(name);
+                let name = ooxml::word(name);
                 Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}{geo}{ln}</{p}:spPr>{est}</{p}:sp>", xfrm_txt(a, g)))
             },
             |_| {},
@@ -568,14 +567,42 @@ impl Editor {
         self.change_ln(i, ids, |a, ln, pa| {
             for (k, v) in [("headEnd", begin), ("tailEnd", end)] {
                 let Some(v) = v else { continue };
+                // Large heads: the medium ones are hard to see on thin lines. One that was there
+                // keeps its size.
+                let old = ln.child(k).filter(|e| !matches!(e.attr("type").as_deref(), None | Some("none")));
+                let size = ["w", "len"].map(|s| old.map_or("lg".to_string(), |e| e.attr(s).unwrap_or("med".into())));
                 ln.remove(k);
                 if v != "none" {
                     let mut e = a.new(&format!("{pa}:{k}"));
                     e.set_attr("type", v);
-                    // Large heads: the medium ones are hard to see on thin lines.
-                    e.set_attr("w", "lg");
-                    e.set_attr("len", "lg");
+                    e.set_attr("w", &size[0]);
+                    e.set_attr("len", &size[1]);
                     insert(ln, e, LN_ORDER);
+                }
+            }
+        })
+    }
+    /// Ends (`LINE_CAPS`), corners (`LINE_JOINS`) and sizes of the heads (`HEAD_SIZES`), each only
+    /// if given.
+    pub(super) fn finish_line(&mut self, i: usize, ids: &[u32], cap: Option<&str>, join: Option<&str>, sizes: [Option<&str>; 2]) -> R<()> {
+        self.change_ln(i, ids, |a, ln, pa| {
+            if let Some(c) = cap {
+                ln.set_attr("cap", c);
+            }
+            if let Some(j) = join {
+                for x in LINE_JOINS {
+                    ln.remove(x.1);
+                }
+                let mut e = a.new(&format!("{pa}:{j}"));
+                if j == "miter" {
+                    e.set_attr("lim", "800000");
+                }
+                insert(ln, e, LN_ORDER);
+            }
+            for (k, size) in ["headEnd", "tailEnd"].iter().zip(sizes) {
+                if let (Some(e), Some(s)) = (ln.child_mut(k), size) {
+                    e.set_attr("w", s);
+                    e.set_attr("len", s);
                 }
             }
         })
@@ -659,7 +686,8 @@ impl Editor {
             let x1 = bboxes.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max);
             let y1 = bboxes.iter().map(|c| c[1] + c[3]).fold(f32::MIN, f32::max);
             let (off, ext) = (format!("x=\"{}\" y=\"{}\"", emu(x0), emu(y0)), format!("cx=\"{}\" cy=\"{}\"", emu(x1 - x0), emu(y1 - y0)));
-            let s = format!("<{pp}:grpSp><{pp}:nvGrpSpPr><{pp}:cNvPr id=\"{n}\" name=\"{} {n}\"/><{pp}:cNvGrpSpPr/><{pp}:nvPr/></{pp}:nvGrpSpPr><{pp}:grpSpPr><{pa}:xfrm><{pa}:off {off}/><{pa}:ext {ext}/><{pa}:chOff {off}/><{pa}:chExt {ext}/></{pa}:xfrm></{pp}:grpSpPr></{pp}:grpSp>", crate::own_name("Grupo"));
+            let called = ooxml::word("Grupo");
+            let s = format!("<{pp}:grpSp><{pp}:nvGrpSpPr><{pp}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{pp}:cNvGrpSpPr/><{pp}:nvPr/></{pp}:nvGrpSpPr><{pp}:grpSpPr><{pa}:xfrm><{pa}:off {off}/><{pa}:ext {ext}/><{pa}:chOff {off}/><{pa}:chExt {ext}/></{pa}:xfrm></{pp}:grpSpPr></{pp}:grpSp>");
             let mut group = x.0.from_text(&s);
             group.children.extend(children.into_iter().map(Child::E));
             let id = group.id;
