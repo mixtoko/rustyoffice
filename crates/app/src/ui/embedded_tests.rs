@@ -273,12 +273,12 @@ fn an_object_keeps_the_scale_it_was_seen_at() {
 #[test]
 fn from_a_format_to_the_other_and_back() {
     let t = testdir::TempDir::new("object-formats");
-    for (odf, office) in [("a.odt", "a.docx"), ("b.odp", "b.pptx"), ("c.odg", "c.pptx")] {
+    for (odf, office) in [("a.odt", "a.docx"), ("b.odp", "b.pptx"), ("c.odg", "d.odg")] {
         let mut b = Bench::new();
         if odf == "a.odt" {
             b.app.make(Action::NewDocument);
         } else {
-            b.app.suite.component = Component::Impress;
+            b.app.suite.component = if odf == "b.odp" { Component::Impress } else { Component::Draw };
             b.app.open(NEW_DOC.into());
         }
         b.wait();
@@ -306,7 +306,7 @@ fn from_a_format_to_the_other_and_back() {
             assert!(b.app.can_edit(), "{name}: {}", note(&b));
             assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 1, 0)), ("Pan".into(), "42".into()), "{name}");
             let mut q = ooxml::Package::open(&p).unwrap();
-            if name == odf {
+            if name.contains(".od") {
                 assert!(q.part("Object 1/content.xml").is_ok(), "{name}");
             } else {
                 assert!(q.names().any(|n| n.contains("/embeddings/") && n.ends_with(".xlsx")), "{name}: {:?}", q.names().collect::<Vec<_>>());
