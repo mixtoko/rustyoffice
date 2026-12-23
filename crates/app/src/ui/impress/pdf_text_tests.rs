@@ -99,3 +99,42 @@ fn a_letter_without_known_text_keeps_its_font() {
     assert!(now.iter().all(|x| (x.1 == s.to) != x.0.contains(odd)), "{now:?}");
     assert_eq!(e.logical(0, t[0].1, 0), format!("z{text}"));
 }
+
+#[test]
+fn the_words_that_no_longer_fit_in_the_line_change_with_it() {
+    let lines = "BT /F 20 Tf 24 TL 50 700 Td (abc def abc def abc def) Tj T* (ghi abc ghi abc ghi abc) Tj T* (jab cde) Tj ET";
+    let (mut e, mut f) = (drawing(lines), Fonts::default());
+    let t = texts(&mut e, &mut f);
+    let before = e.logical(0, t[0].1, 0);
+    let i = before.find("ghi").unwrap();
+    // So long that some of what follows goes to the next line.
+    e.write(0, t[0].0, t[0].1, at(i), at(i + 3), "kkkkkkkkkkkk", &[]).unwrap();
+    let s = e.swapped_fonts().unwrap();
+    let now = texts(&mut e, &mut f).remove(0).2;
+    let of = |new: bool| now.iter().filter(|x| (x.1 == s.to) == new).map(|x| x.0.replace(' ', "")).collect::<String>();
+    assert_eq!((of(true).as_str(), of(false).as_str()), ("kkkkkkkkkkkkabcghiabcghiabc", "abcdefabcdefabcdefjabcde"), "{now:?}");
+    e.undo(false);
+    assert_eq!(texts(&mut e, &mut f), t);
+}
+
+#[test]
+fn replacing_and_splitting_a_paragraph_keep_its_words() {
+    let lines = "BT /F 20 Tf 24 TL 50 700 Td (abc def abc def abc def) Tj T* (ghi abc ghi abc ghi abc) Tj T* (jab cde) Tj ET";
+    let (mut e, mut f) = (drawing(lines), Fonts::default());
+    let t = texts(&mut e, &mut f);
+    let before = e.logical(0, t[0].1, 0);
+    let found = e.find_pattern(&::search::Pattern::new("ghi", Default::default()).unwrap());
+    assert_eq!(e.replace(&found, "kkkkkk").unwrap(), 3);
+    assert_eq!(e.logical(0, t[0].1, 0), before.replace("ghi", "kkkkkk"));
+    let s = e.swapped_fonts().unwrap();
+    let now = texts(&mut e, &mut f).remove(0).2;
+    assert!(now.iter().filter(|x| x.0.contains('k')).all(|x| x.1 == s.to) && now[0].1 != s.to, "{now:?}");
+    e.undo(false);
+    assert_eq!(texts(&mut e, &mut f), t);
+    // Two paragraphs where there was one: which line it was is not known, and nothing is lost.
+    let i = before.find("ghi").unwrap();
+    e.write(0, t[0].0, t[0].1, at(i), at(i), "z\nz", &[]).unwrap();
+    assert_eq!(e.logical(0, t[0].1, 0) + &e.logical(0, t[0].1, 1), format!("{}zz{}", &before[..i], &before[i..]));
+    e.undo(false);
+    assert_eq!(texts(&mut e, &mut f), t);
+}

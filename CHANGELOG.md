@@ -35,7 +35,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
 - Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
-- Correcting the text of a PDF with a letter that its embedded font lacks changes that line to a similar font, fitted to the same width, instead of mixing two fonts in a word. It is told in the status bar.
+- Correcting the text of a PDF with a letter that its embedded font lacks changes that line to a similar font, fitted to the same width, instead of mixing two fonts in a word. The words that no longer fit and go to the next line change with it. It is told in the status bar.
 - Letters of a PDF that are only drawings (Type 3 fonts) and do not say which they are no longer disappear. The known ones have their right size. Opening a PDF tells whether it has letters that cannot be searched or corrected, or that are missing from the file.
 - PDFs name the bold and the italic of a family apart, and those saved before open with each word in its own font: a corrected one mixed bold and italic letters.
 - Saving a PDF that was corrected asks whether to export another PDF or to save an ODG drawing, and either counts as saved.
