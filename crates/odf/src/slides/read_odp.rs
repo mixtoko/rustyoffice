@@ -972,7 +972,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.fill = Some(Fill::Nothing);
                     }
                 } else if let Some(t) = e.child("table:table") {
-                    f.kind = Kind::Table(self.table(t, style_scope, p));
+                    let mut t = self.table(t, style_scope, p);
+                    fill_frame(&mut t, f.bbox.h);
+                    f.kind = Kind::Table(t);
                 } else if let Some(c) = chart {
                     f.kind = Kind::Chart(p.charts.len());
                     p.charts.push(c);
@@ -1825,6 +1827,15 @@ fn body_props(c: &[&El]) -> Body {
     cu.way = VERTICAL.into_iter().find(|v| a("ro:vertical") == Some(v));
     cu.vertical = cu.upwards || loext == Some("tb-rl90") || matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
     cu
+}
+
+/// The rows of a table fill its frame when it is taller than them, as LibreOffice shows it.
+fn fill_frame(t: &mut Table, h: Emu) {
+    let sum: f64 = t.rows.iter().map(|r| r.0.max(0) as f64).sum();
+    // What rounding to hundredths of a millimetre leaves is not a difference.
+    if sum > 0. && h as f64 > sum + 1000. * t.rows.len() as f64 {
+        t.rows.iter_mut().for_each(|r| r.0 = (r.0.max(0) as f64 * h as f64 / sum).round() as Emu);
+    }
 }
 
 fn space(s: &str) -> Option<Space> {
