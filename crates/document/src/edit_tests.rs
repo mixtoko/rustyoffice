@@ -377,6 +377,38 @@ fn typing_in_a_header_reads_only_that_part() {
         assert!(story(&o, 1, true).iter().map(|x| &x.1).eq(v.iter().map(|x| &x.1)));
     }
 }
+/// All that was in the table of the body was read again, with the tables inside others.
+#[test]
+fn typing_in_a_cell_reads_only_that_cell() {
+    let mut e = Editor::blank();
+    let at = e.start();
+    // The style gives the first row and the odd ones another look.
+    let look = e.table_looks("").into_iter().find(|l| l.own.is_some_and(|o| o.0 == LookKind::Bands)).unwrap();
+    let look = TableLook { style: look.style, parts: [true, false, true, false, true, false] };
+    let mut s = e.insert_table_as((at, at), 3, 2, true, Some(&look)).unwrap();
+    s = e.write(s, "fuera", &[]).unwrap();
+    s = e.split(s).unwrap();
+    s = e.insert_table(s, 2, 2).unwrap();
+    for row in 0..3 {
+        for c in ["a", " b", "ñ"] {
+            s = e.write(s, c, &[]).unwrap();
+            assert!(e.cell_alone, "{row} {c}");
+            assert!(matches!(e.take_change(), Change::Paragraph(0, 0) | Change::All));
+        }
+        s = e.split(s).unwrap();
+        assert!(e.cell_alone);
+        s = e.write(s, "c", &[CharFormat::Bold(true)]).unwrap();
+        assert!(e.cell_alone);
+        let from = TextPos { i: 0, ..s.1 };
+        s = e.delete((from, s.1)).unwrap();
+        s = e.delete_forward(s.1, -1, false).unwrap();
+        assert!(e.cell_alone);
+        assert!(e.paragraph(s.1.p).unwrap().text().ends_with("a bñ"));
+        e.take_change();
+        let p = e.neighbor(s.1.p, 1).unwrap();
+        s = (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    }
+}
 #[test]
 fn next_to_a_field_types_outside() {
     let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> SAVEDATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
