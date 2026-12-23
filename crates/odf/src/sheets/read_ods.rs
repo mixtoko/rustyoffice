@@ -2340,6 +2340,9 @@ impl Ods {
             return;
         }
         let find = |family: &str, name: &str, element: &str, k: &str| {
+            if family == "gradient" {
+                return self.common.get(&format!("/{name}")).filter(|n| n.is("gradient"))?.attr(k).map(String::from);
+            }
             let mut n = self.style(family, name);
             for _ in 0..20 {
                 if let Some(v) = n?.child(element).and_then(|e| e.attr(k)) {

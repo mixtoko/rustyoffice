@@ -2,7 +2,7 @@
 use super::*;
 use render::geometry::{self, GeomPath};
 use render::{Figure, Paint};
-use spreadsheet::shapes::{Outline, Place, Shape};
+use spreadsheet::shapes::{Outline, Place, Shape, Warp};
 
 const PT: f32 = 96. / 72.;
 
@@ -23,7 +23,41 @@ fn head(a: (f32, f32), b: (f32, f32), size: f32) -> Vec<(f32, f32)> {
     vec![b, (b.0 - ux - uy * 0.5, b.1 - uy + ux * 0.5), (b.0 - ux + uy * 0.5, b.1 - uy - ux * 0.5)]
 }
 
-pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+/// The text of a shape bent along its path.
+fn bent(s: &Shape, k: &Warp, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+    use render::fontwork::{warp, Contours, Options, Run};
+    let (turn, lying) = s.letters();
+    let (bw, bh) = if lying { (h, w) } else { (w, h) };
+    let face = f.find(k.font.as_deref().unwrap_or("Carlito"), s.bold, s.italic);
+    let lines: Vec<Vec<Run>> = s.text.split('\n').take(render::fontwork::MAX_LINES).map(|t| vec![Run { shape: f.shape_text(&face, t), size: s.size * PT * z, style: 0 }]).collect();
+    let align = [0., 0.5, 1.][s.across as usize];
+    let Some(r) = warp(f, &k.preset, &k.adjust, bw, bh, &lines, Options { align, same_heights: false }) else { return };
+    let (sin, cos) = turn.to_radians().sin_cos();
+    let at = |c: &Contours, (mx, my): (f32, f32)| -> Vec<(Vec<(f32, f32)>, bool)> {
+        let place = |p: &(f32, f32)| {
+            let (dx, dy) = (p.0 - bw / 2., p.1 - bh / 2.);
+            (x + w / 2. + dx * cos - dy * sin + mx, y + h / 2. + dx * sin + dy * cos + my)
+        };
+        c.iter().map(|(v, closed)| (v.iter().map(place).collect(), *closed)).collect()
+    };
+    if let Some(q) = k.shadow {
+        o.extend(r.letters.iter().map(|l| Command::Figure(Figure { contours: at(&l.1, (q.offset.0 * z, q.offset.1 * z)), fill: Some(Paint::Solid(q.color, q.alpha)), stroke: None }.into())));
+    }
+    let fill = k.fill.map(|(a, b)| {
+        if a == b {
+            return Paint::Solid(a, 1.);
+        }
+        let end = |d: f32| (x + w / 2. - d * sin, y + h / 2. + d * cos);
+        Paint::Linear { a: end(-bh / 2.), b: end(bh / 2.), stops: vec![(0., a, 1.), (1., b, 1.)] }
+    });
+    let stroke = k.outline.map(|(color, t)| render::Stroke { thickness: (t * z).max(0.5), color, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
+    if fill.is_some() || stroke.is_some() {
+        o.extend(r.letters.iter().map(|l| Command::Figure(Figure { contours: at(&l.1, (0., 0.)), fill: fill.clone(), stroke }.into())));
+    }
+}
+
+pub fn draw(s: &Shape, whole: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+    let [x, y, w, h] = whole;
     let (cx, cy) = (w / 2., h / 2.);
     let (sin, cos) = s.rotation.to_radians().sin_cos();
     let place = |(mut px, mut py): (f32, f32)| {
@@ -60,6 +94,9 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
     }
     if s.text.is_empty() || s.line {
         return;
+    }
+    if let Some(w) = s.warp.as_ref().filter(|w| render::fontwork::is_warp(&w.preset)) {
+        return bent(s, w, whole, z, f, o);
     }
     let face = f.find("Carlito", s.bold, s.italic);
     let t = [Run { text: s.text.clone(), face, size: s.size * PT * z, color: s.color, underline: false, strike: false, rise: 0. }];
@@ -106,6 +143,29 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
 mod tests {
     use super::*;
 
+    #[test]
+    fn bent_letters_fill_their_shape() {
+        let mut f = Fonts::default();
+        let mut b = |rotation: f32| {
+            let s = Shape { text: "Fontwork".into(), fill: None, border: None, rotation, warp: Some(Warp::new("textPlain")), ..Shape::new("rect") };
+            let mut o = vec![];
+            draw(&s, [100., 100., 200., 40.], 1., &mut f, &mut o);
+            assert!(!o.iter().any(|q| matches!(q, Command::Text { .. })));
+            let (mut a, mut z) = ((f32::MAX, f32::MAX), (0f32, 0f32));
+            for q in &o {
+                if let Command::Figure(g) = q {
+                    for p in g.contours.iter().flat_map(|c| &c.0).filter(|_| g.fill.is_some()) {
+                        (a, z) = ((a.0.min(p.0), a.1.min(p.1)), (z.0.max(p.0), z.1.max(p.1)));
+                    }
+                }
+            }
+            [a.0, a.1, z.0, z.1].map(|v| v.round() as i32)
+        };
+        let near = |a: [i32; 4], b: [i32; 4]| a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= 4);
+        let (level, up) = (b(0.), b(90.));
+        assert!(near(level, [100, 100, 300, 140]), "{level:?}");
+        assert!(near(up, [180, 20, 220, 220]), "{up:?}");
+    }
     #[test]
     fn letters_turn_with_their_shape() {
         let mut f = Fonts::default();

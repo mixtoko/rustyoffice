@@ -22,6 +22,7 @@ pub mod shared_parts;
 pub mod picture;
 pub mod properties;
 pub mod regional;
+pub mod word_art;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;

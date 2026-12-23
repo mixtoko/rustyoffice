@@ -159,6 +159,13 @@ impl Editor {
     fn blocks_of(&self, z: &Found) -> &[Child] {
         self.tree.root.find(z.parent).and_then(|b| b.children.get(z.i..z.i + z.n)).unwrap_or(&[])
     }
+    pub(super) fn index_blocks(&self, z: &Found) -> Vec<Elem> {
+        self.blocks_of(z).iter().filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect()
+    }
+    /// Whether a section of the document ends inside of an index.
+    pub(super) fn ends_section(&self, z: &Found) -> bool {
+        self.blocks_of(z).iter().any(|h| matches!(h, Child::E(x) if x.child("pPr").is_some_and(|p| p.child("sectPr").is_some())))
+    }
     /// The paragraphs before the field in a content control: its title.
     pub(super) fn index_title(&self, z: &Found) -> Vec<Elem> {
         let v = self.tree.root.find(z.parent).and_then(|b| b.children.get(z.i - z.title..z.i)).unwrap_or(&[]);
@@ -172,7 +179,7 @@ impl Editor {
     /// Puts the paragraphs of an index in the place of the old one, keeping the control around
     /// it, the section that ends there and any text that shares a paragraph with the field.
     pub(super) fn replace_index(&mut self, z: &Found, title: Vec<Elem>, mut v: Vec<Elem>) {
-        let old: Vec<Elem> = self.blocks_of(z).iter().filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect();
+        let old = self.index_blocks(z);
         let mark = |h: &Child, kind: &str| {
             let mut on = false;
             if let Child::E(x) = h {

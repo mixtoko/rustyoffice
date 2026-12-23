@@ -8,6 +8,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The accessibility check is in RustyCalc, RustyImpress and RustyDraw too**, in the Tools menu and before exporting PDF/UA: pictures and charts
   without alternative text, merged cells, low contrast, links that only show their address, slides without a title and texts read in another
   order than they are seen. Each can be gone to and put right. The alternative text of a chart of a sheet is also in its menu.
+- **RustyCalc: Insert > Fontwork**, as in the other applications. The WordArt of a workbook is seen bent and with the paint of its letters,
+  instead of flat, and it goes to ODS and comes back.
 
 ### Changed
 - **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
@@ -15,6 +17,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- Fontwork: a circle was an oval; the gallery shows the text being typed, and the arrows choose the style from it.
+- With a menu or the list of a field open, a shortcut with Ctrl did nothing. It closes it and does what it says.
+- **The title of an alphabetical index is before its field**, not inside, where Word takes it away when it updates it; also in the index
+  of an ODT, whose title was not known to be one.
+- RustyCalc: a timeline said "All Periods" when the pivot table was filtered by another program. It says the period, or that there are several.
+- RustyCalc, RustyImpress and RustyDraw: new labels and business cards are with the other new documents of the File menu.
 - **Right to left in slides:** justified text is justified, a line that starts with a bracket or a percentage has it on the right side, and the
   number of an item has its full stop on the left.
 - **RustyImpress: printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.

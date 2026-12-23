@@ -6,6 +6,8 @@
 use super::comments::put_at;
 use super::*;
 
+/// The gallery of the control around an index and its title.
+const GALLERY: &str = "Index";
 /// Most entries an index lists.
 const MAX_ENTRIES: usize = 20_000;
 
@@ -242,7 +244,7 @@ impl Editor {
             Some(t) => e.title_paragraphs(t, old.clone(), 28),
             None => old.clone(),
         };
-        let make = |e: &mut Editor, mut out: Vec<Elem>| -> R<Vec<Child>> {
+        let make = |e: &mut Editor, mut out: Vec<Elem>| -> R<Vec<Elem>> {
             for l in &lines {
                 let p = match l {
                     IndexLine::Letter(s) => {
@@ -278,15 +280,23 @@ impl Editor {
             if let Some(last) = out.last_mut() {
                 last.children.push(Child::E(end));
             }
-            Ok(out.into_iter().map(Child::E).collect())
+            Ok(out)
         };
         if let Some(z) = current {
             return self.step(sel, false, |e| {
                 let t = titles(e);
-                // In a control the title goes before the field, as it was.
-                let (before, inside) = if z.title > 0 { (t, vec![]) } else { (vec![], t) };
-                let v = make(e, inside)?.into_iter().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None }).collect();
+                // The title goes before the field, in the control of both: Word takes away what is in
+                // the field when it updates it. Where a section ends in it there is no control.
+                let whole = z.control || t.is_empty();
+                let own = !whole && !e.ends_section(&z);
+                let (before, inside) = if whole { (t.clone(), vec![]) } else if own { (vec![], vec![]) } else { (vec![], t.clone()) };
+                let v = make(e, inside)?;
                 e.replace_index(&z, before, v);
+                if let Some(z) = e.current_index().filter(|_| own) {
+                    let v = t.into_iter().chain(e.index_blocks(&z)).collect();
+                    let x = e.index_control(GALLERY, v);
+                    e.subst(z.parent, z.i, z.n, vec![Child::E(x)]);
+                }
                 Ok(sel)
             })
             .map(|s| if self.exists(s.1) { s } else { (self.start(), self.start()) });
@@ -298,8 +308,9 @@ impl Editor {
         }
         self.step(sel, false, |e| {
             let t = titles(e);
-            let v = make(e, t)?;
-            Ok(e.put_index(sel, body, i, v))
+            let v = make(e, vec![])?;
+            let v = if t.is_empty() { v } else { vec![e.index_control(GALLERY, t.into_iter().chain(v).collect())] };
+            Ok(e.put_index(sel, body, i, v.into_iter().map(Child::E).collect()))
         })
     }
 }
