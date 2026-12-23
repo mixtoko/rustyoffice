@@ -475,3 +475,12 @@ jobs:
         env:
           V: ${{ needs.version.outputs.version }}
           EXPECT_VERSION: ${{ needs.version.outputs.version }}
+
+  # Its window opened and used. The tag has the same commit as the release branch, already tried.
+  window:
+    name: Window
+    needs: [windows, macos]
+    if: github.ref_type != 'tag'
+    uses: ./.github/workflows/window.yml
+    with:
+      packaged: true
