@@ -561,7 +561,7 @@ pub fn set_source(q: &mut Package, part: &str, o: Option<&Origin>) -> Result<(),
         id = ooxml::parts::edit(q, &rels, |a| {
             a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| t.ends_with("/mailMergeSource"))));
             let Some(o) = o else { return Ok(None) };
-            let used: Vec<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+            let used = ooxml::parts::used_ids(&a.root);
             let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
             let pre = a.root.prefix().to_string();
             let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
