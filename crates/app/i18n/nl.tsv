@@ -2114,7 +2114,6 @@ Opciones de separación silábica	Opties voor woordafbreking
 Zona de separación (cm)	Afbreekzone (cm)
 Opciones de separación silábica…	Opties voor woordafbreking…
 Actualizar fórmulas	Formules bijwerken
-Ancho (cm; vacío: automático)	Breedte (cm; leeg: automatisch)
 Dividir tabla	Tabel splitsen
 Formato del número	Getalopmaak
 Fórmula…	Formule…
@@ -2123,7 +2122,6 @@ Permitir que las filas se partan entre páginas	Rijen over pagina's laten splits
 Pon el cursor en una celda de una tabla	Plaats de cursor in een cel van een tabel
 Propiedades de la tabla	Tabeleigenschappen
 Propiedades de la tabla…	Tabeleigenschappen…
-Repetir la primera fila en cada página	Eerste rij op elke pagina herhalen
 Sangría desde la izquierda (cm)	Inspringing van links (cm)
 Unir con la tabla siguiente	Samenvoegen met volgende tabel
 Sencilla	Eenvoudig
@@ -4207,6 +4205,30 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Begint opnieuw bij inactiviteit (s)
 escribe un tiempo entre 1 y {} segundos	typ een tijd tussen 1 en {} seconden
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In de kioskmodus wisselen klikken en toetsen niet van dia: alleen de tijden en de koppelingen. Esc beëindigt.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Wat hier wordt gewijzigd, verandert in alle tekst met deze stijl.
+Convertir tabla en texto…	Tabel naar tekst converteren…
+Convertir texto en tabla…	Tekst naar tabel converteren…
+Buscar solo en lo elegido (Alt+X)	Alleen in de selectie zoeken (Alt+X)
+Elegir todos	Alles selecteren
+No distinguir los acentos (Alt+Q)	Accenten negeren (Alt+Q)
+Ancho (cm o %; vacío: automático)	Breedte (cm of %; leeg: automatisch)
+El ancho va del 1 al 100 %	De breedte loopt van 1 tot 100 %
+Filas de título, que se repiten en cada página	Kopregels, herhaald op elke pagina
+Junto al párrafo siguiente	Bij de volgende alinea houden
+Las filas de título van de 0 a 100	De kopregels lopen van 0 tot 100
+Toda la tabla en una página, si cabe	Hele tabel op één pagina, als die past
+Escribe la separación	Voer het scheidingsteken in
+La primera fila son los títulos	De eerste rij is de kopregel
+Otra separación	Ander scheidingsteken
+Separación entre celdas	Scheidingsteken tussen cellen
+Un párrafo por celda	Eén alinea per cel
+Repetir la primera fila en cada página	Eerste rij op elke pagina herhalen
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	De koppen van niveau 1 zijn niet genummerd: gebruik ‘Koppen nummeren…’
+La etiqueta es una palabra o dos, sin número	Het label is een woord of twee, zonder nummer
+Otra etiqueta	Ander label
+Entre el número y el texto	Tussen nummer en tekst
+Número del capítulo delante, con	Hoofdstuknummer ervoor, met
+(sin él)	(geen)
 Abajo a la derecha	Rechtsonder
 Abajo a la izquierda	Linksonder
 Arriba a la derecha	Rechtsboven
@@ -4320,9 +4342,90 @@ Encabezado de sección	Sectiekop
 Dos objetos	Twee inhouden
 Solo el título	Alleen titel
 Subtítulo	Ondertitel
+Cantidad	Aantal
+Media	Gemiddelde
+Error típico	Standaardfout
+Imagen de la diapositiva	Dia-afbeelding
+Software libre ({})	Vrije software ({})
+Combinado {}	Samengevoegd {}
+No se ha podido combinar: {}	Samenvoegen is niet gelukt: {}
+No se ha podido hacer el PDF: {}	De pdf kon niet worden gemaakt: {}
+no se ha guardado {}: {}	{} is niet opgeslagen: {}
+La hoja {}	Het blad {}
+Registro {}	Record {}
+No se ha recuperado {}	{} is niet hersteld
+copia {}	kopie {}
+Insertar: {}	Invoegen: {}
+Exacto {} pt	Exact {} pt
+Mínimo {} pt	Minstens {} pt
+Usuario	Gebruiker
+Campo	Veld
+Imagen externa	Gekoppelde afbeelding
+Imagen {} no compatible	Niet-ondersteunde afbeelding ({})
+Objeto incrustado	Ingesloten object
+Escenario	Scenario
+Cota	Maatlijn
+Sin punta	Geen pijlpunt
+Flecha fina	Dunne pijl
+Raya y punto	Streep en punt
+Rayas largas	Lange strepen
+{}–{} de {}	{}–{} van {}
+(texto demasiado largo)	(te lange tekst)
+no se han guardado las preferencias: {}	de voorkeuren zijn niet opgeslagen: {}
+no se puede leer la plantilla: {}	het sjabloon kan niet worden gelezen: {}
 Contenido izquierdo	Inhoud links
 Contenido derecho	Inhoud rechts
-Imagen de la diapositiva	Afbeelding van de dia
+Sumar (Alt+=)	Som (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Alsof het voor de eerste cel van het bereik is, bijv. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Een getal, een tekst of een formule die met = begint
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Typ de waarden gescheiden door puntkomma’s, of een bereik zoals =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datums zoals 31-12-2025, of een formule zoals =VANDAAG()
+Números, o una fórmula que empiece por =	Getallen, of een formule die met = begint
+no hay escritorio gráfico: {}	er is geen grafisch bureaublad: {}
+no se puede crear la ventana: {}	het venster kan niet worden gemaakt: {}
+no se puede ejecutar {}: {}	{} kan niet worden uitgevoerd: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Typ bijvoorbeeld: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Waarden gescheiden door puntkomma’s, of een bereik zoals =$A$1:$A$9
+entre	tussen
+contiene	bevat
+hoy	vandaag
+ayer	gisteren
+duplicados	dubbel
+superiores	hoogste
+inferiores	laagste
+cancelado	geannuleerd
+puntos	punten
+lista	gereed
+imprimiendo	bezig met afdrukken
+parada	gestopt
+Raya ______	Lijn ______
+{} copias	{} exemplaren
+{} combinado.pdf	{} samengevoegd.pdf
+{} registros, {} elegidos	{} records, {} gekozen
+ele	letter l
+grado	graad
+euro	euro
+libra	pond
+yen	yen
+centavo	cent
+infinito	oneindig
+sumatorio	som sommatie
+integral	integraal
+pi	pi
+micro	micro
+alfa	alfa
+beta	bèta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	thèta
+fi	phi
+estrella	ster
+rombo	ruit
+arroba	apenstaartje
+almohadilla	hekje
+Entero	Geheel getal
 Título y contenido	Titel en inhoud
 Organizar los objetos	Objecten schikken
 Ajustar a la celda	Aan cel aanpassen

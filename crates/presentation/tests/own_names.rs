@@ -4,7 +4,7 @@ use presentation::edit::{Editor, Footer};
 
 #[test]
 fn every_name_given_here_is_translated() {
-    ooxml::set_own_names(|s| format!("<{s}>"));
+    ooxml::set_words(|s| format!("~{s}").leak());
     let mut e = Editor::blank();
     e.new_slide(None, 3).unwrap();
     e.insert_text_box(0, [50., 50., 200., 60.]).unwrap();
@@ -20,7 +20,8 @@ fn every_name_given_here_is_translated() {
         for t in ["<p:cSld name=\"", "<p:cNvPr "] {
             for x in s.split(t).skip(1) {
                 let name = if t.ends_with('"') { x } else { x.split_once("name=\"").unwrap().1 }.split('"').next().unwrap();
-                assert!(name.is_empty() || name.starts_with("&lt;"), "{p}: {name}");
+                // Once, and no more than once.
+                assert!(name.is_empty() || name.starts_with('~') && !name.starts_with("~~"), "{p}: {name}");
                 n += usize::from(!name.is_empty());
             }
         }

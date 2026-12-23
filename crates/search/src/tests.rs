@@ -1,7 +1,7 @@
 use super::*;
 
 fn o(caps: bool, word: bool, regex: bool) -> Options {
-    Options { caps, word, regex }
+    Options { caps, word, regex, accents: false }
 }
 fn find_matches(what: &str, op: Options, t: &str) -> Vec<&'static str> {
     let p = Pattern::new(what, op).unwrap();
@@ -100,4 +100,39 @@ fn bad_patterns_do_not_hang() {
     let t = "ab".repeat(400_000);
     let p = Pattern::new("b(a|b)", o(false, false, true)).unwrap();
     assert!(!p.find_matches_up_to(&t, 10).is_empty());
+}
+
+#[test]
+fn accents_aside() {
+    let find = |what: &str, t: &str, regex: bool, caps: bool| Pattern::new(what, Options { accents: true, regex, caps, ..Default::default() }).unwrap().find_matches(t).len();
+    assert_eq!(find("accion", "Acción, ACCIÓN y accion", false, false), 3);
+    assert_eq!(find("Acción", "Acción, ACCIÓN y accion", false, true), 1);
+    assert_eq!(find("ano", "año ano ÁNO", false, false), 2);
+    assert_eq!(find("c[aeiou]ntico", "cántico", true, false), 1);
+    assert_eq!(find("zlaty|cislo", "zlatý číslo ÿ Œ ŀ", true, false), 2);
+    // Every one of them stays a letter, and the two halves of the table are in place.
+    for (a, b) in ["ÀÖØÝàöøýÿ", "ĀāČčĎďŃńŒœŘřŠšŤťŮůŸŹźŽžĿŀĸŉŦŧ"].iter().zip(["AOØYaoøyy", "AaCcDdNnŒœRrSsTtUuYZzZzĿŀĸŉŦŧ"]) {
+        assert_eq!(a.chars().map(plain).collect::<String>(), b);
+    }
+    assert!(Pattern::new("accion", Options::default()).unwrap().find_matches("acción").is_empty());
+}
+
+#[test]
+fn accents_aside_of_letters_in_two_pieces() {
+    let find = |what: &str, t: &str, regex: bool| {
+        let p = Pattern::new(what, Options { accents: true, regex, word: true, ..Default::default() }).unwrap();
+        p.find_matches(t).into_iter().map(|(a, b)| t[a..b].to_string()).collect::<Vec<_>>()
+    };
+    let t = "la accio\u{301}n, ACCIO\u{301}N y acción. an\u{303}o ano";
+    let three = ["accio\u{301}n", "ACCIO\u{301}N", "acción"];
+    for what in ["accion", "acción", "accio\u{301}n"] {
+        assert_eq!((find(what, t, false), find(what, t, true)), (three.map(String::from).to_vec(), three.map(String::from).to_vec()), "{what}");
+    }
+    // The ñ goes on being another letter.
+    assert_eq!(find("ano", t, false), ["ano"]);
+    for what in ["año", "an\u{303}o"] {
+        assert_eq!(find(what, t, false), ["an\u{303}o"]);
+    }
+    assert_eq!(find("a", "a\u{301}", false), ["a\u{301}"]);
+    assert_eq!(find("a", "\u{301}a", false), ["a"]);
 }

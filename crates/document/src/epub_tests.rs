@@ -73,7 +73,7 @@ fn sample() -> Document {
     let mut s = Section::default();
     let mut bullet = Paragraph { chunks: vec![run("uno", |_| {})], ..Default::default() };
     bullet.prop.num = Some((1, 0));
-    bullet.mark = Some(Mark { text: "•".into(), prop: Arc::default(), align: Align::Left, tab: true, space: false });
+    bullet.mark = Some(Mark { text: "•".into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
     let mut nested = bullet.clone();
     nested.prop.num = Some((1, 1));
     nested.chunks = vec![run("dos", |_| {})];

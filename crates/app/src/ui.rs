@@ -1449,7 +1449,7 @@ impl App {
         let name = if one {
             format!("{}{}", ::spreadsheet::letters(c), f + 1)
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 && r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
-            "Toda la hoja".into()
+            crate::lang::tr("Toda la hoja").into()
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 {
             format!("{}:{}", ::spreadsheet::letters(r.c0), ::spreadsheet::letters(r.c1))
         } else if r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
@@ -1685,7 +1685,7 @@ impl App {
         // Beside the side panels, if there is room.
         let c = self.content;
         let (left, right) = if c[2] > 480. { (c[0], c[0] + c[2] + SCROLLBAR_WIDTH) } else { (0., aw) };
-        let w = 580f32.min(right - left - 32.);
+        let w = 640f32.min(right - left - 32.);
         let (x, y, h) = (right - w - 24., y + 8., if changes.is_some() { 72. } else { 38. });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
@@ -1698,7 +1698,10 @@ impl App {
         let any = !query.text.is_empty() || !self.shared.format.empty();
         for (i, (k, track, which)) in [(Some(query), "Buscar", FieldId::Search), (changes.clone(), "Reemplazar por", FieldId::ReplaceField)].into_iter().enumerate() {
             let Some(k) = k else { continue };
-            let c = [x + 6., y + 6. + i as f32 * 34., (w - right_side - 12. - options).max(20.), 26.];
+            let whole = w - right_side - 12.;
+            // In a narrow window the second one also takes the room under the options.
+            let wide = if i == 1 && whole - options < 130. { whole } else { whole - options };
+            let c = [x + 6., y + 6. + i as f32 * 34., wide.max(20.), 26.];
             let focus = self.focus == Some(which);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
             o.extend(render::frame(c[0], c[1], c[2], c[3], if focus { 2. } else { 1. }, if focus { t.accent } else { t.line }));
@@ -1875,7 +1878,10 @@ impl App {
         for p in &mut self.tabs {
             match &mut p.view {
                 View::Sheet(v) => v.matches.clear(),
-                View::Word(v) => v.matches.clear(),
+                View::Word(v) => {
+                    v.matches.clear();
+                    v.search_selection(false);
+                }
                 View::Slides(v) => v.extra.matches.clear(),
                 _ => {}
             }
@@ -1983,6 +1989,9 @@ impl App {
             Action::Open => return Some(WindowCommand::Dialog),
             Action::Find => {
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && self.confirm_cell(0, 0) {
+                    if self.query.is_none() {
+                        self.search_what_is_selected();
+                    }
                     self.query.get_or_insert_default().all();
                     self.focus = Some(FieldId::Search);
                 }

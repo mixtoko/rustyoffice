@@ -410,7 +410,7 @@ impl App {
                 self.generate_merge(q, None);
                 None
             }
-            What::Pdf | What::Folder => Some(WindowCommand::Merge(Request { id, what: q, name: format!("{base} combinado.pdf"), folder })),
+            What::Pdf | What::Folder => Some(WindowCommand::Merge(Request { id, what: q, name: trf!("{} combinado.pdf", base), folder })),
             What::Mail => {
                 self.open_mail_dialog(&base);
                 None
@@ -507,13 +507,13 @@ impl App {
                 let done = r.is_ok();
                 match r {
                     Ok(threads::Done::Document(ed, n)) => {
-                        let k = (1..).find(|k| !self.tabs.iter().any(|p| p.title == format!("Combinado {k}"))).unwrap_or(1);
+                        let k = (1..).find(|k| !self.tabs.iter().any(|p| p.title == trf!("Combinado {}", k))).unwrap_or(1);
                         let mut v = WordView::fresh(vec![]);
                         v.set_editor(*ed, &mut self.fonts);
-                        self.add_tab(format!("Combinado {k}"), View::Word(Box::new(v)));
+                        self.add_tab(trf!("Combinado {}", k), View::Word(Box::new(v)));
                         self.password_inherit(id);
                         self.modify_inherit(id);
-                        let s = if n == 1 { "1 copia".to_string() } else { format!("{n} copias") };
+                        let s = if n == 1 { crate::lang::tr("1 copia").to_string() } else { trf!("{} copias", n) };
                         self.notify(trf!("Documento combinado con {}: guárdalo donde quieras", s));
                         self.merge_note(trf!("Hecho: «Combinado {}», {}", k, s));
                     }
@@ -521,7 +521,10 @@ impl App {
                     Ok(threads::Done::Folder(d, n)) => self.merge_note(trf!("{} PDF guardados en {}", n, name(&d))),
                     Ok(threads::Done::Mail(d, w)) => self.merge_note(mail::note(&d, &w)),
                     Err(e) if e == "cancelado" => self.merge_note("Cancelado"),
-                    Err(e) => self.merge_note(format!("No se ha podido {}: {e}", if matches!(what, Some(What::Document | What::Mail)) { "combinar" } else { "hacer el PDF" })),
+                    Err(e) => {
+                        let e = crate::lang::message(&e).into_owned();
+                        self.merge_note(if matches!(what, Some(What::Document | What::Mail)) { trf!("No se ha podido combinar: {}", e) } else { trf!("No se ha podido hacer el PDF: {}", e) })
+                    },
                 }
                 return self.print_ended(id, done);
             }
@@ -625,7 +628,7 @@ impl App {
         }
         let state = match (&data, loading) {
             (_, true) => "Leyendo los datos…".to_string(),
-            (Some(d), _) => format!("{} registros, {} elegidos", d.rows(), n_selected),
+            (Some(d), _) => trf!("{} registros, {} elegidos", d.rows(), n_selected),
             (None, _) => "La primera fila da los nombres de los campos".to_string(),
         };
         self.clipped(o, &state, xi, y + 9., wi, 13., t.muted);
@@ -723,7 +726,7 @@ impl App {
         let a = self.button(o, "Todos", xi, y, 24., Action::MailMerge(Oc::All(true)), t);
         self.button(o, "Ninguno", xi + a + 4., y, 24., Action::MailMerge(Oc::All(false)), t);
         if n_passing > rows {
-            let s = format!("{}–{} de {}", from + 1, (from + rows).min(n_passing), n_passing);
+            let s = trf!("{}–{} de {}", from + 1, (from + rows).min(n_passing), n_passing);
             let sw = self.width(&s, 12., false);
             self.label(o, &s, xi + wi - sw, y + 12., 12., t.muted, false);
         }
@@ -735,7 +738,7 @@ impl App {
         self.label(o, "Ver con datos", xi + 20., y + 12., SIZE, t.text, false);
         self.areas.push(([xi - 4., y, 120., 24.], Action::MailMerge(Oc::Preview)));
         if n_selected > 0 {
-            let s = format!("{} de {}", record + 1, n_selected);
+            let s = trf!("{} de {}", record + 1, n_selected);
             let sw = self.width(&s, SIZE, false);
             let b = self.button(o, "›", xi + wi - 24., y, 24., Action::MailMerge(Oc::Record(1)), t);
             self.label(o, &s, xi + wi - b - 6. - sw, y + 12., SIZE, t.text, false);
@@ -770,7 +773,7 @@ impl App {
             o.push(Command::Rect { x: bx[0], y: bx[1], w: bx[2] * h as f32 / total.max(1) as f32, h: bx[3], color: t.accent });
             o.extend(render::frame(bx[0], bx[1], bx[2], bx[3], 1. / self.e, t.line));
             self.button(o, "Cancelar", xi + wi - bw, y, 24., Action::MailMerge(Oc::Cancel), t);
-            let s = if h >= total { "Componiendo las páginas…".to_string() } else { format!("{h} de {total}") };
+            let s = if h >= total { "Componiendo las páginas…".to_string() } else { trf!("{} de {}", h, total) };
             self.clipped(o, &s, xi, y + 22., wi - bw, 12., t.muted);
         }
         self.merge_footer(o, note, xi, wi, y0 + height, t);

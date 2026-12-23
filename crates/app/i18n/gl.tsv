@@ -2114,7 +2114,6 @@ Opciones de separación silábica	Opcións de guionización
 Zona de separación (cm)	Zona de guionización (cm)
 Opciones de separación silábica…	Opcións de guionización…
 Actualizar fórmulas	Actualizar fórmulas
-Ancho (cm; vacío: automático)	Largura (cm; baleiro: automática)
 Dividir tabla	Dividir táboa
 Formato del número	Formato numérico
 Fórmula…	Fórmula…
@@ -2123,7 +2122,6 @@ Permitir que las filas se partan entre páginas	Permitir que as filas se partan 
 Pon el cursor en una celda de una tabla	Poña o cursor nunha cela dunha táboa
 Propiedades de la tabla	Propiedades da táboa
 Propiedades de la tabla…	Propiedades da táboa…
-Repetir la primera fila en cada página	Repetir a primeira fila en cada páxina
 Sangría desde la izquierda (cm)	Sangrado desde a esquerda (cm)
 Unir con la tabla siguiente	Unir coa táboa seguinte
 Sencilla	Simple
@@ -4207,6 +4205,30 @@ Modo quiosco	Modo quiosco
 Vuelve al principio sin uso (s)	Volve ao principio sen uso (s)
 escribe un tiempo entre 1 y {} segundos	escribe un tempo entre 1 e {} segundos
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo quiosco non se cambia de diapositiva con clics nin teclas: só cos tempos e as ligazóns. Esc remata.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	O que se cambia aquí cambia en todo o texto que leva o estilo.
+Convertir tabla en texto…	Converter táboa en texto…
+Convertir texto en tabla…	Converter texto en táboa…
+Buscar solo en lo elegido (Alt+X)	Buscar só na selección (Alt+X)
+Elegir todos	Seleccionar todos
+No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
+Ancho (cm o %; vacío: automático)	Largura (cm ou %; baleiro: automática)
+El ancho va del 1 al 100 %	A largura vai do 1 ao 100 %
+Filas de título, que se repiten en cada página	Filas de título, que se repiten en cada páxina
+Junto al párrafo siguiente	Xunto ao parágrafo seguinte
+Las filas de título van de 0 a 100	As filas de título van de 0 a 100
+Toda la tabla en una página, si cabe	Toda a táboa nunha páxina, se cabe
+Escribe la separación	Escribe a separación
+La primera fila son los títulos	A primeira fila son os títulos
+Otra separación	Outra separación
+Separación entre celdas	Separación entre celas
+Un párrafo por celda	Un parágrafo por cela
+Repetir la primera fila en cada página	Repetir a primeira fila en cada páxina
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Os títulos de nivel 1 non están numerados: numéranse con «Numerar os títulos…»
+La etiqueta es una palabra o dos, sin número	A etiqueta é unha palabra ou dúas, sen número
+Otra etiqueta	Outra etiqueta
+Entre el número y el texto	Entre o número e o texto
+Número del capítulo delante, con	Número do capítulo diante, con
+(sin él)	(ningún)
 Abajo a la derecha	Abaixo á dereita
 Abajo a la izquierda	Abaixo á esquerda
 Arriba a la derecha	Arriba á dereita
@@ -4320,9 +4342,90 @@ Encabezado de sección	Cabeceira de sección
 Dos objetos	Dous contidos
 Solo el título	Só o título
 Subtítulo	Subtítulo
+Cantidad	Cantidade
+Media	Media
+Error típico	Erro típico
+Imagen de la diapositiva	Imaxe da diapositiva
+Software libre ({})	Software libre ({})
+Combinado {}	Combinado {}
+No se ha podido combinar: {}	Non se puido combinar: {}
+No se ha podido hacer el PDF: {}	Non se puido facer o PDF: {}
+no se ha guardado {}: {}	non se gardou {}: {}
+La hoja {}	A folla {}
+Registro {}	Rexistro {}
+No se ha recuperado {}	Non se recuperou {}
+copia {}	copia {}
+Insertar: {}	Inserir: {}
+Exacto {} pt	Exacto {} pt
+Mínimo {} pt	Mínimo {} pt
+Usuario	Usuario
+Campo	Campo
+Imagen externa	Imaxe externa
+Imagen {} no compatible	Imaxe {} non compatible
+Objeto incrustado	Obxecto incrustado
+Escenario	Escenario
+Cota	Cota
+Sin punta	Sen punta
+Flecha fina	Frecha fina
+Raya y punto	Raia e punto
+Rayas largas	Raias longas
+{}–{} de {}	{}–{} de {}
+(texto demasiado largo)	(texto longo de máis)
+no se han guardado las preferencias: {}	non se gardaron as preferencias: {}
+no se puede leer la plantilla: {}	non se pode ler o modelo: {}
 Contenido izquierdo	Contido esquerdo
 Contenido derecho	Contido dereito
-Imagen de la diapositiva	Imaxe da diapositiva
+Sumar (Alt+=)	Sumar (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Coma se fose a da primeira cela do intervalo, p. ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un número, un texto ou unha fórmula que empece por =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escribe os valores separados por punto e coma, ou un intervalo como =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datas como 31/12/2025, ou unha fórmula como =HOXE()
+Números, o una fórmula que empiece por =	Números, ou unha fórmula que empece por =
+no hay escritorio gráfico: {}	non hai escritorio gráfico: {}
+no se puede crear la ventana: {}	non se pode crear a xanela: {}
+no se puede ejecutar {}: {}	non se pode executar {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Escribe, por exemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valores separados por punto e coma, ou un intervalo como =$A$1:$A$9
+entre	entre
+contiene	contén
+hoy	hoxe
+ayer	onte
+duplicados	duplicados
+superiores	superiores
+inferiores	inferiores
+cancelado	cancelado
+puntos	puntos
+lista	lista
+imprimiendo	imprimindo
+parada	parada
+Raya ______	Raia ______
+{} copias	{} copias
+{} combinado.pdf	{} combinado.pdf
+{} registros, {} elegidos	{} rexistros, {} escollidos
+ele	ele
+grado	grao
+euro	euro
+libra	libra
+yen	ien
+centavo	centavo
+infinito	infinito
+sumatorio	sumatorio
+integral	integral
+pi	pi
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	estrela
+rombo	rombo
+arroba	arroba
+almohadilla	cancelo
+Entero	Enteiro
 Título y contenido	Título e contido
 Organizar los objetos	Organizar os obxectos
 Ajustar a la celda	Axustar á cela

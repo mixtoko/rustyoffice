@@ -2114,7 +2114,6 @@ Opciones de separación silábica	Hitz-zatiketaren aukerak
 Zona de separación (cm)	Hitz-zatiketaren eremua (cm)
 Opciones de separación silábica…	Hitz-zatiketaren aukerak…
 Actualizar fórmulas	Eguneratu formulak
-Ancho (cm; vacío: automático)	Zabalera (cm; hutsik: automatikoa)
 Dividir tabla	Zatitu taula
 Formato del número	Zenbakiaren formatua
 Fórmula…	Formula…
@@ -2123,7 +2122,6 @@ Permitir que las filas se partan entre páginas	Baimendu errenkadak orrien artea
 Pon el cursor en una celda de una tabla	Jarri kurtsorea taula bateko gelaxka batean
 Propiedades de la tabla	Taularen propietateak
 Propiedades de la tabla…	Taularen propietateak…
-Repetir la primera fila en cada página	Errepikatu lehen errenkada orri bakoitzean
 Sangría desde la izquierda (cm)	Koska ezkerretik (cm)
 Unir con la tabla siguiente	Batu hurrengo taularekin
 Sencilla	Bakuna
@@ -4207,6 +4205,30 @@ Modo quiosco	Kiosko modua
 Vuelve al principio sin uso (s)	Hasierara itzultzen da erabili gabe (s)
 escribe un tiempo entre 1 y {} segundos	idatzi 1 eta {} segundo arteko denbora bat
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Kiosko moduan klikek eta teklek ez dute diapositiba aldatzen: denborek eta estekek bakarrik. Esc sakatuta amaitzen da.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Hemen aldatzen dena estilo hau duen testu guztian aldatzen da.
+Convertir tabla en texto…	Bihurtu taula testua…
+Convertir texto en tabla…	Bihurtu testua taula…
+Buscar solo en lo elegido (Alt+X)	Bilatu hautapenean bakarrik (Alt+X)
+Elegir todos	Hautatu guztiak
+No distinguir los acentos (Alt+Q)	Ez ikusi azentuei (Alt+Q)
+Ancho (cm o %; vacío: automático)	Zabalera (cm edo %; hutsik: automatikoa)
+El ancho va del 1 al 100 %	Zabalera 1 eta 100 % artekoa da
+Filas de título, que se repiten en cada página	Izenburu-errenkadak, orri bakoitzean errepikatuak
+Junto al párrafo siguiente	Mantendu hurrengo paragrafoarekin
+Las filas de título van de 0 a 100	Izenburu-errenkadak 0 eta 100 artekoak dira
+Toda la tabla en una página, si cabe	Taula osoa orri batean, sartzen bada
+Escribe la separación	Idatzi bereizlea
+La primera fila son los títulos	Lehen errenkada izenburuak dira
+Otra separación	Beste bereizle bat
+Separación entre celdas	Gelaxken arteko bereizlea
+Un párrafo por celda	Paragrafo bat gelaxkako
+Repetir la primera fila en cada página	Errepikatu lehen errenkada orri bakoitzean
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	1. mailako izenburuak ez daude zenbakituta: erabili «Zenbakitu izenburuak…»
+La etiqueta es una palabra o dos, sin número	Etiketa hitz bat edo bi da, zenbakirik gabe
+Otra etiqueta	Beste etiketa bat
+Entre el número y el texto	Zenbakiaren eta testuaren artean
+Número del capítulo delante, con	Kapituluaren zenbakia aurretik, honekin
+(sin él)	(bat ere ez)
 Abajo a la derecha	Behean eskuinean
 Abajo a la izquierda	Behean ezkerrean
 Arriba a la derecha	Goian eskuinean
@@ -4320,9 +4342,90 @@ Encabezado de sección	Sekzioaren goiburua
 Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
 Subtítulo	Azpititulua
+Cantidad	Kopurua
+Media	Batezbestekoa
+Error típico	Errore estandarra
+Imagen de la diapositiva	Diapositibaren irudia
+Software libre ({})	Software librea ({})
+Combinado {}	Konbinatua {}
+No se ha podido combinar: {}	Ezin izan da konbinatu: {}
+No se ha podido hacer el PDF: {}	Ezin izan da PDFa egin: {}
+no se ha guardado {}: {}	ez da gorde {}: {}
+La hoja {}	{} orria
+Registro {}	Erregistroa {}
+No se ha recuperado {}	Ez da berreskuratu {}
+copia {}	kopia {}
+Insertar: {}	Txertatu: {}
+Exacto {} pt	Zehatz {} pt
+Mínimo {} pt	Gutxienez {} pt
+Usuario	Erabiltzailea
+Campo	Eremua
+Imagen externa	Kanpoko irudia
+Imagen {} no compatible	{} irudi bateraezina
+Objeto incrustado	Objektu kapsulatua
+Escenario	Agertokia
+Cota	Kota-lerroa
+Sin punta	Puntarik gabe
+Flecha fina	Gezi mehea
+Raya y punto	Marra eta puntua
+Rayas largas	Marra luzeak
+{}–{} de {}	{}–{} / {}
+(texto demasiado largo)	(testu luzeegia)
+no se han guardado las preferencias: {}	ez dira hobespenak gorde: {}
+no se puede leer la plantilla: {}	ezin da txantiloia irakurri: {}
 Contenido izquierdo	Ezkerreko edukia
 Contenido derecho	Eskuineko edukia
-Imagen de la diapositiva	Diapositibaren irudia
+Sumar (Alt+=)	Batura (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Barrutiko lehen gelaxkarena balitz bezala, adib. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Zenbaki bat, testu bat edo = ikurrarekin hasten den formula bat
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Idatzi balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
+Fechas como 31/12/2025, o una fórmula como =HOY()	2025/12/31 bezalako datak, edo =TODAY() bezalako formula bat
+Números, o una fórmula que empiece por =	Zenbakiak, edo = ikurrarekin hasten den formula bat
+no hay escritorio gráfico: {}	ez dago mahaigain grafikorik: {}
+no se puede crear la ventana: {}	ezin da leihoa sortu: {}
+no se puede ejecutar {}: {}	ezin da {} exekutatu: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Idatzi, adibidez: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
+entre	hauen artean
+contiene	dauka
+hoy	gaur
+ayer	atzo
+duplicados	bikoiztuak
+superiores	goikoak
+inferiores	behekoak
+cancelado	bertan behera utzita
+puntos	puntuak
+lista	prest
+imprimiendo	inprimatzen
+parada	geldirik
+Raya ______	Marra ______
+{} copias	{} kopia
+{} combinado.pdf	{} konbinatua.pdf
+{} registros, {} elegidos	{} erregistro, {} aukeratuta
+ele	ele
+grado	gradua
+euro	euroa
+libra	libera
+yen	yena
+centavo	zentaboa
+infinito	infinitua
+sumatorio	batukaria
+integral	integrala
+pi	pi
+micro	mikro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	izarra
+rombo	erronboa
+arroba	a bildua
+almohadilla	traola
+Entero	Osoa
 Título y contenido	Titulua eta edukia
 Organizar los objetos	Antolatu objektuak
 Ajustar a la celda	Doitu gelaxkara

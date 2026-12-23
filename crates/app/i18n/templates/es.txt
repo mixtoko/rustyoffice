@@ -1,0 +1,153 @@
+# The text of the built-in templates, one file per language with the same sections. Not a word for
+# word translation: each language writes its letter as it is written there.
+# Documents, one paragraph per line: T title, S subtitle, C subtitle with less room under it, F title
+# with a rule, 1 and 2 headings, R to the right, D to the right with room under it, L to the left,
+# P normal, J justified, B bold, I grey and italic, * bullet, H and W row of a table with and
+# without a header, its cells with | between them.
+# Sheets: one text per line, always the same ones in the same order.
+# {name}, {date} and {year} are filled in. A ~ B: A in the first country of the language (Spain, the
+# United States), B in the others.
+=letter
+R {name}
+R [Dirección]
+R [Código postal y ciudad]
+R [Teléfono] · [Correo electrónico]
+P
+L [Nombre del destinatario]
+L [Cargo]
+L [Empresa o institución]
+L [Dirección]
+L [Código postal y ciudad]
+P
+D [Ciudad], a {date}
+P
+B Asunto: [motivo de la carta]
+P Estimado/a Sr./Sra. [apellido]:
+J [Primer párrafo: preséntese y explique en pocas líneas el motivo por el que escribe.]
+J [Segundo párrafo: desarrolle la información, la petición o la propuesta con los datos necesarios.]
+J [Párrafo final: agradezca la atención e indique cómo puede ponerse en contacto con usted.]
+P Atentamente,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Profesión o puesto al que optas]
+P [Teléfono] · [Correo electrónico] · [Ciudad] · [Web o perfil profesional]
+1 Perfil
+J [Dos o tres líneas sobre quién eres, qué sabes hacer bien y qué buscas.]
+1 Experiencia
+2 [Puesto], [Empresa]
+I [Mes y año de inicio] - [Mes y año de fin o «actualidad»] · [Ciudad]
+* [Logro o responsabilidad, mejor con cifras]
+* [Otro logro o responsabilidad]
+2 [Puesto anterior], [Empresa]
+I [Fechas] · [Ciudad]
+* [Logro o responsabilidad]
+1 Formación
+2 [Título]
+I [Centro] · [Año]
+1 Idiomas
+* Castellano: nativo
+* [Idioma]: [nivel, por ejemplo B2]
+1 Habilidades
+* [Herramientas, programas o conocimientos técnicos]
+* [Habilidades personales]
+=report
+T [Título del informe]
+S [Subtítulo, departamento o proyecto]
+P {name} · {date}
+1 1. Resumen
+J [Resume en un párrafo el objetivo, lo encontrado y lo que se recomienda.]
+1 2. Introducción
+J [Contexto: por qué se hace este informe y qué abarca.]
+1 3. Desarrollo
+2 3.1. [Apartado]
+J [Datos, análisis y explicaciones.]
+H Concepto|Valor|Comentario
+W [Concepto]|[Valor]|[Comentario]
+W [Concepto]|[Valor]|[Comentario]
+W [Concepto]|[Valor]|[Comentario]
+P
+2 3.2. [Apartado]
+J [Datos, análisis y explicaciones.]
+1 4. Conclusiones
+J [Lo que se concluye del análisis.]
+1 5. Recomendaciones
+* [Primera recomendación]
+* [Segunda recomendación]
+=fax
+F Fax o nota
+W Para:|[Nombre y empresa]
+W De:|{name}
+W Fax o teléfono:|[Número]
+W Fecha:|{date}
+W Asunto:|[Asunto]
+W Páginas:|[Número, incluida esta]
+P
+P ☐ Urgente     ☐ Para revisar     ☐ Responder     ☐ Para su información
+1 Mensaje
+J [Escriba aquí el mensaje.]
+=bill
+[NIF]~[RFC]
+[Dirección]
+[Código postal y ciudad]
+[Teléfono] · [Correo electrónico]
+Cliente
+[Nombre o razón social]
+Fecha
+Concepto
+Cantidad
+Precio unitario
+Importe
+Base imponible~Subtotal
+IVA
+TOTAL
+=invoice
+Factura
+FACTURA
+Nº de factura
+[{year}-001]
+Forma de pago: [transferencia a la cuenta ES00 0000 0000 0000 0000 0000]~Forma de pago: [transferencia, cuenta y banco]
+Vencimiento: [30 días desde la fecha de la factura]
+=quote
+Presupuesto
+PRESUPUESTO
+Número
+[P-{year}-001]
+Válido hasta
+Dto.
+Condiciones: [plazo de entrega, forma de pago, garantía…]
+Aceptado por el cliente (firma y fecha):
+=withholding
+Retención IRPF
+=expenses
+Gastos
+Gastos mensuales {year}
+Escribe ingresos y gastos de cada mes: los totales, la media y el ahorro se calculan solos.
+Categoría
+Total
+Media
+Ingresos
+Gastos
+Vivienda (alquiler o hipoteca)
+Luz
+Agua
+Gas
+Internet y teléfono
+Comida
+Transporte
+Seguros
+Salud
+Educación
+Ocio
+Otros
+Total gastos
+Ahorro
+% de ahorro
+=timetable
+Horario
+Horario semanal
+Semana del [fecha]
+Hora
+Ocupadas

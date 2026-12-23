@@ -27,15 +27,15 @@ mod pack;
 /// Apart, so that it is built for speed; the rest of this is built for size.
 pub use ::xml;
 pub use xml::Error;
-mod own_names;
 mod text_language;
+mod words;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;
 pub mod groups;
 pub mod untyped;
-pub use own_names::{own_name, set_own_names, NAMES as OWN_NAMES};
 pub use text_language::{in_text_language, set_text_language, text_language};
+pub use words::{numbered, set_words, word};
 
 use std::collections::HashMap;
 use std::fmt;

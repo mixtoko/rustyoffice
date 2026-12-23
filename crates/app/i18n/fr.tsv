@@ -2164,7 +2164,6 @@ Opciones de separación silábica	Options de coupure des mots
 Zona de separación (cm)	Zone de coupure (cm)
 Opciones de separación silábica…	Options de coupure des mots…
 Actualizar fórmulas	Actualiser les formules
-Ancho (cm; vacío: automático)	Largeur (cm ; vide : automatique)
 Dividir tabla	Scinder le tableau
 Formato del número	Format de nombre
 Fórmula…	Formule…
@@ -2173,7 +2172,6 @@ Permitir que las filas se partan entre páginas	Autoriser la coupure des lignes 
 Pon el cursor en una celda de una tabla	Placez le curseur dans une cellule d'un tableau
 Propiedades de la tabla	Propriétés du tableau
 Propiedades de la tabla…	Propriétés du tableau…
-Repetir la primera fila en cada página	Répéter la première ligne sur chaque page
 Sangría desde la izquierda (cm)	Retrait à gauche (cm)
 Unir con la tabla siguiente	Fusionner avec le tableau suivant
 Sencilla	Simple
@@ -4271,6 +4269,30 @@ Modo quiosco	Mode kiosque
 Vuelve al principio sin uso (s)	Recommence sans activité (s)
 escribe un tiempo entre 1 y {} segundos	saisissez une durée entre 1 et {} secondes
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	En mode kiosque, les clics et les touches ne changent pas de diapositive : seuls les minutages et les liens le font. Échap termine.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Ce qui est modifié ici change dans tout le texte qui porte ce style.
+Convertir tabla en texto…	Convertir le tableau en texte…
+Convertir texto en tabla…	Convertir le texte en tableau…
+Buscar solo en lo elegido (Alt+X)	Chercher seulement dans la sélection (Alt+X)
+Elegir todos	Tout sélectionner
+No distinguir los acentos (Alt+Q)	Ignorer les accents (Alt+Q)
+Ancho (cm o %; vacío: automático)	Largeur (cm ou % ; vide : automatique)
+El ancho va del 1 al 100 %	La largeur va de 1 à 100 %
+Filas de título, que se repiten en cada página	Lignes de titre, répétées sur chaque page
+Junto al párrafo siguiente	Solidaire du paragraphe suivant
+Las filas de título van de 0 a 100	Les lignes de titre vont de 0 à 100
+Toda la tabla en una página, si cabe	Tout le tableau sur une page, s'il tient
+Escribe la separación	Saisissez le séparateur
+La primera fila son los títulos	La première ligne contient les titres
+Otra separación	Autre séparateur
+Separación entre celdas	Séparateur entre les cellules
+Un párrafo por celda	Un paragraphe par cellule
+Repetir la primera fila en cada página	Répéter la première ligne sur chaque page
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Les titres de niveau 1 ne sont pas numérotés : utilisez « Numérotation des titres… »
+La etiqueta es una palabra o dos, sin número	L'étiquette est un mot ou deux, sans numéro
+Otra etiqueta	Autre étiquette
+Entre el número y el texto	Entre le numéro et le texte
+Número del capítulo delante, con	Numéro du chapitre devant, avec
+(sin él)	(aucun)
 Abajo a la derecha	En bas à droite
 Abajo a la izquierda	En bas à gauche
 Arriba a la derecha	En haut à droite
@@ -4384,9 +4406,90 @@ Encabezado de sección	Titre de section
 Dos objetos	Deux contenus
 Solo el título	Titre seul
 Subtítulo	Sous-titre
+Cantidad	Quantité
+Media	Moyenne
+Error típico	Erreur type
+Imagen de la diapositiva	Image de la diapositive
+Software libre ({})	Logiciel libre ({})
+Combinado {}	Fusion {}
+No se ha podido combinar: {}	La fusion a échoué : {}
+No se ha podido hacer el PDF: {}	Le PDF n’a pas pu être créé : {}
+no se ha guardado {}: {}	{} n’a pas été enregistré : {}
+La hoja {}	La feuille {}
+Registro {}	Enregistrement {}
+No se ha recuperado {}	{} n’a pas été récupéré
+copia {}	copie {}
+Insertar: {}	Insérer : {}
+Exacto {} pt	Exactement {} pt
+Mínimo {} pt	Au moins {} pt
+Usuario	Utilisateur
+Campo	Champ
+Imagen externa	Image liée
+Imagen {} no compatible	Image {} non prise en charge
+Objeto incrustado	Objet incorporé
+Escenario	Scénario
+Cota	Ligne de cote
+Sin punta	Sans pointe
+Flecha fina	Flèche fine
+Raya y punto	Tiret et point
+Rayas largas	Tirets longs
+{}–{} de {}	{}–{} sur {}
+(texto demasiado largo)	(texte trop long)
+no se han guardado las preferencias: {}	les préférences n’ont pas été enregistrées : {}
+no se puede leer la plantilla: {}	impossible de lire le modèle : {}
 Contenido izquierdo	Contenu à gauche
 Contenido derecho	Contenu à droite
-Imagen de la diapositiva	Image de la diapositive
+Sumar (Alt+=)	Somme (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Comme pour la première cellule de la plage, par ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un nombre, un texte ou une formule commençant par =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Saisissez les valeurs séparées par des points-virgules, ou une plage comme =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Des dates comme 31/12/2025, ou une formule comme =AUJOURDHUI()
+Números, o una fórmula que empiece por =	Des nombres, ou une formule commençant par =
+no hay escritorio gráfico: {}	il n’y a pas de bureau graphique : {}
+no se puede crear la ventana: {}	impossible de créer la fenêtre : {}
+no se puede ejecutar {}: {}	impossible d’exécuter {} : {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Saisissez, par exemple : {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valeurs séparées par des points-virgules, ou une plage comme =$A$1:$A$9
+entre	entre
+contiene	contient
+hoy	aujourd’hui
+ayer	hier
+duplicados	en double
+superiores	premiers
+inferiores	derniers
+cancelado	annulé
+puntos	points
+lista	prête
+imprimiendo	en cours d’impression
+parada	arrêtée
+Raya ______	Trait ______
+{} copias	{} copies
+{} combinado.pdf	{} fusionné.pdf
+{} registros, {} elegidos	{} enregistrements, {} choisis
+ele	lettre l
+grado	degré
+euro	euro
+libra	livre
+yen	yen
+centavo	centime
+infinito	infini
+sumatorio	somme
+integral	intégrale
+pi	pi
+micro	micro
+alfa	alpha
+beta	bêta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	thêta
+fi	phi
+estrella	étoile
+rombo	losange
+arroba	arobase
+almohadilla	dièse croisillon
+Entero	Entier
 Título y contenido	Titre et contenu
 Organizar los objetos	Organiser les objets
 Ajustar a la celda	Ajuster à la cellule

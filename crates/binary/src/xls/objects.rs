@@ -239,13 +239,13 @@ impl Writer<'_, '_, '_> {
         let n = self.m.charts.len() + 1;
         self.m.charts.push((format!("chart{n}.xml"), c.xml(self.l)));
         let r = self.rel("chart", &format!("../charts/chart{n}.xml"));
-        let nv = self.named(&Props(HashMap::new()), "Gráfico");
+        let nv = self.named(&Props(HashMap::new()), ooxml::word("Gráfico"));
         Some(format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{nv}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" r:id=\"rId{r}\"/></a:graphicData></a:graphic></xdr:graphicFrame>"))
     }
 
     fn picture(&mut self, part: &str, p: &Props, xfrm: &str, turn: &str) -> String {
         let r = self.rel("image", &format!("../media/{part}"));
-        let nv = self.named(p, "Imagen");
+        let nv = self.named(p, ooxml::word("Imagen"));
         let mut crop = String::new();
         for (k, id) in [("l", 0x0102), ("t", 0x0100), ("r", 0x0103), ("b", 0x0101)] {
             if let Some(v) = p.get(id).filter(|v| *v != 0) {
@@ -277,7 +277,7 @@ impl Writer<'_, '_, '_> {
         let v = |i| i32_(own, i) as i64;
         let space = [v(0), v(4), (v(8) - v(0)).max(0), (v(12) - v(4)).max(0)];
         let place = within.then(|| Self::inside(first)).flatten().unwrap_or(space);
-        let nv = self.named(&Props::read(first), "Grupo");
+        let nv = self.named(&Props::read(first), ooxml::word("Grupo"));
         let mut o = format!("<xdr:grpSp><xdr:nvGrpSpPr>{nv}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/><a:chOff x=\"{}\" y=\"{}\"/><a:chExt cx=\"{}\" cy=\"{}\"/></a:xfrm></xdr:grpSpPr>", place[0], place[1], place[2], place[3], space[0], space[1], space[2], space[3]);
         for (_, t, c) in children(x).filter(|c| matches!(c.1, 0xF003 | 0xF004)).skip(1) {
             let s = if t == 0xF004 { self.shape(c, true) } else { self.group(c, true, depth + 1) };
@@ -332,7 +332,7 @@ impl Writer<'_, '_, '_> {
         if matches!(kind, 0 | 100 | 4095) && !geometry.starts_with("<a:custGeom") {
             self.m.warn("las formas libres se ven como rectángulos");
         }
-        let nv = self.named(&p, "Forma");
+        let nv = self.named(&p, ooxml::word("Forma"));
         let mut o = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{nv}<xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm{turn}>{xfrm}</a:xfrm>{geometry}");
         if p.flag(0x01BF, 4).unwrap_or(!line) {
             let _ = write!(o, "<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", p.color(self.l, 0x0181).unwrap_or(0xFFFFFF));

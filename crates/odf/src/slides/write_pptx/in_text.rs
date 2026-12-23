@@ -33,7 +33,7 @@ pub fn graphic(f: &Shape, h: &mut dyn Host) -> String {
 
 fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
     let id = h.next();
-    let name = if f.name.is_empty() { format!("Forma {id}") } else { f.name.clone() };
+    let name = if f.name.is_empty() { ooxml::numbered("Forma", &id) } else { f.name.clone() };
     let descr = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::super::dom::xml_escape(d))).unwrap_or_default();
     let nv = |tag: &str| format!("<{tag} id=\"{id}\" name=\"{}\"{descr}/>", super::super::dom::xml_escape(&name));
     match &f.kind {

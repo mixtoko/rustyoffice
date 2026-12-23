@@ -1083,6 +1083,41 @@ Ya hay un campo que se llama así	Er is al een veld met die naam
 tiene un campo calculado en el sitio de una columna	heeft een berekend veld op de plaats van een kolom
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	afbeeldingen met afgeronde hoeken of een andere vorm zijn in andere programma's rechthoekig
 las imágenes recortadas con una forma libre quedan rectangulares	afbeeldingen die met een vrije vorm zijn bijgesneden worden rechthoekig
+falta lo que separa las celdas	het scheidingsteken tussen de cellen ontbreekt
+los títulos de nivel 1 no están numerados	de koppen van niveau 1 zijn niet genummerd
+no se pudieron leer los estilos	de stijlen konden niet worden gelezen
+esa cadena ya tiene demasiados cuadros	die keten heeft al te veel kaders
+Al documento le falta su contenido (content.xml).	Het document mist zijn inhoud (content.xml).
+falta {}	{} ontbreekt
+XML sin cierre	niet-afgesloten XML
+al paquete le falta su manifiesto	het pakket mist zijn manifest
+diapositiva sin formas	dia zonder vormen
+Son demasiados datos: elige como mucho 200 columnas	Te veel gegevens: kies hoogstens 200 kolommen
+Son demasiados resultados: caben 20.000	Te veel resultaten: er passen er 20.000
+falta cerrar unas comillas	een aanhalingsteken is niet gesloten
+tiene elementos calculados	ze heeft berekende items
+tiene filtros por etiqueta o por valor	ze heeft filters op label of waarde
+No existe ese escenario	Dat scenario bestaat niet
+El libro ya tiene demasiadas segmentaciones	De werkmap heeft al te veel slicers
+Son demasiadas celdas: caben {}	Te veel cellen: er passen er {}
+Son demasiadas condiciones: caben {}	Te veel voorwaarden: er passen er {}
+La hoja tiene controles u objetos incrustados	Het blad heeft besturingselementen of ingesloten objecten
+El libro ya tiene demasiadas tablas	De werkmap heeft al te veel tabellen
+nombre desconocido: {}	onbekende naam: {}
+XML mal cerrado	verkeerd afgesloten XML
+fila incompleta	onvolledige rij
+celda incompleta	onvolledige cel
+hoja incompleta	onvolledig blad
+Escribe la fórmula, como =Ventas*0,21	Typ de formule, zoals =Verkoop*0,21
+falta content.xml	content.xml ontbreekt
+falta /Size	/Size ontbreekt
+tiene DOCTYPE	bevat een DOCTYPE
+comentario sin cerrar	niet-afgesloten opmerking
+CDATA sin cerrar	niet-afgesloten CDATA
+etiqueta sin cerrar	niet-afgesloten tag
+tabla sin padre	tabel zonder bovenliggend element
+{} tiene pocos argumentos	{} heeft te weinig argumenten
+{} tiene demasiados argumentos	{} heeft te veel argumenten
 esa imagen no se puede leer	die afbeelding kan niet worden gelezen
 el objeto es demasiado grande	het object is te groot
 el objeto ya no está en el documento	het object staat niet meer in het document

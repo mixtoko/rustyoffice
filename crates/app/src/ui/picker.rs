@@ -403,8 +403,8 @@ impl App {
                 })
             }
             Target::Dialog(i) => self.dialog_picked(i, &text),
-            Target::Form(i) => self.form_picked(i, &text),
-            Target::Cells => {}
+            // Only colours.
+            Target::Form(_) | Target::Cells => {}
             Target::Preference => match r {
                 Row::Font(f, _) => self.pick_preference(Some(f), None),
                 Row::Size(v) => self.pick_preference(None, Some(v)),

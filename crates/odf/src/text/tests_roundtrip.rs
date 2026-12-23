@@ -297,3 +297,15 @@ fn columns_of_the_last_section() {
     has(&c, &["text:dont-balance-text-columns=\"false\""]);
     assert_eq!(d.matches("<w:sectPr").count(), 3, "{d}");
 }
+
+/// A table kept on one page and with the next paragraph: in Word, in the paragraphs of each row.
+#[test]
+fn tables_that_stay_together() {
+    let row = |keep: bool| format!("<w:tr><w:tc><w:p>{}<w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr>", if keep { "<w:pPr><w:keepNext/></w:pPr>" } else { "" });
+    let t = |v: [bool; 3]| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"1500\"/></w:tblGrid>{}</w:tbl><w:p/>", v.map(row).concat());
+    for (v, whole, next) in [([true, true, false], true, false), ([true, true, true], true, true), ([false, false, true], false, true), ([true, false, false], false, false)] {
+        let (c, d, _) = body(&t(v));
+        assert_eq!((c.contains("style:may-break-between-rows=\"false\""), c.contains("<style:table-properties") && c.split("<style:table-properties").nth(1).unwrap().split('>').next().unwrap().contains("fo:keep-with-next=\"always\"")), (whole, next), "{c}");
+        assert_eq!(d.matches("<w:keepNext/>").count(), v.iter().filter(|k| **k).count(), "{d}");
+    }
+}

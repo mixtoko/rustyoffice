@@ -61,7 +61,7 @@ mod page_layout;
 mod part_columns;
 mod page_setup;
 mod legends;
-pub use legends::sequence_name;
+pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
@@ -173,6 +173,8 @@ struct Step {
     after: Selection,
     /// What is typed next is merged with this step.
     opened: bool,
+    /// Where it was looked for in what it replaced, before and after.
+    within: Vec<find_format::Moved>,
 }
 /// Paragraphs copied with their format, and the part they come from: pictures and links are named
 /// in its relationships.
@@ -201,6 +203,8 @@ pub struct Editor {
     pub search: Search,
     /// Replaces only where the text has this format.
     pub format: search::Format,
+    /// Replaces only inside these stretches of each paragraph, which follow what changes in them.
+    within: Option<find_format::Within>,
     /// How what is replaced ends up looking.
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
@@ -255,9 +259,18 @@ pub struct Editor {
 /// A paragraph: where it is in the tree of its part, and its section and block in the document.
 #[derive(Default)]
 struct Place {
-    id: u32,
+    /// The part it is in; `None` if it is the document.
+    part: Option<usize>,
     path: Vec<usize>,
     block: (usize, usize),
+}
+impl Place {
+    /// What contains the last one does not take its place: the next one follows it, not that.
+    fn keep(&mut self, path: &[usize]) {
+        if !self.path.starts_with(path) {
+            self.path = path.to_vec();
+        }
+    }
 }
 /// Paragraphs replaced (before and after) since the last read, if there are no other changes.
 #[derive(Default)]
@@ -925,6 +938,7 @@ impl Editor {
             search: Search::default(),
             format: Default::default(),
             new_format: Default::default(),
+            within: None,
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -1327,8 +1341,70 @@ impl Editor {
     pub(crate) fn part_at(&self, id: u32) -> String {
         self.part_of_id(id).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone())
     }
+    /// Finds an element without going over the whole document, if it is where the last one was or
+    /// near it: what is done to many paragraphs goes from each one to the next.
+    fn nearby(&self, last: &Place, id: u32) -> Option<Vec<usize>> {
+        const AROUND: usize = 60;
+        if id == 0 {
+            return None;
+        }
+        let root = match last.part {
+            Some(i) => &self.others.get(i)?.tree.root,
+            None => &self.tree.root,
+        };
+        let path = &last.path;
+        if root.at_path(path).is_some_and(|e| e.id == id) {
+            return Some(path.clone());
+        }
+        // From the inside out. The body itself is not gone over, only its children.
+        for n in (0..path.len()).rev() {
+            let Some(up) = root.at_path(&path[..n]) else { continue };
+            if up.id == id {
+                return Some(path[..n].to_vec());
+            }
+            if n == 0 && last.part.is_none() {
+                break;
+            }
+            // After it and before it (undoing goes backwards), the nearest first.
+            for i in (0..=AROUND).flat_map(|d| [Some(path[n] + d), path[n].checked_sub(d + 1)]).flatten() {
+                let Some(Child::E(e)) = up.children.get(i) else { continue };
+                if let Some(more) = e.path(id) {
+                    let mut c = path[..n].to_vec();
+                    c.push(i);
+                    c.extend(more);
+                    return Some(c);
+                }
+            }
+        }
+        None
+    }
+    /// The part an element is in and its place there, which is kept for the next time.
+    fn locate(&self, last: &mut Place, id: u32) -> Option<(Option<usize>, Vec<usize>)> {
+        let path = match self.nearby(last, id) {
+            Some(path) => path,
+            None => {
+                last.part = self.search_part(id);
+                last.path.clear();
+                self.part_root(last.part).path(id)?
+            }
+        };
+        last.keep(&path);
+        Some((last.part, path))
+    }
+    fn part_root(&self, part: Option<usize>) -> &Elem {
+        part.map_or(&self.tree.root, |i| &self.others[i].tree.root)
+    }
     /// Part an element is in; `None` if it is the document.
     pub(crate) fn part_of_id(&self, id: u32) -> Option<usize> {
+        if let Ok(mut last) = self.last.lock() {
+            if let Some(path) = self.nearby(&last, id) {
+                last.keep(&path);
+                return last.part;
+            }
+        }
+        self.search_part(id)
+    }
+    fn search_part(&self, id: u32) -> Option<usize> {
         // The body itself, the usual container, without searching the other parts.
         if self.tree.root.elems().any(|x| x.id == id) {
             return None;
@@ -1344,21 +1420,22 @@ impl Editor {
     }
     /// Child positions from the root of its part down to an element.
     pub(crate) fn path(&self, id: u32) -> Option<Vec<usize>> {
-        let r = self.root(id);
-        let Ok(mut last) = self.last.lock() else { return r.path(id) };
-        if last.id != id || r.at_path(&last.path).is_none_or(|e| e.id != id) {
-            let path = r.path(id)?;
-            (last.id, last.path) = (id, path);
-        }
-        Some(last.path.clone())
+        let mut last = self.last.lock().ok()?;
+        self.locate(&mut last, id).map(|x| x.1)
     }
     fn elem_mut(&mut self, id: u32) -> Option<&mut Elem> {
-        match self.part_of_id(id) {
+        let mut last = std::mem::take(self.last.get_mut().ok()?);
+        let found = self.locate(&mut last, id);
+        if let Ok(x) = self.last.get_mut() {
+            *x = last;
+        }
+        let (part, path) = found?;
+        match part {
             Some(i) => {
                 self.others[i].dirty = true;
-                self.others[i].tree.root.find_mut(id)
+                self.others[i].tree.root.at_path_mut(&path)
             }
-            None => self.tree.root.find_mut(id),
+            None => self.tree.root.at_path_mut(&path),
         }
     }
     /// The other parts, with their identifiers, to read them.
@@ -1514,7 +1591,10 @@ impl Editor {
             let (s, b) = last.block;
             let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b)).filter(|b| is(b));
             let found = found.or_else(|| {
-                let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| x.blocks.iter().position(is).map(|b| (s, b, &x.blocks[b])))?;
+                // The ones that follow it come next when the same is done to many.
+                let near = self.doc.sections.get(s).and_then(|x| (b + 1..x.blocks.len().min(b + 4)).find(|b| is(&x.blocks[*b])).map(|b| (s, b, &x.blocks[b])));
+                let all = || self.doc.sections.iter().enumerate().find_map(|(s, x)| x.blocks.iter().position(is).map(|b| (s, b, &x.blocks[b])));
+                let (s, b, x) = near.or_else(all)?;
                 last.block = (s, b);
                 Some(x)
             });
@@ -1539,7 +1619,9 @@ impl Editor {
                     let (s, b) = last.block;
                     let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b..b + 1)).filter(|b| inside(b));
                     let found = found.or_else(|| {
-                        let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| (0..x.blocks.len()).find(|b| inside(&x.blocks[*b..b + 1])).map(|b| (s, b, &x.blocks[b..b + 1])))?;
+                        let of = |s: usize, x: &'a crate::Section, mut r: std::ops::Range<usize>| r.find(|b| inside(&x.blocks[*b..b + 1])).map(|b| (s, b, &x.blocks[b..b + 1]));
+                        let near = self.doc.sections.get(s).and_then(|x| of(s, x, b + 1..x.blocks.len().min(b + 4)));
+                        let (s, b, x) = near.or_else(|| self.doc.sections.iter().enumerate().find_map(|(s, x)| of(s, x, 0..x.blocks.len())))?;
                         last.block = (s, b);
                         Some(x)
                     });
@@ -1758,6 +1840,7 @@ impl Editor {
                 if self.in_progress.is_empty() {
                     return Ok(d);
                 }
+                let within = self.follow_within(vec![]);
                 let changes = std::mem::take(&mut self.in_progress);
                 self.undone.clear();
                 // Consecutive letters are undone together.
@@ -1769,7 +1852,7 @@ impl Editor {
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed });
+                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed, within });
                 self.next += 1;
                 if self.done.len() > MAX_STEPS {
                     self.base = self.done.remove(0).id;
@@ -1778,6 +1861,7 @@ impl Editor {
             }
             Err(e) => {
                 self.undo_in_progress();
+                self.forget_moved();
                 self.reread()?;
                 Err(e)
             }
@@ -1790,9 +1874,12 @@ impl Editor {
             other_ones.extend(self.apply(s));
         }
         let sel = if redo { p.after } else { p.before };
+        // Back to where it was, or to where it was left.
+        let moved = if redo { p.within.clone() } else { p.within.iter().rev().map(|(p, a, b)| (*p, b.clone(), a.clone())).collect() };
         let q = Step { changes: other_ones, opened: false, ..p };
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
+        self.follow_within(moved);
         self.exists(sel.1).then_some(sel).or_else(|| Some((self.start(), self.start())))
     }
     /// Container of a paragraph, its position in it and a copy.
@@ -1923,16 +2010,19 @@ impl Editor {
             }
         }
     }
-    /// Replaces a stretch with another text, with the format of its start.
-    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) {
+    /// Replaces a stretch with another text, with the format of its start. Returns how much of it
+    /// is gone: with the changes tracked, what is struck out is still there.
+    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) -> u32 {
         if a == b {
-            return self.insert_at(p, f, a, s);
+            self.insert_at(p, f, a, s);
+            return 0;
         }
         if self.doc.track_changes {
             let rpr = format_at(p, f, a + 1);
             let mut f = f.to_vec();
             let q = self.strike_at(p, &mut f, a, b);
-            return self.insert_tracked(p, &f, b - q, s, true, Some(rpr));
+            self.insert_tracked(p, &f, b - q, s, true, Some(rpr));
+            return q;
         }
         let x = runs(f).find(|(i, x)| a >= *i && a < i + x.len && x.text && x.id != 0);
         // Changing a whole field, or stepping out of it, is written separately.
@@ -1960,6 +2050,7 @@ impl Editor {
                 delete_in(p, f, a, b);
             }
         }
+        b - a
     }
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
@@ -2375,6 +2466,7 @@ impl Editor {
                 let t = e.logical(p);
                 // Each place with its own replacement: `$1` and `&` differ from one to the next.
                 let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
+                e.keep_within(p, &t, &mut v, pattern.no_text());
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -2396,16 +2488,21 @@ impl Editor {
                     continue;
                 }
                 // Back to front: the earlier positions remain valid.
+                let mut grown = vec![];
                 for (d, h, a) in v.iter().rev() {
-                    if a.is_empty() && e.doc.track_changes {
-                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32);
+                    let removed = if a.is_empty() && e.doc.track_changes {
+                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
                     } else if a.is_empty() {
-                        delete_in(&mut x, &f, *d as u32, *h as u32)
+                        delete_in(&mut x, &f, *d as u32, *h as u32);
+                        (h - d) as u32
                     } else {
                         e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
-                    }
+                    };
+                    // What is struck out is still there.
+                    grown.push((*h as u32, a.len() as i64 - removed as i64));
                     n += 1;
                 }
+                e.move_within(p, &grown);
                 if let Some(s) = only {
                     let len = v.first().map_or(0, |x| x.2.len());
                     let q = TextPos { i: s.i + len as u32, ..s };
@@ -3130,8 +3227,9 @@ impl Editor {
                     tab = Some(y.id)
                 }
             });
+            let called = ooxml::word("Imagen");
             let d = e.xml(&format!(
-                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"Imagen {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Imagen {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
+                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"{called} {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"{called} {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
                 1000 + n
             ));
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner la imagen aquí")?;
@@ -3200,7 +3298,7 @@ pub fn system_author() -> String {
         let g = l.split(':').nth(4)?.split(',').next()?.trim().to_string();
         (!g.is_empty()).then_some(g)
     });
-    real.unwrap_or_else(|| "Usuario".into()).chars().filter(|c| !c.is_control()).take(80).collect()
+    real.unwrap_or_else(|| ooxml::word("Usuario").into()).chars().filter(|c| !c.is_control()).take(80).collect()
 }
 
 /// Position after moving forwards or backwards one character or one word.

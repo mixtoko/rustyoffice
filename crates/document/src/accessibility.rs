@@ -188,7 +188,7 @@ impl Editor {
                 match i.problem {
                     Problem::NoHeaderRow => {
                         let Some(p) = e.table_props(s.0.p) else { continue };
-                        e.set_table_props(s, &crate::edit::TableProps { header: true, ..p })?;
+                        e.set_table_props(s, &crate::edit::TableProps { header: 1, ..p })?;
                     }
                     Problem::HeadingJump { before, .. } => {
                         let id = e.heading_style(before.min(5)).ok_or("no existe ese estilo")?;

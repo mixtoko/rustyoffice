@@ -1,0 +1,142 @@
+=letter
+L {name}
+L [Ulica i numer]
+L [Kod pocztowy i miejscowość]
+L [Telefon] · [E-mail]
+P
+R [Imię i nazwisko adresata]
+R [Stanowisko]
+R [Firma lub instytucja]
+R [Ulica i numer]
+R [Kod pocztowy i miejscowość]
+P
+D [Miejscowość], {date} r.
+P
+B Dotyczy: [powód pisma]
+P Szanowna Pani / Szanowny Panie,
+J [Pierwszy akapit: proszę się przedstawić i w kilku zdaniach wyjaśnić powód pisma.]
+J [Drugi akapit: proszę rozwinąć informację, prośbę lub propozycję i podać potrzebne dane.]
+J [Ostatni akapit: proszę podziękować za uwagę i podać sposób kontaktu.]
+P Z poważaniem
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Zawód lub stanowisko, o które się ubiegasz]
+P [Telefon] · [E-mail] · [Miejscowość] · [Strona internetowa lub profil zawodowy]
+1 Profil
+J [Dwa lub trzy zdania o tym, kim jesteś, co robisz dobrze i czego szukasz.]
+1 Doświadczenie
+2 [Stanowisko], [Firma]
+I [Miesiąc i rok rozpoczęcia] – [Miesiąc i rok zakończenia lub „obecnie”] · [Miejscowość]
+* [Osiągnięcie lub zakres obowiązków, najlepiej z liczbami]
+* [Inne osiągnięcie lub obowiązek]
+2 [Poprzednie stanowisko], [Firma]
+I [Daty] · [Miejscowość]
+* [Osiągnięcie lub obowiązek]
+1 Wykształcenie
+2 [Tytuł lub kierunek]
+I [Szkoła lub uczelnia] · [Rok]
+1 Języki
+* Polski: język ojczysty
+* [Język]: [poziom, na przykład B2]
+1 Umiejętności
+* [Narzędzia, programy lub wiedza techniczna]
+* [Umiejętności osobiste]
+=report
+T [Tytuł raportu]
+S [Podtytuł, dział lub projekt]
+P {name} · {date} r.
+1 1. Streszczenie
+J [W jednym akapicie: cel, ustalenia i zalecenia.]
+1 2. Wprowadzenie
+J [Kontekst: dlaczego powstał ten raport i co obejmuje.]
+1 3. Omówienie
+2 3.1. [Podrozdział]
+J [Dane, analiza i wyjaśnienia.]
+H Pozycja|Wartość|Komentarz
+W [Pozycja]|[Wartość]|[Komentarz]
+W [Pozycja]|[Wartość]|[Komentarz]
+W [Pozycja]|[Wartość]|[Komentarz]
+P
+2 3.2. [Podrozdział]
+J [Dane, analiza i wyjaśnienia.]
+1 4. Wnioski
+J [Co wynika z analizy.]
+1 5. Zalecenia
+* [Pierwsze zalecenie]
+* [Drugie zalecenie]
+=fax
+F Faks lub notatka
+W Do:|[Imię i nazwisko, firma]
+W Od:|{name}
+W Faks lub telefon:|[Numer]
+W Data:|{date} r.
+W Temat:|[Temat]
+W Strony:|[Liczba, łącznie z tą]
+P
+P ☐ Pilne     ☐ Do sprawdzenia     ☐ Proszę o odpowiedź     ☐ Do wiadomości
+1 Wiadomość
+J [Tu wpisz wiadomość.]
+=bill
+[NIP]
+[Ulica i numer]
+[Kod pocztowy i miejscowość]
+[Telefon] · [E-mail]
+Nabywca
+[Imię i nazwisko lub nazwa firmy]
+Data
+Nazwa
+Ilość
+Cena jedn.
+Kwota
+Razem netto
+VAT
+RAZEM
+=invoice
+Faktura
+FAKTURA
+Nr faktury
+[{year}/001]
+Płatność: [przelew na rachunek PL00 0000 0000 0000 0000 0000 0000]
+Termin płatności: [30 dni od daty faktury]
+=quote
+Oferta
+OFERTA CENOWA
+Nr oferty
+[O/{year}/001]
+Ważna do
+Rabat
+Warunki: [termin dostawy, płatność, gwarancja…]
+Zaakceptowane przez klienta (podpis i data):
+=expenses
+Wydatki
+Wydatki miesięczne {year}
+Wpisz przychody i wydatki z każdego miesiąca: sumy, średnia i oszczędności obliczą się same.
+Kategoria
+Razem
+Średnia
+Przychody
+Wydatki
+Mieszkanie (czynsz lub kredyt)
+Prąd
+Woda
+Gaz
+Internet i telefon
+Jedzenie
+Transport
+Ubezpieczenia
+Zdrowie
+Edukacja
+Rozrywka
+Inne
+Wydatki razem
+Oszczędności
+% oszczędności
+=timetable
+Plan
+Plan tygodnia
+Tydzień od [data]
+Godzina
+Zajęte

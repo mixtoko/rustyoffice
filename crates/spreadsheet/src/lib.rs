@@ -52,6 +52,7 @@ pub mod outline;
 pub mod subtotals;
 pub mod merging;
 pub mod goal;
+mod painted;
 mod pivot_edit;
 mod pivot_layout;
 mod places;

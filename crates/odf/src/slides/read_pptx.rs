@@ -136,7 +136,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     }
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
-        l.p.masters.push(Master { name: "Predeterminado".into(), body: vec![Level::default(); 9], ..Default::default() });
+        l.p.masters.push(Master { name: ooxml::word("Predeterminado").into(), body: vec![Level::default(); 9], ..Default::default() });
     }
     let document = (l.p.width, l.p.height);
     for (s, size) in l.p.slides.iter_mut().zip(sizes) {
@@ -420,7 +420,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 (Some(m), _) if alone => m,
                 (Some(m), Some(l)) => format!("{m} - {l}"),
                 (None, Some(l)) => l,
-                (None, None) => format!("Patrón {}", k + 1),
+                (None, None) => ooxml::numbered("Patrón", k + 1),
             };
             let mut n = base.clone();
             let mut j = 2;
@@ -436,7 +436,7 @@ impl<'z, 'b> Reader<'z, 'b> {
     }
 
     fn master(&mut self, c: &Layers, n: usize) -> Master {
-        let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("Patrón {n}"));
+        let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| ooxml::numbered("Patrón", n));
         let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
         master_def.background = layers.iter().find_map(|p| p.node.path(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.background(&p, c));

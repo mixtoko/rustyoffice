@@ -578,7 +578,8 @@ fn tint_images_go_through_a_table() {
     // 64 images of 5700×5700 at one bit through a sampled function, in some 85 KB.
     let b = crate::hostile::tint_images(64, 5700);
     assert!(b.len() < 200 << 10, "{}", b.len());
-    hostile("tint images", b, 10.);
+    // What is let through takes 6 to 11 s without optimizing; one pixel at a time, over 35.
+    hostile("tint images", b, 25.);
 }
 
 #[test]
