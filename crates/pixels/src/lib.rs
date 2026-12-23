@@ -1,6 +1,7 @@
 //! Everything that goes pixel by pixel. The crates that say what to draw are built for size; this one
 //! is built for speed and has almost nothing else, and none of what it offers is generic: generic code
 //! is built where it is used, with the settings of that crate.
+pub mod blur;
 mod resize;
 pub mod sprite;
 mod write;

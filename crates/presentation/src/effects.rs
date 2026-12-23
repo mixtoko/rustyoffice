@@ -20,8 +20,6 @@ const SLIDE: usize = 12_000_000;
 const COVER: f32 = 30_000_000.;
 /// Bytes kept from one drawing to the next.
 const KEPT: usize = 32 << 20;
-/// Pixels a blur spreads: with more, it is made smaller first.
-const SPREAD: f32 = 8.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Effects {
@@ -235,7 +233,7 @@ fn key(cmds: &[Command], o: (f32, f32), radius: f32, glow: Option<(Color, f32)>,
 fn make(cmds: &[Command], b: [f32; 4], radius: f32, glow: Option<(Color, f32)>, left: usize) -> (Option<(Vec<u8>, [f32; 4])>, usize) {
     let margin = if glow.is_some() { radius + 1. } else { 0. };
     let (w, h) = (b[2] - b[0] + 2. * margin, b[3] - b[1] + 2. * margin);
-    let (most, dense) = if glow.is_some() { (GLOW, (SPREAD / radius).min(2.)) } else { (SOFT, 2.) };
+    let (most, dense) = if glow.is_some() { (GLOW, (render::blur::SPREAD / radius).min(2.)) } else { (SOFT, 2.) };
     let scale = dense.min((most / (w * h).max(1.)).sqrt());
     // One more pixel on each side, always empty: that is where the edge starts.
     let (pw, ph) = ((w * scale).ceil() as usize + 2, (h * scale).ceil() as usize + 2);
@@ -250,75 +248,12 @@ fn make(cmds: &[Command], b: [f32; 4], radius: f32, glow: Option<(Color, f32)>, 
         let i = (s.y as usize + k) * pw + s.x as usize;
         px[i..i + row.len()].copy_from_slice(row);
     }
-    let alpha: Vec<u8> = px.iter().map(|p| (p >> 24) as u8).collect();
-    let mut out = Vec::with_capacity(n * 4);
-    match glow {
-        Some((c, a)) => {
-            let m = spread(alpha, pw, ph, radius * scale, true);
-            out.extend(m.iter().flat_map(|m| [(c >> 16) as u8, (c >> 8) as u8, c as u8, (*m as f32 * a.clamp(0., 1.)).round() as u8]));
-        }
-        None => {
-            // The mask changes slowly: made smaller, and read in between.
-            let f = ((radius * scale / SPREAD).ceil() as usize).max(1);
-            let (sw, sh) = (pw.div_ceil(f) + 2, ph.div_ceil(f) + 2);
-            let mut sum = vec![0u32; sw * sh];
-            for (i, a) in alpha.iter().enumerate() {
-                sum[(i / pw / f + 1) * sw + i % pw / f + 1] += *a as u32;
-            }
-            let small = sum.iter().map(|v| (v / (f * f) as u32) as u8).collect();
-            let m = spread(small, sw, sh, radius * scale / f as f32, false);
-            for (i, p) in px.iter().enumerate() {
-                let a = p >> 24;
-                if a == 0 {
-                    out.extend([0; 4]);
-                    continue;
-                }
-                let place = |v: usize| {
-                    let v = (v as f32 + 0.5) / f as f32 + 0.5;
-                    (v as usize, v.fract())
-                };
-                let ((x, u), (y, v)) = (place(i % pw), place(i / pw));
-                let get = |x: usize, y: usize| m[y.min(sh - 1) * sw + x.min(sw - 1)] as f32;
-                let mask = (get(x, y) * (1. - u) + get(x + 1, y) * u) * (1. - v) + (get(x, y + 1) * (1. - u) + get(x + 1, y + 1) * u) * v;
-                let c = |s: u32| ((p >> s & 255) * 255 / a).min(255) as u8;
-                out.extend([c(16), c(8), c(0), (a as f32 * mask / 255.).round() as u8]);
-            }
-        }
-    }
+    let out = match glow {
+        Some((c, a)) => render::blur::glow(&px, pw, ph, radius * scale, c, a),
+        None => render::blur::soft(&px, pw, ph, radius * scale),
+    };
     let png = render::image_write::fast_png(&out, pw as u32, ph as u32);
     (png.map(|p| (p, [-margin - 1. / scale, -margin - 1. / scale, pw as f32 / scale, ph as f32 / scale])), n)
-}
-
-/// A mask that grows `r` pixels fading away, or that fades that much from its edge inwards.
-fn spread(mut m: Vec<u8>, w: usize, h: usize, r: f32, grow: bool) -> Vec<u8> {
-    // Half the way whole, and a blur as wide as the other half on both sides of there.
-    let whole = (r / 2.).round() as usize;
-    let blur = [(r / 4.).ceil() as usize, (r / 4.).floor() as usize];
-    let mut o = vec![0; m.len()];
-    // Rows, and what comes out turned, so that columns are rows the second time.
-    for (w, h) in [(w, h), (h, w)] {
-        for (y, row) in m.chunks(w).enumerate() {
-            for x in 0..w {
-                let near = &row[x.saturating_sub(whole)..(x + whole + 1).min(w)];
-                o[x * h + y] = if grow { near.iter().max() } else { near.iter().min() }.copied().unwrap_or(0);
-            }
-        }
-        std::mem::swap(&mut m, &mut o);
-    }
-    for b in blur.into_iter().filter(|b| *b > 0) {
-        for (w, h) in [(w, h), (h, w)] {
-            for (y, row) in m.chunks(w).enumerate() {
-                let mut sum: u32 = row[..b.min(w)].iter().map(|v| *v as u32).sum();
-                for x in 0..w {
-                    sum += row.get(x + b).map_or(0, |v| *v as u32);
-                    o[x * h + y] = (sum / (2 * b as u32 + 1)) as u8;
-                    sum -= if x >= b { row[x - b] as u32 } else { 0 };
-                }
-            }
-            std::mem::swap(&mut m, &mut o);
-        }
-    }
-    m
 }
 
 #[cfg(test)]
