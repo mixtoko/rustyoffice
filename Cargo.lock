@@ -2106,6 +2106,7 @@ dependencies = [
  "document",
  "encryption",
  "flate2",
+ "fontfile",
  "image",
  "layout",
  "ooxml",

@@ -10,7 +10,7 @@ fn around(v: impl Iterator<Item = [f32; 4]>) -> Option<[f32; 4]> {
     v.map(|c| [c[0], c[1], c[0] + c[2], c[1] + c[3]]).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).map(|c| [c[0], c[1], c[2] - c[0], c[3] - c[1]])
 }
 /// The box a turned shape takes up.
-fn extent(c: [f32; 4], rotation: f32) -> [f32; 4] {
+pub(super) fn extent(c: [f32; 4], rotation: f32) -> [f32; 4] {
     if rotation == 0. {
         return c;
     }
@@ -200,6 +200,64 @@ impl App {
                 e.set_boxes(i, &boxes)?;
                 if turn { e.rotate_shapes(i, &now) } else { Ok(()) }
             })
+        });
+    }
+    /// Several shapes mirrored as one, about the middle of the box around them.
+    pub(super) fn flip_together(&mut self, ids: &[u32], across: bool) {
+        self.with_slides(|v, _| {
+            let s: Vec<&ShapeView> = ids.iter().filter_map(|id| v.shape(*id)).collect();
+            let Some(all) = around(s.iter().map(|f| extent(f.bbox, f.rotation))) else { return Ok(()) };
+            let k = !across as usize;
+            let boxes: Vec<(u32, [f32; 4])> = s.iter().map(|f| {
+                let mut b = f.bbox;
+                b[k] = 2. * all[k] + all[k + 2] - b[k] - b[k + 2];
+                (f.id, b)
+            }).collect();
+            let turned: Vec<(u32, [f32; 4], f32)> = s.iter().zip(&boxes).filter(|(f, _)| f.rotation != 0. && f.track.is_empty()).map(|(f, b)| (f.id, b.1, (360. - f.rotation).rem_euclid(360.))).collect();
+            let i = v.current;
+            v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                if boxes.len() > 1 {
+                    e.set_boxes(i, &boxes)?;
+                }
+                e.flip_shapes(i, ids, across)?;
+                // In a mirror what leans to one side leans to the other.
+                if turned.is_empty() { Ok(()) } else { e.rotate_shapes(i, &turned) }
+            })
+        });
+    }
+    /// Turns what is chosen as one, if it is several shapes. Whether it was.
+    pub(super) fn turn_together(&mut self, g: f32) -> bool {
+        let Some(box0) = self.slides().filter(|v| v.all_turn()).and_then(|v| v.box_of_all()) else { return false };
+        self.together_release(Gesture::TurnAll { box0, g });
+        true
+    }
+    /// The chosen shapes, each one over the next that covers it, or under the next it covers; with
+    /// none, all the way: one place more would not be seen.
+    pub(super) fn step_in_stack(&mut self, up: bool) {
+        let ids = self.affected();
+        self.with_slides(|v, _| {
+            let mut s: Vec<(u32, [f32; 4])> = v.shapes().iter().map(|f| (f.id, extent(f.bbox, f.rotation))).collect();
+            if !up {
+                s.reverse();
+            }
+            let touch = |a: [f32; 4], b: [f32; 4]| (0..2).all(|k| a[k] <= b[k] + b[k + 2] + 1. && b[k] <= a[k] + a[k + 2] + 1.);
+            // Up to where each can go: under the chosen ones that went first.
+            let mut limit = s.len();
+            for k in (0..s.len()).rev().filter(|k| ids.contains(&s[*k].0)).collect::<Vec<_>>() {
+                let one = s[k];
+                let to = (k + 1..limit).find(|j| touch(s[*j].1, one.1)).unwrap_or(limit - 1);
+                s.remove(k);
+                s.insert(to, one);
+                limit = to;
+            }
+            if !up {
+                s.reverse();
+            }
+            let order: Vec<u32> = s.iter().map(|x| x.0).collect();
+            if v.shapes().iter().map(|f| f.id).eq(order.iter().copied()) {
+                return Ok(());
+            }
+            v.editor.as_mut().ok_or("no se puede editar")?.stack(v.current, &order)
         });
     }
     /// What was dragged with Ctrl is left where it was, and a copy goes where it was taken.

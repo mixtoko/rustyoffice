@@ -1533,6 +1533,7 @@ fn fill_form(b: &[u8], password: Option<&str>) {
             if let Err(e) = pdf_import::check_kept(b, &out, password) {
                 panic!("filling in a form: {e}");
             }
+            let _ = pdf_import::signed::unseen(&out);
         }
         // What was filled in can be filled in again.
         assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");

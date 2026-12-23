@@ -28,6 +28,27 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The emoji panel, dictation, the touch keyboard and programs that expand abbreviations write in the document** on Windows and macOS.
   They wrote nothing. On Windows, neither did the same accent pressed twice (`´´`, `^^`).
 - **Shortcuts work with Greek, Cyrillic, Arabic and Hebrew keyboards**: Ctrl+S did nothing with them.
+- PDF: a font of which only spaces are used no longer makes some readers complain.
+- **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
+- **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.
+  With any doubt (another program's drawing, a script, a text that does not fit) it still does.
+- **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done
+  in both, and what was different without a reason is now the same:
+  - A shape is chosen by what it draws. A click inside one without fill, or by the empty corner of an oval, takes what is seen there
+    and not the shape; Alt+click takes the one behind.
+  - A second click only starts writing on the letters. Elsewhere the shape stays chosen, for the arrows and Delete.
+  - The arrows move 1 mm, with Shift 10 mm, with Alt one pixel of the screen (Ctrl, one point). It was 2.5 mm, and Shift did nothing.
+  - Turned shapes grow along their own sides with the opposite one still, and align and distribute by the room they take up.
+  - Shift on the handle of a side keeps the proportions, and a side taken past the opposite one mirrors the shape.
+  - Shift+drag moves a chosen shape straight (it was left out instead), and a frame drawn with Shift adds to what is chosen.
+  - Several shapes are mirrored and turned as one, and a turned shape leans to the other side in the mirror.
+  - One place forward or back goes past the next shape that covers it, not past one that is somewhere else.
+  - A text box left empty goes away, and dragging the first side of a polygon or a polyline draws it.
+- **ODG and ODP: LibreOffice's own shapes** (its arrows, callouts and others) are saved as they were, with their handles. They came
+  out as polygons.
+- **PDF opened to correct it:** the text of an item of a list stays at its distance from the bullet and its lines are one text; justified
+  paragraphs end at their margin, not 2 mm past it; and a click on the figures of a table takes them and not the line under them.
+- **ODG and ODP: text boxes that grow with their text no longer move aside in LibreOffice** when it does not have the font.
 - **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
   its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
 - **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges

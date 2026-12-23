@@ -290,6 +290,10 @@ fn crop(f: &FontRef, used: &[u16]) -> Vec<u8> {
         }
     }
     l2.extend((g2.len() as u32).to_be_bytes());
+    // Without outlines, as when only spaces are used, the table is still needed.
+    if g2.is_empty() {
+        g2.resize(4, 0);
+    }
     if head.len() >= 54 {
         head[8..12].fill(0);
         head[50..52].copy_from_slice(&1u16.to_be_bytes());
@@ -328,4 +332,34 @@ fn crop(f: &FontRef, used: &[u16]) -> Vec<u8> {
         c.copy_from_slice(&total.to_be_bytes());
     }
     o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{create_with, Options, Page};
+    use render::Fonts;
+
+    /// A font of which only spaces are used has no outlines: it keeps the table for them, or some
+    /// readers do not open it. Its spaces are still text, that is found and copied.
+    #[test]
+    fn a_font_of_which_only_spaces_are_used() {
+        let b = fontfile::rebuild(fontfile::samples::space_and_square(), "Invented", false, false, &mut 1_000_000).unwrap();
+        let f = FontRef::from_index(&b, 0).unwrap();
+        let (space, square) = (f.charmap().map(' '), f.charmap().map('A'));
+        assert_eq!((space, square), (1, 2));
+        for (used, empty) in [(vec![], true), (vec![space], true), (vec![space, square], false)] {
+            let small = crop(&f, &used);
+            let r = FontRef::from_index(&small, 0).unwrap();
+            let glyf = table(&r, b"glyf").expect("the table is there");
+            assert_eq!((glyf.iter().all(|b| *b == 0), glyf.len() % 4), (empty, 0), "{used:?}");
+            assert_eq!(table(&r, b"loca").unwrap().iter().all(|b| *b == 0), empty);
+        }
+        let (own, mut fonts) = (Fonts::embedded(b.clone(), "Invented", false, false, None).unwrap(), Fonts::default());
+        let mut p = Page { width: 200., height: 100., ..Default::default() };
+        p.commands.push(render::Command::Text { x: 10., y: 40., size: 12., color: 0, shape: fonts.shape_text(&own, "  "), rotation: 0. });
+        let (_, streams) = crate::tags_tests::read(&create_with(&[p], &Options::default(), &Default::default()).unwrap());
+        assert!(streams.iter().any(|s| s.contains("<0001><0020>")), "it says that they are spaces");
+        assert!(streams.iter().any(|s| s.contains("00010001")), "and they are written: {streams:?}");
+    }
 }

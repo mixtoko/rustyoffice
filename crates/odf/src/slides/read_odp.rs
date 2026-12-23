@@ -1037,6 +1037,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let g = e.child("draw:enhanced-geometry");
                 f.area = g.and_then(|g| text_area(g, &f.bbox)).map(Box::new);
                 f.kind = g.map(|g| self.geometry(g, &f.bbox, p)).unwrap_or(Kind::Geom { prst: "rect".into(), aj: vec![] });
+                if let (Kind::Custom(_), Some(k)) = (&f.kind, g.and_then(super::native::of)) {
+                    f.extras.push((super::native::KEY.into(), k));
+                }
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
                     f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };
