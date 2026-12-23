@@ -15,6 +15,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
+  one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.
+- **The fill handle goes on with more**: «Invoice 7» and «Invoice 8» with «Invoice 9» (it repeated them), «1.º» with «2.º», the first of
+  January and of February with the first of March (it counted 31 days), «Jan-26» with «Feb-26» and 10:00 with 11:00.
+- Enter pastes what is marked as copied, as in the other programs.
 - RustyCalc: a sum over several sheets (`Jan:Dec!A1:A9`) is computed again when rows or columns come or go in one of them.
 - Formulas whose range grows or shrinks with the rows or columns that are inserted or removed, or that lose a cell, show their new
   result even if what came or went was blank: `INDEX`, or a sum with a cell that no longer exists, kept the old one.

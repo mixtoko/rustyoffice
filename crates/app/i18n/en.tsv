@@ -4704,3 +4704,4 @@ Imprimir los comentarios al final	Print the comments at the end
 RustyOffice tiene abierto este archivo ({})	RustyOffice has this file open ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice has this file open ({}): meanwhile it is not saved automatically
 Guardar como imagen…	Save as Image…
+Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Some conditional formats or validations are in too many pieces: they did not go with the cells.

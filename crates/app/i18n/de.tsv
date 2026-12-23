@@ -4703,3 +4703,4 @@ Imprimir los comentarios al final	Kommentare am Ende drucken
 RustyOffice tiene abierto este archivo ({})	RustyOffice hat diese Datei geöffnet ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
 Guardar como imagen…	Als Bild speichern…
+Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Einige bedingte Formate oder Gültigkeitsregeln bestehen aus zu vielen Teilen: Sie wurden nicht mit den Zellen übernommen.
