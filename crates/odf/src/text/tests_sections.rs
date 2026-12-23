@@ -14,7 +14,7 @@ fn content(b: &[u8]) -> String {
     part(b, "content.xml")
 }
 fn named(name: &str, hidden: bool, protected: bool) -> NamedSection {
-    NamedSection { name: name.into(), hidden, protected }
+    NamedSection { name: name.into(), hidden, protected, key: None }
 }
 fn texts(e: &Editor) -> Vec<String> {
     let mut v = vec![];
@@ -115,7 +115,7 @@ fn hidden_at_the_start_or_everything() {
 fn what_cannot_be_kept_is_said() {
     let body = r##"<text:section text:name="C" text:display="condition" text:condition="ooow:1==1" text:is-hidden="true"><text:p>con</text:p></text:section><text:section text:name="C" text:protected="true" text:protection-key="abc"><text:section-source xlink:href="../otro.odt"/><text:p>enlazada</text:p></text:section><text:p>x</text:p>"##;
     let r = to_docx(&odt("", AUTOS, body, MASTER_PAGES)).unwrap();
-    assert_eq!(r.warnings.len(), 3, "{:?}", r.warnings);
+    assert_eq!(r.warnings.len(), 2, "{:?}", r.warnings);
     let mut e = Editor::new(r.bytes).unwrap();
     assert_eq!(texts(&e), ["enlazada", "x"]);
     // ODF does not take two with the same name.
@@ -168,4 +168,30 @@ fn after_a_table_the_end_of_its_section_takes_no_room() {
     // And it is not written back.
     let x = content(&from_docx(&r.bytes).unwrap().bytes);
     assert_eq!(x.matches("<text:p").count(), 2, "{x}");
+}
+#[test]
+fn passwords_are_kept() {
+    // As LibreOffice writes a new one, an old one and one of an algorithm nobody knows.
+    let keys = [
+        " text:protection-key=\"PNdEhh9iB/HiF27QZdCXfDAWnnvloWvTsLNgO9v63/c=\" text:protection-key-digest-algorithm=\"http://www.w3.org/2000/09/xmldsig#sha256\"",
+        " text:protection-key=\"MwhHSZzPegPmH8myri1lIL1syaE=\"",
+        " text:protection-key=\"AAAA\" text:protection-key-digest-algorithm=\"urn:a&amp;b\"",
+    ];
+    let section = |k: &str, i: usize| format!("<text:section text:name=\"S{i}\" text:protected=\"true\"{k}><text:p>t{i}</text:p></text:section><text:p/>");
+    let body: String = keys.iter().enumerate().map(|(i, k)| section(k, i)).collect();
+    let r = to_docx(&odt("", AUTOS, &body, MASTER_PAGES)).unwrap();
+    assert!(r.warnings.is_empty() && testdir::package::problems(&r.bytes).is_empty(), "{:?}", r.warnings);
+    let mut e = Editor::new(r.bytes).unwrap();
+    let opened: Vec<_> = e.named_sections().iter().map(|s| s.key.as_ref().map(|k| (k.opens("clavé"), k.opens("mala")))).collect();
+    assert_eq!(opened, [Some((Some(true), Some(false))), Some((Some(true), Some(false))), Some((None, None))]);
+    let s = NamedSection { key: Some(document::SectionKey::new("nueva")), ..named("New", false, true) };
+    let at = e.start();
+    e.change_named_section((at, at), "S1", &s).unwrap();
+    let x = content(&from_docx(&e.bytes().unwrap()).unwrap().bytes);
+    assert!(x.contains(keys[0]) && x.contains(keys[2]) && !x.contains(keys[1]), "{x}");
+    let again = Editor::new(to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
+    assert!(again.named_sections().contains(&s));
+    // What cannot be a digest is said.
+    let r = to_docx(&odt("", AUTOS, &section(" text:protection-key=\"?\"", 0), MASTER_PAGES)).unwrap();
+    assert_eq!(r.warnings, ["La contraseña de alguna sección protegida no se entiende: queda protegida sin ella."]);
 }

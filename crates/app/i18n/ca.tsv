@@ -4822,3 +4822,11 @@ Desplegar la sección	Desplega la secció
 Plegar todas las secciones	Plega totes les seccions
 Desplegar todas las secciones	Desplega totes les seccions
 Plegar o desplegar la sección	Plega o desplega la secció
+La sección «{}» tiene contraseña	La secció «{}» té contrasenya
+Contraseña de la sección «{}»	Contrasenya de la secció «{}»
+Con contraseña	Amb contrasenya
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Aquesta contrasenya és d'un tipus que no es coneix: traieu-la amb el programa que la va posar
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Es demana per canviar la secció o treure'n la protecció. No xifra el text.
+En un DOCX solo la pide este programa.	En un DOCX només la demana aquest programa.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX no té on posar la contrasenya d'una secció protegida: només la demana aquest programa
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	la contrasenya d'un full o de l'estructura del llibre és d'un tipus que l'Excel no entén: allà la protecció es treu sense

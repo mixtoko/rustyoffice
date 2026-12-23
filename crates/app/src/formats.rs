@@ -444,6 +444,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             if with_versions(own).is_some() {
                 warnings.push(odf::versions::NOTICE.into());
             }
+            office_passwords(&ooxml, &mut warnings);
             let (ooxml, moved) = document::edit::for_word(ooxml)?;
             if moved {
                 warnings.push("un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto".into());
@@ -458,6 +459,19 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         }
         // It may have come from OpenDocument, and been saved as this since.
         None => Ok((inside_for_office(document::edit::for_word(ooxml)?.0, &mut lost), lost)),
+    }
+}
+
+/// Says what passwords of OpenDocument only this program asks for in a file of Office.
+fn office_passwords(b: &[u8], lost: &mut Vec<String>) {
+    let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return };
+    let sheets: Vec<String> = q.names().filter(|n| n.starts_with("xl/worksheets/") && n.ends_with(".xml") || *n == "xl/workbook.xml").map(String::from).collect();
+    let mut say = |t: &str| lost.push(t.into());
+    if q.part("word/document.xml").is_ok_and(|x| ooxml::named_section::any_key(&x)) {
+        say("un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa");
+    }
+    if sheets.iter().any(|n| q.part(n).is_ok_and(|x| ooxml::key::only_odf(&x))) {
+        say("la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella");
     }
 }
 
@@ -661,6 +675,40 @@ mod tests {
 
 /// The macros of LibreOffice, through the way the program opens and saves.
 #[cfg(test)]
+mod password_tests {
+    use super::*;
+
+    /// A password only OpenDocument has is said when saving for Office, and one Excel has is not.
+    #[test]
+    fn passwords_that_office_does_not_ask_for() {
+        let d = testdir::TempDir::new("section-key");
+        let save = |own: &str, ods: Vec<u8>, to: &str| {
+            let own = d.join(own);
+            std::fs::write(&own, ods).unwrap();
+            for_saving(&d.join(to), &own, read(&own).unwrap().0).unwrap().1
+        };
+        let mut e = document::edit::Editor::blank();
+        let at = e.start();
+        let at = e.write((at, at), "uno", &[]).unwrap();
+        e.insert_named_section(at, &document::NamedSection { name: "S".into(), protected: true, key: Some(document::SectionKey::new("a")), ..Default::default() }).unwrap();
+        let odt = odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        let said = |w: Vec<String>| w.iter().filter(|w| w.contains("contraseña")).count();
+        assert_eq!(said(save("a.odt", odt.clone(), "b.docx")), 1);
+        assert_eq!(said(save("a.odt", odt, "b.odt")), 0);
+        let sheet = |key: &str| {
+            let mut q = Package::from_bytes(odf::sheets::from_xlsx(&blank(odf::Kind::Sheet).unwrap()).unwrap().bytes).unwrap();
+            let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+            assert!(x.contains("<table:table "));
+            q.set("content.xml", x.replacen("<table:table ", &format!("<table:table table:protected=\"true\" {key} "), 1).into_bytes());
+            q.write().unwrap()
+        };
+        let excel = r#"table:protection-key="85XPMNCnG9oA3Tx2bJ/vK2cM0Bc=" table:protection-key-digest-algorithm="http://docs.oasis-open.org/office/ns/table/legacy-hash-excel" loext:protection-key-digest-algorithm-2="http://www.w3.org/2000/09/xmldsig#sha1""#;
+        assert_eq!(said(save("a.ods", sheet(excel), "b.xlsx")), 0);
+        let own = format!(r#"table:protection-key="{}" table:protection-key-digest-algorithm="{}""#, ooxml::key::odf("a"), ooxml::key::ODF_SHA256);
+        assert_eq!(said(save("a.ods", sheet(&own), "b.xlsx")), 1);
+    }
+}
+#[cfg(test)]
 mod macro_tests {
     use super::*;
 
@@ -748,15 +796,19 @@ mod macro_tests {
         }
     }
 
+    fn with_version(b: &[u8]) -> Vec<u8> {
+        let v = odf::versions::Version { comment: "one".into(), date: "2026-01-31T10:20:30".into(), ..Default::default() };
+        odf::versions::change(b, &odf::versions::Change::Add(v)).unwrap()
+    }
     /// With a password too, however it is encrypted; and it is said if the file is gone.
     #[test]
-    fn macros_stay_in_a_file_with_a_password() {
+    fn macros_and_versions_stay_in_a_file_with_a_password() {
         use encryption::odf::{decrypt, encrypt_with_cost, Scheme};
         let d = testdir::TempDir::new("macros-password");
         for scheme in [Scheme::PerEntry, Scheme::WholePackage] {
             let p = d.join("a.odt");
             let sealed = |b: &[u8]| encrypt_with_cost(b, "p", scheme, 1000, (1, 64, 1)).unwrap();
-            std::fs::write(&p, sealed(&with_macro(odf::Kind::Text))).unwrap();
+            std::fs::write(&p, sealed(&with_version(&with_macro(odf::Kind::Text)))).unwrap();
             crate::encrypted::remember(&p, crate::encrypted::Protection::new(encryption::Password::take(&mut "p".to_string()), false));
             let before = crate::kept::stamp(&p);
             let (ooxml, said) = read(&p).unwrap();
@@ -764,6 +816,8 @@ mod macro_tests {
             let (b, lost) = for_saving(&p, &p, ooxml.clone()).unwrap();
             assert!(lost.is_empty(), "{lost:?}");
             let back = decrypt(&sealed(&b), "p").unwrap().bytes;
+            assert_eq!(odf::versions::list(&back).unwrap().0.iter().map(|v| &*v.comment).collect::<Vec<_>>(), ["one"]);
+            assert!(odf::kind(&odf::versions::open(&back, "Version1").unwrap()).is_some());
             assert_eq!(Package::from_bytes(back).unwrap().part("Basic/Standard/Module1.xml").unwrap(), MODULE);
             std::fs::remove_file(&p).unwrap();
             let lost = for_saving(&p, &p, ooxml).unwrap().1;

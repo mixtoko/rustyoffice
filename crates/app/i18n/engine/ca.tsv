@@ -831,7 +831,6 @@ la selección no está en un solo texto	la selecció no és en un sol text
 ya hay una sección con ese nombre	ja hi ha una secció amb aquest nom
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	dins d’una secció amb nom no hi cap un salt de secció: poseu-lo abans o després
 lo que hay en las secciones ocultas no se guarda	el contingut de les seccions amagades no es desa
-La contraseña de las secciones protegidas no se conserva.	La contrasenya de les seccions protegides no es conserva.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les seccions enllaçades a un altre fitxer es desen amb el seu contingut, sense l’enllaç.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Les seccions que s’amaguen amb una condició es queden com estan ara.
 Las notas que se numeran por capítulo se cuentan por sección.	Les notes que es numeren per capítol es compten per secció.
@@ -1205,3 +1204,4 @@ No se ha podido escribir la imagen	No s'ha pogut escriure la imatge
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Només es canvien els colors de les imatges de punts, com les PNG o les JPEG
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen.
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	La contrasenya d'alguna secció protegida no s'entén: queda protegida sense.

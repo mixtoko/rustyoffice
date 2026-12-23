@@ -4758,3 +4758,11 @@ Desplegar la sección	Zabaldu atala
 Plegar todas las secciones	Tolestu atal guztiak
 Desplegar todas las secciones	Zabaldu atal guztiak
 Plegar o desplegar la sección	Tolestu edo zabaldu atala
+La sección «{}» tiene contraseña	«{}» atalak pasahitza du
+Contraseña de la sección «{}»	«{}» atalaren pasahitza
+Con contraseña	Pasahitzarekin
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Pasahitz hau mota ezezagunekoa da: kendu jarri zuen programarekin
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Atala aldatzeko edo babesa kentzeko eskatzen da. Ez du testua zifratzen.
+En un DOCX solo la pide este programa.	DOCX batean programa honek bakarrik eskatzen du.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	DOCX batek ez du babestutako atal baten pasahitzarentzako lekurik: programa honek bakarrik eskatzen du
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	orri baten edo liburuaren egituraren pasahitza Excel-ek ulertzen ez duen motakoa da: han babesa pasahitzik gabe kentzen da

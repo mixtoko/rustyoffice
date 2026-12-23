@@ -4822,3 +4822,11 @@ Desplegar la sección	Espandi la sezione
 Plegar todas las secciones	Comprimi tutte le sezioni
 Desplegar todas las secciones	Espandi tutte le sezioni
 Plegar o desplegar la sección	Comprimi o espandi la sezione
+La sección «{}» tiene contraseña	La sezione «{}» ha una password
+Contraseña de la sección «{}»	Password della sezione «{}»
+Con contraseña	Con password
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Questa password è di un tipo sconosciuto: toglila con il programma che l'ha messa
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Viene chiesta per modificare la sezione o toglierne la protezione. Non cifra il testo.
+En un DOCX solo la pide este programa.	In un DOCX la chiede solo questo programma.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX non ha dove mettere la password di una sezione protetta: la chiede solo questo programma
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	la password di un foglio o della struttura della cartella è di un tipo che Excel non capisce: lì la protezione si toglie senza
