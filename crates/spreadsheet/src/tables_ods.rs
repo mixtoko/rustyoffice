@@ -53,11 +53,13 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
         }
     }
     let notes = e.to_cells(&mut l)?;
-    e.package.set(NOTES, notes.into_bytes());
     for (h, p) in l.sheets.iter_mut().zip(locked).filter(|x| x.1) {
         Arc::make_mut(h).protected = p;
     }
-    e.bytes(&l).map(Some)
+    // Nothing leads to that part, so it is not saved with the others.
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l)?).map_err(err)?;
+    q.set(NOTES, notes.into_bytes());
+    q.write().map(Some).map_err(err)
 }
 
 impl Editor {
