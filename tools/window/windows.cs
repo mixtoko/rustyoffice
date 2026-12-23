@@ -49,6 +49,8 @@ public static class Native {
     [DllImport("user32")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr wp, IntPtr lp);
     [DllImport("user32")] static extern uint SendInput(uint n, INPUT[] v, int size);
     [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr w, uint which);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr LoadKeyboardLayoutW(string id, uint flags);
     [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern short VkKeyScanExW(char c, IntPtr layout);
@@ -158,8 +160,18 @@ public static class Native {
         for (int n = 1; n <= 20; n++) { SetCursorPos(x0 + (x1 - x0) * n / 20, y0 + (y1 - y0) * n / 20); Thread.Sleep(20); }
         i.U.Mouse = new MOUSEINPUT { Flags = 4 }; Send(i);
     }
-    public static void Click(int x, int y) {
-        Guard(); Aware(); SetCursorPos(x, y); Thread.Sleep(60);
+    // Clicks on the title of a window that is not in front, only if nothing covers it there.
+    public static bool ClickTitle(IntPtr w) {
+        Aware();
+        var p = new POINT(); ClientToScreen(w, ref p);
+        p.X += 60; p.Y -= 12;
+        if (GetAncestor(WindowFromPoint(p), 2) != w) return false;
+        ClickAt(p.X, p.Y);
+        return true;
+    }
+    public static void Click(int x, int y) { Guard(); Aware(); ClickAt(x, y); }
+    static void ClickAt(int x, int y) {
+        SetCursorPos(x, y); Thread.Sleep(60);
         foreach (uint f in new uint[] { 2, 4 }) { var i = new INPUT { Type = 0 }; i.U.Mouse = new MOUSEINPUT { Flags = f }; Send(i); }
     }
     // Changes the keyboard layout of a window, as the button of the taskbar does.

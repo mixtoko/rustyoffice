@@ -85,14 +85,15 @@ function Get-Window([string]$title, [double]$seconds = 30) {
     if (-not $w) { throw "no window '$title'; there are: $((Windows | ForEach-Object Title) -join ' | ')" }
     $w
 }
-function Start-Office([string[]]$a, [string]$title) {
+# Colours: from how many on there is a document to see, and not only the bars.
+function Start-Office([string[]]$a, [string]$title, [int]$colours = 60) {
     # Start-Process joins the arguments as they come.
     $q = @($a | ForEach-Object { "`"$_`"" })
     if ($q.Count) { Start-Process -FilePath $Exe -ArgumentList $q } else { Start-Process -FilePath $Exe }
     $w = Get-Window $title
     # The document is read in another thread, and the first time Windows looks at everything.
     $t = Get-Date
-    if (-not (Wait { (Look (Capture) $w).Colours -gt 60 } 20)) { Write-Host "::warning::$($script:step): nothing to see in 20 s" }
+    if (-not (Wait { (Look (Capture) $w).Colours -gt $colours } 20)) { Write-Host "::warning::$($script:step): nothing to see in 20 s" }
     Write-Host ('  seen after {0:n1} s more' -f ((Get-Date) - $t).TotalSeconds)
     # And the dictionaries: until it has had nothing to do for a while.
     $script:before = -1000.0; $script:quiet = 0
@@ -109,7 +110,12 @@ function Start-Office([string[]]$a, [string]$title) {
         # Windows lets nobody take the front, but it does give it to what is restored.
         [Native]::ShowWindow($w.Handle, 6) | Out-Null; [Native]::ShowWindow($w.Handle, 9) | Out-Null
         [Native]::SetForegroundWindow($w.Handle) | Out-Null
-        Start-Sleep -Milliseconds 300
+        Start-Sleep -Milliseconds 500
+        # Not over the Start menu, which some machines have open: that goes with a click elsewhere.
+        if ([Native]::GetForegroundWindow() -ne $w.Handle) {
+            Write-Host "  a click on its title: $([Native]::ClickTitle($w.Handle))"
+            Start-Sleep -Milliseconds 700
+        }
     }
     # The keyboard that another step chose stays for the next windows.
     [Native]::UseLayout($w.Handle, '00000409'); Start-Sleep -Milliseconds 300
@@ -306,7 +312,7 @@ Step 'clipboard and save as' {
     # Its window comes some seconds before its text.
     $ok = Wait { Start-Sleep -Milliseconds 700; Press Ctrl, A; Press Ctrl, C; Start-Sleep -Milliseconds 300; "$(Get-Clipboard -Raw)".Trim() -eq $from } 20
     Check ([bool]$ok) 'Notepad copied'
-    $w = Start-Office '--component', 'rustywriter', '--new' '*RustyWriter'
+    $w = Start-Office '--component', 'rustywriter', '--new' '*RustyWriter' 5
     Press Ctrl, V; Press Enter
     [Native]::Type('Copied from RustyWriter')
     Press Shift, Home; Press Ctrl, C; Start-Sleep -Milliseconds 300
