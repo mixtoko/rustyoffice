@@ -15,6 +15,8 @@ pub enum Paint {
     Rectangular { m: [f32; 6], focus: [f32; 4], stops: Vec<GradientStop> },
     /// The matrix takes the unit square to its place: x = m0·u + m2·v + m4, y = m1·u + m3·v + m5.
     Image { data: Arc<Vec<u8>>, clip: [f32; 4], m: [f32; 6], alpha: f32, look: crate::look::Filter },
+    /// A picture repeated in rows and columns.
+    Tiled(Box<crate::tiles::Tiled>),
 }
 impl Paint {
     /// Lighter (`k` above 0) or darker (below). A picture stays as it is.
@@ -22,7 +24,7 @@ impl Paint {
         match &mut self {
             Paint::Solid(c, _) => *c = shaded(*c, k),
             Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter_mut().for_each(|s| s.1 = shaded(s.1, k)),
-            Paint::Image { .. } => {}
+            Paint::Image { .. } | Paint::Tiled(_) => {}
         }
         self
     }
@@ -133,13 +135,17 @@ impl Figure {
         match &mut self.fill {
             Some(Paint::Linear { a, b, .. }) => (*a, *b) = (f(*a), f(*b)),
             Some(Paint::Radial { center, .. }) => *center = f(*center),
-            Some(Paint::Image { m, .. } | Paint::Rectangular { m, .. }) => {
-                let (o, u, v) = (f((m[4], m[5])), f((m[0] + m[4], m[1] + m[5])), f((m[2] + m[4], m[3] + m[5])));
-                *m = [u.0 - o.0, u.1 - o.1, v.0 - o.0, v.1 - o.1, o.0, o.1];
-            }
+            Some(Paint::Image { m, .. } | Paint::Rectangular { m, .. }) => place(m, f),
+            Some(Paint::Tiled(t)) => place(&mut t.m, f),
             _ => {}
         }
     }
+}
+
+/// Moves where a matrix takes the unit square.
+fn place(m: &mut [f32; 6], f: &dyn Fn((f32, f32)) -> (f32, f32)) {
+    let (o, u, v) = (f((m[4], m[5])), f((m[0] + m[4], m[1] + m[5])), f((m[2] + m[4], m[3] + m[5])));
+    *m = [u.0 - o.0, u.1 - o.1, v.0 - o.0, v.1 - o.1, o.0, o.1];
 }
 
 /// Colour and opacity at a position of the gradient.

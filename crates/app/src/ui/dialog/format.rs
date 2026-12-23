@@ -151,6 +151,10 @@ fn whole_part(leading: usize, thousands: bool) -> String {
     }
     s
 }
+/// A code as the language writes it: `dd/mm/aaaa`.
+fn local(code: &str) -> String {
+    ooxml::format_local::to_local(code, ooxml::regional::current())
+}
 /// Format code with those options.
 fn generate(v: &Values, dec: usize, own: &str) -> String {
     let d = if dec > 0 { format!(".{}", "0".repeat(dec.min(15))) } else { String::new() };
@@ -230,7 +234,13 @@ impl Format {
     fn code(&self, c: &HashMap<u8, TextField>) -> String {
         let dec = c.get(&DECIMALS).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as usize;
         let leading = c.get(&LEADING).and_then(|x| number(&x.text)).unwrap_or(1.).clamp(0., 15.) as usize;
-        generate(&Values { leading, ..self.v.clone() }, dec, c.get(&CODE).map_or("", |x| x.text.as_str()))
+        // What nobody has touched stays as the file has it.
+        let typed = c.get(&CODE).map_or("", |x| x.text.as_str());
+        let own = match [&self.code0].into_iter().chain(&self.used).find(|x| typed == local(x)) {
+            Some(x) => x.clone(),
+            None => ooxml::format_local::from_shown(typed, ooxml::regional::current()),
+        };
+        generate(&Values { leading, ..self.v.clone() }, dec, &own)
     }
     fn sample(&self, c: &HashMap<u8, TextField>, text: Option<String>) -> Box<Preview> {
         let v = &self.v;
@@ -315,9 +325,9 @@ impl Format {
                         right.push(vec![rot("Código")]);
                         right.push(vec![Control::TextField { id: CODE, width: 300. }]);
                         if !self.used.is_empty() {
-                            let now = c.get(&CODE).and_then(|t| self.used.iter().position(|x| *x == t.text));
+                            let now = c.get(&CODE).and_then(|t| self.used.iter().position(|x| local(x) == t.text));
                             right.push(vec![rot("Los que ya usa el libro")]);
-                            right.push(vec![Control::List { id: 17, width: 300., rows: 4, options: self.used.clone(), selected: now.unwrap_or(0) }]);
+                            right.push(vec![Control::List { id: 17, width: 300., rows: 4, options: self.used.iter().map(|x| local(x)).collect(), selected: now.unwrap_or(0) }]);
                         }
                     }
                     _ => {}
@@ -326,7 +336,7 @@ impl Format {
                 right.insert(0, vec![Control::Preview(Box::new(Preview { width: 340., height: 44., text: preview, font: "Carlito".into(), size: 11., align: 2, ..Default::default() }))]);
                 f.push(vec![Control::List { id: 10, width: 160., rows: 11, options: CATEGORIES.iter().map(|s| s.to_string()).collect(), selected: v.category }, Control::Column(340., right)]);
                 if v.category != 10 {
-                    f.push(vec![Control::Muted(trf!("Código: {}", self.code(c)))]);
+                    f.push(vec![Control::Muted(trf!("Código: {}", local(&self.code(c))))]);
                 }
             }
             1 => {
@@ -355,7 +365,7 @@ impl Format {
                 for para in (0..n).collect::<Vec<_>>().chunks(2) {
                     f.push(para.iter().map(|i| bbox(40 + *i as u8, SIDES[*i], v.sides[*i].is_some())).collect());
                 }
-                f.push(vec![rot("Línea"), list(48, 130., &STROKES.map(|x| x.0), self.stroke), rot("Color"), Control::Color { id: 49, color: Some(self.border_color) }]);
+                f.push(vec![rot("Línea"), list(48, 200., &STROKES.map(|x| x.0), self.stroke), rot("Color"), Control::Color { id: 49, color: Some(self.border_color) }]);
                 f.push(vec![Control::Preview(self.sample(c, Some(String::new())))]);
             }
             4 => {
@@ -440,7 +450,7 @@ impl App {
         let rotation = if est.rotation == 255 { 0 } else { est.rotation };
         let fields = vec![
             (DECIMALS, dec.to_string()),
-            (CODE, code0.clone()),
+            (CODE, local(&code0)),
             (INDENT, est.indent.to_string()),
             (ROTATION, rotation.to_string()),
             (SIZE, format!("{}", fu.size).replace('.', ",")),
@@ -469,7 +479,7 @@ impl Content for Format {
         if cat != old_cat {
             if cat == 10 {
                 // What was there, to adjust it.
-                d.set(CODE, &code);
+                d.set(CODE, &local(&code));
             }
             if matches!(cat, 1 | 2 | 3 | 6 | 8) && d.text(DECIMALS).trim().is_empty() {
                 d.set(DECIMALS, "2");
@@ -499,7 +509,7 @@ fn change(&mut self, d: &mut Dialog, a: Act) -> (usize, usize, String) {
         Act::Choose(16, i) => v.fraction = i as usize,
         Act::Choose(17, i) => {
             if let Some(c) = f.used.get(i as usize) {
-                d.set(CODE, c);
+                d.set(CODE, &local(c));
             }
         }
         Act::Choose(20, i) => v.h_align = i as usize % HORIZONTAL.len(),

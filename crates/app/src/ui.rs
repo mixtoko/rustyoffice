@@ -83,6 +83,7 @@ pub mod windows;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod cell_list;
 mod calc_more;
 mod calc_tables;
 pub(crate) mod access;
@@ -611,6 +612,8 @@ pub struct App {
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
+    /// The button the keyboard went to in the question with this text.
+    prompt_at: Option<(String, usize)>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
     tab_bar: tabs::Tabs,
@@ -855,6 +858,7 @@ impl App {
             data: Default::default(),
             calc: Default::default(),
             prompt: None,
+            prompt_at: None,
             following: After::Nothing,
             help: None,
             tab_bar: Default::default(),
@@ -1594,7 +1598,7 @@ impl App {
         };
         if let Some(s) = word {
             let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s };
-            self.label(o, &s, 12., m, SIZE, t.text, false);
+            self.clipped(o, &s, 12., m, right - 12., SIZE, t.text);
             return;
         }
         let Some(View::Sheet(v)) = self.view() else { return };
@@ -2692,12 +2696,21 @@ impl App {
             return r;
         }
         if let Some(p) = &self.prompt {
-            let a = match k {
-                Key::Enter => p.buttons.first().map(|b| b.1),
-                Key::Esc => Some(Action::Cancelled),
-                _ => None,
-            }?;
-            return self.reply(a);
+            let (at, n) = (self.prompt_button().unwrap_or(0), p.buttons.len().max(1));
+            let to = match k {
+                Key::Enter | Key::Char(' ') => {
+                    let a = p.buttons.get(at)?.1;
+                    return self.reply(a);
+                }
+                Key::Esc => return self.reply(Action::Cancelled),
+                Key::Tab if m.shift => (at + n - 1) % n,
+                Key::Tab => (at + 1) % n,
+                Key::Right | Key::Down => (at + 1).min(n - 1),
+                Key::Left | Key::Up => at.saturating_sub(1),
+                _ => return None,
+            };
+            self.prompt_at = Some((p.text.clone(), to));
+            return None;
         }
         if let Some(r) = self.picker_key(k, m, text) {
             return r;

@@ -59,13 +59,25 @@ impl SheetView {
         }
         near.or(wrapped).map(|k| key(k.0, k.1))
     }
+    /// The next row with a cell to fill in in that column.
+    fn unlocked_below(&self, row: u32, c: u32) -> Option<u32> {
+        let h = self.sheet()?;
+        let column = Range { f0: row + 1, f1: MAX_ROWS - 1, c0: c, c1: c };
+        let found = h.in_range(column).find(|(f, x)| self.workbook.styles.style(x.style).unlocked && h.height.size(*f) > 0. && h.merged_at(*f, c).is_none_or(|m| (m.f0, m.c0) == (*f, c)));
+        found.map(|x| x.0)
+    }
     /// Enter (`down`) or Tab, backwards with Shift.
     pub fn advance(&mut self, down: bool, back: bool) {
         let d = if back { -1 } else { 1 };
         let here = self.entry_here();
         if let Some((f, c)) = self.next_unlocked(down, back).filter(|_| !matches!(here, Some(Path::Range(_)))) {
+            let (row, col) = self.est[self.idx].cur;
+            // After filling in a row with Tab, Enter begins the next one where that one began.
+            let begun = if let Some(Path::Row(c)) = here { c } else { col };
+            let below = (down && !back && here.is_some()).then(|| self.unlocked_below(row, begun)).flatten();
+            let (f, c) = below.map_or((f, c), |f| (f, begun));
             self.set_cursor(f, c, false);
-            self.entry = None;
+            self.entry = (!down && f == row).then_some(Entry { sheet: self.idx, at: (f, c), path: Path::Row(begun.min(c)) });
             return;
         }
         let path = match here {

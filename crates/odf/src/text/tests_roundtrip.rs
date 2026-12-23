@@ -5,7 +5,7 @@ const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/
 
 /// A DOCX with these parts: the contents of `w:body`, `w:styles`, `w:settings`, `w:numbering` and
 /// `cp:coreProperties`.
-fn docx(body: &str, styles: &str, settings: &str, numbering: &str, core: &str) -> Vec<u8> {
+pub fn docx(body: &str, styles: &str, settings: &str, numbering: &str, core: &str) -> Vec<u8> {
     let mut q = ooxml::Package::new(&[]);
     let part = |n: &str, x: &str| format!("<w:{n} {NS}>{x}</w:{n}>").into_bytes();
     q.set("[Content_Types].xml", br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#.to_vec());

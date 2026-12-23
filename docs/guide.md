@@ -74,10 +74,21 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 1. Put the cursor in the table.
 2. Type 1 in “Heading rows, repeated on each page”. **Table > Table Properties…**
 
+### Turn text into a table
+
+1. Select the text. **Table > Convert Text to Table…**
+2. Say what separates one cell from the next in “Separator between cells”.
+
 ### Wrap text around a picture
 
 1. Right-click the picture and choose “Wrap”.
 2. Choose “Square” and drag the picture into place.
+
+### Add a caption to a picture
+
+1. Click the picture. **Insert > Caption…**
+2. Choose the label and type the text: the number is added by itself.
+3. To list them all, choose “Table of Figures”. **Insert > Indexes, References and Citations…**
 
 ### Paste without colours or fonts
 
@@ -88,6 +99,13 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 1. Select it and choose “Mark or unmark the selection”. **Tools > Redact…**
 2. In the same menu, choose “Export a redacted PDF”.
+
+### Put a spreadsheet inside
+
+1. **Insert > Object > Spreadsheet**
+2. Fill it in and save it: the document shows what you typed.
+3. To change it later, double-click it.
+4. To put in one you already have: **Insert > Object > From a file…**
 
 ## RustyCalc
 
@@ -167,6 +185,11 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 2. In “Cell Protection”, untick “Protected”. **Format > Format Cells…**
 3. **Tools > Protect Sheet…**
 
+### Move several objects together
+
+1. Drag a box around them. **Format > Arrange > Select objects**
+2. To keep them together: **Format > Arrange > Group**
+
 ## RustyImpress
 
 ### Write notes for the speaker
@@ -240,6 +263,13 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Change the order
 
 1. Drag them into place. **View > Slide Sorter**
+
+### Put a spreadsheet inside
+
+1. **Insert > Object > Spreadsheet**
+2. Fill it in and save it: the document shows what you typed.
+3. To change it later, double-click it.
+4. To put in one you already have: **Insert > Object > From a file…**
 
 ## RustyDraw
 

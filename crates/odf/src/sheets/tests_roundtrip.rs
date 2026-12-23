@@ -400,6 +400,15 @@ fn what_looks_escaped_is_kept() {
     let texts = [0, 1, 2, 3].map(|k| l.raw(h, h.cell(0, k).unwrap()).to_string());
     assert_eq!(texts, ["d_x000D_", "f_x000D_", "r_x000D_ end", "_x0041_"]);
     assert!(h.comments[&(0, 0)].contains("n_x000D_"), "{:?}", h.comments);
+    // Ours, with its version or as up to 0.5.0, and of others.
+    use super::read_ods::is_own;
+    assert_eq!(is_own(part(&ods, "meta.xml").as_bytes()), (true, false));
+    assert_eq!(["RustyOffice<", "RustyOffice", "RustyOfficer<", "LibreOffice/26.8<"].map(|t| is_own(format!("<meta:generator>{t}").as_bytes())), [(true, true), (false, false), (false, false), (false, false)]);
+    // A file up to 0.5.0, which had them as Excel does and did not say the version, is read as it was.
+    let older = with_parts(&ods, &[("meta.xml", part(&ods, "meta.xml").replace(&format!("RustyOffice/{}<", env!("CARGO_PKG_VERSION")), "RustyOffice<"))]);
+    let l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(to_xlsx(&older).unwrap().bytes).unwrap(), &mut |_| {}).unwrap();
+    let h = &l.sheets[0];
+    assert_eq!([0, 1, 2].map(|k| l.raw(h, h.cell(0, k).unwrap()).to_string()), ["d_", "f_", "r_ end"].map(|t| t.replace('_', "")));
 }
 
 /// The scenarios are not sheets to print.

@@ -277,6 +277,12 @@ fn key(cmds: &[Command], o: (f32, f32), radius: f32, kind: Kind, from: &mut Vec<
                         at(s, m[4], m[5]);
                         focus.map(f32::to_bits).hash(s);
                     }
+                    Some(Paint::Tiled(t)) => {
+                        t.m[..4].iter().for_each(|v| len(s, *v));
+                        at(s, t.m[4], t.m[5]);
+                        (t.alpha.to_bits(), t.look, t.count, t.flips).hash(s);
+                        picture(s, &t.data, &t.clip);
+                    }
                     Some(Paint::Image { data, clip, m, alpha, look }) => {
                         m[..4].iter().for_each(|v| len(s, *v));
                         at(s, m[4], m[5]);

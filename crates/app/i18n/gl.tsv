@@ -770,12 +770,15 @@ Seleccionar todo	Seleccionar todo
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordena só a selección, as súas filas deixarán de casar co resto.
 Solo la selección	Só a selección
 Tachado	Riscado
+Promedio: {}    Recuento: {}	Media: {}    Conta: {}
 Promedio: {}    Recuento: {}    Suma: {}	Media: {}    Conta: {}    Suma: {}
 Recuento: {}	Conta: {}
 CUPS no contesta	CUPS non contesta
 CUPS no está instalado	CUPS non está instalado
 Carta	Carta
 Oficio	Oficio
+Sobre DL	Sobre DL
+Sobre C5	Sobre C5
 error desconocido	erro descoñecido
  (solo las primeras 20000 páginas)	 (só as primeiras 20000 páxinas)
  (predeterminada)	 (predeterminada)
@@ -4519,6 +4522,11 @@ Mover y cambiar de tamaño con las celdas	Mover e cambiar de tamaño coas celas
 No mover ni cambiar con las celdas	Non mover nin cambiar coas celas
 Posición y tamaño…	Posición e tamaño…
 Seleccionar objetos	Seleccionar obxectos
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	un DOCX non ten notas en cabeceiras, pés e cadros de texto, nin comentarios en cabeceiras e pés: o que dicían está no texto
+Nombre, fecha y hora al pie	Nome, data e hora ao pé
+# Keys of a sheet
+Desplegar la lista de la celda	Despregar a lista da cela
+# Keys of a sheet
 Margen interior (cm)	Marxe interior (cm)
 Margen exterior (cm)	Marxe exterior (cm)
 Margen de encuadernación (cm)	Marxe de encadernación (cm)
@@ -4555,3 +4563,4 @@ Raya y punto inclinados	Raia e punto inclinados
 Celdas enteras	Celas enteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Celas enteiras ou nas fórmulas
+relleno::Patrón	Patrón

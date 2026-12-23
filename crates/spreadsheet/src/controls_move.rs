@@ -232,7 +232,7 @@ impl Editor {
             if !own && *part == self.parts[i] || !seen.insert(part) {
                 continue;
             }
-            if own && matches!(op, Op::Remove) {
+            if own && matches!(op, Op::Remove { .. }) {
                 continue;
             }
             let q = &mut self.package;

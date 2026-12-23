@@ -6,6 +6,7 @@ pub mod named_section;
 pub mod tree;
 pub mod parts;
 pub mod format;
+pub mod format_local;
 pub mod chart;
 pub mod shapes;
 pub mod smartart;
@@ -106,6 +107,11 @@ fn believed(says: u64, compressed: u64) -> u64 {
 
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
+
+/// In the settings (`w:compatSetting`) of a DOCX that is only for this program, made from a file that
+/// can have notes and comments anywhere: they are where they were. `document::edit::for_word` moves
+/// them for the DOCX that go out.
+pub const NOTES_ANYWHERE: &str = "notesAnywhere";
 
 /// Counts the times that a list (of sheets, of slides) goes back to a part that it already had. Only
 /// damaged files do, and each time takes the memory of a whole sheet or slide: a few KB of list

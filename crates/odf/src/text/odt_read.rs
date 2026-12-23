@@ -215,6 +215,10 @@ struct Reader<'a> {
     auto_c: Option<&'a E>,
     /// Open insertions: the file's identifier and our own.
     open: Vec<(String, usize)>,
+    /// The style and the list of the paragraph being read.
+    here: Option<(Option<&'a str>, Option<ListRef>)>,
+    /// How many times each deletion has been read.
+    times: HashMap<&'a str, u32>,
     /// Open index marks that span text: identifier, where the text starts and the keys.
     index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
     /// Data styles already read, as Excel's codes. Headers have their own under the same names.
@@ -322,6 +326,8 @@ impl<'a> Reader<'a> {
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
+            here: None,
+            times: HashMap::new(),
             index_marks: vec![],
             codes: HashMap::new(),
             pointed: super::references::Pointed::read(content),
@@ -452,6 +458,8 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
         }
+        // Word does not leave loose lines unless told to, and ODF does.
+        self.doc.default_pp.widow_control.get_or_insert(false);
         // Without a direction of its own, a paragraph has that of the page.
         let page = self.master_page("Standard").or(self.master_pages.first().copied()).and_then(|m| m.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         if self.doc.default_pp.rtl.is_none() && page.and_then(|l| l.child("style:page-layout-properties")).is_some_and(right_to_left) {
@@ -758,6 +766,10 @@ impl<'a> Reader<'a> {
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
         r.contextual = a("style:contextual-spacing").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
+        // Said next to a column break, LibreOffice takes neither from a DOCX.
+        if a("fo:break-before") == Some("column") && self.inherited(parent, |e| e.attr("fo:break-before").map(|v| v == "page")) != Some(true) {
+            r.page_break_before = None;
+        }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
         r
@@ -963,6 +975,7 @@ impl<'a> Reader<'a> {
         for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
             let band = |e: (f32, f32, Option<f32>), pl: Option<&E>| e.2.map(|_| (e.0, e.1 - area(pl, kind).1));
             let set = if i == 0 { &p.header } else { &p.footer };
+            let mut even_gap = 0.;
             let (dist, margin, pads) = if next.is_some() {
                 let first = ends(self, pl, mg[i], kind, &set.first_line, &None);
                 let rest = ends(self, next_layout, next_margin(k, i), kind, &set.normal, &set.even_pages);
@@ -977,12 +990,16 @@ impl<'a> Reader<'a> {
                 bands[i / 2] = [band(first, pl), band(rest, next_layout)];
                 (dist, margin, [pad(first), pad(rest)])
             } else {
-                let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &set.even_pages);
+                let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &None);
+                // That of the even pages, if it is taller, only pushes the text of its pages: it takes the gap with it.
+                if let Some(t) = tall(self, &set.even_pages).filter(|_| set.normal.is_some()) {
+                    even_gap = if e.0 + t > e.1 - area(pl, kind).1 { area(pl, kind).1 } else { 0. };
+                }
                 bands[i / 2][0] = band(e, pl);
                 (e.0, e.1, [[0.; 2]; 2])
             };
             let set = if i == 0 { &mut p.header } else { &mut p.footer };
-            for (b, [outer, inner]) in [&mut set.first_line, &mut set.normal].into_iter().zip(pads) {
+            for (b, [outer, inner]) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])] {
                 for (h, at_start) in [(outer, i == 0), (inner, i == 2)] {
                     if h > 1. {
                         let pp = PropP { line_spacing: Some(LineRule::Exact(h.min(1500.))), before: Some(0.), after: Some(0.), ..Default::default() };
@@ -1360,26 +1377,16 @@ impl<'a> Reader<'a> {
         if list.is_none() && off && style.as_ref().is_some_and(|s| self.in_lists.contains(s)) {
             list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
         }
-        if e.is("text:h") {
-            let n = e.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
-            let from_style = style.as_deref().and_then(|s| self.doc.style(s)).and_then(|s| s.pp.outline);
-            if from_style != Some(n) {
-                pp.outline = Some(n);
-            }
-        }
-        if let Some(i) = &self.indents {
-            let pad = i.paragraph(&self.doc, &mut pp, style.as_deref(), list.as_ref());
-            if !self.absolute_tabs {
-                move_tabs(&mut pp, pad);
-            }
-        }
+        self.settle(e, style.as_deref(), &mut pp, list.as_ref());
         let ctx = Ctx { style: None, pc: pc.clone() };
         let mut ins = std::mem::take(&mut self.loose);
         let mut spacing = true;
         let was = self.before.take();
         // A change may go over several paragraphs.
         ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
+        let around = self.here.replace((e.attr("text:style-name"), list.clone()));
         self.inline(e, &ctx, &mut ins, &mut spacing);
+        self.here = around;
         ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
         let mut before = std::mem::replace(&mut self.before, was);
         if let (Some(b), Some(i)) = (&mut before, &self.indents) {
@@ -1414,9 +1421,39 @@ impl<'a> Reader<'a> {
                 }
             }
         }
-        let mut p = Paragraph { style, pp, pc, list, ins, before };
+        // An insertion that goes on in the next paragraph has also this end.
+        let mark = self.open.last().and_then(|o| self.changes.get(&o.0)?.child("text:insertion")).map(|d| {
+            let (author, date) = who(d);
+            Box::new(Mark { kind: ChangeKind::Insertion, author, date })
+        });
+        let mut p = Paragraph { style, pp, pc, list, ins, before, mark };
         super::typography::odt_word_letters(&mut p);
         p
+    }
+
+    /// The level and the indents of a paragraph.
+    fn settle(&self, e: &E, style: Option<&str>, pp: &mut PropP, list: Option<&ListRef>) {
+        if e.is("text:h") {
+            let n = e.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
+            let from_style = style.and_then(|s| self.doc.style(s)).and_then(|s| s.pp.outline);
+            if from_style != Some(n) {
+                pp.outline = Some(n);
+            }
+        }
+        if let Some(i) = &self.indents {
+            let pad = i.paragraph(&self.doc, pp, style, list);
+            if !self.absolute_tabs {
+                move_tabs(pp, pad);
+            }
+        }
+    }
+    /// How a paragraph of a deletion was, if it was not as the one it is in now.
+    fn look_of(&mut self, e: &'a E) -> Option<Look> {
+        let (name, list) = self.here.clone()?;
+        let n = e.attr("text:style-name").filter(|n| Some(*n) != name)?;
+        let (style, mut pp, ..) = self.para_style(Some(n));
+        self.settle(e, style.as_deref(), &mut pp, list.as_ref());
+        Some(Look { style, pp })
     }
 
     fn inline(&mut self, e: &'a E, ctx: &Ctx, o: &mut Vec<Ins>, spacing: &mut bool) {
@@ -1603,19 +1640,27 @@ impl<'a> Reader<'a> {
                     if kind != ChangeKind::Deleted {
                         return;
                     }
+                    // Each one is in one place, or in the header of a few pages: a small file
+                    // could ask for a long text many times.
+                    let times = self.times.entry(x.attr("text:change-id").unwrap_or("")).or_default();
+                    *times += 1;
+                    if *times > 16 {
+                        return;
+                    }
+                    let end = Mark { kind, author: author.clone(), date: date.clone() };
                     o.push(Ins::ChangeStart { id, kind, author, date });
-                    // The deleted text, concatenated: deleted paragraphs are joined with a space.
                     let mut first = true;
                     for p in d.elems().filter(|p| p.is("text:p") || p.is("text:h")) {
                         if !first {
-                            text(o, " ".into(), ctx);
+                            let look = self.look_of(p);
+                            o.push(Ins::DeletedBreak(Box::new((end.clone(), look))));
                         }
                         first = false;
                         let mut e2 = true;
                         self.inline(p, ctx, o, &mut e2);
                     }
                     o.push(Ins::ChangeEnd(id));
-                } else if kind == ChangeKind::Insertion {
+                } else if kind == ChangeKind::Insertion && self.open.len() < 256 {
                     self.open.push((x.attr("text:change-id").unwrap_or("").to_string(), id));
                     o.push(Ins::ChangeStart { id, kind, author, date });
                 }
@@ -1886,6 +1931,20 @@ impl<'a> Reader<'a> {
         Label { text, font, color, opacity, rotation, width, height, anchor, watermark }
     }
 
+    /// The padding of a frame at a side, which its style may take from another one.
+    fn padding_of(&self, style: Option<&'a E>, side: &str) -> f32 {
+        let mut at = style;
+        for _ in 0..32 {
+            let Some(e) = at else { break };
+            let p = e.child("style:graphic-properties");
+            if let Some(v) = p.and_then(|p| p.attr(&format!("fo:padding-{side}")).or(p.attr("fo:padding"))).and_then(length) {
+                return v.clamp(0., 1000.);
+            }
+            at = e.attr("style:parent-style-name").and_then(|n| self.style_el("graphic", n));
+        }
+        0.
+    }
+
     fn frame(&mut self, f: &'a E) -> Option<Ins> {
         let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         let gp = g.and_then(|g| g.child("style:graphic-properties"));
@@ -1906,7 +1965,8 @@ impl<'a> Reader<'a> {
             self.in_styles = en;
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: t.attr("fo:min-height").is_some(), link })));
+            let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
         }
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
@@ -2012,7 +2072,9 @@ impl<'a> Reader<'a> {
         let percent = ts.is_some_and(|p| p.attr("style:rel-width").is_some_and(|w| w.ends_with('%')));
         // The share of the text goes before a width that says something else, as when the page of a
         // template has changed.
-        if percent && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
+        // So does a table from margin to margin, with the shares of its columns.
+        let margins = ts.is_some_and(|p| p.attr("table:align") == Some("margins"));
+        if (percent || margins) && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
             let wide = (self.page.text_width()) * share / 100.;
             let told: f32 = cols.iter().filter_map(|c| c.0).sum();
             if wide > 0. && told > 0. {
