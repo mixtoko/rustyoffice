@@ -60,11 +60,11 @@ fn shown_format(text: &str) -> Option<String> {
     let decimals = number.rfind(['.', ',']).map_or(0, |i| number.len() - i - 1);
     let decimals = if decimals == 3 && before.or(after).is_some() || decimals > 15 { 0 } else { decimals };
     let zeros = if decimals > 0 { format!(".{}", "0".repeat(decimals)) } else { String::new() };
-    let gap = |x: &str| if t.contains([' ', '\u{a0}', '\u{202f}']) { format!(" {x}") } else { x.to_string() };
+    let space = t.chars().find(|c| matches!(c, ' ' | '\u{a0}' | '\u{202f}'));
     Some(match (before, after) {
         (Some(m), _) => format!("{m}#,##0{zeros}"),
-        (_, Some(m)) => format!("#,##0{zeros}{}", gap(m)),
-        _ => format!("0{zeros}{}", if gap("").is_empty() { "%" } else { "\" \"%" }),
+        (_, Some(m)) => format!("#,##0{zeros}{}{m}", space.map(String::from).unwrap_or_default()),
+        _ => format!("0{zeros}{}%", space.map(|s| format!("\"{s}\"")).unwrap_or_default()),
     })
 }
 
@@ -158,7 +158,7 @@ mod tests {
     fn formats_by_what_is_seen() {
         for (t, code) in [
             ("395,10 €", "#,##0.00 [$€-C0A]"), ("-1.234,50 €", "#,##0.00 [$€-C0A]"), ("1.234 €", "#,##0 [$€-C0A]"), ("€3.00", "[$€-C0A]#,##0.00"), ("-$1,234.50", "[$$-409]#,##0.00"),
-            ("12%", "0%"), ("4638212,97\u{a0}%", "0.00\" \"%"), ("3.8%", "0.0%"),
+            ("12%", "0%"), ("4638212,97\u{a0}%", "0.00\"\u{a0}\"%"), ("3.8%", "0.0%"),
         ] {
             assert_eq!(shown_format(t).as_deref(), Some(code), "{t}");
         }
