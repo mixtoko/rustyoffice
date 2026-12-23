@@ -48,11 +48,22 @@ fn footers() -> String {
     foot(4, "Fecha", "dt", 10, 838_200, 2_743_200, "l") + &foot(5, "Pie de página", "ftr", 11, 4_038_600, 4_114_800, "ctr") + &foot(6, "Número de diapositiva", "sldNum", 12, 8_610_600, 2_743_200, "r")
 }
 
+/// The letters of what is not a placeholder. They go in the master and in the presentation: PowerPoint
+/// and LibreOffice look at the second for a text box, and without them it has another font.
+fn other() -> String {
+    let level = |i: u32| {
+        format!(
+            "<a:lvl{i}pPr marL=\"{}\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl{i}pPr>",
+            (i - 1) * 457_200
+        )
+    };
+    format!("<a:defPPr><a:defRPr lang=\"es-ES\"/></a:defPPr>{}", (1..=9).map(level).collect::<String>())
+}
+
 fn master(drawing: bool) -> String {
     let n = |sz: u32, b: &str| format!("<a:defRPr sz=\"{sz}\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"{b}\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr>");
     let level = |i: u32, marl: u32, sz: u32| format!("<a:lvl{i}pPr marL=\"{marl}\" indent=\"-228600\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"1000\"/></a:spcBef><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>{}</a:lvl{i}pPr>", n(sz, "+mn-lt"));
     let body: String = [(1, 228_600, 2800), (2, 685_800, 2400), (3, 1_143_000, 2000), (4, 1_600_200, 1800), (5, 2_057_400, 1800)].map(|(i, m, s)| level(i, m, s)).concat();
-    let other = "<a:defPPr><a:defRPr lang=\"es-ES\"/></a:defPPr><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"914400\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr>";
     let shapes = ph(2, "Título", "title", None, Some((838_200, 365_125, 10_515_600, 1_325_563)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"", "")
         + &ph(3, "Texto", "body", Some(1), Some((838_200, 1_825_625, 10_515_600, 4_351_338)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\"", "")
         + &footers();
@@ -63,9 +74,10 @@ fn master(drawing: bool) -> String {
     let n_layouts = if drawing { 1 } else { LAYOUTS.len() };
     let layouts: String = (1..=n_layouts).map(|i| format!("<p:sldLayoutId id=\"{}\" r:id=\"rId{i}\"/>", 2_147_483_648u64 + i as u64)).collect();
     format!(
-        "{HEADER}<p:sldMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:sldLayoutIdLst>{layouts}</p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPct val=\"0\"/></a:spcBef><a:buNone/>{}</a:lvl1pPr></p:titleStyle><p:bodyStyle>{body}</p:bodyStyle><p:otherStyle>{other}</p:otherStyle></p:txStyles></p:sldMaster>",
+        "{HEADER}<p:sldMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:sldLayoutIdLst>{layouts}</p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPct val=\"0\"/></a:spcBef><a:buNone/>{}</a:lvl1pPr></p:titleStyle><p:bodyStyle>{body}</p:bodyStyle><p:otherStyle>{}</p:otherStyle></p:txStyles></p:sldMaster>",
         tree("", &shapes).replace("<p:cSld>", "<p:cSld><p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg>"),
-        n(4400, "+mj-lt")
+        n(4400, "+mj-lt"),
+        other()
     )
 }
 
@@ -156,7 +168,8 @@ fn build(width: i64, height: i64, drawing: bool) -> Package {
     kinds += "<Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>";
     let kinds = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">{kinds}</Types>");
     let pres = format!(
-        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id=\"rId3\"/></p:notesMasterIdLst><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId2\"/></p:sldIdLst><p:sldSz cx=\"{width}\" cy=\"{height}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle><a:defPPr><a:defRPr lang=\"es-ES\"/></a:defPPr></p:defaultTextStyle></p:presentation>"
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id=\"rId3\"/></p:notesMasterIdLst><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId2\"/></p:sldIdLst><p:sldSz cx=\"{width}\" cy=\"{height}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>{}</p:defaultTextStyle></p:presentation>",
+        other()
     );
     let pres_rels = rels(&[("rId1", "slideMaster", "slideMasters/slideMaster1.xml"), ("rId2", "slide", "slides/slide1.xml"), ("rId3", "notesMaster", "notesMasters/notesMaster1.xml"), ("rId4", "presProps", "presProps.xml"), ("rId5", "viewProps", "viewProps.xml"), ("rId6", "theme", "theme/theme1.xml"), ("rId7", "tableStyles", "tableStyles.xml")]);
     let mut master_rels: Vec<(String, &str, String)> = (1..=layouts.len()).map(|i| (format!("rId{i}"), "slideLayout", format!("../slideLayouts/slideLayout{i}.xml"))).collect();
@@ -205,5 +218,14 @@ mod tests {
         let (b, h) = (n.bbox, n.text.as_ref().unwrap().checkpoints.first().unwrap_or_else(|| panic!("{n:?}")));
         assert_eq!(super::footers().matches("type=\"slidenum\"").count(), 1);
         assert!(h.size == 12. && h.x > b[0] + b[2] * 0.9, "{b:?} {}", h.x);
+    }
+    /// A box of text has no other place to take its font from: without it LibreOffice puts one of its own.
+    #[test]
+    fn a_box_has_the_font_of_the_theme() {
+        let b = crate::edit::Editor::blank().bytes().unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let x = String::from_utf8(q.part("ppt/presentation.xml").unwrap().to_vec()).unwrap();
+        let d = &x[x.find("<p:defaultTextStyle>").unwrap()..];
+        assert_eq!(d.matches("typeface=\"+mn-lt\"").count(), 9, "{d}");
     }
 }
