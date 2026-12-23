@@ -290,7 +290,8 @@ fn letters_are_chosen_in_every_app() {
         act(&mut b, Act::Accept);
         assert!(b.app.dialog.is_none(), "{app}");
         let g = if app == 0 { drawings(&mut b).remove(0) } else { doc_chart(&mut b).unwrap().0 };
-        assert_eq!(g.font, Font { name: Some("Liberation Serif".into()), size: Some(9.), italic: Some(true), ..Default::default() }, "{app}");
+        // The colour is that of every new chart, which says it.
+        assert_eq!(g.font, Font { name: Some("Liberation Serif".into()), size: Some(9.), italic: Some(true), color: Some(0x595959), ..Default::default() }, "{app}");
         assert_eq!(g.title_font, Font { size: Some(22.5), bold: Some(false), color: Some(0x123456), ..Default::default() });
         assert_eq!(g.x.font, Font { name: Some("Liberation Mono".into()), ..Default::default() });
         // For all of it, nobody keeps theirs.
