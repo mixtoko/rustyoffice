@@ -43,6 +43,13 @@ impl Editor {
         if !self.in_body(a.p) || !self.in_body(b.p) {
             return Err("esto va en el texto del documento".into());
         }
+        // The spaces that are left at its ends are no paragraph of their own.
+        if self.only_spaces(a.p, 0, a.i) {
+            a.i = 0;
+        }
+        if b != a && self.only_spaces(b.p, b.i, self.len(b.p)) {
+            b.i = self.len(b.p);
+        }
         // A paragraph of which only its end or its beginning is touched is not part of it.
         if a.p != b.p && a.i > 0 && a.i >= self.len(a.p) {
             a = TextPos { p: self.neighbor(a.p, 1).unwrap_or(a.p), i: 0 };
@@ -72,6 +79,17 @@ impl Editor {
                 a = s;
             }
             e.columns_between(a, b, &cols)
+        })
+    }
+    /// Whether some of a paragraph, with letters in the rest, is nothing but spaces.
+    fn only_spaces(&self, p: u32, from: u32, to: u32) -> bool {
+        let Some(q) = self.paragraph(p).filter(|_| from < to && to - from < self.len(p)) else { return false };
+        let mut begin = 0;
+        q.chunks.iter().all(|t| {
+            let (x, end) = (begin, begin + t.content.len());
+            begin = end;
+            let (f, l) = ((from as usize).max(x), (to as usize).min(end));
+            f >= l || matches!(&t.content, RunContent::Text(s) if s.get(f - x..l - x).is_some_and(|s| s.trim().is_empty()))
         })
     }
     fn section_with(&mut self, sel: Selection, cols: Elem) -> R<Selection> {

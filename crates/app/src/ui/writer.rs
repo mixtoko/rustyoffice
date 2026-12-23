@@ -376,6 +376,18 @@ impl App {
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
         ]
     }
+    /// What can be done with the link at the cursor, besides changing it.
+    fn of_a_link() -> [bar::Choice; 3] {
+        let f = |m: Extra| Action::Writer(m);
+        [op("Abrir hipervínculo", "", f(Extra::OpenLink)), op("Copiar la dirección del enlace", "", f(Extra::CopyLink)), op("Quitar hipervínculo", "", f(Extra::RemoveLink))]
+    }
+    /// For the menu of a misspelled word that is also a link; otherwise, nothing.
+    pub(super) fn misspelled_link(&self) -> Vec<bar::Choice> {
+        if self.link_at_cursor().is_none() {
+            return vec![];
+        }
+        [rule(), op("Editar hipervínculo…", "", Action::Writer(Extra::Link))].into_iter().chain(Self::of_a_link()).collect()
+    }
     /// What RustyWriter adds to the right-click menu.
     pub(super) fn writer_context(&self) -> Vec<bar::Choice> {
         let Some(View::Word(v)) = self.view() else { return vec![] };
@@ -386,7 +398,7 @@ impl App {
         let link = e.link_at(s.1).is_some();
         o.push(op(if link { "Editar hipervínculo…" } else { "Hipervínculo…" }, "", f(Extra::Link)));
         if link {
-            o.extend([op("Abrir hipervínculo", "", f(Extra::OpenLink)), op("Copiar la dirección del enlace", "", f(Extra::CopyLink)), op("Quitar hipervínculo", "", f(Extra::RemoveLink))]);
+            o.extend(Self::of_a_link());
         }
         match e.comment_at(s.1) {
             Some(i) => o.extend([op("Responder al comentario…", "", f(Extra::Reply(i))), op("Eliminar el comentario", "", f(Extra::DeleteComment(i)))]),

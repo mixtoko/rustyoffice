@@ -94,6 +94,14 @@ fn only_the_selected_part_of_a_paragraph() {
     assert_eq!(parts(&e).len(), 1);
 }
 #[test]
+fn spaces_at_the_ends_stay_with_the_paragraph() {
+    let spaced = |s: &str| format!("<w:p><w:r><w:t xml:space=\"preserve\">{s}</w:t></w:r></w:p>");
+    let mut e = editor_with(&format!("{}{}{}", p("aa"), spaced("  bb  "), p("cc")));
+    let q = e.neighbor(e.start().p, 1).unwrap();
+    e.columns((TextPos { p: q, i: 2 }, TextPos { p: q, i: 4 }), 2).unwrap();
+    assert_eq!(e.doc.sections.iter().map(|s| (s.columns, s.blocks.len())).collect::<Vec<_>>(), [(1, 1), (2, 1), (1, 1)]);
+}
+#[test]
 fn tables_go_whole_or_not_at_all() {
     let mut e = editor_with(&format!("{}{TABLE}{}", p("aa"), p("dd")));
     let before = parts(&e);
