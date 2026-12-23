@@ -1153,7 +1153,7 @@ impl Editor {
     /// them back in `apart`. The comments, that may be many, only if there is one in `root`.
     fn parts_apart(&mut self, root: &Elem) -> Option<crate::reader::Parts> {
         let mut commented = false;
-        root.walk(&mut |x| commented |= x.name.contains(":comment"));
+        root.walk(&mut |x| commented |= x.local().starts_with("comment"));
         let mut old = std::mem::take(&mut self.apart);
         let mut parts = crate::reader::Parts::new();
         for r in self.q.relationships(&self.part).into_values() {
