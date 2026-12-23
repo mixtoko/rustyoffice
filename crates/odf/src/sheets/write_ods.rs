@@ -2337,7 +2337,7 @@ impl Xlsx {
                     let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
                     let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
                     self.charts.push((name, c.xml));
-                    (x, "Gráfico")
+                    (x, ooxml::word("Gráfico"))
                 } else if let Some(pic) = a.find("pic") {
                     let blip = pic.find("blip");
                     let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && *self.vectors.entry(r.target.to_ascii_lowercase()).or_insert_with(|| q.part(&r.target).is_ok_and(|b| render::svg::readable(&b))));
@@ -2366,7 +2366,7 @@ impl Xlsx {
                         style = format!("grPicture{}", self.placed);
                         self.auto.push_str(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"{seen}/></style:style>"));
                     }
-                    (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), "Imagen")
+                    (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), ooxml::word("Imagen"))
                 } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();

@@ -4383,9 +4383,39 @@ Encabezado de sección	Intestazione sezione
 Dos objetos	Due contenuti
 Solo el título	Solo titolo
 Subtítulo	Sottotitolo
+Cantidad	Quantità
+Media	Media
+Error típico	Errore standard
+Imagen de la diapositiva	Immagine della diapositiva
+Software libre ({})	Software libero ({})
+Combinado {}	Unione {}
+No se ha podido combinar: {}	Impossibile eseguire l’unione: {}
+No se ha podido hacer el PDF: {}	Impossibile creare il PDF: {}
+no se ha guardado {}: {}	{} non è stato salvato: {}
+La hoja {}	Il foglio {}
+Registro {}	Record {}
+No se ha recuperado {}	{} non è stato recuperato
+copia {}	copia {}
+Insertar: {}	Inserisci: {}
+Exacto {} pt	Esatta {} pt
+Mínimo {} pt	Minima {} pt
+Usuario	Utente
+Campo	Campo
+Imagen externa	Immagine collegata
+Imagen {} no compatible	Immagine {} non supportata
+Objeto incrustado	Oggetto incorporato
+Escenario	Scenario
+Cota	Linea di quotatura
+Sin punta	Senza punta
+Flecha fina	Freccia sottile
+Raya y punto	Tratto e punto
+Rayas largas	Tratti lunghi
+{}–{} de {}	{}–{} di {}
+(texto demasiado largo)	(testo troppo lungo)
+no se han guardado las preferencias: {}	le preferenze non sono state salvate: {}
+no se puede leer la plantilla: {}	impossibile leggere il modello: {}
 Contenido izquierdo	Contenuto a sinistra
 Contenido derecho	Contenuto a destra
-Imagen de la diapositiva	Immagine della diapositiva
 Título y contenido	Titolo e contenuto
 Organizar los objetos	Disponi gli oggetti
 Ajustar a la celda	Adatta alla cella

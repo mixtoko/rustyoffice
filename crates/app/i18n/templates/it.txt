@@ -1,0 +1,142 @@
+=letter
+L {name}
+L [Indirizzo]
+L [CAP e città]
+L [Telefono] · [E-mail]
+P
+R [Nome del destinatario]
+R [Ruolo]
+R [Azienda o ente]
+R [Indirizzo]
+R [CAP e città]
+P
+P [Città], {date}
+P
+B Oggetto: [motivo della lettera]
+P Gentile Sig./Sig.ra [cognome],
+J [Primo paragrafo: si presenti e spieghi in poche righe il motivo per cui scrive.]
+J [Secondo paragrafo: esponga l’informazione, la richiesta o la proposta con i dati necessari.]
+J [Paragrafo finale: ringrazi per l’attenzione e indichi come può essere contattato.]
+P Cordiali saluti,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Professione o posizione a cui ti candidi]
+P [Telefono] · [E-mail] · [Città] · [Sito web o profilo professionale]
+1 Profilo
+J [Due o tre righe su chi sei, che cosa sai fare bene e che cosa cerchi.]
+1 Esperienza
+2 [Posizione], [Azienda]
+I [Mese e anno di inizio] – [Mese e anno di fine o «oggi»] · [Città]
+* [Risultato o responsabilità, meglio se con cifre]
+* [Altro risultato o altra responsabilità]
+2 [Posizione precedente], [Azienda]
+I [Date] · [Città]
+* [Risultato o responsabilità]
+1 Formazione
+2 [Titolo di studio]
+I [Istituto] · [Anno]
+1 Lingue
+* Italiano: madrelingua
+* [Lingua]: [livello, per esempio B2]
+1 Competenze
+* [Strumenti, programmi o conoscenze tecniche]
+* [Competenze personali]
+=report
+T [Titolo del rapporto]
+S [Sottotitolo, reparto o progetto]
+P {name} · {date}
+1 1. Sintesi
+J [Riassumi in un paragrafo l’obiettivo, i risultati e le raccomandazioni.]
+1 2. Introduzione
+J [Contesto: perché è stato scritto questo rapporto e che cosa comprende.]
+1 3. Sviluppo
+2 3.1. [Sezione]
+J [Dati, analisi e spiegazioni.]
+H Voce|Valore|Commento
+W [Voce]|[Valore]|[Commento]
+W [Voce]|[Valore]|[Commento]
+W [Voce]|[Valore]|[Commento]
+P
+2 3.2. [Sezione]
+J [Dati, analisi e spiegazioni.]
+1 4. Conclusioni
+J [Che cosa emerge dall’analisi.]
+1 5. Raccomandazioni
+* [Prima raccomandazione]
+* [Seconda raccomandazione]
+=fax
+F Fax o promemoria
+W A:|[Nome e azienda]
+W Da:|{name}
+W Fax o telefono:|[Numero]
+W Data:|{date}
+W Oggetto:|[Oggetto]
+W Pagine:|[Numero, compresa questa]
+P
+P ☐ Urgente     ☐ Da rivedere     ☐ Rispondere     ☐ Per conoscenza
+1 Messaggio
+J [Scriva qui il messaggio.]
+=bill
+[Partita IVA o codice fiscale]
+[Indirizzo]
+[CAP e città]
+[Telefono] · [E-mail]
+Cliente
+[Nome o ragione sociale]
+Data
+Descrizione
+Quantità
+Prezzo unitario
+Importo
+Imponibile
+IVA
+TOTALE
+=invoice
+Fattura
+FATTURA
+Fattura n.
+[{year}-001]
+Pagamento: [bonifico sul conto IT00 X000 0000 0000 0000 0000 000]
+Scadenza: [30 giorni dalla data della fattura]
+=quote
+Preventivo
+PREVENTIVO
+Numero
+[P-{year}-001]
+Valido fino al
+Sconto
+Condizioni: [tempi di consegna, pagamento, garanzia…]
+Accettato dal cliente (firma e data):
+=expenses
+Spese
+Spese mensili {year}
+Inserisci entrate e uscite di ogni mese: totali, media e risparmio si calcolano da soli.
+Categoria
+Totale
+Media
+Entrate
+Uscite
+Casa (affitto o mutuo)
+Elettricità
+Acqua
+Gas
+Internet e telefono
+Alimentari
+Trasporti
+Assicurazioni
+Salute
+Istruzione
+Tempo libero
+Altro
+Totale uscite
+Risparmio
+% di risparmio
+=timetable
+Orario
+Orario settimanale
+Settimana del [data]
+Ora
+Occupate

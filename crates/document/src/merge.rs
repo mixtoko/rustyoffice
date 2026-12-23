@@ -59,7 +59,7 @@ impl Data {
         d.cut = header.len() > MAX_FIELDS && header[MAX_FIELDS..].iter().any(|c| !c.trim().is_empty());
         for (i, c) in header.into_iter().take(n).enumerate() {
             let c: String = c.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(100).collect();
-            let mut name = if c.is_empty() { format!("Campo{}", i + 1) } else { c };
+            let mut name = if c.is_empty() { format!("{}{}", ooxml::word("Campo"), i + 1) } else { c };
             let base = name.clone();
             let mut k = 2;
             while d.fields.iter().any(|x| key(x) == key(&name)) {

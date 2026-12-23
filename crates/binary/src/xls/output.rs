@@ -157,7 +157,7 @@ fn warning(v: &mut Vec<String>, a: &str) {
 fn sheet_name(n: &str, k: usize) -> String {
     let s: String = n.chars().filter(|c| !"[]:*?/\\".contains(*c)).take(31).collect();
     if s.trim().is_empty() {
-        format!("Hoja{}", k + 1)
+        format!("{}{}", ooxml::word("Hoja"), k + 1)
     } else {
         s
     }
