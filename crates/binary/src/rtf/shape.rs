@@ -12,7 +12,8 @@ const MAX_PROPS: usize = 256;
 const MAX_VALUE: usize = 1 << 20;
 
 /// Properties with a number, and theirs in OfficeArt.
-const NUMBERS: [(&str, u16); 60] = [
+const NUMBERS: [(&str, u16); 61] = [
+    ("gtextSize", 0xC3),
     ("pictureContrast", 0x108), ("pictureBrightness", 0x109),
     ("rotation", 4), ("dxTextLeft", 0x81), ("dyTextTop", 0x82), ("dxTextRight", 0x83), ("dyTextBottom", 0x84), ("WrapText", 0x85), ("anchorText", 0x87), ("txflTextFlow", 0x88),
     ("cropFromTop", 0x100), ("cropFromBottom", 0x101), ("cropFromLeft", 0x102), ("cropFromRight", 0x103),
@@ -48,6 +49,40 @@ pub(super) struct Shp {
 impl Shp {
     fn number(&self, id: u16) -> Option<i64> {
         self.props.iter().rev().find(|p| p.0 == id).map(|p| p.1 as i32 as i64)
+    }
+    fn words(&self, id: u16) -> String {
+        let mut t = self.props.iter().rev().find(|p| p.0 == id).map(|p| utf16(&p.2)).unwrap_or_default();
+        t.truncate(t.trim_end_matches('\0').len());
+        t
+    }
+    /// `gtextUNICODE` as the text of a shape that is not fontwork.
+    fn plain_words(&self) -> Option<String> {
+        let text = self.words(0xC0);
+        if text.trim().is_empty() {
+            return None;
+        }
+        let mut format = String::new();
+        let font = self.words(0xC5);
+        if !font.is_empty() {
+            format.push_str("<w:rFonts");
+            for k in ["ascii", "hAnsi", "cs"] {
+                let _ = write!(format, " w:{k}=\"");
+                xml_escape(&mut format, &font);
+                format.push('"');
+            }
+            format.push_str("/>");
+        }
+        // In points, with 16 bits of fraction.
+        if let Some(v) = self.number(0xC3).map(|v| v * 2 / 65_536).filter(|v| (2..=3276).contains(v)) {
+            let _ = write!(format, "<w:sz w:val=\"{v}\"/>");
+        }
+        let mut o = String::new();
+        for line in text.split(['\n', '\r', '\u{b}']) {
+            let _ = write!(o, "<w:p><w:r><w:rPr>{format}</w:rPr><w:t xml:space=\"preserve\">");
+            xml_escape(&mut o, line);
+            o.push_str("</w:t></w:r></w:p>");
+        }
+        Some(o)
     }
     fn four(&self, id: u16) -> Option<[i64; 4]> {
         Some([self.number(id)?, self.number(id + 1)?, self.number(id + 2)?, self.number(id + 3)?])
@@ -166,6 +201,10 @@ impl Reader<'_> {
             }
             return;
         }
+        // LibreOffice writes so what is in its shapes: words only, and one format for them all.
+        if s.text.is_none() && s.picture.is_none() && !s.group && !matches!(s.number(KIND), Some(75 | 136)) {
+            s.text = s.plain_words();
+        }
         // Inside a group, in the units of the group.
         if let Some(g) = self.shapes.last().filter(|g| g.group) {
             let place = s.four(INSIDE).unwrap_or(s.rect);
@@ -205,9 +244,8 @@ impl Reader<'_> {
             // A picture that is not here.
             return;
         }
-        let words = |id: u16| s.props.iter().rev().find(|p| p.0 == id).map(|p| utf16(&p.2)).unwrap_or_default();
-        if kind == 136 && s.text.is_none() && !words(0xC0).trim_end_matches('\0').is_empty() && self.stories.len() < 3 {
-            let x = label(&s, self.shape_count, &props, words(0xC0).trim_end_matches('\0'), words(0xC5).trim_end_matches('\0'), words(0x380).contains("WaterMark"));
+        if kind == 136 && s.text.is_none() && !s.words(0xC0).is_empty() && self.stories.len() < 3 {
+            let x = label(&s, self.shape_count, &props, &s.words(0xC0), &s.words(0xC5), s.words(0x380).contains("WaterMark"));
             return self.element(&x);
         }
         let flags = props.get(FLIP).map_or(0, |_| [0x40, 0x80].into_iter().filter(|b| props.flag(FLIP, *b) == Some(true)).sum());

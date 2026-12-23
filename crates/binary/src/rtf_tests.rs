@@ -271,3 +271,17 @@ fn uncommon_looks_margins_and_data() {
     let core = part("docProps/core.xml");
     assert!(core.contains("<dc:subject>A &amp; b</dc:subject><cp:keywords>k</cp:keywords><cp:lastModifiedBy>Eva</cp:lastModifiedBy><dcterms:created xsi:type=\"dcterms:W3CDTF\">2024-01-02T03:04:00Z<") && !core.contains("modified"), "{core}");
 }
+
+/// LibreOffice does not write the text of its shapes in `\shptxt`.
+#[test]
+fn words_of_the_shapes_of_libreoffice() {
+    let shape = |p: &str| format!(r"{{\field{{\*\fldinst SHAPE }}{{\fldrslt{{\shp{{\*\shpinst\shpleft919\shptop1048\shpright2480\shpbottom1785\shpwr3\shpz0{{\sp{{\sn shapeType}}{{\sv 3}}}}{{\sp{{\sn fillColor}}{{\sv 65535}}}}{p}}}}}}}}}");
+    let words = |t: &str| format!(r"{{\sp{{\sn gtextUNICODE}}{{\sv {t}}}}}{{\sp{{\sn gtextFont}}{{\sv Liberation Serif}}}}{{\sp{{\sn gtextSize}}{{\sv 786432}}}}");
+    let x = xml(&format!(r"{{\rtf1\ansi {}a\par}}", shape(&words(r"Rojo 1\u186\'ba \{a\} \\ <&\u10 ?b"))));
+    let one = |t: &str| format!("<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Liberation Serif\" w:hAnsi=\"Liberation Serif\" w:cs=\"Liberation Serif\"/><w:sz w:val=\"24\"/></w:rPr><w:t xml:space=\"preserve\">{t}</w:t></w:r></w:p>");
+    let want = format!("<w:txbxContent>{}{}</w:txbxContent>", one("Rojo 1º {a} \\ &lt;&amp;"), one("b"));
+    assert!(x.contains(&want) && x.contains("prst=\"ellipse\""), "{x}");
+    // What has a text of its own keeps it, and nothing is nothing.
+    let x = xml(&format!(r"{{\rtf1\ansi {}{}a\par}}", shape(&(words("no") + r"{\shptxt\pard bien\par}")), shape(&words(""))));
+    assert!(x.contains("bien") && !x.contains(">no<") && x.matches("<w:txbxContent>").count() == 1, "{x}");
+}
