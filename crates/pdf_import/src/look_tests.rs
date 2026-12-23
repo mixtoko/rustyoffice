@@ -154,6 +154,19 @@ fn jpeg_2000() {
     assert_eq!(read(assemble(&o, "/Root 1 0 R")).0.warnings.len(), 1);
 }
 
+/// The colour that is not painted, in samples of 16 bits: nothing was left out.
+#[test]
+fn a_colour_that_is_not_painted() {
+    for (bits, white, data) in [(16, 65535, &[0xFFu8, 0xFF, 0x40, 0, 0xFF, 0xFF, 0x40, 0][..]), (8, 255, &[0xFF, 0x40, 0xFF, 0x40]), (4, 15, &[0xF4, 0xF4])] {
+        let mut o = sample_objects();
+        o[3] = stream("", b"q 100 0 0 100 300 100 cm /Im2 Do Q");
+        o[8] = stream(&format!("/Type/XObject/Subtype/Image/Width 2/Height 2/BitsPerComponent {bits}/ColorSpace/DeviceGray/Mask[{white} {white}]"), data);
+        let (c, ..) = read(assemble(&o, "/Root 1 0 R"));
+        let i = render::image_read::decode(&bytes(&c.odg, "Pictures/1.png")).unwrap().to_rgba8();
+        assert_eq!(i.pixels().map(|p| p.0[3]).collect::<Vec<_>>(), [0, 255, 0, 255], "{bits} bits");
+    }
+}
+
 #[test]
 fn hostile_looks_are_bounded() {
     for (name, b, seconds) in [

@@ -15,6 +15,7 @@ const ACROSS_CENTER: u8 = 9;
 const DOWN_CENTER: u8 = 10;
 const ORDER: u8 = 11;
 const FIRST: u8 = 12;
+const COMMENTS: u8 = 13;
 
 /// `1:2`, `$3` or empty: rows, from 0.
 fn read_rows(s: &str) -> Result<Option<(u32, u32)>, String> {
@@ -91,6 +92,7 @@ impl Content for Print {
             check(HEADINGS, "Imprimir los encabezados de filas y columnas", k.headings),
             check(ACROSS_CENTER, "Centrar en la página a lo ancho", k.centered.0),
             check(DOWN_CENTER, "Centrar en la página a lo alto", k.centered.1),
+            check(COMMENTS, "Imprimir los comentarios al final", k.comments),
         ]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
@@ -103,6 +105,7 @@ impl Content for Print {
             Act::Toggle(HEADINGS) => k.headings = !k.headings,
             Act::Toggle(ACROSS_CENTER) => k.centered.0 = !k.centered.0,
             Act::Toggle(DOWN_CENTER) => k.centered.1 = !k.centered.1,
+            Act::Toggle(COMMENTS) => k.comments = !k.comments,
             Act::Choose(ORDER, i) => k.across = i == 1,
             _ => {}
         }
@@ -145,7 +148,7 @@ impl App {
         let rows = v.workbook.print_area(i).1.map_or(String::new(), |(a, b)| format!("{}:{}", a + 1, b + 1));
         let cols = v.workbook.repeated_columns(i).map_or(String::new(), |(a, b)| format!("{}:{}", ::spreadsheet::letters(a), ::spreadsheet::letters(b)));
         let scale = format!("{}", (im.scale * 100.).round());
-        let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page };
+        let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments };
         let first = im.first_page.map_or(String::new(), |n| n.to_string());
         let d = Print { sheet: i, name: h.name.clone(), mode, look };
         self.open_dialog(Box::new(d), vec![(SCALE, scale), (WIDTH, an), (HEIGHT, al), (ROWS, rows), (COLUMNS, cols), (FIRST, first)], ROWS);
