@@ -195,3 +195,41 @@ fn what_libreoffice_looks_at_in_rtf() {
     let last = &last[last.rfind("\\pard").unwrap()..];
     assert!(last.contains("\\sl-20\\slmult0") && last.contains("\\fs2"), "{last}");
 }
+
+/// The border of a frame is in the style LibreOffice gives to all of them, and the color of a row
+/// is not in its cells.
+#[test]
+fn frames_with_the_style_of_all_and_colored_rows() {
+    let styles = r##"<style:style style:name="Frame" style:family="graphic"><style:graphic-properties fo:padding="0.15cm" fo:border="0.5pt solid #000000" fo:background-color="#eeeeee"/></style:style>"##;
+    let autos = r##"<style:style style:name="fr1" style:family="graphic" style:parent-style-name="Frame"><style:graphic-properties style:horizontal-pos="right"/></style:style>
+        <style:style style:name="fr2" style:family="graphic" style:parent-style-name="Frame"><style:graphic-properties fo:border="none" fo:background-color="transparent"/></style:style>
+        <style:style style:name="F" style:family="table-row"><style:table-row-properties fo:background-color="#ddddff"/></style:style>
+        <style:style style:name="C" style:family="table-cell"><style:table-cell-properties fo:background-color="#ff0000"/></style:style>"##;
+    let frame = |s: &str| format!(r#"<text:p><draw:frame draw:style-name="{s}" text:anchor-type="paragraph" svg:width="5cm"><draw:text-box fo:min-height="1cm"><text:p>Aviso</text:p></draw:text-box></draw:frame>x</text:p>"#);
+    let cell = |s: &str| format!("<table:table-cell{s}><text:p>a</text:p></table:table-cell>");
+    let table = format!(r#"<table:table><table:table-column table:number-columns-repeated="2"/><table:table-row table:style-name="F">{}{}</table:table-row><table:table-row>{}{}</table:table-row></table:table>"#, cell(""), cell(r#" table:style-name="C""#), cell(""), cell(""));
+    let docx = to_docx(&super::tests::odt(styles, autos, &(frame("fr1") + &frame("fr2") + &table), "")).unwrap().bytes;
+    let e = Editor::new(docx).unwrap();
+    let (mut boxes, mut cells) = (vec![], vec![]);
+    for b in &e.doc.sections[0].blocks {
+        match b {
+            document::Block::Table(t) => cells.extend(t.rows.iter().flat_map(|r| &r.cells).map(|c| c.background)),
+            document::Block::Paragraph(p) => boxes.extend(p.chunks.iter().filter_map(|c| match &c.content {
+                document::RunContent::Object(o) => {
+                    let mut d = &o.drawing;
+                    while let document::Drawing::Grows(inside) = d {
+                        d = inside;
+                    }
+                    match d {
+                        document::Drawing::Rect { background, border, .. } => Some((border.is_some(), *background)),
+                        d => panic!("{d:?}"),
+                    }
+                }
+                _ => None,
+            })),
+            _ => {}
+        }
+    }
+    assert_eq!(cells, [Some(0xDDDDFF), Some(0xFF0000), None, None]);
+    assert_eq!(boxes, [(true, Some(0xEEEEEE)), (false, None)]);
+}
