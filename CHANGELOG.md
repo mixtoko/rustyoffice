@@ -15,6 +15,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges
+  copied at once, and Paste Special > Link linked to rows that were not the copied ones.
 - **RustyImpress: the gradient of a mirrored shape is mirrored with it**, and one that does not turn with its shape stays still. Slides made
   with PowerPoint's Designer showed marked edges. In ODP, gradients of turned or mirrored shapes go and come back as they are seen.
 - RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;
