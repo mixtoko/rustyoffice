@@ -27,7 +27,11 @@ impl Editor {
         let title = line(at).any(|(p, c)| c.kind == Kind::Num && texts.contains(&p));
         let mut looks = if title { line(at).map(|(p, c)| (p, c.style)).collect() } else { before };
         looks.retain(|x| x.1 != 0);
-        if looks.is_empty() || looks.len().saturating_mul(n as usize) > MAX_DRESSED {
+        if looks.len().saturating_mul(n as usize) > MAX_DRESSED {
+            looks.clear();
+        }
+        let ruled = !title && !(h.conditional.is_empty() && h.validations.is_empty());
+        if looks.is_empty() && !ruled {
             return self.insert(l, i, axis, at, n as i64);
         }
         let end = at.saturating_add(n - 1);
@@ -38,7 +42,14 @@ impl Editor {
             if !rows {
                 v.light_sort_by_key(|x| (x.0, x.1));
             }
-            s.change_unrecorded(l, vec![(i, v)]).map(drop)
+            s.change_unrecorded(l, vec![(i, v)])?;
+            if !ruled {
+                return Ok(());
+            }
+            // After the last of a rule, too.
+            let from = if rows { Range { f0: at - 1, f1: at - 1, ..focus } } else { Range { c0: at - 1, c1: at - 1, ..focus } };
+            let rules = s.filled_rules(l, i, &[crate::carried_rules::Spread { from, to: focus, transpose: false }]);
+            s.put_rules(l, i, rules)
         })
     }
 }

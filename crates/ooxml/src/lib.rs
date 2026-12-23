@@ -336,6 +336,14 @@ impl Package {
         })
     }
 
+    /// The same without a copy, if it has been changed.
+    pub fn shared(&mut self, n: &str) -> Result<Arc<Vec<u8>>, Error> {
+        if let Some((_, Some(b))) = self.changes.get(&normal(n)) {
+            return Ok(b.clone());
+        }
+        self.part(n).map(Arc::new)
+    }
+
     pub fn xml(&mut self, n: &str) -> Result<Node, Error> {
         self.with_part(n, |r| {
             let mut l = Reader::new(r)?;

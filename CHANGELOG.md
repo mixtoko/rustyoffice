@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **A chart can be saved as a picture**, from its menu, and in RustyCalc, RustyImpress and RustyDraw a picture as it was put in.
 - **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
   file beside it that LibreOffice leaves. Only looking at it leaves nothing.
 - **RustyWriter turns pictures and shapes with the mouse**, by the handle over them (Shift, in steps of 15 degrees). What is turned is
@@ -14,6 +15,45 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
+  and what was different without a reason is now the same:
+  - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
+  - A selection that goes into a table, or comes out of it, takes the whole table: it is seen, copied, deleted and formatted
+    with the text. Before, deleting only emptied some cells, and copying gave nothing.
+  - Page numbers, dates and the other fields are deleted, replaced, copied and formatted with the text around them, and with
+    Backspace.
+  - Pasting whole lines no longer changes the format of the paragraph that follows, and a whole heading or item pasted on an empty
+    line is still one.
+  - The buttons for bold, italic, underline and lists turn on for all of a mixed selection, instead of turning it off.
+  - Backspace at the start of an item takes its number and leaves the text where it is; then the indent, and then joins it.
+  - Tab over several items changes their level, and before a heading made in LibreOffice it writes a tab.
+  - A picture or a box that floats is no longer in the way of the arrows, Backspace, Delete and Enter, and the keys stay in the
+    text of a box instead of going to the one behind.
+  - Down goes from the last line of a column to the top of the next, and Shift with Up or Down on the first or last line selects the
+    rest of it.
+  - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
+- **With the changes tracked, what is pasted is marked as inserted and a change of format is recorded too**, and the cursor goes past
+  what Delete strikes out: what is typed over a selection comes after it.
+- **With the changes tracked, accepting them all leaves what the same edits leave untracked, and rejecting them all what there was**: a
+  deleted table goes with its rows, the comments of what is struck out stay with it, and pasting, styles and Clear Formatting
+  record how it was.
+- **ODT: centring a paragraph with other tracked changes brought its deleted text back in LibreOffice**, and a picture saved here was a
+  drawing there, without caption or crop.
+- Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
+- **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
+  one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.
+- **The fill handle goes on with more**: «Invoice 7» and «Invoice 8» with «Invoice 9» (it repeated them), «1.º» with «2.º», the first of
+  January and of February with the first of March (it counted 31 days), «Jan-26» with «Feb-26» and 10:00 with 11:00.
+- Enter pastes what is marked as copied, as in the other programs.
+- RustyCalc: a sum over several sheets (`Jan:Dec!A1:A9`) is computed again when rows or columns come or go in one of them.
+- Formulas whose range grows or shrinks with the rows or columns that are inserted or removed, or that lose a cell, show their new
+  result even if what came or went was blank: `INDEX`, or a sum with a cell that no longer exists, kept the old one.
+- A cell without a format in a column or a row that has one stays without it, and such a sheet can be saved after sorting it.
+- Broken files that repeat a cell, or with an array that has no result, can be saved after changing them, and a sheet whose name has
+  characters that are not allowed can be copied: RustyCalc hung.
+- Printing the whole workbook says that each sheet has its own scale instead of showing that of the first one.
+- `SUMPRODUCT`, `INDEX`, `VLOOKUP`, `COUNTIF` and the like over several sheets (`Jan:Dec!A1:A9`) are an error, as in LibreOffice.
+- After inserting a caption the cursor is at its end: what was typed went before its label.
 - **Slides made with PowerPoint's Designer are seen with their background**: the shape it puts over the whole slide, filled with the
   background, was painted with the colour of its style. The same when saving them as ODP.
 - `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.
@@ -28,9 +68,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - What a format does not keep is asked about before writing the file, also when it is added later, once for each thing.
 - Deleting a comment takes with it what Word says of it in other parts of the file, and its author if nothing else is theirs.
 
+### Changed
+- **Inserting and removing rows and columns in big sheets is three to four times faster**, and renaming, moving and copying a sheet,
+  five to eight, also with filters, tables, conditional formats, notes and charts.
+
 ## [0.5.2-alpha] - 2026-12-23
 
 ### Fixed
+- **RustyCalc: a name given to a table, to one of its columns or to another name is computed well.** `SUM(Prices)`, with `Prices` being
+  `Table1[Price]`, gave the value of one row and not the sum when it was computed again, without any warning, in all the versions
+  until now. In workbooks with such names that were changed here, Ctrl+Shift+F9 computes everything again; then save them. That
+  could not be done until now, nor saving what F9 computes in a workbook computed by hand: it said that nothing had changed. Names of a
+  list of values (`{1,2,3}`) or of an operation with a range are computed too.
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
   comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
   brings them back after saving. What an earlier version left in a file stays there, as does a tracked deletion until it is

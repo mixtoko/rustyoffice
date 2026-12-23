@@ -59,6 +59,8 @@ pub struct Arrays {
     places: Places,
     /// Anchors of the blocked ones.
     blocked: BTreeSet<(u32, u32)>,
+    /// Cells that an array had in the file and left when it was computed on opening.
+    pub(crate) left: BTreeSet<(u32, u32)>,
 }
 impl Arrays {
     pub fn is_empty(&self) -> bool {

@@ -1231,6 +1231,29 @@ pub(crate) fn fronts(xlsx: &[u8], l: &spreadsheet::Workbook, good: bool) -> Opti
     last
 }
 
+/// Rows, columns and sheets come and go: the workbook in memory follows its package without reading the
+/// cells again, and saving compares them.
+fn rows_and_columns(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
+    use spreadsheet::edit::Axis2;
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
+        return;
+    }
+    let before = e.can().0;
+    let mut any = false;
+    for (axis, at, n) in [(Axis2::Rows, 1, 2), (Axis2::Columns, 1, -1), (Axis2::Rows, 2, -1), (Axis2::Columns, 0, 1)] {
+        any |= e.insert(&mut l, 0, axis, at, n).is_ok();
+    }
+    any |= e.copy_sheet(&mut l, 0).is_ok();
+    any |= e.move_sheet(&mut l, 0, 1).is_ok();
+    any |= e.rename(&mut l, 0, "It's new").is_ok();
+    if any {
+        // Rows inside rows and the like may be refused, never saved wrong.
+        whole_book(e, &l, good);
+        while e.can().0 != before && e.undo(&mut l, false).is_some() {}
+        whole_book(e, &l, good);
+    }
+}
+
 /// Clicks on the slicers, changes what they filter and removes them.
 fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     for i in 0..l.sheets.len().min(3) {
@@ -1388,6 +1411,11 @@ fn sheets(b: &[u8]) -> bool {
         }
     }
     fronts(&xlsx, &l, good);
+    // Each change is written and checked: a few bytes may be a million rows.
+    let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
+    if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+        rows_and_columns(&mut e, l.clone(), good);
+    }
     if l.sheets.iter().any(|h| !h.objects.is_empty()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
             objects(&mut e, l.clone(), good);
