@@ -27,6 +27,7 @@ pub mod labels;
 mod report_labels;
 pub mod sparklines;
 pub mod validation;
+mod chart_caches;
 pub mod edit_chart;
 pub mod rich;
 pub mod records;

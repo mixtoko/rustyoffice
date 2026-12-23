@@ -123,6 +123,24 @@ fn fields_follow_the_name_and_the_properties() {
     assert_eq!(shown(&mut b), ["carta.docx", "Informe"]);
 }
 
+/// After a field the cursor is where what it shows ends, and not after its first letter.
+#[test]
+fn the_cursor_goes_after_the_whole_field() {
+    let mut b = bench("");
+    b.app.insert_more_field(document::edit::FieldKind::FileName);
+    b.paint();
+    let x = |b: &mut Bench| vw(b).cursor().unwrap().1[0];
+    let end = x(&mut b);
+    b.app.key(Key::Left, Mods::default(), None);
+    let start = x(&mut b);
+    let long: f32 = vw(&mut b).pages[0].texts.iter().filter(|t| t.source.fixed).map(|t| t.length()).sum();
+    assert!(long > 30. && (end - start - long).abs() < 1., "{start} {end} {long}");
+    for k in [Key::Right, Key::Home, Key::End] {
+        b.app.key(k, Mods::default(), None);
+    }
+    assert_eq!(x(&mut b), end);
+}
+
 #[test]
 fn thesaurus_replaces_the_word() {
     let dir = testdir::TempDir::new("thesaurus");

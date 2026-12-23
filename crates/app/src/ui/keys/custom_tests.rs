@@ -246,7 +246,7 @@ fn from_the_dialog() {
     button(&mut b, 7);
     press(&mut b, Key::Char('8'), CTRL);
     b.action(Action::Dialog(Act::Accept));
-    assert!(b.app.keys_of(Action::Strike).contains("Ctrl+8"), "{}", b.app.keys_of(Action::Strike));
+    assert!(b.app.shortcuts().any(|e| e.1 == "Ctrl+8" && e.2 == Action::Strike));
     // All as they were.
     b.app.make(Action::Keys(Do::Change));
     b.paint();

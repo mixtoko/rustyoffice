@@ -358,6 +358,28 @@ mod tests {
         g.y.format = Some("General".into());
         assert_eq!(l.refreshed_chart(&g, 0).y.format.as_deref(), Some("General"));
     }
+    /// The file says what the chart shows, and not what its cells had when it was made.
+    #[test]
+    fn what_is_saved_follows_the_cells() {
+        let (mut l, mut e) = book();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+        let x = |e: &mut Editor, l: &Workbook| {
+            let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+            let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+            String::from_utf8(q.part(&n).unwrap()).unwrap()
+        };
+        let first = x(&mut e, &l);
+        assert_eq!(x(&mut e, &l), first);
+        e.write(&mut l, 0, vec![(0, 1, "Compras".into()), (1, 1, "77".into()), (2, 1, "".into())]).unwrap();
+        let now = of(&saved(&l, &mut e), k);
+        let s = &now.groups[0].series[0];
+        assert_eq!((s.name.as_str(), s.values[0], s.values[1]), ("Compras", Some(77.), None));
+        assert!(x(&mut e, &l).contains(">Compras<") && !x(&mut e, &l).contains(">Ventas<"));
+        // With rows out of sight it is left as it was.
+        e.show_rows(&mut l, 0, true, &[(2, 2)], false).unwrap();
+        e.write(&mut l, 0, vec![(1, 1, "88".into())]).unwrap();
+        assert!(x(&mut e, &l).contains(">77<"));
+    }
     #[test]
     fn every_kind_from_its_cells() {
         let (mut l, mut e) = book();

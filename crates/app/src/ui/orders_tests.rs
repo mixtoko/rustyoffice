@@ -167,7 +167,9 @@ fn check(name: &str, make: fn(&mut Walk), order: &str, a: Action, how: usize, d:
     let s1 = w.seen();
     // Undone.
     let mut steps = 0;
-    let (mut left, mut first) = (None, None);
+    #[allow(unused_assignments)] // when nothing is undone
+    let mut left = None;
+    let mut first = None;
     while steps < 3 && !setting {
         w.press_key(Key::Char('z'), true);
         steps += 1;

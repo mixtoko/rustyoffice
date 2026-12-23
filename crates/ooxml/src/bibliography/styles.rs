@@ -187,6 +187,10 @@ fn is_article(s: &Source) -> bool {
 fn contained(s: &Source) -> bool {
     is_article(s) || (matches!(s.kind.as_str(), "BookSection" | "ConferenceProceedings" | "InternetSite") && !s.container.is_empty())
 }
+/// Initials without spaces among them, but a particle keeps its own: «J.R.», «M. de».
+fn together(s: &str) -> String {
+    s.split(' ').enumerate().map(|(i, p)| if i > 0 && p.starts_with(char::is_lowercase) { format!(" {p}") } else { p.into() }).collect()
+}
 /// The names as they are listed.
 fn names(s: &Source, style: Style, t: &Terms) -> String {
     let caps = |x: &str| if style == Style::Iso { x.to_uppercase() } else { x.to_string() };
@@ -201,7 +205,7 @@ fn names(s: &Source, style: Style, t: &Terms) -> String {
         .map(|(i, (l, f))| match f.as_str() {
             "" => caps(l),
             f if direct_after_first && i > 0 => format!("{f} {l}"),
-            f => format!("{}, {}", caps(l), if style == Style::Harvard { initials(f).replace(' ', "") } else { f.to_string() }),
+            f => format!("{}, {}", caps(l), if style == Style::Harvard { together(&initials(f)) } else { f.to_string() }),
         })
         .collect();
     let (most, first) = match style {

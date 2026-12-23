@@ -1440,6 +1440,7 @@ impl Editor {
         }
         self.dump(l)?;
         self.open_on(l.active)?;
+        self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
         let b = Arc::new(self.package.write().map_err(err)?);

@@ -227,13 +227,12 @@ impl WordView {
             let g = &self.pages[page_idx];
             for (txt, t) in g.texts.iter().enumerate().filter(|x| x.1.source.p == s.p) {
                 let (a, b) = (t.source.begin, t.until());
-                let byte = |i: u32| if t.source.fixed { (i > a) as usize } else { (i - a) as usize };
                 if a <= s.i && (s.i < b || a == b && a == s.i) {
-                    return Some(Pos { page_idx, txt, byte: byte(s.i) });
+                    return Some(Pos { page_idx, txt, byte: t.byte_of(s.i) });
                 }
                 // Otherwise, the end of the last thing before it.
                 if b <= s.i && best.is_none_or(|m| m.0 <= b) {
-                    best = Some((b, Pos { page_idx, txt, byte: byte(b) }));
+                    best = Some((b, Pos { page_idx, txt, byte: t.byte_of(b) }));
                 }
                 if best.is_none() {
                     best = Some((0, Pos { page_idx, txt, byte: 0 }));
@@ -261,7 +260,7 @@ impl WordView {
         self.reveal_cursor();
     }
     /// Box of the cursor on the page.
-    pub(super) fn cursor(&self) -> Option<(usize, Rect)> {
+    pub(crate) fn cursor(&self) -> Option<(usize, Rect)> {
         let (a, b) = self.sel?;
         let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
         (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| self.place_of(b, t))
@@ -688,7 +687,7 @@ impl WordView {
                 let useful = l.iter().rev().find(|i| !(v[**i].shape.text.chars().all(char::is_whitespace) && v[**i].following != After::Tab));
                 let last = l.last().copied();
                 let para_end = last.is_some_and(|i| v[i].following == After::Paragraph && !(v[i].source.fixed && v[i].shape.text.is_empty()));
-                (if para_end { last } else { useful.copied().or(last.filter(|i| !v[*i].source.fixed)).or(Some(b.txt)) }).map(|i| Pos { txt: i, byte: if v[i].source.fixed { 1 } else { v[i].shape.text.len() }, ..b })
+                (if para_end { last } else { useful.copied().or(last.filter(|i| !v[*i].source.fixed)).or(Some(b.txt)) }).map(|i| Pos { txt: i, byte: v[i].byte_of(v[i].until()), ..b })
             }
             _ => return false,
         };

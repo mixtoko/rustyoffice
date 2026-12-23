@@ -156,10 +156,10 @@ impl WordView {
                 let t = &self.pages[p.page_idx].texts[p.txt];
                 let (a, b) = (t.source.begin, t.until());
                 if a <= s.i && (s.i < b || end && s.i == b) {
-                    return Some(Pos { byte: if t.source.fixed { (s.i > a) as usize } else { (s.i - a) as usize }, ..*p });
+                    return Some(Pos { byte: t.byte_of(s.i), ..*p });
                 }
                 if b <= s.i {
-                    last = Some(Pos { byte: if t.source.fixed { 1 } else { (b - a) as usize }, ..*p });
+                    last = Some(Pos { byte: t.byte_of(b), ..*p });
                 }
             }
             last

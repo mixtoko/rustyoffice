@@ -26,8 +26,7 @@ impl WordView {
                     if a >= b {
                         continue;
                     }
-                    let byte = |x: u32| if t.source.fixed { if x > t.source.begin { t.shape.text.len() } else { 0 } } else { (x - t.source.begin) as usize };
-                    let piece = (q, byte(a), byte(b));
+                    let piece = (q, t.byte_of(a), t.byte_of(b));
                     if self.matches.len() >= search::MAX_MATCHES {
                         return;
                     }
