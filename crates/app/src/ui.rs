@@ -2188,11 +2188,17 @@ impl App {
             Action::Impress(o) => return self.impress_op(o),
             Action::All if self.is_presentation() => return self.slides_cmd(a),
             Action::All if self.all_picks() => {}
-            Action::All => match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                Some(View::Sheet(v)) => v.all(),
-                Some(View::Word(v)) => v.all(),
-                _ => {}
-            },
+            Action::All => {
+                if matches!(self.view(), Some(View::Word(_))) {
+                    // Just opened, it is not known what is a header.
+                    let _ = self.load_word();
+                }
+                match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    Some(View::Sheet(v)) => v.all(),
+                    Some(View::Word(v)) => v.all(),
+                    _ => {}
+                }
+            }
             _ => match self.view() {
                 Some(View::Sheet(_)) => return self.sheet_cmd(a),
                 Some(View::Word(_)) => return self.word_cmd(a),
