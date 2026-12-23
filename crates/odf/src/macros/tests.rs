@@ -142,3 +142,40 @@ fn many_names_are_cheap() {
     let _ = tie(&"<office:scripts>".repeat(200_000), &"<draw:g draw:name=\"r1\">".repeat(200_000));
     assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
 }
+
+/// Broken files and contents: anything but a panic.
+#[test]
+fn broken_files_do_no_harm() {
+    let body = format!("<office:scripts>{}</office:scripts><office:body><draw:rect draw:name=\"é\">{}</draw:rect></office:body>", listeners("load"), listeners("click"));
+    let (from, to) = (with_macros(&body), fresh("<office:body><draw:rect draw:name=\"é\"/></office:body>"));
+    let (old, new) = (text(&from, "content.xml"), text(&to, "content.xml"));
+    let mut seed = 7u64;
+    let mut random = |n: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize % n
+    };
+    for _ in 0..20_000 {
+        let mut b = from.clone();
+        for _ in 0..=random(3) {
+            let i = random(b.len());
+            b[i] = random(256) as u8;
+        }
+        if let Ok(c) = carry(Cursor::new(b), &to) {
+            assert!(ooxml::archive(&c.bytes).is_ok());
+        }
+        let mut c: Vec<char> = old.chars().collect();
+        let (i, j) = (random(c.len()), random(c.len()));
+        match random(3) {
+            0 => c[i] = ['<', '>', '"', '/', '&', ' ', '!', 'é'][random(8)],
+            1 => c.truncate(i),
+            _ => drop(c.drain(i.min(j)..i.max(j))),
+        }
+        let c: String = c.into_iter().collect();
+        let _ = tie(&c, &new);
+        // What is put in is well formed, whatever it comes from.
+        if let Some(Some(x)) = tie(&c, &new) {
+            assert!(ooxml::tree::Tree::read(x.as_bytes()).unwrap().is_well_formed(), "{c}\n{x}");
+        }
+        let _ = tie(&new, &c);
+    }
+}

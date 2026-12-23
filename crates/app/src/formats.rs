@@ -323,6 +323,9 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 } else {
                     warnings.push(odf::macros::NOTICE.into());
                 }
+            } else if crate::kept::had_macros(own) && std::fs::File::open(own).is_err() {
+                // The file is no longer there.
+                warnings.push(odf::macros::LOST.into());
             }
             Ok((b, warnings))
         }
@@ -552,9 +555,22 @@ mod macro_tests {
             std::fs::write(&copy, &b).unwrap();
             crate::kept::written(&copy);
             assert!(for_saving(&copy, &copy, ooxml.clone()).unwrap().1.is_empty());
-            let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml).unwrap();
+            let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml.clone()).unwrap();
             assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");
             assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.contains("basic")));
+            // With a password.
+            let key = crate::encrypted::Protection::new(encryption::Password::take(&mut "uno".to_string()), false);
+            let sealed = d.join(format!("d.{ext}"));
+            std::fs::write(&sealed, crate::encrypted::seal(Some(&key), with_macro(k)).unwrap()).unwrap();
+            crate::encrypted::remember(&sealed, key);
+            let (b, lost) = for_saving(&copy, &sealed, ooxml.clone()).unwrap();
+            assert!(lost.is_empty(), "{ext}: {lost:?}");
+            assert_eq!(Package::from_bytes(b).unwrap().part("Basic/Standard/Module1.xml").unwrap(), MODULE);
+            // The file went away while it was open.
+            crate::kept::said(&p, crate::kept::stamp(&p), &said);
+            std::fs::remove_file(&p).unwrap();
+            let lost = for_saving(&copy, &p, ooxml).unwrap().1;
+            assert_eq!(lost, [odf::macros::LOST]);
         }
     }
 

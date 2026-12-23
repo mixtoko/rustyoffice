@@ -300,7 +300,7 @@ El documento está anidado demasiado hondo.	Dokumentua sakonegi habiaratuta dago
 El documento es demasiado grande.	Dokumentua handiegia da.
 No es un documento de texto ODF.	Ez da ODF testu-dokumentu bat.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Makroak ez dira exekutatzen, eta OpenDocument formatu berean gordetzean soilik mantentzen dira.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	Ezin izan dira makroak mantendu: gehiegi dira edo hondatuta daude.
+Las macros no se han podido conservar.	Ezin izan dira makroak mantendu.
 Los índices se ven como texto: no se actualizan.	Aurkibideak testu gisa ikusten dira: ez dira eguneratzen.
 Las formas de dibujo no se ven.	Marrazki-formak ez dira ikusten.
 Los objetos incrustados se ven como imagen fija.	Objektu kapsulatuak irudi finko gisa ikusten dira.
