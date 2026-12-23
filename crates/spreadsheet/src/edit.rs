@@ -130,6 +130,9 @@ pub struct Editor {
     /// Which charts may no longer say what their cells do.
     pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
+    /// Some conditional format or validation did not go with its cells, for being in too many
+    /// pieces. Whoever tells it takes it away.
+    pub rules_left: bool,
 }
 
 /// The cells that no longer have what they had.
@@ -200,7 +203,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), stale: Default::default(), computing: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), stale: Default::default(), computing: false, rules_left: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()

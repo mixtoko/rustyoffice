@@ -75,9 +75,10 @@ impl App {
         if e.version() != version || r.is_ok() {
             v.after_edit(&before);
         }
+        let left = std::mem::take(&mut e.rules_left);
         let r = match r {
             Ok(r) => {
-                p.note = None;
+                p.note = left.then(|| "Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.".into());
                 Some(r)
             }
             Err(e) => {
