@@ -64,6 +64,15 @@ pub fn take(m: *const c_void) -> bool {
     }
     true
 }
+/// Lets the programs that wait for an answer of the windows of this thread have it. The queue stays
+/// as it is.
+pub fn answer_waiting() {
+    // SAFETY: a MSG of our own. 0 = PM_NOREMOVE.
+    unsafe {
+        let mut m: Msg = std::mem::zeroed();
+        PeekMessageW(&mut m, std::ptr::null_mut(), 0, 0, 0);
+    }
+}
 /// The text of some units after what was pending, and what is pending now.
 fn join(half: Option<u16>, units: &[u16]) -> (String, Option<u16>) {
     let mut v: Vec<u16> = half.into_iter().chain(units.iter().copied()).collect();
