@@ -475,7 +475,7 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
     if pdf {
         keeps_documents(output, &[b"%PDF"])?;
     }
-    remember_fonts();
+    remember_fonts(true);
     let lost = convert(file.as_ref(), output.as_ref(), pdf)?;
     if !lost.is_empty() {
         eprintln!("{}", trf!("Puede faltar algo: {}", formats::joined(&lost)));
@@ -709,10 +709,12 @@ fn screenshot(a: &[String]) -> Result<(), String> {
 }
 
 /// Windows and macOS: what the fonts of the system are called is kept for the next time.
-fn remember_fonts() {
+/// `wait` if the program ends by itself.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+fn remember_fonts(wait: bool) {
     #[cfg(any(windows, target_os = "macos"))]
     if let Some(d) = libreoffice::cache() {
-        render::remember_fonts_in(d);
+        render::remember_fonts_in(d, wait);
     }
 }
 
@@ -736,7 +738,7 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
         }
     }
     IN_DESKTOP_SESSION.store(true, Relaxed);
-    remember_fonts();
+    remember_fonts(false);
     if c == Component::Office {
         if !v.is_empty() {
             // Only dispatches: the launcher is not needed.

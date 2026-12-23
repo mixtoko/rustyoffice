@@ -135,6 +135,17 @@ impl Fresh {
     }
 }
 
+/// Removes what was left by programs that ended while writing. A recent one may be in use.
+fn clear(dir: &Path) {
+    let Ok(l) = std::fs::read_dir(dir) else { return };
+    for e in l.take(1000).flatten() {
+        let ours = e.file_name().to_str().is_some_and(|n| n.starts_with(".fonts.") && n.ends_with(".tmp"));
+        if ours && e.metadata().is_ok_and(|m| m.is_file() && m.modified().is_ok_and(|t| t.elapsed().is_ok_and(|t| t.as_secs() > 3600))) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// With a file of its own that then takes the place of the other, as another window may be
 /// reading or writing it. If it cannot be written nothing happens: it is only slower next time.
 pub fn save(p: &Path, b: &[u8]) -> std::io::Result<()> {
@@ -143,6 +154,7 @@ pub fn save(p: &Path, b: &[u8]) -> std::io::Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut d, 0o700);
     d.recursive(true).create(dir)?;
+    clear(dir);
     let own = dir.join(format!(".fonts.{}.tmp", std::process::id()));
     let _ = std::fs::remove_file(&own);
     let r = std::fs::File::create_new(&own).and_then(|mut f| f.write_all(b)).and_then(|_| std::fs::rename(&own, p));
@@ -240,6 +252,19 @@ mod tests {
         let d = testdir::TempDir::new("font-cache-size");
         std::fs::write(d.join("fonts"), vec![0; MAX_SIZE + 1]).unwrap();
         assert!(load(&d.join("fonts")).is_none() && load(&d).is_none() && load(&d.join("none")).is_none());
+    }
+    #[test]
+    fn what_others_left_is_removed() {
+        let d = testdir::TempDir::new("font-cache-left");
+        let hours = |n: u64| std::time::SystemTime::now() - std::time::Duration::from_secs(n * 3600);
+        for (name, age) in [(".fonts.1.tmp", 2), (".fonts.2.tmp", 0), (".fonts.3", 2), ("fonts.4.tmp", 2), (".other.5.tmp", 2)] {
+            std::fs::File::create(d.join(name)).unwrap().set_modified(hours(age)).unwrap();
+        }
+        std::fs::create_dir(d.join(".fonts.6.tmp")).unwrap();
+        save(&d.join("fonts"), b"x").unwrap();
+        let mut v: Vec<_> = std::fs::read_dir(&*d).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        v.sort();
+        assert_eq!(v, [".fonts.2.tmp", ".fonts.3", ".fonts.6.tmp", ".other.5.tmp", "fonts", "fonts.4.tmp"]);
     }
     #[test]
     fn it_is_replaced_whole() {

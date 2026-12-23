@@ -47,19 +47,23 @@ pub struct Fontconfig {
     preferred: &'static [&'static str],
 }
 
-static CACHE: OnceLock<PathBuf> = OnceLock::new();
+static CACHE: OnceLock<(PathBuf, bool)> = OnceLock::new();
 /// The folder where what the fonts are called is kept for the next time. Without it, nothing is.
-pub fn remember_in(folder: PathBuf) {
-    let _ = CACHE.set(folder.join("fonts"));
+/// With `wait` it is written at once: for what ends by itself, perhaps before another thread
+/// has done it.
+pub fn remember_in(folder: PathBuf, wait: bool) {
+    let _ = CACHE.set((folder.join("fonts"), wait));
 }
 
 impl Fontconfig {
     pub fn new() -> Option<Self> {
         let cache = CACHE.get();
-        let (f, changed) = Self::build(&dirs(), files(), PREFERRED, cache.map(|p| p.as_path()));
-        if let (Some(p), Some(b)) = (cache, changed) {
-            // The document does not wait for it, and neither does closing the program.
-            let _ = std::thread::Builder::new().spawn(move || font_cache::save(p, &b));
+        let (f, changed) = Self::build(&dirs(), files(), PREFERRED, cache.map(|c| c.0.as_path()));
+        match (cache, changed) {
+            (Some((p, true)), Some(b)) => drop(font_cache::save(p, &b)),
+            // The document does not wait for it, and neither does closing the window.
+            (Some((p, false)), Some(b)) => drop(std::thread::Builder::new().spawn(move || font_cache::save(p, &b))),
+            _ => {}
         }
         (!f.list.is_empty()).then_some(f)
     }
