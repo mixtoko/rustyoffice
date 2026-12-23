@@ -1,6 +1,6 @@
 //! Web pages. The head of the page (its styles and scripts) is not read: when saving it is taken
 //! again from the file. Pictures, forms, scripts and the like stay as source text.
-use super::{is_safe_link, push, Cell, Encoding, Item, Kind, Node, Para, Run, MAX_LEVEL};
+use super::{is_safe_link, push, Cell, Encoding, Item, Kind, Node, Para, Picture, Run, MAX_LEVEL};
 use crate::export::escape;
 use crate::html::{attribute, unescape};
 use crate::Align;
@@ -105,14 +105,16 @@ struct Reader {
     table: Option<Table>,
     attributes: bool,
     flattened: bool,
+    pictures: Vec<Picture>,
 }
 
-pub(super) fn read(s: &str, warnings: &mut Vec<String>) -> Vec<Node> {
+pub(super) fn read(s: &str, warnings: &mut Vec<String>, pictures: &mut Vec<Picture>) -> Vec<Node> {
     let (a, b) = body(s);
-    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false };
+    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![] };
     r.content(&s[a..b.max(a)]);
     r.end_paragraph();
     r.close("table");
+    *pictures = r.pictures;
     if r.attributes {
         warnings.push("Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.".into());
     }
@@ -148,7 +150,7 @@ impl Reader {
                 i += 1;
                 continue;
             }
-            let Some(end) = tag_end(r) else {
+            let Some(end) = tag_end(r, super::MAX) else {
                 self.text(r);
                 return;
             };
@@ -179,13 +181,38 @@ impl Reader {
             }
             i += end;
             if VOID.contains(&name.as_str()) {
-                if !closes {
+                if !closes && !(name == "img" && self.picture(tag)) {
                     self.source(&r[..end], false);
                 }
                 continue;
             }
             self.on_tag(&name, tag, closes);
         }
+    }
+    /// A picture that comes inside the page. Any other stays as its source: it is not downloaded.
+    fn picture(&mut self, tag: &str) -> bool {
+        // Its data is looked at only if it may be one.
+        let Some(at) = find(tag, "data:image/", 0).filter(|i| *i < 1000) else { return false };
+        let data = tag[at..].split(['"', '\'', ' ', '>']).next().unwrap_or("");
+        let Some(data) = data.split_once(";base64,").and_then(|d| ooxml::key::from_base64(d.1)) else { return false };
+        let Some(kind) = crate::carried::kind(&data) else { return false };
+        // The rest of the tag, without what may take millions of letters.
+        let rest = format!("{}{}", &tag[..at], tag[at..].split_once(['"', '\'']).map_or("", |x| x.1));
+        let side = |n: &str| attribute(&rest, n).and_then(|v| v.trim().trim_end_matches("px").parse::<f64>().ok()).filter(|v| (1. ..=20_000.).contains(v)).map(|v| v * 0.75);
+        let own = ooxml::picture::dimensions(&data).map(|(w, h, dx, dy)| (w as f64 / dx * 72., h as f64 / dy * 72.)).filter(|(w, h)| *w > 0. && *h > 0. && *w <= 15_000. && *h <= 15_000.);
+        let size = match (side("width"), side("height"), own) {
+            (Some(w), Some(h), _) => (w, h),
+            (Some(w), None, Some(o)) => (w, o.1 * w / o.0),
+            (None, Some(h), Some(o)) => (o.0 * h / o.1, h),
+            (None, None, Some(o)) => o,
+            _ => return false,
+        };
+        let known = |a: &str| ["src", "alt", "width", "height"].contains(&a);
+        self.attributes |= rest.split('"').step_by(2).any(|p| p.trim().strip_suffix('=').is_some_and(|a| !known(a.rsplit(' ').next().unwrap_or("").to_ascii_lowercase().as_str())));
+        self.pictures.push(Picture { data, kind, alt: attribute(&rest, "alt").unwrap_or_default(), size });
+        let r = Run { text: "\u{fffc}".into(), link: self.style.run.link.clone(), picture: self.pictures.len(), ..Default::default() };
+        push(self.target(), r);
+        true
     }
     /// Source that is kept, on its own or inside the text.
     fn source(&mut self, s: &str, block: bool) {
@@ -246,7 +273,7 @@ impl Reader {
         let mut r = inner;
         while let Some(i) = r.find('<') {
             t.push_str(&r[..i]);
-            match tag_end(&r[i..]) {
+            match tag_end(&r[i..], 1 << 20) {
                 Some(e) => {
                     if r[i..].get(..3).is_some_and(|x| x.eq_ignore_ascii_case("<br")) {
                         t.push('\n');
@@ -517,10 +544,10 @@ fn trim(v: &mut Vec<Run>) {
         v.pop();
     }
 }
-/// Where a tag that starts here ends, minding its quotes.
-fn tag_end(s: &str) -> Option<usize> {
+/// Where a tag that starts here ends, minding its quotes and looking no further than `most`.
+fn tag_end(s: &str, most: usize) -> Option<usize> {
     let mut quote = None;
-    for (i, c) in s.bytes().enumerate().skip(1).take(1 << 20) {
+    for (i, c) in s.bytes().enumerate().skip(1).take(most) {
         match (quote, c) {
             (Some(q), c) if c == q => quote = None,
             (Some(_), _) => {}

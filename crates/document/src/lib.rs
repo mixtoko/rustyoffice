@@ -4,6 +4,7 @@ pub mod redact;
 pub mod art;
 mod styles;
 mod formulas;
+mod carried;
 pub mod merge;
 pub mod mailings;
 pub mod lang;
@@ -48,6 +49,8 @@ mod sections_tests;
 mod named_sections_tests;
 #[cfg(test)]
 mod groups_tests;
+#[cfg(test)]
+mod carried_tests;
 #[cfg(test)]
 mod mailings_tests;
 

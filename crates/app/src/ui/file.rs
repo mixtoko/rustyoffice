@@ -379,7 +379,9 @@ impl App {
                     let own = crate::formats::plain(&p.path);
                     let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
                     if let Some(b) = (!same).then(|| v.export(&ext, &p.title)).flatten() {
-                        ooxml::save_atomic(&path, &b?).map_err(|e| e.to_string())?;
+                        let (b, left) = b?;
+                        ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
+                        lost = left;
                         return Ok(false);
                     }
                     // What comes from other formats, or goes to them, is looked at in `for_saving`.
