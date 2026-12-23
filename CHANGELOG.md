@@ -6,6 +6,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
+- RustyWriter: with word completion on, the words of each document stayed in memory after closing it, until the program ended.
 
 ## [0.6.2-alpha] - 2026-12-24
 
