@@ -220,7 +220,7 @@ impl Editor {
                     });
                     let new = Anchor::like(*hold, h, *to);
                     let mut around = a.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:clientData/></xdr:twoCellAnchor>"));
-                    put_anchor(a, &mut around, &new, h);
+                    put_anchor(a, &mut around, &new, h, Some(x));
                     let mut x = a.copy(x);
                     if let Some(f) = frame_of(a, &mut x) {
                         set_frame(f, *to);

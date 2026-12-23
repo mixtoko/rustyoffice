@@ -8,7 +8,7 @@ use ooxml::tree::escape;
 use ooxml::xml::Node;
 use std::fmt::Write;
 
-/// The tables of the scenarios of a sheet. `taken` has the names of all tables.
+/// The tables of the scenarios of a sheet, with the style of a hidden one: LibreOffice would print them. `taken` has the names of all tables.
 pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> String {
     let mut o = String::new();
     let on = |v: Option<&str>| matches!(v, Some("1" | "true"));
@@ -38,7 +38,7 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> Str
         }).collect();
         let _ = write!(
             o,
-            "<table:table table:name=\"{}\"><table:scenario table:scenario-ranges=\"{}\" table:is-active=\"false\" table:protected=\"{}\" table:comment=\"{}\"/><table:table-column table:number-columns-repeated=\"{}\"/>",
+            "<table:table table:name=\"{}\" table:style-name=\"ta_scenario\"><table:scenario table:scenario-ranges=\"{}\" table:is-active=\"false\" table:protected=\"{}\" table:comment=\"{}\"/><table:table-column table:number-columns-repeated=\"{}\"/>",
             escape(&name),
             escape(&list.join(" ")),
             on(s.attr("locked")),

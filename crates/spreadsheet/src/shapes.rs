@@ -167,7 +167,7 @@ impl Shape {
     fn body(&self) -> String {
         let (h, v) = (["l", "ctr", "r"][self.across as usize], ["t", "ctr", "b"][self.down as usize]);
         let font = |tag: &str| {
-            format!("<a:{tag} sz=\"{}\"{}{}><a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill></a:{tag}>", (self.size * 100.).round() as i64, if self.bold { " b=\"1\"" } else { "" }, if self.italic { " i=\"1\"" } else { "" }, self.color & 0xFFFFFF)
+            format!("<a:{tag} sz=\"{}\"{}{}><a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:{tag}>", (self.size * 100.).round() as i64, if self.bold { " b=\"1\"" } else { "" }, if self.italic { " i=\"1\"" } else { "" }, self.color & 0xFFFFFF)
         };
         let mut o = format!("<xdr:txBody xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" wrap=\"square\" anchor=\"{v}\"/><a:lstStyle/>");
         for p in self.text.split('\n') {
@@ -218,7 +218,10 @@ impl Editor {
             return Err("Ya hay demasiados objetos en la hoja".into());
         }
         let (w, h) = (w.max(1.), h.max(1.));
-        let (from, to) = (point(&sheet, x, y), point(&sheet, x.max(0.) + w, y.max(0.) + h));
+        let ends = |[x, y, w, h]: [f64; 4]| (point(&sheet, x, y), point(&sheet, x.max(0.) + w, y.max(0.) + h));
+        let (from, to) = ends([x, y, w, h]);
+        // What the file says of a shape on its side.
+        let (from_said, to_said) = if ooxml::on_its_side(shape.rotation as f64) { ends(crate::objects_many::on_its_side([x, y, w, h])) } else { (from, to) };
         self.whole(l, (i, Range::single(from.row, from.col)), |s, l| {
             s.package.refresh();
             let q = &mut s.package;
@@ -238,8 +241,8 @@ impl Editor {
                 let cell = |k: &str, p: &crate::Point| format!("<xdr:{k}><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{k}>", p.col, (p.dx * EMU) as i64, p.row, (p.dy * EMU) as i64);
                 let e = a.from_text(&format!(
                     "<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}{}{}<xdr:clientData/></xdr:twoCellAnchor>",
-                    cell("from", &from),
-                    cell("to", &to),
+                    cell("from", &from_said),
+                    cell("to", &to_said),
                     shape.xml(id, &format!("Forma {id}"), (w, h))
                 ));
                 a.root.children.push(Child::E(e));

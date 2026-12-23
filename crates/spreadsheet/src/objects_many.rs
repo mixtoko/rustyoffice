@@ -99,7 +99,17 @@ fn corner(t: &mut Tree, pre: &str, name: &str, p: &Point) -> Elem {
 /// Whether something turned so much has its width where its height was.
 fn lying(frame: &Elem) -> bool {
     let turn = frame.attr("rot").and_then(|r| r.parse::<f64>().ok()).unwrap_or(0.) / 60_000.;
-    (turn.rem_euclid(180.) - 90.).abs() < 45.
+    ooxml::on_its_side(turn)
+}
+/// Whether what is drawn is turned that much.
+fn lies(x: &Elem) -> bool {
+    x.child(if x.is("grpSp") { "grpSpPr" } else { "spPr" }).and_then(|s| s.child("xfrm")).is_some_and(lying)
+}
+/// Excel, and LibreOffice as it does, say the cells of something that lies on its side as if it had
+/// been turned a quarter: its box around the same centre, with its width and its height exchanged.
+/// This goes from one to the other.
+pub(crate) fn on_its_side([x, y, w, t]: [f64; 4]) -> [f64; 4] {
+    [x + (w - t) / 2., y + (t - w) / 2., t, w]
 }
 /// The thing drawn inside of an anchor or a group: what is not its place nor how it is used.
 pub(crate) fn is_drawn(e: &Elem) -> bool {
@@ -124,26 +134,22 @@ pub(crate) fn frame_of<'a>(t: &mut Tree, x: &'a mut Elem) -> Option<&'a mut Elem
     }
     Some(f)
 }
-/// Puts that box in a frame, which stays lying if it was.
+/// Puts that box in a frame: it is always that of before turning it.
 pub(crate) fn set_frame(f: &mut Elem, [x, y, w, t]: [f64; 4]) -> Option<()> {
-    let e = f.child("ext")?;
-    let n = |k: &str| e.attr(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.);
-    let (ow, ot) = (n("cx"), n("cy"));
-    // Some programs give the box as it is seen and others as it was before turning it.
-    let swapped = lying(f) && ow > 0. && ot > 0. && w > 0. && t > 0. && ((ow / ot).ln() - (t / w).ln()).abs() < ((ow / ot).ln() - (w / t).ln()).abs();
-    let (x, y, w, t) = if swapped { (x + (w - t) / 2., y + (t - w) / 2., t, w) } else { (x, y, w, t) };
     let off = f.child_mut("off")?;
     off.set_attr("x", &emu(x).to_string());
     off.set_attr("y", &emu(y).to_string());
     set_size(f.child_mut("ext")?, w, t);
     Some(())
 }
-/// Writes an anchor in the element that has it, whatever kind it was.
-pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet) {
+/// Writes an anchor in the element that has it, whatever kind it was. `x` is what is drawn, if it is
+/// not there yet.
+pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: Option<&Elem>) {
     let pre = prefix(e);
-    let [x, y, w, al] = bbox(h, a);
+    let side = x.or(e.elems().find(|e| is_drawn(e))).is_some_and(lies);
+    let [x, y, w, al] = if side { on_its_side(bbox(h, a)) } else { bbox(h, a) };
     let (p, q) = match a {
-        Anchor::TwoCell(p, q) => (*p, *q),
+        Anchor::TwoCell(p, q) if !side => (*p, *q),
         _ => (point(h, x, y), point(h, x + w, y + al)),
     };
     e.children.retain(|c| !matches!(c, Child::E(e) if ["from", "to", "pos", "ext"].iter().any(|k| e.is(k))));
@@ -168,6 +174,7 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
         let [x, y, w, al] = to;
         match e.local() {
             "twoCellAnchor" => {
+                let [x, y, w, al] = if e.elems().find(|e| is_drawn(e)).is_some_and(lies) { on_its_side(to) } else { to };
                 set_corner(e.child_mut("from")?, &point(h, x, y))?;
                 set_corner(e.child_mut("to")?, &point(h, x + w, y + al))?;
             }
@@ -315,7 +322,7 @@ impl Editor {
                 let hold = if matches!(o.content, Content::Slicer(_)) && hold == Hold::Cells { Hold::Moves } else { hold };
                 let new = Anchor::like(hold, h, bbox(h, &o.anchor));
                 let mut e = std::mem::replace(anchor(t, o.n).ok_or("este objeto no se puede cambiar")?, Elem::new(0, ""));
-                put_anchor(t, &mut e, &new, h);
+                put_anchor(t, &mut e, &new, h, None);
                 if let Some(x) = anchor(t, o.n) {
                     *x = e;
                 }

@@ -66,7 +66,7 @@ impl Editor {
                     g.children.extend(inside.into_iter().map(Child::E));
                     let mut e = t.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\"><xdr:clientData/></xdr:twoCellAnchor>"));
                     let new = Anchor::like(front.anchor.hold(), h, all);
-                    put_anchor(t, &mut e, &new, h);
+                    put_anchor(t, &mut e, &new, h, None);
                     let at = e.children.len() - 1;
                     e.children.insert(at, Child::E(g));
                     *anchor(t, front.n).ok_or(bad)? = e;
@@ -215,7 +215,7 @@ fn apart(t: &mut Tree, g: &Elem, [gx, gy, gw, gh]: [f64; 4], hold: crate::object
         }
         let pre = prefix(&x);
         let mut e = t.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\"/>"));
-        put_anchor(t, &mut e, &Anchor::like(hold, h, to), h);
+        put_anchor(t, &mut e, &Anchor::like(hold, h, to), h, Some(&x));
         let client = if pre == "xdr:" { t.new("xdr:clientData") } else { t.from_text(&format!("<xdr:clientData xmlns:xdr=\"{DML}/spreadsheetDrawing\"/>")) };
         e.children.push(Child::E(x));
         e.children.push(Child::E(client));

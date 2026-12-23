@@ -705,11 +705,14 @@ impl Xlsx {
         for h in &n.children {
             match &*h.name {
                 "t" => {
-                    t.push_str(&h.text);
-                    runs.push((h.text.clone(), None));
+                    let mut x = h.text.clone();
+                    ooxml::unescape(&mut x);
+                    t.push_str(&x);
+                    runs.push((x, None));
                 }
                 "r" => {
-                    let x = h.child("t").map(|x| x.text.clone()).unwrap_or_default();
+                    let mut x = h.child("t").map(|x| x.text.clone()).unwrap_or_default();
+                    ooxml::unescape(&mut x);
                     t.push_str(&x);
                     let style = h.child("rPr").map(|p| {
                         format = true;
@@ -1024,6 +1027,7 @@ impl Xlsx {
                         t.push_str(&x.text);
                     }
                 });
+                ooxml::unescape(&mut t);
                 let author = c.num::<usize>("authorId").and_then(|i| authors.get(i)).cloned().unwrap_or_default();
                 d.comments.insert(p, (author, t));
             }
@@ -1366,7 +1370,11 @@ impl Xlsx {
         }
         t.push_str("</table:table>");
         if let Some(e) = w.child("scenarios") {
-            t.push_str(&super::scenarios::odf(e, name, &mut self.table_names));
+            let tables = super::scenarios::odf(e, name, &mut self.table_names);
+            if !tables.is_empty() && !self.auto.contains("\"ta_scenario\"") {
+                self.auto.push_str("<style:style style:name=\"ta_scenario\" style:family=\"table\"><style:table-properties table:display=\"false\"/></style:style>");
+            }
+            t.push_str(&tables);
         }
         if self.tables.is_empty() {
             self.tables = t;
@@ -1526,7 +1534,12 @@ impl Xlsx {
                                 while p2 > 0 {
                                     match l.next()? {
                                         Ev::Open => match l.name() {
-                                            b"v" => c.v = l.text_until_end()?,
+                                            b"v" => {
+                                                c.v = l.text_until_end()?;
+                                                if c.t == b'r' {
+                                                    ooxml::unescape(&mut c.v);
+                                                }
+                                            }
                                             b"f" => {
                                                 let kind = l.attr_bool(b"t").map(|t| t.to_vec());
                                                 let si = l.attr_num::<u32>("si");
@@ -2284,6 +2297,13 @@ impl Xlsx {
                 }
                 _ => continue,
             };
+            let ((x, y), (w, h), end) = match turn_of(a) {
+                // Excel says the cells of what lies on its side as if it had been turned a quarter. And
+                // where it ends is not said: LibreOffice fits the rows again, and would deform it.
+                Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !as_it_is(a, w - h) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
+                Some(_) => ((x, y), (w, h), None),
+                None => ((x, y), (w, h), end),
+            };
             // What a group or a SmartArt has, one by one.
             let anchored = |n: Node| {
                 let mut a = Node::default();
@@ -2725,6 +2745,20 @@ fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f
         done = end;
     }
     x + (c.saturating_sub(done)) as f64 * default
+}
+/// Whether the cells of a shape are those of before turning it, as our versions before 0.5.1 said
+/// them: then they are wide when it is wide. `wider` is how much wider than tall they are.
+fn as_it_is(a: &Node, wider: f64) -> bool {
+    let size = || {
+        let e = a.child("sp").or(a.child("cxnSp"))?.child("spPr")?.child("xfrm")?.child("ext")?;
+        Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)
+    };
+    size().is_some_and(|d| d * wider > 0.)
+}
+/// How much a shape of a drawing is turned, in degrees, if it is.
+fn turn_of(a: &Node) -> Option<f64> {
+    let x = a.child("sp").or(a.child("cxnSp"))?;
+    Some(x.child("spPr")?.child("xfrm")?.num::<f64>("rot")? / 60_000.).filter(|r| r.is_finite() && *r != 0.)
 }
 /// Rows with a height of their own, to know where what floats falls.
 struct RowHeights {
