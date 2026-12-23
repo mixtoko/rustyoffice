@@ -7,6 +7,9 @@ use document::{Paragraph, PropC, RunContent};
 use render::bidi;
 use std::sync::Arc;
 
+/// A list marker comes from no paragraph and is not spell checked.
+const MARKER: SourcePos = SourcePos { p: 0, begin: 0, fixed: false, brk: false, lang: document::lang::NO_PROOFING };
+
 /// Levels of a paragraph, one per byte of `Paragraph::logical`.
 #[derive(Clone, Debug)]
 pub(crate) struct ParaBidi {
@@ -80,7 +83,7 @@ impl Engine<'_> {
     /// The text of a list marker, in the direction of its paragraph.
     pub(crate) fn mark_text(&mut self, p: &Paragraph, s: &str, prop: &Arc<PropC>, v: &mut Vec<Atom>) {
         if self.bidi.is_none() {
-            return self.text(s, prop, SourcePos::default(), v);
+            return self.text(s, prop, MARKER, v);
         }
         let (_, levels) = bidi::levels(s, Some(p.prop.rtl));
         let mut from = 0;
@@ -90,7 +93,7 @@ impl Engine<'_> {
             while to < s.len() && (levels[to] == l || !s.is_char_boundary(to)) {
                 to += 1;
             }
-            self.text_level(&s[from..to], prop, SourcePos::default(), l, v);
+            self.text_level(&s[from..to], prop, MARKER, l, v);
             from = to;
         }
     }
