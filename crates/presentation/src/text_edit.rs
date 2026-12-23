@@ -736,7 +736,7 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                 }
                 // An indent of the previous level's own no longer applies.
                 if let Some(left) = ppr.attr("marL").map(|m| m.parse::<i64>().unwrap_or(0)) {
-                    let left = if has_bullet > 0 { 342_900 + 457_200 * n as i64 } else { (left + 457_200 * (n as i64 - level as i64)).max(0) };
+                    let left = if has_bullet > 0 { 342_900 + 457_200 * n as i64 } else { left.saturating_add(457_200 * (n as i64 - level as i64)).clamp(0, 51_206_400) };
                     ppr.set_attr("marL", &left.to_string());
                 }
             }

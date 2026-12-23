@@ -142,6 +142,7 @@ struct Xlsx {
     images: Vec<(String, Vec<u8>)>,
     /// Where each picture of the XLSX is in `images`: the same one many times is one file.
     written: HashMap<String, Option<usize>>,
+    clearing: render::look::Clearing,
     /// Pictures on the sheets.
     placed: usize,
     /// Which SVG can be read.
@@ -2457,10 +2458,16 @@ impl Xlsx {
                     if img.external {
                         continue;
                     }
-                    let images = &mut self.images;
-                    let at = *self.written.entry(img.target.to_ascii_lowercase()).or_insert_with(|| {
-                        let ext = img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase();
-                        images.push((format!("Pictures/imagen{}.{ext}", images.len() + 1), q.part(&img.target).ok()?));
+                    let look = blip.map(ooxml::picture::Look::of).unwrap_or_default();
+                    let (images, clearing) = (&mut self.images, &mut self.clearing);
+                    let key = img.target.to_ascii_lowercase() + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
+                    let at = *self.written.entry(key).or_insert_with(|| {
+                        let (mut b, mut ext) = (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase());
+                        // There the transparent colour of a picture can only be gone already.
+                        if let Some(p) = look.clear.and_then(|c| clearing.of(&b, c)) {
+                            (b, ext) = (p, "png".into());
+                        }
+                        images.push((format!("Pictures/imagen{}.{ext}", images.len() + 1), b));
                         Some(images.len() - 1)
                     });
                     let Some((name, bytes)) = at.and_then(|i| self.images.get(i)) else {
@@ -2468,7 +2475,7 @@ impl Xlsx {
                         continue;
                     };
                     self.placed += 1;
-                    let mut seen = blip.map(ooxml::picture::Look::of).unwrap_or_default().odf();
+                    let mut seen = look.odf();
                     let crop = pic.child("blipFill").map(ooxml::picture::crop_of).unwrap_or_default();
                     if let Some((w, h)) = Some(crop).filter(|c| *c != [0.; 4]).and_then(|_| super::natural(bytes)) {
                         let v = |i: usize, all: f64| cm(crop[i] as f64 * all);

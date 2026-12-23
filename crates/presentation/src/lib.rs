@@ -358,7 +358,9 @@ pub struct Cache {
     images: HashMap<String, Option<Arc<Vec<u8>>>>,
     charts: Charts,
     default: Option<Node>,
-    tables: Option<Node>,
+    tables: Option<Arc<Node>>,
+    /// The table styles that the file only names, once a table uses them.
+    known: table::Known,
     own_fonts: embedded::Table,
     /// The glows and soft edges already made.
     effects: effects::Made,
@@ -390,7 +392,8 @@ pub(crate) struct Engine<'a> {
     pub finds_size: bool,
     warnings: BTreeSet<String>,
     default: Option<Node>,
-    tables: Option<Node>,
+    tables: Option<Arc<Node>>,
+    known: table::Known,
     /// Slides there are, and whether some text said it.
     pub total: usize,
     pub counted: bool,
@@ -414,10 +417,10 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), finds_size: false, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), finds_size: false, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
-        (c.parts, c.images, c.charts, c.own_fonts, c.effects) = (self.parts, self.images, self.charts, self.own_fonts, self.effects);
+        (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
         c.counted |= self.counted;
         c.named |= self.named;
         self.warnings
@@ -1360,7 +1363,7 @@ impl Reader {
     }
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
-        let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
+        let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok()).map(Arc::new);
         let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
         Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), page: None, first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], every: false, total: 0 }
     }

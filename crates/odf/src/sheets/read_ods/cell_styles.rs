@@ -78,9 +78,15 @@ fn shown_date(text: &str, value: &str, date1904: bool) -> Option<String> {
         return None;
     }
     let v = value.parse::<f64>().ok().filter(|v| *v >= 0.)?;
+    // Only those with the same marks are tried: there may be hundreds of thousands of cells.
+    fn marks_of(s: &str) -> impl Iterator<Item = u8> + '_ {
+        s.bytes().filter(|b| matches!(b, b'/' | b'-' | b'.' | b':'))
+    }
     let same = |code: &str| ooxml::format::format_value(v, code, date1904).text == t;
-    let both = DATES.iter().flat_map(|d| TIMES[..2].iter().map(move |h| format!("{d} {h}")));
-    DATES.iter().chain(&TIMES).map(|c| c.to_string()).chain(both).find(|c| same(c))
+    let Some((day, hour)) = t.split_once(' ') else {
+        return DATES.iter().chain(&TIMES).find(|c| marks_of(c).eq(marks_of(t)) && same(c)).map(|c| c.to_string());
+    };
+    DATES.iter().filter(|c| marks_of(c).eq(marks_of(day))).flat_map(|d| TIMES[..2].iter().filter(|h| marks_of(h).eq(marks_of(hour))).map(move |h| format!("{d} {h}"))).find(|c| same(c))
 }
 
 impl Ods {

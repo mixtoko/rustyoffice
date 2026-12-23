@@ -871,6 +871,10 @@ mod tests {
         assert_eq!(t("'Año ''26'!#REF!&\"x!#REF!\""), "of:=#REF!&\"x!#REF!\"");
         assert_eq!(t("SUM(#REF!A1:B2)+#REF!$C$3"), "of:=SUM(#REF!)+#REF!");
         assert_eq!(t("Datos!A1&\"é\""), "of:=[$Datos.A1]&\"é\"");
+        // Long, and made to be looked at again from every letter.
+        for s in ["'", "a", "é", "a'", "_!", "'!"] {
+            let _ = to_odf(&s.repeat(200_000 / s.len()), 0, 0);
+        }
         assert_eq!(t("'It''s'!A1"), "of:=[$'It''s'.A1]");
         assert!(to_odf("Tabla1[Col]", 0, 0).is_err());
         assert!(to_odf("[1]Hoja1!A1", 0, 0).is_err());

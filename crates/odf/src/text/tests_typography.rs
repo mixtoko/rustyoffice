@@ -150,7 +150,7 @@ fn picture_look_through_odt() {
         });
         v
     };
-    let want = Look { bright: 0.2, contrast: -0.1, tone: Tone::Grey, alpha: 0.6 };
+    let want = Look { bright: 0.2, contrast: -0.1, tone: Tone::Grey, alpha: 0.6, clear: None };
     for crop in [[0.; 4], [0.25, 0., 0., 0.5]] {
         let mut e = Editor::blank();
         let s = (e.start(), e.start());
@@ -172,6 +172,15 @@ fn picture_look_through_odt() {
         assert!((look.bright - want.bright).abs() < 0.003 && Look { bright: want.bright, ..*look } == want, "{look:?}");
         assert!(clip.iter().zip(crop).all(|(a, b)| (a - b).abs() < 0.01), "{clip:?}");
     }
+}
+#[test]
+fn a_transparent_colour_goes_to_odt() {
+    let mut e = Editor::blank();
+    let s = e.insert_image((e.start(), e.start()), crate::two_pixels(), "png", 100, 50).unwrap();
+    let x = e.object_at(e.start()).unwrap();
+    e.set_picture_look(s, x, ooxml::picture::Look { clear: Some([255; 3]), ..Default::default() }).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    assert_eq!(crate::first_pixels(&o.bytes), [0], "and the one with its colour is not there");
 }
 #[test]
 fn margins_of_cells_turned_text_and_forms_of_a_date() {

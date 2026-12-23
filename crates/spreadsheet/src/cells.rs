@@ -298,12 +298,14 @@ impl Editor {
         Ok(to)
     }
     /// Computes again what changes by itself (the time, random numbers), what has no result yet,
-    /// and whatever uses it. It is not an edit: there is nothing to undo.
+    /// and whatever uses it. It is not an edit: there is nothing to undo. But if what was waiting, or
+    /// everything, has another result now, the workbook can be saved with it.
     pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
         const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
         self.wait_graph(l);
         let (mut start, all) = self.take_late();
         start.retain(|p| l.sheets.get(p.0).is_some_and(|h| h.formula_at(p.1, p.2).is_some()));
+        let owed = all || !start.is_empty();
         for (i, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
                 let (f, c) = (*f, *c as u32);
@@ -322,8 +324,12 @@ impl Editor {
         what.light_sort();
         what.dedup();
         let asked = std::mem::replace(&mut self.computing, true);
-        self.recompute(l, &what, &mut vec![]);
+        let mut changed = vec![];
+        self.recompute(l, &what, &mut changed);
         self.computing = asked;
+        if owed && !changed.is_empty() {
+            self.unsaved();
+        }
         Ok(())
     }
 

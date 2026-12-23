@@ -2,6 +2,7 @@
 //! honour, so its colours and borders are written in the cells, next to the name of the style;
 //! coming back, what the style already says is taken out of them.
 use super::model::*;
+use ooxml::table_styles::Place;
 use ooxml::theme::Theme;
 use ooxml::xml::Node;
 
@@ -18,34 +19,17 @@ pub const FLAGS: [(&str, &str); 6] = [("firstRow", "use-first-row-styles"), ("la
 
 /// Look of the cell from `(f, c)` up to `(ff, cf)`, not included, of a table of `size`.
 pub fn look(style: &Node, t: &Theme, on: &[bool; 6], size: (usize, usize), (f, c): (usize, usize), (ff, cf): (usize, usize)) -> CellLook {
-    let [first_row, last_row, band_row, first_col, last_col, band_col] = *on;
-    let (pf, uf, pc, uc) = (first_row && f == 0, last_row && f + 1 == size.0, first_col && c == 0, last_col && c + 1 == size.1);
-    // From strongest to weakest.
-    let names = [
-        (pf && pc, "nwCell"),
-        (pf && uc, "neCell"),
-        (uf && pc, "swCell"),
-        (uf && uc, "seCell"),
-        (pf, "firstRow"),
-        (uf, "lastRow"),
-        (pc, "firstCol"),
-        (uc, "lastCol"),
-        (band_row && !pf && !uf, if (f - (first_row && f > 0) as usize).is_multiple_of(2) { "band1H" } else { "band2H" }),
-        (band_col && !pc && !uc, if (c - (first_col && c > 0) as usize).is_multiple_of(2) { "band1V" } else { "band2V" }),
-        (true, "wholeTbl"),
-    ];
-    let parts: Vec<&Node> = names.iter().filter(|n| n.0).filter_map(|n| style.child(n.1)).collect();
+    let place = Place { row: f, col: c, row_end: ff, col_end: cf, rows: size.0, cols: size.1, on: *on };
+    let parts: Vec<&Node> = place.parts(style).into_iter().map(|p| p.1).collect();
     let rgb = |n: &Node| t.color_alpha(n, None).map(|(rgb, a)| Color { rgb, alpha: a as f32 });
     let mut o = CellLook::default();
     for p in &parts {
         let Some(s) = p.child("tcStyle").filter(|_| o.fill.is_none()) else { continue };
         o.fill = s.path(&["fill", "solidFill"]).and_then(rgb).map(Fill::Solid).or_else(|| s.child("fill")?.child("noFill").map(|_| Fill::Nothing)).or_else(|| s.child("fillRef").filter(|r| r.attr("idx") != Some("0")).and_then(rgb).map(Fill::Solid));
     }
-    let sides = [("left", "insideV", c == 0), ("right", "insideV", cf >= size.1), ("top", "insideH", f == 0), ("bottom", "insideH", ff >= size.0)];
-    for (k, (outside, inside, border)) in sides.into_iter().enumerate() {
-        o.borders[k] = parts.iter().find_map(|p| {
-            let b = p.path(&["tcStyle", "tcBdr"])?;
-            let q = if border || !p.is("wholeTbl") { b.child(outside).or(if border { None } else { b.child(inside) }) } else { b.child(inside) }?;
+    for (k, border) in o.borders.iter_mut().enumerate() {
+        *border = parts.iter().find_map(|p| {
+            let q = place.line(p, k)?;
             let l = |color, width| Line { color, width, ..Default::default() };
             match (q.child("ln"), q.child("lnRef")) {
                 (Some(n), _) if n.child("noFill").is_some() => Some(l(None, 0)),
@@ -59,6 +43,28 @@ pub fn look(style: &Node, t: &Theme, on: &[bool; 6], size: (usize, usize), (f, c
     o.color = letters.iter().find_map(|s| rgb(s).or_else(|| rgb(s.child("fontRef")?)));
     o.bold = letters.iter().find_map(|s| s.attr("b")).map(|b| b == "on");
     o
+}
+/// What is seen of a cell over the background of its table, which ODF does not have: the part of
+/// it that falls behind the cell, tinged by a fill that lets it through.
+pub fn over(cell: Option<Fill>, back: &Fill, table: &Rect, own: &Rect) -> Option<Fill> {
+    let front = match &cell {
+        None | Some(Fill::Nothing) => None,
+        Some(Fill::Solid(c)) if c.alpha < 1. => Some(*c),
+        _ => return cell,
+    };
+    let tinged = |b: Color| {
+        let Some(c) = front else { return b };
+        Color { rgb: ooxml::theme::mix(b.rgb, c.rgb, c.alpha as f64), alpha: c.alpha + b.alpha * (1. - c.alpha) }
+    };
+    Some(match back {
+        Fill::Solid(b) => Fill::Solid(tinged(*b)),
+        Fill::Gradient(g) => {
+            let mut g = g.section(table, own);
+            g.stops.iter_mut().for_each(|s| s.1 = tinged(s.1));
+            Fill::Gradient(g)
+        }
+        _ => return cell,
+    })
 }
 /// Takes out of a cell what its style already gives.
 pub fn strip(ce: &mut Cell, l: &CellLook) {
@@ -106,5 +112,5 @@ pub fn each_letter(b: &mut Body, mut f: impl FnMut(&mut Char)) {
 }
 /// The definition of a style of a file, or of those every program knows.
 pub fn definition(id: &str, own: Option<&Node>) -> Option<Node> {
-    own.and_then(|t| t.all_items("tblStyle").find(|s| s.attr("styleId") == Some(id))).cloned().or_else(|| ooxml::table_styles::known(id))
+    own.and_then(|t| t.all_items("tblStyle").find(|s| s.attr("styleId").is_some_and(|s| s.eq_ignore_ascii_case(id)))).cloned().or_else(|| ooxml::table_styles::known(id))
 }
