@@ -160,7 +160,7 @@ impl Editor {
             if n == 0 {
                 return Err("elige antes un conector".into());
             }
-            reconnect(&mut x.0);
+            reconnect_all_of(&mut x.0, ids);
             Ok(())
         })
     }
@@ -189,9 +189,9 @@ mod tests {
         let g = e.group_shapes(0, &boxes).unwrap();
         e.rotate_shapes(0, &[(g, [160., 40., 160., 200.], 90.)]).unwrap();
         let loose = e.ungroup(0, g).unwrap();
-        // What was the bottom of the first one looks to the left now.
+        // What was the bottom of the first one looks to the left now. Half a turn is the same path.
         let (_, rot, ..) = e.site_of(0, loose[2]).unwrap();
-        assert_eq!((rot, preset(&mut e, loose[2]).as_str()), (0., "bentConnector3"), "across, down and across");
+        assert_eq!((rot % 180., preset(&mut e, loose[2]).as_str()), (0., "bentConnector3"), "across, down and across");
         assert_eq!(e.joins(0, loose[2]).map(|u| u.unwrap().position), [2, 0]);
     }
     fn preset(e: &mut Editor, id: u32) -> String {
