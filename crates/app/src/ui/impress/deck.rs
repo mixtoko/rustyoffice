@@ -50,6 +50,8 @@ pub(in crate::ui) enum DeckCmd {
     GoTo,
     /// Takes the picked slides to the start or the end.
     MoveTo(bool),
+    /// The picked slides one place back (`true`) or on.
+    MoveOne(bool),
 }
 pub(super) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
@@ -200,12 +202,17 @@ impl App {
             DeckCmd::Shapes => self.open_shape_search(),
             DeckCmd::Properties => self.open_slide_properties(),
             DeckCmd::GoTo => self.open_go_to_slide(),
-            DeckCmd::MoveTo(start) => {
+            DeckCmd::MoveTo(back) | DeckCmd::MoveOne(back) => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
                     let p = v.picked();
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let gap = if start { 0 } else { e.num() };
+                    let gap = match (c, back) {
+                        (DeckCmd::MoveOne(_), true) => p[0].saturating_sub(1),
+                        (DeckCmd::MoveOne(_), false) => p[p.len() - 1] + 2,
+                        (_, true) => 0,
+                        (_, false) => e.num(),
+                    };
                     let at = e.move_slides(&p, gap)?;
                     v.extra.picked = if p.len() > 1 { (at..at + p.len()).collect() } else { vec![] };
                     v.go_to(at)

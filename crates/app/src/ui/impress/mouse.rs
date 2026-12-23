@@ -247,6 +247,9 @@ impl App {
         let (v, _) = self.slides_view()?;
         if inside(s.panel, x, y) {
             v.panel_focus = true;
+            // The keys are for the slides from now on, also when it is the one in view.
+            v.leave_text();
+            v.sel.clear();
             if let Some(i) = v.thumb_at(x, y) {
                 if let Err(e) = v.pick(i, m) {
                     self.notify(e);
@@ -594,7 +597,7 @@ impl App {
             return r;
         }
         // In the sorter, Ctrl shortcuts (new slide, duplicate) still work.
-        if let Some(r) = self.mode_key(k) {
+        if let Some(r) = self.mode_key(k, m) {
             if r || !m.ctrl {
                 return r;
             }
@@ -707,6 +710,10 @@ impl App {
             }
             return true;
         }
+        if v.panel_focus && self.slides_by_key(k, m) {
+            return true;
+        }
+        let Some((v, _)) = self.slides_view() else { return false };
         let n = v.num();
         let i = v.current;
         let go_to = match k {

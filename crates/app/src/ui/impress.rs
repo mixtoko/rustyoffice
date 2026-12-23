@@ -526,6 +526,14 @@ impl SlidesView {
         let e = self.editor.as_mut().ok_or("no hay cambios")?;
         catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
     }
+    /// The same to save: what comes after is another step to undo, and the cursor stays where it was.
+    pub(super) fn bytes_to_save(&mut self) -> Result<Vec<u8>, String> {
+        self.sync_notes();
+        if let Some(e) = &mut self.editor {
+            e.close_group();
+        }
+        self.bytes_while_typing()
+    }
     pub(super) fn leave_text(&mut self) {
         self.text = None;
         if let Some(e) = &mut self.editor {
@@ -1143,6 +1151,10 @@ impl App {
                 self.undo_slides(a == Action::Redo);
             }
             Action::Copy | Action::Cut => return self.copy_slides(a == Action::Cut),
+            Action::All if self.slides().is_some_and(|v| v.on_slides()) => {
+                let v = self.slides()?;
+                v.extra.picked = (0..v.num()).collect();
+            }
             Action::All => {
                 // Just opened, there is no editor yet.
                 if let Err(e) = self.load_slides() {

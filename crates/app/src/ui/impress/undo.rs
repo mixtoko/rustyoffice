@@ -11,6 +11,38 @@ fn changed_until(old: &str, new: &str) -> Option<usize> {
     Some(new.len() - tail)
 }
 
+use presentation::edit::MASTER;
+
+impl SlidesView {
+    /// After undoing or redoing: the slides that were chosen still are, wherever they went, and
+    /// what changed is in view. `before`: the versions of the slides, which go with them.
+    fn follow_undo(&mut self, before: &[u64], picked: Vec<usize>, typing: bool) -> Result<(), String> {
+        let Some(e) = &self.editor else { return Ok(()) };
+        let (n, was) = (e.num(), self.current);
+        let now = e.versions();
+        if was >= MASTER || n == 0 {
+            return Ok(());
+        }
+        let at = |i: usize| before.get(i).and_then(|v| now[..n].iter().position(|x| x == v));
+        self.extra.picked = picked.into_iter().filter_map(at).collect();
+        if typing {
+            return Ok(());
+        }
+        let to = match at(was) {
+            // Untouched: if another one was changed or came back, that one.
+            Some(i) => now[..n].iter().position(|v| !before.contains(v)).unwrap_or(i),
+            None => was.min(n - 1),
+        };
+        if to != was {
+            self.go_to(to)?;
+        }
+        if !self.extra.picked.contains(&self.current) {
+            self.extra.picked.clear();
+        }
+        Ok(())
+    }
+}
+
 impl App {
     pub(super) fn undo_slides(&mut self, redo: bool) {
         self.with_slides(|v, _| {
@@ -21,6 +53,7 @@ impl App {
             v.extra.notes_pending.1.clear();
             v.leave_text();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let (shown, picked) = (e.versions(), v.extra.picked.clone());
             let before = text.as_ref().and_then(|t| e.lines_of(i, t.body)).map(|p| p.join("\n"));
             let done = e.undo(redo);
             if let (Some(t), Some(before)) = (&mut text, before) {
@@ -55,6 +88,8 @@ impl App {
             if !done {
                 return Err(if redo { "No hay nada que rehacer" } else { "No hay nada que deshacer" }.into());
             }
+            let typing = v.text.is_some() || v.notes_field.is_some();
+            v.follow_undo(&shown, picked, typing)?;
             v.clamp_scroll();
             Ok(())
         });
@@ -111,5 +146,121 @@ mod tests {
         b.app.key(Key::End, Mods::default(), None);
         write(&mut b, "s");
         assert_eq!(b.app.slides().unwrap().notes_field.as_ref().unwrap().text, "notes");
+    }
+
+    const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false };
+    const SHIFT: Mods = Mods { ctrl: false, shift: true, alt: false };
+    /// Five slides, with the panel answering the keys on the second.
+    fn five() -> Bench {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        for _ in 0..4 {
+            b.app.key(Key::Char('m'), CTRL, Some("m"));
+        }
+        b.paint();
+        thumb(&mut b, 1);
+        b
+    }
+    fn thumb(b: &mut Bench, i: usize) {
+        let s = b.app.slides().unwrap().position;
+        let (x, y) = (s.panel[0] + s.panel[2] / 2., s.panel[1] + 10. + (i as f32 + 0.4) * s.step - b.app.slides().unwrap().scroll_off);
+        b.app.move_to(x, y);
+        b.app.press(x, y, Mods::default(), 1);
+        b.app.release(x, y);
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().current, i);
+    }
+    fn order(b: &mut Bench) -> Vec<u64> {
+        let v = b.app.slides().unwrap();
+        (0..v.num()).map(|i| v.show(i)).collect()
+    }
+
+    #[test]
+    fn slides_picked_with_the_keys_follow_the_undo() {
+        let mut b = five();
+        let was = order(&mut b);
+        b.app.key(Key::Down, SHIFT, None);
+        b.app.key(Key::Down, SHIFT, None);
+        assert_eq!(b.app.slides().unwrap().picked(), [1, 2, 3]);
+        b.app.key(Key::Up, SHIFT, None);
+        assert_eq!(b.app.slides().unwrap().picked(), [1, 2]);
+        let both = Mods { ctrl: true, shift: true, alt: false };
+        b.app.key(Key::Down, both, None);
+        assert_eq!(order(&mut b), [was[0], was[3], was[1], was[2], was[4]]);
+        b.app.key(Key::Up, both, None);
+        b.app.key(Key::Up, both, None);
+        assert_eq!(order(&mut b), [was[1], was[2], was[0], was[3], was[4]]);
+        assert_eq!(b.app.slides().unwrap().picked(), [0, 1]);
+        // Undone, the same two are the ones picked: deleting takes them and no others.
+        b.app.make(Action::Undo);
+        assert_eq!(b.app.slides().unwrap().picked(), [1, 2]);
+        b.app.key(Key::Delete, Mods::default(), None);
+        assert_eq!(order(&mut b), [was[0], was[3], was[4]]);
+        // In the panel, everything is all the slides.
+        b.app.make(Action::All);
+        assert_eq!(b.app.slides().unwrap().picked(), [0, 1, 2]);
+    }
+
+    #[test]
+    fn undo_shows_the_slide_it_changes() {
+        let mut b = five();
+        write(&mut b, "x");
+        b.app.key(Key::Tab, Mods::default(), None);
+        write(&mut b, "Changed");
+        b.app.key(Key::Esc, Mods::default(), None);
+        thumb(&mut b, 4);
+        b.app.make(Action::Undo);
+        assert_eq!(b.app.slides().unwrap().current, 1);
+        thumb(&mut b, 3);
+        b.app.make(Action::Redo);
+        assert_eq!(b.app.slides().unwrap().current, 1);
+    }
+
+    #[test]
+    fn a_click_in_the_panel_gives_the_keys_to_the_slides() {
+        let mut b = five();
+        b.app.make(Action::Impress(Op::Shape(0)));
+        b.paint();
+        let shapes = b.app.slides().unwrap().shapes().len();
+        thumb(&mut b, 1);
+        b.app.key(Key::Delete, Mods::default(), None);
+        assert_eq!(b.app.slides().unwrap().num(), 4);
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().shapes().len(), shapes);
+    }
+
+    #[test]
+    fn saving_leaves_the_cursor_where_it_was() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        write(&mut b, "one\ntwo");
+        b.app.key(Key::Up, Mods::default(), None);
+        b.app.key(Key::Home, Mods::default(), None);
+        let id = b.app.tabs[b.app.current].id;
+        let p = testdir::shared_file("saving-leaves-the-cursor.pptx");
+        b.app.save_to(id, p);
+        assert!(!b.app.tabs[b.app.current].is_modified());
+        write(&mut b, "x");
+        let v = b.app.slides().unwrap();
+        let (t, i) = (v.text.clone().expect("still typing"), v.current);
+        assert_eq!(v.editor.as_mut().unwrap().lines_of(i, t.body).unwrap(), ["xone", "two"]);
+        // What was typed before saving is another step.
+        b.app.make(Action::Undo);
+        assert!(!b.app.tabs[b.app.current].is_modified());
+        // The notes too.
+        let n = b.app.slides().unwrap().position.notes;
+        b.app.move_to(n[0] + 40., n[1] + 20.);
+        b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+        b.app.release(n[0] + 40., n[1] + 20.);
+        write(&mut b, "ab");
+        b.app.key(Key::Left, Mods::default(), None);
+        b.app.make(Action::Save);
+        assert!(!b.app.tabs[b.app.current].is_modified());
+        write(&mut b, "x");
+        assert_eq!(b.app.slides().unwrap().notes_field.as_ref().unwrap().text, "axb");
+        assert!(b.app.tabs[b.app.current].is_modified());
     }
 }
