@@ -35,10 +35,14 @@ pub struct Changes {
     pub dynamic: u32,
     /// Relationship to its drawing, if it is new.
     pub drawing: Option<String>,
+    /// Its rows are not in the part, but here, and what has been done to them.
+    pub(crate) moved: Option<crate::later::Moved>,
+    /// The part has, or will have with `cells`, the result of all its formulas.
+    pub(crate) results: bool,
 }
 impl Changes {
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none()
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none()
     }
 }
 
@@ -539,6 +543,8 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
             Ok(())
         },
         |f, pre, o| {
+            let later = k.moved.as_ref().map(|m| m.rows(h)).transpose()?;
+            let f = later.as_deref().unwrap_or(f);
             if k.cells.is_empty() && k.rows.is_empty() {
                 o.push_str(f);
                 return Ok(());

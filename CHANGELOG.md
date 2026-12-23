@@ -120,7 +120,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Changed
 - **Inserting and removing rows and columns in big sheets is three to four times faster**, and renaming, moving and copying a sheet,
-  five to eight, also with filters, tables, conditional formats, notes and charts.
+  five to eight, also with filters, tables, conditional formats, notes and charts. The rows of the file are now written only when
+  saving, which halves again what inserting, removing and renaming take, with a third less memory.
 
 ## [0.5.2-alpha] - 2026-12-23
 

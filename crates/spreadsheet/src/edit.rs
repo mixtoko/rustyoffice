@@ -1487,6 +1487,17 @@ impl Editor {
 
     /// Moves into the package what has been recorded so far.
     pub(crate) fn dump(&mut self, l: &Workbook) -> R<()> {
+        self.prepare_dump(l)?;
+        for i in 0..self.parts.len() {
+            self.write_sheet(l, i)?;
+        }
+        if self.compute {
+            crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
+        }
+        Ok(())
+    }
+    /// What goes before writing the sheets: the parts of what is over them.
+    pub(crate) fn prepare_dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
         self.sync_tables(l)?;
         self.sync_books(l)?;
@@ -1502,28 +1513,27 @@ impl Editor {
             }
         }
         self.sync_axes(l);
-        for i in 0..self.parts.len() {
-            if self.k[i].empty() {
-                continue;
-            }
-            if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
-                self.mark_fresh(i, &l.sheets[i]);
-                if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
-                    self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
-                }
-            }
-            if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
-                self.free_objects(l, i, |_| true)?;
-            }
-            let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
-            let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
-            self.package.set(&self.parts[i].clone(), n.into_bytes());
-            self.stale.touch(&self.parts[i], &self.k[i]);
-            self.k[i] = Changes::default();
+        Ok(())
+    }
+    /// Moves into its part what has been recorded of a sheet.
+    pub(crate) fn write_sheet(&mut self, l: &Workbook, i: usize) -> R<()> {
+        if self.k[i].empty() || self.put_rows_back(i) {
+            return Ok(());
         }
-        if self.compute {
-            crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
+        if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
+            self.mark_fresh(i, &l.sheets[i]);
+            if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
+                self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
+            }
         }
+        if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
+            self.free_objects(l, i, |_| true)?;
+        }
+        let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
+        let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
+        self.package.set(&self.parts[i].clone(), n.into_bytes());
+        self.stale.touch(&self.parts[i], &self.k[i]);
+        self.k[i] = Changes::default();
         Ok(())
     }
     /// The file with all the changes, already checked.
