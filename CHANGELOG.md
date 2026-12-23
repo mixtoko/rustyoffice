@@ -45,7 +45,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
 - A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
 - Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
-- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
+- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there. Superscripts and the marks of the notes
+  stay at their height, justified paragraphs end where they did, and small letters at the side of a title are a text of their own.
 - `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.
 - A workbook with characters that XML does not allow (U+FFFE and U+FFFF, of a damaged CSV) is saved as an ODS that other programs open.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
