@@ -4128,3 +4128,26 @@ tecla::Espacio	Espai
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, amb la que escriguis; Esc ho deixa.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí no es pot dibuixar: comença dins de la pàgina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per a un gràfic, trieu columnes amb les mateixes files, o files amb les mateixes columnes
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrossega'l al seu lloc i fes clic fora per començar a fer-lo servir
+Barra de desplazamiento	Barra de desplaçament
+Botón de opción	Botó d'opció
+Casilla de verificación	Casella de selecció
+Celda vinculada	Cel·la enllaçada
+Celdas de la lista	Cel·les de la llista
+Control de número	Control de número
+Cuadro de grupo	Quadre de grup
+Cuadro de lista	Quadre de llista
+Editar el control	Edita el control
+Editar el control…	Edita el control…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	En aquesta llista se'n poden triar diversos, i RustyOffice encara no sap canviar-los
+Incremento	Increment
+Incremento por página	Increment per pàgina
+La celda dice VERDADERO o FALSO.	La cel·la diu CERT o FALS.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	La cel·la diu quina del grup està triada: 1, 2, 3…
+La celda dice el número.	La cel·la diu el número.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	La cel·la diu quina línia de la llista està triada: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	La llista és buida: les seves cel·les es trien a Edita el control
+Opción	Opció
+Usar los controles con el teclado	Fes servir els controls amb el teclat
+vacía: ninguna	buida: cap
+Insertar control	Insereix un control

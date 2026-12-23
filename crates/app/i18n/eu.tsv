@@ -4064,3 +4064,26 @@ tecla::Espacio	Zuriunea
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrastatu bere lekura eta egin klik kanpoan erabiltzen hasteko
+Barra de desplazamiento	Korritze-barra
+Botón de opción	Aukera-botoia
+Casilla de verificación	Kontrol-laukia
+Celda vinculada	Estekatutako gelaxka
+Celdas de la lista	Zerrendaren gelaxkak
+Control de número	Zenbaki-kontrola
+Cuadro de grupo	Talde-koadroa
+Cuadro de lista	Zerrenda-koadroa
+Editar el control	Editatu kontrola
+Editar el control…	Editatu kontrola…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Zerrenda honetan bat baino gehiago aukera daiteke, eta RustyOfficek oraindik ez daki aldatzen
+Incremento	Urratsa
+Incremento por página	Orri-urratsa
+La celda dice VERDADERO o FALSO.	Gelaxkak EGIA edo GEZURRA dio.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	Gelaxkak taldeko zein dagoen aukeratuta dio: 1, 2, 3…
+La celda dice el número.	Gelaxkak zenbakia dio.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	Gelaxkak zerrendako zein lerro dagoen aukeratuta dio: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	Zerrenda hutsik dago: gelaxkak Editatu kontrola aukeran hautatzen dira
+Opción	Aukera
+Usar los controles con el teclado	Erabili kontrolak teklatuarekin
+vacía: ninguna	hutsik: bat ere ez
+Insertar control	Txertatu kontrola

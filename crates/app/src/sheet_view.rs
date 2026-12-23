@@ -14,7 +14,7 @@ mod shapes;
 pub mod overlay;
 pub mod spelling;
 pub mod slicers;
-mod controls;
+pub mod controls;
 pub mod timelines;
 mod split;
 mod multi;
@@ -72,8 +72,9 @@ pub struct SheetView {
     pub outline_buttons: Vec<(Rect, OutlineButton)>,
     /// Images and charts in view.
     bboxes: Vec<(Rect, usize)>,
-    /// The controls in view that take a click.
+    /// The controls in view.
     control_boxes: Vec<(Rect, usize)>,
+    pub held: controls::Held,
     /// The selected one.
     pub selected: Option<usize>,
     /// Where it would land when released.
@@ -159,7 +160,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -327,8 +328,11 @@ impl SheetView {
     pub fn reveal_object(&mut self, i: usize) {
         let Some(h) = self.sheet() else { return };
         let Some(o) = h.objects.get(i) else { return };
-        let c = spreadsheet::objects::bbox(&h, &o.anchor);
-        let frozen = self.geo(&h).frozen;
+        self.reveal_box(&h, spreadsheet::objects::bbox(&h, &o.anchor));
+    }
+    /// The same for a box in pixels of the sheet.
+    fn reveal_box(&mut self, h: &spreadsheet::Sheet, c: [f64; 4]) {
+        let frozen = self.geo(h).frozen;
         for (vertical, a, len, begin) in [(false, c[0], c[2], h.width.pos(frozen.1)), (true, c[1], c[3], h.height.pos(frozen.0))] {
             let (pos, vis, _) = self.bar(vertical);
             let a = a - begin;
@@ -816,9 +820,9 @@ impl SheetView {
             if h.rtl {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
-            use spreadsheet::controls::Kind as What;
-            if !paper && matches!(c.kind, What::Check | What::Radio | What::Button) {
+            if !paper {
                 self.control_boxes.push(([x, y, w, hh], k));
+                self.paint_held(k, [x, y, w, hh], o, t);
             }
         }
         if paper {

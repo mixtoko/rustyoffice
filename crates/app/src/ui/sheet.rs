@@ -735,6 +735,9 @@ impl App {
     /// Keys specific to a sheet. Returns whether it was one of them.
     pub(super) fn sheet_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let Some((sheet, r, (_, c))) = self.active() else { return false };
+        if self.control_key(k, m) {
+            return true;
+        }
         if let Some(i) = self.sheet_view().and_then(|v| v.selected) {
             let d = match k {
                 Key::Delete | Key::Backspace => {
@@ -909,6 +912,9 @@ impl App {
             }
             v.extend(self.writer_context());
             return self.open_menu(x, y, v);
+        }
+        if self.control_menu(x, y) {
+            return;
         }
         // The menu opens at the mouse; the sheet is asked where it has it.
         let (sx, rtl) = (self.sheet_x(x, y), self.sheet_rtl());

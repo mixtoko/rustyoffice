@@ -47,8 +47,15 @@ pub(super) enum Tool {
     /// A button of a slicer: the object and its place.
     Slicer(u16, u16),
     ClearSlicer(u16),
-    /// A check box, an option or a button over the cells.
+    /// A control over the cells, and one of its list.
     Control(u16),
+    Choose(u16, u32),
+    /// A new one, of the list of kinds.
+    NewControl(u8),
+    EditControl(u16),
+    RemoveControl(u16),
+    /// Gives them the keyboard.
+    UseControls,
     /// Its buttons, a view up or down.
     ScrollSlicer(u16, bool),
     /// The settings of the slicer that is chosen.
@@ -63,6 +70,7 @@ pub(super) enum Group {
     Shapes,
     Sparklines,
     Compute,
+    Controls,
 }
 
 fn cmd(t: Tool) -> Action {
@@ -79,6 +87,7 @@ impl App {
             menu("Rastrear fórmulas", Group::Trace),
             menu("Calcular y analizar", Group::Compute),
             menu("Insertar forma", Group::Shapes),
+            menu("Insertar control", Group::Controls),
             menu("Minigráficos", Group::Sparklines),
             menu("Saltos de página", Group::Breaks),
             op("Formato de tabla…", "", cmd(Tool::Autoformat)),
@@ -112,6 +121,7 @@ impl App {
                 v.extend([rule(), op("Editar la forma…", "", cmd(Tool::EditShape))]);
                 v
             }
+            Group::Controls => self.control_entries(),
             Group::Compute => vec![
                 op("Consolidar…", "", cmd(Tool::Consolidate)),
                 op("Escenarios…", "", cmd(Tool::Scenarios)),
@@ -151,6 +161,8 @@ impl App {
             "slicers" => Tool::Slicers,
             "timelines" => Tool::Timelines,
             "slicer-settings" => Tool::SlicerSettings,
+            "controls-menu" => super::controls::MENU_OF,
+            "use-controls" => Tool::UseControls,
             "compute-menu" => Tool::Menu(Group::Compute),
             _ => return,
         };
@@ -197,7 +209,7 @@ impl App {
             Tool::TimeLevel(n, k) => self.time_level(n as usize, k),
             Tool::Slicer(n, k) => self.slicer_click(n as usize, k as usize),
             Tool::ClearSlicer(n) => self.clear_slicer(n as usize),
-            Tool::Control(n) => self.press_control(n as usize),
+            Tool::Control(_) | Tool::Choose(..) | Tool::NewControl(_) | Tool::EditControl(_) | Tool::RemoveControl(_) | Tool::UseControls => self.control_tool(t),
             Tool::SlicerSettings => self.open_slicer_settings(),
             Tool::ScrollSlicer(n, down) => {
                 if let Some(v) = self.sheet_view() {

@@ -4064,3 +4064,26 @@ tecla::Espacio	Spacja
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
 Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Przeciągnij go na miejsce i kliknij poza nim, aby zacząć go używać
+Barra de desplazamiento	Pasek przewijania
+Botón de opción	Przycisk opcji
+Casilla de verificación	Pole wyboru
+Celda vinculada	Połączona komórka
+Celdas de la lista	Komórki listy
+Control de número	Pokrętło
+Cuadro de grupo	Pole grupy
+Cuadro de lista	Pole listy
+Editar el control	Edytuj formant
+Editar el control…	Edytuj formant…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Na tej liście można wybrać kilka pozycji, a RustyOffice jeszcze nie potrafi ich zmieniać
+Incremento	Krok
+Incremento por página	Krok strony
+La celda dice VERDADERO o FALSO.	Komórka pokazuje PRAWDA lub FAŁSZ.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	Komórka pokazuje, który z grupy jest wybrany: 1, 2, 3…
+La celda dice el número.	Komórka pokazuje liczbę.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	Komórka pokazuje, który wiersz listy jest wybrany: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	Lista jest pusta: jej komórki wybiera się w Edytuj formant
+Opción	Opcja
+Usar los controles con el teclado	Używaj formantów z klawiatury
+vacía: ninguna	puste: brak
+Insertar control	Wstaw formant
