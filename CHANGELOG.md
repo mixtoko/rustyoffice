@@ -15,6 +15,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
   PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
 
+- **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file.
+- **The coloured tables of new DOCX documents keep their colours when LibreOffice saves them**: they carry their theme.
+- In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
+- The footer of our ODT files is at its height in LibreOffice, sparklines past the last value are printed, and a chart without a
+  background keeps its frame.
 ### Changed
 - **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
   that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal

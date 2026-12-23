@@ -217,7 +217,7 @@ impl Writer<'_> {
         fn picture(d: &Drawing) -> Option<&Arc<Vec<u8>>> {
             match d {
                 Drawing::Image { data, .. } => Some(data),
-                Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => picture(d),
+                Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => picture(d),
                 Drawing::Figure { inside: Some(d), .. } => picture(d),
                 _ => None,
             }

@@ -4,6 +4,16 @@ use render::{geometry, Command, Figure, Paint, Stroke};
 
 type Point = (f32, f32);
 
+/// Where each point of a box of `w` × `h` goes, mirrored and then turned over its centre.
+pub(crate) fn placed(turn: f32, flip: (bool, bool), w: f32, h: f32) -> impl Fn(Point) -> Point {
+    let (sin, cos) = turn.to_radians().sin_cos();
+    move |p| {
+        let x = if flip.0 { w / 2. - p.0 } else { p.0 - w / 2. };
+        let y = if flip.1 { h / 2. - p.1 } else { p.1 - h / 2. };
+        (x * cos - y * sin + w / 2., x * sin + y * cos + h / 2.)
+    }
+}
+
 /// The shape in a box of `w` × `h`: what goes under its contents and what goes over them.
 pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
     let paths = if &*a.geometry.name == "custGeom" {
@@ -16,12 +26,7 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
         let name = a.geometry.attr("prst").unwrap_or("rect");
         geometry::preset(name, &adjust, w, h).or_else(|| geometry::preset("rect", &|_| None, w, h)).unwrap_or_default()
     };
-    let (sin, cos) = a.rotation.to_radians().sin_cos();
-    let place = |p: Point| {
-        let x = if a.flip.0 { w / 2. - p.0 } else { p.0 - w / 2. };
-        let y = if a.flip.1 { h / 2. - p.1 } else { p.1 - h / 2. };
-        (x * cos - y * sin + w / 2., x * sin + y * cos + h / 2.)
-    };
+    let place = placed(a.rotation, a.flip, w, h);
     let (mut under, mut over) = (vec![], vec![]);
     for t in paths {
         if let Some(f) = a.fill.as_ref().filter(|_| t.fill) {
@@ -67,12 +72,7 @@ pub(crate) fn fontwork(a: &Art, w: f32, h: f32, f: &mut render::Fonts) -> Option
         .collect();
     let options = render::fontwork::Options { align: warp.align, ..Default::default() };
     let bent = render::fontwork::warp(f, &warp.preset, &warp.adj, w, h, &lines, options)?;
-    let (sin, cos) = a.rotation.to_radians().sin_cos();
-    let place = |p: Point| {
-        let x = if a.flip.0 { w / 2. - p.0 } else { p.0 - w / 2. };
-        let y = if a.flip.1 { h / 2. - p.1 } else { p.1 - h / 2. };
-        (x * cos - y * sin + w / 2., x * sin + y * cos + h / 2.)
-    };
+    let place = placed(a.rotation, a.flip, w, h);
     let stroke = a.line.as_ref().map(|l| Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: render::Dash::Solid, cap: Default::default(), join: l.join });
     let fill = a.fill.as_ref().map(|x| paint(x, w, h));
     let mut o = vec![];

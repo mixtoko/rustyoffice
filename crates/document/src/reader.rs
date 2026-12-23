@@ -676,7 +676,13 @@ impl DocReader<'_> {
         }
     }
 
+    /// A picture as its box says: turned or mirrored.
     fn pic(&mut self, n: &Node) -> Drawing {
+        let d = self.upright_pic(n);
+        let (turn, flip) = crate::art::placed(n.child("spPr"));
+        if turn == 0. && flip == (false, false) || matches!(d, Drawing::Stub(_)) { d } else { Drawing::Placed(Box::new(d), turn, flip) }
+    }
+    fn upright_pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
         let blip = f.and_then(|f| f.child("blip"));
         let svg = blip.and_then(ooxml::parts::svg_blip);
