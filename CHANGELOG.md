@@ -15,6 +15,23 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done
+  in both, and what was different without a reason is now the same:
+  - A shape is chosen by what it draws. A click inside one without fill, or by the empty corner of an oval, takes what is seen there
+    and not the shape; Alt+click takes the one behind.
+  - A second click only starts writing on the letters. Elsewhere the shape stays chosen, for the arrows and Delete.
+  - The arrows move 1 mm, with Shift 10 mm, with Alt one pixel of the screen (Ctrl, one point). It was 2.5 mm, and Shift did nothing.
+  - Turned shapes grow along their own sides with the opposite one still, and align and distribute by the room they take up.
+  - Shift on the handle of a side keeps the proportions, and a side taken past the opposite one mirrors the shape.
+  - Shift+drag moves a chosen shape straight (it was left out instead), and a frame drawn with Shift adds to what is chosen.
+  - Several shapes are mirrored and turned as one, and a turned shape leans to the other side in the mirror.
+  - One place forward or back goes past the next shape that covers it, not past one that is somewhere else.
+  - A text box left empty goes away, and dragging the first side of a polygon or a polyline draws it.
+- **ODG and ODP: LibreOffice's own shapes** (its arrows, callouts and others) are saved as they were, with their handles. They came
+  out as polygons.
+- **PDF opened to correct it:** the text of an item of a list stays at its distance from the bullet and its lines are one text; justified
+  paragraphs end at their margin, not 2 mm past it; and a click on the figures of a table takes them and not the line under them.
+- **ODG and ODP: text boxes that grow with their text no longer move aside in LibreOffice** when it does not have the font.
 - **RustyImpress: the gradient of a mirrored shape is mirrored with it**, and one that does not turn with its shape stays still. Slides made
   with PowerPoint's Designer showed marked edges. In ODP, gradients of turned or mirrored shapes go and come back as they are seen.
 - RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;
