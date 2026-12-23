@@ -278,10 +278,12 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     if selected.is_empty() && !c.load(Relaxed) {
         return Err("no hay nada que imprimir".into());
     }
+    let mut f = Fonts::default();
+    let mut out = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected.clone(), t.content, t.comments, &mut f);
     // Output page of each source page (its first appearance).
     let mut source: HashMap<usize, usize> = HashMap::new();
     for (k, i) in selected.iter().enumerate() {
-        source.entry(*i).or_insert(t.content.place(k));
+        source.entry(*i).or_insert(out.place(k));
     }
     let direct = t.content == Content::Pages && t.comments != Comments::Margin;
     let mut op = t.op;
@@ -317,10 +319,9 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         // An outline has no slides to go to.
         Marks::Slides(_) if t.content == Content::Outline => {}
         Marks::Slides(drawing) => {
-            let content = t.content;
             op.bookmarks = selected.iter().enumerate().map(|(k, i)| {
                 let title = font.page(*i).and_then(|p| first_text(&p)).map_or(if drawing { trf!("Página {}", i + 1) } else { trf!("Diapositiva {}", i + 1) }, |s| format!("{}. {s}", i + 1));
-                pdf::Bookmark { title, level: 1, page: content.place(k), y: 0. }
+                pdf::Bookmark { title, level: 1, page: out.place(k), y: 0. }
             }).collect();
         }
     }
@@ -333,21 +334,19 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             pdf::Note { page: k, bbox: [g.x, g.y, 14., g.h.max(14.)], text }
         })).collect();
     }
-    let mut f = Fonts::default();
-    let mut source = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected, t.content, t.comments, &mut f);
     if let Some(s) = &t.sheets {
-        source.for_paper(s);
+        out.for_paper(s);
     }
-    if source.count() == 0 && !c.load(Relaxed) {
+    if out.count() == 0 && !c.load(Relaxed) {
         return Err(if t.comments == Comments::Only { "no hay comentarios en esas páginas".into() } else { "no hay nada que imprimir".into() });
     }
     // Pages are only copied when they do not all come out as they are, and they are made while
     // the ones before them are written.
     let composed = match &t.sheets {
         _ if c.load(Relaxed) => return Err("cancelado".into()),
-        None if source.as_is() => None,
-        Some(s) if source.as_is() && s.changes_nothing(&*font) => None,
-        s => Some(super::sheets::Composed::new(&source, s.as_ref())),
+        None if out.as_is() => None,
+        Some(s) if out.as_is() && s.changes_nothing(&*font) => None,
+        s => Some(super::sheets::Composed::new(&out, s.as_ref())),
     };
     font.go_ahead(composed.as_ref().map_or_else(|| (0..n).collect(), |c| c.order()));
     let pages: &dyn PageList = match &composed {

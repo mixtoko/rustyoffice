@@ -433,7 +433,7 @@ impl App {
     pub(in super::super) fn object_options(&mut self, i: usize) -> Vec<bar::Choice> {
         let chart = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.objects.get(i).is_some_and(|o| matches!(o.content, Object::Chart(_))));
         if chart {
-            let mut v = vec![edit_chart(), crate::ui::save_picture::chart_entry()];
+            let mut v = vec![edit_chart(), crate::ui::save_picture::chart_entry(), op("Texto alternativo…", "", Action::WriterLayout(crate::ui::writer_layout::Am::Check(crate::ui::writer_layout::check_ui::CheckOp::Describe)))];
             if self.chosen_pivot_chart().is_some() {
                 v.push(op(format!("{} ▸", crate::lang::tr("Tipo de gráfico dinámico")), "", Action::Data(super::super::data::DataAction::Tool(data_tools::Tool::Table(4)))));
             }

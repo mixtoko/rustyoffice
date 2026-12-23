@@ -10,6 +10,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyImpress: printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.
+- **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
+  numbered one was number 1. They are headings, with their number.
+- E-mail drafts: "Surname, Name <address>" is taken without quotes too, as Outlook copies it.
 - **RustyCalc: links go with the cells that are pasted**, also to another sheet, transposed, cut, dragged with Ctrl, and in the
   copies of the filters and of sorting. A cell pasted over a link takes it away. Only values, formats or formulas bring none.
 - **RustyCalc: a protected sheet follows what it allows**: sorting asks for its permission and for cells that are not locked, as
@@ -40,6 +44,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
 
 ### Added
+- **The accessibility check is in RustyCalc, RustyImpress and RustyDraw too**, in the Tools menu and before exporting PDF/UA: pictures and charts
+  without alternative text, merged cells, low contrast, links that only show their address, slides without a title and texts read in another
+  order than they are seen. Each can be gone to and put right. The alternative text of a chart of a sheet is also in its menu.
 - **RustyCalc: sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in
   another place** that leaves the data as they were.
 

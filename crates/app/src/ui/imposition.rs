@@ -154,6 +154,45 @@ fn edges(page: &NotesPage, number: i64, f: &mut Fonts) -> Vec<Command> {
     o
 }
 
+/// The notes of a slide, with their place on the paper: down to its foot if they do not fit in their box.
+fn written(notes: &[Notes], page: &NotesPage, slide: usize, f: &mut Fonts) -> Option<(super::impress::rich::Rich, [f32; 4])> {
+    let n = notes.get(slide).filter(|n| !n.text.trim().is_empty())?;
+    let (w, h) = sheet();
+    let (k, x, y) = fit(page.size, [0., 0., w, h]);
+    let b = page.body;
+    let top = y + b[1] * k;
+    let r = super::impress::rich::layout(f, n, page.font.as_deref().unwrap_or("Carlito"), b[2] * k, page.letters * k);
+    Some((r, [x + b[0] * k, top, b[2] * k, (b[3] * k).max(h - EDGE - top)]))
+}
+/// Room for the header and for the footer.
+const EDGE: f32 = 54.;
+fn rows_in(r: &super::impress::rich::Rich, room: f32) -> usize {
+    ((room / r.step) as usize).max(1)
+}
+/// The pages with notes: of which of the chosen slides, and from which row of them. What does not fit
+/// under its slide goes on in pages without it.
+fn note_pages(notes: &[Notes], page: &NotesPage, selected: &[usize], f: &mut Fonts) -> Vec<(usize, usize)> {
+    let mut v = vec![];
+    for (k, i) in selected.iter().enumerate() {
+        v.push((k, 0));
+        if let Some((r, b)) = written(notes, page, *i, f) {
+            let each = rows_in(&r, sheet().1 - 2. * EDGE);
+            v.extend((rows_in(&r, b[3])..r.len()).step_by(each).map(|row| (k, row)));
+        }
+    }
+    v
+}
+/// The notes of a slide from a row on.
+fn notes_go_on(notes: &[Notes], page: &NotesPage, slide: usize, row: usize, f: &mut Fonts) -> Option<Page> {
+    let (w, h) = sheet();
+    let (r, b) = written(notes, page, slide, f)?;
+    let mut p = Page { width: w, height: h, ..Default::default() };
+    let end = (row + rows_in(&r, h - 2. * EDGE)).min(r.len());
+    r.paint(&mut p.commands, b[0], EDGE - row as f32 * r.step, 0x202020, row..end);
+    p.commands.extend(notes_edges(page, slide, f));
+    Some(p)
+}
+
 /// Output page `i` for the `selected` slides.
 pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: &[usize], c: Content, i: usize, f: &mut Fonts) -> Option<Page> {
     let n = c.per_page();
@@ -178,13 +217,8 @@ pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: 
             let (k, x, y) = fit((d.width, d.height), at(page.slide));
             put(&mut p, d, k, x, y);
             frame(&mut p, k, x, y, d);
-            let font = page.font.as_deref().unwrap_or("Carlito");
-            if let Some(n) = notes.get(selected[i]).filter(|n| !n.text.trim().is_empty()) {
-                let b = at(page.body);
-                let r = super::impress::rich::layout(f, n, font, b[2], page.letters * kp);
-                // Down to the foot of the page if they do not fit in their box.
-                let room = b[3].max(h - 54. - b[1]);
-                r.paint(&mut p.commands, b[0], b[1], 0x202020, 0..((room / r.step) as usize).min(r.len()));
+            if let Some((r, b)) = written(notes, page, selected[i], f) {
+                r.paint(&mut p.commands, b[0], b[1], 0x202020, 0..rows_in(&r, b[3]).min(r.len()));
             }
             p.commands.extend(notes_edges(page, selected[i], f));
         }
@@ -258,6 +292,8 @@ pub struct Source {
     pub comments: Comments,
     /// Pages written for the occasion: the outline, or the comments.
     extra: Vec<Page>,
+    /// With `Content::Notes`, what each page has: see `note_pages`.
+    parts: Vec<(usize, usize)>,
     /// Each page on several sheets.
     tiles: Option<Tiles>,
 }
@@ -268,10 +304,23 @@ impl Source {
             (_, Comments::End | Comments::Only) => comment_pages(font.ready().unwrap_or(&[]), &selected, f),
             _ => vec![],
         };
-        Source { font, notes, page, selected, content, comments, extra, tiles: None }
+        let parts = if content == Content::Notes { note_pages(&notes, &page, &selected, f) } else { vec![] };
+        Source { font, notes, page, selected, content, comments, extra, parts, tiles: None }
+    }
+    /// The page where the chosen one number `k` comes out.
+    pub fn place(&self, k: usize) -> usize {
+        match self.content {
+            Content::Notes => self.parts.partition_point(|p| *p < (k, 0)),
+            c => c.place(k),
+        }
     }
     fn own(&self) -> usize {
-        if self.content == Content::Outline || self.comments == Comments::Only { 0 } else { self.content.how_many(self.selected.len()) }
+        match self.content {
+            _ if self.comments == Comments::Only => 0,
+            Content::Outline => 0,
+            Content::Notes => self.parts.len(),
+            c => c.how_many(self.selected.len()),
+        }
     }
     pub fn count(&self) -> usize {
         self.tiles.as_ref().map_or_else(|| self.whole(), Tiles::count)
@@ -306,6 +355,7 @@ impl Source {
     pub fn used_by(&self, i: usize) -> &[usize] {
         let i = self.tiles.as_ref().map_or(Some(i), |t| t.page_of(i)).unwrap_or(usize::MAX);
         let n = self.content.per_page();
+        let i = if self.content == Content::Notes { self.parts.get(i).map_or(usize::MAX, |p| p.0) } else { i };
         if i >= self.own() { &[] } else { &self.selected[(i * n).min(self.selected.len())..((i + 1) * n).min(self.selected.len())] }
     }
     pub fn page(&self, i: usize, f: &mut Fonts) -> Option<Page> {
@@ -319,6 +369,11 @@ impl Source {
         if i >= n {
             return self.extra.get(i - n).cloned();
         }
+        let i = match self.parts.get(i) {
+            Some(&(k, 0)) => k,
+            Some(&(k, row)) => return notes_go_on(&self.notes, &self.page, *self.selected.get(k)?, row, f),
+            None => i,
+        };
         let p = output(&*self.font, &self.notes, &self.page, &self.selected, self.content, i, f)?;
         Some(if self.comments == Comments::Margin && self.content == Content::Pages { beside(&p, f) } else { p })
     }
@@ -525,6 +580,32 @@ mod tests {
         // Three per page come with lines to write on.
         let p = output(&d, &notes, &look, &selected, Content::Booklet(3), 0, &mut f).unwrap();
         assert!(p.commands.iter().filter(|o| matches!(o, Command::Line { thickness, .. } if *thickness == 0.5)).count() > 12);
+    }
+
+    #[test]
+    fn long_notes_go_on_in_other_pages() {
+        let mut f = Fonts::default();
+        let long: Vec<String> = (0..300).map(|i| format!("Line {i}.")).collect();
+        let notes: Vec<Notes> = ["short", &long.join("\n"), "", "last"].map(Notes::from).into();
+        let font: Pages = Arc::new((0..4).map(slide).collect::<Vec<_>>());
+        let src = Source::new(font, Arc::new(notes), NotesPage { number: true, ..Default::default() }, &[], vec![0, 1, 2, 3], Content::Notes, Comments::No, &mut f);
+        let n = src.count();
+        assert!(n > 6 && n < 20, "{n}");
+        let texts = |i: usize, f: &mut Fonts| -> Vec<(f32, String)> {
+            src.page(i, f).unwrap().commands.iter().filter_map(|o| if let Command::Text { shape, y, .. } = o { Some((*y, shape.text.trim().to_string())) } else { None }).collect()
+        };
+        // Each line once, in order, inside the paper; and the number of the slide in all of them.
+        let mut seen = vec![];
+        for i in 1..n - 2 {
+            let mut v = texts(i, &mut f);
+            assert_eq!(v.pop().unwrap().1, "2");
+            assert!(v.iter().all(|t| t.0 > 40. && t.0 < sheet().1 - 40.));
+            assert_eq!(src.used_by(i), [1]);
+            seen.extend(v.into_iter().map(|t| t.1).filter(|t| t.starts_with("Line")));
+        }
+        assert_eq!(seen, long);
+        assert_eq!((0..4).map(|k| src.place(k)).collect::<Vec<_>>(), [0, 1, n - 2, n - 1]);
+        assert!(texts(n - 1, &mut f).iter().any(|t| t.1 == "last") && src.page(n, &mut f).is_none());
     }
 
     #[test]
