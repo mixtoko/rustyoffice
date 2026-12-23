@@ -9,7 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyCalc: a name given to a table, to one of its columns or to another name is computed well.** `SUM(Prices)`, with `Prices` being
   `Table1[Price]`, gave the value of one row and not the sum when it was computed again, without any warning, in all the versions
-  until now. In workbooks with such names that were changed here, Ctrl+Shift+F9 computes everything again; then save them. Names of a
+  until now. In workbooks with such names that were changed here, Ctrl+Shift+F9 computes everything again; then save them. That
+  could not be done until now, nor saving what F9 computes in a workbook computed by hand: it said that nothing had changed. Names of a
   list of values (`{1,2,3}`) or of an operation with a range are computed too.
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
   comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
