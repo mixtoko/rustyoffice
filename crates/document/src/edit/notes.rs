@@ -23,6 +23,48 @@ fn beside_mark(note: &Elem) -> Option<[String; 2]> {
 }
 
 impl Editor {
+    /// The notes and the comments that are marked in some text: what they are, and their number.
+    pub(super) fn marked(&self) -> HashSet<(&'static str, String)> {
+        let mut marked = HashSet::new();
+        for root in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
+            root.walk(&mut |x| {
+                let what = match x.local() {
+                    "footnoteReference" => "footnote",
+                    "endnoteReference" => "endnote",
+                    "commentReference" | "commentRangeStart" | "commentRangeEnd" => "comment",
+                    _ => return,
+                };
+                marked.extend(x.attr("id").map(|i| (what, i)));
+            });
+        }
+        // An answer goes with what it answers to.
+        let comments = &self.doc.comments;
+        for c in comments {
+            if c.parent.and_then(|p| comments.get(p)).is_some_and(|p| marked.contains(&("comment", p.id.clone()))) {
+                marked.insert(("comment", c.id.clone()));
+            }
+        }
+        marked
+    }
+    /// Takes out of the package, to write it, the notes and the comments whose mark has been deleted
+    /// with the text it was in. Here they stay: undoing brings the mark back.
+    pub(super) fn leave_out_unmarked(&mut self) {
+        let marked = self.marked();
+        for p in &self.others {
+            let kind = match p.tree.root.local() {
+                "footnotes" => "footnote",
+                "endnotes" => "endnote",
+                "comments" => "comment",
+                _ => continue,
+            };
+            let gone = |x: &Elem| is_normal(x, kind) && x.attr("id").is_some_and(|i| !marked.contains(&(kind, i)));
+            if p.tree.root.elems().any(gone) {
+                let mut t = p.tree.clone();
+                t.root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
+                self.q.set(&p.name, t.write());
+            }
+        }
+    }
     /// Position of the part with the footnotes or the endnotes, creating it if there is none.
     pub(super) fn notes_part(&mut self, final_: bool) -> R<usize> {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };

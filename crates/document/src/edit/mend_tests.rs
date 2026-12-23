@@ -154,6 +154,9 @@ fn headers_and_notes_too() {
     let header = "word/encabezado1.xml";
     assert!(q.exists(header));
     q.set(rels, x.into_bytes());
+    // A note that nothing marks would not be in the document.
+    let text = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    q.set("word/document.xml", text.replacen("</w:p>", "<w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p>", 1).into_bytes());
     let types = String::from_utf8(q.part("[Content_Types].xml").unwrap().to_vec()).unwrap();
     q.set("[Content_Types].xml", types.replace("</Types>", "<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/></Types>").into_bytes());
     let bad = "<w:p><w:r><w:t>I&D</w:t></w:r><w:r><w:drawing><wp:anchor behindDoc=\"0\"><wp:extent cx=\"9\" cy=\"9\"/><wp:docPr id=\"7\" name=\"&\"/><a:graphic><a:graphicData uri=\"u\"/></a:graphic></wp:anchor></w:drawing></w:r></w:p>";

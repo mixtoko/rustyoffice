@@ -1057,7 +1057,7 @@ impl Template {
         q.set(&self.part, x.into_bytes());
         // The result is no longer a mail merge main document.
         set_source(&mut q, &self.part, None).map_err(e)?;
-        let b = q.write().map_err(e)?;
+        let b = q.write_linked().map_err(e)?;
         advance(rows.len());
         Ok(b)
     }

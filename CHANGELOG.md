@@ -16,6 +16,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- **What is deleted is no longer inside the saved file.** The texts of deleted cells and sheets, and the pictures, charts, objects,
+  notes and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still brings
+  them back after saving. Files saved by earlier versions are cleaned when they are changed and saved again.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings

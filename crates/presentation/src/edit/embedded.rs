@@ -261,6 +261,12 @@ mod tests {
         let mut q = Package::from_bytes(b).unwrap();
         q.set("ppt/drawings/vmlDrawing1.vml", b"<xml/>".to_vec());
         q.set("ppt/drawings/_rels/vmlDrawing1.vml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{RNS}/image\" Target=\"/{picture}\"/></Relationships>").into_bytes());
+        ooxml::parts::edit(&mut q, &rels_path(&slide), |a| {
+            let r = a.from_text(&format!("<Relationship Id=\"old\" Type=\"{RNS}/vmlDrawing\" Target=\"/ppt/drawings/vmlDrawing1.vml\"/>"));
+            a.root.children.push(Child::E(r));
+            Ok(())
+        })
+        .unwrap();
         let mut e = Editor::new(q.write().unwrap()).unwrap();
         let id = e.embedded_objects(0)[0];
         e.set_embedded(0, id, b"PKdos".to_vec(), &xlsx, png(), None).unwrap();
