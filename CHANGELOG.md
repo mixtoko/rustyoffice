@@ -4,48 +4,88 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
+  RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
+  version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
+  already saved keep their lines and pages.
+- Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
+- The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
+- The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
+  PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
+
+### RustyWriter
+- **Outline, shadow, relief and width of the letters** are shown on screen and in PDF, and can be chosen in the Character dialog.
+- Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
+- Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
+- Sort by up to eight columns, or parts of the paragraphs separated by tabs, semicolons, commas or spaces, with a heading. What would
+  break a field, a comment or a bookmark is not sorted, and says so.
+- Find similar words (Alt+P in the find bar, in every app), with a letter or two that are not the same.
+- The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
+
+## [0.5.1-alpha] - 2026-12-23
+
+### Fixed
+- **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
+- **LibreOffice calculates the table formulas of our ODT files, and renumbers their captions**: it showed the totals as a wrong
+  expression, and the captions kept their numbers when one was added or removed. To repair a document, open it in this version, change something and save it. The plain text is also
+  its default style, and not one more.
+- **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
+  open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
+  it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words
+  stay in the header. The same with an ODT that has notes in frames or comments in headers, when it is saved as DOCX; as ODT it
+  keeps them.
+- **ODT keeps the paragraph breaks deleted or inserted with tracking**: opening and saving was enough to lose them, and when the
+  change was rejected the paragraphs came back joined in one. Each keeps its style, also when LibreOffice rejects the change.
+- **A sheet keeps its paper whatever its size**: A6, B5, envelopes or 10 × 15 cm were taken for A4 when exported or saved.
+- **Typing in the header of a long document no longer jumps to another page.**
+- In RustyWriter: accepting or rejecting "this change" away from one goes to the next, instead of deciding on it unseen; F9 no
+  longer moves the page numbers of an index made by LibreOffice; a new footnote looks like those the document has; the first header
+  of a document of LibreOffice is not at the edge of the paper; going to the beginning shows the top of the page; and in German,
+  Italian and Polish the text after "Sehr geehrte Frau Müller," stays in lower case.
+- The headings of our ODT files are the "Heading 1" of LibreOffice, also when they come from Word in another language.
+- **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
+  shapes in sheets and of new charts; turned shapes in XLSX and ODS; dates, times and vertical text in ODP; and the lines of
+  justified text in ODT. The `_x000D_` of Excel is not seen in ODS, and scenarios are not printed.
+- Charts with numbers close to the largest there is no longer close the program.
+- The sides of a table no longer stick out a pixel below its last line.
+- With several sheets grouped, the one in view stands out; the arrows of a list start at the choice there is.
+- Text copied with a note takes its note along: before, both marks led to the same one. Pictures, shapes and form controls that are
+  copied have a number of their own.
+
+### In every app
+- **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
+  program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
+  new one or takes it from a file. What is of other programs is never run: RustyOffice says what it is and saves a copy of it.
+- **The built-in templates are in the twelve languages** and not only in Spanish. Paper, currency, dates and the sales tax are those
+  of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
+- Four more topics in the user guide: a caption for a picture, text into a table, a spreadsheet inside a text or a slide, and moving
+  several objects of a sheet together. The dialogs with lists fit in narrower windows.
+- New shapes, pictures, charts, tables, layouts and sheets get their name in the language of the interface, and so do the messages
+  and lists that were still in Spanish.
+
 ### RustyWriter
 - **Modify Style has everything** that the Paragraph and Character dialogs have: underlines, borders, tab stops, text flow, outline
   level and the rest, and not only fourteen fields.
 - **Find and Replace** looks only in the selection (Alt+X; by itself when several paragraphs are selected) and can ignore accents
   (Alt+Q, in every app). **Select All** in the list of results selects them in the text or in the sheet, to format or delete them at once.
-- **Outline, shadow, relief and width of the letters** are shown on screen and in PDF, and can be chosen in the Character dialog.
-- Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
-- Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
-- Sort by up to eight columns, or parts of the paragraphs separated by tabs, semicolons, commas or spaces, with a heading.
-- Find similar words (Alt+P in the find bar), with a letter or two that are not the same.
-- The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
-- Table properties: several heading rows, width as a percentage, whole table on one page and table with the next paragraph. Tables
-  that Word or LibreOffice keep together are now also laid out together.
 - Captions with a label of one's own, 1, a, A, i or I, any separator, and the number of the chapter («Figure 2-1»), starting again in
   each chapter; the next one is written as the last. Those of Word and LibreOffice are now renumbered too, and keep it in ODT.
-- Text to table with semicolons, commas or any other separator, and a heading row; table to text with a separator, or with a
-  paragraph for each cell.
-### RustyCalc
-- **Charts leave out hidden rows and columns**, also those a filter hides, as Excel and LibreOffice do. An option of the chart
-  includes them.
-- Conditional formatting: the limits of colour scales, data bars and icon sets can be chosen (lowest or highest value, number,
-  percentage, percentile or formula). Data bars also have the colour of the negatives, the place and colour of the axis, a plain
-  fill and an option to hide the value, and rules by the average can count standard deviations. Editing a rule loses none of it, nor the
-  borders and the direction of the bars that Excel makes. Percentages and percentiles given by a formula work.
-- Sort by up to eight columns.
-- Charts of .xls files that include hidden cells keep doing it.
-
-### Charts in every app
-- Axes: where their texts go, where they cross the other axis, tick marks, minor interval and colour of the line. An axis that
-  crosses in the middle is drawn there, with its texts beside it.
-- Overlap of the bars, separator of the labels; name, colour, backward extension and intercept of trend lines; side, colour and
-  caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
-- Changing the colour of the line of an axis keeps its width, dashes and arrows.
-- Charts with numbers close to the largest there is no longer close the program.
+- Table properties: several heading rows, width as a percentage, whole table on one page and table with the next paragraph. Tables
+  that Word or LibreOffice keep together are now also laid out together.
+- Next and previous comment, in Edit > Comments.
 - **Facing pages**: inside and outside margins that swap on even pages, and a gutter for the binding, in the page dialog and on the
   rulers. Those of Word and LibreOffice files are now laid out and kept.
 - Pictures and shapes: a link of their own (right-click > Hyperlink…) and the space to the text on each of the four sides.
 - AutoCorrect: which quotes to use, abbreviations that do not end a sentence and words that keep their two capitals.
 - Character: the language of the text. Custom list: bold, italics, colour and alignment of the number, and a tab, a space or nothing
   after it.
+- Text to table with semicolons, commas or any other separator, and a heading row; table to text with a separator, or with a
+  paragraph for each cell.
+- No capital after the abbreviations of each language («usw.», «ecc.», «dpto.»), «EE. UU.» or, in German, Polish and Basque, an
+  ordinal («am 3. Mai»); and «nº» is not underlined as a mistake. MHz, GWh, IPv6 or USt keep their capitals.
 
-### OpenDocument with a designed page
+### Files of LibreOffice
 - **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.
 - Letterheads: the height of the header and the footer, also when only the first page has them; text goes beside the logos of a
   header, a footer or a table cell; and the padding of a paragraph with a line on one side only.
@@ -55,57 +95,52 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   alone at the end of a page are where the ODT has them.
 - A heading goes to the next page with a paragraph that is not to be split; text boxes have the padding of their file; the border of
   a page is seen over its background; and a table from margin to margin does not leave the page when its paper changes.
-- Sheets saved as XLSX say that they are on A4 when the ODS says no paper: Office and LibreOffice took them for letter. The borders of
-  cells with turned text stay upright in ODS.
-- **A sheet keeps its paper whatever its size**: A6, B5, envelopes or 10 × 15 cm were taken for A4 when exported or saved. A6, B5
-  and the DL and C5 envelopes are also in the list of papers.
-- A shape filled with a repeated picture takes no more memory, nor room in a PDF, than any other.
-- Skewed lines and drawings of a presentation lean as they should, also in PPTX.
-- SVG pictures: strokes with a gradient have its colour, and lines have their round, square or bevelled ends and corners.
-- Sheets print their empty cells with borders or a background, as an empty form has them, not only those beside a value. Pages with
-  nothing but a background are not printed.
+- Sheets saved as XLSX say that they are on A4 when the ODS says no paper: Office and LibreOffice took them for letter. The borders
+  of cells with turned text stay upright in ODS.
+- Skewed lines and drawings of a presentation lean as they should, also in PPTX. In SVG pictures, strokes with a gradient have its
+  colour, and lines their round, square or bevelled ends and corners.
 - Slides: text of automatic colour is white over a dark fill, background or picture; text that shrinks to fit has the size and
   spacing LibreOffice gives it; circular gradients have their real radius; paragraphs outside a list have no hanging indent.
-- **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
-  language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
-  those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
-- New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
-  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
-  Errors in a formula are explained in it too, and not always in English.
-- Four more topics in the user guide: a caption for a picture, text into a table, a spreadsheet inside a text or a slide, and moving
-  several objects of a sheet together. The dialogs with lists fit in narrower windows.
-### Fixed
-- No capital after the abbreviations of each language ("usw.", "ecc.", "dpto."), "EE. UU." or, in German, Polish and Basque, an
-  ordinal ("am 3. Mai"); and "nº" is not underlined as a mistake.
-- **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
-  open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
-  it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words
-  stay in the header. The same with an ODT that has notes in frames or comments in headers, when it is saved as DOCX; as ODT it
-  keeps them.
-- Text copied with a note takes its note along: before, both marks led to the same one. Pictures, shapes and form controls that are
-  copied have a number of their own, and comments the styles that Word gives them.
-- **ODT keeps the paragraph breaks deleted or inserted with tracking**: opening and saving was enough to lose them, and when the
-  change was rejected the paragraphs came back joined in one. Each keeps its style, also when LibreOffice rejects the change.
-- **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
-- **Typing in the header of a long document no longer jumps to another page.**
-- **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
-  shapes in sheets and of new charts; turned shapes in XLSX and ODS; dates, times and vertical text in ODP; and the lines of
-  justified text in ODT. The `_x000D_` of Excel is not seen in ODS, and scenarios are not printed.
-- In RustyWriter: next and previous comment, in Edit > Comments; accepting or rejecting "this change" away from one goes to
-  the next, instead of deciding on it unseen; F9 no longer moves the page numbers of an index made by LibreOffice; a new footnote
-  looks like those the document has; the first header of a document of LibreOffice is not at the edge of the paper; going to the
-  beginning shows the top of the page; and in German, Italian and Polish the text after "Sehr geehrte Frau Müller," stays in lower case.
-- The headings of our ODT files are the "Heading 1" of LibreOffice, also when they come from Word in another language.
-- The sides of a table no longer stick out a pixel below its last line.
-- With several sheets grouped, the one in view stands out; the arrows of a list start at the choice there is.
 
-### Speed and size
-- Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
-  however much they are enlarged. A drawing with 3,000 ellipses makes a PDF four times smaller.
-- In a document of 1,000 pages, changing the format of everything (bold, alignment, spacing, lists) and undoing it takes about a
-  tenth of the work, and cutting it all a sixth: it grew with the square of the length.
-- In a sheet of 600,000 rows, inserting and deleting rows and searching take almost half the work, and copying everything a third
-  less.
+### RustyCalc
+- **Formulas over several sheets, `=SUM(Jan:Dec!B5)`**, are calculated: they kept what the file said, and typed here they showed no
+  result, nor did the cells that used them. A defined name can say it too. They follow sheets that are renamed, moved, copied or removed.
+- **Pasting a page with several tables**: all of them go into the sheet, with their titles and the text around them. Only the first
+  one was pasted.
+- **A table copied from a text document that was just opened** lost its columns when pasted in a sheet, and its titles came once for
+  each page. As plain text, the cells of a row have tabs between them.
+- **ODS files of LibreOffice**: a table with borders or colours no longer goes on down to the last row, and the colours of conditional
+  formats are not lost. The format of a whole column is now seen there too.
+- **Charts leave out hidden rows and columns**, also those a filter hides, as Excel and LibreOffice do. An option of the chart
+  includes them, and charts of .xls files that say so keep doing it.
+- Conditional formatting: the limits of colour scales, data bars and icon sets can be chosen (lowest or highest value, number,
+  percentage, percentile or formula). Data bars also have the colour of the negatives, the place and colour of the axis, a plain
+  fill and an option to hide the value, and rules by the average can count standard deviations. Editing a rule loses none of it,
+  nor the borders and the direction of the bars that Excel makes.
+- Sort by up to eight columns.
+- A6, B5 and the DL and C5 envelopes are in the list of papers.
+- Sheets print their empty cells with borders or a background, as an empty form has them, not only those beside a value. Pages with
+  nothing but a background are not printed.
+- Errors in a formula are explained in the language of the interface, and not always in English.
+- Several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy, align, distribute,
+  order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
+- Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
+- Custom number formats are shown and typed as in each language: `dd/mm/aaaa`, `TT.MM.JJJJ`, `#.##0,00`; in `TEXT()` too.
+- **Questions with the keyboard alone**: Tab and the arrows go from one button to the next, and Enter or the space bar press it.
+- Alt+Down opens the list of a cell, F5 goes to the Name Box, and Ctrl++ and Ctrl+- insert and delete the chosen rows or columns.
+  Ctrl+Page Up and Page Down change the sheet while a formula is being written, to point at cells of another one without the mouse.
+- The formula bar shows the whole value of a cell: a date with the format «Fri 1» could not be read there. The status bar says the
+  average of several dates as a date, and the summary of scenarios shows each value with the format of its cell.
+- Pasted dates and amounts widen their column instead of being `####`, and payments (`PMT`, `PV`, `FV`…) are amounts.
+- In a protected form, Enter after going along a row with Tab begins the next one. Going back to a cell of the first screen with the
+  Name Box shows the titles; pivot tables of a CSV take the format of its amounts.
+
+### Charts in every app
+- Axes: where their texts go, where they cross the other axis, tick marks, minor interval and colour of the line. An axis that
+  crosses in the middle is drawn there, with its texts beside it.
+- Overlap of the bars, separator of the labels; name, colour, backward extension and intercept of trend lines; side, colour and
+  caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
+- Changing the colour of the line of an axis keeps its width, dashes and arrows.
 
 ### RustyImpress and RustyDraw
 - The Area dialog edits gradients of up to ten colours, each with its transparency and its place, straight, mirrored, radial or
@@ -114,54 +149,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
 - Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
 - The Line dialog also has the size of each arrowhead, the corners (pointed, rounded or bevelled) and the ends (flat, round or
-  square), which are drawn like that on screen, in PDF and in SVG; rounded lines of other programs were drawn with sharp corners.
+  square), drawn like that on screen, in PDF and in SVG; rounded lines of other programs were drawn with sharp corners.
 - Dimension lines can be away from what they measure, with their text above, on or below the line, in their own unit or without
   it, and with up to six decimals. Those of LibreOffice drawings are now shown where LibreOffice shows them.
 - Slide Show Settings: whether a click changes the slide, and whether the mouse pointer is seen always, never or while it moves.
 - Slides can be printed with the name of each one, the date and the time in a strip below, without covering anything.
-- The names of some dashes and arrowheads were always in Spanish.
+- What is left beside the page, or sticks out of it, is seen while editing.
+- Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
+  however much they are enlarged. A drawing with 3,000 ellipses makes a PDF four times smaller.
 
 ### PDF
 - The export dialog has a View tab: what is seen beside the pages, the page and the size it opens at, how the pages are arranged,
   full screen, and opening the PDF once it is made. A text can be written across every page as a watermark.
 - The comments of slides and drawings can go as PDF notes.
-- What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
-- New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
-  Spanish.
-### RustyCalc
-- **Formulas over several sheets, `=SUM(Jan:Dec!B5)`**, are calculated: they kept what the file said, and typed here they showed no
-  result, nor did the cells that used them. A defined name can say it too. They follow sheets that are renamed, moved, copied or removed.
-- **A table copied from a text document that was just opened** lost its columns when pasted in a sheet, and its titles came once for
-  each page. As plain text, the cells of a row have tabs between them.
-- The summary of scenarios shows each value with the format of its cell: 3.5 %, not 0.035.
-- Ctrl+Page Up and Page Down change the sheet while a formula is being written, to point at cells of another one without the mouse.
-- The status bar says the average of several dates as a date.
-- **Pasting a page with several tables**: all of them go into the sheet, with their titles and the text around them. Only the first one was
-  pasted.
-- **ODS files of LibreOffice**: a table with borders or colours no longer goes on down to the last row, and the colours of conditional
-  formats are not lost. The format of a whole column is now seen there too.
-- Custom number formats are shown and typed as in each language: `dd/mm/aaaa`, `TT.MM.JJJJ`, `#.##0,00`; in `TEXT()` too.
-- The formula bar shows the whole value of a cell: a date with the format «Fri 1» could not be read there.
-- Alt+Down opens the list of a cell, F5 goes to the Name Box, and Ctrl++ and Ctrl+- insert and delete the chosen rows or columns.
-- Pasted dates and amounts widen their column instead of being `####`, and payments (`PMT`, `PV`, `FV`…) are amounts.
-- In a protected form, Enter after going along a row with Tab begins the next one.
-- Going back to a cell of the first screen with the Name Box shows the titles; pivot tables of a CSV take the format of its amounts.
-### In every app
-- **Questions with the keyboard alone**: Tab and the arrows go from one button to the next, and Enter or the space bar press it. Before, Enter
-  could only press the first one.
-- Typing MHz, GWh, IPv6 or USt no longer makes a small letter of the second one.
-- **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
-  language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
-  those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
-- New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
-  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
-- **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
-  program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
-  new one or takes it from a file. What is of other programs is never run: RustyOffice says what it is and saves a copy of it.
-- RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
-  align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
-- Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
-- **LibreOffice calculates the table formulas of our ODT files, and renumbers their captions**: it showed the totals as a wrong expression, and the captions kept their numbers when one was added or removed. The plain text is also its default style, and not one more.
+
+### Performance
 - Changing the format of everything in a long document (bold, alignment, spacing, lists), undoing it, replacing a word everywhere
   and cutting it all no longer take longer the longer the document: at 1,000 pages, over ten times less.
 - Inserting and deleting rows and columns in sheets with formulas or tables takes about half as long. Numbers are written faster
@@ -741,6 +743,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.5.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.1-alpha
 [0.5.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.0-alpha
 [0.4.4-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.4-alpha
 [0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha

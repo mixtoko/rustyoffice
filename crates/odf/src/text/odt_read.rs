@@ -458,8 +458,11 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
         }
-        // Word does not leave loose lines unless told to, and ODF does.
-        self.doc.default_pp.widow_control.get_or_insert(false);
+        // Word does not leave loose lines unless told to, and ODF does. Ours always say it since 0.5.1:
+        // one that does not is older, and was made without loose lines.
+        let meta = self.meta.child("office:meta").unwrap_or(self.meta);
+        let ours = meta.child("meta:generator").is_some_and(|g| g.text().trim().starts_with("RustyOffice"));
+        self.doc.default_pp.widow_control.get_or_insert(ours);
         // Without a direction of its own, a paragraph has that of the page.
         let page = self.master_page("Standard").or(self.master_pages.first().copied()).and_then(|m| m.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         if self.doc.default_pp.rtl.is_none() && page.and_then(|l| l.child("style:page-layout-properties")).is_some_and(right_to_left) {
@@ -1582,7 +1585,12 @@ impl<'a> Reader<'a> {
                     let t = self.table(t);
                     self.loose = outside;
                     self.floating.push(t);
-                } else if let Some(i) = self.frame(x) {
+                } else if let Some(mut i) = self.frame(x) {
+                    match &mut i {
+                        Ins::Image(Image { anchor: None, rise, height, .. }) => *rise = self.rise_of(x, *height, &ctx.pc),
+                        Ins::TextBox(b) if b.anchor.is_none() => b.rise = self.rise_of(x, b.height, &ctx.pc),
+                        _ => {}
+                    }
                     o.push(i);
                 }
             }
@@ -1957,6 +1965,27 @@ impl<'a> Reader<'a> {
         0.
     }
 
+    /// How far over the line of the letters is the bottom of a frame that is one more of them.
+    fn rise_of(&self, f: &'a E, height: f32, pc: &PropC) -> f32 {
+        let chain = self.graphic(f);
+        let ga = |k: &str| chain.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k));
+        // How far the letters go up and down, more or less. What is as tall as the line is as tall as them.
+        let size = pc.size.unwrap_or(12.);
+        let (up, down) = if ga("style:vertical-rel").is_none_or(|r| r == "baseline") { (0., 0.) } else { (0.9 * size, 0.21 * size) };
+        let rise = match ga("style:vertical-pos") {
+            Some("from-top") => match f.attr("svg:y").and_then(length) {
+                Some(y) => up - y - height,
+                None => 0.,
+            },
+            Some("top") if up > 0. => up - height,
+            Some("middle") => (up - down - height) / 2.,
+            Some("bottom") if up > 0. => -down,
+            Some("bottom" | "below") => -height,
+            _ => 0.,
+        };
+        // Less than this is the rounding of the file.
+        if rise.abs() < 0.3 { 0. } else { rise.clamp(-1600., 1600.) }
+    }
     fn frame(&mut self, f: &'a E) -> Option<Ins> {
         let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         let gp = g.and_then(|g| g.child("style:graphic-properties"));
@@ -1978,7 +2007,7 @@ impl<'a> Reader<'a> {
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
         }
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
@@ -2023,7 +2052,7 @@ impl<'a> Reader<'a> {
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
         }
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
-        Some(Ins::Image(Image { middle, width, height, anchor, name, description, washout, look }))
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }))
     }
 
     fn middle(&mut self, img: &E) -> Option<usize> {

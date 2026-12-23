@@ -233,7 +233,7 @@ impl<'a> Reader<'a> {
     }
 
     /// The graphic style of a shape and those it comes from.
-    fn graphic(&self, e: &E) -> Vec<&'a E> {
+    pub(super) fn graphic(&self, e: &E) -> Vec<&'a E> {
         let mut v = vec![];
         let mut g = e.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         while let Some(s) = g.filter(|_| v.len() < 12) {

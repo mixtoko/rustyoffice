@@ -384,7 +384,7 @@ impl Engine<'_> {
     /// Natural height: ascent and descent.
     fn metrics(a: &Atom) -> (f32, f32) {
         match &a.kind {
-            Kind::Object(o) if o.anchor.is_none() => (o.height, 0.),
+            Kind::Object(o) if o.anchor.is_none() => ((o.height + a.prop.raise).max(0.), (-a.prop.raise).max(0.)),
             Kind::Equation(e) => (e.height, e.depth),
             Kind::Object(_) | Kind::Anchor => (0., 0.),
             _ => {

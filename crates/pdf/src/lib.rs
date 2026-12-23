@@ -731,9 +731,15 @@ impl State<'_> {
                 Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
                 Dash::Pattern(v) => format!("[{}] 0 d ", v.iter().map(|k| n(g2 * *k as f32)).collect::<Vec<_>>().join(" ")),
             };
-            for (k, what) in [(t.cap as u8, "J"), ([0, 1, 2][t.join as usize], "j")] {
+            for (k, what) in [(t.cap as u8, "J"), (t.join.index() as u8, "j")] {
                 if k > 0 {
                     let _ = write!(rule, "{k} {what} ");
+                }
+            }
+            if let render::LineJoin::Miter(limit) = t.join {
+                // Only the corners that are sharper than a right one get to it.
+                if limit < 142 || t.has_sharp(&g.contours) {
+                    let _ = write!(rule, "{} M ", n(limit as f32 / 100.));
                 }
             }
             paint_at(s, t.color, true, self.w.grey);
