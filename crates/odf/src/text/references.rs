@@ -598,31 +598,38 @@ pub fn docx_note_mark(d: &Doc, endnote: bool) -> String {
     let [a, b] = &d.note_numbers[usize::from(endnote)].signs;
     format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>{}<w:{}Ref/>{}</w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>", t(a), if endnote { "endnote" } else { "footnote" }, t(b))
 }
-/// Takes from a note the signs next to its number, which ODF says once for all of them.
-pub fn take_note_signs(n: &mut E) -> Option<[String; 2]> {
+/// The run of a note with its number, and where in it that is.
+fn note_mark(n: &mut E) -> Option<(&mut E, usize)> {
     let is_mark = |h: &H| matches!(h, H::E(x) if x.is("w:footnoteRef") || x.is("w:endnoteRef"));
     for p in &mut n.h {
         let H::E(p) = p else { continue };
         for r in &mut p.h {
             let H::E(r) = r else { continue };
-            let Some(at) = r.h.iter().position(is_mark) else { continue };
-            let mut v = [String::new(), String::new()];
-            for (i, h) in r.h.iter().enumerate() {
-                if let H::E(x) = h {
-                    if x.is("w:t") {
-                        v[usize::from(i > at)] += &x.text();
-                    }
-                }
+            if let Some(at) = r.h.iter().position(is_mark) {
+                return Some((r, at));
             }
-            // Letters are text of the note.
-            if v.iter().any(|s| s.chars().count() > 10) {
-                return None;
-            }
-            r.h.retain(|h| !matches!(h, H::E(x) if x.is("w:t")));
-            return Some(v);
         }
     }
     None
+}
+fn texts(h: &[H]) -> Vec<String> {
+    h.iter().filter_map(|h| if let H::E(x) = h { x.is("w:t").then(|| x.text()) } else { None }).collect()
+}
+/// The signs of some notes, which ODF says once for all of them.
+pub fn docx_note_signs<'a>(notes: impl Iterator<Item = &'a mut E>) -> [String; 2] {
+    ooxml::note_signs::common(notes.filter_map(note_mark).map(|(r, at)| [texts(&r.h[..at]).concat(), texts(&r.h[at..]).concat()]))
+}
+/// Takes them from a note. What is not one of them is text and stays.
+pub fn take_note_signs(n: &mut E, signs: &[String; 2]) {
+    let Some((r, at)) = note_mark(n) else { return };
+    let (before, after) = r.h.split_at_mut(at);
+    for (h, sign, is_after) in [(before, &signs[0], false), (after, &signs[1], true)] {
+        let new = ooxml::note_signs::without(&texts(h), sign, is_after);
+        let old = h.iter_mut().filter_map(|h| if let H::E(x) = h { Some(x) } else { None }).filter(|x| x.is("w:t"));
+        for (x, t) in old.zip(new) {
+            x.h = vec![H::T(t)];
+        }
+    }
 }
 /// The line above the footnotes in DOCX: its separator, or a border in its place.
 pub fn docx_separator(d: &Doc) -> String {
@@ -771,7 +778,8 @@ pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
             d.warn("Las notas que se numeran por capítulo se cuentan por sección.");
         }
         // The space after the number is part of the text in DOCX.
-        let sign = |a: &str| c.attr(a).unwrap_or("").trim().chars().filter(|c| !c.is_control()).take(10).collect::<String>();
+        // In DOCX it goes in each note: with letters it would be their text.
+        let sign = |a: &str| c.attr(a).map(str::trim).filter(|s| ooxml::note_signs::is_sign(s)).unwrap_or("").to_string();
         let signs = [sign("style:num-prefix"), sign("style:num-suffix")];
         d.note_numbers[k] = NoteNumbers { format: f.into(), start, restart, place, signs };
     }

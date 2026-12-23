@@ -430,6 +430,7 @@ impl Editor {
             if how.header {
                 n = n.max(1);
             }
+            paragraph_tools::can_be_sorted(ks[n.min(ks.len())..].iter().filter_map(|k| if let Child::E(f) = &table.children[*k] { Some(f) } else { None }))?;
             let key = |f: &Elem| how.keys_of(|c| match c {
                 Some(c) => cells(f).nth(c).map(text_of).unwrap_or_default(),
                 None => text_of(f),

@@ -2,12 +2,6 @@
 use super::comments::put_at;
 use super::*;
 
-/// The most letters of the signs around the number of a note.
-const MAX_SIGNS: usize = 10;
-
-fn clean_signs(s: &str) -> String {
-    s.chars().filter(|c| !c.is_control()).take(MAX_SIGNS).collect()
-}
 fn is_mark(x: &Elem) -> bool {
     x.is("footnoteRef") || x.is("endnoteRef")
 }
@@ -18,18 +12,14 @@ fn is_normal(x: &Elem, kind: &str) -> bool {
 fn run_of_mark(note: &Elem) -> Option<&Elem> {
     note.elems().filter(|x| x.is("p")).flat_map(|p| p.elems()).find(|r| r.is("r") && r.elems().any(is_mark))
 }
-/// What is written in the same run as the number, before it and after it.
-fn signs_of(note: &Elem) -> Option<[String; 2]> {
-    let mut v = [String::new(), String::new()];
-    let mut k = 0;
-    for x in run_of_mark(note)?.elems() {
-        if is_mark(x) {
-            k = 1;
-        } else if x.is("t") {
-            v[k] += &x.text();
-        }
-    }
-    Some(v.map(|s| clean_signs(&s)))
+fn texts(h: &[Child]) -> Vec<String> {
+    h.iter().filter_map(|c| if let Child::E(x) = c { x.is("t").then(|| x.text()) } else { None }).collect()
+}
+/// What is written in the same run as the number, before it and after it: signs, or text of the note.
+fn beside_mark(note: &Elem) -> Option<[String; 2]> {
+    let r = run_of_mark(note)?;
+    let at = r.children.iter().position(|c| matches!(c, Child::E(x) if is_mark(x)))?;
+    Some([texts(&r.children[..at]).concat(), texts(&r.children[at..]).concat()])
 }
 
 impl Editor {
@@ -50,20 +40,26 @@ impl Editor {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
         let p = self.part_of(plural)?;
         let k = self.load_part(&p)?;
-        self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).find_map(signs_of)
+        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(beside_mark).peekable();
+        v.peek()?;
+        Some(ooxml::note_signs::common(v))
     }
     pub fn set_note_signs(&mut self, sel: Selection, final_: bool, signs: &[String; 2]) -> R<Selection> {
         let kind = if final_ { "endnote" } else { "footnote" };
-        if self.note_signs(final_).is_none() {
+        let Some(old) = self.note_signs(final_) else {
             return Err("todavía no hay notas a las que poner esos signos".into());
+        };
+        let signs = signs.each_ref().map(|s| s.chars().filter(|c| !c.is_control()).collect::<String>());
+        if signs.iter().any(|s| !s.trim().is_empty() && !ooxml::note_signs::is_sign(s)) {
+            return Err("los signos de las notas son hasta diez, sin letras ni cifras".into());
         }
         let k = self.notes_part(final_)?;
-        let signs = signs.each_ref().map(|s| clean_signs(s));
+        let signs = signs.map(|s| if s.trim().is_empty() { String::new() } else { s });
         self.step(sel, false, |e| {
             let root = &e.others[k].tree.root;
             let (id, notes): (u32, Vec<(usize, Elem)>) = (root.id, root.children.iter().enumerate().filter_map(|(i, c)| if let Child::E(x) = c { is_normal(x, kind).then(|| (i, x.clone())) } else { None }).collect());
             for (i, mut x) in notes {
-                if e.put_signs(&mut x, &signs) {
+                if e.put_signs(&mut x, &old, &signs) {
                     e.subst(id, i, 1, vec![Child::E(x)]);
                 }
             }
@@ -72,8 +68,41 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Puts them in place of those the note had.
-    fn put_signs(&mut self, note: &mut Elem, signs: &[String; 2]) -> bool {
+    /// Puts the signs in place of the old ones. Anything else that is next to the number is text of
+    /// the note, and goes to a run of its own.
+    fn put_signs(&mut self, note: &mut Elem, old: &[String; 2], signs: &[String; 2]) -> bool {
+        let Some(id) = run_of_mark(note).map(|r| r.id) else { return false };
+        let Some(p) = note.elems_mut().find(|p| p.is("p") && p.elems().any(|r| r.id == id)) else { return false };
+        let Some(i) = p.children.iter().position(|c| matches!(c, Child::E(r) if r.id == id)) else { return false };
+        let Child::E(r) = &mut p.children[i] else { return false };
+        let Some(at) = r.children.iter().position(|c| matches!(c, Child::E(x) if is_mark(x))) else { return false };
+        let mut after = r.children.split_off(at + 1);
+        let Some(mark) = r.children.pop() else { return false };
+        let mut before = std::mem::take(&mut r.children);
+        let pr = before.iter().position(|c| matches!(c, Child::E(x) if x.is("rPr"))).map(|k| before.remove(k));
+        r.children.extend(pr.clone());
+        let mut extra = [None, None];
+        for (k, h) in [&mut before, &mut after].into_iter().enumerate() {
+            let mut new = ooxml::note_signs::without(&texts(h), &old[k], k == 1).into_iter();
+            h.retain_mut(|c| match c {
+                Child::E(x) if x.is("t") => {
+                    let t = new.next().unwrap_or_default();
+                    if t != x.text() {
+                        set_t(x, &t);
+                    }
+                    !t.is_empty()
+                }
+                _ => true,
+            });
+            if !texts(h).is_empty() {
+                let mut x = self.e("r", &[]);
+                if let Some(Child::E(q)) = &pr {
+                    x.children.push(Child::E(self.tree.copy(q)));
+                }
+                x.children.append(h);
+                extra[k] = Some(Child::E(x));
+            }
+        }
         let made = signs.each_ref().map(|s| {
             (!s.is_empty()).then(|| {
                 let mut t = self.e("t", &[]);
@@ -81,13 +110,11 @@ impl Editor {
                 Child::E(t)
             })
         });
-        let Some(id) = run_of_mark(note).map(|r| r.id) else { return false };
-        let Some(r) = note.find_mut(id) else { return false };
-        r.children.retain(|c| !matches!(c, Child::E(x) if x.is("t")));
-        let Some(i) = r.children.iter().position(|c| matches!(c, Child::E(x) if is_mark(x))) else { return false };
-        let [before, after] = made;
-        r.children.splice(i + 1..i + 1, after);
-        r.children.splice(i..i, before);
+        let [first, last] = made;
+        r.children.extend(before.into_iter().chain(first).chain([mark]).chain(last).chain(after));
+        let [first, last] = extra;
+        p.children.splice(i + 1..i + 1, last);
+        p.children.splice(i..i, first);
         true
     }
     /// The line above the footnotes: none is the usual one of Word. Another one is a border of the
@@ -100,9 +127,11 @@ impl Editor {
             let root = &e.others[k].tree.root;
             let at = root.children.iter().position(|c| matches!(c, Child::E(x) if x.attr("type").as_deref() == Some("separator")));
             let old = at.and_then(|i| if let Child::E(x) = &root.children[i] { Some(x.clone()) } else { None });
+            // The one of the pages where a note goes on, if there is one.
+            let next = root.elems().find(|x| x.attr("type").as_deref() == Some("continuationSeparator")).and_then(|x| x.attr("id"));
+            let least = root.elems().filter_map(|x| x.attr("id")?.parse::<i64>().ok()).min().unwrap_or(0).min(0);
+            let id = old.as_ref().and_then(|x| x.attr("id")).unwrap_or_else(|| least.saturating_sub(1).to_string());
             let root = root.id;
-            let ids = ["-1", "0"];
-            let id = old.as_ref().and_then(|x| x.attr("id")).map_or(ids[0].into(), |x| x.to_string());
             // The room it takes stays as it was.
             let spacing = old.as_ref().and_then(|x| x.child("p")?.child("pPr")?.child("spacing").cloned());
             let mut pp = e.e("pPr", &[]);
@@ -137,8 +166,11 @@ impl Editor {
             let sid = r.id;
             let pr = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is("footnotePr")));
             let mut x = pr.and_then(|i| if let Child::E(x) = &r.children[i] { Some(x.clone()) } else { None }).unwrap_or_else(|| e.e("footnotePr", &[]));
-            if x.child("footnote").is_none() {
-                for id in [&*id, ids[1]] {
+            let mut missing: Vec<String> = [Some(id), next].into_iter().flatten().collect();
+            missing.dedup();
+            missing.retain(|id| !x.elems().any(|y| y.is("footnote") && y.attr("id").as_ref() == Some(id)));
+            if !missing.is_empty() {
+                for id in &missing {
                     let y = e.e("footnote", &[("id", id)]);
                     x.children.push(Child::E(y));
                 }
@@ -190,7 +222,7 @@ impl Editor {
                 e.dress_note(p, like.as_ref().unwrap());
             }
             if let Some(s) = &signs {
-                e.put_signs(&mut note, s);
+                e.put_signs(&mut note, &Default::default(), s);
             }
             inside = note.elems().find(|p| p.is("p")).map_or(0, |p| p.id);
             let root = &e.others[k].tree.root;

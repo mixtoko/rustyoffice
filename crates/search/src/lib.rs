@@ -389,6 +389,8 @@ pub struct Pattern {
     o: Options,
     /// Without regular expressions: the characters to find, without case if so.
     literal: Vec<char>,
+    /// Its words, to find those almost like them, and how many letters may be different.
+    words: Vec<(Vec<char>, usize)>,
     prog: Vec<Ins>,
     classes: Vec<Class>,
     /// Capture groups, the whole match included.
@@ -401,9 +403,12 @@ impl Pattern {
     pub fn new(what: &str, mut o: Options) -> Result<Pattern, RegexError> {
         o.similar &= !o.regex && what.chars().any(is_word_char);
         o.accents |= o.similar;
-        let mut p = Pattern { o, literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
+        let mut p = Pattern { o, literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
         if !o.regex {
             p.literal = Text::new(what, o).c;
+            if o.similar {
+                p.words = words(&p.literal).into_iter().map(|(a, b)| (p.literal[a..b].to_vec(), slack(&p.literal[a..b]))).collect();
+            }
             return Ok(p);
         }
         if what.chars().count() > MAX_PATTERN {
@@ -423,7 +428,7 @@ impl Pattern {
     }
     /// Finds nothing.
     pub fn nothing() -> Pattern {
-        Pattern { o: Options::default(), literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() }
+        Pattern { o: Options::default(), literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() }
     }
     pub fn options(&self) -> Options {
         self.o
@@ -682,7 +687,14 @@ impl Pattern {
     }
     /// As many words in a row as there are to find, each one almost like its own.
     fn similar(&self, t: &str, max: usize) -> Vec<Vec<Option<usize>>> {
-        let find: Vec<(&[char], usize)> = words(&self.literal).into_iter().map(|(a, b)| (&self.literal[a..b], slack(&self.literal[a..b]))).collect();
+        let find = &self.words;
+        // Most texts have none: they are told without copying them.
+        if !in_pieces(t, self.o) && find.first().is_some_and(|w| w.0.len() <= MAX_WORD) {
+            let v = self.like_first(t, if find.len() == 1 { max } else { 1 });
+            if find.len() == 1 || v.is_empty() {
+                return v;
+            }
+        }
         let x = Text::new(t, self.o);
         let v = words(&x.c);
         let (mut r, mut i) = (vec![], 0);
@@ -692,6 +704,34 @@ impl Pattern {
                 r.push(vec![Some(x.byte(v[i].0)), Some(x.byte(v[i + find.len() - 1].1))]);
             }
             i += if found { find.len() } else { 1 };
+        }
+        r
+    }
+    /// The words that are almost the first one there is to find, which is not a long one.
+    fn like_first(&self, t: &str, max: usize) -> Vec<Vec<Option<usize>>> {
+        let mut r = vec![];
+        let Some((w, slack)) = self.words.first() else { return r };
+        let mut word = [' '; MAX_WORD + 3];
+        let (mut n, mut from) = (0, 0);
+        for (i, c) in t.char_indices().chain([(t.len(), ' ')]) {
+            if is_word_char(c) {
+                if n == 0 {
+                    from = i;
+                }
+                // One that does not fit is not like it.
+                if let Some(x) = word.get_mut(n) {
+                    *x = fold(c, self.o);
+                }
+                n += 1;
+            } else if n > 0 {
+                if word.get(..n).is_some_and(|x| close(w, x, *slack)) {
+                    r.push(vec![Some(from), Some(i)]);
+                    if r.len() >= max {
+                        break;
+                    }
+                }
+                n = 0;
+            }
         }
         r
     }

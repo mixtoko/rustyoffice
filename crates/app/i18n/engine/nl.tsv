@@ -1131,3 +1131,5 @@ los comentarios solo se ponen en el texto del documento	opmerkingen kunnen allee
 hay demasiadas excepciones	er zijn te veel uitzonderingen
 la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn
 todavía no hay notas a las que poner esos signos	er zijn nog geen noten voor die tekens
+los signos de las notas son hasta diez, sin letras ni cifras	de tekens van de noten zijn er hoogstens tien, zonder letters of cijfers
+un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	een veld, een opmerking of een bladwijzer loopt van de een naar de ander: ze kunnen niet worden gesorteerd

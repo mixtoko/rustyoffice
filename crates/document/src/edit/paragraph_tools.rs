@@ -103,6 +103,40 @@ fn plain(t: &str) -> String {
 fn ends_section(h: &Child) -> bool {
     matches!(h, Child::E(e) if e.is("sectPr") || e.is("p") && e.child("pPr").is_some_and(|q| q.child("sectPr").is_some()))
 }
+/// Whether each of these can go anywhere: a field, a comment, a bookmark… that starts in one and
+/// ends in another would be left with its end before its start.
+pub(super) fn can_be_sorted<'a>(pieces: impl Iterator<Item = &'a Elem>) -> R<()> {
+    for x in pieces {
+        let (mut depth, mut broken) = (0i32, false);
+        // By kind and number, from its start to its end.
+        let mut open: Vec<(String, String)> = vec![];
+        x.walk(&mut |y| {
+            if y.is("fldChar") {
+                match y.attr("fldCharType").as_deref() {
+                    Some("begin") => depth += 1,
+                    Some("end") => depth -= 1,
+                    _ => broken |= depth < 1,
+                }
+                broken |= depth < 0;
+            } else if let Some(k) = y.local().strip_suffix("Start").filter(|k| is_range(k)) {
+                open.push((k.into(), y.attr("id").unwrap_or_default()));
+            } else if let Some(k) = y.local().strip_suffix("End").filter(|k| is_range(k)) {
+                let id = y.attr("id").unwrap_or_default();
+                match open.iter().rposition(|o| o.0 == k && o.1 == id) {
+                    Some(i) => drop(open.swap_remove(i)),
+                    None => broken = true,
+                }
+            }
+        });
+        if broken || depth != 0 || !open.is_empty() {
+            return Err("un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar".into());
+        }
+    }
+    Ok(())
+}
+fn is_range(k: &str) -> bool {
+    matches!(k, "bookmark" | "perm") || k.ends_with("Range")
+}
 
 impl Editor {
     /// The paragraphs of a selection that are one after another: their parent and the places of
@@ -158,6 +192,7 @@ impl Editor {
         if places.len() < 2 {
             return Err("elige los párrafos que quieres ordenar".into());
         }
+        can_be_sorted(places.iter().filter_map(|k| if let Child::E(x) = &p.children[*k] { Some(x) } else { None }))?;
         let mut v: Vec<(Vec<Key>, Child)> = places
             .iter()
             .filter_map(|k| if let Child::E(x) = &p.children[*k] { Some((self.logical(x.id), p.children[*k].clone())) } else { None })
@@ -318,6 +353,30 @@ mod tests {
         e.undo(false);
         e.undo(false);
         assert_eq!(texts(&e)[1], "Vigo;30;ES");
+    }
+    #[test]
+    fn a_field_or_a_comment_of_several_is_not_split() {
+        let p = |a: &str, t: &str, b: &str| format!("<w:p>{a}<w:r><w:t>{t}</w:t></w:r>{b}</w:p>");
+        let begin = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>TOC</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>";
+        let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        let mark = |k: &str, id: u8| format!("<w:{k} w:id=\"{id}\"/>");
+        let cases = [
+            (begin.to_string(), end.to_string()),
+            (mark("commentRangeStart", 1), mark("commentRangeEnd", 1)),
+            ("<w:bookmarkStart w:id=\"3\" w:name=\"x\"/>".into(), mark("bookmarkEnd", 3)),
+        ];
+        for (a, b) in &cases {
+            // In one paragraph it goes with it; from one to another it stops the sorting.
+            for (body, fine) in [(p(a, "z", b) + &p("", "b", "") + &p("", "a", ""), true), (p(a, "z", "") + &p("", "b", b) + &p("", "a", ""), false)] {
+                let mut e = crate::edit_tests::editor_with(&body);
+                let s = (nth(&e, 0), nth(&e, 2));
+                assert_eq!(e.sort_paragraphs(s, &SortBy::default()).is_ok(), fine, "{a}");
+                assert_eq!(texts(&e), if fine { ["a", "b", "z"] } else { ["z", "b", "a"] });
+                let rows: String = body.split_inclusive("</w:p>").map(|p| format!("<w:tr><w:tc>{p}</w:tc></w:tr>")).collect();
+                let mut e = crate::edit_tests::editor_with(&format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid>{rows}</w:tbl><w:p/>"));
+                assert_eq!(e.sort_table(e.start(), &SortBy::default()).is_ok(), fine, "{a}, in a table");
+            }
+        }
     }
     #[test]
     fn sorts() {

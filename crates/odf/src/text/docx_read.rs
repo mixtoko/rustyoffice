@@ -158,6 +158,9 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     if let Some(s) = body.elems().filter_map(|c| if c.is("w:sectPr") { Some(c) } else { c.path(&["w:pPr", "w:sectPr"]) }).find(notes) {
         super::references::docx_note_numbers(s, &mut l.doc);
     }
+    for (k, v) in [&mut l.notes, &mut l.endnotes].into_iter().enumerate() {
+        l.doc.note_numbers[k].signs = super::references::docx_note_signs(v.values_mut());
+    }
     let mut blocks = vec![];
     let mut headers: [Option<String>; 6] = Default::default();
     for c in body.elems() {
@@ -1128,12 +1131,7 @@ impl L<'_, '_> {
                     let id = x.attr("w:id").unwrap_or("");
                     let n = if final_ { self.endnotes.remove(id) } else { self.notes.remove(id) };
                     let Some(mut n) = n else { continue };
-                    if let Some(signs) = super::references::take_note_signs(&mut n) {
-                        let now = &mut self.doc.note_numbers[usize::from(final_)].signs;
-                        if now.iter().all(|s| s.is_empty()) {
-                            *now = signs;
-                        }
-                    }
+                    super::references::take_note_signs(&mut n, &self.doc.note_numbers[usize::from(final_)].signs);
                     let new_items = if final_ { self.endnote_rels.clone() } else { self.notes_rels.clone() };
                     let saved_ones = std::mem::replace(&mut self.rels, new_items);
                     let fields = std::mem::take(&mut self.fields);

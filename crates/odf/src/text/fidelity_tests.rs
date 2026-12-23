@@ -834,3 +834,30 @@ fn what_is_in_a_line_keeps_its_height_over_it() {
     // And back.
     assert_eq!(positions(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes), v);
 }
+
+/// What is next to the number of a note is only a sign if it has no letters, and nothing of it is lost.
+#[test]
+fn text_next_to_the_number_of_a_note_is_not_a_sign() {
+    let mut e = Editor::blank();
+    let at = (e.start(), e.start());
+    for _ in 0..3 {
+        e.insert_note(at, false).unwrap();
+    }
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/footnotes.xml").unwrap().to_vec()).unwrap();
+    let mut parts = x.split("<w:footnoteRef/>");
+    let mut x = parts.next().unwrap().to_string();
+    for (p, t) in parts.zip([")", " Ibíd.", " "]) {
+        x += &format!("<w:footnoteRef/><w:t xml:space=\"preserve\">{t}</w:t>{p}");
+    }
+    q.set("word/footnotes.xml", x.into_bytes());
+    let mut docx = q.write().unwrap();
+    for _ in 0..2 {
+        let odt = from_docx(&docx).unwrap().bytes;
+        assert!(part(&odt, "styles.xml").contains("note-class=\"footnote\" style:num-suffix=\") \""));
+        let c = part(&odt, "content.xml");
+        assert_eq!((c.matches("Ibíd.").count(), c.matches(')').count()), (1, 0), "{c}");
+        docx = to_docx(&odt).unwrap().bytes;
+        assert_eq!(part(&docx, "word/footnotes.xml").matches("Ibíd.").count(), 1);
+    }
+}
