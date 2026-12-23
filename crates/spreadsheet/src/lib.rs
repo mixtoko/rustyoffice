@@ -62,6 +62,7 @@ mod places;
 mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod order_rows;
 mod inherit;
 mod insert_format;
 pub mod input;
