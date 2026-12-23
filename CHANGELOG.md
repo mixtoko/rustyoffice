@@ -27,6 +27,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A file that was opened and then deleted, renamed or taken away can be edited and saved elsewhere** also on Windows and when it was
   in a memory stick or another disk that can be taken out, which is not kept busy: what is kept is a copy.
 - An RTF of Word or LibreOffice saved as RTF had one more style each time, and the properties changed in one were not saved.
+- **RustyImpress: the gradient of a mirrored shape is mirrored with it**, and one that does not turn with its shape stays still. Slides made
+  with PowerPoint's Designer showed marked edges. In ODP, gradients of turned or mirrored shapes go and come back as they are seen.
+- RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;
+  text that does not fit in its box goes out by the side opposite to where it is anchored; and links have the colour of the theme for
+  them, as in PowerPoint, unless they are given another one.
+- PDF: gradients that fade out have no dots or lines across them.
+- RustyImpress: the number and the date of a slide keep the words written beside them ("Page 3") when saved as ODP, and an empty place for
+  the number no longer shows one there.
+- **ODT: opening a file from LibreOffice lost, without a word, the tables, lists and sections deleted with tracked changes.** They are read,
+  and saved back as they were. A note, a comment, a bookmark and the formatting of deleted text are deleted with it and come back with it.
 - **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
 - **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
 - **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.

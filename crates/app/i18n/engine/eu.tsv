@@ -1155,3 +1155,5 @@ las propiedades propias y las variables del documento se pierden	dokumentuaren p
 las viñetas con imagen quedan con otro signo	irudidun buletek beste zeinu bat hartzen dute
 los cambios de formato registrados se dan por aceptados	erregistratutako formatu-aldaketak onartutzat ematen dira
 los párrafos dentro de un marco quedan en su sitio del texto	marko baten barruko paragrafoak testuko beren lekuan geratzen dira
+Hay texto eliminado que no se ha podido leer.	Ezabatutako testu bat ezin izan da irakurri.
+Una sección con columnas se queda en una sola columna.	Zutabeak dituen sekzio bat zutabe bakarrean geratzen da.

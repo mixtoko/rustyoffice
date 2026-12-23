@@ -1176,3 +1176,5 @@ las propiedades propias y las variables del documento se pierden	the custom prop
 las viñetas con imagen quedan con otro signo	picture bullets get another sign
 los cambios de formato registrados se dan por aceptados	tracked formatting changes are taken as accepted
 los párrafos dentro de un marco quedan en su sitio del texto	paragraphs inside a frame stay in their place in the text
+Hay texto eliminado que no se ha podido leer.	There is deleted text that could not be read.
+Una sección con columnas se queda en una sola columna.	A section with columns is left with a single column.

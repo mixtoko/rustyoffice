@@ -1175,3 +1175,5 @@ las propiedades propias y las variables del documento se pierden	die benutzerdef
 las viñetas con imagen quedan con otro signo	Bildaufzählungszeichen erhalten ein anderes Zeichen
 los cambios de formato registrados se dan por aceptados	aufgezeichnete Formatänderungen gelten als angenommen
 los párrafos dentro de un marco quedan en su sitio del texto	Absätze in einem Rahmen bleiben an ihrer Stelle im Text
+Hay texto eliminado que no se ha podido leer.	Es gibt gelöschten Text, der nicht gelesen werden konnte.
+Una sección con columnas se queda en una sola columna.	Ein Abschnitt mit Spalten hat jetzt nur noch eine Spalte.

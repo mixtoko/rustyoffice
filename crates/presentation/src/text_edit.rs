@@ -390,6 +390,7 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         TextFormat::Link(e) => {
             // Led somewhere else, it still shows its text under the pointer.
             let tip = rpr.child("hlinkClick").and_then(|h| h.attr("tooltip"));
+            let more = rpr.child("hlinkClick").and_then(|h| h.child("extLst")).cloned();
             rpr.remove("hlinkClick");
             if let Some((attr, id, action, new_tip)) = e {
                 let tip = new_tip.clone().or(tip).filter(|t| !t.is_empty());
@@ -401,6 +402,7 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
                 if !action.is_empty() {
                     h.set_attr("action", action);
                 }
+                h.children.extend(more.map(Child::E));
                 insert(rpr, h, RPR_ORDER);
             }
         }
@@ -412,7 +414,26 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
                 let s = solid(a, pre, *c);
                 insert(rpr, s, RPR_ORDER);
             }
+            if let Some(h) = rpr.child_mut("hlinkClick") {
+                link_colour(a, h, pre, c.is_some());
+            }
         }
+    }
+}
+/// Says whether the text of a link has its own colour, instead of that of the theme for links.
+fn link_colour(a: &mut Tree, h: &mut Elem, pre: &str, own: bool) {
+    let its = |c: &Child| matches!(c, Child::E(e) if e.child("hlinkClr").is_some());
+    if let Some(l) = h.child_mut("extLst") {
+        l.children.retain(|c| !its(c));
+    }
+    if own {
+        let l = a.from_text(&ooxml::link::keeps_colour(pre));
+        match h.child_mut("extLst") {
+            Some(old) => old.children.extend(l.children),
+            None => h.children.push(Child::E(l)),
+        }
+    } else if h.child("extLst").is_some_and(|l| l.elems().next().is_none()) {
+        h.remove("extLst");
     }
 }
 pub(crate) fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {

@@ -240,7 +240,7 @@ mod tests {
         let (_, v) = view(&mut e, id);
         assert_eq!((v.look.shadow, v.look.corner, v.look.transparency), (None, Some(0.), Some(0.)));
         let n = v.commands.1 - v.commands.0;
-        let want = Shadow { color: 0x102030, opacity: 0.5, blur: 6., distance: 10., angle: 90. };
+        let want = Shadow { color: 0x102030, opacity: 0.5, blur: 4., distance: 10., angle: 90. };
         e.set_shadow(0, &[id], Some(want)).unwrap();
         e.set_corner(0, &[(id, v.bbox)], 25.).unwrap();
         e.set_transparency(0, &[id], 30).unwrap();
@@ -251,7 +251,7 @@ mod tests {
         // It falls down, and fades out around where the shape and its border would be.
         let Command::Figure(g) = &p.commands[v.commands.0] else { panic!() };
         let y = g.contours[0].0.iter().map(|p| p.1).fold(f32::MAX, f32::min);
-        assert!((y - 106.5).abs() < 0.1, "{y}");
+        assert!((y - 107.5).abs() < 0.1, "{y}");
         // Turning the shape does not turn where the light comes from.
         e.rotate_shapes(0, &[(id, v.bbox, 90.)]).unwrap();
         assert_eq!(view(&mut e, id).1.look.shadow, Some(want));
