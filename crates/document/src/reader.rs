@@ -94,7 +94,7 @@ struct DocReader<'a> {
     /// Those of them that have something inside.
     covering: std::collections::HashSet<String>,
     /// Those that end in the paragraph being read, and those of a point that wait for its text.
-    closed: Vec<String>,
+    closed: std::collections::HashSet<String>,
     waiting: Vec<String>,
     images: Images,
     warnings: BTreeSet<String>,
@@ -323,10 +323,11 @@ impl DocReader<'_> {
                 FieldKind::Other => {}
             }
         }
-        for i in std::mem::replace(&mut self.waiting, points.1) {
+        let waiting = std::mem::replace(&mut self.waiting, points.1);
+        if !waiting.is_empty() {
             match chunks.iter().position(|t| matches!(&t.content, RunContent::Text(s) if !s.trim().is_empty())) {
-                Some(k) => comment_word(&mut chunks, k, false, &i),
-                None => add_comment(&mut end, &i),
+                Some(k) => comment_word(&mut chunks, k, false, &waiting),
+                None => waiting.iter().for_each(|i| add_comment(&mut end, i)),
             }
         }
         self.closed = points.0;
@@ -454,9 +455,10 @@ impl DocReader<'_> {
                         continue;
                     }
                     let seen = |t: &Run| matches!(&t.content, RunContent::Text(s) if !s.trim().is_empty()) && t.prop.change.as_ref().is_none_or(|c| c.kind != RevisionKind::Deleted);
-                    match v.iter().rposition(seen) {
-                        Some(k) => comment_word(v, k, true, &i),
-                        None => self.waiting.push(i),
+                    match v.iter().rev().take(LOOK_BACK).position(seen) {
+                        Some(k) => comment_word(v, v.len() - 1 - k, true, &[i]),
+                        None if self.waiting.len() < MAX_AT_POINT && !self.waiting.contains(&i) => self.waiting.push(i),
+                        None => {}
                     }
                 }
                 "fldChar" => match x.attr("fldCharType") {
@@ -1434,11 +1436,25 @@ fn set(v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent) {
     v.push(Run { prop: p.clone(), content: c });
 }
 
-fn add_comment(p: &mut PropC, i: &str) {
-    p.comment = Some(p.comment.as_ref().map_or_else(|| i.to_string(), |c| format!("{c} {i}")).into());
+/// More comments than these on the same word are not shown: they stay in the file.
+const MAX_AT_POINT: usize = 200;
+/// How many pieces back the word of a comment is looked for.
+const LOOK_BACK: usize = 64;
+
+/// Whether a comment is still to be shown there, and there is room for it.
+fn takes_comment(p: &PropC, i: &str) -> bool {
+    p.comment.as_ref().is_none_or(|c| c.split(' ').take(MAX_AT_POINT).all(|x| x != i) && c.split(' ').nth(MAX_AT_POINT - 1).is_none())
 }
-/// Puts a comment on the last or the first word of a run of text, which is split for it.
-fn comment_word(v: &mut Vec<Run>, k: usize, last: bool, i: &str) {
+fn add_comment(p: &mut PropC, i: &str) {
+    if takes_comment(p, i) {
+        p.comment = Some(p.comment.as_ref().map_or_else(|| i.to_string(), |c| format!("{c} {i}")).into());
+    }
+}
+/// Puts comments on the last or the first word of a run of text, which is split for it.
+fn comment_word(v: &mut Vec<Run>, k: usize, last: bool, ids: &[String]) {
+    if !ids.iter().any(|i| takes_comment(&v[k].prop, i)) {
+        return;
+    }
     let RunContent::Text(s) = &v[k].content else { return };
     let (a, b) = if last {
         let end = s.trim_end().len();
@@ -1448,7 +1464,7 @@ fn comment_word(v: &mut Vec<Run>, k: usize, last: bool, i: &str) {
         (a, s[a..].find(char::is_whitespace).map_or(s.len(), |b| a + b))
     };
     let mut prop = (*v[k].prop).clone();
-    add_comment(&mut prop, i);
+    ids.iter().for_each(|i| add_comment(&mut prop, i));
     let (plain, commented) = (v[k].prop.clone(), Arc::new(prop));
     let parts = [(&plain, &s[..a]), (&commented, &s[a..b]), (&plain, &s[b..])];
     let parts: Vec<Run> = parts.into_iter().filter(|t| !t.1.is_empty()).map(|(p, t)| Run { prop: p.clone(), content: RunContent::Text(t.into()) }).collect();
@@ -1608,7 +1624,7 @@ impl Document {
             revision: None,
             has_changes: false,
             open: vec![],
-            closed: vec![],
+            closed: Default::default(),
             waiting: vec![],
             covering: Default::default(),
             images: std::mem::take(images),
@@ -1827,6 +1843,23 @@ mod tests {
         crate::all_paragraphs(&d, &mut |p| v.extend(p.chunks.iter().filter_map(|t| match &t.content { RunContent::Text(s) => Some((s.clone(), t.prop.comment.as_ref()?.to_string())), _ => None })));
         v.sort_by(|a, b| a.1.cmp(&b.1));
         assert_eq!(v, [("celda", "0"), ("nota", "1"), ("encabezado", "2")].map(|x| (x.0.to_string(), x.1.to_string())));
+    }
+    /// Made on purpose to take long: the time grows with the file, not with its square.
+    #[test]
+    fn many_comments_on_no_text() {
+        const N: usize = 100_000;
+        let one = |i: usize| format!("<w:r><w:commentReference w:id='{i}'/></w:r>");
+        let same = format!("<w:p><w:r><w:t>uno</w:t></w:r>{}</w:p>", one(1).repeat(N));
+        let tabs = format!("<w:p><w:r><w:t>uno</w:t></w:r>{}</w:p>", format!("<w:r><w:tab/></w:r>{}", one(1)).repeat(N));
+        let long = format!("<w:p><w:r><w:t>{}</w:t></w:r>{}</w:p>", "a".repeat(1 << 20), (0..N).map(one).collect::<String>());
+        let before = format!("<w:p>{}</w:p>", format!("<w:r><w:tab/></w:r>{}", one(1)).repeat(N));
+        let ranges = format!("<w:p><w:r><w:t>uno</w:t></w:r>{}{}</w:p>", (0..N).map(|i| format!("<w:commentRangeStart w:id='{i}'/><w:r><w:t>a</w:t></w:r><w:commentRangeEnd w:id='{i}'/>")).collect::<String>(), (0..N).rev().map(one).collect::<String>());
+        let all: String = (0..N).map(|i| format!("<w:comment w:id='{i}'/>")).collect();
+        for (n, c) in [("same", same), ("tabs", tabs), ("long", long), ("before", before), ("ranges", ranges)] {
+            let t = testdir::CpuTimer::start();
+            doc(&c, &[("comments", "c.xml", &format!("<w:comments>{all}</w:comments>"))]);
+            assert!(t.elapsed().as_secs_f64() < 3., "{n}: {:?}", t.elapsed());
+        }
     }
     #[test]
     fn comments_with_author() {
