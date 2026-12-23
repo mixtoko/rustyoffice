@@ -15,6 +15,31 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
+  and what was different without a reason is now the same:
+  - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
+  - A selection that goes into a table, or comes out of it, takes the whole table: it is seen, copied, deleted and formatted
+    with the text. Before, deleting only emptied some cells, and copying gave nothing.
+  - Page numbers, dates and the other fields are deleted, replaced, copied and formatted with the text around them, and with
+    Backspace.
+  - Pasting whole lines no longer changes the format of the paragraph that follows, and a whole heading or item pasted on an empty
+    line is still one.
+  - The buttons for bold, italic, underline and lists turn on for all of a mixed selection, instead of turning it off.
+  - Backspace at the start of an item takes its number and leaves the text where it is; then the indent, and then joins it.
+  - Tab over several items changes their level, and before a heading made in LibreOffice it writes a tab.
+  - A picture or a box that floats is no longer in the way of the arrows, Backspace, Delete and Enter, and the keys stay in the
+    text of a box instead of going to the one behind.
+  - Down goes from the last line of a column to the top of the next, and Shift with Up or Down on the first or last line selects the
+    rest of it.
+  - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
+- **With the changes tracked, what is pasted is marked as inserted and a change of format is recorded too**, and the cursor goes past
+  what Delete strikes out: what is typed over a selection comes after it.
+- **With the changes tracked, accepting them all leaves what the same edits leave untracked, and rejecting them all what there was**: a
+  deleted table goes with its rows, the comments of what is struck out stay with it, and pasting, styles and Clear Formatting
+  record how it was.
+- **ODT: centring a paragraph with other tracked changes brought its deleted text back in LibreOffice**, and a picture saved here was a
+  drawing there, without caption or crop.
+- Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
 - **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
   one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.
 - **The fill handle goes on with more**: «Invoice 7» and «Invoice 8» with «Invoice 9» (it repeated them), «1.º» with «2.º», the first of

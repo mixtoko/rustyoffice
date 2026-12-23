@@ -94,7 +94,7 @@ impl Editor {
         self.step(sel, false, |e| {
             e.each_format(all, &mut |e, k| {
                 // The language belongs to the text, and a mark of the paragraph is not format.
-                k.children.retain(|h| matches!(h, Child::E(x) if matches!(x.local(), "lang" | "rtl" | "cs" | "ins" | "del" | "moveFrom" | "moveTo")));
+                k.children.retain(|h| matches!(h, Child::E(x) if matches!(x.local(), "lang" | "rtl" | "cs" | "ins" | "del" | "moveFrom" | "moveTo" | "rPrChange")));
                 for x in rpr.iter().flat_map(|r| r.elems()) {
                     if !matches!(x.local(), "lang" | "rtl" | "cs") {
                         let x = e.tree.copy(x);
@@ -108,14 +108,20 @@ impl Editor {
                     Some(q) => e.tree.copy(q),
                     None => e.e("pPr", &[]),
                 };
-                if let Some(old) = x.child("pPr") {
-                    for n in ["rPr", "sectPr", "framePr", "cnfStyle"] {
+                let old = x.child("pPr").cloned();
+                let records = e.doc.track_changes && !e.is_new(&x);
+                if let Some(old) = &old {
+                    for n in ["rPr", "sectPr", "framePr", "cnfStyle", "pPrChange"] {
                         if let Some(y) = old.child(n) {
                             insert(&mut q, y.clone(), PPR_ORDER);
                         }
                     }
                 }
                 x.remove("pPr");
+                if records {
+                    let old = old.unwrap_or_else(|| e.e("pPr", &[]));
+                    e.note_format(&mut q, old);
+                }
                 x.children.insert(0, Child::E(q));
                 e.set_paragraph(pp, i, x);
             }
