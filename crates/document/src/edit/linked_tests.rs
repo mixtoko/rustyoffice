@@ -130,3 +130,31 @@ fn merged_copies_have_chains_of_their_own() {
     let r = Editor::new(b).unwrap();
     assert_eq!(r.chain().iter().map(|x| (x.0, x.1)).collect::<Vec<_>>(), [(1000, 0), (1000, 1), (1000, 2), (1001, 0), (1001, 1), (1001, 2)]);
 }
+
+/// The text of a chain is all in its first box: covering another one takes it away as well.
+#[test]
+fn a_covered_box_does_not_give_its_text_to_the_next() {
+    let (mut e, v) = boxes(4);
+    let s = at(&e);
+    e.link_boxes(s, v[0], v[1]).unwrap();
+    e.link_boxes(s, v[1], v[2]).unwrap();
+    // Any of them: the first, one in the middle and the last. The fourth is on its own.
+    for (marked, stays) in [(0, false), (1, false), (2, false), (3, true)] {
+        let mut d = e.doc.clone();
+        let mut n = 0;
+        for b in &mut d.sections[0].blocks {
+            let Block::Paragraph(p) = b else { panic!() };
+            for t in p.chunks.iter_mut().filter(|t| matches!(t.content, RunContent::Object(_))) {
+                if n == marked {
+                    Arc::make_mut(&mut t.prop).background = Some(crate::redact::MARK);
+                }
+                n += 1;
+            }
+        }
+        assert_eq!(n, 4);
+        let r = crate::redact::redact(&d);
+        let said = format!("{:?}", r.doc.sections);
+        assert_eq!((said.contains("two"), said.contains("body")), (stays, true), "{marked}");
+        assert_eq!(r.covered, if stays { 1 } else { 3 }, "{marked}");
+    }
+}

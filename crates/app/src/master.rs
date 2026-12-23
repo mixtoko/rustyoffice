@@ -5,7 +5,8 @@ use odf::text::{chapter_mark, Chapter};
 use std::path::{Component, Path, PathBuf};
 
 const MAX_CHAPTERS: usize = 300;
-/// Of all the chapters together.
+/// Of all the chapters together, as they are and turned into DOCX: a small file may give a big one,
+/// and a master may name it many times.
 const MAX_BYTES: u64 = 500 << 20;
 /// Named in a warning.
 const NAMED: usize = 8;
@@ -78,14 +79,20 @@ fn chapter(b: Vec<u8>) -> Result<Vec<u8>, String> {
     Ok(c.bytes)
 }
 
+/// What a package takes without compressing.
+fn unpacked(b: &[u8]) -> u64 {
+    let Ok(mut z) = ooxml::archive(b) else { return b.len() as u64 };
+    (0..z.len()).filter_map(|i| z.by_index_raw(i).ok().map(|e| e.size())).fold(0, u64::saturating_add)
+}
+
 enum Found {
     Read(Vec<u8>),
     Missing,
     Outside,
     Bad(String),
 }
-/// `left`: bytes that can still be read.
-fn find(folder: &Path, c: &Chapter, left: &mut u64) -> Found {
+/// `left`: bytes that can still be read, and those that they can still take as DOCX.
+fn find(folder: &Path, c: &Chapter, left: &mut [u64; 2]) -> Found {
     let Some(path) = inside(folder, &c.href) else { return Found::Outside };
     // Links of the file system may lead out of the folder.
     let Ok(path) = folder.join(path).canonicalize() else { return Found::Missing };
@@ -99,11 +106,12 @@ fn find(folder: &Path, c: &Chapter, left: &mut u64) -> Found {
         Ok(m) if m.is_file() => m.len(),
         _ => return Found::Missing,
     };
-    if size > *left {
+    let mut take = |k: usize, n: u64| left[k].checked_sub(n).map(|rest| left[k] = rest).is_some();
+    if !take(0, size) {
         return Found::Bad(crate::lang::tr("los capítulos son demasiado grandes").into());
     }
-    *left -= size;
     match std::fs::read(&path).map_err(|e| e.to_string()).and_then(chapter) {
+        Ok(b) if !take(1, unpacked(&b)) => Found::Bad(crate::lang::tr("los capítulos son demasiado grandes").into()),
         Ok(b) => Found::Read(b),
         Err(e) => Found::Bad(crate::lang::message(&e).to_string()),
     }
@@ -122,7 +130,7 @@ pub fn read(p: &Path, b: &[u8]) -> Result<(Vec<u8>, Vec<String>), String> {
     let folder = p.canonicalize().ok().and_then(|p| p.parent().map(Path::to_path_buf)).ok_or("No se encuentra la carpeta del documento maestro.")?;
     let all = odf::text::chapters(b)?;
     let (mut missing, mut outside, mut bad) = (vec![], vec![], vec![]);
-    let mut left = MAX_BYTES;
+    let mut left = [MAX_BYTES; 2];
     let mut found: Vec<Option<Vec<u8>>> = vec![];
     for c in all.iter().take(MAX_CHAPTERS) {
         let name = decoded(&c.href).unwrap_or_default().rsplit('/').next().unwrap_or("").to_string();
@@ -239,5 +247,19 @@ mod tests {
         let new = book.join("new.odt");
         assert_eq!(odf::kind(&crate::formats::for_saving(&new, &p, b).unwrap().0), Some(odf::Kind::Text));
         assert_eq!(std::fs::read(&p).unwrap(), m);
+    }
+    /// The same small file many times: what counts is what it takes once open.
+    #[test]
+    fn a_chapter_that_takes_more_than_it_says() {
+        let d = testdir::TempDir::new("master-heavy");
+        let line = "again ".repeat(20_000);
+        let b = odt(&[&line]);
+        std::fs::write(d.join("a.odt"), &b).unwrap();
+        let folder = d.join(".").canonicalize().unwrap();
+        let c = Chapter { href: "../a.odt".into(), part: false };
+        let mut left = [MAX_BYTES, 300_000];
+        let mut read = || matches!(find(&folder, &c, &mut left), Found::Read(_));
+        assert_eq!([read(), read(), read()], [true, true, false]);
+        assert!((b.len() as u64) < 60_000 && left[0] == MAX_BYTES - 3 * b.len() as u64, "{}", b.len());
     }
 }
