@@ -111,7 +111,7 @@ fn view(g: &Chart) -> Vec<String> {
             if !a.hidden {
                 v.push(format!("{n}: texts {:?} end {} cross {:?} marks {:?} {:?} minor {:?}", a.ticks, a.at_end && n != "y2", a.cross.filter(|c| *c != 0.), a.marks, a.minor_marks, round(a.minor_step)));
                 // Without one, in ODF it is that grey.
-                if let AxisLine::Color(c) = Some(a.line).filter(|l| *l != AxisLine::Color(0xB3B3B3)).unwrap_or_default() {
+                if let AxisLine::Color(c) = Some(a.line).filter(|l| !matches!(l, AxisLine::Color(0xB3B3B3 | 0x8B8B8B))).unwrap_or_default() {
                     v.push(format!("{n}: line {c:06X}"));
                 }
             }
@@ -308,7 +308,11 @@ fn libreoffice_and_back() {
                 let b = convert(&dir, filter, p);
                 let b = if k == 1 { (f.from_odf)(&b) } else { b };
                 // Writer writes the lows of a stock chart before the highs, each with its name.
-                let known = |chart: &str, a: &str, b: &str| (chart == "stock" || chart == "candles") && n == "docx" && k == 0 && a.trim()[..1].contains(['A', 'B']) && b.trim()[..1].contains(['A', 'B']);
+                let known = |chart: &str, a: &str, b: &str| (chart == "stock" || chart == "candles") && n == "docx" && k == 0 && a.trim()[..1].contains(['A', 'B']) && b.trim()[..1].contains(['A', 'B'])
+                    // It writes the automatic step of the small marks as a number.
+                    || a.contains(" minor None") && a.split(" minor ").next() == b.split(" minor ").next()
+                    // And the automatic colour of a trend line.
+                    || a.contains(" trend ") && a.strip_suffix("None").is_some_and(|a| b.starts_with(a));
                 compare(&format!("{n} to {}", [f.ext, f.odf][k]), &v, &(f.read)(b), &known, &mut bad);
             }
         }
