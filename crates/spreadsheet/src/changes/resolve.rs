@@ -5,7 +5,7 @@ use super::*;
 use crate::areas::intersect;
 use crate::edit::{Axis2, Editor, R};
 use crate::structure::Op;
-use crate::{Row, MAX_COLS, MAX_ROWS};
+use crate::{Row, MAX_ROWS};
 use std::collections::{BTreeSet, HashSet};
 
 /// What could be done of what was asked for.
@@ -663,7 +663,7 @@ impl Editor {
 impl What {
     /// Where to look to see it: of what was deleted, where it was.
     pub fn shown(&self) -> Option<(usize, Range)> {
-        let all = |axis: Axis, a: u32, b: u32| if axis == Axis::Rows { Range { f0: a, f1: b.min(MAX_ROWS - 1), c0: 0, c1: MAX_COLS - 1 } } else { Range { f0: 0, f1: MAX_ROWS - 1, c0: a, c1: b.min(MAX_COLS - 1) } };
+        let all = whole_lines;
         match self {
             What::Cell { at, .. } => at.now().map(|(i, f, c)| (i, Range::single(f, c))),
             What::Insert { axis: Axis::Sheets, spans, .. } => ends(spans).map(|(a, _)| (a as usize, Range::single(0, 0))),
@@ -671,6 +671,8 @@ impl What {
             What::Delete(d) if d.at.gone != 0 || d.axis != Axis::Sheets && d.sheet.gone != 0 => None,
             What::Delete(d) if d.axis == Axis::Sheets => Some((d.at.n.saturating_sub(1) as usize, Range::single(0, 0))),
             What::Delete(d) => Some((d.sheet.n as usize, all(d.axis, d.at.n, d.at.n))),
+            // Of one that can no longer be undone, the place may be of other cells now.
+            What::Move(m) if m.to.blocked.contains(&NEVER) => None,
             What::Move(m) => m.to.now(),
             What::Rejection => None,
         }

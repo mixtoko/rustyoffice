@@ -143,6 +143,21 @@ impl Was {
             None => Content { shared: self.shared, ..Content::from_value(self.value.clone()) },
         }
     }
+    /// As it is typed or seen. Empty if there was nothing.
+    pub fn said(&self, l: &Workbook) -> String {
+        /// Nobody reads more in a line.
+        const LONG: usize = 1_000;
+        let t = match (&self.formula, &self.value) {
+            (Some(f), _) if f.len() > LONG => "=…".into(),
+            (Some(f), _) => format!("={}", l.books.local(f)),
+            (None, Value::Num(n)) => l.styles.format(self.style).number(*n, l.f1904).text,
+            (None, Value::Txt(t)) => t.clone(),
+            (None, Value::Log(b)) => crate::logical(*b).into(),
+            (None, Value::Error(e)) => ooxml::regional::current().errors.get(*e as usize).copied().unwrap_or_default().into(),
+            (None, _) => String::new(),
+        };
+        if t.len() > LONG { t.chars().take(LONG).chain(['…']).collect() } else { t }
+    }
     pub fn is_empty(&self) -> bool {
         self.value == Value::Empty && self.formula.is_none()
     }
@@ -272,6 +287,11 @@ pub struct Track {
 }
 static GENERATION: AtomicU64 = AtomicU64::new(1);
 
+/// Whether a workbook, as it is saved, has any or records them.
+pub fn in_file(b: &[u8]) -> bool {
+    ooxml::Package::from_bytes(b.to_vec()).is_ok_and(|mut q| part::any(&mut q))
+}
+
 impl Track {
     pub(crate) fn new(l: &Workbook) -> Track {
         let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, generation: 0 };
@@ -346,8 +366,8 @@ pub struct Marks {
     seen: (u64, usize),
     /// Last change of each cell, by its place in the list.
     pub cells: HashMap<(u32, u32, u32), u32>,
-    /// Inserted lines, deletions and moves, by their place in the list.
-    pub others: Vec<u32>,
+    /// Inserted lines, deletions and moves: the sheet, where it is seen and its place in the list.
+    pub others: Vec<(u32, Range, u32)>,
 }
 impl Marks {
     pub fn update(&mut self, t: &Track) {
@@ -362,15 +382,31 @@ impl Marks {
                     }
                 }
                 What::Rejection => {}
-                _ => self.others.push(k as u32),
+                What::Insert { axis, sheet, spans } if *axis != Axis::Sheets => {
+                    self.others.extend(spans.iter().filter(|s| sheet.gone == 0 && s.line.gone == 0 && s.n > 0).map(|s| (sheet.n, whole_lines(*axis, s.line.n, s.line.n + s.n - 1), k as u32)));
+                }
+                What::Insert { .. } => {}
+                What::Delete(d) if d.axis == Axis::Sheets => {}
+                x => self.others.extend(x.shown().map(|(i, r)| (i as u32, r, k as u32))),
             }
         }
         self.seen = (t.generation, t.list.len());
     }
 }
+/// All the cells of some rows or columns.
+pub(crate) fn whole_lines(axis: Axis, a: u32, b: u32) -> Range {
+    if axis == Axis::Rows { Range { f0: a, f1: b.min(crate::MAX_ROWS - 1), c0: 0, c1: crate::MAX_COLS - 1 } } else { Range { f0: 0, f1: crate::MAX_ROWS - 1, c0: a, c1: b.min(crate::MAX_COLS - 1) } }
+}
+/// The day it was some days ago, as the dates of the changes begin.
+pub fn day(ago: i64) -> String {
+    date_of(ago).chars().take(10).collect()
+}
 /// The time here, as the files have it.
 pub(crate) fn now() -> String {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+    date_of(0)
+}
+fn date_of(days_ago: i64) -> String {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64 - days_ago * 86400;
     let s = s + ooxml::local_utc_offset(s);
     let (d, r) = (s.div_euclid(86400), s.rem_euclid(86400));
     // From days since 1970 to a date (Howard Hinnant's algorithm).

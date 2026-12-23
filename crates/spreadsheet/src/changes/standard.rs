@@ -517,10 +517,11 @@ fn was_of(n: &Node, from_1904: bool) -> Was {
     w
 }
 /// The changes of a file of another program, as `odf::sheets` gives them.
-pub(crate) fn read(b: &[u8], l: &Workbook) -> R<Track> {
+/// Whether it is not known which sheet some of them are of goes with them.
+pub(crate) fn read(b: &[u8], l: &Workbook) -> R<(Track, bool)> {
     parse(b, l).ok_or_else(|| super::part::BROKEN.to_string())
 }
-fn parse(b: &[u8], l: &Workbook) -> Option<Track> {
+fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
     let was_of = |n: &Node| was_of(n, l.f1904);
     let mut r = Reader::of(b).ok()?;
     while r.next().ok()? != Ev::Open {}
@@ -639,6 +640,7 @@ fn parse(b: &[u8], l: &Workbook) -> Option<Track> {
     let mut of_sheet: HashMap<usize, Line> = HashMap::new();
     // Deletions that go before another one at the same line.
     let mut before: HashMap<usize, Vec<usize>> = HashMap::new();
+    let (mut steps, mut unsure) = (0, false);
     for k in 0..raw.len() {
         let x = &raw[k].n;
         let me = raw[k].id;
@@ -665,6 +667,42 @@ fn parse(b: &[u8], l: &Workbook) -> Option<Track> {
         }
         let Some((first, n)) = line[k] else { continue };
         let (axis, mine) = (axis(x)?, Line { gone: raw[first].id, n });
+        // LibreOffice does not say what a sheet deleted here had: the changes before it with its
+        // number are of it or of the next one. They stay with it, where no cell can be taken for
+        // another one.
+        if axis == Axis::Sheets && state(k) == State::Pending && x.child("deletions").is_none_or(|d| d.children.is_empty()) {
+            let p = x.num::<u32>("position")?;
+            let mut any = false;
+            for (c, y) in raw[..k].iter().enumerate() {
+                steps += 1;
+                if of_sheet.contains_key(&c) || whole.contains(&c) {
+                    continue;
+                }
+                if y.n.attr("type") == Some("table") {
+                    if y.n.is("insertion") && y.n.num::<u32>("position").is_some_and(|a| a <= p && p - a < y.n.num("count").unwrap_or(1).max(1)) {
+                        whole.insert(c);
+                        cut.entry(c).or_default().push(mine);
+                        any = true;
+                    }
+                    continue;
+                }
+                let table = |n: &str| y.n.child(n).and_then(|r| r.num::<u32>("start-table"));
+                let here = match &place[root[c]] {
+                    Some(s) => s.sheet == Line::at(p),
+                    None => [y.n.num("table"), table("source-range-address"), table("target-range-address")].contains(&Some(p)),
+                };
+                if here {
+                    of_sheet.insert(line[c].map_or(c, |x| x.0), mine);
+                    any = true;
+                }
+            }
+            place[..k].iter_mut().flatten().chain(ghosts.iter_mut().filter_map(|g| g.0.as_mut().ok())).filter(|s| s.sheet == Line::at(p)).for_each(|s| s.sheet = mine);
+            unsure |= any;
+            steps += ghosts.len();
+            if steps > MAX_STEPS {
+                return None;
+            }
+        }
         for i in within(k) {
             let put = |s: &mut Spot| {
                 let x = match axis {
@@ -724,7 +762,6 @@ fn parse(b: &[u8], l: &Workbook) -> Option<Track> {
     // The order of those that are at the same line.
     let mut ties: HashMap<(Axis, Line, Line), Vec<usize>> = HashMap::new();
     let mut seat: HashMap<usize, (Line, Line)> = HashMap::new();
-    let mut steps = 0;
     for (k, x) in raw.iter().enumerate() {
         if line[k].is_none_or(|x| x.0 != k) {
             continue;
@@ -807,9 +844,15 @@ fn parse(b: &[u8], l: &Workbook) -> Option<Track> {
             };
             let (mut from, mut to) = (rect("source-range-address")?, rect("target-range-address")?);
             // One that is no longer what was moved cannot be undone.
-            if from.rows[0].n != to.rows[0].n || from.cols[0].n != to.cols[0].n || of_sheet.contains_key(&k) {
+            let deleted = x.n.child("dependencies").is_some_and(|d| d.all_items("dependency").filter_map(&find).any(|d| d > k && raw[d].n.is("deletion") && state(d) == State::Pending));
+            if from.rows[0].n != to.rows[0].n || from.cols[0].n != to.cols[0].n || of_sheet.contains_key(&k) || deleted {
                 from.blocked.push(NEVER);
                 to.blocked.push(NEVER);
+            }
+            // The ends that went with a sheet are nowhere now.
+            if let Some(s) = of_sheet.get(&k) {
+                let gone = raw.get(s.gone as usize - 1).and_then(|d| d.n.num("position")).map(Line::at);
+                [&mut from, &mut to].into_iter().filter(|r| Some(r.sheet) == gone).for_each(|r| r.sheet = *s);
             }
             What::Move(Box::new(Moved { from, to }))
         } else if x.n.is("rejection") {
@@ -832,5 +875,5 @@ fn parse(b: &[u8], l: &Workbook) -> Option<Track> {
     }).collect();
     t.ghosts = Arc::new(ghosts);
     t.weigh();
-    (t.items() <= MAX_CHANGES && t.is_sound(l)).then_some(t)
+    (t.items() <= MAX_CHANGES && t.is_sound(l)).then_some((t, unsure))
 }

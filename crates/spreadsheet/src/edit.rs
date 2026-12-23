@@ -1675,6 +1675,9 @@ impl Editor {
         if l.sheets.iter().any(|h| !h.merged.is_empty() || !h.validations.is_empty() || !h.conditional.is_empty()) {
             v.push("las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan");
         }
+        if l.changes.is_some() {
+            v.push("los cambios registrados no se guardan");
+        }
         v
     }
     /// The first sheet was filled in from outside: it is written whole when saving.

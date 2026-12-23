@@ -20,6 +20,7 @@ pub(crate) const FROM_ODS: &str = "rustyoffice/track.xml";
 /// The same as the standard says them, with the formulas in English.
 pub(crate) const STANDARD: &str = "rustyoffice/changes.xml";
 pub(crate) const FOREIGN: &str = "los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa";
+pub(super) const UNSURE: &str = "el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después";
 pub(crate) const BROKEN: &str = "los cambios registrados no se han podido leer";
 /// Parts of others that are looked at to find it.
 const MAX_ITEMS: usize = 100;
@@ -91,12 +92,21 @@ impl Track {
     pub(crate) fn write(&self, sum: u64) -> String {
         let mut o = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<track xmlns=\"{NS}\" v=\"1\" on=\"{}\" next=\"{}\" sum=\"{sum:016x}\">", self.recording as u8, self.next);
         self.names.iter().for_each(|n| text(&mut o, "sheet", n));
-        self.authors.iter().for_each(|n| text(&mut o, "author", n));
+        // Not those with nothing left.
+        let mut used = vec![u16::MAX; self.authors.len()];
+        let mut n = 0;
+        for c in &self.list {
+            if let Some(u) = used.get_mut(c.author as usize).filter(|u| **u == u16::MAX) {
+                *u = n;
+                n += 1;
+                text(&mut o, "author", &self.authors[c.author as usize]);
+            }
+        }
         if let Some(k) = &self.key {
             text(&mut o, "key", k);
         }
         for c in &self.list {
-            let _ = write!(o, "<c i=\"{}\" a=\"{}\" t=\"{}\"", c.id, c.author, escape(&c.date));
+            let _ = write!(o, "<c i=\"{}\" a=\"{}\" t=\"{}\"", c.id, used.get(c.author as usize).copied().unwrap_or(0), escape(&c.date));
             let _ = match c.state {
                 State::Pending => Ok(()),
                 State::Accepted => write!(o, " st=\"a\""),
@@ -588,7 +598,12 @@ pub(crate) fn load(q: &mut Package, l: &mut Workbook) {
     }
     if q.exists(STANDARD) {
         match q.part(STANDARD).map_err(|_| BROKEN.into()).and_then(|b| super::standard::read(&b, l)) {
-            Ok(t) => l.changes = Some(Arc::new(t)),
+            Ok((t, unsure)) => {
+                l.changes = Some(Arc::new(t));
+                if unsure {
+                    l.warnings.push(UNSURE.into());
+                }
+            }
             Err(e) => l.warnings.push(e),
         }
         return;

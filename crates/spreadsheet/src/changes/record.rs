@@ -60,6 +60,9 @@ impl Editor {
     pub fn sign_as(&mut self, author: &str) {
         self.author = author.into();
     }
+    pub fn is_signed(&self) -> bool {
+        !self.author.is_empty()
+    }
     /// Starts or stops recording. What was recorded stays.
     pub fn record_changes(&mut self, l: &mut Workbook, on: bool) -> R<()> {
         if self.is_csv() {

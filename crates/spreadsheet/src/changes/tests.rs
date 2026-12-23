@@ -505,12 +505,16 @@ fn as_the_standard_says_them() {
         let (a, b) = (l.changes.as_ref().unwrap(), l2.changes.as_ref().unwrap_or_else(|| panic!("{said}{:?}", l2.warnings)));
         assert_eq!((a.recording, a.list.len()), (b.recording, b.list.len()), "{said}\n{}\n{}", places(a), places(b));
         // Of a move that is no longer there, only where it was.
-        let gone: Vec<usize> = places(a).lines().enumerate().filter(|x| x.1.contains(" move ") && x.1.contains("None")).map(|x| x.0).collect();
-        let [x, y] = [a, b].map(|t| places(t).lines().enumerate().filter(|x| !gone.contains(&x.0) && !gone.iter().any(|g| x.1.contains(&format!("^{} ", g + 1)))).map(|x| x.1.to_string() + "\n").collect::<String>());
+        let [x, y] = without_lost(&places(a), &places(b));
         equal += (x == y) as u32;
         same(&x, &y, &said);
     }
     println!("{equal} equal");
+}
+/// Without the moves that are nowhere in the first one.
+fn without_lost(a: &str, b: &str) -> [String; 2] {
+    let gone: Vec<usize> = a.lines().enumerate().filter(|x| x.1.contains(" move ") && x.1.contains("None")).map(|x| x.0).collect();
+    [a, b].map(|t| t.lines().enumerate().filter(|x| !gone.contains(&x.0) && !gone.iter().any(|g| x.1.contains(&format!("^{} ", g + 1)))).map(|x| x.1.to_string() + "\n").collect::<String>())
 }
 /// Our files opened and saved by LibreOffice have the same changes. It has no name for the sheet a
 /// deletion took, nor for what is not in the standard.
@@ -542,6 +546,11 @@ fn as_libreoffice_reads_them() {
         let b = std::fs::read(d.join("out").join(format!("x{seed}.ods"))).unwrap();
         let (l, _) = open(&odf::sheets::to_xlsx(&b).unwrap().bytes);
         let y = l.changes.as_ref().map(|t| places(t)).unwrap_or_else(|| format!("{:?}", l.warnings));
+        // It did not say which sheet they are of, and they are not left where they were.
+        if l.warnings.iter().any(|w| w == part::UNSURE) {
+            continue;
+        }
+        let [x, y] = without_lost(&x, &y);
         // It computes again the formulas of the history, and forgets what a deleted sheet had.
         let sheet = x.contains(" delete Sheets ");
         let plain = |s: &str| s.lines().filter(|r| !sheet || !r.starts_with("ghost ")).map(|r| r.strip_suffix(" true").and_then(|r| r.split_once('^')).map_or(r.to_string(), |(a, _)| format!("{a} formula"))).collect::<Vec<_>>();
@@ -666,4 +675,31 @@ fn many_in_opendocument() {
     }
     println!("inserted {:?}", t.elapsed());
     assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+}
+/// Once accepted, and for as long as it goes on recording, the files say nothing of who did it nor
+/// of what there was.
+#[test]
+fn nothing_left_after_accepting() {
+    let b = crate::blank::template("Uno").write().unwrap();
+    let (mut l, mut e) = open(&b);
+    e.write(&mut l, 0, vec![(0, 0, "secreto".into()), (3, 1, "reservado".into())]).unwrap();
+    e.sign_as("Eva Pérez");
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
+    e.insert(&mut l, 0, Axis2::Rows, 3, -1).unwrap();
+    let say = |l: &Workbook, e: &mut Editor| {
+        let x = e.bytes(l).unwrap();
+        let o = odf::sheets::from_xlsx(&crate::for_ods(&x).unwrap().unwrap()).unwrap().bytes;
+        [x, o].map(|b| {
+            let mut q = Package::from_bytes(b).unwrap();
+            let names: Vec<String> = q.names().map(String::from).collect();
+            let all: String = names.iter().map(|n| String::from_utf8_lossy(&q.part(n).unwrap()).into_owned()).collect();
+            ["secreto", "reservado", "Eva Pérez"].map(|t| all.contains(t))
+        })
+    };
+    assert_eq!(say(&l, &mut e), [[true; 3]; 2]);
+    let ids = all(&l);
+    e.decide(&mut l, &ids, true).unwrap();
+    assert!(l.is_recording());
+    assert_eq!(say(&l, &mut e), [[false; 3]; 2]);
 }
