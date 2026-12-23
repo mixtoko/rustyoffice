@@ -31,6 +31,8 @@ pub(in crate::ui) struct State {
     /// The next file is written with lighter pictures; and whether it was, once written.
     pub lighter: Option<super::lighter::Ready>,
     pub lightened: Option<bool>,
+    /// Tabs whose file another program has open, and it has been said on saving.
+    pub shared_told: Vec<u64>,
     /// Tab in view when saving all of them began.
     back: Option<u64>,
 }

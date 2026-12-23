@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-type Stamp = (SystemTime, u64);
+pub type Stamp = (SystemTime, u64);
 struct Kept {
     path: PathBuf,
     stamp: Stamp,
@@ -89,8 +89,56 @@ pub fn written(path: &Path) {
         None => forget(path),
     }
 }
+/// Files that are seen and not edited yet, open: what they had can be read when they are no longer there
+/// (an attachment that the mail program deletes, a file renamed meanwhile). Not on Windows, where an open
+/// file gets in the way of the programs that write it again.
+static HELD: Mutex<Vec<(PathBuf, Stamp, std::fs::File)>> = Mutex::new(Vec::new());
+fn open_files() -> std::sync::MutexGuard<'static, Vec<(PathBuf, Stamp, std::fs::File)>> {
+    HELD.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// The file is about to be read by a tab.
+pub fn hold(path: &Path) {
+    release(path);
+    if !cfg!(unix) {
+        return;
+    }
+    let file = || {
+        let f = std::fs::File::open(path).ok()?;
+        let m = f.metadata().ok().filter(|m| m.is_file())?;
+        Some((path.to_path_buf(), (m.modified().ok()?, m.len()), f))
+    };
+    let mut v = open_files();
+    if v.len() < MOST {
+        v.extend(file());
+    }
+}
+/// It is being edited, or was closed: it is not needed any more.
+pub fn release(path: &Path) {
+    open_files().retain(|k| k.0 != path);
+}
+/// A copy, with its name and in a folder of its own, of a file that is gone from its place, if it
+/// is still as it was when it was read.
+pub fn held(path: &Path, was: Stamp) -> Option<(PathBuf, PathBuf)> {
+    use std::io::Seek;
+    let v = open_files();
+    let mut f = &v.iter().find(|k| k.0 == path && k.1 == was)?.2;
+    let m = f.metadata().ok()?;
+    if (m.modified().ok()?, m.len()) != was {
+        return None;
+    }
+    f.rewind().ok()?;
+    let dir = crate::libreoffice::new_dir().ok()?;
+    let copy = dir.join(path.file_name()?);
+    let done = std::fs::File::create(&copy).and_then(|mut to| std::io::copy(&mut f, &mut to));
+    if done.is_ok() {
+        return Some((dir, copy));
+    }
+    let _ = std::fs::remove_dir_all(dir);
+    None
+}
 /// The tab was closed.
 pub fn forget(path: &Path) {
+    release(path);
     all().retain(|k| k.path != path);
 }
 

@@ -4612,3 +4612,10 @@ Las del idioma ({} {})	Quelle della lingua ({} {})
 Palabras con DOs MAyúsculas	Parole con DUe MAiuscole
 Seguido de	Seguito da
 relleno::Patrón	Motivo
+El archivo está vacío.	Il file è vuoto.
+Archivo de solo lectura: para guardar cambios usa Guardar como	File di sola lettura: per salvare le modifiche usa Salva con nome
+Guardar de todos modos	Salva comunque
+LibreOffice tiene abierto este archivo ({})	LibreOffice ha aperto questo file ({})
+No se ha guardado «{}»	«{}» non è stato salvato
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se lo salvano entrambi, il lavoro fatto in uno dei due va perso.
+Guardar lo vuelve a crear donde estaba.	Salvando viene ricreato dov'era.

@@ -196,10 +196,10 @@ fn edit_an_open_one_and_save_it() {
     let mut b = Bench::new();
     b.app.open(p.clone());
     b.wait();
-    // Without a cursor, space and the arrows only move the page; letters are typed where the text begins.
-    b.typed(" ");
+    // The cursor is at the start, although there is no editor until it is needed.
+    assert!(b.vw().waits() && !b.vw().is_editing());
     b.key(Key::Down, false);
-    assert!(!b.app.tabs[0].is_modified() && !b.vw().with_cursor());
+    assert!(!b.app.tabs[0].is_modified() && b.vw().with_cursor());
     b.key(Key::End, true);
     b.typed("no");
     assert!(b.app.tabs[0].is_modified());
@@ -381,4 +381,136 @@ fn saving_mends_a_damaged_document_that_has_not_changed() {
     b.app.make(Action::Save);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
     assert_eq!(std::fs::read(&path).unwrap(), saved);
+}
+
+/// Opens a document with this body, painted once.
+fn opened_with(d: &testdir::TempDir, body: &str) -> Bench {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let (a, z) = (x.find("<w:body>").unwrap() + 8, x.find("<w:sectPr").unwrap());
+    q.set("word/document.xml", format!("{}{body}{}", &x[..a], &x[z..]).into_bytes());
+    let path = d.join("opening.docx");
+    std::fs::write(&path, q.write().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    b
+}
+fn long(n: usize) -> String {
+    (0..n).map(|i| format!("<w:p><w:r><w:t>Line {i}</w:t></w:r></w:p>")).collect()
+}
+
+#[test]
+fn a_document_just_opened_has_its_cursor_at_the_start() {
+    let d = testdir::TempDir::new("word-cursor");
+    let first = "<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr><w:t>Big title</w:t></w:r></w:p>";
+    let body = format!("{first}{}", long(200));
+    let mut b = opened_with(&d, &body);
+    // The bar says how that paragraph is, the same as once there is an editor.
+    let before = b.vw().appearance();
+    assert_eq!((before.size, before.bold, before.align, before.paragraph.as_deref()), (20., true, 1, Some("Normal")));
+    assert!(b.vw().waits() && !b.vw().is_editing());
+    b.key(Key::Right, false);
+    assert!(b.vw().is_editing() && !b.vw().waits());
+    let after = b.vw().appearance();
+    assert_eq!((after.size, after.bold, after.align, &after.paragraph, &after.font), (20., true, 1, &before.paragraph, &before.font));
+    let s = b.vw().current_selection().unwrap();
+    assert_eq!((s.0 == s.1, s.1.i), (true, 1));
+    // Selecting, and to the end, as the first key.
+    let mut b = opened_with(&d, &body);
+    b.key_with(Key::Right, true, true);
+    assert_eq!(b.vw().copy(), "Big ");
+    let mut b = opened_with(&d, &body);
+    b.key(Key::End, true);
+    b.typed("!");
+    assert!(b.text().ends_with("Line 199!"));
+    // A page down takes the cursor with it.
+    let mut b = opened_with(&d, &body);
+    b.key(Key::PageDown, false);
+    let s = b.vw().current_selection().unwrap().1;
+    assert!(b.vw().editor().unwrap().logical(s.p).starts_with("Line"));
+    // What is typed first goes there, a space too.
+    let mut b = opened_with(&d, &body);
+    b.typed(" a");
+    assert!(b.text().starts_with(" aBig title"));
+    let mut b = opened_with(&d, &body);
+    b.key(Key::Delete, false);
+    assert!(b.text().starts_with("ig title"));
+    // Coming back to a tab does not move its cursor.
+    b.key(Key::Right, false);
+    let s = b.vw().current_selection();
+    b.app.new_document();
+    b.app.make(Action::Tab(0));
+    assert_eq!(b.vw().current_selection(), s);
+    // In a long one only its first pages are laid out for that key.
+    for k in [Key::Down, Key::PageDown] {
+        let mut b = opened_with(&d, &long(4000));
+        b.key(k, false);
+        let s = b.vw().current_selection().unwrap().1;
+        let line = b.vw().editor().unwrap().logical(s.p);
+        assert!(line == "Line 1" || k == Key::PageDown && line.len() == 7, "{line}");
+    }
+    let mut b = opened_with(&d, &long(4000));
+    b.key(Key::End, true);
+    let s = b.vw().current_selection().unwrap().1;
+    assert_eq!(b.vw().editor().unwrap().logical(s.p), "Line 3999");
+    // After scrolling away, keys go on from what is being read.
+    let mut b = opened_with(&d, &body);
+    if let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) {
+        v.go_to_page(2);
+    }
+    b.typed("x");
+    assert!(!b.text().starts_with('x'));
+}
+
+#[test]
+fn the_cursor_of_a_document_that_begins_with_something_else() {
+    let d = testdir::TempDir::new("word-cursor-other");
+    let at = |b: &Bench| b.vw().current_selection().unwrap().1;
+    // An empty paragraph, a table, an index, a break.
+    let cell = |t: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:tc>");
+    let table = format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr>{}{}</w:tr></w:tbl>", cell("One"), cell("Two"));
+    let index = "<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/></w:docPartObj></w:sdtPr><w:sdtContent><w:p><w:r><w:t>Contents</w:t></w:r></w:p></w:sdtContent></w:sdt>";
+    let brk = "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>";
+    for start in ["<w:p/>", &table, index, brk, "<w:p><w:r><w:tab/><w:t>Tab</w:t></w:r></w:p>"] {
+        let mut b = opened_with(&d, &format!("{start}{}", long(3)));
+        assert!(b.vw().waits(), "{start}");
+        b.key(Key::Home, false);
+        let s = at(&b);
+        assert_eq!(s, b.vw().editor().unwrap().start(), "{start}");
+        b.key(Key::Down, false);
+        assert_ne!(at(&b), s, "{start}");
+    }
+    // In the first cell.
+    let mut b = opened_with(&d, &format!("{table}{}", long(1)));
+    b.typed("x");
+    assert!(b.text().starts_with("xOne\tTwo"), "{}", b.text());
+}
+
+#[test]
+fn a_document_only_to_read_scrolls_with_the_keys() {
+    let d = testdir::TempDir::new("word-cursor-read");
+    let mut b = opened_with(&d, &long(200));
+    b.app.tabs[0].modify.locked = true;
+    b.paint();
+    assert!(!b.vw().waits());
+    for k in [Key::Down, Key::PageDown, Key::Char(' ')] {
+        let y = b.vw().bar(true).0;
+        b.key(k, false);
+        assert!(b.vw().bar(true).0 > y && !b.vw().with_cursor() && !b.vw().is_editing());
+    }
+    // One that says it cannot be changed.
+    let mut q = ooxml::Package::from_bytes(std::fs::read(d.join("opening.docx")).unwrap()).unwrap();
+    let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap().to_vec()).unwrap();
+    let rel = "<Relationship Id=\"rIdS\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/></Relationships>";
+    q.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", rel).into_bytes());
+    q.set("word/settings.xml", b"<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:documentProtection w:edit=\"readOnly\" w:enforcement=\"1\"/></w:settings>".to_vec());
+    let path = d.join("protected.docx");
+    std::fs::write(&path, q.write().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    assert!(!b.vw().waits());
+    b.key(Key::Down, false);
+    assert!(b.vw().bar(true).0 > 0. && !b.vw().is_editing());
 }

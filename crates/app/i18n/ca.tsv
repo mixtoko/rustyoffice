@@ -4612,3 +4612,10 @@ Las del idioma ({} {})	Les de l'idioma ({} {})
 Palabras con DOs MAyúsculas	Paraules amb DUes MAjúscules
 Seguido de	Seguit de
 relleno::Patrón	Patró
+El archivo está vacío.	El fitxer és buit.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Fitxer de només lectura: per desar els canvis fes servir Desa com a
+Guardar de todos modos	Desa igualment
+LibreOffice tiene abierto este archivo ({})	El LibreOffice té obert aquest fitxer ({})
+No se ha guardado «{}»	No s'ha desat «{}»
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Si el deseu tots dos, es perd el que s'hagi fet en un d'ells.
+Guardar lo vuelve a crear donde estaba.	En desar es torna a crear on era.

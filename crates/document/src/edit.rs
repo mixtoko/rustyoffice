@@ -44,6 +44,7 @@ pub use changes::now;
 pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
+pub(crate) use doc_styles::shown_style;
 mod ranges;
 mod redact_marks;
 pub use redact_marks::MAX_PLACES as MAX_REDACTIONS;

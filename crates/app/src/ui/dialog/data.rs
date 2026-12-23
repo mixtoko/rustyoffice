@@ -3,7 +3,7 @@
 use super::*;
 use ::spreadsheet::cells::Side;
 use ::spreadsheet::data::{Series, Unit};
-use ::spreadsheet::{letters, Sheet, Range, Kind as CellKind, MAX_COLS, MAX_ROWS};
+use ::spreadsheet::{letters, Sheet, Range, Workbook, Kind as CellKind, MAX_COLS, MAX_ROWS};
 
 const KINDS: [&str; 4] = ["Lineal", "Geométrica", "Fecha", "Autorrelleno"];
 const WAYS: [(&str, Side); 4] = [("Hacia abajo", Side::Down), ("Hacia la derecha", Side::Right), ("Hacia arriba", Side::Up), ("Hacia la izquierda", Side::Left)];
@@ -199,7 +199,7 @@ impl App {
                 if r.c0 != r.c1 {
                     return self.warn("Elige una sola columna para separar su texto");
                 }
-                let d = TextToColumns { sheet, range: r, seps: [false, true, false, false], join: false };
+                let d = TextToColumns { sheet, range: r, seps: likely_separator(l, &h, r), join: false };
                 (Box::new(d), vec![(1, String::new())], 11)
             }
             Open::MoveSheet(i) => {
@@ -456,6 +456,19 @@ impl Content for Duplicates {
 
 // ---------- Text to columns ----------
 
+/// The first of tab, semicolon, comma and space that is in nearly all the texts of the column.
+fn likely_separator(l: &Workbook, h: &Sheet, r: Range) -> [bool; 4] {
+    let last = r.f1.min(h.used.0.max(1) - 1).min(r.f0.saturating_add(199));
+    let (mut seen, mut has) = (0, [0; 4]);
+    for t in (r.f0..=last).map(|f| l.visible(h, f, r.c0)).filter(|t| !t.trim().is_empty()) {
+        seen += 1;
+        for (n, c) in has.iter_mut().zip(['\t', ';', ',', ' ']) {
+            *n += t.trim().contains(c) as usize;
+        }
+    }
+    let best = has.iter().position(|n| seen > 0 && n * 5 >= seen * 4).unwrap_or(1);
+    std::array::from_fn(|i| i == best)
+}
 struct TextToColumns {
     sheet: usize,
     range: Range,
@@ -621,6 +634,20 @@ impl Content for ShowSheets {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_separator_that_the_texts_have() {
+        let at = |v: &str| {
+            let l = ::spreadsheet::csv::read(v.replace('|', "\n"), "x".into());
+            // Read as one column, whatever is in it.
+            let h = l.sheets[0].clone();
+            let r = Range { f0: 0, c0: 0, f1: h.used.0 - 1, c1: 0 };
+            likely_separator(&l, &h, r).iter().position(|x| *x)
+        };
+        assert_eq!(at("sep=#|Ruiz, Ana|Gil, Eva"), Some(2));
+        assert_eq!(at("sep=#|1,5;a|2,5;b"), Some(1));
+        assert_eq!(at("sep=#|Ana Ruiz|Eva Gil"), Some(3));
+        assert_eq!(at("sep=#|Ana|Eva"), Some(1));
+    }
     #[test]
     fn region_and_header() {
         let mut q = ::spreadsheet::blank::template("H");

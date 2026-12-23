@@ -289,7 +289,7 @@ impl App {
             (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
             _ => true,
         };
-        named && whole && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp
+        named && whole && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && crate::file_lock::holder(&p.path).is_none()
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];
@@ -301,6 +301,8 @@ impl App {
             let (before, path) = (self.current, p.path.clone());
             self.current = i;
             self.write_to(path);
+            // Nobody asked for it: if it fails, the bar says so and there is a copy.
+            self.prompt = None;
             self.current = before;
             if self.tabs.get(i).is_some_and(|p| p.id == id && !p.is_modified()) {
                 return;

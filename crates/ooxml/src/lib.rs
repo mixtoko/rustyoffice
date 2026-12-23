@@ -445,9 +445,12 @@ fn days_since_1970(a: i64, m: i64, d: i64) -> i64 {
 /// Replaces the file in one go: either the new one is there whole, or the old one stays.
 pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
     let io = |e: std::io::Error| {
-        Error::Io(match e.kind() {
+        Error::Write(match e.kind() {
             std::io::ErrorKind::PermissionDenied => "no tienes permiso para escribir en esa carpeta".into(),
-            std::io::ErrorKind::StorageFull => "no queda espacio en el disco".into(),
+            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => "no queda espacio en el disco".into(),
+            std::io::ErrorKind::ReadOnlyFilesystem => "ese disco es de solo lectura".into(),
+            std::io::ErrorKind::NotFound => "la carpeta ya no está en su sitio".into(),
+            std::io::ErrorKind::InvalidFilename => "el nombre es demasiado largo o tiene algo que ese disco no admite".into(),
             _ => e.to_string(),
         })
     };
@@ -455,7 +458,7 @@ pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
     let target: PathBuf = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
     let previous = std::fs::metadata(&target).ok();
     if previous.as_ref().is_some_and(|m| m.permissions().readonly()) {
-        return Err(Error::Io("el archivo es de solo lectura".into()));
+        return Err(Error::Write("el archivo es de solo lectura".into()));
     }
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // Process and call number: two threads saving the same file must not share the temporary one.

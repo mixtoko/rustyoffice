@@ -1150,3 +1150,6 @@ este grupo no se puede separar	ce groupe ne peut pas être dissocié
 los comentarios solo se ponen en el texto del documento	les commentaires ne peuvent être placés que dans le texte du document
 hay demasiadas excepciones	il y a trop d'exceptions
 la excepción debe ser una sola palabra, sin espacios	l'exception doit être un seul mot, sans espaces
+el nombre es demasiado largo o tiene algo que ese disco no admite	le nom est trop long ou contient quelque chose que ce disque n'accepte pas
+ese disco es de solo lectura	ce disque est en lecture seule
+la carpeta ya no está en su sitio	le dossier n'est plus à sa place

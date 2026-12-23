@@ -138,7 +138,7 @@ impl App {
             self.notify("El documento que lo contiene ya no está abierto: guárdalo como otro archivo");
             return self.save_as();
         }
-        if self.changed_outside(Action::Overwrite, Action::SaveAs) {
+        if self.changed_outside(Action::Overwrite, Action::SaveAs) || self.ask_open_elsewhere(&path) {
             return None;
         }
         if self.ask_csv() {
@@ -200,12 +200,39 @@ impl App {
     /// and the answers go on with what was being done. `true`: asked, nothing to do yet.
     pub(super) fn changed_outside(&mut self, overwrite: Action, elsewhere: Action) -> bool {
         let Some(p) = self.tabs.get(self.current).filter(|p| stamp(&p.path) != p.stamp) else { return false };
-        let text = if p.path.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
+        let (text, detail, again) = if p.path.exists() {
+            ("Otro programa ha cambiado el archivo", "Si lo sobrescribes se pierde lo que tenga ahora.", "Sobrescribir")
+        } else {
+            ("El archivo ya no está en su sitio", "Guardar lo vuelve a crear donde estaba.", "Guardar")
+        };
         self.prompt = Some(Prompt {
             de: Some(p.id),
             text: text.into(),
-            detail: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
-            buttons: vec![("Sobrescribir", overwrite), ("Guardar como…", elsewhere), ("Cancelar", Action::Cancelled)],
+            detail: detail.into(),
+            buttons: vec![(again, overwrite), ("Guardar como…", elsewhere), ("Cancelar", Action::Cancelled)],
+        });
+        true
+    }
+    /// A file just read that cannot be written, or that somebody else has open: better known before
+    /// working on it than on saving.
+    pub(super) fn say_shared(&mut self, i: usize) {
+        let Some(p) = self.tabs.get_mut(i).filter(|p| p.note.is_none() && !p.path.as_os_str().is_empty()) else { return };
+        if let Some(who) = crate::file_lock::holder(&p.path) {
+            p.note = Some(trf!("LibreOffice tiene abierto este archivo ({})", who));
+        } else if !crate::formats::read_only(&p.path) && std::fs::metadata(&p.path).is_ok_and(|m| m.permissions().readonly()) {
+            p.note = Some("Archivo de solo lectura: para guardar cambios usa Guardar como".into());
+        }
+    }
+    /// Before writing a file that LibreOffice has open: says so, once. `true`: asked, nothing to do yet.
+    fn ask_open_elsewhere(&mut self, path: &Path) -> bool {
+        let Some(id) = self.tabs.get(self.current).map(|p| p.id).filter(|id| !self.shared.files.shared_told.contains(id)) else { return false };
+        let Some(who) = crate::file_lock::holder(path) else { return false };
+        self.shared.files.shared_told.push(id);
+        self.prompt = Some(Prompt {
+            de: Some(id),
+            text: trf!("LibreOffice tiene abierto este archivo ({})", who),
+            detail: "Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.".into(),
+            buttons: vec![("Guardar como…", Action::SaveAs), ("Guardar de todos modos", Action::Overwrite), ("Cancelar", Action::Cancelled)],
         });
         true
     }
@@ -457,6 +484,14 @@ impl App {
             Err(e) => {
                 p.note = Some(trf!("No se ha guardado: {}", e));
                 p.leave_editing();
+                // Nobody has to find out in the bar that what was written is not in the disk.
+                let mut buttons = vec![("Guardar como…", Action::SaveAs), ("Cancelar", Action::Cancelled)];
+                if copying {
+                    buttons = vec![("Cerrar", Action::Cancelled)];
+                } else if p.path == path {
+                    buttons.insert(1, ("Reintentar", Action::Overwrite));
+                }
+                self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::message(&e).into_owned(), buttons });
                 None
             }
         }
@@ -550,13 +585,11 @@ impl App {
                     return false;
                 }
                 // What was read and what is going to be edited must be the same thing.
-                let before = stamp(&p.path);
-                let b = crate::formats::read_again(&p.path);
-                if before.is_none() || before != p.stamp || before != stamp(&p.path) {
+                let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
                     self.notify("El archivo ha cambiado: se vuelve a leer");
                     self.reload();
                     return false;
-                }
+                };
                 let csv = class(&p.path) == Class::Csv;
                 match b.map_err(|e| e.to_string()).and_then(|b| if csv { Ok(Editor::from_csv(b, ::spreadsheet::csv::prefers_tabs(&p.path))) } else { Editor::new(b, false) }.map_err(|e| e.to_string())) {
                     Ok(mut e) => {

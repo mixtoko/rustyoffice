@@ -4613,3 +4613,10 @@ Las del idioma ({} {})	Those of the language ({} {})
 Palabras con DOs MAyúsculas	Words with TWo INitial capitals
 Seguido de	Followed by
 relleno::Patrón	Pattern
+El archivo está vacío.	The file is empty.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Read-only file: to save changes use Save As
+Guardar de todos modos	Save Anyway
+LibreOffice tiene abierto este archivo ({})	LibreOffice has this file open ({})
+No se ha guardado «{}»	“{}” was not saved
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	If both save it, the work done in one of them is lost.
+Guardar lo vuelve a crear donde estaba.	Saving creates it again where it was.

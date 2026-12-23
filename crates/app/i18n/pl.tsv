@@ -4548,3 +4548,10 @@ Las del idioma ({} {})	Właściwe dla języka ({} {})
 Palabras con DOs MAyúsculas	Słowa z DWiema WIelkimi literami
 Seguido de	Po nim
 relleno::Patrón	Deseń
+El archivo está vacío.	Plik jest pusty.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Plik tylko do odczytu: aby zapisać zmiany, użyj Zapisz jako
+Guardar de todos modos	Zapisz mimo to
+LibreOffice tiene abierto este archivo ({})	LibreOffice ma otwarty ten plik ({})
+No se ha guardado «{}»	Nie zapisano „{}”
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Jeśli zapiszą go oba programy, praca z jednego z nich przepadnie.
+Guardar lo vuelve a crear donde estaba.	Zapisanie utworzy go ponownie tam, gdzie był.

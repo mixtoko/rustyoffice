@@ -89,12 +89,10 @@ impl App {
             return Err(e.clone());
         }
         let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
-        let before = stamp(&p.path);
-        let b = crate::formats::read_again(&p.path);
-        if before.is_none() || before != p.stamp || before != stamp(&p.path) {
+        let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
-        }
+        };
         // An odd document must not bring the application down.
         let fonts = &mut self.fonts;
         let (em, id) = (self.sender.clone(), p.id);
@@ -246,15 +244,39 @@ impl App {
             Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
         }
     }
+    /// Whether the document in view can be edited, for its cursor.
+    pub(super) fn tell_locked(&mut self) {
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        if let View::Word(v) = &mut p.view {
+            v.locked = p.modify.locked || p.is_loading;
+        }
+    }
     pub(super) fn word_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         if self.form_key(k, m) {
             return true;
         }
+        self.tell_locked();
         let Some(View::Word(v)) = self.view() else { return false };
         if v.slides.is_some() {
             return false;
         }
         // Without a cursor, keys move the page; what is typed needs one, and so do the ends of the text.
+        // The one of a document just opened is at its start, and the editor is made now.
+        if v.waits() && !m.alt {
+            let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End);
+            let edits = matches!(k, Key::Delete | Key::Backspace | Key::Tab | Key::Enter | Key::Char(' ')) && (!m.ctrl || k == Key::Enter);
+            if moves || edits {
+                // The end of the text is not among the pages that can be seen.
+                let far = m.ctrl && k == Key::End;
+                if let Err(e) = if far { self.prepare_word() } else { self.click_word() } {
+                    if let Some(p) = self.tabs.get_mut(self.current) {
+                        p.note = Some(e);
+                    }
+                    return false;
+                }
+            }
+        }
+        let Some(View::Word(v)) = self.view() else { return false };
         if !v.with_cursor() {
             let types = matches!(k, Key::Char(c) if c != ' ') && !m.ctrl && !m.alt && text.is_some_and(|t| t.chars().any(|c| !c.is_control()));
             if !(types || k == Key::Enter && !m.ctrl || m.ctrl && matches!(k, Key::Home | Key::End)) {

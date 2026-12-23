@@ -60,9 +60,9 @@ fn empty(p: &Path) -> Option<odf::Kind> {
         return None;
     }
     match extension(p).as_str() {
-        "odt" | "ott" | "docx" | "docm" | "dotx" | "dotm" => Some(odf::Kind::Text),
-        "ods" | "ots" | "xlsx" | "xlsm" | "xltx" | "xltm" => Some(odf::Kind::Sheet),
-        "odp" | "otp" | "pptx" | "pptm" | "potx" | "potm" => Some(odf::Kind::Presentation),
+        "odt" | "ott" | "docx" | "docm" | "dotx" | "dotm" | "doc" | "dot" | "rtf" => Some(odf::Kind::Text),
+        "ods" | "ots" | "xlsx" | "xlsm" | "xltx" | "xltm" | "xls" | "xlt" => Some(odf::Kind::Sheet),
+        "odp" | "otp" | "pptx" | "pptm" | "potx" | "potm" | "ppsx" | "ppsm" | "ppt" | "pps" => Some(odf::Kind::Presentation),
         "odg" | "otg" => Some(odf::Kind::Drawing),
         _ => None,
     }
@@ -242,6 +242,31 @@ pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
 /// The OOXML of a file that is already open, to start editing it.
 pub fn read_again(p: &Path) -> Result<Vec<u8>, String> {
     crate::kept::take(p).map_or_else(|| read(p).map(|x| x.0), Ok)
+}
+
+/// The same, if the file is the one that was read, being as `was` says. One that has been moved, renamed or
+/// deleted since then is still read; `None` if there is another one in its place, or there is no way to it.
+pub fn read_unchanged(p: &Path, was: Option<crate::kept::Stamp>) -> Option<Result<Vec<u8>, String>> {
+    let before = crate::kept::stamp(p);
+    let b = match before {
+        None => {
+            let (dir, copy) = crate::kept::held(p, was?)?;
+            let b = read(&copy).map(|x| x.0);
+            let _ = std::fs::remove_dir_all(dir);
+            b
+        }
+        Some(_) => {
+            let b = read_again(p);
+            if before != was || before != crate::kept::stamp(p) {
+                return None;
+            }
+            b
+        }
+    };
+    if b.is_ok() {
+        crate::kept::release(p);
+    }
+    Some(b)
 }
 
 /// A package about to be read by a tab: what it says about changing it is noted, and where it is.

@@ -4612,3 +4612,10 @@ Las del idioma ({} {})	As do idioma ({} {})
 Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
 Seguido de	Seguido de
 relleno::Patrón	Padrão
+El archivo está vacío.	O ficheiro está vazio.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Ficheiro só de leitura: para guardar alterações use Guardar como
+Guardar de todos modos	Guardar mesmo assim
+LibreOffice tiene abierto este archivo ({})	O LibreOffice tem este ficheiro aberto ({})
+No se ha guardado «{}»	«{}» não foi guardado
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se ambos o guardarem, perde-se o trabalho feito num deles.
+Guardar lo vuelve a crear donde estaba.	Ao guardar, é criado de novo onde estava.

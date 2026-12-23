@@ -4,6 +4,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **A text just opened has its cursor at the start**: the bar says its style, font and size, and the arrows, Shift and the arrows, Page
+  Down or Ctrl+End work from the first key. Opening takes the same: the editor is still made on that key. A document that can only be
+  read goes on scrolling with them.
+- A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it. A read-only file is
+  told on opening it too.
+
+### Fixed
+- **A save that fails is asked about**, with the reason and the way out (another place, or trying again): it was only a line in the bar.
+- **A file that is deleted, renamed or unplugged while it is seen can still be edited and saved** (Linux and macOS), such as the
+  attachments that a mail program removes.
+- **The cells of a table in a PDF open in RustyDraw as texts of their own**, instead of one with its letters spread out.
+- Text to Columns begins with the separator that the texts have.
+- Empty files (0 bytes) of the old formats open as new documents, and the others say that they are empty.
+
 ## [0.5.1-alpha] - 2026-12-23
 
 ### Fixed

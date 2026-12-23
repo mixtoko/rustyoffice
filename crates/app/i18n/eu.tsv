@@ -4548,3 +4548,10 @@ Las del idioma ({} {})	Hizkuntzarenak ({} {})
 Palabras con DOs MAyúsculas	BI LArri dituzten hitzak
 Seguido de	Ondoren
 relleno::Patrón	Eredua
+El archivo está vacío.	Fitxategia hutsik dago.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Irakurtzeko soilik den fitxategia: aldaketak gordetzeko, erabili Gorde honela
+Guardar de todos modos	Gorde hala ere
+LibreOffice tiene abierto este archivo ({})	LibreOfficek irekita dauka fitxategi hau ({})
+No se ha guardado «{}»	«{}» ez da gorde
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Biek gordetzen badute, bietako batean egindako lana galduko da.
+Guardar lo vuelve a crear donde estaba.	Gordetzean berriro sortzen da zegoen lekuan.

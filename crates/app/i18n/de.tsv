@@ -4612,3 +4612,10 @@ Las del idioma ({} {})	Die der Sprache ({} {})
 Palabras con DOs MAyúsculas	Wörter mit ZWei GRoßbuchstaben
 Seguido de	Gefolgt von
 relleno::Patrón	Muster
+El archivo está vacío.	Die Datei ist leer.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Schreibgeschützte Datei: Zum Speichern von Änderungen „Speichern unter“ verwenden
+Guardar de todos modos	Trotzdem speichern
+LibreOffice tiene abierto este archivo ({})	LibreOffice hat diese Datei geöffnet ({})
+No se ha guardado «{}»	„{}“ wurde nicht gespeichert
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Wenn beide speichern, geht die Arbeit aus einem davon verloren.
+Guardar lo vuelve a crear donde estaba.	Beim Speichern wird sie am alten Ort neu angelegt.
