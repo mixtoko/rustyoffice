@@ -384,6 +384,8 @@ struct Floating {
     h: f64,
     /// Cell where it ends, if it resizes with the cells, and the position inside it.
     end: Option<(u32, u32, f64, f64)>,
+    /// How much it is turned, in degrees, and whether the file said where it ends.
+    turn: Option<(f64, bool)>,
     name: String,
     description: String,
     /// Of a picture: its brightness and colours, and its `fo:clip`.
@@ -1887,7 +1889,7 @@ impl Ods {
         if c.kind != Kind::Blank {
             o.push_str("<v>");
             if c.kind == Kind::Str {
-                xml_escape(o, &c.v);
+                xml_escape(o, &ooxml::escape_x(&c.v));
             } else {
                 o.push_str(&c.v);
             }
@@ -2047,7 +2049,7 @@ impl Ods {
         if styled_runs.is_empty() {
             return self.sst.index(t, |o| {
                 o.push_str("<si><t xml:space=\"preserve\">");
-                xml_escape(o, t);
+                xml_escape(o, &ooxml::escape_x(t));
                 o.push_str("</t></si>");
             });
         }
@@ -2058,7 +2060,7 @@ impl Ods {
                 xml.push_str("<r>");
                 xml.push_str(rpr.unwrap_or(""));
                 xml.push_str("<t xml:space=\"preserve\">");
-                xml_escape(xml, s);
+                xml_escape(xml, &ooxml::escape_x(s));
                 xml.push_str("</t></r>");
             }
         };
@@ -2095,7 +2097,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, name, description, seen: Default::default(), clip: None, content: Placed::Group(v), z });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), clip: None, content: Placed::Group(v), z });
             }
             return;
         }
@@ -2161,6 +2163,7 @@ impl Ods {
             w: pt("width").max(0.),
             h: pt("height").max(0.),
             end,
+            turn: None,
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen,
@@ -2175,7 +2178,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
+        let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
         h.controls.push((place, c));
     }
     /// The controls with their corners, as the XLSX has them.
@@ -2229,6 +2232,7 @@ impl Ods {
             w: r.size.0,
             h: r.size.1,
             end,
+            turn: (r.turn != 0.).then(|| (r.turn, m.attr("end-cell-address").is_some())),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen: Default::default(),
@@ -2289,6 +2293,19 @@ impl Ods {
         let point = |tag: &str, (f, c, x, y): (u32, u32, f64, f64)| {
             format!("<xdr:{tag}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{tag}>", e(x), e(y))
         };
+        if let (Some((f, c)), Some((turn, sized))) = (m.cell, m.turn) {
+            // As Excel says it: on its side, the box is that of the shape turned a quarter.
+            let (mut x, mut y, mut w, mut t) = (Self::column_x(h, c) + m.x, Self::row_y(h, f) + m.y, m.w, m.h);
+            if ooxml::on_its_side(turn) {
+                (x, y, w, t) = (x + (w - t) / 2., y + (t - w) / 2., t, w);
+            }
+            let at = |x: f64, y: f64| {
+                let ((c, x), (f, y)) = (Self::column_at(h, x), Self::row_at(h, y));
+                (f, c, x, y)
+            };
+            let hold = if sized { "" } else { " editAs=\"oneCell\"" };
+            return format!("<xdr:twoCellAnchor{hold}>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", at(x, y)), point("to", at(x + w, y + t)));
+        }
         let (open, close) = match (from, m.end.filter(|e| from.is_some_and(|f| (e.0, e.1) >= (f.0, 0) && e.1 >= f.1))) {
             (Some(a), Some(b)) => (format!("<xdr:twoCellAnchor>{}{}", point("from", a), point("to", b)), "</xdr:twoCellAnchor>"),
             (Some(a), None) => (format!("<xdr:oneCellAnchor>{}<xdr:ext cx=\"{}\" cy=\"{}\"/>", point("from", a), e(m.w), e(m.h)), "</xdr:oneCellAnchor>"),
@@ -3719,7 +3736,7 @@ fn comments_xml(v: &[(u32, u32, String, String, bool)]) -> (String, String) {
         };
         let mut r = String::new();
         cell(&mut r, *f, *c);
-        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(text)));
+        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&ooxml::escape_x(text))));
         vml.push_str(&format!(
             "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
             1025 + i,

@@ -131,7 +131,7 @@ fn styles_lists_fields_and_tables() {
     );
     let mut b = back(&docx(&body, &[("styles", styles), ("numbering", &numbering)]));
     b.has("styles", &["<w:name w:val=\"heading 1\"/>", "<w:name w:val=\"Loud\"/>", "<w:numPr>"]);
-    b.has("numbering", &["w:val=\"%1)\"", "w:val=\"%1.%2;\"", "w:val=\"lowerLetter\"", "<w:startOverride w:val=\"5\"/>"]);
+    b.has("numbering", &["w:val=\"%1)\"", "w:val=\"%1.%2;\"", "w:val=\"lowerLetter\"", "<w:start w:val=\"5\"/>"]);
     b.has("document", &["<w:bookmarkStart w:id=\"1\" w:name=\"here\"/>", "<w:bookmarkEnd w:id=\"1\"/>", "HYPERLINK \\l &quot;here&quot;", "PAGEREF here", "<w:rStyle w:val=\"C", "<w:tblHeader/>", "w:fill=\"4472C4\"", "<w:listEntry w:val=\"y\"/>", "<w:result w:val=\"1\"/>"]);
     let x = b.part("document");
     assert_eq!(x.matches("<w:tbl>").count(), 2);

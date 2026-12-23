@@ -33,6 +33,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
+- **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
+  shapes in sheets and of new charts; turned shapes in XLSX and ODS; dates, times and vertical text in ODP; and the lines of
+  justified text in ODT. The `_x000D_` of Excel is not seen in ODS, and scenarios are not printed.
 - In RustyWriter: next and previous comment, in Edit > Comments; accepting or rejecting "this change" away from one goes to
   the next, instead of deciding on it unseen; F9 no longer moves the page numbers of an index made by LibreOffice; a new footnote
   looks like those the document has; the first header of a document of LibreOffice is not at the edge of the paper; going to the

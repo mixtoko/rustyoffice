@@ -372,3 +372,61 @@ fn styles_that_name_themselves() {
         assert!(to_xlsx(&with_parts(&o, &[("content.xml", x), ("styles.xml", s)])).is_ok(), "{to}");
     }
 }
+
+/// Excel writes some characters as `_x000D_`: they are not letters of the text.
+#[test]
+fn escaped_characters() {
+    let (o, x, _) = sheet("<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>one_x000D_\ntwo_x005F_x</t></is></c><c r=\"B1\" t=\"str\"><f>\"a\"</f><v>a_x000D_b</v></c></row></sheetData>");
+    let c = part(&o, "content.xml");
+    assert!(!c.contains("_x0") && c.contains("two_x<"), "{c}");
+    assert!(!x.contains("_x000D_"), "{x}");
+}
+
+/// What only looks like one of those is text, and comes back as it was: alone, in runs, in a formula and in a note.
+#[test]
+fn what_looks_escaped_is_kept() {
+    let b = xlsx("", "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>d_x005F_x000D_</t></is></c><c r=\"B1\" t=\"str\"><f>\"a\"</f><v>f_x005F_x000D_</v></c><c r=\"C1\" t=\"inlineStr\"><is><r><rPr><b/></rPr><t>r_x005F_x000D_</t></r><r><t> end</t></r></is></c></row></sheetData>", "");
+    let mut l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    // One more, typed.
+    e.write(&mut l, 0, vec![(0, 3, "_x0041_".into())]).unwrap();
+    e.set_comment(&mut l, 0, (0, 0), Some("n_x000D_".into())).unwrap();
+    let ods = from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes;
+    let c = part(&ods, "content.xml");
+    has(&c, &["d_x000D_", "f_x000D_", "r_x000D_", "n_x000D_"]);
+    let back = to_xlsx(&ods).unwrap().bytes;
+    let l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(back).unwrap(), &mut |_| {}).unwrap();
+    let h = &l.sheets[0];
+    let texts = [0, 1, 2, 3].map(|k| l.raw(h, h.cell(0, k).unwrap()).to_string());
+    assert_eq!(texts, ["d_x000D_", "f_x000D_", "r_x000D_ end", "_x0041_"]);
+    assert!(h.comments[&(0, 0)].contains("n_x000D_"), "{:?}", h.comments);
+}
+
+/// The scenarios are not sheets to print.
+#[test]
+fn scenarios_are_hidden_tables() {
+    let (o, x, _) = sheet("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><scenarios current=\"0\"><scenario name=\"Best\" count=\"1\"><inputCells r=\"A1\" val=\"9\"/></scenario></scenarios>");
+    let c = part(&o, "content.xml");
+    let table = &c[c.find("table:name=\"Best\"").expect("the scenario")..];
+    has(&table[..table.find('>').unwrap()], &["table:style-name=\"ta_scenario\""]);
+    has(&c, &["style:name=\"ta_scenario\" style:family=\"table\"><style:table-properties table:display=\"false\"/>"]);
+    has(&x, &["<scenario name=\"Best\"", "val=\"9\""]);
+}
+
+/// A turned shape stays where it is, and keeps the size it has.
+#[test]
+fn turned_shapes() {
+    use spreadsheet::shapes::Shape;
+    for turn in [0f32, 30., 45., 90., 200., 315.] {
+        let mut e = spreadsheet::edit::Editor::new(xlsx("", "<sheetData/>", ""), false).unwrap();
+        let mut l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(xlsx("", "<sheetData/>", "")).unwrap(), &mut |_| {}).unwrap();
+        e.insert_shape(&mut l, 0, [200., 300., 160., 40.], &Shape { rotation: turn, ..Shape::new("rect") }).unwrap();
+        let (_, b, _) = round(&e.bytes(&l).unwrap());
+        let r = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        let o = &r.sheets[0].objects[0];
+        let v = spreadsheet::objects::bbox(&r.sheets[0], &o.anchor);
+        assert!(v.iter().zip([200., 300., 160., 40.]).all(|(a, b)| (a - b).abs() < 2.), "{turn}: {v:?}");
+        let spreadsheet::Content::Shape(s) = &o.content else { panic!("not a shape") };
+        assert!((s.rotation.rem_euclid(360.) - turn).abs() < 0.1, "{turn}: {}", s.rotation);
+    }
+}

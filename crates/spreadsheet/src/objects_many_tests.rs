@@ -224,7 +224,7 @@ fn an_only_moved_line_keeps_its_height() {
     e.touch_drawing(&mut l, 0, |t, h| {
         let new = Anchor::OneCell(point(h, 10., 10.), 100., 0.);
         let mut e = anchor(t, 0).unwrap().clone();
-        put_anchor(t, &mut e, &new, h);
+        put_anchor(t, &mut e, &new, h, None);
         *anchor(t, 0).unwrap() = e;
         h.objects[0].anchor = new;
         Ok(())
@@ -318,4 +318,45 @@ fn many_things_move_at_once() {
     assert!(t.elapsed().as_millis() < 700, "{:?}", t.elapsed());
     let m = reread(&mut e, &l);
     assert!(m.sheets[0].controls.iter().zip(l.sheets[0].controls.iter()).all(|(a, b)| a.anchor == b.anchor && a.anchor[0] == 1));
+}
+
+/// Excel says the cells of a shape that lies on its side as if it had been turned a quarter: with
+/// its own, other programs draw it deformed.
+#[test]
+fn what_lies_on_its_side() {
+    for (turn, side) in [(0., false), (30., false), (90., true), (300., true), (45., true), (315., false), (180., false)] {
+        let (mut l, mut e) = workbook(&["1"]);
+        e.insert_shape(&mut l, 0, [200., 100., 160., 40.], &Shape { rotation: turn, ..named("A") }).unwrap();
+        let plain = [[200, 100, 160, 40]];
+        assert_eq!((boxes(&l), boxes(&reread(&mut e, &l))), (plain.to_vec(), plain.to_vec()), "{turn}");
+        // Its place in the file, that is, reading it as if it was not turned.
+        let said = |e: &mut Editor, l: &Workbook| {
+            let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+            let x = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+            let i = x.find(" rot=\"").map_or((0, 0), |i| (i, i + 6 + x[i + 6..].find('"').unwrap() + 1));
+            q.set("xl/drawings/drawing1.xml", format!("{}{}", &x[..i.0], &x[i.1..]).into_bytes());
+            boxes(&Workbook::from_package(&mut q, &mut |_| {}).unwrap())
+        };
+        assert_eq!(said(&mut e, &l), if side { [[260, 40, 40, 160]] } else { plain }, "{turn}");
+        // Moving it says it in the same way.
+        e.place_items(&mut l, 0, &[(Item::Object(0), [210., 120., 160., 40.])]).unwrap();
+        assert_eq!(said(&mut e, &l), if side { [[270, 60, 40, 160]] } else { [[210, 120, 160, 40]] }, "{turn}");
+        assert_eq!(boxes(&reread(&mut e, &l)), [[210, 120, 160, 40]]);
+        e.hold_items(&mut l, 0, &[0], Hold::Moves).unwrap();
+        assert_eq!(boxes(&reread(&mut e, &l)), [[210, 120, 160, 40]], "{turn}");
+        // From wide to tall.
+        e.place_items(&mut l, 0, &[(Item::Object(0), [210., 220., 40., 160.])]).unwrap();
+        assert_eq!(boxes(&reread(&mut e, &l)), [[210, 220, 40, 160]], "{turn}");
+    }
+}
+/// The files of before said the cells as if nothing was turned, and they are read as they were.
+#[test]
+fn what_lies_on_its_side_in_an_older_file() {
+    let (mut l, mut e) = workbook(&["1"]);
+    e.insert_shape(&mut l, 0, [200., 100., 160., 40.], &named("A")).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+    q.set("xl/drawings/drawing1.xml", x.replace("<a:xfrm>", "<a:xfrm rot=\"5400000\">").into_bytes());
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    assert_eq!(boxes(&l), [[200, 100, 160, 40]]);
 }
