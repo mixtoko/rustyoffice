@@ -35,8 +35,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   goes on scrolling with them.
 - A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it, also when it is
   another one chosen in Save As. It is not saved on its own meanwhile, and says so. A read-only file is told on opening it too.
-
-### Fixed
 - **A new document saved as text, Markdown, web page, RTF or CSV is that file from then on**: it was left as a copy, and each save
   asked again where. If the format does not keep all of it, it is said before.
 - An RTF or an old Office file that was opened is no longer written over, or tried to, by automatic saving.
