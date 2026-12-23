@@ -83,7 +83,10 @@ fn the_room_above_the_footnotes_is_kept() {
     let body = r#"<text:p>a<text:note text:id="n" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>nota</text:p></text:note-body></text:note></text:p>"#;
     let docx = to_docx(&odt("", "", body, "")).unwrap().bytes;
     assert!((open(&docx).note_gap.unwrap() - 6.2).abs() < 0.1);
-    let back = to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes;
+    let odt = from_docx(&docx).unwrap().bytes;
+    // And its number does not touch the text of the note.
+    assert!(part(&odt, "styles.xml").contains("text:note-class=\"footnote\" style:num-suffix=\" \""));
+    let back = to_docx(&odt).unwrap().bytes;
     assert!((open(&back).note_gap.unwrap() - 6.2).abs() < 0.1);
 }
 

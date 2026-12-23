@@ -42,8 +42,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Two slide shows that start the same clip at the same moment no longer get in each other's way, which could leave one of them without it.
 - Text written in the Outline view gets smaller when it does not fit its slide.
 - Comments carry the local time, as in PowerPoint.
-- Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
-- Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
+- Eight designs to start a presentation from or to give one that exists (Slide > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
+- Slide > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
 - Connectors can be written on: choose one and type its label, which stays beside it. Glued to the same side of two shapes, they go round them; an end dropped on a point of a shape stays at it when the shapes move.
 - Drawing scale (File > Page): dimension lines and the status bar give the real measures, in the unit chosen. It is kept in ODG and read from the drawings of LibreOffice. Pages from A0 to A6.
 - The masters and layouts of the master view show their placeholders in the panel, and the prompt of an empty placeholder no longer shows through a picture put over it.
@@ -69,6 +69,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork being written is seen bent in the slide show, the thumbnails and what is printed or exported, not only after leaving it.
 - Accepting a dialog without changing anything, or choosing what was already chosen, does not mark the document as changed nor leave a step to undo.
 - A chart that came with a slide pasted from another presentation, and a master, leave the file when they are undone or deleted.
+- Copying a shape, or duplicating it, no longer leaves in the file copies of the notes, the comments and the charts of its slide that nothing used, and that stayed there when the notes were deleted.
+- Slides and drawings exported as SVG keep the bold and the italic of their text.
+- Curves are drawn with finer steps: the corners were seen on a big screen and in PDF.
 - In several languages, some labels of the dialogs of transitions, duplicating, gradients and joining curves said something else.
 
 ### In every app
@@ -113,6 +116,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Then another 3.5 MB smaller, and most files open, scroll and are typed in with 5 to 15 % less work; large photos, with 30 % less. Windows take 2 to 4 MB less memory.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
+- Accepting Change Keyboard Shortcuts right after pressing a combination gives it to the command, without Assign in between.
 
 ### RustyCalc
 - The text of a turned shape is drawn turned with it, and also when only the text is turned.
@@ -179,7 +183,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   has no way to write is kept as text instead of leaving the cell empty.
 - `#CALC!` and `#SPILL!` are no longer read from an ODS as `#VALUE!`.
 - Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
-- Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
+- Slicer settings (Insert > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
   both axes of scatter and bubble charts write their numbers with the format of the cells.
 - Subtotals sort the table first when it needs it, replace the ones there are, can be taken out, and look like their data;
@@ -191,6 +195,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Values hidden with the format `;;;` stay hidden in ODS instead of showing, and formats in thousands of the exponent, minutes over the hour, and dates in another language come back as they were.
 - ODS and XLSX also keep between them the messages of cells without a rule, hidden names and their comments, the text under the pointer of a link, links on cells with several formats, what a protected sheet lets do, groups with their total above or to the left, rows and columns to repeat among groups, and the hole of a ring chart. Shapes both mirrored and turned lean the right way in LibreOffice.
 - Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
+- A workbook opens on the sheet that was in front when it was saved, in XLSX and ODS.
+- A larger font or a heading style on whole columns or rows makes their rows grow, and undoing a format gives back the height of the row and the width of the column it changed.
+- Printing the whole sheet or whole columns ends where there is something written: the preview never finished.
+- A chart saved after changing its cells has their names, values and title: LibreOffice showed the old title, and viewers the old values.
+- The frame of the chosen cell has its four sides next to the headers and to the line of the frozen rows and columns.
+- The tables of a new XLSX have in LibreOffice the colours they have here: they were green.
+- A bubble chart made here keeps its bubbles in ODS.
+- Accepting Change… in the bar of a CSV as it comes no longer takes the zeros from the codes (`007`).
+- Doing again the insertion of a sheet, or of a report on a new one, shows that sheet.
 - Pivot tables have calculated fields: Calculated Field… in the panel of the table or in its menu makes one with a formula over the other fields (`=Sales*21%`), and it can be changed and removed. Those of Excel are read and worked out again when the table is refreshed. ODS has none, and it is told when saving.
 - A formula that ODF cannot say, such as one still half written, comes back from an ODS as it was typed instead of as a text in the names of the file.
 - Alt+= over a selection with a blank column at the end adds the rows too, and the grand total.
@@ -273,6 +286,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The fields of labels and business cards are chosen from a list, which can come from the file with the data.
 - Overline, of the same kinds and with its own colour as the underline (Format > Character…). It is kept between ODT and DOCX, although Word has
   none and does not show it, which is told.
+- The fields with the name of the file, the title, the subject and the author follow Save As and the properties at once, and in a document never saved they show something instead of nothing.
+- The particle of a surname is kept in the bibliography («Cervantes, M. de», not «M. D.»), and so is the hyphen of a double name.
+- The number of a footnote of an ODT is set apart from its text in LibreOffice.
+- The charts of a new DOCX were black in LibreOffice.
+- Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
+- The cursor after a field (date, file name, page number) was drawn after its first letter, and only that letter
+  looked selected.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.

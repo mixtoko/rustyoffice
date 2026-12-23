@@ -19,21 +19,7 @@ pub(crate) fn rels(v: &[(&str, &str, &str)]) -> String {
 fn theme(name: &str) -> String {
     theme_with(name, &[0x000000, 0xFFFFFF, 0x1F3864, 0xE7E6E6, 0x2F6FB3, 0xE0782F, 0x8A8F98, 0xF2B632, 0x4BA3C7, 0x5FA854, 0x0563C1, 0x954F72], "Calibri Light", "Calibri")
 }
-/// A theme with these colours (dk1, lt1, dk2, lt2, accents, links) and letters.
-pub(crate) fn theme_with(name: &str, colors: &[u32; 12], heading: &str, body: &str) -> String {
-    let colors: String = ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"].iter().zip(colors).map(|(k, v)| format!("<a:{k}><a:srgbClr val=\"{v:06X}\"/></a:{k}>")).collect();
-    let plain = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
-    let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
-    let font = |f: &str| format!("<a:latin typeface=\"{f}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/>");
-    format!(
-        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"{name}\"><a:themeElements><a:clrScheme name=\"Proyector\">{colors}</a:clrScheme><a:fontScheme name=\"Proyector\"><a:majorFont>{}</a:majorFont><a:minorFont>{}</a:minorFont></a:fontScheme><a:fmtScheme name=\"Proyector\"><a:fillStyleLst>{plain}{plain}{plain}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{plain}{plain}{plain}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
-        font(heading),
-        font(body),
-        ln(6350),
-        ln(12700),
-        ln(19050)
-    )
-}
+pub(crate) use ooxml::theme::xml as theme_with;
 
 /// Placeholder; with no place, it inherits it.
 fn ph(id: u32, name: &str, kind: &str, idx: Option<u32>, position: Option<(i64, i64, i64, i64)>, more: &str, text: &str) -> String {

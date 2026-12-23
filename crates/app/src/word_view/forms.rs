@@ -33,7 +33,7 @@ impl WordView {
             for (a, b) in v[v.partition_point(|x| x.1 <= begin)..].iter().take_while(|x| x.0 < until) {
                 let (a, b) = ((*a).max(t.source.begin), (*b).min(t.until()));
                 if a < b {
-                    let x = |i: u32| edit::x_of(t, if t.source.fixed { (i > t.source.begin) as usize } else { (i - t.source.begin) as usize });
+                    let x = |i: u32| edit::x_of(t, t.byte_of(i));
                     o.push(Command::Overlay { x: t.x + x(a), y: t.y, w: x(b) - x(a), h: t.h, color: SHADE, alpha: 0.16 });
                 }
             }

@@ -182,6 +182,10 @@ mod tests {
         let b1 = e.bytes().unwrap();
         assert_eq!(names(&b1), ["word/charts/_rels/chart1.xml.rels", "word/charts/chart1.xml", "word/embeddings/Microsoft_Excel_Sheet1.xlsx"]);
 
+        // The document has no theme: colours by the name they have in it would be drawn black.
+        let x = String::from_utf8(ooxml::Package::from_bytes(b1).unwrap().part("word/charts/chart1.xml").unwrap()).unwrap();
+        assert!(x.contains("srgbClr val=\"4472C4\"") && !x.contains("schemeClr"), "{x}");
+
         // Another kind, title and data.
         preset::set_kind(&mut g, preset::LINES);
         g.title = Some("Nuevo".into());

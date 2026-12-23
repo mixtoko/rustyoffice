@@ -54,6 +54,24 @@ fn a_chart_that_came_with_a_slide_leaves_with_it() {
     assert_eq!(charts(&mut e), 0, "deleted");
 }
 #[test]
+fn a_pasted_shape_brings_nothing_else_of_its_slide() {
+    let mut e = Editor::blank();
+    e.set_notes(0, "a note").unwrap();
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::RING, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let mut f = Fonts::default();
+    e.insert_chart(0, &g, book, &mut f).unwrap();
+    e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+    let id = e.draw(0, &mut f).unwrap().1.iter().find(|s| s.bbox == [10., 10., 50., 50.]).unwrap().id;
+    let names = |e: &mut Editor| sound(&e.bytes().unwrap()).into_iter().collect::<HashSet<_>>();
+    let before = names(&mut e);
+    e.duplicate_shapes(0, &[(id, [10., 10., 50., 50.], 0.)], 1, (5., 5.), 0.).unwrap();
+    let c = e.copy(0, &[(id, [10., 10., 50., 50.])]).unwrap();
+    e.paste(0, &c).unwrap();
+    assert_eq!(names(&mut e), before);
+}
+#[test]
 fn an_undone_master_is_not_in_the_file() {
     let mut e = Editor::blank();
     e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();

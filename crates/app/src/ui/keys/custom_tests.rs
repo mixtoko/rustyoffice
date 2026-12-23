@@ -239,6 +239,14 @@ fn from_the_dialog() {
     press(&mut b, Key::Char('k'), CTRL);
     let look = b.app.appearance().unwrap();
     assert!(look.strike && !look.italic);
+    // Pressed and accepted, without the button in between.
+    b.app.make(Action::Keys(Do::Change));
+    b.paint();
+    typed(&mut b, "tachado");
+    button(&mut b, 7);
+    press(&mut b, Key::Char('8'), CTRL);
+    b.action(Action::Dialog(Act::Accept));
+    assert!(b.app.shortcuts().any(|e| e.1 == "Ctrl+8" && e.2 == Action::Strike));
     // All as they were.
     b.app.make(Action::Keys(Do::Change));
     b.paint();

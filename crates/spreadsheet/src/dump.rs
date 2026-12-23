@@ -137,9 +137,11 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
         if let Some((a, own)) = height {
             v.push(("hidden", (*a == 0.).then(|| "1".into())));
             // When a row is hidden its height is noted, for when it comes back.
-            let a = if *a > 0. { a } else { h.previous_heights.get(&f).unwrap_or(a) };
+            let a = if *a > 0. || a.is_nan() { a } else { h.previous_heights.get(&f).unwrap_or(a) };
             let own = &(*own && (*a == 0. || h.fixed_heights.binary_search(&f).is_ok()));
-            if *a > 0. {
+            if a.is_nan() {
+                v.extend([("ht", None), ("customHeight", None)]);
+            } else if *a > 0. {
                 v.push(("ht", Some(((*a * 72. / 96. * 100.).round() / 100.).to_string())));
                 v.push(("customHeight", own.then(|| "1".into())));
             }
@@ -372,14 +374,18 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
             Child::E(e)
         })
         .collect();
-    if let Some(c) = a.root.child_mut("cols") {
+    if children.is_empty() {
+        a.root.children.retain(|c| !matches!(c, Child::E(e) if e.is("cols")));
+    } else if let Some(c) = a.root.child_mut("cols") {
         c.children = children;
     }
 }
 fn change_columns(a: &mut Tree, pre: &str, v: &mut Vec<(u32, u32, Elem)>, (c0, c1, width, style): Columns) {
     let change = |e: &mut Elem| {
         if let Some(w) = width {
-            if w > 0. {
+            if w.is_nan() {
+                ["hidden", "width", "customWidth", "bestFit"].iter().for_each(|k| e.remove_attr(k));
+            } else if w > 0. {
                 e.remove_attr("hidden");
                 e.set_attr("width", &((w / 7. * 1e4).round() / 1e4).to_string());
                 e.set_attr("customWidth", "1");
@@ -423,6 +429,10 @@ fn change_columns(a: &mut Tree, pre: &str, v: &mut Vec<(u32, u32, Elem)>, (c0, c
         // Before what is left of one that went on after the span.
         let at = r.iter().position(|c| c.0 > c1).unwrap_or(r.len());
         r.insert(at, (free, c1, fresh));
+    }
+    if width.is_some_and(f32::is_nan) {
+        // One that says nothing any more was not there before.
+        r.retain(|(_, _, e)| ["style", "width", "hidden", "outlineLevel", "collapsed", "phonetic"].iter().any(|k| e.attr(k).is_some()));
     }
     v.splice(touched, r);
 }

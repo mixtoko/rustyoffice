@@ -787,6 +787,7 @@ impl Editor {
         self.k = vec![Changes::default(); self.parts.len()];
         self.forget_graph();
         self.late.moved();
+        self.stale.all = true;
         self.compute = true;
         *l = n;
         Ok(())

@@ -194,6 +194,18 @@ impl Editor {
         Self::typed_formula(l, i, f, c, x.to_string())
     }
 
+    /// The styles of tables take their colours from the theme, and a new workbook has none:
+    /// LibreOffice would put its own.
+    fn with_theme(&mut self) -> R<()> {
+        let from = self.workbook_part.clone();
+        if !self.package.relationships(&from).values().any(|r| r.kind == "theme") {
+            let t = ooxml::theme::Theme::default();
+            let part = free_part(&self.package, "xl/theme/theme");
+            let xml = ooxml::theme::xml("Office", &t.colors, &t.major, &t.minor);
+            ooxml::parts::add_part(&mut self.package, &from, &part, xml.into_bytes(), "theme", "application/vnd.openxmlformats-officedocument.theme+xml").map_err(err)?;
+        }
+        Ok(())
+    }
     /// Makes a table of `r`. With `header`, its first row has the names of the columns;
     /// otherwise a row with names is put on top. Returns its name.
     pub fn create_table(&mut self, l: &mut Workbook, i: usize, r: Range, header: bool, style: Option<&str>) -> R<String> {
@@ -244,6 +256,7 @@ impl Editor {
             let names: Vec<(u32, u32, Content)> = columns.iter().enumerate().map(|(k, n)| (r.f0, r.c0 + k as u32, text(n))).collect();
             s.put(l, i, names)?;
             let n = columns.len();
+            s.with_theme()?;
             let part = free_part(&s.package, "xl/tables/table");
             let t = Table {
                 name: name.clone(),

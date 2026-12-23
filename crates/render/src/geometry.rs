@@ -82,7 +82,8 @@ impl Pen {
         }
         let o = self.pos();
         let len = (a.0 - o.0).hypot(a.1 - o.1) + (b.0 - a.0).hypot(b.1 - a.1) + (c.0 - b.0).hypot(c.1 - b.1);
-        let n = (len.sqrt() * 1.3).ceil().clamp(8., 64.) as usize;
+        // Fine enough for a big screen and for paper, where it is seen several times larger.
+        let n = (len.sqrt() * 2.6).ceil().clamp(8., 128.) as usize;
         for i in 1..=n {
             let t = i as f32 / n as f32;
             let u = 1. - t;
@@ -114,7 +115,8 @@ impl Pen {
             }
             return;
         }
-        let n = ((b - a).abs() * (rx.abs().max(ry.abs()) / 2.).sqrt().clamp(2., 12.)).ceil().clamp(1., 120.) as usize;
+        // Less than a tenth of a point away from the curve, up to a radius of some 800.
+        let n = ((b - a).abs() * (rx.abs().max(ry.abs()) * 2.).sqrt().clamp(2., 32.)).ceil().clamp(1., 256.) as usize;
         for i in 1..=n {
             let t = a + (b - a) * i as f32 / n as f32;
             self.line(cx + rx * t.cos(), cy + ry * t.sin());

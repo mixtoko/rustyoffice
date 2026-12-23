@@ -838,7 +838,6 @@ Blanco	Zuria
 Color del contorno	Ingeradaren kolorea
 Cuadro de texto	Testu-koadroa
 Diapositiva nueva	Diapositiba berria
-Diapositiva nueva (Ctrl+M)	Diapositiba berria (Ctrl+M)
 Duplicar	Bikoiztu
 Enviar al fondo	Eraman atzera
 Gris	Grisa
@@ -4156,6 +4155,9 @@ Abre antes un documento de {}	Ireki lehenago {} dokumentu bat
 Ahora no se puede: haz antes lo que dicen los pasos	Orain ezin da: egin lehenago urratsek diotena
 Suprarrayado	Gainmarratua
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word-ek ez du gainmarrarik eta ez du erakutsiko. ODTn LibreOffice-n ere ikusten da.
+índice::Entrada	Sarrera
+obra::Libro	Liburua
+texto::Líneas	Lerroak
 movimiento::Dirección	Norabidea
 forma::Duplicar	Bikoiztu
 degradado::Radial	Erradiala

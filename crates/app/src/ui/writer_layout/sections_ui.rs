@@ -38,9 +38,9 @@ impl App {
                 let c = self.vw_layout().and_then(|v| v.editor()).map(|e| e.column_layout(s.1.p))?;
                 let widths = c.widths.iter().map(|w| cm(*w)).collect::<Vec<_>>().join("; ");
                 Dialog::new(
-                    "Columnas",
+                    crate::lang::trc("menú", "Columnas"),
                     Target::Columns(c.widths, widths.clone()),
-                    vec![("Columnas", text(c.count.to_string())), ("Separación (cm)", length(c.gap)), ("Anchos (cm), separados por ; (vacío: iguales)", text(widths)), ("Línea entre columnas", Value::Check(c.line))],
+                    vec![(crate::lang::trc("menú", "Columnas"), text(c.count.to_string())), ("Separación (cm)", length(c.gap)), ("Anchos (cm), separados por ; (vacío: iguales)", text(widths)), ("Línea entre columnas", Value::Check(c.line))],
                     tab,
                 )
             }

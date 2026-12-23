@@ -340,6 +340,7 @@ impl App {
                         e.place_books(&mut v.workbook, d);
                     }
                     was_in = Some(books);
+                    v.workbook.active = v.idx;
                     let (b, r) = e.bytes_and(&v.workbook, |b| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec())))?;
                     done = r;
                     b
@@ -409,6 +410,7 @@ impl App {
                 p.path = path;
                 p.title = name;
                 super::impress::names::tell(p);
+                App::tell_word(p, &mut self.fonts);
                 p.warnings.retain(|a| a != document::edit::DAMAGED);
                 p.mark_saved();
                 let id = p.id;
@@ -579,7 +581,10 @@ impl Tab {
     /// The current content, ready to be written to a file of the same type.
     pub(super) fn bytes(&mut self) -> Result<Vec<u8>, String> {
         match (&mut self.view, &mut self.editor) {
-            (View::Sheet(v), Some(e)) => e.bytes(&v.workbook),
+            (View::Sheet(v), Some(e)) => {
+                v.workbook.active = v.idx;
+                e.bytes(&v.workbook)
+            }
             (View::Word(v), _) => v.bytes(),
             (View::Slides(v), _) => v.bytes(),
             _ => Err("no hay cambios".into()),

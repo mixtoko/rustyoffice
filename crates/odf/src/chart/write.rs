@@ -654,7 +654,9 @@ impl W<'_> {
             if let Some(size) = size {
                 domains.extend(self.column(ys, None));
                 domains.extend(xs.and_then(|v| self.column(v, None)));
-                self.column(size, title)
+                // Sizes that are in no cell cannot be named, and without them there is no series.
+                let typed = matches!(self.data, Data::Sheets(_)) && formula(size).is_none();
+                self.column(if typed { ys } else { size }, title)
             } else {
                 domains.extend(xs.and_then(|v| self.column(v, None)));
                 self.column(ys, title)

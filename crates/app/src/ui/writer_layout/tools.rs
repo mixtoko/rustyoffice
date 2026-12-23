@@ -169,7 +169,7 @@ impl App {
             }
             Tool::InsertMany => {
                 let fields = vec![
-                    ("Insertar", Value::Choose(0, vec!["Filas".into(), "Columnas".into()])),
+                    ("Insertar", Value::Choose(0, vec!["Filas".into(), crate::lang::trc("menú", "Columnas").into()])),
                     ("Cantidad", Value::Text(TextField::new("2"))),
                     ("Dónde", Value::Choose(1, vec!["Antes".into(), "Después".into()])),
                 ];

@@ -45,6 +45,10 @@ fn made_saved_and_read_again() {
     assert!(t.contains("ref=\"A1:C4\"") && t.contains("<autoFilter ref=\"A1:C4\"/>") && t.contains("TableStyleMedium2"), "{t}");
     let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
     assert!(types.contains("/xl/tables/table1.xml") && types.contains("table+xml"));
+    // The colours of its style: other programs have others when the workbook has no theme.
+    let theme = q.part("xl/theme/theme1.xml").unwrap();
+    assert!(String::from_utf8(theme).unwrap().contains("<a:accent1><a:srgbClr val=\"4472C4\"/>") && types.contains("theme+xml"));
+    assert_eq!(q.names().filter(|n| n.contains("theme")).count(), 1);
     // Undone, nothing is left.
     e.undo(&mut l, false);
     e.undo(&mut l, false);

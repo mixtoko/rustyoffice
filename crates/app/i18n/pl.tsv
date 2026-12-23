@@ -838,7 +838,6 @@ Blanco	Biały
 Color del contorno	Kolor linii
 Cuadro de texto	Pole tekstowe
 Diapositiva nueva	Nowy slajd
-Diapositiva nueva (Ctrl+M)	Nowy slajd (Ctrl+M)
 Duplicar	Duplikuj
 Enviar al fondo	Przesuń na spód
 Gris	Szary
@@ -4156,6 +4155,9 @@ Abre antes un documento de {}	Najpierw otwórz dokument {}
 Ahora no se puede: haz antes lo que dicen los pasos	Teraz nie można: najpierw zrób to, co mówią kroki
 Suprarrayado	Nadkreślenie
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word nie ma nadkreślenia i go nie pokaże. W ODT widać je także w LibreOffice.
+índice::Entrada	Wpis
+obra::Libro	Książka
+texto::Líneas	Wiersze
 movimiento::Dirección	Kierunek
 forma::Duplicar	Duplikuj
 degradado::Radial	Promienisty

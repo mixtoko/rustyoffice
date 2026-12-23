@@ -57,6 +57,8 @@ struct State {
     /// The cells of a workbook made from a CSV were not in its part yet.
     fresh: bool,
 }
+/// The size of a row or a column without one of its own.
+pub(crate) const USUAL: f32 = f32::NAN;
 enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
@@ -64,8 +66,10 @@ enum What {
     Tables(Vec<Snapshot>, usize, Vec<crate::Table>),
     /// The same on several sheets, in the order it was done.
     Several(Vec<Step>),
-    /// Widths of columns of a sheet that followed from another change.
+    /// Widths of columns of a sheet that followed from another change; [`USUAL`] for none of its own.
     Widths(usize, Vec<(u32, u32, f32)>),
+    /// The same with the heights of rows.
+    Heights(usize, Vec<(u32, f32)>),
 }
 pub(crate) type Memo = HashMap<(u16, String), u16>;
 type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
@@ -121,6 +125,8 @@ pub struct Editor {
     gathering: bool,
     /// In a workbook computed by hand, what is waiting; and it has been asked for.
     pub(crate) late: crate::calculation::Late,
+    /// Which charts may no longer say what their cells do.
+    pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
 }
 
@@ -190,7 +196,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), computing: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), stale: Default::default(), computing: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -252,6 +258,7 @@ impl Editor {
             What::Cells(v) | What::Tables(v, ..) => v.len() * std::mem::size_of::<Snapshot>() + 100,
             What::Several(v) => v.iter().map(|p| p.weight).sum(),
             What::Widths(..) => 100,
+            What::Heights(_, v) => v.len() * 8 + 100,
             What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
@@ -365,9 +372,12 @@ impl Editor {
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
         let mut p = if redo { self.undone.pop()? } else { self.done.pop()? };
+        let sheets: Vec<String> = l.sheets.iter().map(|h| h.name.clone()).collect();
         p.what = self.swap(l, p.what, redo);
         self.id = if redo { p.after } else { p.before };
-        let focus = p.focus;
+        // A sheet that is made again is shown, as when it was made.
+        let made = (redo && l.sheets.len() > sheets.len()).then(|| l.sheets.iter().position(|h| !sheets.contains(&h.name))).flatten();
+        let focus = made.map_or(p.focus, |i| (i, Range::single(0, 0)));
         if redo { self.done.push(p) } else { self.undone.push(p) }
         Some(focus)
     }
@@ -403,14 +413,16 @@ impl Editor {
                 What::Tables(now, i, old)
             }
             What::Widths(i, v) => What::Widths(i, self.swap_widths(l, i, &v)),
+            What::Heights(i, v) => What::Heights(i, self.swap_heights(l, i, &v)),
         }
     }
     /// Gives columns those widths. Returns the ones they had.
     fn swap_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> Vec<(u32, u32, f32)> {
-        let was = v.iter().flat_map(|(a, b, _)| (*a..=*b).map(|c| (c, c, l.sheets[i].width.size(c) as f32))).collect();
+        let was = v.iter().flat_map(|(a, b, _)| (*a..=*b).map(|c| (c, c, l.sheets[i].width.own(c).unwrap_or(USUAL)))).collect();
         let csv = self.is_csv();
         for (a, b, w) in v {
-            Arc::make_mut(&mut l.sheets[i]).width.set(*a, *b, *w);
+            let width = &mut Arc::make_mut(&mut l.sheets[i]).width;
+            if w.is_nan() { width.clear(*a, *b) } else { width.set(*a, *b, *w) }
             if !csv {
                 self.k[i].cols.push((*a, *b, Some(*w), None));
             }
@@ -420,8 +432,22 @@ impl Editor {
     /// Widths that follow from the last change, undone and done again with it.
     pub(crate) fn widths_after(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) {
         let was = self.swap_widths(l, i, v);
+        self.follows(What::Widths(i, was), 100);
+    }
+    /// The same with the rows.
+    fn swap_heights(&mut self, l: &mut Workbook, i: usize, v: &[(u32, f32)]) -> Vec<(u32, f32)> {
+        let was = v.iter().map(|(f, _)| (*f, l.sheets[i].height.own(*f).unwrap_or(USUAL))).collect();
+        for (f, t) in v {
+            let height = &mut Arc::make_mut(&mut l.sheets[i]).height;
+            if t.is_nan() { height.clear(*f, *f) } else { height.set(*f, *f, *t) }
+            self.k[i].rows.entry(*f).or_default().0 = Some((*t, false));
+        }
+        was
+    }
+    /// What followed from the last step is part of it.
+    fn follows(&mut self, what: What, weight: usize) {
         let Some(last) = self.done.last_mut() else { return };
-        let step = Step { before: last.after, after: last.after, what: What::Widths(i, was), focus: last.focus, weight: 100 };
+        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight };
         last.weight += step.weight;
         if let What::Several(v) = &mut last.what {
             return v.push(step);
@@ -1193,7 +1219,10 @@ impl Editor {
             }
             v.light_sort_by_key(|x| (x.0, x.1));
             v.dedup_by_key(|x| (x.0, x.1));
-            s.change_unrecorded(l, vec![(i, v)]).map(|_| ())
+            let taller = v.iter().map(|x| x.0).filter(|f| *f < 5000).collect();
+            s.change_unrecorded(l, vec![(i, v)])?;
+            s.grow_rows(l, i, taller);
+            Ok(())
         })
     }
     /// Column width, in pixels. Zero hides them.
@@ -1234,8 +1263,18 @@ impl Editor {
             Ok(())
         })
     }
-    /// If the text no longer fits, the row grows, unless the user gave it a height.
-    pub(crate) fn heights(&mut self, l: &mut Workbook, i: usize, mut rows: Vec<u32>) {
+    /// If the text no longer fits, the row grows, unless the user gave it a height: after a step,
+    /// and undone with it.
+    pub(crate) fn heights(&mut self, l: &mut Workbook, i: usize, rows: Vec<u32>) {
+        let was = self.grow_rows(l, i, rows);
+        if !was.is_empty() {
+            let weight = was.len() * 8 + 100;
+            self.follows(What::Heights(i, was), weight);
+        }
+    }
+    /// The same inside a step that keeps everything. Returns the heights there were.
+    pub(crate) fn grow_rows(&mut self, l: &mut Workbook, i: usize, mut rows: Vec<u32>) -> Vec<(u32, f32)> {
+        let mut was = vec![];
         rows.light_sort();
         rows.dedup();
         for f in rows {
@@ -1254,10 +1293,12 @@ impl Editor {
                 }
             }
             if t > current + 1. {
+                was.push((f, h.height.own(f).unwrap_or(USUAL)));
                 Arc::make_mut(&mut l.sheets[i]).height.set(f, f, t);
                 self.k[i].rows.entry(f).or_default().0 = Some((t, false));
             }
         }
+        was
     }
     /// Merges the cells of the range, or unmerges them if they already are.
     pub fn merge(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
@@ -1394,6 +1435,7 @@ impl Editor {
             let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
             let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
             self.package.set(&self.parts[i].clone(), n.into_bytes());
+            self.stale.touch(&self.parts[i], &self.k[i]);
             self.k[i] = Changes::default();
         }
         if self.compute {
@@ -1414,6 +1456,8 @@ impl Editor {
             return Ok((b, t));
         }
         self.dump(l)?;
+        self.open_on(l.active)?;
+        self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
         let b = Arc::new(self.package.write().map_err(err)?);
