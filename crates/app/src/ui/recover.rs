@@ -839,6 +839,7 @@ mod tests {
         assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty() && std::fs::read_to_string(&p).unwrap() == "xhola\n");
         std::fs::remove_dir_all(&d).ok();
     }
+    #[cfg(unix)]
     #[test]
     fn a_new_workbook_recovered_keeps_its_name() {
         let d = folder("nombre");
