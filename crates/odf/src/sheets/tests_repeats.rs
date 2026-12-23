@@ -140,6 +140,28 @@ fn a_formula_that_cannot_be_written_stays_as_text() {
     assert_eq!(l.visible(&l.sheets[0], 0, 0), "=[");
 }
 
+/// And here it is still that formula, seen in the language of whoever opens it.
+#[test]
+fn a_formula_that_cannot_be_written_opens_as_it_was() {
+    let b = spreadsheet::blank::template("H").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    let typed = ["=SUM(re#-5,B'  2 <d'accord )", "=SUM(B'x y')"];
+    e.write(&mut l, 0, typed.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect()).unwrap();
+    let seen = |l: &spreadsheet::Workbook| [0, 1].map(|f| (l.visible(&l.sheets[0], f, 0), l.edit_text(&l.sheets[0], f, 0)));
+    let before = seen(&l);
+    assert!(before[0].0.contains("re#"), "{before:?}");
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes;
+    assert_eq!(seen(&workbook(&to_xlsx(&o).unwrap().bytes)), before);
+    // Written by somebody else since then, what counts is the text.
+    let mut q = Package::from_bytes(o).unwrap();
+    let s = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(s.contains("<text:p>=SUM("));
+    q.set("content.xml", s.replace("<text:p>=SUM(", "<text:p>Nota (").into_bytes());
+    let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
+    assert!(l.visible(&l.sheets[0], 0, 0).starts_with("Nota ("));
+}
+
 /// An XLSX of `n` sheets, each with a drawing of its own with `times` pictures, all the same one.
 fn same_picture(n: usize, times: usize, bytes: usize) -> Vec<u8> {
     use std::fmt::Write;
