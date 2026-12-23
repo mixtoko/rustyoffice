@@ -33,6 +33,9 @@ fn sort(f: &Format) -> Sort {
 pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
     let e = parse(formula.strip_prefix('=').unwrap_or(formula))?;
     let Some(f) = of(l, i, &e, 0) else {
+        if let Some(x) = made(&e, 0) {
+            return Some(x.into());
+        }
         // With the cents and in red if it is to be paid, as in Excel and LibreOffice.
         let r = ooxml::regional::current().regional;
         return is_payment(&e).then(|| ooxml::regional::local_builtin(8, r).or(ooxml::format::builtin(8))).flatten().map(String::from);
@@ -43,6 +46,16 @@ pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
         Sort::Time if is_total(&e) => beyond_a_day(f.code()),
         _ => f.code().to_string(),
     })
+}
+/// The format of a date or a time that a function inside the formula makes: `IF(A1="","",EDATE(A1,1))`.
+fn made(e: &Expr, depth: usize) -> Option<&'static str> {
+    let Expr::F(n, v) = e else { return None };
+    let go = |k: usize| v.get(k).filter(|_| depth < DEPTH).and_then(|x| made(x, depth + 1));
+    match n.as_str() {
+        "IF" => go(1).or_else(|| go(2).filter(|_| matches!(v[1], Expr::V(crate::eval::Value::Txt(_))))),
+        "IFERROR" | "IFNA" | "MIN" | "MAX" => go(0),
+        n => crate::functions::date_code(n),
+    }
 }
 fn is_payment(e: &Expr) -> bool {
     match e {
@@ -99,7 +112,7 @@ pub(crate) fn is_days(l: &Workbook, i: usize, formula: &str) -> bool {
 fn is_day(l: &Workbook, i: usize, e: &Expr, depth: usize) -> bool {
     match e {
         Expr::F(n, _) if matches!(n.as_str(), "TODAY" | "NOW" | "DATE" | "EDATE" | "EOMONTH" | "WORKDAY" | "DATEVALUE") => true,
-        _ => of(l, i, e, depth + 1).is_some_and(|f| sort(f) == Sort::Date),
+        _ => of(l, i, e, depth + 1).map_or_else(|| made(e, depth).is_some_and(|x| x.contains('y')), |f| sort(f) == Sort::Date),
     }
 }
 /// The same format code with two decimals after each number.
@@ -144,7 +157,7 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
         Expr::F(n, v) => match n.as_str() {
             // Dates are not added up: with more of them, or with amounts, the total is a number.
             "SUM" if v.iter().any(|x| matches!(x, Expr::R(r) if several_days(l, i, r))) => None,
-            "SUM" | "MIN" | "MAX" | "AVERAGE" | "MEDIAN" | "LARGE" | "SMALL" | "ROUND" | "ROUNDUP" | "ROUNDDOWN" | "ABS" | "IFERROR" | "IFNA" | "SUMIFS" | "AVERAGEIFS" | "MAXIFS" | "MINIFS" => go(v.first()?),
+            "SUM" | "MIN" | "MAX" | "AVERAGE" | "MEDIAN" | "LARGE" | "SMALL" | "ROUND" | "ROUNDUP" | "ROUNDDOWN" | "MROUND" | "CEILING" | "FLOOR" | "ABS" | "IFERROR" | "IFNA" | "SUMIFS" | "AVERAGEIFS" | "MAXIFS" | "MINIFS" => go(v.first()?),
             // Hours that end the next day: `MOD(end-start,1)`.
             "MOD" => go(v.first()?).filter(|f| sort(f) == Sort::Time),
             "SUBTOTAL" => go(v.get(1)?),
@@ -215,4 +228,31 @@ fn cells<'a>(l: &'a Workbook, i: usize, r: &CellRef, col: Option<u32>, numbers: 
     let one = f0 == f1 && !numbers;
     let x = (f0..=f1.min(f0 + ROWS)).filter_map(|f| h.cell(f, c)).find(|x| one || x.kind == Kind::Num || x.formula)?;
     Some(l.styles.format(x.style)).filter(|f| !f.is_general() && !f.is_text())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit::Editor;
+
+    /// The next check of a car, or nothing: it was seen as 46082.
+    #[test]
+    fn a_date_made_inside_the_formula() {
+        let mut q = crate::blank::template("Uno");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "01/02/2026".into())]).unwrap();
+        for f in ["=SI(A1=\"\";\"\";FECHA.MES(A1;1))", "=SI(A1<>\"\";FECHA.MES(A1;1);\"\")", "=SI.ERROR(FECHA(2026;3;1);0)", "=MAX(FECHA(2026;3;1);FECHA(2025;3;1))"] {
+            e.write(&mut l, 0, vec![(1, 1, f.into())]).unwrap();
+            assert_eq!(l.visible(&l.sheets[0], 1, 1), "01/03/2026", "{f}");
+            e.undo(&mut l, false);
+        }
+        // Days between dates and other figures are still numbers.
+        for (f, x) in [("=SI(A1=\"\";\"\";FECHA(2026;3;1)-A1)", "28"), ("=SI(A1=\"\";5;HOY())", ""), ("=DIA(FECHA(2026;3;1))", "1")] {
+            e.write(&mut l, 0, vec![(2, 2, f.into())]).unwrap();
+            let t = l.visible(&l.sheets[0], 2, 2);
+            assert!(if x.is_empty() { !t.contains('/') } else { t == x }, "{f}: {t}");
+            e.undo(&mut l, false);
+        }
+    }
 }

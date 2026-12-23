@@ -12,6 +12,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODS: the same picture in several sheets is saved once, not once for each sheet, also as XLSX.
 - RustyImpress: a font inside a presentation that says that it may not be embedded no longer goes into another one with the slides that are
   copied or inserted. It is said.
+- **RustyCalc: a new row of a table got the formula of the first row as it was** (`=F2*0.05` in every one) if it used references to cells:
+  wrong figures. Each row gets its own, and also in tables made here, and in rows inserted in the middle. The new rows have the formats,
+  the conditional formats and the validation of the last one.
+- **RustyCalc: a double click on the fill handle stopped at the first gap of the column beside** and left the rest of the rows without
+  formula. It goes to the end of the block of data, and does not cover what is written after a gap.
+- RustyCalc: a formula typed in an empty column of a table fills the column (an undo leaves only the one typed), and Tab in the last cell of
+  a table makes a new row.
+- RustyCalc: sheets are moved by dragging their tabs, and copied with Ctrl. Ctrl+Enter with several cells selected fills all of them.
+- RustyCalc: with dates and amounts selected, the status bar gives the sum and the average of the amounts, not a date of 1963.
+- RustyCalc: `=IF(A1="","",EDATE(A1,1))` and the like are seen as a date, not as 46082.
+- RustyCalc: the apostrophe typed in a cell is no longer changed (`O'Neill`): lookups did not find it in data from elsewhere.
 
 ## [0.6.1-alpha] - 2026-12-23
 

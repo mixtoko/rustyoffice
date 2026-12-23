@@ -118,6 +118,7 @@ pub mod table_styles;
 pub mod tables;
 mod tables_edit;
 mod tables_ods;
+mod tables_rows;
 pub mod pivot_charts;
 pub mod slicers;
 mod slicers_edit;
