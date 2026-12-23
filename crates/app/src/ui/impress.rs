@@ -142,7 +142,7 @@ pub(super) fn hidden_name(a: Action) -> Option<&'static str> {
 }
 pub(super) fn op_help(o: Op) -> &'static str {
     match o {
-        Op::NewSlideMenu => "Diapositiva nueva (Ctrl+M)",
+        Op::NewSlideMenu => "Diapositiva nueva",
         Op::InsertMenu => "Insertar cuadro de texto, imagen, forma o tabla",
         Op::ArrangeMenu => "Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear",
         Op::TransitionMenu => "Transición al llegar a esta diapositiva",

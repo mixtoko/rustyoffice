@@ -88,6 +88,11 @@ impl Face {
             data,
         })
     }
+    /// Whether its letters are seen bold and italic, of their own or synthesised.
+    pub fn bold_italic(&self) -> (bool, bool) {
+        let at = self.font().attributes();
+        (self.fake_bold || self.weight.map_or(at.weight().0 >= 600, |w| w >= 600.), self.fake_italic || at.style() != swash::Style::Normal)
+    }
     pub fn font(&self) -> FontRef<'_> {
         FontRef { data: self.data.bytes(), offset: self.offset, key: self.cache }
     }

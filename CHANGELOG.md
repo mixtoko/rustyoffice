@@ -69,6 +69,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork being written is seen bent in the slide show, the thumbnails and what is printed or exported, not only after leaving it.
 - Accepting a dialog without changing anything, or choosing what was already chosen, does not mark the document as changed nor leave a step to undo.
 - A chart that came with a slide pasted from another presentation, and a master, leave the file when they are undone or deleted.
+- Copying a shape, or duplicating it, no longer leaves in the file copies of the notes, the comments and the charts of its slide that nothing used, and that stayed there when the notes were deleted.
+- Slides and drawings exported as SVG keep the bold and the italic of their text.
+- Curves are drawn with finer steps: the corners were seen on a big screen and in PDF.
 - In several languages, some labels of the dialogs of transitions, duplicating, gradients and joining curves said something else.
 
 ### In every app
