@@ -328,9 +328,10 @@ impl Settling<'_> {
         if v.is_empty() {
             return;
         }
-        let hidden = Hidden::new(areas.iter().filter(|a| letters::on_line(**a, back(0., l.height, t), l.size, l.rotation)).map(|a| {
+        let near: Vec<&Area> = areas.iter().filter(|a| letters::on_line(**a, back(0., l.height, t), l.size, l.rotation)).collect();
+        let hidden = Hidden::new(near.iter().map(|a| {
             // From the start of the line, that is, from the corner of the page.
-            let b = Place::seen_from(*a, back(0., l.height, t), l.rotation);
+            let b = Place::seen_from(**a, back(0., l.height, t), l.rotation);
             span(b[0], b[2])
         }).collect());
         if l.rotation == 0. {
@@ -349,7 +350,9 @@ impl Settling<'_> {
         }
         v.sort_by(|a, b| a.was.0.total_cmp(&b.was.0).then(a.at.cmp(&b.at)));
         for i in &mut v {
-            i.zone = hidden.zone(i.was.0, i.was.1);
+            // By its own height: one that is higher or smaller than the rest may be out of its way.
+            let own = |x: &f32, y: &f32| near.iter().any(|a| letters::on_line(**a, (*x, *y), i.size, l.rotation));
+            i.zone = hidden.zone(i.was.0, i.was.1).filter(|_| !matches!(&o[i.at], Command::Text { x, y, .. } if !own(x, y)));
         }
         place(&mut v, &hidden);
         // How high things are depends on where they are along a line at an angle, by a hair: from the
@@ -589,7 +592,11 @@ fn place(v: &mut [Item], hidden: &Hidden) {
         if let Some(h) = hidden.last(|h| h.0 <= was).filter(|h| zone.is_none() && at < h.1) {
             at = h.1.ceil();
         }
-        let before = if from > 0 { v[from - 1].goes.1 } else { f32::MIN };
+        // One that was drawn over the one before it is not after it.
+        let before = match from.checked_sub(1).map(|k| &v[k]) {
+            Some(p) if was - p.was.1 > -0.3 * v[from].size => p.goes.1,
+            _ => f32::MIN,
+        };
         at = at.max(before);
         let mut n = from + 1;
         while n < v.len() {

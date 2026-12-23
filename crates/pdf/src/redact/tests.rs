@@ -663,3 +663,14 @@ fn a_picture_that_is_over_the_words_stays() {
     assert!(r.doubtful.is_empty());
     assert!(o.commands.iter().any(|c| matches!(c, Command::Image { x, .. } if (x - 189.5).abs() < 1.)));
 }
+/// Two texts one over the other, next to a mark: one does not push the other under it.
+#[test]
+fn a_text_over_another_is_not_after_it() {
+    let mut p = pen();
+    let mut at = |x: f32, y: f32, size: f32, t: &str| if let Command::Text { color, shape, rotation, .. } = p.text(0., 0., t) { Command::Text { x, y, size, color, shape, rotation } } else { unreachable!() };
+    for i in 0..20 {
+        let v = vec![at(185.65 + i as f32 * 0.4, 151.8, 6., "12.345,67 €"), at(189.885, 153., 10., "W@j")];
+        let r = done(v, &[[195.75, 154.5, 235., 166.25], [212.25, 138.75, 252.75, 160.75]], false).1;
+        assert!(r.doubtful.is_empty(), "{i}");
+    }
+}
