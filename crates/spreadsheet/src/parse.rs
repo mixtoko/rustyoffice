@@ -52,6 +52,8 @@ struct Parser<'a> {
     ops: usize,
     /// Tokens (first, and the one after the last) of each reference and name, in order.
     places: Option<Vec<(usize, usize)>>,
+    /// To know the sheets of `Jan:Dec!A1`.
+    book: Option<&'a crate::Workbook>,
 }
 
 /// `$A` or `A`: column and whether it is absolute.
@@ -222,7 +224,30 @@ impl<'a> Parser<'a> {
         }
         Some(a)
     }
+    /// The same cells of several sheets: all of them, as a union.
+    fn several_sheets(&mut self, first: &str, last: &str) -> Option<Expr> {
+        let l = self.book?;
+        let (a, b, n) = read_ref(&self.v, self.i)?;
+        self.i += n;
+        let mut v: Vec<Expr> = l.sheets_between(first, last)?.map(|k| Expr::R(CellRef { sheet: Some(l.sheets[k].name.as_str().into()), a, b })).collect();
+        // One is an ordinary reference.
+        if v.len() == 1 { v.pop() } else { Some(Expr::F(",".into(), v)) }
+    }
     fn atom(&mut self) -> Option<Expr> {
+        if let Some((a, b, n)) = crate::sheet_span::span(&self.v, self.i) {
+            if self.book.is_some() {
+                self.i += n;
+                return self.several_sheets(&a, &b);
+            }
+            if n == 1 {
+                // Well written, as without quotes; which sheets they are is not known here.
+                let (c, d, n) = read_ref(&self.v, self.i + 1)?;
+                self.place((self.i, self.i + 1));
+                self.place((self.i + 1, self.i + 1 + n));
+                self.i += 1 + n;
+                return Some(Expr::F(":".into(), vec![Expr::Name(a), Expr::R(CellRef { sheet: Some(b.into()), a: c, b: d })]));
+            }
+        }
         if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("("))) {
             self.place((self.i, self.i + n));
             self.i += n;
@@ -311,18 +336,18 @@ fn string(s: &str) -> Option<Value> {
 
 /// Only the grammar: it may contain functions that cannot be computed.
 pub fn parse(f: &str) -> Option<Expr> {
-    parse_with(f, None).map(|x| x.0)
+    parse_with(f, None, None).map(|x| x.0)
 }
 /// The same with the bytes where each reference and each name is, in the order of the text.
 pub(crate) fn parse_places(f: &str) -> Option<(Expr, Vec<(usize, usize)>)> {
-    let (e, v, places) = parse_with(f, Some(vec![]))?;
+    let (e, v, places) = parse_with(f, Some(vec![]), None)?;
     // The tokens are borrowed from `f`.
     let at = |t: &Token| (t.text().as_ptr() as usize).checked_sub(f.as_ptr() as usize);
     let places = places.into_iter().map(|(a, b)| Some((at(v.get(a)?)?, v.get(b.checked_sub(1)?).and_then(|t| Some(at(t)? + t.text().len()))?))).collect::<Option<_>>()?;
     Some((e, places))
 }
 type Parsed<'a> = (Expr, Vec<Token<'a>>, Vec<(usize, usize)>);
-fn parse_with(f: &str, places: Option<Vec<(usize, usize)>>) -> Option<Parsed<'_>> {
+fn parse_with<'a>(f: &'a str, places: Option<Vec<(usize, usize)>>, book: Option<&'a crate::Workbook>) -> Option<Parsed<'a>> {
     if f.len() > MAX_FORMULA && f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
         return None;
     }
@@ -330,7 +355,7 @@ fn parse_with(f: &str, places: Option<Vec<(usize, usize)>>) -> Option<Parsed<'_>
         .into_iter()
         .filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty()))
         .collect();
-    let mut a = Parser { v, i: 0, depth: 0, ops: 0, places };
+    let mut a = Parser { v, i: 0, depth: 0, ops: 0, places, book };
     let e = a.level(0)?;
     (a.i == a.v.len()).then_some((e, a.v, a.places.unwrap_or_default()))
 }
@@ -383,6 +408,11 @@ pub fn compile(f: &str) -> Option<Expr> {
 /// cell in an array formula, and in the rest the one in the row or column of the cell.
 pub fn compile_cell(f: &str) -> Option<Expr> {
     parse(f).filter(|e| valid(e, true))
+}
+
+/// The same in a workbook, which knows the sheets there are from one to another.
+pub(crate) fn compile_in(l: &crate::Workbook, f: &str) -> Option<Expr> {
+    parse_with(f, None, Some(l)).map(|x| x.0).filter(|e| valid(e, true))
 }
 
 /// Cells a formula depends on, even if it cannot be computed.
@@ -512,6 +542,14 @@ fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
     let mut en = Some(sheet);
     while i < v.len() {
         let func = v.get(i + 1) == Some(&Token::Op("("));
+        if let Some((a, b, n)) = crate::sheet_span::span(&v, i) {
+            i += n;
+            if let (Some((a, b, n)), Some(sheets)) = (read_ref(&v, i), l.sheets_between(&a, &b)) {
+                d.ranges.extend(sheets.map(|h| (h, a, b)));
+                i += n;
+            }
+            continue;
+        }
         if let Token::Ident(t) = &v[i] {
             if t.ends_with('!') {
                 let n = sheet_name(t);

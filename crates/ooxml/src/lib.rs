@@ -6,6 +6,7 @@ pub mod named_section;
 pub mod tree;
 pub mod parts;
 pub mod format;
+pub mod format_local;
 pub mod chart;
 pub mod shapes;
 pub mod smartart;

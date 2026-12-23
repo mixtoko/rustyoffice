@@ -1636,7 +1636,7 @@ impl<'a> Ctx<'a> {
                     },
                     x => x.num().unwrap_or(0.),
                 };
-                let f = ooxml::format::Format::parse(&typed_format(&txt(1)));
+                let f = ooxml::format::Format::parse(&ooxml::format_local::from_local(&txt(1), ooxml::regional::current()));
                 if f.unknown {
                     self.doubt();
                 }
@@ -2026,40 +2026,6 @@ fn root(f: &dyn Fn(f64) -> f64, x0: f64) -> Result<f64, u8> {
         (a, fa) = (b, fb);
     }
     Err(NUM)
-}
-/// The format of TEXTO is written in the language of whoever made it: «dd/mm/aaaa», «#.##0,00».
-fn typed_format(f: &str) -> String {
-    let sin: String = {
-        let mut q = false;
-        f.chars().map(|c| {
-            q ^= c == '"';
-            if q { ' ' } else { c }
-        }).collect()
-    };
-    let down = sin.to_lowercase();
-    let year = down.contains("aa") && !down.contains('y');
-    let digit = |c: Option<char>| matches!(c, Some('0' | '#' | '?'));
-    let last = sin.rfind([',', '.']).filter(|i| digit(sin[i + 1..].chars().next()));
-    let es = last.is_some_and(|i| {
-        let following = sin[i + 1..].chars().take_while(|c| digit(Some(*c))).count();
-        let coma = sin.as_bytes()[i] == b',';
-        // Three digits after the separator with «#» in front are thousands.
-        let thousands = following == 3 && sin[..i].ends_with('#') && sin[i + 1..].starts_with('#');
-        coma != thousands
-    });
-    let mut q = false;
-    f.chars()
-        .map(|c| {
-            q ^= c == '"';
-            match c {
-                _ if q => c,
-                'a' | 'A' if year => 'y',
-                ',' if es => '.',
-                '.' if es => ',',
-                c => c,
-            }
-        })
-        .collect()
 }
 fn random() -> f64 {
     use std::hash::{BuildHasher, Hasher};

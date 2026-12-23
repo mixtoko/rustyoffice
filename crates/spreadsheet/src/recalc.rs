@@ -2,7 +2,7 @@
 use crate::areas::intersect;
 use crate::arrays::{Array, Fill};
 use crate::places::Places;
-use crate::parse::{bbox, compile_cell, deps, Deps, Corner, Expr};
+use crate::parse::{bbox, compile_in, deps, Deps, Corner, Expr};
 use crate::eval::{Ctx, Value};
 use crate::{Cell, Formula, Sheet, Workbook, Range, Kind};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -178,7 +178,7 @@ pub(crate) fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Optio
                 written.fetch_add(t.as_ref().map_or(0, |t| t.len()), Relaxed);
                 let matrix = h.arrays.at(p.1, p.2).copied();
                 let refs = reader.read(l, *p).0;
-                let e = t.filter(|_| !matrix.is_some_and(|a| a.fill == Fill::Table || !a.is_dynamic() && large(&a.range))).and_then(|t| compile_cell(&t));
+                let e = t.filter(|_| !matrix.is_some_and(|a| a.fill == Fill::Table || !a.is_dynamic() && large(&a.range))).and_then(|t| compile_in(l, &t));
                 Some(Node { e, refs, matrix })
             })
             .collect()

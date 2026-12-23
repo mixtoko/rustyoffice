@@ -18,6 +18,7 @@ pub mod split;
 pub mod fill;
 pub mod sort_options;
 mod sheet_copy;
+mod sheet_span;
 pub mod shape_copy;
 mod sheet_import;
 pub mod sheet_extras;
@@ -925,15 +926,8 @@ impl Workbook {
             return if x.len() > 4 * 8192 { "=…".into() } else { self.shown_formula(h, f, c, x) };
         }
         match h.cell(f, c) {
-            Some(x) if x.kind == Kind::Num => {
-                let v = f64::from_bits(x.datum);
-                let fm = self.styles.format(x.style);
-                if fm.is_date() {
-                    fm.number(v, self.f1904).text
-                } else {
-                    general(v, 15)
-                }
-            }
+            // The whole value, whatever its format leaves out: «vie 1» is a day of some year.
+            Some(x) if x.kind == Kind::Num => self.edit_text(h, f, c),
             Some(x) => self.text(h, x).formatted.text,
             None => String::new(),
         }

@@ -151,6 +151,7 @@ impl Editor {
             let active = fresh(l.active);
             s.reread(l)?;
             l.active = active;
+            s.recompute_spans(l);
             Ok(())
         })
     }
@@ -260,6 +261,7 @@ impl Editor {
             let active = following;
             s.reread(l)?;
             l.active = active;
+            s.recompute_spans(l);
             Ok((following, lost))
         })
     }

@@ -20,7 +20,9 @@ pub(crate) enum Op {
     /// Inserts (positive `n`) or removes rows or columns starting at one.
     Shift { axis: Axis2, en: u32, n: i64 },
     Rename(String),
-    Remove,
+    /// The sheet goes away. Formulas from one sheet to another that began or ended in it do so
+    /// in the next one, or in the previous.
+    Remove { next: String, previous: String },
     /// Moves the references that fit entirely inside the range.
     /// With `areas`, also what hangs from those cells: merged ones, notes, links and rules.
     Move { de: Range, df: i64, dc: i64, areas: bool },
@@ -165,7 +167,28 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
     let mut i = 0;
     // With a sheet prefix, the position where it starts.
     let mut prefix: Option<(bool, usize)> = None;
+    let same = |n: &str| n.to_lowercase() == sheet.to_lowercase();
     while i < v.len() {
+        if let Some((a, b, n)) = crate::sheet_span::span(&v, i).filter(|(a, b, _)| same(a) || same(b)) {
+            let fresh = match op {
+                Op::Rename(x) => Some((if same(&a) { x.clone() } else { a }, if same(&b) { x.clone() } else { b })),
+                Op::Remove { .. } if same(&a) && same(&b) => None,
+                Op::Remove { next, previous } => Some((if same(&a) { next.clone() } else { a }, if same(&b) { previous.clone() } else { b })),
+                _ => Some((a, b)),
+            };
+            i += n;
+            let r = read_ref(&v, i).map_or(0, |r| r.2);
+            match fresh {
+                Some((a, b)) => {
+                    o.push_str(&crate::sheet_span::written(&a, &b));
+                    v[i..i + r].iter().for_each(|x| o.push_str(x.text()));
+                }
+                None => o.push_str("#REF!"),
+            }
+            i += r;
+            changes |= matches!(op, Op::Rename(_) | Op::Remove { .. });
+            continue;
+        }
         if let Token::Ident(t) = &v[i] {
             if t.ends_with('!') {
                 let n = sheet_name(t);
@@ -195,7 +218,7 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
             let r = crate::parse::bbox(&a, &b);
             match op {
                 Op::Rename(_) => {}
-                Op::Remove => {
+                Op::Remove { .. } => {
                     o.truncate(place);
                     o.push_str("#REF!");
                     changes = true;
@@ -247,7 +270,7 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
 pub(crate) fn move_refs(f: &str, custom: bool, sheet: &str, de: Range, df: i64, dc: i64) -> Option<String> {
     // With a zero shift it only asks whether it names something in that range.
     if df == 0 && dc == 0 {
-        return fix(f, custom, sheet, &Op::Remove);
+        return fix(f, custom, sheet, &Op::Remove { next: String::new(), previous: String::new() });
     }
     fix(f, custom, sheet, &Op::Move { de, df, dc, areas: false })
 }
@@ -572,7 +595,7 @@ impl Editor {
         let mentions = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escape(&name)) || s.contains(&*name);
         for (j, part) in self.parts.iter().enumerate() {
             let custom = j == i;
-            if custom && matches!(op, Op::Remove) {
+            if custom && matches!(op, Op::Remove { .. }) {
                 continue;
             }
             let s = text(&q.part(part).map_err(err)?).map_err(err)?;
@@ -1119,15 +1142,17 @@ impl Editor {
         }
         self.whole(l, (i.saturating_sub(1), Range::single(0, 0)), |s, l| {
             let name = l.sheets[i].name.clone();
+            let near = |k: Option<usize>| k.and_then(|k| l.sheets.get(k)).map(|h| h.name.clone()).unwrap_or_default();
+            let gone = &Op::Remove { next: near(Some(i + 1)), previous: near(i.checked_sub(1)) };
             // Formulas that used the sheet: they will give #¡REF!.
             let what: Vec<Pos> = l.sheets.iter().enumerate().filter(|x| x.0 != i).flat_map(|(j, h)| {
                 let name = &name;
-                h.formulas.iter().filter(move |x| h.formula(x.0, x.1 as u32).is_some_and(|t| fix(&t, false, name, &Op::Remove).is_some())).map(move |x| (j, x.0, x.1 as u32))
+                h.formulas.iter().filter(move |x| h.formula(x.0, x.1 as u32).is_some_and(|t| fix(&t, false, name, gone).is_some())).map(move |x| (j, x.0, x.1 as u32))
             }).collect();
             let g = crate::recalc::Graph::new(l);
             let mut every: BTreeSet<Pos> = g.affected(l, &what).into_iter().collect();
             every.extend(what);
-            s.operate(l, i, &Op::Remove)?;
+            s.operate(l, i, gone)?;
             let (part, workbook) = (s.parts[i].clone(), s.workbook_part.clone());
             // Its slicers go with it.
             let caches: Vec<(String, String)> = l.sheets[i].objects.iter().filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some((s.cache.clone(), s.cache_part.clone())) } else { None }).collect();
@@ -1186,6 +1211,9 @@ fn move_cols(a: &mut Tree, pre: &str, en: u32, n: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn gone() -> Op {
+        Op::Remove { next: String::new(), previous: String::new() }
+    }
     fn row(f: &str, en: u32, n: i64) -> String {
         fix(f, true, "Hoja 1", &Op::Shift { axis: Axis2::Rows, en, n }).unwrap_or_else(|| f.into())
     }
@@ -1201,8 +1229,8 @@ mod tests {
         let r = |f: &str, op| fix(f, false, "Hoja 1", &op);
         assert_eq!(r("SUM('Hoja 1'!A1:B2)+A1", Op::Rename("Día".into())).unwrap(), "SUM(Día!A1:B2)+A1");
         assert_eq!(r("'hoja 1'!A1+A1", Op::Rename("a'b".into())).unwrap(), "'a''b'!A1+A1");
-        assert_eq!(r("SUM('Hoja 1'!A1:B2)+A1", Op::Remove).unwrap(), "SUM(#REF!)+A1");
-        assert_eq!(r("Otra!A1", Op::Remove), None);
+        assert_eq!(r("SUM('Hoja 1'!A1:B2)+A1", gone()).unwrap(), "SUM(#REF!)+A1");
+        assert_eq!(r("Otra!A1", gone()), None);
         assert_eq!(row("SUM(Otra!$A$5:$A$9,A5:A9)", 1, 1), "SUM(Otra!$A$5:$A$9,A6:A10)");
         assert_eq!(move_refs("A1+SUM(A1:A2)+SUM(A1:A3)", true, "x", Range { f0: 0, c0: 0, f1: 1, c1: 0 }, 5, 1).unwrap(), "B6+SUM(B6:B7)+SUM(A1:A3)");
     }
