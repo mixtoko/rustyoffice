@@ -441,6 +441,29 @@ fn the_sides_without_a_line() {
     // 0.006 and 0.05 s now; 0.01 and 0.33 s before.
     assert!(long < short * 20. + 0.08, "{short} {long}");
 }
+/// Headings and a caption above a long table do not measure all of it once for each one.
+#[test]
+fn what_is_above_a_long_table_does_not_measure_it_again() {
+    let time = |kept: bool| {
+        let row = |i: usize| Row { cells: (0..4).map(|c| cell(vec![Block::Paragraph(para(&format!("fila {i} celda {c}")))])).collect(), header: i == 0, ..Default::default() };
+        let mut b = vec![Block::Paragraph(para("antes"))];
+        for k in 0..6 {
+            let mut p = para(&format!("título {k}"));
+            p.prop.keep_next = kept;
+            b.push(Block::Paragraph(p));
+        }
+        b.push(Block::Table(table((0..6000).map(row).collect())));
+        let d = doc(b);
+        let t = testdir::CpuTimer::start();
+        assert!(build(&d).len() > 5);
+        t.elapsed().as_secs_f64()
+    };
+    time(false);
+    let (plain, kept) = (time(false), time(true));
+    eprintln!("MEDIDA {plain} {kept}");
+    assert!(kept < plain * 1.7 + 0.1, "{plain} {kept}");
+}
+
 /// The caption above a table that stays together goes to the next page with it.
 #[test]
 fn caption_goes_with_the_table_that_moves() {
