@@ -4449,6 +4449,8 @@ Título y objetos	Título e conteúdo
 Encabezado de sección	Cabeçalho da secção
 Dos objetos	Dois conteúdos
 Solo el título	Só o título
+Este objeto está en un formato antiguo: {}	Este objeto está num formato antigo: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Se o alterar e guardar, o documento ficará com ele em {}.
 A pantalla completa	Em ecrã inteiro
 Al abrirlo	Ao abrir
 De dos en dos	Duas a duas

@@ -58,6 +58,7 @@ mod embedded_tests;
 
 use crate::{Converted, ConvResult};
 use model::Transition;
+use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
 /// Maximum read from one XML part (huge ODP files are almost always images).
@@ -83,21 +84,23 @@ pub fn is_shaped_picture(w: &str) -> bool {
 
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
+    let work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, false)?;
-    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
+    Ok(Converted { bytes, warnings: work.with_lost(p.warnings.into_iter().map(capitalize).collect()) })
 }
 
 /// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
 pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
+    let work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     drawing_warnings(&mut p);
     fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, true)?;
-    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
+    Ok(Converted { bytes, warnings: work.with_lost(p.warnings.into_iter().map(capitalize).collect()) })
 }
 
 /// What a drawing lacks and is lost when going from slides to pages.
@@ -201,8 +204,28 @@ pub(crate) struct Zip<'b> {
     z: ooxml::Archive<'b>,
     pub names: Vec<String>,
     remaining: u64,
-    /// Pictures that were not in it: a pattern drawn, by what it is.
-    made: Vec<(String, Vec<u8>)>,
+    /// Pictures that were not in it, by a name that no entry of a file can have.
+    made: HashMap<String, Made>,
+    patterns: usize,
+    /// Of those that stand for an object, what they are: whether they say nothing here, their size
+    /// and their extension. And what may still be taken by the same one for several objects.
+    stands: HashMap<String, Stand>,
+    copies: usize,
+    /// The names in small letters, once one has been looked for so.
+    lower: Option<HashMap<String, usize>>,
+}
+enum Made {
+    Whole(Vec<u8>),
+    /// A part with something behind.
+    Marked(String, Vec<u8>),
+}
+#[derive(Clone, Copy)]
+pub(crate) struct Stand {
+    pub nothing: bool,
+    pub ext: Option<&'static str>,
+    len: usize,
+    /// Whether it already is of an object.
+    used: bool,
 }
 
 /// Most patterns drawn as pictures.
@@ -217,28 +240,82 @@ impl<'b> Zip<'b> {
                 names.push(n.to_string());
             }
         }
-        Ok(Zip { z, names, remaining: 2 << 30, made: vec![] })
+        Ok(Zip { z, names, remaining: 2 << 30, made: HashMap::new(), patterns: 0, stands: HashMap::new(), copies: crate::objects::MAX_COPIES, lower: None })
     }
     /// The pattern as a picture to repeat, and the name it goes by from here on.
     pub fn pattern(&mut self, prst: &str, front: render::Color, behind: Option<render::Color>) -> Option<String> {
         // No entry of a file can be called so.
         let name = format!("\0{prst} {front:06x} {behind:06x?}.png");
-        if !self.made.iter().any(|m| m.0 == name) {
-            let b = Some(self.made.len()).filter(|n| *n < MAX_MADE).and_then(|_| render::pattern::picture(prst, front, behind))?;
-            self.made.push((name.clone(), b.to_vec()));
+        if !self.made.contains_key(&name) {
+            let b = render::pattern::picture(prst, front, behind).filter(|_| self.patterns < MAX_MADE)?;
+            self.patterns += 1;
+            self.made.insert(name.clone(), Made::Whole(b.to_vec()));
         }
         Some(name)
     }
-    fn made(&self, n: &str) -> Option<&Vec<u8>> {
-        self.made.iter().find(|m| m.0 == n).map(|m| &m.1)
+    /// What the picture of an object is.
+    pub fn stand(&mut self, part: &str) -> Stand {
+        if let Some(s) = self.stands.get(part) {
+            return *s;
+        }
+        let b = self.read(part).unwrap_or_default();
+        let ext = crate::objects::is_metafile(&b).then_some(crate::objects::METAFILE_EXT).or(crate::text::extension(&b));
+        let s = Stand { nothing: ooxml::stand_in::is(&b), ext, len: b.len(), used: false };
+        self.stands.insert(part.into(), s);
+        s
+    }
+    /// The picture of an object in a frame, when it has none or it says nothing here, to paint it
+    /// from what it is of. One that comes stretches to the size of each frame: it is there once.
+    pub fn of_object(&mut self, k: &ooxml::stand_in::Key, part: Option<&str>) -> String {
+        let of_part = part.map(|p| (p, self.stand(p)));
+        if let Some((p, s)) = of_part {
+            let name = format!("\0object {:032x} {p}.{}", k.content, s.ext.unwrap_or("png"));
+            if self.made.contains_key(&name) {
+                return name;
+            }
+            if !s.used || s.len <= self.copies {
+                if s.used {
+                    self.copies -= s.len;
+                }
+                self.stands.insert(p.into(), Stand { used: true, ..s });
+                self.made.insert(name.clone(), Made::Marked(p.into(), ooxml::stand_in::mark(k)));
+                return name;
+            }
+        }
+        let name = format!("\0object {:032x} {:?}.png", k.content, k.size());
+        self.made.entry(name.clone()).or_insert_with(|| Made::Whole(ooxml::stand_in::marked(ooxml::stand_in::NO_PICTURE, k)));
+        name
+    }
+    fn made(&mut self, n: &str) -> Option<Vec<u8>> {
+        match self.made.get(n)? {
+            Made::Whole(b) => Some(b.clone()),
+            Made::Marked(p, behind) => {
+                let (p, behind) = (p.clone(), behind.clone());
+                let mut b = self.read(&p)?;
+                b.extend(behind);
+                Some(b)
+            }
+        }
     }
     /// Contents of a part (without the leading slash), or nothing if it is missing, encrypted or huge.
     pub fn read(&mut self, n: &str) -> Option<Vec<u8>> {
-        if let Some(b) = self.made(n) {
-            return Some(b.clone());
+        if self.made.contains_key(n) {
+            return self.made(n);
         }
         let n = n.trim_start_matches('/');
-        let i = self.z.index_for_name(n).or_else(|| self.names.iter().position(|x| x.eq_ignore_ascii_case(n)).and_then(|k| self.z.index_for_name(&self.names[k].clone())))?;
+        let i = match self.z.index_for_name(n) {
+            Some(i) => i,
+            None => {
+                let all = self.lower.get_or_insert_with(|| {
+                    let mut o = HashMap::new();
+                    for (i, n) in self.names.iter().enumerate() {
+                        o.entry(n.to_ascii_lowercase()).or_insert(i);
+                    }
+                    o
+                });
+                self.z.index_for_name(&self.names[*all.get(&n.to_ascii_lowercase())?])?
+            }
+        };
         let e = self.z.by_index(i).ok()?;
         if e.encrypted() || e.size() > MAX_XML.max(self.remaining.min(1 << 30)) {
             return None;
@@ -258,10 +335,11 @@ impl<'b> Zip<'b> {
     }
     /// Copies an entry to the output ZIP under another name, without decompressing it.
     pub fn copy(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {
-        if let Some(b) = self.made(n) {
-            // It is a PNG: there is nothing left to compress.
-            let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-            return w.start_file(a, stored).is_ok() && std::io::Write::write_all(w, b).is_ok();
+        if let Some(m) = self.made.get(n) {
+            // In a PNG there is nothing left to compress.
+            let method = if matches!(m, Made::Whole(_)) { zip::CompressionMethod::Stored } else { zip::CompressionMethod::Deflated };
+            let o = zip::write::SimpleFileOptions::default().compression_method(method).compression_level(matches!(m, Made::Marked(..)).then_some(1));
+            return self.made(n).is_some_and(|b| w.start_file(a, o).is_ok() && std::io::Write::write_all(w, &b).is_ok());
         }
         let Some(i) = self.z.index_for_name(n.trim_start_matches('/')) else { return false };
         match self.z.by_index_raw(i) {
@@ -271,7 +349,7 @@ impl<'b> Zip<'b> {
     }
     /// Natural size of an image in EMU, from its header and its resolution (96 dpi if it does not say).
     pub fn natural_size(&mut self, n: &str) -> Option<(i64, i64)> {
-        let mut b = self.made(n).cloned().unwrap_or_default();
+        let mut b = self.made(n).unwrap_or_default();
         if b.is_empty() {
             let i = self.z.index_for_name(n)?;
             self.z.by_index(i).ok()?.take(4 << 20).read_to_end(&mut b).ok()?;

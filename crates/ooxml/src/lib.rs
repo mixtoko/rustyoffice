@@ -11,6 +11,7 @@ pub mod format_local;
 pub mod chart;
 pub mod shapes;
 pub mod smartart;
+pub mod stand_in;
 pub mod theme;
 pub mod paper;
 pub mod header_pictures;

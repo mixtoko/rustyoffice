@@ -4450,6 +4450,8 @@ Título y objetos	Title and Content
 Encabezado de sección	Section Header
 Dos objetos	Two Content
 Solo el título	Title Only
+Este objeto está en un formato antiguo: {}	This object is in an old format: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	If you change and save it, the document will keep it as {}.
 A pantalla completa	Full screen
 Al abrirlo	On opening
 De dos en dos	Two by two

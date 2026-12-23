@@ -4385,6 +4385,8 @@ Título y objetos	Izenburua eta edukia
 Encabezado de sección	Sekzioaren goiburua
 Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
+Este objeto está en un formato antiguo: {}	Objektu hau formatu zahar batean dago: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Aldatu eta gordetzen baduzu, dokumentuak {} gisa gordeko du.
 A pantalla completa	Pantaila osoan
 Al abrirlo	Irekitzean
 De dos en dos	Binaka

@@ -4385,6 +4385,8 @@ Título y objetos	Tytuł i zawartość
 Encabezado de sección	Nagłówek sekcji
 Dos objetos	Dwie zawartości
 Solo el título	Tylko tytuł
+Este objeto está en un formato antiguo: {}	Ten obiekt jest w starym formacie: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Jeśli go zmienisz i zapiszesz, dokument zachowa go jako {}.
 A pantalla completa	Na pełnym ekranie
 Al abrirlo	Po otwarciu
 De dos en dos	Po dwie

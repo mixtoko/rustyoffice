@@ -4385,6 +4385,8 @@ Título y objetos	Titel en inhoud
 Encabezado de sección	Sectiekop
 Dos objetos	Twee inhouden
 Solo el título	Alleen titel
+Este objeto está en un formato antiguo: {}	Dit object heeft een oude indeling: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Als u het wijzigt en opslaat, bewaart het document het als {}.
 A pantalla completa	Volledig scherm
 Al abrirlo	Bij openen
 De dos en dos	Twee aan twee

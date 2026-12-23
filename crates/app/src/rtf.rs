@@ -8,5 +8,9 @@ pub fn from_docx(docx: &[u8]) -> odf::ConvResult {
         let commands = render::charts::draw(c, 0., 0., w, h, &mut fonts);
         paint_png(&commands, [0., 0., w, h], 72.)
     };
-    odf::text::to_rtf(docx, &mut paint)
+    let mut unseen = vec![];
+    let docx = &crate::embedded::painted(docx.to_vec(), &mut unseen);
+    let mut c = odf::text::to_rtf(docx, &mut paint)?;
+    c.warnings.extend(unseen);
+    Ok(c)
 }
