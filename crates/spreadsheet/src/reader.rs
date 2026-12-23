@@ -585,15 +585,7 @@ impl ReadState<'_> {
                                 h.print.centered = (on("horizontalCentered"), on("verticalCentered"));
                             }
                             b"pageSetup" => {
-                                // Windows paper numbers; anything else, A4.
-                                let (a, b) = match n.num::<u32>("paperSize") {
-                                    Some(1 | 2) => (612., 792.),
-                                    Some(5) => (612., 1008.),
-                                    Some(8) => (841.9, 1190.6),
-                                    Some(11) => (419.5, 595.3),
-                                    _ => (595.3, 841.9),
-                                };
-                                h.print.paper = if n.attr("orientation") == Some("landscape") { (b, a) } else { (a, b) };
+                                h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;

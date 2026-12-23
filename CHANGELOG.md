@@ -43,7 +43,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.
 - Letterheads: the height of the header and the footer, also when only the first page has them; text goes beside the logos of a
   header, a footer or a table cell; and the padding of a paragraph with a line on one side only.
-- The picture, gradient or hatch behind the pages of an ODT, and the colour behind its headers and footers.
+- The picture, gradient or hatch behind the pages of an ODT, and behind its headers and footers. A picture that fills a shape of a
+  document repeats itself, or takes only part of the shape, as the file says.
+- Saved as DOCX: tables in a row are no longer joined into one by Word and LibreOffice, columns keep their breaks, and lines left
+  alone at the end of a page are where the ODT has them.
+- A heading goes to the next page with a paragraph that is not to be split; text boxes have the padding of their file; the border of
+  a page is seen over its background; and a table from margin to margin does not leave the page when its paper changes.
+- Sheets saved as XLSX say that they are on A4 when the ODS says no paper: Office and LibreOffice took them for letter. The borders of
+  cells with turned text stay upright in ODS.
+- **A sheet keeps its paper whatever its size**: A6, B5, envelopes or 10 × 15 cm were taken for A4 when exported or saved. A6, B5
+  and the DL and C5 envelopes are also in the list of papers.
+- A shape filled with a repeated picture takes no more memory, nor room in a PDF, than any other.
+- Skewed lines and drawings of a presentation lean as they should, also in PPTX.
+- SVG pictures: strokes with a gradient have its colour, and lines have their round, square or bevelled ends and corners.
 - Sheets print their empty cells with borders or a background, as an empty form has them, not only those beside a value. Pages with
   nothing but a background are not printed.
 - Slides: text of automatic colour is white over a dark fill, background or picture; text that shrinks to fit has the size and
@@ -52,9 +64,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
-  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles. Errors in a formula are
-  explained in it too, and not always in English.
+  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
+  Errors in a formula are explained in it too, and not always in English.
+- Four more topics in the user guide: a caption for a picture, text into a table, a spreadsheet inside a text or a slide, and moving
+  several objects of a sheet together. The dialogs with lists fit in narrower windows.
 ### Fixed
+- **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
+  open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
+  it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words
+  stay in the header. The same with an ODT that has notes in frames or comments in headers, when it is saved as DOCX; as ODT it
+  keeps them.
+- Text copied with a note takes its note along: before, both marks led to the same one. Pictures, shapes and form controls that are
+  copied have a number of their own, and comments the styles that Word gives them.
+- **ODT keeps the paragraph breaks deleted or inserted with tracking**: opening and saving was enough to lose them, and when the
+  change was rejected the paragraphs came back joined in one. Each keeps its style, also when LibreOffice rejects the change.
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
 - **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
@@ -87,6 +110,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Dimension lines can be away from what they measure, with their text above, on or below the line, in their own unit or without
   it, and with up to six decimals. Those of LibreOffice drawings are now shown where LibreOffice shows them.
 - Slide Show Settings: whether a click changes the slide, and whether the mouse pointer is seen always, never or while it moves.
+- Slides can be printed with the name of each one, the date and the time in a strip below, without covering anything.
 - The names of some dashes and arrowheads were always in Spanish.
 
 ### PDF
@@ -118,6 +142,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Questions with the keyboard alone**: Tab and the arrows go from one button to the next, and Enter or the space bar press it. Before, Enter
   could only press the first one.
 - Typing MHz, GWh, IPv6 or USt no longer makes a small letter of the second one.
+- **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
+  language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
+  those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
+- New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
+  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
 - **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
   program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
   new one or takes it from a file. What is of other programs is never run: RustyOffice says what it is and saves a copy of it.

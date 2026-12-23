@@ -461,6 +461,8 @@ pub struct TextBox {
     pub anchor: Option<Anchor>,
     pub background: Option<String>,
     pub border: Option<Border>,
+    /// Between its edge and its text: top, right, bottom and left.
+    pub padding: [f32; 4],
     pub blocks: Vec<Block>,
     /// Its height is only the least one.
     pub grows: bool,
@@ -559,6 +561,9 @@ pub enum Ins {
     CommentEnd(usize),
     ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
     ChangeEnd(usize),
+    /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between. With
+    /// how the one after it was, if it is said.
+    DeletedBreak(Box<(Mark, Option<Look>)>),
     /// Text whose format has been changed with tracking, until `FormatEnd`. They do not nest.
     FormatStart(Box<FormatChange>),
     FormatEnd,
@@ -583,6 +588,20 @@ pub struct ParagraphChange {
     pub pp: PropP,
 }
 
+/// The style of a paragraph and what was set by hand.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Look {
+    pub style: Option<String>,
+    pub pp: PropP,
+}
+/// Who inserted or deleted the end of a paragraph.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    pub kind: ChangeKind,
+    pub author: String,
+    pub date: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Paragraph {
     pub style: Option<String>,
@@ -592,8 +611,35 @@ pub struct Paragraph {
     pub list: Option<ListRef>,
     pub ins: Vec<Ins>,
     pub before: Option<Box<ParagraphChange>>,
+    /// Tracked change of its end.
+    pub mark: Option<Box<Mark>>,
 }
 impl Paragraph {
+    /// The paragraphs it is once its deleted breaks are put back. `None` if it has none.
+    pub fn at_deleted_breaks(&self) -> Option<Vec<Paragraph>> {
+        if !self.ins.iter().any(|i| matches!(i, Ins::DeletedBreak(_))) {
+            return None;
+        }
+        let empty = Paragraph { ins: vec![], mark: None, ..self.clone() };
+        let mut v = vec![empty.clone()];
+        for i in &self.ins {
+            let now = v.last_mut().unwrap();
+            if let Ins::DeletedBreak(b) = i {
+                now.mark = Some(Box::new(b.0.clone()));
+                let mut next = empty.clone();
+                (next.pp.page_break_before, next.pp.drop_cap) = (None, None);
+                if let Some(l) = &b.1 {
+                    (next.style, next.pp) = (l.style.clone(), l.pp.clone());
+                }
+                next.list.iter_mut().for_each(|l| l.restart = None);
+                v.push(next);
+            } else {
+                now.ins.push(i.clone());
+            }
+        }
+        v.last_mut().unwrap().mark = self.mark.clone();
+        Some(v)
+    }
     pub fn text(&self) -> String {
         let mut o = String::new();
         for i in &self.ins {
@@ -914,6 +960,9 @@ impl Doc {
         }
         None
     }
+    pub fn deleted_breaks(&self) -> usize {
+        self.sections.iter().map(|s| deleted_breaks(&s.blocks)).sum()
+    }
     /// What ODF does not have, made with what it has.
     pub fn fit_odf(&mut self) {
         let mut lost = false;
@@ -1063,6 +1112,27 @@ impl Doc {
         (n, v)
     }
 }
+/// The paragraph breaks marked as deleted.
+fn deleted_breaks(b: &[Block]) -> usize {
+    let deleted = |p: &Paragraph| p.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted);
+    b.iter()
+        .enumerate()
+        .map(|(k, x)| match x {
+            Block::P(p) => {
+                let inside = p.ins.iter().map(|i| match i {
+                    Ins::DeletedBreak(_) => 1,
+                    Ins::Note { body, .. } => deleted_breaks(body),
+                    Ins::TextBox(b) => deleted_breaks(&b.blocks),
+                    _ => 0,
+                });
+                inside.sum::<usize>() + (deleted(p) && matches!(b.get(k + 1), Some(Block::P(_)))) as usize
+            }
+            Block::T(t) => t.rows.iter().flat_map(|r| &r.cells).map(|c| deleted_breaks(&c.blocks)).sum(),
+            Block::Index(x) => deleted_breaks(&x.blocks),
+            Block::Open(_) | Block::Close(_) => 0,
+        })
+        .sum()
+}
 /// Every block, also those inside others. `free` is false for what is `alone` in its cell.
 fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Block, bool), alone: &dyn Fn(&Cell) -> bool) {
     for x in b {
@@ -1094,7 +1164,12 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
         match x {
             Block::P(p) => {
                 for (_, ins, _) in p.chunks() {
-                    v.push(Paragraph { ins: ins.to_vec(), ..Default::default() }.text());
+                    // Those with a deleted break between them are several, joined or not.
+                    let p = Paragraph { ins: ins.to_vec(), ..Default::default() };
+                    match p.at_deleted_breaks() {
+                        Some(ps) => v.extend(ps.iter().map(Paragraph::text)),
+                        None => v.push(p.text()),
+                    }
                 }
             }
             // The contents of a cell merged with the one above are not visible.

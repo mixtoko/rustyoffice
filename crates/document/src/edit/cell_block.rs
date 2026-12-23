@@ -195,7 +195,7 @@ impl Editor {
                 let a = e.delete_sel(sel)?;
                 e.reread()?;
                 let mut n = e.tree.copy(clip);
-                strip_marks(&mut n);
+                e.make_own(std::slice::from_mut(&mut n), a.p)?;
                 let mut target = None;
                 n.walk(&mut |x| if target.is_none() && x.is("p") { target = Some(x.id) });
                 let f = e.fonts(a.p);
@@ -222,7 +222,9 @@ impl Editor {
             let (parent, i, mut table, row) = (t.parent, t.i, t.table, t.row);
             let mut target = None;
             let mut k = row;
-            for (_, source) in rows(clip) {
+            let mut own = e.tree.copy(clip);
+            e.make_own(std::slice::from_mut(&mut own), at.p)?;
+            for (_, source) in rows(&own) {
                 // Past the last row, new ones like it.
                 while !matches!(table.children.get(k), Some(Child::E(f)) if f.is("tr")) {
                     if k < table.children.len() {
@@ -247,10 +249,8 @@ impl Editor {
                 for (p, c) in places(source).into_iter().zip(cells(source)) {
                     let Some(j) = here.iter().position(|q| q.0 <= from + p.0 && from + p.0 < q.1) else { continue };
                     let Some(x) = f.elems_mut().filter(|x| x.is("tc")).nth(j) else { continue };
-                    let mut n = e.tree.copy(c);
-                    strip_marks(&mut n);
                     x.children.retain(|h| matches!(h, Child::E(y) if y.is("tcPr")));
-                    x.children.extend(n.children.into_iter().filter(|h| !matches!(h, Child::E(y) if y.is("tcPr"))));
+                    x.children.extend(c.children.iter().filter(|h| !matches!(h, Child::E(y) if y.is("tcPr"))).cloned());
                     target = target.or(x.child("p").map(|p| p.id));
                 }
                 k += 1;
@@ -327,15 +327,6 @@ impl Editor {
         }
         self.fixed_widths(sel, &w)
     }
-}
-/// Copied text leaves behind what may only be once in a document.
-fn strip_marks(n: &mut Elem) {
-    n.walk_mut(&mut |z| {
-        z.remove("sectPr");
-        z.children.retain(|h| !matches!(h, Child::E(e) if matches!(e.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "commentReference")));
-        z.remove_attr("paraId");
-        z.remove_attr("textId");
-    });
 }
 /// A table with only some of its cells.
 pub(super) fn cut_table(t: &Table, chosen: &HashSet<u32>) -> Table {

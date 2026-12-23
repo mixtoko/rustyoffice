@@ -51,14 +51,15 @@ pub enum Fill {
     Solid(Color, f32),
     /// Position, colour and opacity; degrees as in DrawingML (0 to the right, 90 downwards).
     Gradient { stops: Vec<(f32, Color, f32)>, angle: f32, radial: bool },
-    Picture(Arc<Vec<u8>>),
+    /// And the fill it comes from, if it says more than to stretch it over the shape.
+    Picture(Arc<Vec<u8>>, Option<Arc<Node>>),
 }
 impl std::fmt::Debug for Fill {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             Fill::Solid(c, a) => write!(f, "Solid({c:?}, {a:?})"),
             Fill::Gradient { stops, angle, radial } => write!(f, "Gradient({stops:?}, {angle:?}, {radial})"),
-            Fill::Picture(b) => write!(f, "Picture({:?})", crate::Bytes(b)),
+            Fill::Picture(b, _) => write!(f, "Picture({:?})", crate::Bytes(b)),
         }
     }
 }
@@ -131,7 +132,10 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
         return Some(Fill::Gradient { stops, angle, radial: has(g, "path") });
     }
     if let Some(d) = sp.path(&["blipFill", "blip"]).and_then(|b| b.rel("embed")).and_then(picture) {
-        return Some(Fill::Picture(d));
+        let f = sp.child("blipFill").filter(|f| {
+            f.child("tile").is_some() || f.path(&["stretch", "fillRect"]).is_some_and(|r| ["l", "t", "r", "b"].iter().any(|k| r.num::<f32>(k).is_some_and(|v| v != 0.))) || f.child("blip").is_some_and(|b| b.child("alphaModFix").is_some())
+        });
+        return Some(Fill::Picture(d, f.map(|f| Arc::new(f.clone()))));
     }
     // A pattern is seen as its background.
     if let Some(c) = sp.path(&["pattFill", "bgClr"]).and_then(|c| theme.color_alpha(c, None)) {

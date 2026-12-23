@@ -25,7 +25,7 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
     let (mut under, mut over) = (vec![], vec![]);
     for t in paths {
         if let Some(f) = a.fill.as_ref().filter(|_| t.fill) {
-            let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(paint(f, w, h))), stroke: None };
+            let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(repeated(f, w, h))), stroke: None };
             q.transform(&place);
             under.push(Command::Figure(q.into()));
         }
@@ -100,8 +100,24 @@ fn paint(f: &Fill, w: f32, h: f32) -> Paint {
             let half = (w * c.abs() + h * s.abs()) / 2.;
             Paint::Linear { a: (w / 2. - c * half, h / 2. - s * half), b: (w / 2. + c * half, h / 2. + s * half), stops: stops.clone() }
         }
-        Fill::Picture(d) => Paint::Image { data: d.clone(), clip: [0.; 4], m: [w, 0., 0., h, 0., 0.], alpha: 1., look: Default::default() },
+        Fill::Picture(d, how) => {
+            let num = |k: &[&str], a: &str| how.as_ref().and_then(|f| f.path(k)?.num::<f32>(a)).filter(|v| v.is_finite()).map(|v| v / 100_000.);
+            // The room left at each side: a picture that is there only once.
+            let [l, t, r, b] = ["l", "t", "r", "b"].map(|k| num(&["stretch", "fillRect"], k).unwrap_or(0.).clamp(-100., 0.99));
+            let m = [w * (1. - l - r).max(0.001), 0., 0., h * (1. - t - b).max(0.001), w * l, h * t];
+            let alpha = num(&["blip", "alphaModFix"], "amt").unwrap_or(1.).clamp(0., 1.);
+            Paint::Image { data: d.clone(), clip: [0.; 4], m, alpha, look: Default::default() }
+        }
     }
+}
+/// The same, with a picture that is to be repeated as many times as it takes.
+fn repeated(f: &Fill, w: f32, h: f32) -> Paint {
+    let one = paint(f, w, h);
+    match f {
+        Fill::Picture(_, Some(how)) => how.child("tile").and_then(|t| render::tiles::tiles(t, &one, [0., 0., w, h])),
+        _ => None,
+    }
+    .unwrap_or(one)
 }
 
 /// An arrowhead on the first point of a line.

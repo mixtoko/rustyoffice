@@ -140,7 +140,7 @@ pub(crate) fn fill(f: Option<&Paint>, own: Option<&Node>, hatch: Option<&hatch::
             gradient(Spread::Radial, 0., [c.0, c.1, c.0, c.1], stops)
         }
         Some(Paint::Rectangular { stops, focus, .. }) => gradient(Spread::Rectangular, 0., *focus, stops),
-        Some(Paint::Image { .. }) => FillLook::Picture,
+        Some(Paint::Image { .. } | Paint::Tiled(_)) => FillLook::Picture,
     }
 }
 

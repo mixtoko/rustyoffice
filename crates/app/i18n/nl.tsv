@@ -777,6 +777,8 @@ CUPS no contesta	CUPS antwoordt niet
 CUPS no está instalado	CUPS is niet geïnstalleerd
 Carta	Letter
 Oficio	Legal
+Sobre DL	Envelop DL
+Sobre C5	Envelop C5
 error desconocido	onbekende fout
  (solo las primeras 20000 páginas)	 (alleen de eerste 20000 pagina's)
  (predeterminada)	 (standaard)
@@ -4522,6 +4524,8 @@ Posición y tamaño…	Positie en grootte…
 Seleccionar objetos	Objecten selecteren
 # Keys of a sheet
 Desplegar la lista de la celda	Lijst van de cel openen
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	een DOCX heeft geen noten in kopteksten, voetteksten en tekstvakken, en geen opmerkingen in kop- en voetteksten: wat erin stond, staat in de tekst
+Nombre, fecha y hora al pie	Naam, datum en tijd eronder
 Margen interior (cm)	Binnenmarge (cm)
 Margen exterior (cm)	Buitenmarge (cm)
 Margen de encuadernación (cm)	Bindmarge (cm)
@@ -4542,3 +4546,4 @@ Comillas y excepciones	Aanhalingstekens en uitzonderingen
 Las del idioma ({} {})	Die van de taal ({} {})
 Palabras con DOs MAyúsculas	Woorden met TWee HOofdletters
 Seguido de	Gevolgd door
+relleno::Patrón	Patroon

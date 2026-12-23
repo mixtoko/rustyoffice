@@ -316,6 +316,8 @@ impl App {
         let t = Instant::now();
         let b = match &mut p.view {
             View::Slides(v) if v.text.is_some() || v.notes_field.is_some() => v.bytes_while_typing(),
+            // It is to be opened here again, and perhaps saved in the format it was.
+            View::Word(v) => v.held_bytes(),
             _ => p.bytes(),
         };
         let cell = typed_cell(p).map(|c| (c.sheet, c.pos, c.field.text.clone()));

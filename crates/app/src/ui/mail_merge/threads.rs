@@ -110,13 +110,13 @@ pub(super) fn generate(id: u64, p: Template, d: Arc<Data>, rows: Vec<usize>, tar
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<Done, String> {
             match target {
                 Target::Document => {
-                    let b = p.generate(&d, &rows, &mut |n| advance(n))?;
+                    let b = p.generate_held(&d, &rows, &mut |n| advance(n))?;
                     let mut ed = Editor::new(b)?;
                     ed.mark_never_saved();
                     Ok(Done::Document(Box::new(ed), total))
                 }
                 Target::Pdf(path) => {
-                    let b = p.generate(&d, &rows, &mut |n| advance(n))?;
+                    let b = p.generate_held(&d, &rows, &mut |n| advance(n))?;
                     let page_list = pages(b, &mut Fonts::default())?;
                     let pdf = pdf::create(&page_list, &title, &stop).filter(|_| !stop.load(Relaxed)).ok_or("cancelado")?;
                     ooxml::save_atomic(&path, &pdf).map_err(|e| format!("no se ha guardado: {e}"))?;
@@ -130,7 +130,7 @@ pub(super) fn generate(id: u64, p: Template, d: Arc<Data>, rows: Vec<usize>, tar
                         if !advance(i) {
                             return Err("cancelado".into());
                         }
-                        let b = p.generate(&d, &[*row], &mut |_| true)?;
+                        let b = p.generate_held(&d, &[*row], &mut |_| true)?;
                         let page_list = pages(b, &mut f)?;
                         let pdf = pdf::create(&page_list, &title, &stop).ok_or("cancelado")?;
                         let r = file(&dir, col.map_or("", |c| d.cell(*row, c)), *row, &mut used);

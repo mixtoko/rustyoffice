@@ -1598,7 +1598,7 @@ impl App {
         };
         if let Some(s) = word {
             let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s };
-            self.label(o, &s, 12., m, SIZE, t.text, false);
+            self.clipped(o, &s, 12., m, right - 12., SIZE, t.text);
             return;
         }
         let Some(View::Sheet(v)) = self.view() else { return };

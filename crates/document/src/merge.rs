@@ -1047,6 +1047,10 @@ impl Template {
     /// separated by page breaks.
     /// `advance` receives how many are done and returns `false` to cancel.
     pub fn generate(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
+        Ok(crate::edit::for_word(self.generate_held(d, rows, advance)?)?.0)
+    }
+    /// The same, as [`crate::edit::Editor::held_bytes`]: to be turned into another format.
+    pub fn generate_held(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
         let x = self.document(d, rows, advance)?;
         let e = |e: Error| e.to_string();
         let mut q = Package::from_shared(self.package.clone()).map_err(e)?;

@@ -36,9 +36,16 @@ Para mudar os números ou o lugar:
 * Repetir os títulos de uma tabela | cabeçalho da tabela em cada página
 Ponha o cursor na tabela.
 Digite 1 em {}.
+* Transformar texto em tabela | converter, tabulações, separar em células
+Selecione o texto.
+Diga o que separa uma célula da outra em {}.
 * Contornar uma imagem com texto | quebra automática de texto, âncora, layout
 Clique na imagem com o botão direito e escolha {}.
 Escolha {} e arraste a imagem para o seu lugar.
+* Pôr uma legenda em uma imagem | numerar as figuras, lista de figuras
+Clique na imagem.
+Escolha o rótulo e digite o texto: o número entra sozinho.
+Para ter a lista de todas, escolha {}.
 * Colar sem cores nem fontes | limpar formatação direta, texto sem formatação
 Se já estiver colado, selecione-o.
 * Tapar dados antes de enviar | censura, tarja, anonimizar
@@ -86,6 +93,9 @@ Vá para a lista.
 * Proteger as fórmulas | bloquear células, senha da planilha
 Selecione as células que podem ser alteradas.
 Em {}, desmarque {}.
+* Mover vários objetos ao mesmo tempo | imagens, gráficos, agrupar, alinhar
+Arraste uma moldura em volta deles.
+Para ficarem sempre juntos:
 = impress
 * Escrever anotações para quem apresenta | anotações do orador, página de anotações
 Escreva embaixo do slide.
@@ -147,6 +157,11 @@ Arraste para medir.
 * Colocar com precisão | grade, guias, posição e tamanho
 * Somar ou recortar formas | unir, subtrair, interseção
 Selecione duas e escolha {} ou {}.
+= writer impress
+* Pôr uma planilha dentro | objeto incorporado, OLE, Excel
+Digite nela e salve: o que você digitou aparece no documento.
+Para mudá-la depois, clique duas vezes nela.
+Para pôr uma que você já tem:
 = writer calc impress draw
 * Salvar como PDF | exportar, PDF/A
 Escolha as páginas e clique em {}.

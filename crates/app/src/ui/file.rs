@@ -379,7 +379,8 @@ impl App {
                         ooxml::save_atomic(&path, &b?).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
-                    v.bytes()?
+                    // What comes from other formats, or goes to them, is looked at in `for_saving`.
+                    if crate::formats::translated(&p.path) || crate::formats::target_kind(&path, &p.path).is_some() { v.held_bytes()? } else { v.bytes()? }
                 }
                 View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),

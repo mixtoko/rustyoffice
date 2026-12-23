@@ -797,6 +797,8 @@ CUPS no contesta	CUPS does not answer
 CUPS no está instalado	CUPS is not installed
 Carta	Letter
 Oficio	Legal
+Sobre DL	DL Envelope
+Sobre C5	C5 Envelope
 error desconocido	unknown error
  (solo las primeras 20000 páginas)	 (only the first 20000 pages)
  (predeterminada)	 (default)
@@ -4587,6 +4589,8 @@ Posición y tamaño…	Position and size…
 Seleccionar objetos	Select objects
 # Keys of a sheet
 Desplegar la lista de la celda	Open the list of the cell
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	a DOCX has no notes in headers, footers and text boxes, nor comments in headers and footers: what they said is in the text
+Nombre, fecha y hora al pie	Name, date and time below
 Margen interior (cm)	Inside margin (cm)
 Margen exterior (cm)	Outside margin (cm)
 Margen de encuadernación (cm)	Gutter, for binding (cm)
@@ -4607,3 +4611,4 @@ Comillas y excepciones	Quotes and Exceptions
 Las del idioma ({} {})	Those of the language ({} {})
 Palabras con DOs MAyúsculas	Words with TWo INitial capitals
 Seguido de	Followed by
+relleno::Patrón	Pattern

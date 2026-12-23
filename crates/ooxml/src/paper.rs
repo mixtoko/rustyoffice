@@ -14,8 +14,84 @@ pub enum Page {
 }
 
 /// Name, width and height in twentieths of a point, Windows paper number.
-pub const PAPERS: [(&str, u32, u32, u32); 5] =
-    [("A4", 11906, 16838, 9), ("A3", 16838, 23811, 8), ("A5", 8391, 11906, 11), ("Carta", 12240, 15840, 1), ("Oficio", 12240, 20160, 5)];
+pub const PAPERS: [(&str, u32, u32, u32); 9] = [
+    ("A4", 11906, 16838, 9),
+    ("A3", 16838, 23811, 8),
+    ("A5", 8391, 11906, 11),
+    ("Carta", 12240, 15840, 1),
+    ("Oficio", 12240, 20160, 5),
+    ("A6", 5953, 8391, 70),
+    ("B5", 9978, 14173, 34),
+    ("Sobre DL", 6236, 12472, 27),
+    ("Sobre C5", 9185, 12983, 28),
+];
+
+/// The sizes, in millimetres, of the Windows paper numbers from 1 on: those that a workbook names.
+const OFFICE: [(f32, f32); 118] = [
+    // Letter, letter small, tabloid, ledger, legal, statement, executive, A3, A4, A4 small.
+    (215.9, 279.4), (215.9, 279.4), (279.4, 431.8), (431.8, 279.4), (215.9, 355.6), (139.7, 215.9), (184.15, 266.7), (297., 420.), (210., 297.), (210., 297.),
+    // A5, B4 and B5 of Japan, folio, quarto, 10 x 14, 11 x 17, note, envelopes 9 and 10.
+    (148., 210.), (257., 364.), (182., 257.), (215.9, 330.2), (215., 275.), (254., 355.6), (279.4, 431.8), (215.9, 279.4), (98.425, 225.425), (104.775, 241.3),
+    // Envelopes 11, 12 and 14, sheets C, D and E, envelopes DL, C5, C3 and C4.
+    (114.3, 263.525), (120.65, 279.4), (127., 292.1), (431.8, 558.8), (558.8, 863.6), (863.6, 1117.6), (110., 220.), (162., 229.), (324., 458.), (229., 324.),
+    // Envelopes C6, C65, B4, B5, B6, Italian, Monarch and 6 3/4, continuous of the USA and of Germany.
+    (114., 162.), (114., 229.), (250., 353.), (176., 250.), (176., 125.), (110., 230.), (98.425, 190.5), (92.075, 165.1), (377.825, 279.4), (215.9, 304.8),
+    // Continuous legal of Germany, B4, Japanese postcard, 9, 10 and 15 x 11, invitation, two unused, letter extra.
+    (215.9, 330.2), (250., 353.), (100., 148.), (228.6, 279.4), (254., 279.4), (381., 279.4), (220., 220.), (0., 0.), (0., 0.), (235.585, 304.8),
+    // Legal, tabloid and A4 extra, letter, A4 and letter extra transverse, super A and B, letter and A4 plus.
+    (235.585, 381.), (296.926, 457.2), (235.458, 322.326), (215.9, 279.4), (210., 297.), (235.585, 304.8), (227., 356.), (305., 487.), (215.9, 322.326), (210., 330.),
+    // A5 and B5 transverse, A3, A5 and B5 extra, A2, A3 and A3 extra transverse, double postcard, A6.
+    (148., 210.), (182., 257.), (322., 445.), (174., 235.), (201., 276.), (420., 594.), (297., 420.), (322., 445.), (200., 148.), (105., 148.),
+    // Envelopes kaku 2 and 3, chou 3 and 4; letter, A3, A4, A5, B4 and B5 of Japan on their side.
+    (240., 332.), (216., 277.), (120., 235.), (90., 205.), (279.4, 215.9), (420., 297.), (297., 210.), (210., 148.), (364., 257.), (257., 182.),
+    // On their side: postcard, double one, A6, kaku 2 and 3, chou 3 and 4; B6 of Japan, also on its side; 12 x 11.
+    (148., 100.), (148., 200.), (148., 105.), (332., 240.), (277., 216.), (235., 120.), (205., 90.), (128., 182.), (182., 128.), (304.8, 279.4),
+    // Envelope you 4, also on its side; those of China: 16K, 32K and big 32K, envelopes 1 to 5.
+    (105., 235.), (235., 105.), (146., 215.), (97., 151.), (97., 151.), (102., 165.), (102., 176.), (125., 176.), (110., 208.), (110., 220.),
+    // Envelopes 6 to 10; the same on their side, from 16K on.
+    (120., 230.), (160., 230.), (120., 309.), (229., 324.), (324., 458.), (215., 146.), (151., 97.), (151., 97.), (165., 102.), (176., 102.),
+    (176., 125.), (208., 110.), (220., 110.), (230., 120.), (230., 160.), (309., 120.), (324., 229.), (458., 324.),
+];
+const MM: f32 = 72. / 25.4;
+
+/// The number of a paper in either orientation, from its size in points.
+fn number(width: f32, height: f32) -> Option<usize> {
+    let (a, b) = (width.min(height) / MM, width.max(height) / MM);
+    // One that lies on its side by itself is not clear once it is said to be landscape.
+    OFFICE.iter().position(|p| p.0 > 0. && p.0 <= p.1 && (p.0 - a).abs() < 0.6 && (p.1 - b).abs() < 0.6).map(|i| i + 1)
+}
+fn length(s: &str) -> Option<f32> {
+    let s = s.trim();
+    let (n, unit) = s.split_at(s.len().checked_sub(2).filter(|k| s.is_char_boundary(*k))?);
+    let k = match unit {
+        "mm" => MM,
+        "cm" => MM * 10.,
+        "in" => 72.,
+        "pt" => 1.,
+        "pc" | "pi" => 12.,
+        _ => return None,
+    };
+    n.trim().parse::<f32>().ok().map(|v| v * k).filter(|v| (10. ..20_000.).contains(v))
+}
+/// Width and height in points of the paper of a `pageSetup`, as it is held. A4 if it is not known.
+pub fn of_sheet<S: AsRef<str>>(attr: impl Fn(&str) -> Option<S>) -> (f32, f32) {
+    let own = attr("paperWidth").and_then(|v| length(v.as_ref())).zip(attr("paperHeight").and_then(|v| length(v.as_ref())));
+    let listed = || {
+        let n = attr("paperSize")?.as_ref().trim().parse::<usize>().ok()?;
+        let (a, b) = OFFICE.get(n.checked_sub(1)?).filter(|p| p.0 > 0.)?;
+        // To tenths: 595.3 x 841.9.
+        Some(((a * MM * 10.).round() / 10., (b * MM * 10.).round() / 10.))
+    };
+    let (a, b) = own.or_else(listed).unwrap_or((595.3, 841.9));
+    if attr("orientation").is_some_and(|o| o.as_ref() == "landscape") { (a.max(b), a.min(b)) } else { (a, b) }
+}
+/// How a `pageSetup` says a size in points: `paperSize`, and `paperWidth` and `paperHeight` if no
+/// number has it. Who does not read these takes it for A4.
+pub fn for_sheet(width: f32, height: f32) -> [(&'static str, Option<String>); 3] {
+    let n = number(width, height);
+    let own = |v: f32| n.is_none().then(|| format!("{}mm", (v / MM * 100.).round() / 100.));
+    [("paperSize", Some(n.unwrap_or(9).to_string())), ("paperWidth", own(width.min(height))), ("paperHeight", own(width.max(height)))]
+}
 
 /// Name and, in twentieths of a point, top and bottom, then left and right.
 pub const MARGINS: [(&str, u32, u32); 3] = [("Márgenes normales (2,5 cm)", 1417, 1417), ("Márgenes estrechos (1,27 cm)", 720, 720), ("Márgenes anchos (5 cm a los lados)", 1417, 2880)];
@@ -29,4 +105,37 @@ pub fn paper(width: f32, height: f32) -> Option<u8> {
 pub fn margins(m: [f32; 4]) -> Option<u8> {
     let es = |a: f32, b: u32| (a * 20. - b as f32).abs() < 30.;
     MARGINS.iter().position(|p| es(m[0], p.1) && es(m[2], p.1) && es(m[1], p.2) && es(m[3], p.2)).map(|i| i as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn read(v: &[(&str, Option<String>)], landscape: bool) -> (f32, f32) {
+        of_sheet(|k| if k == "orientation" { landscape.then_some("landscape") } else { v.iter().find(|a| a.0 == k)?.1.as_deref() })
+    }
+    #[test]
+    fn every_paper_on_offer_has_its_number() {
+        for p in PAPERS {
+            let (w, h) = (p.1 as f32 / 20., p.2 as f32 / 20.);
+            assert_eq!(number(w, h), Some(p.3 as usize), "{}", p.0);
+            let (a, b) = read(&for_sheet(w, h), false);
+            assert_eq!(paper(a, b), paper(w, h), "{}", p.0);
+        }
+    }
+    #[test]
+    fn sizes_of_a_sheet_come_back_as_they_were() {
+        for (w, h, n) in [(105., 148., "70"), (176., 250., "34"), (182., 257., "13"), (110., 220., "27"), (250., 353., "33"), (100., 150., "9"), (431.8, 279.4, "3"), (377.8, 279.4, "9"), (100., 1000., "9")] {
+            let v = for_sheet(w * MM, h * MM);
+            assert_eq!((v[0].1.as_deref(), v[1].1.is_some()), (Some(n), n == "9"), "{w} x {h}");
+            let (a, b) = read(&v, w > h);
+            assert!((a / MM - w).abs() < 0.1 && (b / MM - h).abs() < 0.1, "{w} x {h}: {a} {b}");
+        }
+        // Nonsense is A4, and so is a number that says nothing.
+        for (k, x) in [("paperSize", "48"), ("paperSize", "0"), ("paperSize", "256"), ("paperSize", "-1"), ("paperWidth", "10cm")] {
+            assert_eq!(read(&[(k, Some(x.into()))], false), (595.3, 841.9));
+        }
+        for x in ["", "m", "ñ", "nanmm", "infmm", "-5cm", "1e30in", "0mm", "€€"] {
+            assert_eq!(read(&[("paperWidth", Some(x.into())), ("paperHeight", Some("10cm".into()))], true), (841.9, 595.3), "{x}");
+        }
+    }
 }
