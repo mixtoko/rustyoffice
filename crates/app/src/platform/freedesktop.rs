@@ -205,6 +205,8 @@ pub const THROUGH_WINDOW: bool = false;
 pub fn note_recent(_: &Path) {}
 /// Files opened from outside arrive as arguments here.
 pub fn external_documents(_: EventSender) {}
+/// The desktop itself places the window.
+pub fn before_showing(_: &Window) {}
 
 /// The clipboard and PRIMARY: `clipboard` on Wayland, `x11_clipboard` on X11.
 #[derive(Default)]

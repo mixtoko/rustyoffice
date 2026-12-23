@@ -142,3 +142,24 @@ fn time_of_a_paragraph() {
     }
     println!("classes alone: {:?}", i.elapsed() / 3000);
 }
+
+/// The cursor and the selection of a line with both directions go where its letters are.
+#[test]
+fn places_in_a_mixed_line() {
+    let mut f = crate::Fonts::default();
+    let face = f.find("Carlito", false, false);
+    let s = "abc שלום def";
+    let l = f.shape_line(&face, s, None);
+    let (a, b) = (s.find('ש').unwrap(), s.find(" def").unwrap());
+    // The first Hebrew letter is the one on the right.
+    assert!(l.x_of(a) > l.x_of(a + 2) && l.x_of(a + 2) > l.x_of(3));
+    let v = l.spans(a, b);
+    assert_eq!(v.len(), 1);
+    assert!(v[0].0 > l.x_of(3) - 1e-3 && v[0].1 > v[0].0);
+    // From the middle of one word to the middle of the other, two pieces.
+    assert_eq!(l.spans(a + 4, b + 2).len(), 2);
+    assert_eq!(l.byte_at(0.), 0);
+    assert_eq!(l.byte_at(l.width), s.len());
+    let near = l.byte_at((l.x_of(a) + l.x_of(a + 2)) / 2. - 0.01);
+    assert!(near == a || near == a + 2);
+}

@@ -177,7 +177,7 @@ impl Editor {
         for t in &p.chunks {
             if i == s.i && matches!(t.content, RunContent::Object(_)) {
                 let (_, f) = runs(&p.fonts).find(|(a, y)| *a == i && !y.text && y.len == 1)?;
-                return self.root(s.p).find(f.id).filter(|e| e.is("drawing") || embedded::is_object(e)).map(|e| e.id);
+                return self.root(s.p).find(f.id).filter(|e| e.is("drawing") || embedded::is_framed(e)).map(|e| e.id);
             }
             i += t.content.len() as u32;
             if i > s.i {
@@ -187,7 +187,7 @@ impl Editor {
         None
     }
     /// A drawing. An object with a document inside, as if it were a picture (see `embedded`).
-    fn drawing(&self, id: u32) -> Option<Cow<'_, Elem>> {
+    pub(super) fn drawing(&self, id: u32) -> Option<Cow<'_, Elem>> {
         let e = self.root(id).find(id)?;
         if e.is("drawing") { Some(Cow::Borrowed(e)) } else { embedded::as_drawing(e).map(Cow::Owned) }
     }
@@ -642,7 +642,7 @@ impl Editor {
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             // A marker is written and replaced with the drawing.
-            e.insert_at(&mut x, &f, a.i, "\t");
+            let at = e.insert_mark(&mut x, &f, a.i);
             let mut tab = None;
             let old_ids: HashSet<u32> = f.iter().map(|y| y.id).collect();
             x.walk(&mut |y| {
@@ -654,7 +654,7 @@ impl Editor {
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner aquí")?;
             *t = d;
             e.set_paragraph(pp, i, x);
-            let s = TextPos { p: a.p, i: a.i + 1 };
+            let s = TextPos { p: a.p, i: at + 1 };
             Ok((s, s))
         })
     }
@@ -723,7 +723,7 @@ impl Editor {
             };
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
-            e.insert_at(&mut x, &f, a.i, "\t");
+            let at = e.insert_mark(&mut x, &f, a.i);
             let old_ids: HashSet<u32> = f.iter().map(|y| y.id).collect();
             let mut tab = None;
             x.walk(&mut |y| {
@@ -734,7 +734,7 @@ impl Editor {
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner aquí")?;
             *t = d;
             e.set_paragraph(pp, i, x);
-            let s = TextPos { p: a.p, i: a.i + 1 };
+            let s = TextPos { p: a.p, i: at + 1 };
             Ok((s, s))
         })
     }

@@ -162,7 +162,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     let mut sizes = HashMap::new();
     let bullets = super::pictures::bullets(p);
     let clipped: Vec<usize> = every(p).filter_map(|f| match &f.kind {
-        Kind::Image { middle, clip } if clip.iter().any(|v| *v != 0.) => Some(*middle),
+        Kind::Image { middle, clip } if f.map.is_some() || clip.iter().any(|v| *v != 0.) => Some(*middle),
         _ => None,
     }).collect();
     let of_objects: std::collections::HashSet<usize> = every(p).filter(|f| f.object.is_some()).filter_map(|f| if let Kind::Image { middle, .. } = &f.kind { Some(*middle) } else { None }).collect();
@@ -1106,7 +1106,7 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
         let tip = click.map_or(String::new(), |c| super::links::odf_tip(c, "office:title"));
         let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>", xml_escape(a));
     }
-    let listener = listener + &super::glue::write(f);
+    let listener = listener + &super::glue::write(f) + &map_of(f, ctx);
     // LibreOffice forgets the action of a shape when its text goes before.
     shape_element(o, f, ctx, (&layer, &name, &listener, &description));
     if address.is_some() {
@@ -1151,6 +1151,12 @@ fn declared(o: &mut String, from: usize, class: Class) {
     if let Some(end) = o[from..].find("</text:p>").filter(|_| blank) {
         o.insert_str(from + end, field);
     }
+}
+/// `draw:image-map` of a picture.
+fn map_of(f: &Shape, ctx: &Ctx) -> String {
+    let (Some(m), Kind::Image { middle, .. }) = (&f.map, &f.kind) else { return String::new() };
+    let (w, h) = ctx.sizes.get(middle).copied().unwrap_or((f.bbox.w, f.bbox.h));
+    m.odf((w as f64 / 12_700., h as f64 / 12_700.))
 }
 fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
     // Graphic properties.

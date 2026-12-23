@@ -6,6 +6,8 @@
 use super::comments::put_at;
 use super::*;
 
+/// The gallery of the control around an index and its title.
+const GALLERY: &str = "Index";
 /// Most entries an index lists.
 const MAX_ENTRIES: usize = 20_000;
 
@@ -110,6 +112,22 @@ fn entries_of(x: &Elem) -> Vec<(String, String)> {
     found
 }
 
+/// Whether there is an element of those names in another.
+fn holds(x: &Elem, names: &[&str]) -> bool {
+    let mut on = false;
+    x.walk(&mut |y| on |= names.contains(&y.local()));
+    on
+}
+fn shown_text(x: &Elem) -> String {
+    let mut s = String::new();
+    x.walk(&mut |y| {
+        if y.is("t") {
+            s.push_str(&y.text())
+        }
+    });
+    s
+}
+
 /// Whether a field instruction is `INDEX`.
 fn is_index(instr: &str) -> bool {
     instr.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("INDEX"))
@@ -153,10 +171,11 @@ impl Editor {
 
     /// The alphabetical index already in the body.
     fn current_index(&self) -> Option<super::contents::Found> {
-        self.find_index("", &is_index)
+        // Its title is one paragraph.
+        self.find_index("", &is_index).map(|z| super::contents::Found { title: z.title.min(1), ..z })
     }
     /// Whether the index there is groups its entries under their letter; `None` without one.
-    pub(super) fn alphabetical_index_letters(&self) -> Option<bool> {
+    pub fn alphabetical_index_letters(&self) -> Option<bool> {
         let z = self.current_index()?;
         let Some(Child::E(x)) = self.tree.root.find(z.parent)?.children.get(z.i) else { return None };
         let mut s = String::new();
@@ -170,25 +189,63 @@ impl Editor {
     /// Puts the alphabetical index before the paragraph at the cursor, or updates the one there
     /// is. `page` gives the page of a paragraph.
     pub fn insert_alphabetical_index(&mut self, sel: Selection, title: &str, letters: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        self.alphabetical_index(sel, Some(title), letters, page)
+    }
+    /// Brings up to date the alphabetical index there is, with the title it has.
+    pub(super) fn update_alphabetical_index(&mut self, sel: Selection, letters: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        self.alphabetical_index(sel, None, letters, page)
+    }
+    /// The title of the index there is; `None` without an index.
+    pub fn alphabetical_index_title(&self) -> Option<String> {
+        let z = self.current_index()?;
+        let p = self.title_of_index(&z)?;
+        Some(shown_text(&p).trim().to_string())
+    }
+    /// The title of an index, without the start of the field: it is its first paragraph, unless
+    /// that is already a letter or an entry.
+    fn title_of_index(&self, z: &super::contents::Found) -> Option<Elem> {
+        if z.title > 0 {
+            return self.index_title(z).into_iter().next();
+        }
+        let Child::E(x) = self.tree.root.find(z.parent)?.children.get(z.i)? else { return None };
+        if !x.is("p") || z.n < 2 {
+            return None;
+        }
+        let t = shown_text(x);
+        let t = t.trim();
+        let ppr = x.child("pPr");
+        let style = ppr.and_then(|p| p.child("pStyle")).and_then(|s| s.attr("val")).unwrap_or_default();
+        // Word calls its entries `Index1`; ours hang.
+        let entry = style.ends_with(|c: char| c.is_ascii_digit()) || ppr.and_then(|p| p.child("ind")).is_some_and(|i| i.attr("hanging").is_some());
+        if entry || t.chars().count() < 2 || t.ends_with(|c: char| c.is_numeric()) {
+            return None;
+        }
+        let mut p = x.clone();
+        let start = x.children.iter().rposition(|h| matches!(h, Child::E(r) if holds(r, &["fldChar", "instrText"])))?;
+        let mut k = 0;
+        p.children.retain(|h| {
+            k += 1;
+            k > start + 1 || matches!(h, Child::E(x) if x.is("pPr"))
+        });
+        Some(p)
+    }
+    fn alphabetical_index(&mut self, sel: Selection, title: Option<&str>, letters: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
         if sel.0 != sel.1 && self.current_index().is_none() {
             return self.as_one(|e| {
                 let s = e.index_room(sel)?;
-                e.insert_alphabetical_index(s, title, letters, page)
+                e.alphabetical_index(s, title, letters, page)
             });
         }
-        let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
         let entries: Vec<(String, String, Option<usize>)> = self.index_entries().into_iter().map(|(p, a, b)| (a, b, page(p))).collect();
         let lines = index_lines(&entries, letters);
         let current = self.current_index();
-        let make = |e: &mut Editor| -> R<Vec<Child>> {
-            let mut out: Vec<Elem> = vec![];
-            if !title.trim().is_empty() {
-                let mut t = e.xml("<w:p><w:pPr><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr></w:p>");
-                let mut r = e.xml("<w:r><w:rPr><w:b/><w:sz w:val=\"28\"/></w:rPr></w:r>");
-                r.children.extend(e.content(title.trim()));
-                t.children.push(Child::E(r));
-                out.push(t);
-            }
+        let old: Vec<Elem> = current.as_ref().and_then(|z| self.title_of_index(z)).into_iter().collect();
+        let title: Option<String> = title.map(|t| t.chars().filter(|c| !c.is_control()).take(200).collect());
+        let titles = |e: &mut Editor| match &title {
+            Some(t) => e.title_paragraphs(t, old.clone(), 28),
+            None => old.clone(),
+        };
+        let make = |e: &mut Editor, mut out: Vec<Elem>| -> R<Vec<Elem>> {
             for l in &lines {
                 let p = match l {
                     IndexLine::Letter(s) => {
@@ -224,13 +281,23 @@ impl Editor {
             if let Some(last) = out.last_mut() {
                 last.children.push(Child::E(end));
             }
-            Ok(out.into_iter().map(Child::E).collect())
+            Ok(out)
         };
         if let Some(z) = current {
             return self.step(sel, false, |e| {
-                let v = make(e)?.into_iter().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None }).collect();
-                let t = e.index_title(&z);
-                e.replace_index(&z, t, v);
+                let t = titles(e);
+                // The title goes before the field, in the control of both: Word takes away what is in
+                // the field when it updates it. Where a section ends in it there is no control.
+                let whole = z.control || t.is_empty();
+                let own = !whole && !e.ends_section(&z);
+                let (before, inside) = if whole { (t.clone(), vec![]) } else if own { (vec![], vec![]) } else { (vec![], t.clone()) };
+                let v = make(e, inside)?;
+                e.replace_index(&z, before, v);
+                if let Some(z) = e.current_index().filter(|_| own) {
+                    let v = t.into_iter().chain(e.index_blocks(&z)).collect();
+                    let x = e.index_control(GALLERY, v);
+                    e.subst(z.parent, z.i, z.n, vec![Child::E(x)]);
+                }
                 Ok(sel)
             })
             .map(|s| if self.exists(s.1) { s } else { (self.start(), self.start()) });
@@ -241,8 +308,10 @@ impl Editor {
             return Err("el índice va fuera de tablas y cuadros".into());
         }
         self.step(sel, false, |e| {
-            let v = make(e)?;
-            Ok(e.put_index(sel, body, i, v))
+            let t = titles(e);
+            let v = make(e, vec![])?;
+            let v = if t.is_empty() { v } else { vec![e.index_control(GALLERY, t.into_iter().chain(v).collect())] };
+            Ok(e.put_index(sel, body, i, v.into_iter().map(Child::E).collect()))
         })
     }
 }

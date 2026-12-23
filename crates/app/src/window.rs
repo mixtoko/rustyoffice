@@ -21,6 +21,7 @@ mod access;
 mod native;
 mod drops;
 mod shell;
+mod typed;
 pub use shell::{component, launcher};
 #[cfg(test)]
 pub(crate) use shell::{end, place, who_asks};
@@ -576,6 +577,7 @@ impl<P: Screen> Frame<P> {
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
+                        "odm" => d.add_filter(crate::lang::tr("Documento maestro ODF"), &["odm"]),
                         "epub" => d.add_filter(crate::lang::tr("Libro electrónico EPUB"), &["epub"]),
                         "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
                         "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
@@ -767,6 +769,7 @@ impl<P: Screen> Frame<P> {
             Ok((w, s))
         });
         let v = s?;
+        crate::platform::before_showing(&v.0);
         self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
         self.access_later = self.access.is_none();
         self.window = Some(v);
@@ -788,6 +791,9 @@ impl<P: Screen> Frame<P> {
         if let Event::Menu(o) = ev {
             let o = self.app.menubar_order(o);
             return self.run_request(e, o);
+        }
+        if let Event::Typed(s) = ev {
+            return self.write(e, &s);
         }
         if let Event::Quit = ev {
             return self.run_request(e, Some(WindowCommand::Leave));
@@ -970,10 +976,13 @@ impl<P: Screen> Frame<P> {
                         _ => return,
                     },
                     WinitKey::Character(s) => match s.chars().next() {
-                        Some(c) => Key::Char(c.to_lowercase().next().unwrap_or(c)),
+                        Some(c) => Key::Char(typed::shortcut(c.to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),
                         None => return,
                     },
-                    _ => return,
+                    _ => match typed::from_text(event.text.as_deref(), self.mods.ctrl) {
+                        Some(k) => k,
+                        None => return,
+                    },
                 };
                 let (k, mods) = crate::platform::key(k, self.native.held, self.app.is_sheet());
                 let numpad = event.physical_key == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::NumpadDecimal);

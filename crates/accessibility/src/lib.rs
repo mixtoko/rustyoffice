@@ -18,6 +18,10 @@ pub enum Item<'a, P> {
     Text { place: P, text: &'a str, color: u32, background: u32, size: f32, bold: bool },
     /// A link that leaves the document.
     Link { place: P, text: &'a str, target: &'a str },
+    /// A slide, with its title.
+    Slide { place: P, title: &'a str },
+    /// Something that is read after what it should come before.
+    Unordered { place: P, text: &'a str, before: &'a str },
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Problem {
@@ -32,6 +36,9 @@ pub enum Problem {
     BareLink,
     NoLanguage,
     NoTitle,
+    NoSlideTitle,
+    /// It is not read in the order in which it is seen.
+    ReadingOrder,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Issue<P> {
@@ -160,7 +167,17 @@ impl<P> Checker<P> {
                     self.put(Problem::BareLink, Some(place), text);
                 }
             }
+            Item::Slide { place, title } => {
+                if title.trim().is_empty() {
+                    self.put(Problem::NoSlideTitle, Some(place), "");
+                }
+            }
+            Item::Unordered { place, text, before } => self.put(Problem::ReadingOrder, Some(place), &[short(before), short(text)].join(" → ")),
         }
+    }
+    /// Nothing more will be listed.
+    pub fn is_full(&self) -> bool {
+        self.issues.len() >= MAX_ISSUES
     }
     pub fn finish(self) -> Vec<Issue<P>> {
         self.issues
@@ -214,9 +231,14 @@ mod tests {
         c.add(Item::Text { place: 11, text: " ", color: 0xFFFFFF, background: 0xFFFFFF, size: 11., bold: false });
         // Large text needs less.
         c.add(Item::Text { place: 12, text: "grande", color: 0x8A8A8A, background: 0xFFFFFF, size: 20., bold: false });
+        c.add(Item::Slide { place: 13, title: " " });
+        c.add(Item::Slide { place: 14, title: "Con título" });
+        c.add(Item::Unordered { place: 15, text: "arriba", before: "abajo" });
+        assert!(!c.is_full());
         let v = c.finish();
+        assert_eq!((v[7].problem, v[8].text.as_str()), (Problem::NoSlideTitle, "abajo → arriba"));
         let seen: Vec<_> = v.iter().map(|i| i.place).collect();
-        assert_eq!(seen, [None, None, Some(2), Some(5), Some(7), Some(8), Some(10)]);
+        assert_eq!(seen, [None, None, Some(2), Some(5), Some(7), Some(8), Some(10), Some(13), Some(15)]);
         assert_eq!((v[2].problem, v[2].text.as_str()), (Problem::HeadingJump { before: 1, level: 3 }, "Tres y más"));
         assert_eq!((v[4].problem, v[5].problem), (Problem::NoHeaderRow, Problem::MergedCells));
     }

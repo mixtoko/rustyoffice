@@ -31,7 +31,7 @@ impl Editor {
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             // A tab is typed in a run of its own, with the format of the place, and replaced with the field.
-            e.insert_at(&mut x, &f, a.i, "\t");
+            let at = e.insert_mark(&mut x, &f, a.i);
             let old: HashSet<u32> = f.iter().map(|y| y.id).collect();
             let mut tab = None;
             x.walk(&mut |y| {
@@ -57,7 +57,7 @@ impl Editor {
             let parent = x.at_path_mut(inside).ok_or("no se puede poner un campo aquí")?;
             parent.children[k] = Child::E(field);
             e.set_paragraph(pp, i, x);
-            let s = TextPos { p: a.p, i: a.i + text.len() as u32 };
+            let s = TextPos { p: a.p, i: at + text.len() as u32 };
             Ok((s, s))
         })
     }

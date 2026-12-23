@@ -52,6 +52,8 @@ pub(super) enum Target {
     NewStyle,
     /// A text to mark in the whole document.
     Redact,
+    /// What a problem of accessibility needs to be told.
+    Answer(super::check_ui::Answer),
     AltText(u32),
     ObjectLink(u32),
     Size(u32, f32),
@@ -577,7 +579,7 @@ impl App {
             Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
-            Target::DocumentLanguage(_) | Target::LinkText(_) => self.accept_check(&d),
+            Target::DocumentLanguage(_) | Target::LinkText(_) | Target::Answer(_) => self.accept_check(&d),
             Target::Redact => self.accept_redact(&d),
             Target::Contents(_) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),

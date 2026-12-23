@@ -449,6 +449,10 @@ pub struct Image {
     /// Washed out, as a picture watermark.
     pub washout: bool,
     pub look: ooxml::picture::Look,
+    /// It is where someone has to sign.
+    pub signature: Option<Box<ooxml::signature_line::SignatureLine>>,
+    /// Its areas with a link.
+    pub map: Option<Box<ooxml::image_map::ImageMap>>,
 }
 /// The name of a picture; that of a watermark says that it is one, and is not kept.
 pub fn picture_name(n: &str) -> String {

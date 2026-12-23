@@ -208,7 +208,11 @@ pub fn split(s: &str) -> Result<Parts<'_>, Error> {
                 return Ok(Parts { pre, before: &s[..a], attrs, rows: "", after: &s[f..] });
             }
             let c = format!("</{pre}sheetData");
-            let z = s[f..].rfind(&c).ok_or_else(bad)? + f;
+            let mut z = s[f..].rfind(&c).ok_or_else(bad)? + f;
+            // After the last one only the sheet is closed. If not, there is another sheet inside.
+            if !close(s, tag(b, z)?).is_ok_and(|x| !s[x.1..].contains('<')) {
+                z = close(s, f)?.0;
+            }
             return Ok(Parts { pre, before: &s[..a], attrs, rows: &s[f..z], after: &s[tag(b, z)?..] });
         }
         p = next(s, a)?.ok_or_else(bad)?.end;
@@ -243,6 +247,10 @@ mod tests {
         assert_eq!((h.len(), h[0].attr("s"), h[0].local(), children(h[0].inside).unwrap().len()), (2, Some(">"), "row", 1));
         assert_eq!(with_attrs(" a=\"1\" b='x\"y'", &[("a", None), ("c", Some("<".into()))]), " b='x\"y' c=\"&lt;\"");
         assert_eq!(split("<a><sheetData/></a>").unwrap().rows, "");
+        // A sheet inside of another: the rows are those of the one outside.
+        let p = split("<a><sheetData><row/></sheetData><a><sheetData><c/></sheetData></a><b/></a>").unwrap();
+        assert_eq!((p.rows, p.after), ("<row/>", "<a><sheetData><c/></sheetData></a><b/></a>"));
+        assert_eq!(split("<a><sheetData><row/></sheetData><b/></a><!-- <a> -->").unwrap().after, "<b/></a><!-- <a> -->");
         for m in ["", "<", "<a>", "<a><sheetData>", "<a><b></a>", "<a><sheetData><row></a>"] {
             assert!(split(m).is_err(), "{m}");
         }

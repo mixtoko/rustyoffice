@@ -150,6 +150,14 @@ impl Room {
         Some(format!("<img src=\"data:image/{kind};base64,{}\" alt=\"{}\" width=\"{}\" height=\"{}\">", ooxml::key::base64(data), crate::export::escape(alt).replace('\n', " "), px(p.size.0), px(p.size.1)))
     }
 }
+/// The tag of a picture with the areas it has, if it is all there is of the object.
+pub(crate) fn mapped(mut tag: String, o: &Object, c: &Carried, n: &mut usize) -> String {
+    let Some(m) = o.map.as_ref().filter(|_| c.pieces.len() == 1) else { return tag };
+    *n += 1;
+    let name = format!("map{n}");
+    tag.truncate(tag.len() - 1);
+    tag + &format!(" usemap=\"#{name}\">{}", m.html(&name, o.width / 0.75, o.height / 0.75))
+}
 /// The content of a picture inside a page, given what goes after `data:image/`.
 pub(crate) fn data(s: &str) -> Option<Vec<u8>> {
     let s = s.split(['"', '\'', ' ', '>']).next()?;

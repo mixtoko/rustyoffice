@@ -833,10 +833,11 @@ impl App {
         // Unchanged in its own format the file is copied as it is (`signing_copy`); in another
         // format the signatures cannot go along either.
         let other_format = ext(path) != ext(&p.path);
-        if !signed || !(p.is_modified() || other_format) || self.signing.agreed == Some(p.id) || self.shared.files.copying || !signable(path) {
+        let version = self.shared.files.version.is_some();
+        if !signed || !(p.is_modified() || other_format || version) || self.signing.agreed == Some(p.id) || self.shared.files.copying || !signable(path) {
             return false;
         }
-        let detail = if p.is_modified() {
+        let detail = if p.is_modified() || version {
             "El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo."
         } else {
             "En otro formato las firmas ya no valdrían. Podrás volver a firmarlo."

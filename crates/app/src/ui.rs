@@ -185,6 +185,9 @@ pub enum Event {
     /// The system asks to quit (the Dock of a Mac): with changes, the window asks first.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Quit,
+    /// Text that no key says: from the emoji panel, dictation or another program (Windows, macOS).
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+    Typed(String),
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
     /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
@@ -603,6 +606,8 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// Something over the picture of a dialog.
+    Board,
     /// The thumb of a bar over the cells, held this far from its beginning.
     Control { k: usize, grab: f32 },
 }
@@ -708,6 +713,8 @@ pub struct App {
     pub suite: suite::Suite,
     /// Donate banner of this session, and the donate link (`None`: no donate entries).
     warning: bool,
+    /// Where the bars above the document end: the banner goes there, above the ruler.
+    bars_end: f32,
     donate: Option<&'static str>,
     spell: spelling::Spelling,
     common: common::Common,
@@ -840,6 +847,12 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             let p = layout::layout_with(&d, &mut f, &mut |p| send(p));
             let mut warnings = conv;
             warnings.extend(d.warnings.iter().cloned());
+            // The font of a checkbox, which is drawn the same without it. It is said if there is Japanese.
+            let japanese = |c: char| matches!(c as u32, 0x3000..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
+            let has = |f: &dyn Fn(char) -> bool| p.iter().any(|p| p.text().contains(f));
+            if !f.substituted.is_empty() && has(&|c| matches!(c, '☐' | '☑' | '☒')) && !has(&japanese) {
+                f.substituted.retain(|(a, _)| !a.eq_ignore_ascii_case("MS Gothic"));
+            }
             set_fonts(&mut warnings, &f);
             send(p);
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
@@ -952,6 +965,7 @@ impl App {
             writer: writer::Writer::default(),
             suite: Default::default(),
             warning: crate::support::banner_at_start(),
+            bars_end: 0.,
             donate: crate::support::link(crate::support::DONATE_URL),
             spell,
             common: Default::default(),
@@ -1280,7 +1294,7 @@ impl App {
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Books(m) => self.books_event(m),
             Event::Shared(m) => self.shared_event(m),
-            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
+            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit | Event::Typed(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
@@ -1330,6 +1344,7 @@ impl App {
         if full {
             y = 0.;
         }
+        self.bars_end = y;
         y += self.notice_height(aw);
         let footer = if self.tabs.is_empty() { 0. } else { FOOTER_HEIGHT };
         let side = self.mail_merge_width(aw);
@@ -2208,6 +2223,7 @@ impl App {
             Action::SaveSheetAs(ext) => return self.save_sheet_as(ext),
             Action::Cancelled => {
                 self.following = After::Nothing;
+                self.shared.files.version = None;
                 self.forget_export();
             }
             Action::ExportPdf => return self.request_pdf(),
@@ -2379,6 +2395,10 @@ impl App {
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
+            Drag::Board => {
+                self.board_drag(x, y);
+                return (true, Cursor::Cell);
+            }
             Drag::No => {}
         }
         let c = if matches!(now, Some(Action::TextField(_))) {
@@ -2502,10 +2522,15 @@ impl App {
                 }
             }
             self.record(c, x, y, m.shift);
+            // The second click chooses the word in a text that is written; an address or a number, whole.
+            let words = matches!(c, FieldId::Cell | FieldId::Formula | FieldId::Notes) || matches!(c, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.has_lines(i)));
             if times >= 2 {
                 if let Some(c) = self.field(c) {
-                    c.all();
+                    if times > 2 || !words || !c.word() {
+                        c.all();
+                    }
                 }
+                return None;
             }
             self.dnd = Drag::TextField(c);
             return None;
@@ -2521,6 +2546,10 @@ impl App {
             }
         }
         if a == Some(Action::MenuOff) {
+            return None;
+        }
+        if self.prompt.is_none() && self.board_press(a, x, y, times) {
+            self.dnd = Drag::Board;
             return None;
         }
         if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
@@ -2637,6 +2666,7 @@ impl App {
             Drag::Break => self.release_break(x, y),
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
+            Drag::Board => self.board_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
@@ -2881,6 +2911,10 @@ impl App {
         }
         if let Some(r) = self.tools_panel_key(k, m, text) {
             return r;
+        }
+        // A shortcut goes on without the menu, as it does after Esc.
+        if self.menu.is_some() && m.ctrl && !m.alt && matches!(k, Key::Char(_)) {
+            self.menu = None;
         }
         if self.menu.is_some() {
             let a = self.menu_key(k)?;
@@ -3202,6 +3236,10 @@ mod writer_tests;
 mod odf_tests;
 #[cfg(test)]
 mod plain_tests;
+#[cfg(test)]
+mod by_hand_tests;
+#[cfg(test)]
+mod first_gesture_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]

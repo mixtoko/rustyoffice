@@ -100,9 +100,31 @@ fn mouse(r: &mut Rng) -> String {
     format!("m:{},{},{y},{drag}\n", 1 + r.below(3), 10 - r.below(150) as i32)
 }
 
+/// The wheel, and what is done first after it.
+fn wheel(r: &mut Rng) -> String {
+    let mut o = String::new();
+    for _ in 0..1 + r.below(3) {
+        let far = *r.pick(&[30, 120, 120, 900, 9000]);
+        let by = if r.one_in(3) { -far } else { far };
+        o.push_str(&match r.below(8) {
+            0 => format!("z:^0,{by}\n"),
+            1 => format!("z:+0,{by}\n"),
+            2 => format!("z:{by},{}\n", r.below(60)),
+            _ => format!("z:0,{by}\n"),
+        });
+    }
+    match r.below(4) {
+        0 | 1 => o.push_str(&format!("c:{},{}\n", 40 + r.below(700), 120 + r.below(340))),
+        2 => o.push_str(&mouse(r)),
+        _ => {}
+    }
+    o
+}
+
 fn step(r: &mut Rng, kind: &str, o: &mut String) {
     let sheet = matches!(kind, "xlsx" | "csv" | "tsv");
-    match r.below(24) {
+    match r.below(26) {
+        24 | 25 => return o.push_str(&wheel(r)),
         0..=2 => return o.push_str(&mouse(r)),
         3 => return o.push_str(&format!("a:zoom{}\n", r.pick(&["+", "-"]))),
         4..=8 if sheet => {

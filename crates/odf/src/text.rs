@@ -18,7 +18,7 @@ mod linked;
 mod looks;
 mod marks;
 mod master;
-pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
+pub use master::{arranged, chapter_mark, chapters, is_master, master_to_docx, pieces, Chapter, Piece, Put};
 pub(crate) mod properties;
 mod model;
 mod objects;
@@ -30,7 +30,7 @@ mod odt_read;
 mod typography;
 mod user_fields;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod linked_tests;
 #[cfg(test)]
@@ -87,6 +87,9 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     }
     if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
         doc.warn(floating_tables::IN_PLACE);
+    }
+    if doc.sections.iter().any(|s| deletions::formats_in_deleted(&s.blocks)) {
+        doc.warn("Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.");
     }
     if roundtrip.deleted_breaks() < doc.deleted_breaks() {
         doc.warn("Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.");

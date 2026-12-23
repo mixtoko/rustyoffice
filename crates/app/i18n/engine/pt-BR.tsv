@@ -396,6 +396,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Uma tab
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Uma tabela dinâmica obtém os dados de fora da pasta de trabalho: em ODS é salva como dados normais.
 Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é salva em ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Uma quebra de parágrafo excluída fica no ODT sem ser marcada como excluída.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	As alterações de formatação registradas em texto excluído não são salvas no ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é salva em ODT.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem muitas formas: algumas não são mostradas.
 Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmulas matriciais de várias células não podem estar em uma tabela
@@ -429,7 +430,7 @@ el grupo tiene dentro algo que no se puede sacar	o grupo contém algo que não p
 los objetos tienen que estar en el mismo texto	os objetos precisam estar no mesmo texto
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	há ali uma seção oculta ou protegida: mostre-a ou desproteja-a antes
 aquí no se puede poner una sección	não é possível colocar uma seção aqui
-el texto está en una sección protegida	o texto está em uma seção protegida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	o texto está em uma seção protegida: remova a proteção em Inserir > Seções com nome
 esa sección ya no está	essa seção não existe mais
 la sección necesita un nombre	a seção precisa de um nome
 la selección corta un índice o un campo: cógelo entero	a seleção corta um índice ou um campo: selecione-o inteiro
@@ -607,3 +608,12 @@ las propiedades propias y las variables del documento se pierden	as propriedades
 los cambios de formato registrados se dan por aceptados	as alterações de formatação registradas são consideradas aceitas
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Uma fonte contida no documento está danificada ou é grande demais: ela não é salva com ele.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Uma fonte contida no documento não permite incorporação: ela não é salva com ele.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	São links demais de uma vez: cole só as fórmulas ou os valores
+Elige una opción	Escolha uma opção
+Elige una fecha	Escolha uma data
+las macros no se ejecutan; se conservan al guardar en este formato	as macros não são executadas; são mantidas ao salvar neste formato
+Las zonas con enlace de las imágenes no se guardan en RTF.	As zonas com link das imagens não são salvas em RTF.
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ao mudar a ordem, umas formas cobririam outras: faça isso com Organizar
+escribe el título	digite o título
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	há zonas com link em alguma imagem que não são mantidas: são demais ou não são entendidas
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Há zonas com link em alguma imagem que não são mantidas: são demais ou não são entendidas.

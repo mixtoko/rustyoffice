@@ -4730,3 +4730,90 @@ No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si
 Estás escribiendo algo en «{}» y no lo has aceptado	Stai scrivendo qualcosa in «{}» e non l'hai accettato
 Si cierras ahora, se pierde.	Se chiudi adesso, va perso.
 Cerrar de todos modos	Chiudi comunque
+Elige una opción	Scegli un'opzione
+Elige una fecha	Scegli una data
+Tabla {}	Tabella {}
+Diapositivas sin título	Diapositive senza titolo
+Orden de lectura distinto	Ordine di lettura diverso
+ese texto ya no está	quel testo non c'è più
+Color de fondo, primero	Colore di sfondo, per primo
+Color de fondo, al final	Colore di sfondo, per ultimo
+Color de letra, primero	Colore del carattere, per primo
+Color de letra, al final	Colore del carattere, per ultimo
+Solo se ofrecen los 24 primeros colores	Vengono offerti solo i primi 24 colori
+Todas las celdas de ahí se ven del mismo color	Tutte le celle in quel punto hanno lo stesso colore
+Espacio de firma…	Riga della firma…
+Editar el espacio de firma…	Modifica la riga della firma…
+Espacio de firma	Riga della firma
+Instrucciones para quien firma	Istruzioni per chi firma
+Mostrar la fecha de la firma	Mostra la data della firma
+Quien firma puede escribir un comentario	Chi firma può scrivere un commento
+El capítulo tiene que estar en la carpeta del documento maestro	Il capitolo deve essere nella cartella del documento master
+El nombre de ese archivo no se puede escribir en un documento maestro	Il nome di quel file non si può scrivere in un documento master
+Ese archivo no es un documento de texto	Quel file non è un documento di testo
+No se encuentra ese archivo	Quel file non si trova
+Un documento maestro no puede ser un capítulo	Un documento master non può essere un capitolo
+el nombre tiene que acabar en .odm	il nome deve finire con .odm
+no hay carpeta	non c’è una cartella
+saldrían {} capítulos, y como mucho puede haber {}	ci sarebbero {} capitoli, e al massimo possono essercene {}
+Capítulos del documento maestro…	Capitoli del documento master…
+Crear un documento maestro…	Crea un documento master…
+Acepta antes los cambios	Accetta prima le modifiche
+Al quitar uno, su archivo se queda donde está.	Togliendone uno, il suo file resta dov’è.
+Añadir…	Aggiungi…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Ogni capitolo si salva in un proprio file, accanto al documento master.
+Capítulos del documento maestro	Capitoli del documento master
+Creando el documento maestro…	Creazione del documento master…
+Crear un documento maestro	Crea un documento master
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Documento master creato senza capitoli: non ci sono titoli dove dividere
+Documento maestro creado, con 1 capítulo	Documento master creato, con 1 capitolo
+Documento maestro creado, con {} capítulos	Documento master creato, con {} capitoli
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	Il file è cambiato: chiudi questa finestra e riaprila
+El capítulo no está en la carpeta del documento maestro	Il capitolo non è nella cartella del documento master
+Este documento se queda como está.	Questo documento resta com’è.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Salva prima le modifiche in un altro documento: il master si rilegge quando cambiano i suoi capitoli
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	I capitoli sono nella cartella del documento master, o in quelle al suo interno.
+No se ha creado el documento maestro: {}	Il documento master non è stato creato: {}
+No se puede leer el documento maestro: {}	Impossibile leggere il documento master: {}
+Texto del documento maestro	Testo del documento master
+Texto: {}	Testo: {}
+Título 1 y Título 2	Titolo 1 e Titolo 2
+Título 1, Título 2 y Título 3	Titolo 1, Titolo 2 e Titolo 3
+Un capítulo por cada	Un capitolo per ogni
+no se ha podido crear el documento maestro	non è stato possibile creare il documento master
+Documento maestro ODF	Documento master ODF
+Mapa de imagen…	Mappa immagine…
+Mapa de imagen	Mappa immagine
+Arrastra sobre la imagen de una esquina a la otra.	Trascina sull'immagine da un angolo all'altro.
+Arrastra sobre la imagen desde el centro.	Trascina sull'immagine partendo dal centro.
+Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Ogni area ha bisogno di un indirizzo: un sito web (https://…), un'e-mail o # e un nome
+Como mucho {} zonas	Al massimo {} aree
+El enlace funciona	Il collegamento funziona
+Elige una forma para dibujar una zona, o arrastra las que hay.	Scegli una forma per disegnare un'area o trascina quelle presenti.
+En los formatos de Office, las zonas solo las ve esta suite.	Nei formati Office, solo questa suite vede le aree.
+Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Fai clic su ogni angolo; per chiuderlo, fai di nuovo clic sul primo o fai doppio clic.
+Una web, un correo o # y el nombre de un marcador.	Un sito web, un'e-mail o # e il nome di un segnalibro.
+Una web, un correo o # y el nombre de una diapositiva.	Un sito web, un'e-mail o # e il nome di una diapositiva.
+Versión borrada	Versione eliminata
+Versión guardada	Versione salvata
+Reemplazar colores…	Sostituisci colori…
+Reemplazar colores	Sostituisci colori
+Versiones…	Versioni…
+Versiones	Versioni
+Ahí la imagen es transparente	Lì l'immagine è trasparente
+Color {}	Colore {}
+Elige antes algún color de la imagen	Scegli prima un colore dell'immagine
+La imagen no tiene esos colores	L'immagine non ha quei colori
+La tolerancia va de 0 a 100	La tolleranza va da 0 a 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Fai clic sull'immagine sul colore da cambiare. Senza un colore nuovo, diventa trasparente.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Si cambiano solo i colori delle immagini a punti, come PNG o JPEG
+Tolerancia (%)	Tolleranza (%)
+Borrar…	Elimina…
+Este documento no tiene versiones guardadas.	Questo documento non ha versioni salvate.
+Guardar versión	Salva versione
+La versión es el documento tal como está ahora. El documento se guarda con ella.	La versione è il documento com'è ora. Il documento viene salvato insieme a essa.
+No se podrá recuperar.	Non si potrà recuperare.
+No se podrá recuperar. Se guardan también los cambios del documento.	Non si potrà recuperare. Vengono salvate anche le modifiche al documento.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Solo i documenti OpenDocument conservano versioni: salva prima questo come .odt, .ods, .odp o .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Si mostrano solo le prime {}; le altre restano nel file
+¿Borrar la versión del {}?	Eliminare la versione del {}?

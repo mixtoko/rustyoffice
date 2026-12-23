@@ -769,7 +769,10 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let title = super::extras::get(&f.extras, "title").map(|t| format!(" title=\"{}\"", super::dom::xml_escape(t))).unwrap_or_default();
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
-    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}{}", super::dom::xml_escape(&name), if f.hidden { " hidden=\"1\"" } else { "" }, click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
+    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}{}", super::dom::xml_escape(&name), if f.hidden { " hidden=\"1\"" } else { "" }, {
+        let inside = click.unwrap_or_default() + &f.map.as_ref().filter(|_| f.clip.is_none()).map_or(String::new(), |m| m.ext_list());
+        if inside.is_empty() { "/>".into() } else { format!(">{inside}</p:cNvPr>") }
+    });
     let mut extras = super::glue::to_extras(f);
     if let Some(e) = f.link.as_ref().filter(|_| f.text.is_some()) {
         // With a label it is not a `p:cxnSp`, which has no text.

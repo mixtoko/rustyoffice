@@ -888,22 +888,8 @@ pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: 
     (lines as f32 * pitch + 2.).max(if lines > 0 { line } else { 0. }).min(546.)
 }
 
-/// Widths of the printable ASCII letters in Arial, in thousandths of the size.
-#[rustfmt::skip]
-const WIDTHS: [u16; 95] = [
-    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
-    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
-    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
-];
-fn letter_width(c: char) -> f32 {
-    match c as u32 {
-        k @ 32..=126 => WIDTHS[k as usize - 32] as f32 / 1000.,
-        0x1100.. if c as u32 >= 0x2E80 || (c as u32) < 0x1200 => 1.,
-        _ => 0.556,
-    }
-}
 fn text_width(s: &str) -> f32 {
-    s.chars().take(2000).map(letter_width).sum()
+    s.chars().take(2000).map(ooxml::widths::letter).sum()
 }
 /// Whole pixels a text takes in the letter of a new workbook: capitals need more than digits.
 pub(crate) fn pixels(s: &str) -> f32 {
@@ -1148,7 +1134,7 @@ impl Workbook {
         }
         l.styles = Arc::new(e);
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
-            l.warnings.push("las macros no se ejecutan".into());
+            l.warnings.push("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
         l.books = Arc::new(crate::books::read(q, &n, &rels));
         let mut parts = vec![];

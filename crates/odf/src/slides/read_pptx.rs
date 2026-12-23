@@ -739,6 +739,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 };
                 let r = bf.child("srcRect");
                 let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
+                f.map = cnv.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
                     f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video, play: Default::default() });

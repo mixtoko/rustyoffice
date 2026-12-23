@@ -6,7 +6,7 @@ use ooxml::Package;
 const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:tableooo=\"http://openoffice.org/2009/table\"";
 
 /// ODS packaged with the given content, styles and settings.
-pub(super) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u8> {
+pub(crate) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u8> {
     let c = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content {NS} office:version=\"1.3\"><office:automatic-styles>{auto}</office:automatic-styles><office:body><office:spreadsheet>{body}</office:spreadsheet></office:body></office:document-content>");
     let s = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-styles {NS} office:version=\"1.3\"><office:styles><style:default-style style:family=\"table-cell\"><style:text-properties style:font-name=\"Liberation Sans\" fo:font-size=\"10pt\"/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"/>{styles}</office:styles></office:document-styles>");
     let a = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-settings {NS}><office:settings>{settings}</office:settings></office:document-settings>");
@@ -14,7 +14,7 @@ pub(super) fn ods(auto: &str, body: &str, styles: &str, settings: &str) -> Vec<u
     q.write().unwrap()
 }
 
-pub(super) fn workbook(xlsx: &[u8]) -> Workbook {
+pub(crate) fn workbook(xlsx: &[u8]) -> Workbook {
     Workbook::from_package(&mut Package::from_bytes(xlsx.to_vec()).unwrap(), &mut |_| {}).unwrap()
 }
 

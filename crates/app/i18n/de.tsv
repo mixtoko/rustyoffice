@@ -4730,3 +4730,90 @@ No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si
 Estás escribiendo algo en «{}» y no lo has aceptado	Sie schreiben gerade etwas in „{}“ und haben es nicht bestätigt
 Si cierras ahora, se pierde.	Wenn Sie jetzt schließen, geht es verloren.
 Cerrar de todos modos	Trotzdem schließen
+Elige una opción	Option wählen
+Elige una fecha	Datum wählen
+Tabla {}	Tabelle {}
+Diapositivas sin título	Folien ohne Titel
+Orden de lectura distinto	Andere Lesereihenfolge
+ese texto ya no está	dieser Text ist nicht mehr da
+Color de fondo, primero	Hintergrundfarbe, zuerst
+Color de fondo, al final	Hintergrundfarbe, zuletzt
+Color de letra, primero	Schriftfarbe, zuerst
+Color de letra, al final	Schriftfarbe, zuletzt
+Solo se ofrecen los 24 primeros colores	Nur die ersten 24 Farben werden angeboten
+Todas las celdas de ahí se ven del mismo color	Alle Zellen dort haben dieselbe Farbe
+Espacio de firma…	Signaturzeile…
+Editar el espacio de firma…	Signaturzeile bearbeiten…
+Espacio de firma	Signaturzeile
+Instrucciones para quien firma	Anweisungen für den Unterzeichner
+Mostrar la fecha de la firma	Datum der Signatur anzeigen
+Quien firma puede escribir un comentario	Der Unterzeichner kann einen Kommentar schreiben
+El capítulo tiene que estar en la carpeta del documento maestro	Das Kapitel muss im Ordner des Masterdokuments liegen
+El nombre de ese archivo no se puede escribir en un documento maestro	Der Name dieser Datei lässt sich nicht in ein Masterdokument schreiben
+Ese archivo no es un documento de texto	Diese Datei ist kein Textdokument
+No se encuentra ese archivo	Diese Datei wurde nicht gefunden
+Un documento maestro no puede ser un capítulo	Ein Masterdokument kann kein Kapitel sein
+el nombre tiene que acabar en .odm	der Name muss auf .odm enden
+no hay carpeta	es gibt keinen Ordner
+saldrían {} capítulos, y como mucho puede haber {}	es wären {} Kapitel, und höchstens {} sind möglich
+Capítulos del documento maestro…	Kapitel des Masterdokuments…
+Crear un documento maestro…	Masterdokument erstellen…
+Acepta antes los cambios	Bestätigen Sie zuerst die Änderungen
+Al quitar uno, su archivo se queda donde está.	Wird eines entfernt, bleibt seine Datei, wo sie ist.
+Añadir…	Hinzufügen…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Jedes Kapitel wird in einer eigenen Datei neben dem Masterdokument gespeichert.
+Capítulos del documento maestro	Kapitel des Masterdokuments
+Creando el documento maestro…	Das Masterdokument wird erstellt…
+Crear un documento maestro	Masterdokument erstellen
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Masterdokument ohne Kapitel erstellt: Es gibt keine Überschriften zum Teilen
+Documento maestro creado, con 1 capítulo	Masterdokument mit 1 Kapitel erstellt
+Documento maestro creado, con {} capítulos	Masterdokument mit {} Kapiteln erstellt
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	Die Datei hat sich geändert: Schließen Sie diesen Dialog und öffnen Sie ihn erneut
+El capítulo no está en la carpeta del documento maestro	Das Kapitel liegt nicht im Ordner des Masterdokuments
+Este documento se queda como está.	Dieses Dokument bleibt, wie es ist.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Speichern Sie Ihre Änderungen zuerst in einem anderen Dokument: Das Masterdokument wird neu gelesen, wenn sich seine Kapitel ändern
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	Die Kapitel liegen im Ordner des Masterdokuments oder in dessen Unterordnern.
+No se ha creado el documento maestro: {}	Das Masterdokument wurde nicht erstellt: {}
+No se puede leer el documento maestro: {}	Das Masterdokument kann nicht gelesen werden: {}
+Texto del documento maestro	Text des Masterdokuments
+Texto: {}	Text: {}
+Título 1 y Título 2	Überschrift 1 und Überschrift 2
+Título 1, Título 2 y Título 3	Überschrift 1, Überschrift 2 und Überschrift 3
+Un capítulo por cada	Ein Kapitel je
+no se ha podido crear el documento maestro	das Masterdokument konnte nicht erstellt werden
+Documento maestro ODF	ODF-Masterdokument
+Mapa de imagen…	Imagemap…
+Mapa de imagen	Imagemap
+Arrastra sobre la imagen de una esquina a la otra.	Ziehen Sie über das Bild von einer Ecke zur anderen.
+Arrastra sobre la imagen desde el centro.	Ziehen Sie über das Bild von der Mitte aus.
+Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Jeder Bereich braucht eine Adresse: eine Webseite (https://…), eine E-Mail oder # und einen Namen
+Como mucho {} zonas	Höchstens {} Bereiche
+El enlace funciona	Der Link ist aktiv
+Elige una forma para dibujar una zona, o arrastra las que hay.	Wählen Sie eine Form, um einen Bereich zu zeichnen, oder ziehen Sie die vorhandenen.
+En los formatos de Office, las zonas solo las ve esta suite.	In Office-Formaten sieht nur diese Suite die Bereiche.
+Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Klicken Sie auf jede Ecke; zum Schließen erneut auf die erste klicken oder doppelklicken.
+Una web, un correo o # y el nombre de un marcador.	Eine Webseite, eine E-Mail oder # und der Name einer Textmarke.
+Una web, un correo o # y el nombre de una diapositiva.	Eine Webseite, eine E-Mail oder # und der Name einer Folie.
+Versión borrada	Version gelöscht
+Versión guardada	Version gespeichert
+Reemplazar colores…	Farben ersetzen…
+Reemplazar colores	Farben ersetzen
+Versiones…	Versionen…
+Versiones	Versionen
+Ahí la imagen es transparente	Dort ist das Bild transparent
+Color {}	Farbe {}
+Elige antes algún color de la imagen	Wählen Sie zuerst eine Farbe des Bildes
+La imagen no tiene esos colores	Das Bild hat diese Farben nicht
+La tolerancia va de 0 a 100	Die Toleranz reicht von 0 bis 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Klicken Sie im Bild auf die zu ändernde Farbe. Ohne neue Farbe wird sie transparent.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Nur die Farben von Pixelbildern wie PNG oder JPEG lassen sich ändern
+Tolerancia (%)	Toleranz (%)
+Borrar…	Löschen…
+Este documento no tiene versiones guardadas.	Dieses Dokument hat keine gespeicherten Versionen.
+Guardar versión	Version speichern
+La versión es el documento tal como está ahora. El documento se guarda con ella.	Die Version ist das Dokument, wie es jetzt ist. Das Dokument wird mit ihr gespeichert.
+No se podrá recuperar.	Sie kann nicht wiederhergestellt werden.
+No se podrá recuperar. Se guardan también los cambios del documento.	Sie kann nicht wiederhergestellt werden. Die Änderungen am Dokument werden ebenfalls gespeichert.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Nur OpenDocument-Dateien behalten Versionen: Speichern Sie diese zuerst als .odt, .ods, .odp oder .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Nur die ersten {} werden gezeigt; die anderen bleiben in der Datei
+¿Borrar la versión del {}?	Version vom {} löschen?

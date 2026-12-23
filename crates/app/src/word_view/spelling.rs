@@ -69,6 +69,9 @@ pub enum Verdict {
     Unknown,
 }
 
+/// Languages written from right to left.
+const RTL_LANGUAGES: [&str; 11] = ["ar", "he", "iw", "fa", "ur", "yi", "ps", "sd", "ug", "ckb", "dv"];
+
 enum State {
     Loading,
     Ready(SpellChecker),
@@ -283,6 +286,9 @@ impl SpellService {
         };
         if ok || self.accepted(w) {
             Verdict::Bien
+        } else if render::bidi::has_rtl(w) && !RTL_LANGUAGES.contains(&code.split(['-', '_']).next().unwrap_or(code)) {
+            // A Hebrew word in a Spanish cell is not a mistake: that dictionary knows nothing of it.
+            Verdict::Unknown
         } else {
             Verdict::Wrong
         }
@@ -782,6 +788,14 @@ pub mod tests {
             x += w;
         }
         p
+    }
+    /// The Spanish dictionary has nothing to say of a Hebrew word.
+    #[test]
+    fn other_scripts_are_not_mistakes() {
+        let r = SpellService::shared(None);
+        let mut r = r.lock().unwrap();
+        r.with_dictionary("es", dictionary());
+        assert!(r.inspect("es", "qwrtz") == Verdict::Wrong && r.inspect("es", "שלום") == Verdict::Unknown);
     }
     fn words(v: &[Misspelling]) -> Vec<&str> {
         v.iter().map(|e| e.word.as_str()).collect()

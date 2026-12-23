@@ -188,7 +188,7 @@ forma antigua no visible	forma antiga não mostrada
 control de cambios mostrado como aceptado	controlo de alterações mostrado como aceite
 tabla flotante colocada en el texto	tabela flutuante colocada no texto
 no se pudo leer una cabecera o un pie	não foi possível ler um cabeçalho ou um rodapé
-las macros no se ejecutan	as macros não são executadas
+las macros no se ejecutan; se conservan al guardar en este formato	as macros não são executadas; são mantidas ao guardar neste formato
 número no válido: {}	número inválido: {}
 celda no válida: {}	célula inválida: {}
 {} necesita un valor	{} precisa de um valor
@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Uma tab
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Uma tabela dinâmica obtém os dados de fora do livro: em ODS é guardada como dados normais.
 Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é guardada em ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Uma quebra de parágrafo eliminada fica no ODT sem ser marcada como eliminada.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	As alterações de formatação registadas em texto eliminado não são guardadas no ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é guardada em ODT.
 Alguna forma de dibujo no se ve.	Alguma forma de desenho não é mostrada.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem demasiadas formas: algumas não são mostradas.
@@ -822,7 +823,7 @@ los objetos tienen que estar en el mismo texto	os objetos têm de estar no mesmo
 solo se agrupan formas e imágenes	só se agrupam formas e imagens
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	há ali uma secção oculta ou protegida: mostre-a ou desproteja-a antes
 aquí no se puede poner una sección	não se pode pôr aqui uma secção
-el texto está en una sección protegida	o texto está numa secção protegida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	o texto está numa secção protegida: retire a proteção em Inserir > Secções com nome
 esa sección ya no está	essa secção já não existe
 la sección necesita un nombre	a secção precisa de um nome
 la selección corta un índice o un campo: cógelo entero	a seleção corta um índice ou um campo: apanhe-o inteiro
@@ -967,7 +968,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Os preen
 Alguna imagen no se pudo guardar en RTF.	Uma imagem não pôde ser guardada em RTF.
 ese archivo no tiene estilos	esse ficheiro não tem estilos
 ese archivo usa una variante de formato que aquí no se lee	esse ficheiro usa uma variante de formato que aqui não é lida
-esos estilos ya están en el documento	esses estilos já estão no documento
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	esses estilos já estão no documento: marque Substituir para os alterar
 no hay nada que borrar	não há nada para eliminar
 escribe el texto que hay que censurar	escreva o texto a ocultar
 selecciona lo que hay que censurar	selecione o que deve ser ocultado
@@ -1185,3 +1186,22 @@ los cambios de formato registrados se dan por aceptados	as alterações de forma
 los párrafos dentro de un marco quedan en su sitio del texto	os parágrafos dentro de uma moldura ficam no seu lugar do texto
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Um tipo de letra contido no documento está danificado ou é demasiado grande: não é guardado com ele.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Um tipo de letra contido no documento não permite incorporação: não é guardado com ele.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	São demasiadas hiperligações de uma vez: cole só as fórmulas ou os valores
+Elige una opción	Escolha uma opção
+Elige una fecha	Escolha uma data
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ao mudar a ordem, umas formas tapariam outras: faça-o com Organizar
+escribe el título	escreva o título
+el espacio de firma ya no está en el documento	a linha de assinatura já não está no documento
+el documento no tiene texto	o documento não tem texto
+no hay más capítulos	não há mais capítulos
+El documento maestro ha cambiado.	O documento mestre mudou.
+El documento no tiene texto.	O documento não tem texto.
+Las zonas con enlace de las imágenes no se guardan en RTF.	As zonas com ligação das imagens não são guardadas em RTF.
+Esta versión no se puede leer.	Esta versão não pode ser lida.
+La lista de versiones del documento está dañada.	A lista de versões do documento está danificada.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	As versões anteriores que o documento guarda só se conservam no seu próprio formato OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Não foi possível conservar as versões que o documento guarda.
+No se ha podido escribir la imagen	Não foi possível escrever a imagem
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Só se mudam as cores das imagens de pontos, como PNG ou JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	há zonas com ligação numa imagem que não se conservam: são demasiadas ou não se entendem
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Há zonas com ligação numa imagem que não se conservam: são demasiadas ou não se entendem.

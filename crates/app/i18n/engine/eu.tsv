@@ -183,7 +183,7 @@ forma antigua no visible	forma zaharra ez da ikusten
 control de cambios mostrado como aceptado	aldaketen jarraipena onartuta bezala erakusten da
 tabla flotante colocada en el texto	taula flotatzailea testuan kokatu da
 no se pudo leer una cabecera o un pie	ezin izan da goiburu edo oin bat irakurri
-las macros no se ejecutan	makroak ez dira exekutatzen
+las macros no se ejecutan; se conservan al guardar en este formato	makroak ez dira exekutatzen; formatu honetan gordetzean mantentzen dira
 número no válido: {}	zenbaki baliogabea: {}
 celda no válida: {}	gelaxka baliogabea: {}
 {} necesita un valor	{}: balio bat behar du
@@ -725,6 +725,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Taula d
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Taula dinamiko batek datuak lan-liburutik kanpotik hartzen ditu: ODSn datu normal gisa gordetzen da.
 Alguna forma de dibujo no se guarda en ODT.	Marrazki-formaren bat ez da ODTn gordetzen.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Ezabatutako paragrafo-jauziren bat ezabatu gisa markatu gabe geratzen da ODTn.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Ezabatutako testuaren barruan jasotako formatu-aldaketak ez dira ODTn gordetzen.
 Alguna forma de un grupo no se guarda en ODT.	Talde bateko formaren bat ez da ODTn gordetzen.
 Alguna forma de dibujo no se ve.	Marrazki-formaren bat ez da ikusten.
 El documento tiene demasiadas formas: algunas no se ven.	Dokumentuak forma gehiegi ditu: batzuk ez dira ikusten.
@@ -805,7 +806,7 @@ los objetos tienen que estar en el mismo texto	objektuek testu berean egon behar
 solo se agrupan formas e imágenes	formak eta irudiak soilik elkartzen dira
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	hor ezkutuko edo babestutako sekzio bat dago: erakutsi edo kendu babesa lehenik
 aquí no se puede poner una sección	hemen ezin da sekziorik jarri
-el texto está en una sección protegida	testua babestutako sekzio batean dago
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	testua babestutako sekzio batean dago: kendu babesa hemen: Txertatu > Izendun sekzioak
 esa sección ya no está	sekzio hori jada ez dago
 la sección necesita un nombre	sekzioak izen bat behar du
 la selección corta un índice o un campo: cógelo entero	hautapenak aurkibide edo eremu bat mozten du: hartu osorik
@@ -944,7 +945,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Formen i
 Alguna imagen no se pudo guardar en RTF.	Irudiren bat ezin izan da RTFn gorde.
 ese archivo no tiene estilos	fitxategi horrek ez du estilorik
 ese archivo usa una variante de formato que aquí no se lee	fitxategi horrek hemen irakurtzen ez den formatu-aldaera bat erabiltzen du
-esos estilos ya están en el documento	estilo horiek dokumentuan daude dagoeneko
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	estilo horiek dokumentuan daude dagoeneko: markatu Ordeztu aldatzeko
 la tabla no cabe en una diapositiva	taula ez da diapositiba batean sartzen
 las fórmulas se guardan como valores	formulak balio gisa gordetzen dira
 los formatos y los gráficos no se guardan	formatuak eta diagramak ez dira gordetzen
@@ -1165,3 +1166,22 @@ los cambios de formato registrados se dan por aceptados	erregistratutako formatu
 los párrafos dentro de un marco quedan en su sitio del texto	marko baten barruko paragrafoak testuko beren lekuan geratzen dira
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat hondatuta dago edo handiegia da: ez da harekin gordetzen.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen batek ez du kapsulatzea onartzen: ez da harekin gordetzen.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Esteka gehiegi dira aldi berean: itsatsi formulak edo balioak bakarrik
+Elige una opción	Aukeratu bat
+Elige una fecha	Aukeratu data bat
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ordena aldatzean, forma batzuek beste batzuk estaliko lituzkete: egin Antolatu erabiliz
+escribe el título	idatzi izenburua
+el espacio de firma ya no está en el documento	sinadura-lerroa ez dago jada dokumentuan
+el documento no tiene texto	dokumentuak ez du testurik
+no hay más capítulos	ez dago kapitulu gehiagorik
+El documento maestro ha cambiado.	Dokumentu maisua aldatu da.
+El documento no tiene texto.	Dokumentuak ez du testurik.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Irudien estekadun eremuak ez dira RTFn gordetzen.
+Esta versión no se puede leer.	Bertsio hau ezin da irakurri.
+La lista de versiones del documento está dañada.	Dokumentuaren bertsioen zerrenda hondatuta dago.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Dokumentuak gordetzen dituen aurreko bertsioak bere OpenDocument formatuan bakarrik mantentzen dira.
+Las versiones que guarda el documento no se han podido conservar.	Dokumentuak gordetzen dituen bertsioak ezin izan dira mantendu.
+No se ha podido escribir la imagen	Ezin izan da irudia idatzi
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Puntuzko irudien koloreak bakarrik aldatzen dira, hala nola PNG edo JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen.

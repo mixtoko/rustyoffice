@@ -65,7 +65,7 @@ impl Content for PasteSpecial {
         let c = &self.clipboard;
         let done = app.edit(|e, v| e.paste_special(&mut v.workbook, sheet, r, c, p)).ok_or_else(|| conditional::note(app))?;
         if let Some(v) = app.sheet_view() {
-            v.choose(done);
+            v.choose_pasted(done);
         }
         Ok(())
     }

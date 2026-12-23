@@ -17,7 +17,7 @@ static UNSAVED: AtomicBool = AtomicBool::new(false);
 /// The documents of the «Open Recent» menu, as it was last shown.
 static RECENT: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
 
-fn send(e: Event) {
+pub fn send(e: Event) {
     if let Some(em) = SENDER.get() {
         em(e);
     }
@@ -44,6 +44,29 @@ pub unsafe fn pointer_in(view: Id) -> Option<(f64, f64)> {
     }
     let p = message!(w, c"mouseLocationOutsideOfEventStream"; Point);
     Some((p.x, p.y))
+}
+
+/// Moves the window of a view, or makes it smaller, if part of it is off the screen, under the
+/// menu bar or under the Dock.
+///
+/// # Safety
+/// As in `pointer_in`.
+pub unsafe fn keep_inside(view: Id) {
+    let w = message!(view, c"window"; Id);
+    if w.is_null() {
+        return;
+    }
+    // Still hidden, it can be on none.
+    let screen = Some(message!(w, c"screen"; Id)).filter(|s| !s.is_null()).unwrap_or_else(|| message!(class(c"NSScreen"), c"mainScreen"; Id));
+    if screen.is_null() {
+        return;
+    }
+    let (now, free) = (rect(w, c"frame"), rect(screen, c"visibleFrame"));
+    let [x, y, an, al] = super::rules::inside([now.x, now.y, now.w, now.h], [free.x, free.y, free.w, free.h]);
+    let good = Rect { x, y, w: an, h: al };
+    if good != now {
+        message!(w, c"setFrame:display:", good => Rect, 0 => i8; ());
+    }
 }
 
 /// `-[NSApplicationDelegate application:openURLs:]`: Finder's "Open" and "Open With".

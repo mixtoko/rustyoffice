@@ -288,9 +288,9 @@ fn tracked_changes_of_format() {
     let d = part(&d, "word/document.xml");
     has(&d, &[ANA, "<w:rPr></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">one two</w:t>", "<w:i/><w:iCs/></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">three</w:t>"]);
     has(&d, &["<w:jc w:val=\"center\"/>", "<w:pPr><w:pStyle w:val=\"Q", "<w:jc w:val=\"right\"/></w:pPr></w:pPrChange></w:pPr>"]);
-    // In a deletion there is no format to change, and a field is not cut in the middle.
+    // In a deletion there is no place for it, and a field is not cut in the middle.
     let (_, d, w) = body(&format!(r#"<w:p><w:del w:id="3" {ANA}><w:r><w:rPr><w:b/><w:rPrChange w:id="1" {ANA}><w:rPr/></w:rPrChange></w:rPr><w:delText>gone</w:delText></w:r></w:del></w:p>"#));
-    assert!(d.contains("<w:delText") && !d.contains("rPrChange") && w.is_empty());
+    assert!(d.contains("<w:delText") && !d.contains("rPrChange") && w.len() == 1, "{w:?}");
     // Those of a mark, a table or a section are told.
     for x in [format!("<w:p><w:pPr><w:rPr><w:b/><w:rPrChange {ANA}/></w:rPr></w:pPr></w:p>"), format!("<w:tbl><w:tblPr><w:tblPrChange {ANA}/></w:tblPr>{CELLS}</w:tbl><w:p/>"), format!("<w:p/><w:sectPr><w:sectPrChange {ANA}/></w:sectPr>")] {
         assert_eq!(body(&x).2, [super::docx_read::FORMAT_CHANGES], "{x}");
@@ -386,4 +386,27 @@ fn a_section_that_ends_the_document() {
         // With the settings of one more section, that one has its paragraph.
         assert!(d.contains("two") && d.matches("<w:p>").count() + d.matches("<w:p ").count() == if after.is_empty() { 2 } else { 3 }, "{d}");
     }
+}
+
+/// What was changed of the format of deleted text has no place in ODF: it is said, and only then.
+#[test]
+fn a_change_of_format_in_deleted_text_is_said() {
+    let who = "w:id=\"1\" w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"";
+    let format = format!("<w:rPr><w:b/><w:rPrChange {who}><w:rPr/></w:rPrChange></w:rPr>");
+    let said = |b: &str| {
+        let (c, _, w) = body(b);
+        (c.matches("<text:format-change").count(), w.iter().any(|w| w.contains("cambios de formato")))
+    };
+    let del = |pr: &str| format!("<w:del {who}><w:r>{pr}<w:delText>gone</w:delText></w:r></w:del>");
+    assert_eq!(said(&format!("<w:p><w:r>{format}<w:t>one</w:t></w:r>{}</w:p>", del(""))), (1, false));
+    assert_eq!(said(&format!("<w:p><w:r><w:t>one</w:t></w:r>{}</w:p>", del(&format))), (0, true));
+    let before = format!("<w:pPrChange {who}><w:pPr/></w:pPrChange>");
+    let deleted = format!("<w:rPr><w:del {who}/></w:rPr>");
+    let two = |a: &str, b: &str| format!("<w:p><w:pPr><w:jc w:val=\"center\"/>{a}</w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val=\"center\"/>{b}</w:pPr><w:r><w:t>two</w:t></w:r></w:p>");
+    assert_eq!(said(&two(&before, &before)), (2, false));
+    assert_eq!(said(&two(&(deleted.clone() + &before), "")), (1, false));
+    assert_eq!(said(&two(&deleted, &before)), (1, false));
+    let table = |row: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr>{row}<w:tc>{}</w:tc></w:tr></w:tbl><w:p/>", format_args!("<w:p><w:r>{format}<w:t>one</w:t></w:r></w:p>"));
+    assert_eq!(said(&table("")), (1, false));
+    assert!(said(&table(&format!("<w:trPr><w:del {who}/></w:trPr>"))).1);
 }

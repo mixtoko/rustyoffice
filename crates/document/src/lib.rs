@@ -410,6 +410,11 @@ impl RunContent {
     }
 }
 impl Paragraph {
+    /// The marker of a list item. One that shows nothing is not of a list: LibreOffice gives all its
+    /// headings a numbering without numbers.
+    pub fn list_mark(&self) -> Option<&Mark> {
+        self.mark.as_ref().filter(|m| self.prop.num.is_some() && !m.text.trim().is_empty())
+    }
     /// The place itself in `logical`, or the nearest one before it that is not inside a letter nor
     /// past the end.
     pub fn whole_letters(&self, i: usize) -> usize {
@@ -633,8 +638,15 @@ pub struct Object {
     /// What it asks for around its box if it goes in the line, as for a shadow: top, right, bottom
     /// and left.
     pub around: [f32; 4],
+    /// Areas of a picture with a link.
+    pub map: Option<Box<ooxml::image_map::ImageMap>>,
 }
 impl Object {
+    /// Where those areas are in its box, in the order to look, and where they lead.
+    pub fn areas(&self) -> Vec<([f32; 4], Arc<str>)> {
+        let flip = if let Drawing::Placed(_, _, f) = &self.drawing { [f.0, f.1] } else { [false; 2] };
+        self.map.as_ref().map_or(vec![], |m| m.links(self.width, self.height, self.drawing.turn(), flip))
+    }
     /// The room it takes in the line beyond its box: top, right, bottom and left.
     pub fn room(&self) -> [f32; 4] {
         let (x, y) = self.overhang();

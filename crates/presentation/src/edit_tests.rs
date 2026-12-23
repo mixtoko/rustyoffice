@@ -407,3 +407,38 @@ fn what_changes_nothing_is_not_a_change() {
     e.z_order(0, &[id], true).unwrap();
     assert!(e.can().1);
 }
+
+#[test]
+fn macros_are_said_not_to_run_and_kept() {
+    let mut q = Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    q.set("ppt/vbaProject.bin", vec![1; 9]);
+    let b = q.write().unwrap();
+    assert_eq!(reread(b.clone()).warnings, ["las macros no se ejecutan; se conservan al guardar en este formato"]);
+    let mut e = Editor::new(b).unwrap();
+    write(&mut e, 0, "hola");
+    assert_eq!(part_bytes(&e.bytes().unwrap(), "ppt/vbaProject.bin"), vec![1; 9]);
+}
+fn part_bytes(b: &[u8], n: &str) -> Vec<u8> {
+    Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()
+}
+
+/// What can be undone has a limit by its size and by its number, and a change made of several goes
+/// on being one when it is reached.
+#[test]
+fn undo_is_limited_and_groups_are_still_one() {
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    let moved = |e: &mut Editor, i: usize| e.set_boxes(0, &[(id, [10., 10. + i as f32, 50., 50.])]);
+    (1..600).for_each(|i| moved(&mut e, i).unwrap());
+    assert_eq!(e.done.len(), 500);
+    let place = |e: &mut Editor| e.draw(0, &mut Fonts::default()).unwrap().1.into_iter().find(|x| x.id == id).unwrap().bbox[1];
+    e.group(|e| (700..710).try_for_each(|i| moved(e, i))).unwrap();
+    assert_eq!((e.done.len(), place(&mut e)), (500, 719.));
+    assert!(e.undo(false));
+    assert_eq!(place(&mut e), 609.);
+    assert!(e.undo(true));
+    let each = e.done[200].weight;
+    assert!(each > 1000, "{each}");
+    e.forget_old_steps(each * 10);
+    assert!((9..=12).contains(&e.done.len()), "{}", e.done.len());
+}

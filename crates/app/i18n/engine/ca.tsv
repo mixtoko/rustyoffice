@@ -187,7 +187,7 @@ forma antigua no visible	forma antiga que no es veu
 control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
 tabla flotante colocada en el texto	taula flotant posada al text
 no se pudo leer una cabecera o un pie	no s'ha pogut llegir una capçalera o un peu de pàgina
-las macros no se ejecutan	les macros no s'executen
+las macros no se ejecutan; se conservan al guardar en este formato	les macros no s'executen; es conserven en desar en aquest format
 número no válido: {}	número no vàlid: {}
 celda no válida: {}	cel·la no vàlida: {}
 {} necesita un valor	{} necessita un valor
@@ -741,6 +741,7 @@ Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Una tau
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Una taula dinàmica pren les dades de fora del llibre: en ODS es guarda com a dades normals.
 Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda en ODT.
 Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algun salt de paràgraf suprimit queda a l'ODT sense marcar com a suprimit.
+Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.	Els canvis de format registrats dins de text suprimit no es desen a l'ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
@@ -822,7 +823,7 @@ los objetos tienen que estar en el mismo texto	els objectes han de ser al mateix
 solo se agrupan formas e imágenes	només s’agrupen formes i imatges
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aquí hi ha una secció amagada o protegida: mostreu-la o desprotegiu-la abans
 aquí no se puede poner una sección	aquí no es pot posar una secció
-el texto está en una sección protegida	el text és en una secció protegida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	el text és en una secció protegida: traieu la protecció a Insereix > Seccions amb nom
 esa sección ya no está	aquesta secció ja no hi és
 la sección necesita un nombre	la secció necessita un nom
 la selección corta un índice o un campo: cógelo entero	la selecció talla un índex o un camp: agafeu-lo sencer
@@ -967,7 +968,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Els empl
 Alguna imagen no se pudo guardar en RTF.	Alguna imatge no s'ha pogut desar en RTF.
 ese archivo no tiene estilos	aquest fitxer no té estils
 ese archivo usa una variante de formato que aquí no se lee	aquest fitxer usa una variant de format que ací no es llig
-esos estilos ya están en el documento	aquests estils ja són al document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	aquests estils ja són al document: marqueu Substitueix per canviar-los
 no hay nada que borrar	no hi ha res per a esborrar
 escribe el texto que hay que censurar	escriu el text que cal censurar
 selecciona lo que hay que censurar	selecciona el que cal censurar
@@ -1185,3 +1186,22 @@ los cambios de formato registrados se dan por aceptados	els canvis de format reg
 los párrafos dentro de un marco quedan en su sitio del texto	els paràgrafs dins d'un marc queden al seu lloc del text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Alguna lletra que el document porta dins està malmesa o és massa gran: no s'hi desa.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Alguna lletra que el document porta dins no permet anar incrustada: no s'hi desa.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Són massa enllaços d'una vegada: enganxa només les fórmules o els valors
+Elige una opción	Trieu una opció
+Elige una fecha	Trieu una data
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	en canviar l'ordre, unes formes en taparien d'altres: feu-ho amb Organitza
+escribe el título	escriviu el títol
+el espacio de firma ya no está en el documento	la línia de signatura ja no és al document
+el documento no tiene texto	el document no té text
+no hay más capítulos	no hi ha més capítols
+El documento maestro ha cambiado.	El document mestre ha canviat.
+El documento no tiene texto.	El document no té text.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Les zones amb enllaç de les imatges no es desen en RTF.
+Esta versión no se puede leer.	Aquesta versió no es pot llegir.
+La lista de versiones del documento está dañada.	La llista de versions del document està malmesa.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Les versions anteriors que desa el document només es conserven en el seu mateix format d'OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Les versions que desa el document no s'han pogut conservar.
+No se ha podido escribir la imagen	No s'ha pogut escriure la imatge
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Només es canvien els colors de les imatges de punts, com les PNG o les JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen.

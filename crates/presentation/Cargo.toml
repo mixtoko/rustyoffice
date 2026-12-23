@@ -5,6 +5,7 @@ edition.workspace=true
 license.workspace=true
 repository.workspace=true
 [dependencies]
+accessibility.workspace=true
 ooxml.workspace=true
 search.workspace=true
 render.workspace=true

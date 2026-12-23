@@ -10,7 +10,13 @@ impl App {
         }
         let tab = self.layout_tab();
         if index {
-            let fields = vec![("Título", Value::Text(TextField::new(crate::lang::tr("Índice alfabético")))), ("Separadores alfabéticos", Value::Check(true))];
+            let now = match self.view() {
+                Some(View::Word(v)) => v.editor().and_then(|e| Some((e.alphabetical_index_title(), e.alphabetical_index_letters()?))),
+                _ => None,
+            };
+            // What the index there is has now, not to undo it on accepting.
+            let (title, letters) = now.map_or_else(|| (crate::lang::tr("Índice alfabético").to_string(), true), |(t, l)| (t.unwrap_or_default(), l));
+            let fields = vec![("Título", Value::Text(TextField::new(&title))), ("Separadores alfabéticos", Value::Check(letters))];
             return self.open_layout_dialog(Dialog::new("Índice alfabético", Target::AlphabeticalIndex, fields, tab));
         }
         let chosen = match self.view() {

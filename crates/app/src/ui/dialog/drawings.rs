@@ -124,6 +124,9 @@ impl App {
                 }
                 n.fill = v.color(3);
                 n.color = v.color(6).unwrap_or(0);
+                if let Some(w) = n.warp.as_mut().filter(|_| n.color != s.color) {
+                    w.fill = Some((n.color, n.color));
+                }
                 n.size = (v.number(7)? as f32).clamp(1., 400.);
                 (n.bold, n.italic) = (v.on(8), v.on(9));
                 (n.across, n.down) = (PLACES[v.choice(10).min(2)], PLACES[v.choice(11).min(2)]);

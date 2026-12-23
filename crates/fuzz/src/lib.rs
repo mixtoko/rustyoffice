@@ -154,6 +154,23 @@ mod tests {
     fn typing() {
         quick(Target::Typing, 60);
     }
+    /// A few steps of a day with the program open, with each kind of document.
+    #[cfg(feature = "typing")]
+    #[test]
+    fn short_days() {
+        struct Nobody;
+        impl rustyoffice::typing::Watch for Nobody {
+            fn begin(&mut self) {}
+            fn end(&mut self, _: &str) {}
+            fn look(&mut self, _: usize, _: &str) {}
+        }
+        for ext in ["docx", "odt", "xlsx", "ods", "pptx", "odp", "odg"] {
+            let home = crate::targets::Home::new();
+            let p = rustyoffice::typing::Plan { ext: ext.into(), seed: 5, steps: 60, every: 20, menus: false, only: None };
+            rustyoffice::typing::Typist::default().day(&p, &home.0, &mut Nobody);
+            let _ = std::fs::remove_dir_all(&home.0);
+        }
+    }
     #[cfg(feature = "typing")]
     #[test]
     fn convert() {

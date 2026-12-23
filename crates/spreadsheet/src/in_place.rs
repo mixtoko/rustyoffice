@@ -1,8 +1,9 @@
 //! Changes that move cells or rename what formulas read, made in the workbook itself.
 //!
-//! The parts of the package are always fixed (see `structure`), and what is in them besides the cells is
-//! read again. The cells are not: reading them takes longer than all the rest together. What is done to
-//! them in their part is done here to the ones there are, and when in doubt they are read again.
+//! What is in the parts of the package besides the cells is always fixed (see `structure`) and read again.
+//! The cells are not: reading them takes longer than all the rest together. What would be done to them in
+//! their part is done here to the ones there are, and when in doubt they are read again. Their part is
+//! written when it is needed (see `later`).
 //!
 //! A sheet that is not in its part yet, as one made from a CSV, has nothing else to fix nor to read.
 use crate::edit::{Axis2, Editor, R};
@@ -67,9 +68,9 @@ impl Editor {
     }
 }
 
-/// Whether `operate` leaves the cells of a sheet as reading its part, `s`, would after the same
-/// operation. `own`: it is the sheet whose rows or columns move.
-pub(crate) fn can(l: &Workbook, i: usize, own: bool, op: &Op, s: &str) -> bool {
+/// Whether `operate` leaves the cells of a sheet as reading its part would after the same operation.
+/// `own`: it is the sheet whose rows or columns move. `says_height`: its part says how tall a row is.
+pub(crate) fn can(l: &Workbook, i: usize, own: bool, op: &Op, says_height: &dyn Fn(u32) -> bool) -> bool {
     let h = &l.sheets[i];
     if h.truncated || own && op.moves() && !h.data_tables.is_empty() {
         return false;
@@ -103,11 +104,11 @@ pub(crate) fn can(l: &Workbook, i: usize, own: bool, op: &Op, s: &str) -> bool {
         rows.extend(h.merged.iter().filter(|m| m.f0 < m.f1 && move_range(**m, op).is_some_and(|r| r.f0 == r.f1)).flat_map(|m| [m.f0, m.f1]).take(MAX_DOUBTS + 1));
     }
     rows.dedup();
-    rows.len() <= MAX_DOUBTS && rows.iter().all(|f| says_height(s, *f))
+    rows.len() <= MAX_DOUBTS && rows.iter().all(|f| says_height(*f))
 }
 const MAX_DOUBTS: usize = 50;
 /// The part says how tall that row is.
-fn says_height(s: &str, f: u32) -> bool {
+pub(crate) fn says_height(s: &str, f: u32) -> bool {
     let r = format!("row r=\"{}\"", f + 1);
     s.find(&r).and_then(|i| s[i..].split('>').next()).is_some_and(|t| crate::chunks::attributes(&t[3..]).any(|a| a.0 == "ht"))
 }

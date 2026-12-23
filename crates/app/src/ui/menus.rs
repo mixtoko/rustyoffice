@@ -161,6 +161,8 @@ pub(super) fn find(k: Kind, path: &str) -> Option<(Go, Action, String)> {
 pub(super) fn opens_menu(a: Action) -> bool {
     match a {
         Action::Menus(g) => g != Go::Quit,
+        // The charts of a pivot table.
+        Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::Table(3 | 4))) => true,
         Action::RecentMenu(_) | Action::FontsMenu | Action::MenuColor(_) | Action::MenuSize => false,
         _ => {
             let s = format!("{a:?}");
@@ -379,6 +381,7 @@ impl App {
             Action::Theme => (Some(self.dark), true),
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
+            Action::Shared(shared::Cmd::ImageMap | shared::Cmd::Recolor) => (None, self.look_chosen()),
             Action::Impress(impress::Op::Extra(impress::OpX::MediaOptions)) => (None, self.clip_chosen()),
             Action::Notes => (Some(matches!(self.view(), Some(View::Slides(v)) if !v.without_notes)), true),
             Action::Data(data::DataAction::Tool(data_tools::Tool::BreakView)) => (Some(self.sheet_view().is_some_and(|v| v.overlay.breaks)), true),
@@ -663,4 +666,21 @@ pub(super) fn outline(k: Kind) -> Vec<(&'static str, Vec<Entry>)> {
         o
     }
     table::bar(k).iter().map(|t| (t.0.text(), entries(t.1))).collect()
+}
+
+/// Every order of the menus of an app, with its name in Spanish.
+#[cfg(feature = "typing")]
+pub(super) fn every(k: Kind) -> Vec<(String, Action)> {
+    fn of(v: &[Row], o: &mut Vec<(String, Action)>) {
+        for r in v {
+            match *r {
+                Do(s, a) | Own(s, a) | Always(s, _, a) => o.push((s.into(), a)),
+                Sub(_, v, _) => of(v, o),
+                Line | Rest => {}
+            }
+        }
+    }
+    let mut o = vec![];
+    table::bar(k).iter().for_each(|t| of(t.1, &mut o));
+    o
 }
