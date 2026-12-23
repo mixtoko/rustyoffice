@@ -310,10 +310,12 @@ impl Engine<'_> {
                     v.push(loose(Kind::ColumnBreak, &t.prop, c, true))
                 }
                 RunContent::PageNum => {
+                    self.by_page = true;
                     let s = self.page_num.clone();
                     self.text(&s, &t.prop, source, &mut v)
                 }
                 RunContent::PageCount => {
+                    self.by_page = true;
                     self.uses_total |= self.in_body;
                     self.shows_total = true;
                     let s = self.total.to_string();
