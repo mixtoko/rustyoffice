@@ -23,7 +23,8 @@ fn cell(b: &mut Bench, r: u32, c: u32) -> String {
         }
     };
     let data = b.app.object_at(b.app.current, place).unwrap().1.unwrap();
-    let Inside::Document(x, _) = content(data) else { panic!() };
+    let Inside::Document(x, f) = content(data) else { panic!() };
+    let x = if f.is_odf() { odf::sheets::to_xlsx(&x).unwrap().bytes } else { x };
     let mut q = ooxml::Package::from_bytes(x).unwrap();
     let l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let h = l.sheets[0].clone();
@@ -302,8 +303,7 @@ fn from_a_format_to_the_other_and_back() {
             b.app.open(p.clone());
             b.wait();
             b.paint();
-            eprintln!("{name} {:?} {} {:?}", b.app.current, note(&b), b.app.tabs.iter().map(|t| (t.path.clone(), t.is_loading, std::mem::discriminant(&t.view))).collect::<Vec<_>>());
-            for x in ooxml::Package::open(&p).unwrap().names() { eprintln!("  {x}"); }
+            assert!(b.app.can_edit(), "{name}: {}", note(&b));
             assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 1, 0)), ("Pan".into(), "42".into()), "{name}");
             let mut q = ooxml::Package::open(&p).unwrap();
             if name == odf {
