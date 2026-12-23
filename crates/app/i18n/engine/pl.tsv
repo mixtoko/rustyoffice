@@ -1024,7 +1024,16 @@ usa una función que no se conoce aquí	używa funkcji, która nie jest tu znana
 Una tabla dinámica admite 256 valores como mucho	Tabela przestawna przyjmuje najwyżej 256 wartości
 tiene más de 256 valores	ma więcej niż 256 wartości
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Niektórych obrazów z nagłówków nie zapisano: razem zajmują zbyt dużo miejsca.
+El espacio entre las celdas de una tabla no se guarda en ODT.	Odstęp między komórkami tabeli nie jest zapisywany w ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabele otoczone tekstem są zapisywane na swoim miejscu w tekście, bez otaczania.
+Los cambios de formato registrados se guardan ya aceptados.	Śledzone zmiany formatowania są zapisywane jako już zaakceptowane.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Pola, których format nie ma, są zapisywane jako tekst, który pokazują.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formuły, które nie są same w komórce, są zapisywane w ODT jako ich wynik.
+El espacio entre las celdas de una tabla no se guarda en RTF.	Odstęp między komórkami tabeli nie jest zapisywany w RTF.
 algunas transiciones se cambian por un fundido	niektóre przejścia są zastępowane zanikaniem
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	niektóre efekty zostają utracone (odbicia, skosy, cienie wewnętrzne lub obrazy dwutonowe)
 las líneas diagonales de las celdas se pierden	ukośne linie komórek zostają utracone
 hay imágenes que no se muestran: entre todas ocupan demasiado	niektóre obrazy nie są pokazywane: razem zajmują zbyt dużo miejsca
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Desenie i gradienty komórek są zapisywane w ODS jako jednolity kolor.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane w ODS jako ikony z ich zestawu.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	To, co wolno robić w chronionym arkuszu, jest zapisywane w ODS tylko częściowo: bez sortowania, formatowania i zakresów z uprawnieniami.

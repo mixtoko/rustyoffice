@@ -14,6 +14,7 @@ mod shapes;
 pub mod overlay;
 pub mod spelling;
 pub mod slicers;
+mod controls;
 pub mod timelines;
 mod split;
 mod multi;
@@ -71,6 +72,8 @@ pub struct SheetView {
     pub outline_buttons: Vec<(Rect, OutlineButton)>,
     /// Images and charts in view.
     bboxes: Vec<(Rect, usize)>,
+    /// The controls in view that take a click.
+    control_boxes: Vec<(Rect, usize)>,
     /// The selected one.
     pub selected: Option<usize>,
     /// Where it would land when released.
@@ -156,7 +159,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -488,6 +491,7 @@ impl SheetView {
         self.spell.start();
         self.buttons.clear();
         self.bboxes.clear();
+        self.control_boxes.clear();
         if self.effects.len() > 100_000 {
             self.effects.clear();
         }
@@ -797,6 +801,24 @@ impl SheetView {
                     o.push(Command::Rect { x: x + w - HANDLE_SIZE / 2. - 1., y: y + hh - HANDLE_SIZE / 2. - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
                     o.push(Command::Rect { x: x + w - HANDLE_SIZE / 2., y: y + hh - HANDLE_SIZE / 2., w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
                 }
+            }
+        }
+        for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
+            let a = spreadsheet::controls::anchor(c);
+            let ((a, b), (c0, d)) = (ends(a, h, false), ends(a, h, true));
+            let (x, y) = (xd(a), yd(c0));
+            let (w, hh) = (xd(b) - x, yd(d) - y);
+            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 2. || hh < 2. {
+                continue;
+            }
+            let k0 = o.len();
+            self.paint_control(k, c, [x, y, w, hh], z, f, o);
+            if h.rtl {
+                mirror::commands(&mut o[k0..], [x, y, w, hh]);
+            }
+            use spreadsheet::controls::Kind as What;
+            if !paper && matches!(c.kind, What::Check | What::Radio | What::Button) {
+                self.control_boxes.push(([x, y, w, hh], k));
             }
         }
         if paper {

@@ -70,7 +70,10 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 let v = |i: usize, d: Emu| cm((clip[i] * d as f64).round() as Emu);
                 let _ = write!(g, " fo:clip=\"rect({}, {}, {}, {})\"", v(1, *hh), v(2, *w), v(3, *hh), v(0, *w));
             }
-            g += &f.look.seen.odf();
+            g += &super::super::look::odf_style(&f.look, true);
+            if f.bbox.fh || f.bbox.fv {
+                g += &mirror(&f.bbox);
+            }
             let st = h.style(&g, "", top, false);
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{description}</draw:frame>", position(&f.bbox), xml_escape(path));
         }
@@ -84,11 +87,12 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
         k => {
             // The insets that OOXML supposes; ODF has none.
             let margins = f.text.as_ref().map(|t| t.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]));
-            let body = Body { margins, anchor: f.text.as_ref().and_then(|t| t.anchor).or(Some(TextAnchor::Top)), ..f.text.clone().unwrap_or_default() };
+            let body = Body { margins, anchor: f.text.as_ref().and_then(|t| t.anchor).or(Some(TextAnchor::Top)), ..f.text.as_deref().cloned().unwrap_or_default() };
             let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
             let warp = body.warp.is_some();
             g += if warp { " draw:textarea-horizontal-align=\"center\"" } else { " draw:textarea-horizontal-align=\"justify\"" };
             g += &body_attrs(&body, false);
+            g += &super::super::look::odf_style(&f.look, false);
             // Without it LibreOffice shrinks the shape to the text.
             if !matches!(body.fitting, Some(Wrap::Shape)) {
                 let [l, t, r, b] = area(&f.kind).map(|v| v as f64);
@@ -110,7 +114,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 Kind::Connector(p) => Shape { kind: Kind::Geom { prst: p.clone(), aj: vec![] }, ..f.clone() },
                 _ => f.clone(),
             };
-            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}</draw:custom-shape>", position(&f.bbox), text.as_deref().unwrap_or("<text:p/>"), geometry_in_text(&as_shape, text.is_some()));
+            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}</draw:custom-shape>", position(&Rect { rot: super::super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv), ..f.bbox }), text.as_deref().unwrap_or("<text:p/>"), geometry_in_text(&as_shape, text.is_some()));
         }
     }
 }

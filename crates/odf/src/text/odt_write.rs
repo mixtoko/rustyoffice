@@ -11,6 +11,8 @@ const INDEX_LINK: &str = " text:style-name=\"Index_20_Link\" text:visited-style-
 
 mod shapes;
 
+/// The line between columns.
+const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
@@ -164,6 +166,12 @@ struct OdtWriter<'a> {
     indents: Indents,
     /// The style of the paragraphs that name none.
     standard: Option<String>,
+    /// Whether some number has a format of its own, by the mark of its paragraph.
+    marks: bool,
+    /// What the styles give the text, all together.
+    said: HashMap<String, std::rc::Rc<PropC>>,
+    by_id: HashMap<&'a str, &'a Style>,
+    cites: super::references::Around,
 }
 
 /// How the styles of the numbers of the lists are called, which are not of the document.
@@ -172,7 +180,7 @@ pub const LABEL: &str = "Number_5f_label_5f_";
 /// The rules by which LibreOffice lays the text out: those the document had or, if it is from
 /// Word, Word's. All are
 /// said: with only some, the others are taken as in its oldest files.
-fn settings(d: &Doc) -> String {
+fn settings(d: &Doc, marks: bool) -> String {
     let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break)];
     let mut o = String::new();
     let mut put = |k: &str, v: bool| {
@@ -180,9 +188,12 @@ fn settings(d: &Doc) -> String {
     };
     own.into_iter().for_each(|(k, v)| put(k, v));
     if !d.rules.is_empty() {
-        d.rules.iter().for_each(|(k, v)| put(k, *v));
+        d.rules.iter().for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
+        if marks && !d.rules.iter().any(|r| r.0 == super::marks::RULE) {
+            put(super::marks::RULE, true);
+        }
     } else {
-        super::model::RULES.iter().for_each(|r| put(r.0, if r.0 == "ContinuousEndnotes" && d.endnotes_apart { false } else if d.add_spacing { r.2 } else { r.1 }));
+        super::model::RULES.iter().for_each(|r| put(r.0, if r.0 == "ContinuousEndnotes" && d.endnotes_apart { false } else if d.add_spacing { r.2 || marks && r.0 == super::marks::RULE } else { r.1 }));
     }
     o
 }
@@ -231,6 +242,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         area: (481.9, 728.5),
         indents: Indents::new(d, To::Odf),
         standard: None,
+        marks: false,
+        said: HashMap::new(),
+        by_id: d.by_id(),
+        cites: super::references::Around::of(d),
     };
     e.assign_names();
     e.standard = d.styles.iter().find(|s| e.name(&s.id) == "Standard").map(|s| s.id.clone());
@@ -278,7 +293,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             b = p + &b;
         }
         if columns {
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\"{}>{}</style:columns></style:section-properties>", s.page.columns, column_gap(&s.page), super::typography::odt_columns_xml(&s.page)));
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns></style:section-properties>", s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
             let name = match whole {
                 Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
                 None => {
@@ -300,11 +315,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
         common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
     }
-    if d.citation_style == ooxml::bibliography::Style::Ieee {
-        common_styles.push_str(super::references::NUMBERED);
-    }
+    common_styles.push_str(&e.cites.configuration(d));
     let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
-    let changes = if e.changes.is_empty() { String::new() } else { format!("<text:tracked-changes text:track-changes=\"false\">{}</text:tracked-changes>", e.changes) };
+    let changes = if e.changes.is_empty() && !d.recording { String::new() } else { format!("<text:tracked-changes{}>{}</text:tracked-changes>", if d.recording { "" } else { " text:track-changes=\"false\"" }, e.changes) };
     let changes = if e.sequences.is_empty() {
         changes
     } else {
@@ -321,13 +334,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         e.autos_s.xml
     );
     let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");
-    if let Some(t) = &d.title {
-        let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
-    }
-    if let Some(t) = &d.author {
-        let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
-    }
-    meta.push_str(&super::user_fields::odf_properties(d));
+    meta.push_str(&super::properties::meta(d));
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
     // LibreOffice passes over it; opened here again, the citations are still left as they are.
@@ -338,7 +345,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     });
     let settings = format!(
         "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
-        settings(d) + protect + &cited
+        settings(d, e.marks) + protect + &cited
     );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
@@ -515,30 +522,8 @@ impl OdtWriter<'_> {
                 let _ = write!(o, " style:country-complex=\"{}\"", xml_escape(b));
             }
         }
-        if let Some(u) = c.underline {
-            let (style, extra) = match u {
-                Sub::No => ("none", ""),
-                Sub::Simple => ("solid", ""),
-                Sub::Double => ("solid", " style:text-underline-type=\"double\""),
-                Sub::Thick => ("solid", " style:text-underline-width=\"bold\""),
-                Sub::Points => ("dotted", ""),
-                Sub::Dashed => ("dash", ""),
-                Sub::Wave => ("wave", ""),
-                Sub::Words => ("solid", " style:text-underline-mode=\"skip-white-space\""),
-            };
-            let _ = write!(o, " style:text-underline-style=\"{style}\"{extra}");
-            if u != Sub::No {
-                match c.underline_color.as_deref().filter(|k| *k != "auto") {
-                    Some(k) => {
-                        let _ = write!(o, " style:text-underline-color=\"#{}\"", xml_escape(k));
-                    }
-                    None => o.push_str(" style:text-underline-color=\"font-color\""),
-                }
-                if u != Sub::Thick {
-                    o.push_str(" style:text-underline-width=\"auto\"");
-                }
-            }
-        }
+        super::looks::underline_odf(c, &mut o);
+        super::looks::to_odf(c, &mut o);
         match c.strike {
             Some(0) => o.push_str(" style:text-line-through-style=\"none\""),
             Some(2) => o.push_str(" style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""),
@@ -682,6 +667,7 @@ impl OdtWriter<'_> {
                     TabKind::Center => "center",
                     TabKind::Right => "right",
                     TabKind::Decimal => "char\" style:char=\",",
+                    TabKind::Clear => continue,
                 };
                 let _ = write!(children, "<style:tab-stop style:position=\"{}\" style:type=\"{kind}\"", pt(x.pos));
                 if let Some(r) = x.fill {
@@ -732,10 +718,10 @@ impl OdtWriter<'_> {
             let visible = visible.unwrap_or_else(|| s.name.clone());
             let family = if s.kind == StyleKind::Paragraph { "paragraph" } else { "text" };
             let _ = write!(o, "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"{family}\"", xml_escape(&n), xml_escape(&visible));
-            if let Some(p) = s.parent.as_deref().filter(|p| d.style(p).is_some_and(|x| x.kind == s.kind)) {
+            if let Some(p) = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)) {
                 let _ = write!(o, " style:parent-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
-            if let Some(p) = s.next.as_deref().filter(|p| d.style(p).is_some()) {
+            if let Some(p) = s.next.as_deref().filter(|p| self.by_id.contains_key(p)) {
                 let _ = write!(o, " style:next-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
             if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
@@ -783,7 +769,7 @@ impl OdtWriter<'_> {
         o.push_str(&super::typography::odt_line_numbering_xml(d));
         for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
             let more = super::references::odt_note_rules(n, k == 1);
-            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-format=\"{}\" text:start-value=\"{}\"{more}/>", odf_format(&n.format).unwrap_or("1"), n.start.max(1) - 1);
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { "decimal" } else { &n.format }), n.start.max(1) - 1);
         }
         o
     }
@@ -820,14 +806,6 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\">{props}{tp}</text:list-level-style-bullet>", xml_escape(&c));
                 continue;
             }
-            let fmt = match n.format {
-                NumFormat::Decimal | NumFormat::DecimalZero => "1",
-                NumFormat::LowerLetter => "a",
-                NumFormat::UpperLetter => "A",
-                NumFormat::RomanLower => "i",
-                NumFormat::RomanUpper => "I",
-                NumFormat::Bullet | NumFormat::Nothing => "",
-            };
             // `%1.%2.` → prefix, displayed levels and suffix.
             let t = &n.text;
             let (pre, suf, show) = match (t.find('%'), t.rfind('%')) {
@@ -838,7 +816,11 @@ impl OdtWriter<'_> {
                 _ => (t.as_str(), "", 1),
             };
             let tag = if outline { "text:outline-level-style" } else { "text:list-level-style-number" };
-            let _ = write!(o, "<{tag} text:level=\"{level}\"{style} style:num-prefix=\"{}\" style:num-suffix=\"{}\" style:num-format=\"{fmt}\"", xml_escape(pre), xml_escape(suf));
+            let _ = write!(o, "<{tag} text:level=\"{level}\"{style} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(pre), xml_escape(suf), super::looks::odf_number_attr(n.format.word()));
+            // ODF only knows points between the numbers.
+            if show > 1 {
+                let _ = write!(o, " loext:num-list-format=\"{}\"", xml_escape(&super::looks::list_format(t)));
+            }
             if show > 1 {
                 let _ = write!(o, " text:display-levels=\"{}\"", show.min(level));
             }
@@ -858,6 +840,8 @@ impl OdtWriter<'_> {
         if let Some((_, n)) = self.master_pages.iter().find(|(x, _)| *x == key) {
             return n.clone();
         }
+        // The page that starts in an odd or an even one, and the one that goes on after it.
+        let follows = p.side.map(|_| self.master_page_of(&Page { side: None, ..p.clone() }, pages, master_pages));
         let i = self.master_pages.len() + 1;
         // The name it had. Two that are no longer alike cannot share it.
         let wanted = p.style_name.clone().unwrap_or_else(|| if i == 1 { "Standard".into() } else { format!("Pagina{i}") });
@@ -875,16 +859,25 @@ impl OdtWriter<'_> {
         let bottom = if footer { p.footer_dist.min(m[2]) } else { m[2] };
         // A border sits between the margin and the text: ODF's margin ends where it starts.
         let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.whole());
-        let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
-        let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
+        let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] + p.gutter - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
+        let usage = match p.side {
+            Some(true) => " style:page-usage=\"right\"",
+            Some(false) => " style:page-usage=\"left\"",
+            None if self.d.mirrored => " style:page-usage=\"mirrored\"",
+            None => "",
+        };
+        let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.background {
             let _ = write!(pages, " fo:background-color=\"#{f}\"");
+        }
+        if p.gutter > 0. {
+            let _ = write!(pages, " loext:margin-gutter=\"{}\"", pt(p.gutter));
         }
         if p.rtl {
             pages.push_str(" style:writing-mode=\"rl-tb\"");
         }
-        if let Some(f) = p.page_num_format.as_deref().and_then(odf_format) {
-            let _ = write!(pages, " style:num-format=\"{f}\"");
+        if let Some(f) = p.page_num_format.as_deref() {
+            pages.push_str(&super::looks::odf_number_attr(f));
         }
         for (k, side) in ["top", "bottom", "left", "right"].iter().enumerate() {
             if let Some(b) = &p.borders[k] {
@@ -895,7 +888,7 @@ impl OdtWriter<'_> {
         if p.columns > 1 {
             let _ = write!(pages, "<style:columns fo:column-count=\"{}\"{}>", p.columns, column_gap(p));
             if p.col_separator {
-                pages.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
+                pages.push_str(SEPARATOR);
             }
             pages.push_str(&super::typography::odt_columns_xml(p));
             pages.push_str("</style:columns>");
@@ -912,10 +905,10 @@ impl OdtWriter<'_> {
             let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"0pt\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt((m[2] - bottom).max(0.)));
         }
         pages.push_str("</style:page-layout>");
-        let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\">", xml_escape(&name));
+        let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
         let before = self.in_styles;
         self.in_styles = true;
-        self.area = ((p.width - m[1] - m[3]).max(1.), (p.height - m[0] - m[2]).max(1.));
+        self.area = (p.text_width().max(1.), (p.height - m[0] - m[2]).max(1.));
         for (c, base, visible) in [(&p.header, "header", header), (&p.footer, "footer", footer)] {
             if !visible {
                 continue;
@@ -1094,17 +1087,50 @@ impl OdtWriter<'_> {
             }
             self.pool().set("paragraph", "P", Some(&style), &mp, &c)
         };
+        let marker = self.marker(p, ins).map(|m| format!(" loext:marker-style-name=\"{m}\"")).unwrap_or_default();
         let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
-                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
+                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}{marker}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
             }
             None => {
-                let _ = write!(o, "<text:p text:style-name=\"{}\">", xml_escape(&name));
+                let _ = write!(o, "<text:p text:style-name=\"{}\"{marker}>", xml_escape(&name));
             }
         }
         self.inline(ins, o);
         o.push_str(if outline.is_some() { "</text:h>" } else { "</text:p>" });
+    }
+
+    /// The style of the number of a paragraph, if it is not the one LibreOffice would give it.
+    fn marker(&mut self, p: &Paragraph, ins: &[Ins]) -> Option<String> {
+        let style = p.style.clone().or(self.standard.clone());
+        let numbered = match &p.list {
+            Some(l) => l.list != NO_LIST && !l.unnumbered,
+            None => style.as_ref().is_some_and(|s| self.in_lists.contains(s)),
+        };
+        if !numbered || ins.is_empty() {
+            return None;
+        }
+        let said = self.said(style.as_deref().unwrap_or(""));
+        let m = super::marks::told(p, ins, &said)?;
+        self.marks = true;
+        self.text_style_name(None, &m)
+    }
+    fn said(&mut self, id: &str) -> std::rc::Rc<PropC> {
+        if let Some(c) = self.said.get(id) {
+            return c.clone();
+        }
+        let mut chain = vec![];
+        let mut at = self.by_id.get(id);
+        while let Some(s) = at.filter(|_| chain.len() < 40) {
+            chain.push(&s.pc);
+            at = s.parent.as_deref().and_then(|p| self.by_id.get(p));
+        }
+        let mut c = self.d.default_rp.clone();
+        chain.into_iter().rev().for_each(|s| c.over(s));
+        let c = std::rc::Rc::new(c);
+        self.said.insert(id.to_string(), c.clone());
+        c
     }
 
     /// A mail merge field. LibreOffice needs a database and a table, even if made up.
@@ -1210,7 +1236,7 @@ impl OdtWriter<'_> {
                     if let Some(s) = &s {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
-                    o.push_str(&super::references::odf_xml(field, t, self.d, &self.pointed_notes).unwrap_or_default());
+                    o.push_str(&super::references::odf_xml(field, t, self.d, &self.pointed_notes, &self.cites).unwrap_or_default());
                     if s.is_some() {
                         o.push_str("</text:span>");
                     }
@@ -1239,6 +1265,24 @@ impl OdtWriter<'_> {
                             ("text:sequence", seq.as_str())
                         }
                         Field::Page => ("text:page-number", " text:select-page=\"current\""),
+                        Field::PageAs(f) => {
+                            seq = format!(" text:select-page=\"current\"{}", super::looks::odf_number_attr(f));
+                            ("text:page-number", seq.as_str())
+                        }
+                        Field::Made(saved, p) => {
+                            let time = p.as_ref().is_some_and(|p| !p.contains(['d', 'M', 'y']));
+                            let style = p.as_ref().map(|p| format!(" style:data-style-name=\"{}\"", self.pool().data(p, time))).unwrap_or_default();
+                            // LibreOffice shows nothing for a date the document does not say.
+                            seq = format!("{}{style}", if super::properties::has_date(self.d, *saved) { "" } else { " text:fixed=\"true\"" });
+                            let name = match (saved, time) {
+                                (false, false) => "text:creation-date",
+                                (false, true) => "text:creation-time",
+                                (true, false) => "text:modification-date",
+                                (true, true) => "text:modification-time",
+                            };
+                            (name, seq.as_str())
+                        }
+                        Field::Info(n) => (super::properties::odf_element(n), ""),
                         Field::Pages => ("text:page-count", ""),
                         Field::Date(Some(p)) | Field::Hour(Some(p)) => {
                             let time = matches!(field, Field::Hour(_));
@@ -1631,7 +1675,7 @@ impl OdtWriter<'_> {
             Some(Align::Right) => "right",
             _ => "left",
         };
-        let mut props = format!(" style:width=\"{}\" table:align=\"{align}\"", pt(width));
+        let mut props = format!("{} style:width=\"{}\" table:align=\"{align}\"", t.percent.map(|p| format!(" style:rel-width=\"{}%\"", p.round().max(1.))).unwrap_or_default(), pt(width));
         for (k, v) in ["top", "bottom"].iter().zip(t.space) {
             if v > 0. {
                 let _ = write!(props, " fo:margin-{k}=\"{}\"", pt(v));
@@ -1659,6 +1703,11 @@ impl OdtWriter<'_> {
         let mp = master_page.map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
         let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}/>"));
         let _ = write!(o, "<table:table table:name=\"Tabla{n}\" table:style-name=\"{st}\">");
+        for (k, v) in [("title", &t.title), ("desc", &t.description)] {
+            if !v.is_empty() {
+                let _ = write!(o, "<table:{k}>{}</table:{k}>", xml_escape(v));
+            }
+        }
         let ncols = t.columns.len().max(t.rows.iter().map(|f| f.cells.iter().map(|c| c.span.max(1) as usize).sum::<usize>()).max().unwrap_or(1)).max(1);
         for k in 0..ncols {
             let w = t.columns.get(k).copied().unwrap_or(36.).max(1.);
@@ -1691,9 +1740,7 @@ impl OdtWriter<'_> {
                 let span = (c.span.max(1) as usize).min(ncols.saturating_sub(used).max(1));
                 used += span;
                 if c.vmerge == VMerge::Continue {
-                    for _ in 0..span {
-                        o.push_str("<table:covered-table-cell/>");
-                    }
+                    empty_cells("covered-table-cell", span, o);
                     continue;
                 }
                 let mut a = String::new();
@@ -1741,7 +1788,8 @@ impl OdtWriter<'_> {
                     };
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
-                let st = self.pool().set("table-cell", "TCel", None, "", &format!("<style:table-cell-properties{cp}/>"));
+                let format = cell_formula(&c.blocks).and_then(|(f, _)| number_picture(&f)).and_then(|code| self.pool().number(&code)).map(|n| format!(" style:data-style-name=\"{n}\"")).unwrap_or_default();
+                let st = self.pool().set("table-cell", "TCel", None, &format, &format!("<style:table-cell-properties{cp}/>"));
                 let value = match cell_formula(&c.blocks).and_then(|(f, t)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t))) {
                     Some((f, t)) => format!(" office:value-type=\"float\" office:value=\"{}\" table:formula=\"ooow:{}\"", ooxml::word_fields::parse_number(&t).unwrap_or(0.), xml_escape(&f)),
                     None => " office:value-type=\"string\"".into(),
@@ -1754,13 +1802,9 @@ impl OdtWriter<'_> {
                 }
                 o.push_str(&b);
                 o.push_str("</table:table-cell>");
-                for _ in 1..span {
-                    o.push_str("<table:covered-table-cell/>");
-                }
+                empty_cells("covered-table-cell", span - 1, o);
             }
-            for _ in used..ncols {
-                o.push_str("<table:table-cell office:value-type=\"string\"><text:p/></table:table-cell>");
-            }
+            empty_cells("table-cell", ncols.saturating_sub(used), o);
             o.push_str("</table:table-row>");
             if i + 1 == header && header < t.rows.len() {
                 o.push_str("</table:table-header-rows>");
@@ -1777,6 +1821,22 @@ fn cell_formula(b: &[Block]) -> Option<(String, String)> {
         Ins::Field { field: Field::Formula(f), text, .. } => Some((f.clone(), text.clone())),
         _ => None,
     })
+}
+
+/// Cells with nothing, or covered by others. More than Word has in a table go together: a row with
+/// thousands would have them written in all the others.
+fn empty_cells(tag: &str, n: usize, o: &mut String) {
+    let (times, more) = if n > 64 { (1, format!(" table:number-columns-repeated=\"{n}\"")) } else { (n, String::new()) };
+    for _ in 0..times {
+        let _ = write!(o, "<table:{tag}{more}");
+        o.push_str(if tag == "table-cell" { " office:value-type=\"string\"><text:p/></table:table-cell>" } else { "/>" });
+    }
+}
+/// The code in the `\\#` switch of a formula.
+fn number_picture(f: &str) -> Option<String> {
+    let w = ooxml::word_fields::words(f);
+    let code = w.iter().position(|x| x == "\\#").and_then(|i| w.get(i + 1))?;
+    (!code.is_empty() && code.len() <= 200).then(|| code.replace('\'', "\""))
 }
 
 /// Comments: paragraphs only.
@@ -1799,7 +1859,6 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
     }
 }
 
-/// ODF's `style:num-format` for a Word number format.
 /// With a gap for all of them the columns are alike: those that are not say theirs one by one.
 fn column_gap(p: &Page) -> String {
     if p.col_widths.len() > 1 {
@@ -1807,17 +1866,6 @@ fn column_gap(p: &Page) -> String {
     }
     format!(" fo:column-gap=\"{}\"", pt(p.column_gap))
 }
-pub(super) fn odf_format(f: &str) -> Option<&'static str> {
-    Some(match f {
-        "lowerRoman" => "i",
-        "upperRoman" => "I",
-        "lowerLetter" => "a",
-        "upperLetter" => "A",
-        "decimal" => "1",
-        _ => return None,
-    })
-}
-
 pub(crate) fn roman(mut n: u32) -> String {
     let mut o = String::new();
     for (v, s) in [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")] {
@@ -1902,7 +1950,7 @@ fn borders(b: &Borders, fill: bool) -> String {
     }
     o
 }
-fn border(x: &Border) -> String {
+pub(super) fn border(x: &Border) -> String {
     let e = match x.style {
         BorderStyle::Simple => "solid",
         BorderStyle::Double => "double",

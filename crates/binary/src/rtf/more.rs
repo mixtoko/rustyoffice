@@ -23,7 +23,11 @@ pub(super) enum Name {
     Date,
     Title,
     Creator,
+    /// Another datum of the document, by its place in `CORE`.
+    Core(u8),
     Form,
+    FormText,
+    FormHelp,
     Choice,
     IndexEntry,
 }
@@ -35,6 +39,9 @@ pub(super) struct FormField {
     default: i32,
     name: String,
     choices: Vec<String>,
+    first: String,
+    help: String,
+    most: i32,
 }
 
 /// Numbering of the footnotes or the endnotes.
@@ -53,11 +60,19 @@ pub(super) struct Lines {
     restart: u8,
 }
 
+/// Words of `\info` and their names in `docProps/core.xml`; the last two are dates.
+const CORE: [(&str, &str); 7] = [("subject", "dc:subject"), ("keywords", "cp:keywords"), ("doccomm", "dc:description"), ("category", "cp:category"), ("operator", "cp:lastModifiedBy"), ("creatim", "dcterms:created"), ("revtim", "dcterms:modified")];
 /// The rest of what is known of a document.
 #[derive(Default)]
 pub(super) struct Extra {
     pub title: String,
     pub author: String,
+    core: [String; 5],
+    /// Year, month, day, hour and minute it was made and saved, and the one being read.
+    dates: [[i32; 5]; 2],
+    date: usize,
+    pub mirrored: bool,
+    pub recording: bool,
     pub notes: [NoteRules; 2],
     pub hyphenation: bool,
     pub hyphen_zone: Option<i32>,
@@ -130,6 +145,15 @@ impl Reader<'_> {
             "cs" => c.style = v.clamp(0, 65_535) as u16,
             "outl" => self.char_flag(OUTLINE, on),
             "shad" => self.char_flag(SHADOW, on),
+            "embo" => {
+                self.char_flag(SUNKEN, false);
+                self.char_flag(RAISED, on);
+            }
+            "impr" => {
+                self.char_flag(RAISED, false);
+                self.char_flag(SUNKEN, on);
+            }
+            "accnone" | "accdot" | "acccomma" | "acccircle" | "accunderdot" => c.emphasis = output::EMPHASIS.iter().position(|e| e.0 == w).unwrap_or(0) as u8,
             "noproof" => self.char_flag(NO_PROOF, on),
             "charscalex" => c.scale = if v == 100 { 0 } else { v.clamp(0, 600) as u16 },
             "ulc" => c.under_color = v.clamp(0, 4095) as u16,
@@ -189,6 +213,8 @@ impl Reader<'_> {
             "hyphhotz" => self.extra_data.hyphen_zone = Some(v.clamp(0, 31_680)),
             "hyphconsec" => self.extra_data.hyphen_limit = v.clamp(0, 100),
             "hyphcaps" => self.extra_data.hyphen_no_caps = !on,
+            "margmirror" => self.extra_data.mirrored = on,
+            "revisions" => self.extra_data.recording = on,
             "formprot" => self.extra_data.forms_only = on,
             "ftnstart" | "sftnstart" => self.extra_data.notes[0].start = v,
             "aftnstart" | "saftnstart" => self.extra_data.notes[1].start = v,
@@ -239,12 +265,25 @@ impl Reader<'_> {
         true
     }
     /// Words of the data of the document.
-    pub(super) fn info_word(&mut self, w: &str) -> bool {
+    pub(super) fn info_word(&mut self, w: &str, v: i32) -> bool {
+        if let Some(k) = CORE.iter().position(|c| c.0 == w) {
+            match k.checked_sub(5) {
+                Some(d) => self.extra_data.date = d,
+                None => self.name_of(Name::Core(k as u8)),
+            }
+            return true;
+        }
+        if let Some(k) = ["yr", "mo", "dy", "hr", "min"].iter().position(|x| *x == w) {
+            self.extra_data.dates[self.extra_data.date][k] = v;
+            return true;
+        }
         match w {
             "title" => self.name_of(Name::Title),
             "author" => self.name_of(Name::Creator),
             "u" | "uc" => return false,
             "upr" => (self.before_upr, self.state.dest) = (Dest::Info, Dest::Skip),
+            // The dates that are not kept.
+            "sec" => {}
             _ => self.state.dest = Dest::Skip,
         }
         true
@@ -258,9 +297,12 @@ impl Reader<'_> {
             "ffdefres" => f.default = v,
             "ffname" => self.name_of(Name::Form),
             "ffl" => self.name_of(Name::Choice),
+            "ffmaxlen" => f.most = v,
+            "ffdeftext" => self.name_of(Name::FormText),
+            "ffhelptext" => self.name_of(Name::FormHelp),
             "u" | "uc" => return false,
-            // Texts that are not used: its help, its macros.
-            "ffdeftext" | "ffformat" | "ffhelptext" | "ffstattext" | "ffentrymcr" | "ffexitmcr" => self.state.dest = Dest::Skip,
+            // Texts that are not used: its macros.
+            "ffformat" | "ffstattext" | "ffentrymcr" | "ffexitmcr" => self.state.dest = Dest::Skip,
             _ => {}
         }
         true
@@ -276,6 +318,11 @@ impl Reader<'_> {
         let mut o = String::from("<w:ffData><w:name w:val=\"");
         xml_escape(&mut o, &f.name);
         o.push_str("\"/><w:enabled/><w:calcOnExit w:val=\"0\"/>");
+        if !f.help.is_empty() {
+            o.push_str("<w:helpText w:type=\"text\" w:val=\"");
+            xml_escape(&mut o, &f.help);
+            o.push_str("\"/>");
+        }
         match f.kind {
             1 => {
                 let _ = write!(o, "<w:checkBox><w:sizeAuto/><w:default w:val=\"{}\"/><w:checked w:val=\"{}\"/></w:checkBox>", (f.default == 1) as u8, (result == 1) as u8);
@@ -290,7 +337,18 @@ impl Reader<'_> {
                 }
                 o.push_str("</w:ddList>");
             }
-            _ => o.push_str("<w:textInput/>"),
+            _ => {
+                o.push_str("<w:textInput>");
+                if !f.first.is_empty() {
+                    o.push_str("<w:default w:val=\"");
+                    xml_escape(&mut o, &f.first);
+                    o.push_str("\"/>");
+                }
+                if f.most > 0 {
+                    let _ = write!(o, "<w:maxLength w:val=\"{}\"/>", f.most.min(32_767));
+                }
+                o.push_str("</w:textInput>");
+            }
         }
         o + "</w:ffData>"
     }
@@ -334,9 +392,14 @@ impl Reader<'_> {
             Name::Date => self.comment.1 = t.parse::<i64>().ok().and_then(|v| date(v as u32)),
             Name::Title => self.extra_data.title = t.into(),
             Name::Creator => self.extra_data.author = t.into(),
-            Name::Form => {
+            Name::Core(k) => self.extra_data.core[k as usize % 5] = t.into(),
+            Name::Form | Name::FormText | Name::FormHelp => {
                 if let Some(f) = &mut self.extra_data.form {
-                    f.name = t.into();
+                    *(match kind {
+                        Name::Form => &mut f.name,
+                        Name::FormText => &mut f.first,
+                        _ => &mut f.help,
+                    }) = t.into();
                 }
             }
             Name::Choice => {
@@ -385,7 +448,7 @@ impl Reader<'_> {
         let s = &self.extra_data.char_styles.get(&id)?.chars;
         let (p, mut b) = (&self.plain, *base);
         macro_rules! over { ($($c:ident),*) => { $( if s.$c != p.$c { b.$c = s.$c; } )* } }
-        over!(font, size, underline, vertical, color, background, spacing, kern, raised, lang, font_complex, size_complex, font_asia, under_color, scale, lang_complex);
+        over!(font, size, underline, vertical, color, background, spacing, kern, raised, lang, font_complex, size_complex, font_asia, under_color, scale, lang_complex, emphasis, border);
         let said = s.flags ^ p.flags;
         b.flags = b.flags & !said | s.flags & said;
         Some(b)
@@ -433,12 +496,33 @@ impl Reader<'_> {
             let _ = write!(o, "<w:cols w:num=\"{n}\" w:space=\"{}\"{line}/>", s.gap.clamp(0, 31_680));
         }
     }
+    /// The rest of `docProps/core.xml`.
+    pub(super) fn core(&self) -> String {
+        let mut o = String::new();
+        for ((_, tag), v) in CORE.iter().zip(&self.extra_data.core).filter(|x| !x.1.is_empty()) {
+            let _ = write!(o, "<{tag}>");
+            xml_escape(&mut o, v);
+            let _ = write!(o, "</{tag}>");
+        }
+        for ((_, tag), [y, m, d, h, min]) in CORE[5..].iter().zip(self.extra_data.dates) {
+            if (1601..=9999).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d) && (0..24).contains(&h) && (0..60).contains(&min) {
+                let _ = write!(o, "<{tag} xsi:type=\"dcterms:W3CDTF\">{y:04}-{m:02}-{d:02}T{h:02}:{min:02}:00Z</{tag}>");
+            }
+        }
+        o
+    }
     /// In `w:settings`, before the tabs, after them and before the compatibility.
     pub(super) fn settings(&self) -> [String; 3] {
         let x = &self.extra_data;
         let mut v = [String::new(), String::new(), String::new()];
         if x.background.is_some() {
             v[0].push_str("<w:displayBackgroundShape/>");
+        }
+        if x.mirrored {
+            v[0].push_str("<w:mirrorMargins/>");
+        }
+        if x.recording {
+            v[0].push_str("<w:trackRevisions/>");
         }
         if x.forms_only {
             v[0].push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");

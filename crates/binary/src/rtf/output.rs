@@ -48,6 +48,8 @@ fn fonts(o: &mut String, name: &str, complex: Option<&str>, asia: Option<&str>) 
     o.push_str("/>");
 }
 
+/// Emphasis marks: RTF's word and Word's name.
+pub(super) const EMPHASIS: [(&str, &str); 5] = [("accnone", "none"), ("accdot", "dot"), ("acccomma", "comma"), ("acccircle", "circle"), ("accunderdot", "underDot")];
 const UNDERLINES: [&str; 18] = ["none", "single", "words", "double", "dotted", "thick", "dash", "dotDash", "dotDotDash", "wave", "dottedHeavy", "dashedHeavy", "dashDotHeavy", "dashDotDotHeavy", "wavyHeavy", "dashLong", "wavyDouble", "dashLongHeavy"];
 
 impl Reader<'_> {
@@ -60,7 +62,7 @@ impl Reader<'_> {
                 fonts(&mut o, f, name(c.font_complex).filter(|_| c.font_complex != 0), name(c.font_asia).filter(|_| c.font_asia != 0));
             }
         }
-        for (k, tag) in [(BOLD, "b"), (ITALIC, "i"), (CAPS, "caps"), (SMALL_CAPS, "smallCaps"), (STRIKE, "strike"), (DOUBLE_STRIKE, "dstrike"), (HIDDEN, "vanish"), (OUTLINE, "outline"), (SHADOW, "shadow"), (NO_PROOF, "noProof"), (BOLD_COMPLEX, "bCs"), (ITALIC_COMPLEX, "iCs")] {
+        for (k, tag) in [(BOLD, "b"), (ITALIC, "i"), (CAPS, "caps"), (SMALL_CAPS, "smallCaps"), (STRIKE, "strike"), (DOUBLE_STRIKE, "dstrike"), (HIDDEN, "vanish"), (OUTLINE, "outline"), (SHADOW, "shadow"), (RAISED, "emboss"), (SUNKEN, "imprint"), (NO_PROOF, "noProof"), (BOLD_COMPLEX, "bCs"), (ITALIC_COMPLEX, "iCs")] {
             if (c.flags ^ base.flags) & k != 0 {
                 flag(&mut o, tag, c.flags & k != 0);
             }
@@ -94,6 +96,9 @@ impl Reader<'_> {
             }
             o.push_str("/>");
         }
+        if c.border != base.border {
+            border(&mut o, &self.colors, "bdr", &c.border.unwrap_or_default());
+        }
         if c.background != base.background {
             fill(&mut o, &self.colors, c.background);
         }
@@ -109,6 +114,9 @@ impl Reader<'_> {
                 }
             }
             o.push_str("/>");
+        }
+        if c.emphasis != base.emphasis {
+            let _ = write!(o, "<w:em w:val=\"{}\"/>", EMPHASIS[c.emphasis as usize % EMPHASIS.len()].1);
         }
         o
     }
@@ -337,8 +345,8 @@ impl Reader<'_> {
         let _ = write!(o, "<w:type w:val=\"{}\"/><w:pgSz w:w=\"{}\" w:h=\"{}\"{}/>", s.start, page(s.width), page(s.height), if s.landscape { " w:orient=\"landscape\"" } else { "" });
         let _ = write!(
             o,
-            "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>",
-            margin(s.margins[0]), margin(s.margins[1]), margin(s.margins[2]), margin(s.margins[3]), margin(s.header), margin(s.footer)
+            "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"{}\"/>",
+            margin(s.margins[0]), margin(s.margins[1]), margin(s.margins[2]), margin(s.margins[3]), margin(s.header), margin(s.footer), s.gutter.clamp(0, 31_680)
         );
         self.section_more(&mut o, s);
         if s.title {
@@ -387,19 +395,7 @@ impl Reader<'_> {
         for (k, l) in self.lists.iter().enumerate() {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{k}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() == 1 { "singleLevel" } else { "multilevel" });
             for (i, n) in l.levels.iter().enumerate().take(9) {
-                let format = match n.format {
-                    1 => "upperRoman",
-                    2 => "lowerRoman",
-                    3 => "upperLetter",
-                    4 => "lowerLetter",
-                    5 => "ordinal",
-                    6 => "cardinalText",
-                    7 => "ordinalText",
-                    22 => "decimalZero",
-                    23 => "bullet",
-                    255 => "none",
-                    _ => "decimal",
-                };
+                let format = odf::text::rtf_number(n.format);
                 let _ = write!(o, "<w:lvl w:ilvl=\"{i}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{format}\"/>", n.start.clamp(0, 32_767));
                 match n.follow {
                     1 => o.push_str("<w:suff w:val=\"space\"/>"),
@@ -488,12 +484,15 @@ impl Reader<'_> {
         }
         let (title, author) = (&self.extra_data.title, &self.extra_data.author);
         let mut core = String::new();
-        if !title.is_empty() || !author.is_empty() {
-            let mut x = format!("{HEADER}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>");
+        let more = self.core();
+        if !title.is_empty() || !author.is_empty() || !more.is_empty() {
+            let mut x = format!("{HEADER}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>");
             xml_escape(&mut x, title);
             x.push_str("</dc:title><dc:creator>");
             xml_escape(&mut x, author);
-            x.push_str("</dc:creator></cp:coreProperties>");
+            x.push_str("</dc:creator>");
+            x += &more;
+            x.push_str("</cp:coreProperties>");
             z.set("docProps/core.xml", x.as_bytes())?;
             kinds.push_str("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>");
             core.push_str("<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>");
