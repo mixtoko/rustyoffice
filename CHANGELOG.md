@@ -12,6 +12,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODS: the same picture in several sheets is saved once, not once for each sheet, also as XLSX.
 - RustyImpress: a font inside a presentation that says that it may not be embedded no longer goes into another one with the slides that are
   copied or inserted. It is said.
+- **RustyCalc: a sheet with something in its last rows lost it when printing or exporting to PDF, without a word.** It is printed, and the
+  empty pages on the way no longer take any time.
+
+### Faster
+- **RustyCalc**: opening and exporting to PDF big workbooks takes about a third less, and changing a cell that 100,000 formulas depend on,
+  less than half.
 
 ## [0.6.1-alpha] - 2026-12-23
 
