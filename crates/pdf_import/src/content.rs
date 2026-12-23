@@ -59,6 +59,8 @@ const TALL_SEG: usize = 20;
 const FREE_TALL: f64 = 3000.;
 /// Things left out of a page for that from which no more are cut by a path.
 const MAX_REFUSED: usize = 64;
+/// Letters of Type 3 fonts drawn one by one as shapes, in the whole document.
+const MAX_DRAWN: usize = 40_000;
 const PLAIN: &str = "gradients become plain colours";
 const CLIP: &str = "clipping is not exact";
 
@@ -201,6 +203,15 @@ struct State {
     mode: i64,
 }
 
+/// How many letters of each kind there are.
+#[derive(Clone, Copy, Default)]
+pub struct Letters {
+    pub all: usize,
+    pub unknown: usize,
+    pub lost: usize,
+    pub replaced: usize,
+}
+
 pub struct Interp<'a> {
     f: &'a File,
     embed: &'a RefCell<Embed>,
@@ -226,6 +237,12 @@ pub struct Interp<'a> {
     base: M,
     /// Patterns being drawn, one inside another.
     tiles: usize,
+    /// A letter of a Type 3 font is being drawn, and it takes the colour of the text.
+    drawing: bool,
+    uncoloured: bool,
+    /// Letters nobody says which they are, letters that are not in the file, letters of Type 3
+    /// fonts seen with an installed one, and all of them.
+    pub letters: Letters,
     /// Something asked to be multiplied with what is below it (a marker pen).
     pub multiplied: bool,
 }
@@ -351,6 +368,9 @@ impl<'a> Interp<'a> {
             page,
             base: ctm,
             tiles: 0,
+            drawing: false,
+            uncoloured: false,
+            letters: Default::default(),
             multiplied: false,
         }
     }
@@ -722,6 +742,8 @@ impl<'a> Interp<'a> {
     fn op(&mut self, k: &[u8], o: &[Obj], res: Option<&Rc<Dict>>, depth: usize) {
         let n = |i: usize| o.get(i).map(num).unwrap_or(0.);
         match k {
+            b"d1" => self.uncoloured = self.drawing,
+            b"CS" | b"cs" | b"SC" | b"SCN" | b"sc" | b"scn" | b"G" | b"g" | b"RG" | b"rg" | b"K" | b"k" | b"sh" if self.uncoloured => {}
             b"q" => {
                 if self.stack.len() < MAX_SAVES {
                     self.stack.push(self.st.clone());
@@ -910,13 +932,13 @@ impl<'a> Interp<'a> {
             b"T*" => self.next_line(0., -self.st.leading),
             b"Tj" => {
                 if let Some(s) = o.first().and_then(|x| x.as_str()) {
-                    self.show(s);
+                    self.show(s, res, depth);
                 }
             }
             b"'" => {
                 self.next_line(0., -self.st.leading);
                 if let Some(s) = o.first().and_then(|x| x.as_str()) {
-                    self.show(s);
+                    self.show(s, res, depth);
                 }
             }
             b"\"" => {
@@ -924,13 +946,13 @@ impl<'a> Interp<'a> {
                 self.st.char_space = n(1);
                 self.next_line(0., -self.st.leading);
                 if let Some(s) = o.get(2).and_then(|x| x.as_str()) {
-                    self.show(s);
+                    self.show(s, res, depth);
                 }
             }
             b"TJ" => {
                 for x in o.first().and_then(|x| x.as_array()).unwrap_or(&[]) {
                     match x {
-                        Obj::Str(s) => self.show(s),
+                        Obj::Str(s) => self.show(s, res, depth),
                         x => {
                             let adj = -num(x) / 1000. * self.st.size * self.st.scale;
                             self.tm = mul(&[1., 0., 0., 1., adj, 0.], &self.tm);
@@ -980,7 +1002,7 @@ impl<'a> Interp<'a> {
         found.unwrap_or_else(|| Rc::new(Font::fallback()))
     }
 
-    fn show(&mut self, s: &[u8]) {
+    fn show(&mut self, s: &[u8], res: Option<&Rc<Dict>>, depth: usize) {
         let Some(font) = self.st.font.clone() else { return };
         let mut glyphs = std::mem::take(&mut self.glyphs);
         let own = self.st.own.clone();
@@ -993,7 +1015,9 @@ impl<'a> Interp<'a> {
         let em = if font.type3 { (fm[3].abs() * 1000.).clamp(0.01, 100.) } else { 1. };
         let strong = matches!(self.st.mode, 2 | 6) && self.st.width * self.scale() > 0.01 * fs.abs() * self.scale() && self.st.stroke.rgb == self.st.fill.rgb;
         let mut run: Option<Run> = None;
-        for g in &glyphs {
+        // Drawn once the text is there: which, and where.
+        let mut shapes: Vec<(Obj, M)> = vec![];
+        for (k, g) in glyphs.iter().enumerate() {
             let trm = mul(&[fs * th, 0., 0., fs, 0., self.st.rise], &mul(&self.tm, &self.st.ctm));
             let (x, y) = (trm[4], trm[5]);
             let tx = (g.width * fs + self.st.char_space + if g.space { self.st.word_space } else { 0. }) * th;
@@ -1008,6 +1032,21 @@ impl<'a> Interp<'a> {
             let angle = trm[1].atan2(trm[0]);
             if !(0.1..=5000.).contains(&size) || !angle.is_finite() || !step.is_finite() {
                 continue;
+            }
+            let known = !g.text.chars().any(|c| matches!(c, '\u{e000}'..='\u{f8ff}'));
+            self.letters.all += 1;
+            self.letters.unknown += usize::from(!known);
+            self.letters.replaced += usize::from(font.type3 && !g.text.trim().is_empty());
+            if g.text.is_empty() && font.source.is_none() && g.width != 0. {
+                match font.drawings.as_ref().zip(s.get(k)).map(|(d, c)| d.letters.get(c)) {
+                    // A name without a drawing is a space.
+                    Some(None) => {}
+                    Some(Some(o)) if shapes.len() < MAX_ITEMS => {
+                        self.letters.unknown += 1;
+                        shapes.push((o.clone(), mul(&fm, &trm)));
+                    }
+                    _ => self.letters.lost += usize::from(!g.space),
+                }
             }
             if self.text + g.text.len() > MAX_PAGE_TEXT {
                 self.warn("too many objects");
@@ -1039,6 +1078,42 @@ impl<'a> Interp<'a> {
             self.push_run(r);
         }
         self.glyphs = glyphs;
+        if !shapes.is_empty() {
+            self.draw_letters(&font, shapes, paint, res, depth);
+        }
+    }
+
+    /// Letters of a Type 3 font that nobody says which they are: they are seen, as shapes.
+    fn draw_letters(&mut self, font: &Font, shapes: Vec<(Obj, M)>, paint: Paint, res: Option<&Rc<Dict>>, depth: usize) {
+        if self.drawing || depth >= MAX_FORMS {
+            self.letters.lost += shapes.len();
+            return;
+        }
+        let res = font.drawings.as_ref().and_then(|d| d.resources.as_ref()).or(res);
+        let saved = (self.st.clone(), std::mem::take(&mut self.stack), self.tm, self.tlm, self.base, std::mem::take(&mut self.path), self.start, std::mem::take(&mut self.pending_clip));
+        (self.st.stroke, self.st.width, self.st.dash) = (paint, 1., vec![]);
+        self.st.fill = paint;
+        let clean = self.st.clone();
+        self.drawing = true;
+        for (o, m) in shapes {
+            let drawn = self.embed.borrow().drawn;
+            if drawn >= MAX_DRAWN || !self.f.spend(TILE_WORK) {
+                self.warn("too many objects");
+                break;
+            }
+            self.embed.borrow_mut().drawn += 1;
+            let Some(data) = self.f.decode_shared(&o) else { continue };
+            self.st = clean.clone();
+            self.st.ctm = m;
+            self.base = m;
+            self.uncoloured = false;
+            self.run(&data, res, depth + 1);
+            self.stack.clear();
+            self.path.clear();
+            self.pending_clip = false;
+        }
+        (self.drawing, self.uncoloured) = (false, false);
+        (self.st, self.stack, self.tm, self.tlm, self.base, self.path, self.start, self.pending_clip) = saved;
     }
 
     fn push_run(&mut self, mut r: Run) {

@@ -158,10 +158,20 @@ pub struct Font {
     pub ascent: f32,
     /// The font is Type 3: its size is guessed from its matrix.
     pub type3: bool,
+    /// How a Type 3 font draws each letter.
+    pub drawings: Option<Drawings>,
     /// The program in the file, if there is one.
     pub source: Option<Source>,
     /// The code of each character.
     codes: OnceCell<HashMap<char, u32>>,
+}
+
+/// The contents that draw the letters of a Type 3 font.
+#[derive(Debug)]
+pub struct Drawings {
+    /// By code: references to streams.
+    pub letters: HashMap<u8, Obj>,
+    pub resources: Option<Rc<Dict>>,
 }
 
 /// Codes to characters, as a simple font keeps them.
@@ -276,6 +286,7 @@ impl Font {
             matrix: [0.001, 0., 0., 0.001, 0., 0.],
             ascent: 0.905,
             type3: false,
+            drawings: None,
             source: None,
             codes: OnceCell::new(),
         }
@@ -358,7 +369,7 @@ impl Font {
             }
             // Reading the widths is work, like playing a content.
             f.spend((widths.len() + w_items) * 8);
-            return Font { kind: Kind::Cid { cmap, text: to_unicode.map(|m| m.text).unwrap_or_default(), widths, dw }, style, matrix: [0.001, 0., 0., 0.001, 0., 0.], ascent, type3: false, source, codes: OnceCell::new() };
+            return Font { kind: Kind::Cid { cmap, text: to_unicode.map(|m| m.text).unwrap_or_default(), widths, dw }, style, matrix: [0.001, 0., 0., 0.001, 0., 0.], ascent, type3: false, drawings: None, source, codes: OnceCell::new() };
         }
 
         // Simple fonts.
@@ -435,6 +446,13 @@ impl Font {
                 }
             }
         }
+        let procs = d.get(b"CharProcs").filter(|_| type3).map(|x| f.resolve(x));
+        let drawings = procs.as_ref().and_then(|p| p.as_dict()).filter(|p| f.spend(p.0.len().saturating_mul(16))).map(|p| {
+            let by_name: HashMap<&[u8], &Obj> = p.0.iter().filter(|x| matches!(x.1, Obj::Ref(..))).map(|x| (&x.0[..], &x.1)).collect();
+            let letters = names.iter().filter_map(|(c, n)| Some((*c, (*by_name.get(&n[..])?).clone()))).collect();
+            let resources = d.get(b"Resources").map(|x| f.resolve(x)).and_then(|x| x.as_dict().cloned()).map(Rc::new);
+            Drawings { letters, resources }
+        });
         let source = desc_dict.as_ref().filter(|_| !type3).and_then(|x| embed::file(f, x)).map(|file| {
             let enc = text.iter().map(|t| t.as_deref().and_then(|t| t.chars().next())).collect();
             Source { file, name: without_tag(&base_font).into(), codes: Codes::Simple { names, enc, given, symbolic, guess: vec![] } }
@@ -504,7 +522,7 @@ impl Font {
                 }
             }
         }
-        Font { kind: Kind::Simple { text: shared(text), widths }, style, matrix, ascent: ascent.clamp(0.3, 1.5), type3, source, codes: OnceCell::new() }
+        Font { kind: Kind::Simple { text: shared(text), widths }, style, matrix, ascent: ascent.clamp(0.3, 1.5), type3, drawings, source, codes: OnceCell::new() }
     }
 
     /// Advance of a code, at size 1.

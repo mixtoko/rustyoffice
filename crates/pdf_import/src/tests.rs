@@ -692,3 +692,30 @@ fn an_absurd_page_does_not_enlarge_the_others() {
     }
     assert_eq!(placed(&pages_of(&[("/MediaBox[0 0 900000 800]", 10., 790.)]))[0].0, "4032pt 800pt");
 }
+
+#[test]
+fn letters_of_type_3_fonts_are_drawn() {
+    let open = |letter: &[u8], content: &[u8]| {
+        let d = Document::open(crate::hostile::drawn_font(letter, content), None).unwrap();
+        let items = d.items(0, &Default::default()).0;
+        (items, convert(&d, 0..1, &Default::default()).warnings)
+    };
+    let of = |v: &[Item]| {
+        let paths: Vec<_> = v.iter().filter_map(|i| if let Item::Path(p) = i { Some((p.fill.unwrap().rgb, crate::content::bbox_of(&p.segs).unwrap().map(|x| x.round()))) } else { None }).collect();
+        let texts: String = v.iter().filter_map(|i| if let Item::Text(r) = i { Some(r.text.as_str()) } else { None }).collect();
+        (texts, paths)
+    };
+    // The colour of the text, not its own; the one with a known name is still text.
+    let (v, w) = open(b"10 0 0 0 10 10 d1 1 0 0 rg 0 0 9 9 re f", b"0 1 0 rg 3 3 5 5 re BT 0 0 1 rg /F 20 Tf 50 700 Td (abc) Tj ET f");
+    let (texts, paths) = of(&v);
+    assert_eq!(texts, "a");
+    // And the path that was being made goes on.
+    assert_eq!(paths, [(0xFF, [70., 74., 88., 92.]), (0xFF, [3., 784., 8., 789.])]);
+    assert!(w.iter().any(|x| x.contains("no dice cuáles son")) && w.iter().any(|x| x.contains("fuente instalada")) && !w.iter().any(|x| x.contains("faltan letras")), "{w:?}");
+    // With its own colours.
+    let (v, _) = open(b"10 0 d0 1 0 0 rg 0 0 9 9 re f", b"BT 0 0 1 rg /F 20 Tf 50 700 Td (b) Tj ET 0 0 1 1 re f");
+    assert_eq!(of(&v).1.iter().map(|p| p.0).collect::<Vec<_>>(), [0xFF0000, 0xFF]);
+    // One written with itself ends.
+    let (v, w) = open(b"10 0 d0 BT /F 5 Tf (bbbb) Tj ET", b"BT /F 20 Tf 50 700 Td (bb) Tj ET");
+    assert!(v.is_empty() && w.iter().any(|x| x.contains("faltan letras")), "{w:?}");
+}
