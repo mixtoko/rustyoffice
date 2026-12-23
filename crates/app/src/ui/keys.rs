@@ -394,7 +394,8 @@ fn tables(libre: bool) -> impl Iterator<Item = &'static Entry> {
 }
 /// Whether a shortcut gives an order of the menus.
 fn gives(e: &Entry, a: Action) -> bool {
-    let of = |at: At, keys: &str| SAME.iter().any(|x| x.2 == a && x.0 == at && x.1 == keys);
+    // The action goes last: comparing it is what costs, and a menu asks for all its entries.
+    let of = |at: At, keys: &str| SAME.iter().any(|x| x.0 == at && x.1 == keys && x.2 == a);
     match e.2 {
         ELSEWHERE => of(e.0, e.1),
         Action::Keys(Do::Same(i)) => COMMON.get(i as usize).is_some_and(|e| of(e.0, e.1)),
