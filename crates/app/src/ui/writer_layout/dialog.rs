@@ -60,7 +60,6 @@ pub(super) enum Target {
     Fill(u32),
     ShapeText(u32),
     Shape(ShapeKind),
-    Sort,
     Page(Box<document::edit::PageSetup>),
     /// The tab stops the paragraph had.
     StartList,
@@ -93,7 +92,9 @@ pub(super) enum Target {
     /// The widths there were, and how they were written.
     Columns(Vec<f32>, String),
     /// Footnotes and endnotes as they were.
-    Notes(Box<[document::edit::NoteNumbering; 2]>),
+    /// How they are numbered, and the signs of the notes there are.
+    Notes(Box<[document::edit::NoteNumbering; 2]>, Box<[Option<[String; 2]>; 2]>),
+    NoteLine(Option<document::NoteLine>),
     AnyShape,
     NamedSections,
     /// The one being changed; none if it is new.
@@ -103,7 +104,6 @@ pub(super) enum Target {
     AutoText,
     FramePosition(u32),
     InsertMany,
-    SortText,
     GoToPage,
     /// What can be pointed at, and the kind listed.
     Reference(Vec<document::edit::RefTarget>, usize),
@@ -539,7 +539,6 @@ impl App {
         }
         let r = match &d.para {
             Target::NewStyle => self.accept_style(&d),
-            Target::Sort => self.accept_table(&d),
             Target::Page(_) | Target::PageBorders | Target::Watermark => self.accept_page(&d),
             Target::StartList => self.accept_start_list(&d),
             Target::Legend(index) => self.accept_caption(&d, *index),
@@ -548,7 +547,7 @@ impl App {
             Target::TableProps => self.accept_table_props(&d),
             Target::Convert(to_table) => self.accept_convert(&d, *to_table),
             Target::TableSize(..) => self.accept_table_size(&d),
-            Target::Columns(..) | Target::Notes(_) | Target::AnyShape | Target::NamedSections | Target::NamedSection(_) => self.accept_sections(&d),
+            Target::Columns(..) | Target::Notes(..) | Target::NoteLine(_) | Target::AnyShape | Target::NamedSections | Target::NamedSection(_) => self.accept_sections(&d),
             Target::NewAutoText(_) | Target::AutoText => self.accept_autotext(&d),
             Target::TableBorders => self.accept_table_borders(&d),
             Target::CellMargins => self.accept_cell_margins(&d),
@@ -556,7 +555,7 @@ impl App {
             Target::Named(..) => self.accept_named(&d),
             Target::Condition(..) => self.accept_condition(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
-            Target::InsertMany | Target::SortText | Target::GoToPage => self.accept_tool(&d),
+            Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
             Target::DocumentLanguage(_) | Target::LinkText(_) => self.accept_check(&d),

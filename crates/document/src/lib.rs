@@ -39,6 +39,8 @@ mod table_grid_tests;
 #[cfg(test)]
 mod part_columns_tests;
 #[cfg(test)]
+mod letter_fx_tests;
+#[cfg(test)]
 mod overline_tests;
 #[cfg(test)]
 mod sections_tests;
@@ -88,9 +90,27 @@ impl Underline {
         }
     }
 }
+/// What the letters have that their font does not.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LetterFx {
+    /// Width of the letters in per cent, as `w:w`.
+    pub stretch: u16,
+    pub outline: bool,
+    pub shadow: bool,
+    /// 1 raised (`w:emboss`), -1 sunken (`w:imprint`).
+    pub relief: i8,
+}
+impl Default for LetterFx {
+    fn default() -> Self {
+        LetterFx { stretch: 100, outline: false, shadow: false, relief: 0 }
+    }
+}
+/// Widths of letters Word takes, in per cent.
+pub const STRETCHES: std::ops::RangeInclusive<u16> = 1..=600;
 /// Character properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropC {
+    pub fx: LetterFx,
     pub font: Arc<str>,
     pub size: f32,
     pub bold: bool,
@@ -195,6 +215,7 @@ impl Default for PropC {
             raise: 0.,
             caps: false,
             small_caps: false,
+            fx: LetterFx::default(),
             hidden: false,
             char_spacing: 0.,
             kern: 0.,
@@ -269,6 +290,9 @@ pub struct PropP {
     pub widow_control: bool,
     pub tabs: Vec<TabStop>,
     pub borders: Borders,
+    /// Between paragraphs with the same borders, that share a box.
+    pub border_between: Option<Side>,
+    pub border_shadow: bool,
     pub background: Option<Color>,
     pub num: Option<(i64, usize)>,
     /// Outline level (0 is that of the main headings), for the table of contents.
@@ -303,6 +327,8 @@ impl Default for PropP {
             widow_control: true,
             tabs: vec![],
             borders: [None; 4],
+            border_between: None,
+            border_shadow: false,
             background: None,
             num: None,
             outline: None,
@@ -802,6 +828,8 @@ pub struct Document {
     pub shrink_spaces: bool,
     /// Height of the line that separates the footnotes, if the document gives it an exact one.
     pub note_gap: Option<f32>,
+    /// That line, when it is not the usual one.
+    pub note_line: Option<NoteLine>,
     /// The endnotes start a page of their own, as LibreOffice lays out its own texts (and RTF);
     /// Word puts them right after the text.
     pub endnotes_apart: bool,
@@ -854,6 +882,39 @@ pub struct SectionPart {
     pub section: NamedSection,
     /// Its first paragraph that can be edited; zero if none is seen.
     pub first: u32,
+}
+/// The line above the footnotes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NoteLine {
+    /// How long, from 0 to 1 of the width of the text.
+    pub width: f32,
+    /// In points; with zero there is no line.
+    pub thickness: f32,
+    pub color: Color,
+    /// At the left (-1), in the middle or at the right (1).
+    pub side: i8,
+}
+impl NoteLine {
+    /// The thickest one, as a border of Word.
+    pub const THICKEST: f32 = 12.;
+    pub const NONE: NoteLine = NoteLine { width: 0.25, thickness: 0., color: 0, side: -1 };
+    /// With what is left at each side, in points, of a text that wide.
+    pub fn between(left: f32, right: f32, text: f32, thickness: f32, color: Color) -> NoteLine {
+        let share = |v: f32| if v.is_finite() { (v / text.max(1.)).clamp(0., 1.) } else { 0. };
+        let (a, b) = (share(left), share(right));
+        let thickness = if thickness.is_finite() { thickness } else { 0.5 };
+        let side = if a < 0.005 { -1 } else if b < 0.005 { 1 } else { 0 };
+        NoteLine { width: (1. - a - b).clamp(0., 1.), thickness: thickness.clamp(0., NoteLine::THICKEST), color, side }
+    }
+    /// What is left at each side, from 0 to 1.
+    pub fn sides(&self) -> (f32, f32) {
+        let free = 1. - self.width.clamp(0., 1.);
+        match self.side {
+            0 => (free / 2., free / 2.),
+            s if s > 0 => (free, 0.),
+            _ => (0., free),
+        }
+    }
 }
 /// Where the count of the notes starts again.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

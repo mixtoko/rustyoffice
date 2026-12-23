@@ -23,6 +23,9 @@ pub struct Options {
     pub regex: bool,
     /// A letter with an accent is the same as without it; ñ is a letter of its own.
     pub accents: bool,
+    /// Whole words that are almost these, accents aside: with one letter more, less, changed or
+    /// swapped with the next, or two if they are long. Not with regular expressions.
+    pub similar: bool,
 }
 
 /// Why a regular expression is not valid.
@@ -71,6 +74,54 @@ fn fold(c: char, o: Options) -> char {
     } else {
         c.to_lowercase().next().unwrap_or(c)
     }
+}
+/// The longest word that is compared letter by letter.
+const MAX_WORD: usize = 40;
+/// How many letters may be different from this word: none if it is short or has numbers.
+fn slack(w: &[char]) -> usize {
+    match w.len() {
+        _ if w.iter().any(|c| c.is_numeric()) => 0,
+        0..=2 | MAX_WORD.. => 0,
+        3..=5 => 1,
+        _ => 2,
+    }
+}
+/// Whether one word becomes the other with that many changes.
+fn close(a: &[char], b: &[char], slack: usize) -> bool {
+    if slack == 0 || a == b || a.len().abs_diff(b.len()) > slack {
+        return a == b;
+    }
+    // Both are short here. The last three rows of the table of distances.
+    let mut rows = [[0u8; MAX_WORD + 4]; 3];
+    (0..=b.len()).for_each(|j| rows[0][j] = j as u8);
+    for i in 1..=a.len() {
+        let (now, last, before) = (i % 3, (i + 2) % 3, (i + 1) % 3);
+        rows[now][0] = i as u8;
+        for j in 1..=b.len() {
+            let mut n = (rows[last][j - 1] + (a[i - 1] != b[j - 1]) as u8).min(rows[last][j] + 1).min(rows[now][j - 1] + 1);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                n = n.min(rows[before][j - 2] + 1);
+            }
+            rows[now][j] = n;
+        }
+    }
+    rows[a.len() % 3][b.len()] as usize <= slack
+}
+/// Where the words of a text are.
+fn words(c: &[char]) -> Vec<(usize, usize)> {
+    let mut v = vec![];
+    let mut from = None;
+    for (i, c) in c.iter().chain([&' ']).enumerate() {
+        match (is_word_char(*c), from) {
+            (true, None) => from = Some(i),
+            (false, Some(a)) => {
+                v.push((a, i));
+                from = None;
+            }
+            _ => {}
+        }
+    }
+    v
 }
 /// The letter without its accent.
 fn plain(c: char) -> char {
@@ -338,6 +389,8 @@ pub struct Pattern {
     o: Options,
     /// Without regular expressions: the characters to find, without case if so.
     literal: Vec<char>,
+    /// Its words, to find those almost like them, and how many letters may be different.
+    words: Vec<(Vec<char>, usize)>,
     prog: Vec<Ins>,
     classes: Vec<Class>,
     /// Capture groups, the whole match included.
@@ -347,10 +400,15 @@ pub struct Pattern {
 }
 
 impl Pattern {
-    pub fn new(what: &str, o: Options) -> Result<Pattern, RegexError> {
-        let mut p = Pattern { o, literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
+    pub fn new(what: &str, mut o: Options) -> Result<Pattern, RegexError> {
+        o.similar &= !o.regex && what.chars().any(is_word_char);
+        o.accents |= o.similar;
+        let mut p = Pattern { o, literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
         if !o.regex {
             p.literal = Text::new(what, o).c;
+            if o.similar {
+                p.words = words(&p.literal).into_iter().map(|(a, b)| (p.literal[a..b].to_vec(), slack(&p.literal[a..b]))).collect();
+            }
             return Ok(p);
         }
         if what.chars().count() > MAX_PATTERN {
@@ -370,7 +428,7 @@ impl Pattern {
     }
     /// Finds nothing.
     pub fn nothing() -> Pattern {
-        Pattern { o: Options::default(), literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() }
+        Pattern { o: Options::default(), literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() }
     }
     pub fn options(&self) -> Options {
         self.o
@@ -560,6 +618,9 @@ impl Pattern {
         if self.empty() || max == 0 {
             return r;
         }
+        if self.o.similar {
+            return self.similar(t, max);
+        }
         if !self.o.regex && !in_pieces(t, self.o) {
             // Without copying the text: this runs on every cell of a sheet at each key.
             let (a, m) = (&self.literal, self.o);
@@ -621,6 +682,56 @@ impl Pattern {
                 m.clear();
             }
             break;
+        }
+        r
+    }
+    /// As many words in a row as there are to find, each one almost like its own.
+    fn similar(&self, t: &str, max: usize) -> Vec<Vec<Option<usize>>> {
+        let find = &self.words;
+        // Most texts have none: they are told without copying them.
+        if !in_pieces(t, self.o) && find.first().is_some_and(|w| w.0.len() <= MAX_WORD) {
+            let v = self.like_first(t, if find.len() == 1 { max } else { 1 });
+            if find.len() == 1 || v.is_empty() {
+                return v;
+            }
+        }
+        let x = Text::new(t, self.o);
+        let v = words(&x.c);
+        let (mut r, mut i) = (vec![], 0);
+        while i + find.len() <= v.len() && r.len() < max {
+            let found = find.iter().zip(&v[i..]).all(|((w, slack), (a, b))| close(w, &x.c[*a..*b], *slack));
+            if found {
+                r.push(vec![Some(x.byte(v[i].0)), Some(x.byte(v[i + find.len() - 1].1))]);
+            }
+            i += if found { find.len() } else { 1 };
+        }
+        r
+    }
+    /// The words that are almost the first one there is to find, which is not a long one.
+    fn like_first(&self, t: &str, max: usize) -> Vec<Vec<Option<usize>>> {
+        let mut r = vec![];
+        let Some((w, slack)) = self.words.first() else { return r };
+        let mut word = [' '; MAX_WORD + 3];
+        let (mut n, mut from) = (0, 0);
+        for (i, c) in t.char_indices().chain([(t.len(), ' ')]) {
+            if is_word_char(c) {
+                if n == 0 {
+                    from = i;
+                }
+                // One that does not fit is not like it.
+                if let Some(x) = word.get_mut(n) {
+                    *x = fold(c, self.o);
+                }
+                n += 1;
+            } else if n > 0 {
+                if word.get(..n).is_some_and(|x| close(w, x, *slack)) {
+                    r.push(vec![Some(from), Some(i)]);
+                    if r.len() >= max {
+                        break;
+                    }
+                }
+                n = 0;
+            }
         }
         r
     }

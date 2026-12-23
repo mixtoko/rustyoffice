@@ -1,7 +1,7 @@
 use super::*;
 
 fn o(caps: bool, word: bool, regex: bool) -> Options {
-    Options { caps, word, regex, accents: false }
+    Options { caps, word, regex, ..Default::default() }
 }
 fn find_matches(what: &str, op: Options, t: &str) -> Vec<&'static str> {
     let p = Pattern::new(what, op).unwrap();
@@ -135,4 +135,25 @@ fn accents_aside_of_letters_in_two_pieces() {
     }
     assert_eq!(find("a", "a\u{301}", false), ["a\u{301}"]);
     assert_eq!(find("a", "\u{301}a", false), ["a"]);
+}
+
+#[test]
+fn words_that_are_almost_these() {
+    let find = |what: &str, t: &str| {
+        let p = Pattern::new(what, Options { similar: true, ..Default::default() }).unwrap();
+        p.find_matches(t).into_iter().map(|(a, b)| t[a..b].to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(find("González", "Gonzales, GONZÁLEZ, Gonález y Gómez"), ["Gonzales", "GONZÁLEZ", "Gonález"]);
+    // One changed, one more, one less and two swapped; two of those are too many for a short word.
+    assert_eq!(find("casa", "cosa casas caa csaa cosas kosa"), ["cosa", "casas", "caa", "csaa"]);
+    assert_eq!(find("de 2025", "de 2026, dé 2025, da 2025"), ["dé 2025"]);
+    assert_eq!(find("Mireia Puig", "con Mireya  Puigi, y Mireia"), ["Mireya  Puigi"]);
+    assert_eq!(find("accio\u{301}n", "una acio\u{301}n"), ["acio\u{301}n"]);
+    assert!(find("...", "a... b").len() == 1 && find("casa", "").is_empty());
+    // Long words, one after another, take no more than their letters.
+    let clock = testdir::CpuTimer::start();
+    let long = "a".repeat(5000);
+    assert_eq!(find(&long, &format!("{long} {long}b")), [long.clone()]);
+    assert!(find("abcdefghijklmnopqrstuvwxyzabcdefghijkl", &"abcdefghijklmnopqrstuvwxyzabcdefghijkm ".repeat(5000)).len() == 5000);
+    assert!(clock.elapsed().as_secs() < 10);
 }

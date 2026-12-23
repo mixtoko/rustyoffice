@@ -80,3 +80,24 @@ fn endnotes_apart_start_a_page() {
         assert!(p.last().unwrap().text().contains(") nota 0"));
     }
 }
+
+/// The line above them as the document says, or none; and signs before a number that changes.
+#[test]
+fn line_and_signs() {
+    let mut f = Fonts::default();
+    let mut lines = |l: Option<NoteLine>| -> Vec<(f32, f32, f32, u32)> { layout(&doc(1, |d| d.note_line = l), &mut f)[0].commands.iter().filter_map(|c| if let render::Command::Line { x0, x1, thickness, color, .. } = c { Some((*x0, *x1, *thickness, *color)) } else { None }).collect() };
+    assert_eq!(lines(None), [(20., 164., 0.5, 0)]);
+    assert_eq!(lines(Some(NoteLine { width: 0.5, thickness: 2., color: 9, side: 0 })), [(85., 215., 2., 9)]);
+    assert_eq!(lines(Some(NoteLine { width: 0.5, thickness: 2., color: 9, side: 1 })), [(150., 280., 2., 9)]);
+    assert!(lines(Some(NoteLine::NONE)).is_empty());
+    let d = doc(60, |d| {
+        d.note_rules[0] = NoteRules { format: "decimal".into(), start: 1, restart: NoteRestart::Page };
+        for n in &mut d.notes {
+            let Block::Paragraph(p) = &mut n.blocks[0] else { panic!() };
+            let RunContent::Text(t) = &mut p.chunks[0].content else { panic!() };
+            t.insert(0, '(');
+        }
+    });
+    let p = layout(&d, &mut f);
+    assert!(p.len() > 3 && p.iter().filter(|p| p.text().contains(") nota")).all(|p| p.text().contains("(1) nota")), "{}", p[1].text());
+}

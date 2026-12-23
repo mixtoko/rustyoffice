@@ -239,6 +239,8 @@ struct State<'a> {
     tagger: Option<tags::Tagger>,
     /// Form fields: the font they are typed in, and their objects.
     helv: Option<usize>,
+    /// Of the letters with a line around, if there are any.
+    outlines: Option<Box<render::letter_look::Outlines>>,
     fields: Vec<usize>,
 }
 
@@ -295,7 +297,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
     let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), fades: HashMap::new(), tiled: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), fades: HashMap::new(), tiled: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, outlines: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {
@@ -446,11 +448,31 @@ impl State<'_> {
                 }
                 Command::Polygon { .. } => {}
                 Command::Text { x, y, size, color, shape, rotation } => {
-                    fill(&mut s, &mut col, *color);
+                    if let Some((d, under)) = shape.look.under(*color) {
+                        // Drawn twice and read once.
+                        fill(&mut s, &mut col, under);
+                        let _ = write!(s, "/Span<</ActualText()>>BDC ");
+                        self.text(&mut s, &mut letters, (*x + d * size, h - y - d * size), *size, shape, *rotation);
+                        s.push_str("EMC\n");
+                    }
+                    let inside = &shape.look.inside(*color);
+                    fill(&mut s, &mut col, *inside);
                     if shape.faces.iter().any(|c| c.fake_bold) {
-                        stroke(&mut s, &mut col, *color);
+                        stroke(&mut s, &mut col, *inside);
                     }
                     self.text(&mut s, &mut letters, (*x, h - y), *size, shape, *rotation);
+                    if let Some((color, thickness)) = shape.look.contour(*color) {
+                        stroke(&mut s, &mut col, color);
+                        let v = self.outlines.get_or_insert_with(Default::default).letters(shape, (*x, *y), *size, *rotation);
+                        let _ = write!(s, "[] 0 d ");
+                        digit(&mut s, thickness * size);
+                        s.push_str(" w ");
+                        for c in v.iter().flatten() {
+                            outline(&mut s, &c.0, h);
+                            s.push_str("h ");
+                        }
+                        s.push_str("S\n");
+                    }
                 }
                 Command::Image { x, y, w, h: a, data, clip } if *w > 0. && *a > 0. => {
                     let r = clip.map(|v| v.clamp(0., 0.99));
@@ -819,6 +841,7 @@ impl State<'_> {
             return;
         }
         let (sn, cs) = rotation.to_radians().sin_cos();
+        let wide = shape.look.stretch;
         // Right-to-left glyphs go in visual order, which readers put back. But letters share
         // glyphs (Arabic dots are often one of their own): those that would be read as another
         // letter say theirs.
@@ -882,14 +905,14 @@ impl State<'_> {
             }
             match &mut open_call {
                 Some((f, q, height, end)) if (*f, *q) == (k, group) && *height == g.y => {
-                    let d = ((*end - g.x) * 1000.).round();
+                    let d = ((*end - g.x) / wide * 1000.).round();
                     if d != 0. {
                         s.push('>');
                         digit(s, d);
                         s.push('<');
                     }
                     s.push_str(code.as_str());
-                    *end = g.x + width - if d == 0. { g.x - *end } else { 0. };
+                    *end = g.x + width * wide - if d == 0. { g.x - *end } else { 0. };
                 }
                 _ => {
                     if open_call.is_some() {
@@ -913,7 +936,7 @@ impl State<'_> {
                     } else {
                         s.push_str("0 Tr ");
                     }
-                    for v in [cs, sn, cs * skew - sn, sn * skew + cs] {
+                    for v in [cs * wide, sn * wide, cs * skew * wide - sn, sn * skew * wide + cs] {
                         if rotation == 0. {
                             digit(s, v);
                         } else {
@@ -924,7 +947,7 @@ impl State<'_> {
                     digits(s, &[px, py]);
                     s.push_str("Tm [<");
                     s.push_str(code.as_str());
-                    open_call = Some((k, group, g.y, g.x + width));
+                    open_call = Some((k, group, g.y, g.x + width * wide));
                 }
             }
         }

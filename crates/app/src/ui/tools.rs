@@ -108,11 +108,18 @@ impl App {
                 let o = &mut self.herr.options;
                 match i {
                     4 => o.accents = !o.accents,
+                    6 => {
+                        o.similar = !o.similar;
+                        o.regex &= !o.similar;
+                    }
                     5 => self.only_selected(),
                     3 => self.herr.everywhere = !self.herr.everywhere,
                     0 => o.caps = !o.caps,
                     1 => o.word = !o.word,
-                    _ => o.regex = !o.regex,
+                    _ => {
+                        o.regex = !o.regex;
+                        o.similar &= !o.regex;
+                    }
                 }
                 self.find_again();
             }
@@ -237,6 +244,7 @@ impl App {
                 Key::Char('w') => Hr::Choice(1),
                 Key::Char('r') => Hr::Choice(2),
                 Key::Char('q') => Hr::Choice(4),
+                Key::Char('p') => Hr::Choice(6),
                 Key::Char('x') if self.selection_to_search().is_some() => Hr::Choice(5),
                 Key::Char('s') if self.several_sheets() => Hr::Choice(3),
                 Key::Enter => Hr::FindAll,
@@ -285,6 +293,7 @@ impl App {
             ("Aa", b.caps, "Distinguir mayúsculas (Alt+C)", choice(0)),
             ("á=a", b.accents, "No distinguir los acentos (Alt+Q)", choice(4)),
             ("«ab»", b.word, "Solo palabras completas (Alt+W)", choice(1)),
+            ("a≈o", b.similar, "Palabras parecidas (Alt+P)", choice(6)),
             (".*", b.regex, "Expresiones regulares (Alt+R)", choice(2)),
             ("A¶", format, "Buscar por formato y estilo (Alt+F)", Action::Shared(shared::Cmd::FindFormat)),
         ];
@@ -650,6 +659,10 @@ mod tests {
         assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 2));
         alt(&mut b, Key::Char('q'));
         assert_eq!(b.app.match_count().0, 3, "accents aside");
+        alt(&mut b, Key::Char('r'));
+        alt(&mut b, Key::Char('p'));
+        assert!(b.app.herr.options.similar && !b.app.herr.options.regex && b.app.match_count().0 >= 3, "similar");
+        alt(&mut b, Key::Char('p'));
         alt(&mut b, Key::Char('x'));
         assert_eq!(b.app.match_count().0, 4, "everywhere");
         // All of them chosen, and what is done next is for all.

@@ -156,6 +156,7 @@ pub struct Shape {
     pub width: f32,
     /// Right to left: the glyphs are in visual order, and the text starts on the right.
     pub rtl: bool,
+    pub look: crate::LetterLook,
 }
 impl Shape {
     /// Distance from the left to the place before byte `b` (after the end for `b` past it), in ems.
@@ -218,7 +219,7 @@ impl Shape {
         }
         let x0: f32 = self.glyphs[..k].iter().map(|g| g.advance).sum();
         let glyphs = self.glyphs[k..].iter().map(|g| Glyph { x: g.x - x0, byte: g.byte - b as u32, ..*g }).collect();
-        Some(Shape { text: self.text[b..].into(), faces: self.faces.clone(), glyphs, width: self.width - x0, rtl: false })
+        Some(Shape { text: self.text[b..].into(), faces: self.faces.clone(), glyphs, width: self.width - x0, rtl: false, look: self.look })
     }
     /// Byte closest to distance `x`, in ems.
     pub fn byte_at(&self, x: f32) -> usize {
@@ -725,7 +726,7 @@ impl Fonts {
     fn shape_text_uncached(&mut self, face: &Arc<Face>, text: &str, kern: bool) -> Shape {
         if !text.is_empty() && text.len() <= 64 && text.bytes().all(|b| FAST_CHARS.contains(&b)) {
             if let Some((glyphs, x)) = self.fast(face, text, kern) {
-                return Shape { text: text.into(), faces: vec![face.clone()], glyphs, width: x, rtl: false };
+                return Shape { text: text.into(), faces: vec![face.clone()], glyphs, width: x, rtl: false, look: Default::default() };
             }
         }
         self.shape_runs(face, text, text, kern, false)
@@ -785,7 +786,7 @@ impl Fonts {
             }
             x += f.width;
         }
-        Arc::new(Shape { text: text.into(), faces, glyphs, width: x, rtl: base == 1 })
+        Arc::new(Shape { text: text.into(), faces, glyphs, width: x, rtl: base == 1, look: Default::default() })
     }
 
     /// Shapes `text` by runs of one font and script. `shaped` is the text given to the shaper
@@ -884,7 +885,7 @@ impl Fonts {
                 x += g.advance;
             }
         }
-        Shape { text: text.into(), faces, glyphs, width: x, rtl: rtl_all }
+        Shape { text: text.into(), faces, glyphs, width: x, rtl: rtl_all, look: Default::default() }
     }
 
     pub fn width(&mut self, face: &Arc<Face>, text: &str) -> f32 {

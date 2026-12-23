@@ -49,7 +49,8 @@ pub(crate) struct Line {
     pub d: DrawList,
     pub notes: Vec<usize>,
     pub brk: Option<Break>,
-    pub floats: Vec<Arc<Object>>,
+    /// With their link.
+    pub floats: Vec<(Arc<Object>, Option<Arc<str>>)>,
     /// Baseline, from the top of the line.
     pub base: f32,
     /// What a line spacing of more than one adds under the text: the last line of a page does not
@@ -58,22 +59,23 @@ pub(crate) struct Line {
 }
 
 pub fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
-    if e == 0. {
+    if e == 0. { f.clone() } else { Arc::new(f.dressed(f.look, e)) }
+}
+/// Where the number of a note is in its text: at the start, or after some signs.
+fn place_of_mark(s: &str, mark: &str) -> Option<usize> {
+    let at = s.find(|c: char| c.is_alphanumeric() || mark.starts_with(c)).filter(|_| !mark.is_empty())?;
+    s[at..].starts_with(mark).then_some(at)
+}
+/// With the space between letters of `c` and their look; almost always there is nothing to do.
+pub(crate) fn spaced(f: &Arc<Shape>, c: &PropC, size: f32) -> Arc<Shape> {
+    if c.char_spacing == 0. && c.fx == LetterFx::default() {
         return f.clone();
     }
-    let mut x = 0.;
-    let glyphs = f
-        .glyphs
-        .iter()
-        .map(|g| {
-            let mut g = *g;
-            g.x += x;
-            g.advance += e;
-            x += e;
-            g
-        })
-        .collect();
-    Arc::new(Shape { text: f.text.clone(), faces: f.faces.clone(), glyphs, width: f.width + x, rtl: f.rtl })
+    Arc::new(f.dressed(look_of(c.fx), c.char_spacing / size))
+}
+/// How letters with those effects are drawn.
+pub fn look_of(c: LetterFx) -> render::LetterLook {
+    render::LetterLook { stretch: c.stretch as f32 / 100., outline: c.outline, shadow: c.shadow, relief: c.relief }
 }
 
 /// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.
@@ -174,7 +176,7 @@ impl Engine<'_> {
     #[allow(clippy::too_many_arguments)]
     fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, level: u8, v: &mut Vec<Atom>) {
         let f = self.f.shape_dir(face, t, kerned(prop), level % 2 == 1);
-        let f = letter_space(&f, prop.char_spacing / size);
+        let f = spaced(&f, prop, size);
         v.push(Atom {
             width: f.width * size,
             kind: if es { Kind::Space(f) } else { Kind::Text(f) },
@@ -267,10 +269,14 @@ impl Engine<'_> {
             let from = v.len();
             let face = |s: &mut Self| s.face_of(&t.prop);
             match &t.content {
-                RunContent::Text(s) if source.begin == 0 && own_mark.as_ref().is_some_and(|m| !m.0.is_empty() && s.starts_with(m.0)) => {
+                RunContent::Text(s) if source.begin == 0 && own_mark.as_ref().is_some_and(|m| place_of_mark(s, m.0).is_some()) => {
                     let Some((old, new)) = &own_mark else { continue };
-                    self.text(new, &t.prop, SourcePos { fixed: true, ..source }, &mut v);
-                    self.text(&s[old.len()..], &t.prop, SourcePos { begin: old.len() as u32, ..source }, &mut v);
+                    let at = place_of_mark(s, old).unwrap_or(0);
+                    if at > 0 {
+                        self.text(&s[..at], &t.prop, source, &mut v);
+                    }
+                    self.text(new, &t.prop, SourcePos { fixed: true, begin: at as u32, ..source }, &mut v);
+                    self.text(&s[at + old.len()..], &t.prop, SourcePos { begin: (at + old.len()) as u32, ..source }, &mut v);
                 }
                 RunContent::Text(s) => {
                     let room = max - source.begin as usize;
@@ -518,7 +524,7 @@ impl Engine<'_> {
                         let base = v[j].clone();
                         let mut half = |s: &str, from: usize| {
                             let f = self.f.shape_dir(&base.face, s, kerned(&base.prop), base.level % 2 == 1);
-                            let f = letter_space(&f, base.prop.char_spacing / base.size);
+                            let f = spaced(&f, &base.prop, base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
                         // A long rest is split again on the next lines: its glyphs are taken as
@@ -681,7 +687,7 @@ impl Engine<'_> {
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Object(o) => {
-                    l.floats.push(o.clone());
+                    l.floats.push((o.clone(), a.prop.link.clone()));
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),
@@ -692,7 +698,7 @@ impl Engine<'_> {
                     }
                     if *soft {
                         // Two bytes of the text with no width: the cursor can stand after it.
-                        let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false });
+                        let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false, look: Default::default() });
                         l.d.texts.push(PageText { turn: 0, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }

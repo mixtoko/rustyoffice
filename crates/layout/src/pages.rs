@@ -223,15 +223,22 @@ pub(crate) struct Engine<'a> {
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
 type ColumnStart = (usize, Option<PageState>, f32, f32, f32, bool, usize);
 
-/// The blocks of a header or footer without their floating objects, and these with their paragraph.
-fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>)>) {
+/// What an object draws, with the link of the whole of it.
+fn linked(mut d: DrawList, o: &Object, link: &Option<Arc<str>>) -> DrawList {
+    d.links.extend(link.clone().map(|target| crate::PageLink { bbox: [0., 0., o.width, o.height], target }));
+    d
+}
+/// The blocks of a header or footer without their floating objects, and these with their paragraph
+/// and their link.
+#[allow(clippy::type_complexity)]
+fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>, Option<Arc<str>>)>) {
     let mut clean = z.to_vec();
     let mut floating = vec![];
     for (i, b) in clean.iter_mut().enumerate() {
         let Block::Paragraph(p) = b else { continue };
         p.chunks.retain(|t| match &t.content {
             RunContent::Object(o) if o.anchor.is_some() => {
-                floating.push((i, o.clone()));
+                floating.push((i, o.clone(), t.prop.link.clone()));
                 false
             }
             _ => true,
@@ -411,7 +418,7 @@ impl<'a> Engine<'a> {
                 self.room = s.height - y;
                 starts.push(y + self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>());
             }
-            let boxes = floating.into_iter().map(|(i, o)| (starts[i], o)).collect();
+            let boxes = floating.into_iter().map(|(i, o, _)| (starts[i], o)).collect();
             self.story_objects(boxes, footer, &mut h, k);
         }
         self.heights.insert(k, h);
@@ -684,7 +691,7 @@ impl<'a> Engine<'a> {
             let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
             let d = a.distance;
             boxes.push(Excluded { bbox: [x - d[3], top - d[0], o.width + d[1] + d[3], o.height + d[0] + d[2]], whole: false, side: a.side });
-            r.push((self.object(&o.drawing, o.width, o.height), x, top - start));
+            r.push((linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link), x, top - start));
         }
         r
     }
@@ -694,15 +701,15 @@ impl<'a> Engine<'a> {
     fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, done: &mut usize, v: &mut Vec<Piece>) {
         let (a, d) = (if first { e.before } else { 0. }, if last { e.after } else { 0. });
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
-        decorations(p, &mut z.d.cmds, 0., a, w, l.height, first && e.borders.0, last && e.borders.1);
+        decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last));
         z.d.put(l.d, 0., a);
-        for o in &l.floats {
+        for (o, link) in &l.floats {
             let Some(an) = &o.anchor else { continue };
             if *done > 0 && goes_beside(an) {
                 *done -= 1;
                 continue;
             }
-            let drawing = self.object(&o.drawing, o.width, o.height);
+            let drawing = linked(self.object(&o.drawing, o.width, o.height), o, link);
             if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
@@ -1018,8 +1025,8 @@ impl<'a> Engine<'a> {
             before = 0.;
         }
         // The borders take their place: they are not drawn over the neighbours.
-        let (su, sd) = visible_borders(p, ant, next);
-        let room = border_room(p, su, sd);
+        let ends = visible_borders(p, ant, next);
+        let room = border_room(p, &ends);
         before += room.0;
         after += room.1;
         let has_floating = at.iter().any(|a| matches!(&a.kind, Kind::Object(o) if o.anchor.is_some()));
@@ -1144,7 +1151,7 @@ impl<'a> Engine<'a> {
                 let (y0, y1) = (ls[0].1, ls[..n].iter().fold(0f32, |m, l| m.max(l.1 + l.0.height)));
                 let x = self.x_col();
                 let mut cmds = vec![];
-                decorations(p, &mut cmds, x, y0, w, y1 - y0, beginning && su, para_end && sd);
+                decorations(p, &mut cmds, x, y0, w, y1 - y0, ends.cut(beginning, para_end));
                 self.page_idx().body.cmds.append(&mut cmds);
                 let letter_bottom = if self.drop.is_some() {
                     let v: Vec<(f32, f32)> = ls.iter().map(|(l, yy, _)| (*yy, yy + l.base)).collect();
@@ -1862,7 +1869,16 @@ impl<'a> Engine<'a> {
                 y = y.min(p.bottom + down + self.note_gap());
             }
             let gap = (self.note_gap() / 2.).min(5.);
-            d.cmds.push(Command::Line { x0: x, y0: y - gap, x1: x + 144f32.min(w), y1: y - gap, thickness: 0.5, color: 0, dash: Dash::Solid });
+            let (x0, x1, thickness, color) = match self.doc.note_line {
+                None => (x, x + 144f32.min(w), 0.5, 0),
+                Some(l) => {
+                    let (a, b) = l.sides();
+                    (x + a * w, x + (1. - b) * w, l.thickness, l.color)
+                }
+            };
+            if thickness > 0. && x1 > x0 {
+                d.cmds.push(Command::Line { x0, y0: y - gap, x1, y1: y - gap, thickness, color, dash: Dash::Solid });
+            }
             for n in p.notes {
                 overlay.put(n.d, x, y);
                 y += n.height;
@@ -1901,7 +1917,7 @@ impl<'a> Engine<'a> {
             yy += p.height;
         }
         let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
-        for (i, o) in floating {
+        for (i, o, link) in floating {
             let Some(a) = &o.anchor else { continue };
             let m = Frame {
                 page: [0., 0., s.width, s.height],
@@ -1911,7 +1927,7 @@ impl<'a> Engine<'a> {
             };
             let (x, y) = locate(&o, a, &m);
             let q = self.object(&o.drawing, o.width, o.height);
-            background.put(q, x, y);
+            background.put(linked(q, &o, &link), x, y);
         }
         starts.push(y);
         for (i, f, q, fw, fh) in framed {
@@ -1999,12 +2015,12 @@ impl<T> Pipe for Vec<T> {}
 struct Edges {
     before: f32,
     after: f32,
-    borders: (bool, bool),
+    borders: Ends,
 }
 impl Edges {
     fn of((before, after): (f32, f32), p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> Edges {
         let borders = visible_borders(p, ant, next);
-        let room = border_room(p, borders.0, borders.1);
+        let room = border_room(p, &borders);
         Edges { before: before + room.0, after: after + room.1, borders }
     }
 }
@@ -2024,37 +2040,70 @@ fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, add: boo
     (before, after)
 }
 
-/// Consecutive paragraphs with the same borders form a single box.
-fn visible_borders(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> (bool, bool) {
-    let same = |q: &Paragraph| q.prop.borders == p.prop.borders && q.prop.left == p.prop.left;
-    (!ant.is_some_and(same), !matches!(next, Some(Block::Paragraph(q)) if same(q)))
+/// What a paragraph has of its box above and below: what is drawn there and its gap to the text.
+#[derive(Clone, Copy)]
+struct Ends {
+    top: Option<Side>,
+    bottom: Option<Side>,
+    /// The box ends there, and does not go on in the next paragraph.
+    first: bool,
+    last: bool,
+}
+impl Ends {
+    /// Of a piece of the paragraph, with its start and its end or not.
+    fn cut(self, start: bool, end: bool) -> Ends {
+        Ends { top: self.top.filter(|_| start), bottom: self.bottom.filter(|_| end), first: self.first && start, last: self.last && end }
+    }
+}
+/// How far the shadow of a box falls.
+const BOX_SHADOW: f32 = 3.;
+const BOX_SHADOW_COLOR: u32 = 0x808080;
+
+/// Consecutive paragraphs with the same borders form a single box, perhaps with a line between them.
+fn visible_borders(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> Ends {
+    let pr = &p.prop;
+    let same = |q: &Paragraph| q.prop.borders == pr.borders && q.prop.left == pr.left && q.prop.border_between == pr.border_between && q.prop.border_shadow == pr.border_shadow;
+    let (first, last) = (!ant.is_some_and(same), !matches!(next, Some(Block::Paragraph(q)) if same(q)));
+    // The line goes under the one above; the one below only leaves its gap.
+    let gap = pr.border_between.map(|b| Side { thickness: 0., ..b });
+    Ends { top: if first { pr.borders[0] } else { gap }, bottom: if last { pr.borders[2] } else { pr.border_between }, first, last }
 }
 
 /// Height the top and bottom borders of a paragraph add to it.
-fn border_room(p: &Paragraph, top: bool, bottom: bool) -> (f32, f32) {
-    let e = |i: usize, visible: bool| p.prop.borders[i].filter(|_| visible).map_or(0., |b| b.space + b.thickness);
-    (e(0, top), e(2, bottom))
+fn border_room(p: &Paragraph, e: &Ends) -> (f32, f32) {
+    let of = |b: Option<Side>| b.map_or(0., |b| b.space + b.thickness);
+    let shadow = if p.prop.border_shadow && e.last && e.bottom.is_some() { BOX_SHADOW } else { 0. };
+    (of(e.top), of(e.bottom) + shadow)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, top: bool, bottom: bool) {
+fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, ends: Ends) {
     let pr = &p.prop;
-    if pr.background.is_none() && pr.borders.iter().all(Option::is_none) {
+    if pr.background.is_none() && pr.border_between.is_none() && pr.borders.iter().all(Option::is_none) {
         return;
     }
-    let e = |i: usize| pr.borders[i].map_or(0., |b| b.space);
+    let e = |b: Option<Side>| b.map_or(0., |b| b.space);
     let (left, right) = if pr.rtl { (pr.right, pr.left + pr.first_line.min(0.)) } else { (pr.left + pr.first_line.min(0.), pr.right) };
-    let (x0, x1) = (x + left - e(3), x + w - right + e(1));
-    let (y0, y1) = (y - if top { e(0) } else { 0. }, y + h + if bottom { e(2) } else { 0. });
+    let (x0, x1) = (x + left - e(pr.borders[3]), x + w - right + e(pr.borders[1]));
+    let (y0, y1) = (y - e(ends.top), y + h + e(ends.bottom));
+    if pr.border_shadow {
+        let s = BOX_SHADOW;
+        let half = |b: &Option<Side>| b.map_or(0., |b| b.thickness / 2.);
+        let (r, b) = (x1 + half(&pr.borders[1]), y1 + half(&ends.bottom));
+        let below = ends.last && ends.bottom.is_some();
+        if pr.borders[1].is_some() {
+            let from = y0 + if ends.first { s } else { 0. };
+            o.push(Command::Rect { x: r, y: from, w: s, h: (if below { b + s } else { y1 }) - from, color: BOX_SHADOW_COLOR });
+        }
+        if below {
+            o.push(Command::Rect { x: x0 + s, y: b, w: (r - x0 - s).max(0.), h: s, color: BOX_SHADOW_COLOR });
+        }
+    }
     if let Some(color) = pr.background {
         o.push(Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });
     }
-    if top {
-        side(o, &pr.borders[0], x0, y0, x1, y0);
-    }
-    if bottom {
-        side(o, &pr.borders[2], x0, y1, x1, y1);
-    }
+    let drawn = |b: Option<Side>| b.filter(|b| b.thickness > 0.);
+    side(o, &drawn(ends.top), x0, y0, x1, y0);
+    side(o, &drawn(ends.bottom), x0, y1, x1, y1);
     side(o, &pr.borders[1], x1, y0, x1, y1);
     side(o, &pr.borders[3], x0, y0, x0, y1);
 }

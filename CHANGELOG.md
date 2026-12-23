@@ -26,6 +26,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
   seek, equations...) are now like the rest, and fit in narrow windows.
 
+### RustyWriter
+- **Outline, shadow, relief and width of the letters** are shown on screen and in PDF, and can be chosen in the Character dialog.
+- Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
+- Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
+- Sort by up to eight columns, or parts of the paragraphs separated by tabs, semicolons, commas or spaces, with a heading. What would
+  break a field, a comment or a bookmark is not sorted, and says so.
+- Find similar words (Alt+P in the find bar, in every app), with a letter or two that are not the same.
+- The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
+
 ## [0.5.1-alpha] - 2026-12-23
 
 ### Fixed

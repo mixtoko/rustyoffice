@@ -77,7 +77,7 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod paragraph_tools;
-pub use paragraph_tools::SortParagraphs;
+pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
 mod mend;
 pub use mend::{damaged, DAMAGED};
@@ -144,6 +144,12 @@ pub enum CharFormat {
     Raise(f32),
     /// Points added after each letter.
     Spacing(f32),
+    /// Width of the letters in per cent.
+    Stretch(u16),
+    Outline(bool),
+    Shadow(bool),
+    /// Raised (1), sunken (-1) or neither.
+    Relief(i8),
     /// Language tag; empty, the one of the document; `zxx`, not checked.
     Language(String),
     Clear,
@@ -2579,6 +2585,13 @@ impl Editor {
                 CharFormat::Position(n) => set(&["vertAlign"], &[("val", ["subscript", "baseline", "superscript"][(n.signum() + 1) as usize])]),
                 CharFormat::Raise(p) => set(&["position"], &[("val", &((p * 2.).round().clamp(-3276., 3276.) as i32).to_string())]),
                 CharFormat::Spacing(p) => set(&["spacing"], &[("val", &((p * 20.).round().clamp(-31680., 31680.) as i32).to_string())]),
+                CharFormat::Stretch(p) => set(&["w"], &[("val", &(*p).clamp(*STRETCHES.start(), *STRETCHES.end()).to_string())]),
+                CharFormat::Outline(b) => set(&["outline"], &[("val", on(*b))]),
+                CharFormat::Shadow(b) => set(&["shadow"], &[("val", on(*b))]),
+                CharFormat::Relief(n) => {
+                    set(&["emboss"], &[("val", on(*n > 0))]);
+                    set(&["imprint"], &[("val", on(*n < 0))]);
+                }
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => set(&["rFonts"], &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]),
                 CharFormat::Color(c) => set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
