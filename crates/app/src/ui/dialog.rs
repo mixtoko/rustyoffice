@@ -81,6 +81,8 @@ pub(super) enum Act {
     /// RustyCalc tools of `calc_tools`.
     Calc(super::calc_tools::CalcAct),
 }
+/// From one square of `Control::Swatches` to the next.
+const SWATCH: f32 = 25.;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Open {
     Format,
@@ -151,6 +153,8 @@ pub(super) enum Control {
     Dropdown { id: u8, width: f32, options: Vec<String>, selected: usize },
     List { id: u8, width: f32, rows: usize, options: Vec<String>, selected: usize },
     Color { id: u8, color: Option<u32> },
+    /// One of several colours, or none: a square for each.
+    Swatches { id: u8, colors: Vec<Option<u32>>, selected: usize },
     Button { id: u8, text: String },
     Tabs { id: u8, options: Vec<&'static str>, selected: usize },
     /// The tabs that take several rows, for lack of room: the first of each.
@@ -994,6 +998,7 @@ impl App {
             Control::Paper(s) => s.width + 8.,
             Control::Checkbox { text, .. } => text.split('\n').map(|l| self.width(l, SIZE, false)).fold(0., f32::max) + 36.,
             Control::Color { .. } => 72.,
+            Control::Swatches { colors, .. } => colors.len() as f32 * SWATCH + 4.,
             Control::Button { text, .. } => self.width(text, SIZE, false) + 28.,
             Control::Tabs { options, .. } | Control::Folded { options, .. } => options.iter().map(|s| self.width(s, SIZE, false) + 22.).sum(),
             Control::Preview(m) => m.width + 8.,
@@ -1060,7 +1065,7 @@ impl App {
         let mut names = vec![];
         for (i, row) in rows.iter_mut().enumerate() {
             match &mut row[..] {
-                [Control::Label(s), Control::TextField { .. } | Control::Combo { .. } | Control::Dropdown { .. } | Control::Color { .. } | Control::Lines { .. }, ..] => {
+                [Control::Label(s), Control::TextField { .. } | Control::Combo { .. } | Control::Dropdown { .. } | Control::Color { .. } | Control::Swatches { .. } | Control::Lines { .. }, ..] => {
                     let w = self.width(&measures::label(s), SIZE, false) + 8.;
                     if w <= LONGEST {
                         names.push((i, w));
@@ -1486,6 +1491,26 @@ impl App {
                 d.order.push((id, Kind::Color, 0, 0));
                 d.bboxes.insert(id, c);
                 72.
+            }
+            Control::Swatches { id, colors, selected } => {
+                let n = colors.len();
+                for (i, k) in colors.into_iter().enumerate() {
+                    let c = [xx + i as f32 * SWATCH, yy + 3., 20., 20.];
+                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: k.unwrap_or(t.field) });
+                    if k.is_none() {
+                        o.push(Command::Line { x0: c[0] + 3., y0: c[1] + 17., x1: c[0] + 17., y1: c[1] + 3., thickness: 1.2, color: 0xD03030, dash: render::Dash::Solid });
+                    }
+                    let (now, over) = (i == selected, inside(c, self.mouse.0, self.mouse.1));
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], if now { 2.5 } else { 1. }, if now || over { t.accent } else { t.muted }));
+                    self.areas.push((c, Action::Dialog(Act::Choose(id, i as u16))));
+                }
+                let w = n as f32 * SWATCH;
+                if d.focus == id {
+                    o.extend(render::frame(xx - 3., yy, w, 26., 1., t.accent));
+                }
+                d.order.push((id, Kind::Options, selected, n));
+                d.bboxes.insert(id, [xx, yy + 3., w, 20.]);
+                w + 4.
             }
             Control::Button { id, text } => {
                 let bw = self.width(&text, SIZE, false) + 20.;

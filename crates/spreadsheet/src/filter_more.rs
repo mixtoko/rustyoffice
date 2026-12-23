@@ -34,11 +34,15 @@ impl Workbook {
     }
     /// The same for any filter of the sheet.
     pub(crate) fn colors_of(&self, h: &Sheet, g: &Filter, col: u32) -> [Vec<Option<Color>>; 2] {
-        let last = g.range.f1.min(h.used.0.saturating_sub(1));
+        self.colors_in(h, Range { f0: g.range.f0 + 1, c0: col, f1: g.range.f1, c1: col })
+    }
+    /// The same for the cells of a range.
+    pub fn colors_in(&self, h: &Sheet, r: Range) -> [Vec<Option<Color>>; 2] {
+        let last = r.f1.min(h.used.0.saturating_sub(1));
         [true, false].map(|background| {
             let mut v: Vec<Option<Color>> = vec![];
-            for f in g.range.f0 + 1..=last {
-                let k = self.shown_color(h, f, col, background);
+            for (f, c) in (r.f0..=last).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))) {
+                let k = self.shown_color(h, f, c, background);
                 if v.last() != Some(&k) && !v.contains(&k) {
                     v.push(k);
                     if v.len() >= MAX_COLORS {

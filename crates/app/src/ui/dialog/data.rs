@@ -176,8 +176,9 @@ impl App {
                 let header = has_header(&h, r);
                 let col = (cell.1.clamp(r.c0, r.c1) - r.c0) as usize;
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
-                let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: { let mut k = [(0, false); KEYS]; k[0].0 = col + 1; k }, options: Default::default(), rows };
-                (Box::new(d), vec![], 10)
+                let mut d = sort_dialog::Sort::new(sheet, r, header, [column_names(l, &h, r, false), column_names(l, &h, r, true)], rows, col);
+                d.look(l);
+                (Box::new(d), vec![(sort_dialog::TO, String::new())], 10)
             }
             Open::DataForm => {
                 let r = data_range(&h, r, cell);
@@ -313,61 +314,6 @@ impl Content for FillSeries {
         app.grow_columns(&[done]);
         if let Some(v) = app.sheet_view() {
             v.choose(done);
-        }
-        Ok(())
-    }
-}
-
-// ---------- Sort ----------
-
-struct Sort {
-    sheet: usize,
-    range: Range,
-    header: bool,
-    /// Column names without and with the header.
-    names: [Vec<String>; 2],
-    /// Column (0 = none) and descending, for each key.
-    keys: [(usize, bool); KEYS],
-    /// Options, and the row names for sorting left to right (without and with labels).
-    options: ::spreadsheet::sort_options::SortOptions,
-    rows: [Vec<String>; 2],
-}
-impl Content for Sort {
-    fn title(&self) -> String {
-        trf!("Ordenar {}", self.range.a1())
-    }
-    fn width(&self) -> f32 {
-        460.
-    }
-    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut cols = vec!["(ninguna)".to_string()];
-        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
-        let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
-        let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
-        f.extend(sort_dialog::key_rows(&cols, &self.keys));
-        f.extend(sort_dialog::option_rows(&self.options));
-        f
-    }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
-        match a {
-            Act::Toggle(9) => self.header = !self.header,
-            a if sort_dialog::touch_key(&mut self.keys, &a) => {}
-            a => {
-                if sort_dialog::touch(&mut self.options, a) {
-                    self.keys = [(0, false); KEYS];
-                    self.keys[0].0 = 1;
-                }
-            }
-        }
-    }
-    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
-        let r = self.range;
-        let first = if self.options.columns { r.f0 } else { r.c0 };
-        let keys: Vec<(u32, bool)> = self.keys.iter().filter(|x| x.0 > 0).map(|x| (first + x.0 as u32 - 1, x.1)).collect();
-        let (sheet, enc, o) = (self.sheet, self.header, self.options);
-        app.edit(|e, v| e.sort_with(&mut v.workbook, sheet, r, &keys, enc, o)).ok_or_else(|| conditional::note(app))?;
-        if let Some(v) = app.sheet_view() {
-            v.choose(r);
         }
         Ok(())
     }
@@ -666,5 +612,42 @@ mod tests {
         assert_eq!(all(&mut b), ["09999", "11112", "11111", "11121"]);
         b.app.make(Action::Undo);
         assert_eq!(all(&mut b), before);
+    }
+
+    #[test]
+    fn sorted_by_a_colour_and_to_another_place() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("n\n4\n3\n2\n1\n");
+        let paint = |b: &mut crate::ui::tests::Bench, f: u32| b.app.edit(|e, v| e.style(&mut v.workbook, 0, Range::single(f, 0), &|_, _| vec![::spreadsheet::Restyle::Fill(Some(0xFFFF00))])).unwrap();
+        paint(&mut b, 1);
+        paint(&mut b, 3);
+        b.paint();
+        let act = |b: &mut crate::ui::tests::Bench, a: Act| {
+            b.app.dialog_action(a);
+            b.paint();
+        };
+        let col = |b: &mut crate::ui::tests::Bench, c: u32| {
+            let v = b.app.sheet_view().unwrap();
+            (0..5).map(|f| v.workbook.visible(&v.workbook.sheets[0], f, c)).collect::<String>()
+        };
+        act(&mut b, Act::Open(Open::Sort));
+        // Yellow first, and then by value.
+        act(&mut b, Act::Choose(SORT_KEY + 1, 2));
+        act(&mut b, Act::Choose(SORT_KEY + 2, 1));
+        act(&mut b, Act::Toggle(24));
+        b.app.dialog.as_mut().unwrap().set(sort_dialog::TO, "D1");
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.is_none());
+        assert_eq!((col(&mut b, 0), col(&mut b, 3)), ("n4321".into(), "n2413".into()));
+        b.app.make(Action::Undo);
+        assert_eq!(col(&mut b, 3), "");
+        // The other colour, no background, chosen among the squares; here.
+        b.app.sheet_view().unwrap().choose(Range::single(0, 0));
+        act(&mut b, Act::Open(Open::Sort));
+        act(&mut b, Act::Choose(SORT_KEY + 1, 2));
+        act(&mut b, Act::Choose(120, 1));
+        act(&mut b, Act::Accept);
+        assert_eq!(col(&mut b, 0), "n3142");
     }
 }

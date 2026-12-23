@@ -25,8 +25,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   to another place, without the repeated ones. It was of a single column. It works in tables too, and is read from ODS and saved
   in it as in LibreOffice. Excel has no words for conditions of several columns joined by OR: in XLSX it sees the same rows, and the
   conditions are kept for RustyCalc, which says so.
+- **RustyCalc: sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in
+  another place** that leaves the data as they were.
 
 ### Fixed
+- **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
+  where they were, next to other data.
 - **ODS: a filter with conditions of several columns joined by OR, or with more than two on a column, hid other rows** or lost part of
   them when opened, and was saved like that.
 - **RustyCalc: sorting a big sheet that comes from a file takes a sixth of the time** when it has formulas, and less than half when it

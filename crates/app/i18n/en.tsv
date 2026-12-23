@@ -4720,3 +4720,7 @@ No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si
 Estás escribiendo algo en «{}» y no lo has aceptado	You are writing something in “{}” and have not accepted it
 Si cierras ahora, se pierde.	If you close now, it is lost.
 Cerrar de todos modos	Close anyway
+Color de fondo, primero	Background color, first
+Color de fondo, al final	Background color, last
+Color de letra, primero	Font color, first
+Color de letra, al final	Font color, last

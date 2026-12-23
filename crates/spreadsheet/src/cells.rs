@@ -9,7 +9,7 @@ use crate::outline::{runs_of, Run};
 use crate::structure::{dangling, fix, fix_tree, move_range, place, whole_after, Op};
 use crate::stylize::Restyle;
 use crate::{Kind, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use ooxml::tree::{Child, Tree};
+use ooxml::tree::Tree;
 use std::sync::Arc;
 
 /// Most ranges a selection can have for these operations.
@@ -259,33 +259,7 @@ impl Editor {
         // Old-style notes repeat their cell in a separate drawing.
         for p in dangling(q, &part, "vmlDrawing") {
             let Ok(mut a) = Tree::read(&ooxml::form_controls::well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
-            let cell = |e: &ooxml::tree::Elem| {
-                let n = |k: &str| e.child(k)?.text().trim().parse::<u32>().ok();
-                Some((n("Row")?, n("Column")?))
-            };
-            let gone = |e: &ooxml::tree::Elem| e.is("shape") && e.child("ClientData").and_then(cell).is_some_and(|(f, c)| place(op, f, c).is_none());
-            a.root.children.retain(|h| !matches!(h, Child::E(e) if gone(e)));
-            a.root.walk_mut(&mut |e| {
-                if !e.is("ClientData") {
-                    return;
-                }
-                let Some((f, c)) = cell(e) else { return };
-                let Some((nf, nc)) = place(op, f, c).filter(|p| *p != (f, c)) else { return };
-                for (k, v) in [("Row", nf), ("Column", nc)] {
-                    if let Some(x) = e.child_mut(k) {
-                        x.set_text(&v.to_string());
-                    }
-                }
-                if let Some(x) = e.child_mut("Anchor") {
-                    let mut n: Vec<i64> = x.text().split(',').filter_map(|t| t.trim().parse().ok()).collect();
-                    if n.len() == 8 {
-                        for (k, d) in [(0, nc as i64 - c as i64), (4, nc as i64 - c as i64), (2, nf as i64 - f as i64), (6, nf as i64 - f as i64)] {
-                            n[k] = (n[k] + d).max(0);
-                        }
-                        x.set_text(&n.iter().map(i64::to_string).collect::<Vec<_>>().join(", "));
-                    }
-                }
-            });
+            crate::along::move_boxes(&mut a, &|f, c| place(op, f, c));
             q.set(&p, a.write());
         }
         Ok(())
