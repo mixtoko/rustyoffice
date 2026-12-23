@@ -141,14 +141,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - In a protected form, Enter after going along a row with Tab begins the next one.
 - Going back to a cell of the first screen with the Name Box shows the titles; pivot tables of a CSV take the format of its amounts.
 ### In every app
+- **Questions with the keyboard alone**: Tab and the arrows go from one button to the next, and Enter or the space bar press it. Before, Enter
+  could only press the first one.
+- Typing MHz, GWh, IPv6 or USt no longer makes a small letter of the second one.
 - **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
   language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
-- **Questions with the keyboard alone**: Tab and the arrows go from one button to the next, and Enter or the space bar press it. Before, Enter
-  could only press the first one.
-- Typing MHz, GWh, IPv6 or USt no longer makes a small letter of the second one.
 - **Embedded objects**: a sheet, a text, a presentation or a drawing inside a text or a slide opens with a double click in its own
   program, and saving it there puts it back in the document, with its picture drawn again; it can be undone. Insert > Object makes a
   new one or takes it from a file. What is of other programs is never run: RustyOffice says what it is and saves a copy of it.

@@ -4590,6 +4590,10 @@ un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios e
 Nombre, fecha y hora al pie	Name, Datum und Uhrzeit darunter
 # Keys of a sheet
 Desplegar la lista de la celda	Liste der Zelle öffnen
+# Keys of a sheet
+Desplegar la lista de la celda	Liste der Zelle öffnen
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	eine DOCX hat keine Fußnoten in Kopf- und Fußzeilen und Textfeldern und keine Kommentare in Kopf- und Fußzeilen: Ihr Inhalt steht im Text
+Nombre, fecha y hora al pie	Name, Datum und Uhrzeit darunter
 Margen interior (cm)	Innerer Rand (cm)
 Margen exterior (cm)	Äußerer Rand (cm)
 Margen de encuadernación (cm)	Bundsteg (cm)

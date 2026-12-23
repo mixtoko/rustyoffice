@@ -4591,6 +4591,10 @@ un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios e
 Nombre, fecha y hora al pie	Name, date and time below
 # Keys of a sheet
 Desplegar la lista de la celda	Open the list of the cell
+# Keys of a sheet
+Desplegar la lista de la celda	Open the list of the cell
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	a DOCX has no notes in headers, footers and text boxes, nor comments in headers and footers: what they said is in the text
+Nombre, fecha y hora al pie	Name, date and time below
 Margen interior (cm)	Inside margin (cm)
 Margen exterior (cm)	Outside margin (cm)
 Margen de encuadernación (cm)	Gutter, for binding (cm)
