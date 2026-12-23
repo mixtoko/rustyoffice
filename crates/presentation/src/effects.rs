@@ -15,6 +15,9 @@ const GLOW: f32 = 400_000.;
 const SOFT: f32 = 1_500_000.;
 /// Pixels all those of one slide may add up to; shapes past it are drawn without.
 const SLIDE: usize = 12_000_000;
+/// Square points their pictures may cover on a slide, counting those used again: about sixty
+/// whole slides, one over another.
+const COVER: f32 = 30_000_000.;
 /// Bytes kept from one drawing to the next.
 const KEPT: usize = 32 << 20;
 /// Pixels a blur spreads: with more, it is made smaller first.
@@ -41,6 +44,8 @@ pub(crate) struct Made {
     size: usize,
     /// Pixels made for the slide being drawn.
     spent: usize,
+    /// What the pictures already placed on it cover.
+    cover: f32,
 }
 
 impl Slide<'_, '_> {
@@ -89,7 +94,7 @@ impl Effects {
 impl Made {
     /// To draw another slide.
     pub(crate) fn again(self) -> Made {
-        Made { spent: 0, ..self }
+        Made { spent: 0, cover: 0., ..self }
     }
     /// The glow of some orders, or the orders themselves with soft edges.
     fn picture(&mut self, cmds: &[Command], radius: f32, glow: Option<(Color, f32)>) -> Option<Command> {
@@ -98,6 +103,11 @@ impl Made {
         // A shape narrower than its two edges would be all edge.
         let radius = if glow.is_some() { radius } else { radius.min(w.min(h) / 2.) };
         if radius < 0.5 || !(w < 20_000. && h < 20_000.) {
+            return None;
+        }
+        let margin = if glow.is_some() { 2. * radius } else { 0. };
+        let cover = (w + margin) * (h + margin);
+        if self.cover + cover > COVER {
             return None;
         }
         let mut from = vec![];
@@ -110,12 +120,13 @@ impl Made {
             }
             let size = one.as_ref().map_or(0, |o| o.0.len());
             if self.size + size > KEPT || self.v.len() > 2000 {
-                *self = Made { spent: self.spent, ..Made::default() };
+                *self = Made { spent: self.spent, cover: self.cover, ..Made::default() };
             }
             self.size += size;
             self.v.insert(k, one.map(|(png, at)| One { png: Arc::new(png), at, _from: from }));
         }
         let one = self.v.get(&k)?.as_ref()?;
+        self.cover += cover;
         let [x, y, w, h] = one.at;
         let (x, y) = (x + b[0], y + b[1]);
         Some(Command::Figure(Box::new(Figure {
@@ -374,6 +385,12 @@ mod tests {
             get(&mut made, &rect(0., 0., 3000. + i as f32, 4000.));
         }
         assert!(made.spent <= SLIDE);
+        // The same one thousands of times: made once, but painting it costs too.
+        let mut made = Made::default();
+        let placed = (0..4000).filter(|i| get(&mut made, &rect(*i as f32, 0., 960., 540.)).is_some()).count();
+        assert!((50..70).contains(&placed), "{placed}");
+        made = made.again();
+        assert!(get(&mut made, &rect(0., 0., 960., 540.)).is_some());
         // Nothing to draw, a line and places out of any page.
         assert!(get(&mut made, &[]).is_none() && get(&mut made, &rect(0., 0., 300., 0.)).is_none() && get(&mut made, &rect(0., 0., 1e9, 1e9)).is_none() && get(&mut made, &rect(f32::NAN, 0., 10., 10.)).is_none());
     }
