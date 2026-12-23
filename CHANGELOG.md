@@ -210,6 +210,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter. Nor does a single letter in a column that already has others.
 - Rows and columns put in among others take their format, as a line more in an invoice; just under the titles, that of the data.
 - Columns of a CSV or a pivot table with texts in capitals are wide enough to read them whole.
+- The comment of a cell is written in one field, with its lines and with the long ones going on in the next row. It was eight separate lines, and what did not fit ended up together in the last one.
+- Dates grouped in a pivot table before they are placed bring their years with them. Only the months went in, and those of every year were added up together.
+- Renaming a table, or turning it into cells, also reaches the formulas with its name alone (`=ROWS(Table1)`), validations, conditional formats, names, charts and links.
+- The axes of a chart whose cells have a format such as that of a currency show it in LibreOffice too: in XLSX they came out as plain numbers.
+- CSV files of DOS (CP850 and CP437) are read and saved in their encoding. CP850 is recognized by its accents, and when in doubt the file is read as before; the encoding can be chosen when importing or in the band over the sheet.
+- A CSV with a text of exactly 32,767 characters, the most that fit in a cell, is imported.
+- The menu of a cell with a link copies its address.
+- Justified cells open their spaces to fill the width of the cell in every line but the last of each paragraph, also printed and in PDF.
+- Lists over the cells where several can be chosen can be used, with the mouse or with the arrows and the space bar. What is chosen is kept in XLSX, and in ODS for RustyCalc.
 
 ### RustyWriter
 - Tracked changes of format, tables with text around them and the space between cells are kept in ODT. In ODT, the columns at the end of a document are filled one by one, as in Word.
@@ -293,6 +302,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
 - The cursor after a field (date, file name, page number) was drawn after its first letter, and only that letter
   looked selected.
+- The line above the letters is kept in RTF, in EPUB and when copying and pasting.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.

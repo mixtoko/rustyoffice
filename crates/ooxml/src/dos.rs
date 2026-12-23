@@ -91,7 +91,7 @@ mod tests {
     #[test]
     fn dos_or_windows() {
         let dos = |t: &str| t.chars().map(|c| encode(&CP850, c).unwrap()).collect::<Vec<u8>>();
-        for t in ["España", "año;café\nMálaga;León;Óscar", "Camión;CAMIÓN;Ñu;nº 5;5 €".trim_end_matches(" €"), "façade;élève", "Köln;Über", "João e Conceição, coração", "ESPAÑA;AÑO", "¿Qué? ¡Día!"] {
+        for t in ["España", "año;café\nMálaga;León;Óscar", "Camión;CAMIÓN;Ñu;nº 5;5 €".trim_end_matches(" €"), "façade;élève", "Köln;Düsseldorf", "João e Conceição, coração", "ESPAÑA;AÑO", "¿Qué? ¡Día!"] {
             assert!(is_cp850(&dos(t), windows), "{t}");
         }
         let latin = |t: &str| t.chars().map(|c| if c == '€' { 0x80 } else { u8::try_from(c as u32).unwrap() }).collect::<Vec<u8>>();
