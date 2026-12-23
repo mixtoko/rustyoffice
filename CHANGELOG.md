@@ -30,6 +30,30 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- An ODP or ODS made to hang the program with charts of thousands of ranges is opened at once.
+- A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.
+- **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
+  one was right here and in Word.
+- **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
+  and what was different without a reason is now the same:
+  - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
+  - A selection that goes into a table, or comes out of it, takes the whole table: it is seen, copied, deleted and formatted
+    with the text. Before, deleting only emptied some cells, and copying gave nothing.
+  - Page numbers, dates and the other fields are deleted, replaced, copied and formatted with the text around them, and with
+    Backspace.
+  - Pasting whole lines no longer changes the format of the paragraph that follows, and a whole heading or item pasted on an empty
+    line is still one.
+  - The buttons for bold, italic, underline and lists turn on for all of a mixed selection, instead of turning it off.
+  - Backspace at the start of an item takes its number and leaves the text where it is; then the indent, and then joins it.
+  - Tab over several items changes their level, and before a heading made in LibreOffice it writes a tab.
+  - A picture or a box that floats is no longer in the way of the arrows, Backspace, Delete and Enter, and the keys stay in the
+    text of a box instead of going to the one behind.
+  - Down goes from the last line of a column to the top of the next, and Shift with Up or Down on the first or last line selects the
+    rest of it.
+  - Copied text takes its comments along, with their answers, and part of a table of contents copied with the text around it keeps
+    its styles and spaces.
+  - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
+- **ODT: the entries of an index made by LibreOffice** are no longer blue and underlined there after saving the file.
 - **ODS: a filter with conditions of several columns joined by OR, or with more than two on a column, hid other rows** or lost part of
   them when opened, and was saved like that.
 - **ODS: a damaged filter with thousands of conditions took up to twenty seconds to open or save.** Now it is an instant, and one that has more branches than what is kept says so, where some of its conditions were left out without a word.
