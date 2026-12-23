@@ -65,7 +65,7 @@ pub(super) fn format_slides(v: &[usize]) -> String {
 
 impl App {
     fn show_settings_now(&mut self) -> Option<(ShowSettings, usize)> {
-        if let Err(e) = self.prepare_slides() {
+        if let Err(e) = self.load_slides() {
             self.notify(e);
             return None;
         }
@@ -100,6 +100,13 @@ impl App {
         Some(o)
     }
     pub(super) fn open_show_settings(&mut self) {
+        let locked = self.tabs.get(self.current).is_some_and(|p| p.modify.locked);
+        // The screen is of this computer: it is chosen even if the presentation cannot change.
+        if locked || self.load_slides().is_err() && self.slides().is_some_and(|v| v.read_only.is_some()) {
+            crate::screens::ask();
+            let d = SettingsDialog { s: ShowSettings::default(), n: 0, screens: Preference::current(), fixed: true };
+            return self.open_dialog(Box::new(d), vec![], SCREEN);
+        }
         let Some((s, n)) = self.show_settings_now() else { return };
         let from = match s.range {
             ShowRange::From(k) => k + 1,
@@ -107,7 +114,7 @@ impl App {
         };
         crate::screens::ask();
         let (pause, restart) = (s.pause, s.kiosk.unwrap_or(KIOSK_RESTART).div_ceil(1000));
-        self.open_dialog(Box::new(SettingsDialog { s, n, screens: Preference::current() }), vec![(FROM, from.to_string()), (PAUSE, pause.to_string()), (RESTART, restart.to_string())], RANGE);
+        self.open_dialog(Box::new(SettingsDialog { s, n, screens: Preference::current(), fixed: false }), vec![(FROM, from.to_string()), (PAUSE, pause.to_string()), (RESTART, restart.to_string())], RANGE);
     }
     pub(super) fn open_custom_shows(&mut self) {
         let Some((s, n)) = self.show_settings_now() else { return };
@@ -124,8 +131,16 @@ struct SettingsDialog {
     n: usize,
     /// Of this computer, not of the presentation.
     screens: Preference,
+    /// The presentation is read-only: only what is of this computer.
+    fixed: bool,
 }
 impl SettingsDialog {
+    fn save_screens(&self) -> Result<(), String> {
+        if self.screens != Preference::current() {
+            crate::settings::change(|s| self.screens.write(s))?;
+        }
+        Ok(())
+    }
     /// The screens to choose from: those there are, and the chosen one if it is not connected.
     fn screens(&self) -> (Vec<ScreenInfo>, Option<&str>) {
         let v = crate::screens::known();
@@ -162,6 +177,11 @@ impl Content for SettingsDialog {
             None => 0,
             Some(n) => 1 + known.iter().position(|s| s.name == *n).unwrap_or(known.len()),
         };
+        let screens = vec![Control::Label("Pantalla de la presentación".into()), Control::Dropdown { id: SCREEN, width: 260., options: screens, selected }];
+        let console = vec![Control::Checkbox { id: CONSOLE, text: "Consola del presentador en la otra pantalla".into(), on: self.screens.console }];
+        if self.fixed {
+            return vec![vec![Control::Muted("La presentación es de solo lectura: aquí se elige lo que es de este equipo.".into())], screens, console];
+        }
         let mut looping = vec![Control::Checkbox { id: LOOP, text: "Repetir hasta pulsar Esc".into(), on: self.s.looping }];
         if self.s.looping {
             looping.extend([Control::Label("Pausa entre repeticiones (s)".into()), Control::TextField { id: PAUSE, width: 60. }]);
@@ -181,8 +201,8 @@ impl Content for SettingsDialog {
                 Control::Label("Puntero del ratón".into()),
                 Control::Dropdown { id: POINTER, width: 260., options: ["Se ve al moverlo", "Se ve siempre", "No se ve"].map(|s| crate::lang::tr(s).to_string()).into(), selected: self.s.pointer as usize },
             ],
-            vec![Control::Label("Pantalla de la presentación".into()), Control::Dropdown { id: SCREEN, width: 260., options: screens, selected }],
-            vec![Control::Checkbox { id: CONSOLE, text: "Consola del presentador en la otra pantalla".into(), on: self.screens.console }],
+            screens,
+            console,
             vec![Control::Button { id: CUSTOM, text: "Presentaciones personalizadas…".into() }, Control::Button { id: REHEARSE, text: "Ensayar los tiempos".into() }],
         ]
     }
@@ -230,6 +250,9 @@ impl Content for SettingsDialog {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if self.fixed {
+            return self.save_screens();
+        }
         if let ShowRange::From(_) = self.s.range {
             let k = number(d.text(FROM)).filter(|x| *x >= 1. && *x <= self.n as f64).ok_or_else(|| trf!("escribe un número de diapositiva entre 1 y {}", self.n))?;
             self.s.range = ShowRange::From(k as usize - 1);
@@ -248,10 +271,7 @@ impl Content for SettingsDialog {
             }
         }
         app.save_show_settings(&self.s)?;
-        if self.screens != Preference::current() {
-            crate::settings::change(|s| self.screens.write(s))?;
-        }
-        Ok(())
+        self.save_screens()
     }
     fn receive(&mut self, _app: &mut App, _d: &mut Dialog, x: Box<dyn std::any::Any>) {
         // The custom shows were edited on top: keep them, and the choice if it is still there.

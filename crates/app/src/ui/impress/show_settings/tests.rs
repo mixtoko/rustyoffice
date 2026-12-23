@@ -188,7 +188,7 @@ fn the_screen_of_the_show_is_chosen() {
     set_known(["DP-1", "HDMI-1"].iter().enumerate().map(|(i, n)| ScreenInfo::new(Some(n.to_string()), i, (1920, 1080))).collect());
     b.paint();
     let s = settings(&mut b);
-    let mut c = SettingsDialog { s, n: 4, screens: Preference { screen: Some("DP-9".into()), console: true } };
+    let mut c = SettingsDialog { s, n: 4, screens: Preference { screen: Some("DP-9".into()), console: true }, fixed: false };
     let offered = |c: &SettingsDialog, d: &Dialog| c.rows(d).into_iter().flatten().find_map(|x| if let Control::Dropdown { id: SCREEN, options, selected, .. } = x { Some((options, selected)) } else { None }).unwrap();
     let mut d = b.app.dialog.take().unwrap();
     let (options, selected) = offered(&c, &d);
@@ -204,4 +204,21 @@ fn the_screen_of_the_show_is_chosen() {
     assert_eq!(c.screens.places(&known(), 0), crate::screens::Places { show: Some(1), console: None });
     c.touch(&mut b.app, &mut d, Act::Choose(SCREEN, 0));
     assert_eq!(c.screens.screen, None);
+}
+
+/// Of a read-only presentation nothing changes, but the screen is of the computer.
+#[test]
+fn a_read_only_presentation_lets_choose_the_screen() {
+    let mut b = four();
+    b.app.tabs[0].modify.locked = true;
+    b.app.make(Action::Impress(Op::Extra(OpX::ShowSettings)));
+    b.paint();
+    let d = b.app.dialog.as_ref().unwrap();
+    assert_eq!(d.focus, SCREEN);
+    let was = Preference::current();
+    let mut c = SettingsDialog { s: ShowSettings::default(), n: 0, screens: Preference { screen: None, console: !was.console }, fixed: true };
+    assert_eq!(c.rows(d).len(), 3);
+    let mut d = b.app.dialog.take().unwrap();
+    // Tests do not keep the settings: what matters is that the presentation is not asked for.
+    c.accept(&mut b.app, &mut d).unwrap();
 }
