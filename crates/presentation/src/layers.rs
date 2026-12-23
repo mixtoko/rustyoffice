@@ -18,10 +18,15 @@ pub struct LayerState {
     pub locked: Vec<String>,
     /// Not of the layers, but it is kept with them: what the dimension lines say.
     pub scale: ooxml::drawing_scale::Scale,
+    /// Without the redaction marks: the page that is redacted.
+    pub(crate) no_marks: bool,
 }
 impl LayerState {
     /// Whether the shape is drawn, and whether it can be edited.
     pub(crate) fn of(&self, shape: &Node) -> (bool, bool) {
+        if self.no_marks && crate::redact::is_mark(shape) {
+            return (false, false);
+        }
         if self.hidden.is_empty() && self.locked.is_empty() {
             return (true, true);
         }

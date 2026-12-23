@@ -33,6 +33,8 @@ pub(in crate::ui) enum OpO {
     /// Into the chosen group, to edit its shapes, and out of it.
     EnterGroup,
     LeaveGroup,
+    /// The place and the size of what is chosen protected, or no longer.
+    Protect,
     /// Same size for the rows (or columns) chosen.
     Even(bool),
     ClickAction,
@@ -90,6 +92,7 @@ impl App {
             OpO::Merge => self.merge_cells(),
             OpO::Split => self.split_cell(0, 0),
             OpO::SplitDialog => self.open_split(),
+            OpO::Protect => self.protect_objects(),
             OpO::Even(rows) => self.even_lines(rows),
             OpO::EnterGroup => self.group_order(true),
             OpO::LeaveGroup => self.group_order(false),
@@ -142,6 +145,7 @@ impl App {
             "paso-rejilla" => OpO::Snap(SnapCmd::Step),
             "dividir-lineas" => OpO::Curve(CurveCmd::Apart),
             "conectar-lineas" => OpO::Curve(CurveCmd::Together),
+            "proteger" => OpO::Protect,
             "accion" => OpO::ClickAction,
             "entrar-grupo" => OpO::EnterGroup,
             "salir-grupo" => OpO::LeaveGroup,
@@ -168,6 +172,7 @@ impl App {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
         }
         o.push(op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))));
+        o.push(super::protect::entry(v));
         o.push(super::stroke::draw_names::entry());
         // The menu of a table is long enough.
         if !f.cells.is_empty() {

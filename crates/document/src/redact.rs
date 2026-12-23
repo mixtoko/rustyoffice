@@ -57,7 +57,7 @@ fn find(v: &[Vec<char>], text: &[char], whole: bool) -> Vec<(usize, usize)> {
     o
 }
 /// Where a text is, also inside a word: from which byte to which.
-pub(crate) fn places(s: &str, want: &str) -> Vec<(usize, usize)> {
+pub fn places(s: &str, want: &str) -> Vec<(usize, usize)> {
     let w: Vec<char> = letters(want.trim());
     let (mut at, text): (Vec<usize>, Vec<char>) = s.char_indices().unzip();
     at.push(s.len());

@@ -71,6 +71,11 @@ impl Tables {
         let v = |i: usize| i16_at(h, i).map(|x| x as f32 / em);
         Some((v(4)?.clamp(0.1, 4.), (-v(6)?).clamp(0., 4.), v(8)?.clamp(0., 2.)))
     }
+    /// Whether the font says it is bold, and italic.
+    pub fn style(&self) -> (bool, bool) {
+        let s = self.get(b"head").and_then(|h| u16_at(h, 44)).unwrap_or(0);
+        (s & 1 != 0, s & 2 != 0)
+    }
     /// The character maps.
     fn maps(&self, work: &mut usize) -> Maps {
         self.get(b"cmap").and_then(|b| maps(b, work)).unwrap_or_default()

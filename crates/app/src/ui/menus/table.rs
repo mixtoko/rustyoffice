@@ -154,7 +154,7 @@ const DRAW: &[Top] = &[
     Top(INSERT, INSERT_DRAW, &[]),
     Top(FORMAT, FORMAT_DRAW, &[Menu(im(Im::ArrangeMenu))]),
     Top(PAGE, PAGE_DRAW, &[]),
-    Top(TOOLS, TOOLS_SLIDES, &[Menu(spell(Oo::Tools))]),
+    Top(TOOLS, TOOLS_DRAW, &[Menu(spell(Oo::Tools))]),
     Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
@@ -439,6 +439,7 @@ const FORMAT_CALC: &[Row] = &[
     Always("Configurar página…", "", Action::PageMenu), Do("Impresión de la hoja…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
 const PLACE: Row = Do("Posición, tamaño y efectos…", obj(OpO::Format(0)));
+const PROTECT: Row = Always("Proteger posición y tamaño", "", obj(OpO::Protect));
 const ORDER: Row = Sub("Organizar", &[
     Do("Traer al frente", im(Im::ToFront(true))), Do("Adelante un puesto", obj(OpO::Step(true))), Do("Atrás un puesto", obj(OpO::Step(false))), Do("Enviar al fondo", im(Im::ToFront(false))), Line,
     Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))),
@@ -457,14 +458,14 @@ const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
-    PLACE, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
+    PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
     TEXT, ALIGN_TEXT, Sub("Listas", &[BULLETS, NUMBERS], &[]), Line,
     BRUSH, Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
-    PLACE,
+    PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
     Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu))], &[]), CROP, PICTURE, CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
@@ -559,9 +560,18 @@ const TOOLS_SLIDES: &[Row] = &[
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Rest, Line,
     KEYS, PREFERENCES,
 ];
+const TOOLS_DRAW: &[Row] = &[
+    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Line,
+    AUTOCORRECT, AUTOCORRECT_OPTIONS, Line,
+    Sub("Censurar", &[
+        Always("Marcar zonas arrastrando", "", wl(Am::Redact(RedactOp::Drag))), Always("Marcar o desmarcar la selección", "", wl(Am::Redact(RedactOp::Toggle))), Always("Marcar un texto en todo el documento…", "", wl(Am::Redact(RedactOp::All))), Always("Ir a la marca siguiente", "", wl(Am::Redact(RedactOp::Next))), Always("Quitar todas las marcas", "", wl(Am::Redact(RedactOp::Clear))), Line,
+        Always("Exportar un PDF censurado…", "", wl(Am::Redact(RedactOp::Export))), Always("Exportar un PDF censurado, con las páginas marcadas como imagen…", "", wl(Am::Redact(RedactOp::ExportWhole))),
+    ], &[]), Rest, Line,
+    KEYS, PREFERENCES,
+];
 const TOOLS_EMPTY: &[Row] = &[Rest, Line, KEYS, PREFERENCES];
 const HELP_ROWS: &[Row] = &[
-    Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
+    Always("Guía de uso", "F1", Action::Help(help::Ay::Guide)), Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
     Own("", Action::Help(help::Ay::Donate)), Line,
     Do("Acerca de RustyOffice…", Action::Help(help::Ay::About)),
 ];

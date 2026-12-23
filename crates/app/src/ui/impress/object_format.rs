@@ -5,7 +5,7 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
 use super::*;
-use presentation::edit::{FrameChange, MAX_SIDE};
+use presentation::edit::{FrameChange, Lock, MAX_SIDE};
 use presentation::{Fit, Shadow, TextFrame};
 
 const TABS: u8 = 1;
@@ -14,6 +14,8 @@ const WIDTH: u8 = 12;
 const HEIGHT: u8 = 13;
 const TURN: u8 = 14;
 const KEEP: u8 = 15;
+const HOLD: u8 = 16;
+const HOLD_SIZE: u8 = 17;
 const INSET: u8 = 20;
 const FIT: u8 = 24;
 const WRAP: u8 = 25;
@@ -40,6 +42,9 @@ struct ObjectFormat {
     was: Vec<(u8, String)>,
     keep: bool,
     keep0: bool,
+    /// Place and size protected.
+    hold: Lock,
+    hold0: Lock,
     frame: Option<TextFrame>,
     frame0: Option<TextFrame>,
     shadow: bool,
@@ -97,12 +102,13 @@ impl App {
         field(TRANSPARENCY, common(shapes.iter().filter_map(|f| f.look.transparency)).map(|t| trim(t * 100.)));
         field(CORNER, common(shapes.iter().filter_map(|f| f.look.corner)).map(cm));
         let keep = shapes.iter().all(|f| f.look.keep_ratio);
+        let hold = Lock { place: shapes.iter().all(|f| f.lock.place), size: shapes.iter().all(|f| f.lock.size) };
         let mut pages = vec![PLACE];
         pages.extend(frame.map(|_| FRAME));
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color };
+        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
@@ -176,6 +182,8 @@ impl Content for ObjectFormat {
                 v.push(pair("Ancho (cm)", WIDTH, "Alto (cm)", HEIGHT));
                 v.push(vec![Control::Checkbox { id: KEEP, text: "Mantener la proporción".into(), on: self.keep }]);
                 v.push(vec![tag("Giro (°)"), field(TURN)]);
+                v.push(vec![Control::Checkbox { id: HOLD, text: "Proteger la posición".into(), on: self.hold.place }]);
+                v.push(vec![Control::Checkbox { id: HOLD_SIZE, text: "Proteger el tamaño".into(), on: self.hold.size }]);
             }
         }
         v
@@ -184,6 +192,9 @@ impl Content for ObjectFormat {
         match a {
             Act::Choose(TABS, k) => self.page = self.pages.get(k as usize).copied().unwrap_or(PLACE),
             Act::Toggle(KEEP) => self.keep = !self.keep,
+            // What stays in its place keeps its size too, unless it is asked for.
+            Act::Toggle(HOLD) => self.hold = Lock { place: !self.hold.place, size: !self.hold.place || self.hold.size },
+            Act::Toggle(HOLD_SIZE) => self.hold.size = !self.hold.size,
             Act::Toggle(WITH_SHADOW) => self.shadow = !self.shadow,
             Act::Color(SHADE, c) => self.shade = c.unwrap_or(0),
             Act::Button(WHOLE) => (0..4).for_each(|k| d.set(CROP + k, "0")),
@@ -232,12 +243,19 @@ impl Content for ObjectFormat {
         let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
         let corner = self.changed_length(d, CORNER, 0.0..=far)?;
         let (ids, keep, keep_changed) = (self.ids.clone(), self.keep, self.keep != self.keep0);
+        let changed = |a: bool, b: bool| (a != b).then_some(b);
+        let hold = [changed(self.hold0.place, self.hold.place), changed(self.hold0.size, self.hold.size)];
         app.with_slides(|v, f| {
             let i = v.current;
             let mut shapes: Vec<ShapeView> = ids.iter().filter_map(|id| v.shape(*id)).cloned().collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut fit_text = vec![];
-            e.group(|e| {
+            e.all_or_nothing(|e| {
+                // Let go before the rest, and held after it.
+                let let_go = hold.map(|h| h.filter(|on| !on));
+                if let_go != [None; 2] {
+                    e.set_lock(i, &ids, let_go[0], let_go[1])?;
+                }
                 if place.iter().any(|p| p.is_some()) {
                     for f in &mut shapes {
                         let (w, h) = (f.bbox[2], f.bbox[3]);
@@ -284,6 +302,10 @@ impl Content for ObjectFormat {
                 }
                 if let Some(r) = corner {
                     e.set_corner(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>(), r)?;
+                }
+                let held = hold.map(|h| h.filter(|on| *on));
+                if held != [None; 2] {
+                    e.set_lock(i, &ids, held[0], held[1])?;
                 }
                 Ok(())
             })?;

@@ -4033,6 +4033,21 @@ Fecha (MDA)	Data (HEU)
 ese archivo está abierto en otra ventana	fitxategi hori beste leiho batean irekita dago
 Láser	Laserra
 ✓ Láser	✓ Laserra
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arrastatu zentsuratu beharrekoaren gainean; Esc amaitzeko
+El texto de las imágenes no se busca: márcalo arrastrando	Irudietako testua ez da bilatzen: markatu arrastatuz
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Zentsura-markak daude patroi batean: kendu handik eta jarri orrietan
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Zentsuratzeko markatutako eremuek ez dute ezer estaltzen: azpian dagoena ikusi eta kopia daiteke
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Estalitakoa oraindik irakurtzen da beste lerro edo esteka batzuetan: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Irudi gisa doazen orriak, zerbait ezin zelako segurtasunez kendu: {}
+Zona marcada para censurar: no tapa nada	Zentsuratzeko markatutako eremua: ez du ezer estaltzen
+no se puede censurar	ezin da zentsuratu
+Censurar	Zentsuratu
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Esportatu PDF zentsuratua, markatutako orriak irudi gisa…
+Marcar zonas arrastrando	Markatu eremuak arrastatuz
+Ese archivo está abierto: elige otro para el PDF censurado	Fitxategi hori irekita dago: aukeratu beste bat PDF zentsuraturako
+En el archivo se ve y se puede copiar.	Fitxategian ikusi eta kopia daiteke.
+Enviar igualmente	Bidali hala ere
+Hay zonas marcadas para censurar	Zentsuratzeko markatutako eremuak daude
 Cambiar…	Aldatu…
 Asignar	Esleitu
 Cambiar los atajos de teclado	Aldatu laster-teklak
@@ -4063,6 +4078,11 @@ tecla::Espacio	Zuriunea
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	PDFaren {} letra-tipoak ez dauka «{}»: lerro hori {} letra-tipoarekin idazten da, antzekoa baita
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Jatorrizkoa ez da aldatzen. PDF berri batek zuzendu duzuna darama; ODG marrazki bat, gainera, editatzen jarrai daiteke.
+Guardar como ODG…	Gorde ODG gisa…
+{} corregido	{} zuzenduta
+¿Cómo quieres guardar este PDF?	Nola gorde nahi duzu PDF hau?
 Apellidos	Abizenak
 Código postal	Posta-kodea
 Elegir archivo…	Aukeratu fitxategia…
@@ -4118,7 +4138,22 @@ Este objeto solo se puede copiar como imagen: no se ha cortado	Objektu hau irudi
 1 imagen	Irudi 1
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Edonork irakurri ahal izango du kopia. PDF bat bere pasahitzarekin babesten da Segurtasuna fitxan, esportatzean.
 Cualquiera podrá leerlos.	Edonork irakurri ahal izango ditu.
+Proteger el tamaño	Babestu tamaina
+Proteger la posición	Babestu posizioa
+Posición y tamaño protegidos	Posizioa eta tamaina babestuta
+Posición y tamaño sin proteger	Posizioa eta tamaina babesik gabe
+Quitar la protección de posición y tamaño	Kendu posizioaren eta tamainaren babesa
+Proteger posición y tamaño	Babestu posizioa eta tamaina
+Campo calculado…	Eremu kalkulatua…
+Campo calculado	Eremu kalkulatua
+Cambiar la fórmula…	Aldatu formula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Beste eremuek taulako gelaxka bakoitzean batzen dutenarekin kalkulatzen da. Zuriuneak dituen izen bat komatxo bakunen artean joan daiteke.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.
+Guía de uso	Erabilera-gida
+No hay ningún tema con esas palabras	Ez dago hitz horiek dituen gairik
+Cierra antes el cuadro que hay debajo	Itxi lehenago azpian dagoen koadroa
+Abre antes un documento de {}	Ireki lehenago {} dokumentu bat
+Ahora no se puede: haz antes lo que dicen los pasos	Orain ezin da: egin lehenago urratsek diotena
 Suprarrayado	Gainmarratua
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word-ek ez du gainmarrarik eta ez du erakutsiko. ODTn LibreOffice-n ere ikusten da.
 índice::Entrada	Sarrera

@@ -32,6 +32,8 @@ pub enum Target {
     Plain,
     /// PDF import of RustyDraw: the file, its pages as an ODG, and that ODG as the editor reads it.
     Pdf,
+    /// Redacted pages: what is under the areas does not change the PDF (`redact.rs`).
+    Redact,
     /// Signed ODF and OOXML packages (XML-DSig, XAdES, certificates) and .p12 files.
     Signatures,
     /// Somebody typing in a new document of each kind, saved and opened again (`typing.rs`).
@@ -39,7 +41,7 @@ pub enum Target {
     Typing,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -56,6 +58,7 @@ impl Target {
             Target::Odf => "odf",
             Target::Plain => "plain",
             Target::Pdf => "pdf",
+            Target::Redact => "redact",
             Target::Signatures => "signatures",
             #[cfg(feature = "typing")]
             Target::Typing => "typing",
@@ -88,6 +91,7 @@ impl Target {
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
+            Target::Redact => (0..8u8).map(|k| (0..200).map(|i| (i as u8).wrapping_mul(37 + k * 2).wrapping_add(k)).collect()).collect(),
             Target::Signatures => seeds::signatures(),
             #[cfg(feature = "typing")]
             Target::Typing => crate::typing::seeds(),
@@ -354,6 +358,7 @@ impl Target {
                 "c:pivotSource", "c:extLst", "mc:AlternateContent", "Sheet1!$A$1:$XFD$1048576", "[1]Hoja!$A$1", "NaN", "INF", "r:id", "r:embed", "rId1",
             ],
             Target::Binary | Target::Metafile | Target::Picture => &[],
+            Target::Redact => &[],
             Target::Pdf => &[
                 " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
                 "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
@@ -408,6 +413,7 @@ impl Target {
         }
         match self {
             Target::Svg => mutate::xml(r, b, self.dict()),
+            Target::Redact => mutate::bytes(r, b, other),
             Target::Plain if k < 5 => mutate::xml(r, b, self.dict()),
             Target::Pdf if k < 4 => {
                 // A token of the format somewhere, in place of a few bytes or between them.
@@ -552,6 +558,7 @@ impl Runner {
             Target::Odf => odf(b),
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
+            Target::Redact => crate::redact::run(b, &mut self.fonts),
             Target::Signatures => signatures(b),
             #[cfg(feature = "typing")]
             Target::Typing => self.typing(b),
@@ -1021,7 +1028,19 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
             n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
             let _ = e.change_pivot(&mut l, i, k, &n);
             whole_book(e, &l, good);
-            for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
+            let mut n = d.clone();
+            let names = spreadsheet::pivot::fields(&l, &d);
+            let quoted = |k: usize| names.get(k).map_or("1".into(), |n| format!("'{}'", n.replace('\'', "''")));
+            let made = n.set_calculated(&l, None, "Nuevo campo", &format!("={}/(1+{})", quoted(0), quoted(names.len() - 1)), ooxml::regional::current());
+            if let Ok(f) = made {
+                n.values.push(spreadsheet::pivot::Data::new(f, spreadsheet::pivot::Function::Sum));
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                whole_book(e, &l, good);
+            }
+            for f in 0..names.len().min(40) {
+                let _ = d.calculated_text(&l, f, ooxml::regional::current());
+            }
+            for field in 0..names.len().min(6) {
                 let mut n = d.clone();
                 n.ungroup(&l, field);
                 let _ = e.change_pivot(&mut l, i, k, &n);

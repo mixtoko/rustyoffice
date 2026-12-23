@@ -1,0 +1,158 @@
+= writer
+* Pôr um papel timbrado | cabeçalho, logotipo
+Escreva o nome e o endereço.
+Se for só para a primeira página, marque {}.
+* Numerar as páginas | número de página, rodapé
+Escolha {} ou {}.
+* Numerar a partir da segunda página | capa sem número, deslocamento de página
+Ponha o número no rodapé.
+Marque {}: a capa fica sem número.
+Para que a segunda seja a 1, escreva 0 em {}.
+* Fazer um sumário | índice, tabela de conteúdo
+Dê a cada título o seu estilo: {} 1, {} 2…
+Ponha o cursor onde ele fica e escolha {}.
+Quando mudar os títulos, atualize-o.
+* Numerar os títulos | numeração de capítulos, lista de vários níveis, 1.1
+Dê a cada título o seu estilo: {} 1, {} 2…
+* Pôr uma página na horizontal | paisagem, orientação, estilo de página
+Selecione o que fica nessa página.
+Escolha {}.
+* Escrever em colunas | jornal, boletim
+Para continuar na coluna seguinte:
+* Fazer cartas para muitas pessoas | mala direta, circular, campos de banco de dados
+Clique em {} e procure a planilha com os dados.
+Ponha o cursor no texto e clique nos campos de que precisa.
+Em {}, escolha se quer um documento ou PDF.
+* Imprimir etiquetas ou cartões | adesivos, cartões de visita
+* Corrigir entre várias pessoas | controlar alterações, revisão, comentários
+A partir daqui, o que se altera fica marcado.
+Para dizer algo sem alterar o texto:
+Aceite ou rejeite cada alteração.
+* Comparar duas versões | diferenças entre documentos
+Abra a versão nova e escolha depois a antiga.
+* Pôr uma nota de rodapé | nota de fim, referência
+Ponha o cursor depois da palavra.
+Para mudar os números ou o lugar:
+* Repetir os títulos de uma tabela | cabeçalho da tabela em cada página
+Ponha o cursor na tabela.
+Marque {}.
+* Contornar uma imagem com texto | quebra automática de texto, âncora, layout
+Clique na imagem com o botão direito e escolha {}.
+Escolha {} e arraste a imagem para o seu lugar.
+* Colar sem cores nem fontes | limpar formatação direta, texto sem formatação
+Se já estiver colado, selecione-o.
+* Tapar dados antes de enviar | censura, tarja, anonimizar
+Selecione os dados e escolha {}.
+No mesmo menu, escolha {}.
+= calc
+* Fixar a linha de títulos | congelar painéis
+Para fixar mais, vá para a primeira célula que se move.
+* Imprimir em uma página | ajustar, escala, reduzir
+Escolha {} e escreva 1 em {}.
+Deixe {} vazio se a lista for longa.
+* Repetir os títulos ao imprimir | linhas a repetir, imprimir títulos
+Em {} escreva 1:1.
+* Imprimir só uma parte | área, intervalo de impressão
+Selecione as células.
+* Ver só algumas linhas | autofiltro
+Vá para a lista.
+Clique na seta de uma coluna e deixe marcado o que quer ver.
+* Classificar uma lista | ordenar, por data
+Vá para a lista.
+Marque {} e escolha a coluna.
+* Colorir conforme o valor | formatação condicional, semáforos
+Selecione as células.
+Escolha a condição e a cor.
+* Escolher de uma lista na célula | lista suspensa, validação
+Selecione as células.
+Em {} escolha {}.
+Em {} escreva os valores ou o intervalo onde estão.
+* Procurar um dado em outra tabela | {}, {}, {}
+Procure {}: pede o dado, a coluna onde procurá-lo e a coluna do resultado.
+* Resumir uma lista | tabela dinâmica, assistente de dados
+Vá para a lista.
+Arraste os campos para {}, {} e {}.
+* Fazer um gráfico | diagrama, barras, linhas
+Selecione os dados com os seus títulos.
+Clique duas vezes no gráfico para alterá-lo.
+* Conservar os zeros à esquerda | CEP, telefone, formato de texto
+Selecione as células antes de escrever.
+Escolha {}.
+* Separar nome e sobrenome | texto para colunas, dividir
+Selecione a coluna.
+Marque o que os separa.
+* Tirar as linhas repetidas | duplicatas, únicos
+Vá para a lista.
+* Proteger as fórmulas | bloquear células, senha da planilha
+Selecione as células que podem ser alteradas.
+Em {}, desmarque {}.
+= impress
+* Escrever anotações para quem apresenta | anotações do orador, página de anotações
+Escreva embaixo do slide.
+Para imprimi-las, escolha {} em {}.
+* Ler as anotações enquanto se apresenta | console do apresentador, modo de exibição do apresentador, duas telas
+Pressione C: aparecem as anotações, o relógio e o próximo slide.
+* Numerar os slides | número, data, rodapé
+Marque {} e clique em {}.
+* Mudar o aspecto de todos | tema, modelo, plano de fundo
+Para mudar só as cores ou a fonte:
+* Pôr o logotipo em todos | slide mestre
+Para voltar aos slides:
+* Fazer algo aparecer ao clicar | animação, efeito de entrada
+Selecione o objeto e escolha o efeito.
+* Animar a passagem de um a outro | transição, esmaecer
+Escolha o efeito e depois {}.
+* Apresentar sem tocar em nada | automática, quiosque, loop, temporizador
+Passe os slides no seu ritmo: o tempo de cada um é salvo.
+Marque {}.
+* Pôr um vídeo ou música | áudio, multimídia, filme
+Com o objeto selecionado, diga quando começa e quando para.
+* Trazer slides de outra apresentação | importar, reutilizar
+Escolha {}.
+* Pular para outro slide | botão, interação, hiperlink
+Selecione o objeto que servirá de botão.
+Escolha {}.
+* Mudar de 16:9 para 4:3 | tamanho, formato do slide
+Escolha o tamanho e marque {}.
+* Imprimir vários em cada folha | folhetos
+Em {} escolha quantos ficam em cada página.
+* Pular alguns slides | ocultar, apresentação personalizada
+Para ter várias versões da mesma:
+* Mudar a ordem | mover slides, classificação de slides
+Arraste-os para o seu lugar.
+= draw
+* Unir duas formas com uma linha | conector, organograma, fluxograma
+Arraste de uma forma para a outra: a linha as segue quando se movem.
+* Preencher um PDF | formulário
+* Unir vários PDF ou tirar páginas | combinar, juntar, dividir
+Abra o primeiro.
+Para tirar a que se vê:
+* Assinar um PDF | assinatura digital, certificado
+* Salvar como imagem | PNG, JPG, SVG
+* Alinhar e distribuir formas | espaçamento
+Selecione várias, clicando com Shift.
+* Pôr algo na frente ou atrás | ordem, trazer para a frente
+* Mover várias formas ao mesmo tempo | agrupar
+Selecione-as, clicando com Shift.
+Para mudar só uma:
+* Escrever em uma forma | texto, rótulo
+Clique duas vezes na forma e escreva.
+* Preencher com um gradiente ou uma imagem | área, hachura, transparência
+Selecione a forma.
+* Desenhar em escala | cotas, medidas, planta
+Em {} escreva, por exemplo, 1 : 100.
+Arraste para medir.
+* Mudar o papel | tamanho, A3, horizontal
+* Trabalhar com camadas | ocultar, bloquear
+* Colocar com precisão | grade, guias, posição e tamanho
+* Somar ou recortar formas | unir, subtrair, interseção
+Selecione duas e escolha {} ou {}.
+= writer calc impress draw
+* Salvar como PDF | exportar, PDF/A
+Escolha as páginas e clique em {}.
+* Localizar e substituir | procurar
+* Pôr uma senha | criptografar, proteger o arquivo
+Anote-a: sem ela, o arquivo não pode ser aberto.
+* Verificar a ortografia | corretor, dicionário, idioma
+Se faltar o idioma, baixe-o.
+* Encontrar um comando ou mudar o seu atalho | personalizar o teclado

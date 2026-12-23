@@ -9,8 +9,9 @@ const FIELDS: u8 = 1;
 
 /// Data > Slicer: the columns that will have one.
 struct NewSlicers {
-    /// Timelines: the fields of dates of a pivot table, by their place in it.
-    dates: Option<Vec<usize>>,
+    time: bool,
+    /// The fields of a pivot table there are to choose from, by their place in it.
+    places: Vec<usize>,
     of: Of,
     names: Vec<String>,
     on: Vec<bool>,
@@ -18,14 +19,14 @@ struct NewSlicers {
 }
 impl Content for NewSlicers {
     fn title(&self) -> String {
-        if self.dates.is_some() { "Insertar escala de tiempo" } else { "Insertar segmentación de datos" }.into()
+        if self.time { "Insertar escala de tiempo" } else { "Insertar segmentación de datos" }.into()
     }
     fn width(&self) -> f32 {
         380.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let options = self.names.iter().zip(&self.on).map(|(n, on)| if *on { format!("✓ {n}") } else { format!("    {n}") }).collect();
-        vec![vec![Control::Label(if self.dates.is_some() { "Campos con fechas para filtrar por periodos" } else { "Columnas para filtrar con botones" }.into())], vec![Control::List { id: FIELDS, width: 340., rows: 10, options, selected: self.last }]]
+        vec![vec![Control::Label(if self.time { "Campos con fechas para filtrar por periodos" } else { "Columnas para filtrar con botones" }.into())], vec![Control::List { id: FIELDS, width: 340., rows: 10, options, selected: self.last }]]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         if let Act::Choose(FIELDS, i) = a {
@@ -37,10 +38,12 @@ impl Content for NewSlicers {
         }
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
-        let which: Vec<usize> = self.on.iter().enumerate().filter(|x| *x.1).map(|x| x.0).collect();
-        if let (Some(dates), Of::Pivot { sheet, pivot, .. }) = (&self.dates, &self.of) {
-            let fields: Vec<usize> = which.iter().filter_map(|i| dates.get(*i).copied()).collect();
-            return app.dialog_edit(|e, v| e.insert_timelines(&mut v.workbook, *sheet, *pivot, &fields)).map(|_| ());
+        let mut which: Vec<usize> = self.on.iter().enumerate().filter(|x| *x.1).map(|x| x.0).collect();
+        if matches!(self.of, Of::Pivot { .. }) {
+            which = which.iter().filter_map(|i| self.places.get(*i).copied()).collect();
+        }
+        if let (true, Of::Pivot { sheet, pivot, .. }) = (self.time, &self.of) {
+            return app.dialog_edit(|e, v| e.insert_timelines(&mut v.workbook, *sheet, *pivot, &which)).map(|_| ());
         }
         match &mut self.of {
             Of::Table { columns, .. } => *columns = which,
@@ -189,19 +192,19 @@ impl App {
     /// The columns to choose from, of the table or the pivot table under the cursor.
     pub(super) fn open_slicers(&mut self, time: bool) {
         let Some((i, _, (f, c))) = self.active() else { return };
-        let mut dates = None;
+        let mut places = vec![];
         let (of, names) = if let Some((sheet, pivot)) = self.pivot_here() {
             let Some(d) = self.edit(|e, v| e.read_pivot(&v.workbook, sheet, pivot)) else { return };
             let Some(v) = self.sheet_view() else { return };
-            let mut names = ::spreadsheet::pivot::fields(&v.workbook, &d);
+            let names = ::spreadsheet::pivot::fields(&v.workbook, &d);
+            places = (0..names.len()).filter(|c| d.calculated(*c).is_none()).collect();
             if time {
-                let list = v.workbook.date_fields(&d);
-                if list.is_empty() {
+                places = v.workbook.date_fields(&d);
+                if places.is_empty() {
                     return self.notify("La tabla dinámica no tiene ningún campo que solo tenga fechas");
                 }
-                names = list.iter().filter_map(|c| names.get(*c).cloned()).collect();
-                dates = Some(list);
             }
+            let names = places.iter().filter_map(|c| names.get(*c).cloned()).collect::<Vec<_>>();
             (Of::Pivot { sheet, pivot, fields: vec![] }, names)
         } else if time {
             return self.notify("Pon el cursor en una tabla dinámica");
@@ -213,7 +216,7 @@ impl App {
             (Of::Table { sheet: i, table: k, columns: vec![] }, t.columns.clone())
         };
         let on = vec![time && names.len() == 1; names.len()];
-        self.open_dialog(Box::new(NewSlicers { dates, of, names, on, last: 0 }), vec![], FIELDS);
+        self.open_dialog(Box::new(NewSlicers { time, places, of, names, on, last: 0 }), vec![], FIELDS);
     }
     /// What can be clicked of the slicers in view.
     pub(super) fn slicer_areas(&mut self) {

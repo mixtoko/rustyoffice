@@ -1,0 +1,339 @@
+# How to…
+
+The guide that F1 shows inside the program, to read or search here. *[En español](guide.es.md)*
+
+## RustyWriter
+
+### Add a letterhead
+
+1. **Insert > Header…**
+2. Type the name and the address.
+3. If it is only for the first page, tick “Different First Page”. **Insert > Fields and First Page…**
+
+### Number the pages
+
+1. **Insert > Footer and Page Number…**
+2. Choose “Page Number” or “Page X of Y”. **Insert > Fields and First Page…**
+
+### Start numbering on the second page
+
+1. Put the number in the footer. **Insert > Footer and Page Number…**
+2. Tick “Different First Page”: the cover is left without a number. **Insert > Fields and First Page…**
+3. To make the second page number 1, type 0 in “Start at (empty: continue)”. **Format > Page Style…**
+
+### Make a table of contents
+
+1. Give each heading its style: Heading 1, Heading 2… **Format > Paragraph Style**
+2. Put the cursor where it goes and choose “Table of Contents”. **Insert > Indexes, References and Citations…**
+3. When you change the headings, update it. **Tools > Update Indexes and References**
+
+### Number the headings
+
+1. Give each heading its style: Heading 1, Heading 2… **Format > Paragraph Style**
+2. **Tools > Heading Numbering…**
+
+### Turn one page sideways
+
+1. Select what goes on that page.
+2. Choose “Rotate the Page of the Selection”. **Format > Page Setup…**
+
+### Write in columns
+
+1. **Format > Columns…**
+2. To go on in the next column: **Insert > Column Break**
+
+### Write one letter to many people
+
+1. **Tools > Mail Merge…**
+2. Press “Choose” and find the spreadsheet with the data.
+3. Put the cursor in the text and press the fields it needs.
+4. Under “Generate”, choose whether you want a document or PDF.
+
+### Print labels or cards
+
+1. **File > New Labels…**
+2. **File > New Business Cards…**
+
+### Work on a text with others
+
+1. From here on, whatever changes is marked. **Edit > Track changes > Record Changes**
+2. To say something without changing the text: **Edit > Comments > New Comment…**
+3. Accept or reject each change. **Edit > Track changes > List of changes**
+
+### Compare two versions
+
+1. Open the new version, then choose the old one. **File > Compare Document…**
+
+### Add a footnote
+
+1. Put the cursor after the word. **Insert > Footnote**
+2. To change the numbers or where they go: **Tools > Note Numbering…**
+
+### Repeat the headings of a table
+
+1. Put the cursor in the table.
+2. Tick “Repeat the first row on each page”. **Table > Table Properties…**
+
+### Wrap text around a picture
+
+1. Right-click the picture and choose “Wrap”.
+2. Choose “Square” and drag the picture into place.
+
+### Paste without colours or fonts
+
+1. **Edit > Paste Unformatted Text**
+2. If it is already pasted, select it. **Format > Clear Direct Formatting**
+
+### Black out data before sending
+
+1. Select it and choose “Mark or unmark the selection”. **Tools > Redact…**
+2. In the same menu, choose “Export a redacted PDF”.
+
+## RustyCalc
+
+### Keep the headings in view
+
+1. **View > Freeze First Row**
+2. To freeze more, go to the first cell that should move. **View > Freeze Rows and Columns**
+
+### Print on one page
+
+1. **Format > Sheet Printing…**
+2. Choose “Fit to pages” and type 1 in “Pages wide”.
+3. Leave “Pages tall” empty if the list is long.
+
+### Repeat the headings when printing
+
+1. **Format > Sheet Printing…**
+2. In “Rows to repeat” type 1:1.
+
+### Print only a part
+
+1. Select the cells. **Format > Define Print Range**
+
+### See only some rows
+
+1. Go to the list. **Data > AutoFilter**
+2. Press the arrow of a column and leave ticked what you want to see.
+
+### Sort a list
+
+1. Go to the list. **Data > Sort…**
+2. Tick “Range contains column labels” and choose the column.
+
+### Colour cells by their value
+
+1. Select the cells. **Format > New Conditional Rule…**
+2. Choose the condition and the colour.
+
+### Choose from a list in a cell
+
+1. Select the cells. **Data > Validity…**
+2. In “Allow” choose “List”.
+3. In “Source” type the values, or the range they are in.
+
+### Look something up in another table
+
+1. **Insert > Function Wizard…**
+2. Look for XLOOKUP: it asks for the value, the column to find it in and the column with the result.
+
+### Summarise a list
+
+1. Go to the list. **Insert > Pivot Table…**
+2. Drag the fields to “Rows”, “Columns” and “Values”.
+
+### Make a chart
+
+1. Select the data with its headings. **Insert > Chart**
+2. Double-click the chart to change it.
+
+### Keep leading zeros
+
+1. Select the cells before typing.
+2. Choose “Text”. **Format > Number Format**
+
+### Split first and last names
+
+1. Select the column. **Data > Text to Columns…**
+2. Tick what separates them.
+
+### Remove repeated rows
+
+1. Go to the list. **Data > Remove Duplicates…**
+
+### Protect the formulas
+
+1. Select the cells that may be changed.
+2. In “Cell Protection”, untick “Protected”. **Format > Format Cells…**
+3. **Tools > Protect Sheet…**
+
+## RustyImpress
+
+### Write notes for the speaker
+
+1. **View > Notes**
+2. Type below the slide.
+3. To print them, choose “Slides with notes” in “Content”. **File > Print…**
+
+### Read the notes while presenting
+
+1. **Slide Show > From beginning**
+2. Press C: you see the notes, the clock and the next slide.
+
+### Number the slides
+
+1. **Insert > Header and Footer…**
+2. Tick “Slide number” and press “Apply to All Slides”.
+
+### Change how all the slides look
+
+1. **Slide > Slide Designs…**
+2. To change only the colours or the fonts: **Slide > Colours and Fonts…**
+
+### Put the logo on every slide
+
+1. **View > Slide Master**
+2. **Insert > Image…**
+3. To go back to the slides: **View > Normal**
+
+### Make something appear on a click
+
+1. Select the object and choose the effect. **Slide > Animation**
+
+### Animate the change of slide
+
+1. Choose the effect and then “Apply to All Slides”. **Slide > Transition**
+
+### Let it run by itself
+
+1. Go through the slides at your pace: the time of each one is saved. **Slide Show > Rehearse timings**
+2. Tick “Loop until Esc”. **Slide Show > Slide show settings…**
+
+### Add a video or music
+
+1. **Insert > Audio or Video…**
+2. With the object selected, say when it starts and stops. **Format > Audio or Video Playback…**
+
+### Bring slides from another presentation
+
+1. Choose “Import slides”. **Slide > New Slide**
+
+### Jump to another slide
+
+1. Select the object that will be the button.
+2. Choose “A slide”. **Format > Click action…**
+
+### Change from 16:9 to 4:3
+
+1. **Slide > Slide Properties…**
+2. Choose the size and tick “Fit the contents to the new size”.
+
+### Print several on each sheet
+
+1. In “Content” choose how many go on each page. **File > Print…**
+
+### Skip some slides
+
+1. **Slide > Show or Hide**
+2. To keep several versions of it: **Slide Show > Custom shows…**
+
+### Change the order
+
+1. Drag them into place. **View > Slide Sorter**
+
+## RustyDraw
+
+### Join two shapes with a line
+
+1. **Insert > Connector > Connector**
+2. Drag from one shape to the other: the line follows them when they move.
+
+### Fill in a PDF
+
+1. **File > Open…**
+2. **File > Fill In the PDF Form…**
+
+### Join PDFs or remove pages
+
+1. Open the first one. **File > Open…**
+2. **Page > Insert Pages from File…**
+3. To remove the one you see: **Page > Delete Page**
+4. **File > Export as PDF…**
+
+### Sign a PDF
+
+1. **File > Export as Signed PDF…**
+
+### Save as a picture
+
+1. **File > Export as Image > Export as Image…**
+
+### Align and space out shapes
+
+1. Select several with Shift and a click. **Format > Align and Distribute…**
+
+### Put something in front or behind
+
+1. **Format > Arrange > Bring to Front**
+2. **Format > Arrange > Send to Back**
+
+### Move several shapes together
+
+1. Select them with Shift and a click. **Format > Group > Group**
+2. To change only one: **Format > Group > Enter group**
+
+### Write in a shape
+
+1. Double-click the shape and type.
+
+### Fill with a gradient or a picture
+
+1. Select the shape. **Format > Area > Area…**
+
+### Draw to scale
+
+1. In “Scale” type, for instance, 1 : 100. **Page > Page…**
+2. Drag to measure. **Insert > Line > Dimension Line**
+
+### Change the paper
+
+1. **Page > Page…**
+
+### Work with layers
+
+1. **Page > Layers…**
+
+### Place things exactly
+
+1. **View > Grid and guides…**
+2. **Format > Position, size and effects…**
+
+### Add or cut out shapes
+
+1. Select two and choose “Merge” or “Subtract”. **Format > Curves and points…**
+
+## Every program
+
+### Save as PDF
+
+1. **File > Export as PDF…**
+2. Choose the pages and press “Export”.
+
+### Find and replace
+
+1. **Edit > Replace**
+
+### Set a password
+
+1. **File > Save with Password…**
+2. Write it down: without it the file cannot be opened.
+
+### Check the spelling
+
+1. **Tools > Spelling…**
+2. If the language is missing, download it. **Tools > Language > Languages and Dictionaries…**
+
+### Find a command or change its shortcut
+
+1. **Help > Find a command…**
+2. **Tools > Change Keyboard Shortcuts…**

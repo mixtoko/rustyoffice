@@ -61,7 +61,8 @@ pub(super) struct State {
     pub repeat: repeat::State,
     palette: Option<std::rc::Rc<palette::Palette>>,
     /// Chosen in the palette and still to be done.
-    chosen: Option<Action>,
+    pub(super) chosen: Option<Action>,
+    pub(super) guide: super::guide::State,
     /// The file of a link, already accepted.
     file_to_open: Option<std::path::PathBuf>,
     /// The form field whose list is open.
@@ -132,7 +133,7 @@ impl App {
             self.recent_key(k);
             return Some(None);
         }
-        if self.palette_list_key(k) {
+        if self.palette_list_key(k) || self.guide_key(k, m) {
             return Some(None);
         }
         if self.palette_key(k, m) {

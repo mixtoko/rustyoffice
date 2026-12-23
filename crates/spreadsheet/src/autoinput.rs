@@ -53,14 +53,15 @@ impl ColumnIndex {
         self.entries.is_empty()
     }
     /// The first text, in alphabetical order, that starts with `typed` (any case) and is
-    /// longer than it.
+    /// longer than it. None if `typed` is already one of them: a column of `T` and `N` under a
+    /// title `Turno` is filled with letters.
     pub fn complete(&self, typed: &str) -> Option<&str> {
         if typed.is_empty() {
             return None;
         }
         let low = typed.to_lowercase();
         let i = self.entries.partition_point(|e| e.0.as_str() < low.as_str());
-        self.entries[i..].iter().take_while(|e| e.0.starts_with(&low)).find(|e| e.0.len() > low.len()).map(|e| e.1.as_str())
+        self.entries.get(i).filter(|e| e.0.starts_with(&low) && e.0.len() > low.len()).map(|e| e.1.as_str())
     }
 }
 
@@ -102,6 +103,8 @@ mod tests {
         assert_eq!(x.complete("pera"), None, "nothing left to add");
         assert_eq!(x.complete("me"), None, "another column");
         assert_eq!(x.complete(""), None);
+        let l = book(&[(0, 0, "Turno"), (1, 0, "t"), (2, 0, "N")]);
+        assert_eq!(ColumnIndex::build(&l, 0, 0, 10).complete("T"), None, "it is there as it is");
         // The row being typed is not its own suggestion.
         assert_eq!(ColumnIndex::build(&l, 0, 0, 2).complete("p"), None);
     }
@@ -122,6 +125,6 @@ mod tests {
         let x = ColumnIndex::build(&l, 0, 0, 60);
         assert_eq!(x.len(), 50);
         assert_eq!(x.complete("le"), None, "too far from the row being typed");
-        assert_eq!(x.complete("texto 4"), Some("Texto 40"));
+        assert_eq!((x.complete("texto 4"), x.complete("texto 49 "), x.complete("texto")), (None, None, Some("Texto 0")));
     }
 }
