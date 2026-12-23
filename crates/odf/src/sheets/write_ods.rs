@@ -1135,7 +1135,7 @@ impl Xlsx {
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
         if let Some((a, r)) = &filter {
             let base = format!("__Anonymous_Sheet_DB__{index}");
-            self.bases.push_str(&database(&base, "", "", name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            self.bases.push_str(&database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
         // Excel tables: named database ranges, as LibreOffice writes them.
         for t in w.child("tableParts").iter().flat_map(|p| p.all_items("tablePart")).take(1000) {
@@ -1172,7 +1172,7 @@ impl Xlsx {
             if !buttons {
                 extra.push_str(" table:display-filter-buttons=\"false\"");
             }
-            self.bases.push_str(&database(n, &extra, &inside, name, r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            self.bases.push_str(&database(n, &extra, &inside, name, r, (a, t.child("extLst")), &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
 
         // Table header: style, print range, columns.
@@ -2979,10 +2979,43 @@ fn threshold(v: &Node) -> (String, &'static str) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
+fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u32, u32), (a, extensions): (&Node, Option<&Node>), dxf: &dyn Fn(usize) -> Option<Color>) -> String {
     let buttons = if extra.contains("display-filter-buttons") { "" } else { " table:display-filter-buttons=\"true\"" };
     let mut o = format!("<table:database-range table:name=\"{}\" table:target-range-address=\"{}\"{buttons}{extra}", escaped(base), escaped(&range_address(sheet, &r)));
-    // Each column is a list of alternatives (OR), each a list of conditions (AND).
+    let columns = filter_columns(a, dxf);
+    // The conditions joined by OR, each branch as a filter.
+    let any = extensions.and_then(|x| x.all_items("ext").find(|x| x.attr("uri") == Some(ooxml::FILTER_ANY))).and_then(|x| x.child("any"));
+    let any: Vec<Vec<String>> = any.iter().flat_map(|x| x.all_items("autoFilter")).filter(|x| x.attr("ref") == a.attr("ref")).take(64).flat_map(|x| product(&filter_columns(x, dxf))).filter(|b| !b.is_empty()).collect();
+    if columns.is_empty() && any.is_empty() {
+        if inside.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{inside}</table:database-range>")) }
+        return o;
+    }
+    // AND across columns, as OR of ANDs (ODF has no other way to put an OR inside).
+    let mut branches = product(&columns);
+    if !any.is_empty() {
+        branches = branches.iter().flat_map(|r| any.iter().map(move |a| r.iter().chain(a).cloned().collect())).take(MAX_BRANCHES).collect();
+    }
+    // LibreOffice takes a condition that is alone after an AND as one more of it.
+    let and = branches.iter().any(|r| r.len() > 1);
+    let y = |r: &[String]| if and { format!("<table:filter-and>{}</table:filter-and>", r.concat()) } else { r.concat() };
+    let f = match branches.as_slice() {
+        [single] => y(single),
+        _ => format!("<table:filter-or>{}</table:filter-or>", branches.iter().map(|r| y(r)).collect::<String>()),
+    };
+    o.push_str(&format!("><table:filter>{f}</table:filter>{inside}</table:database-range>"));
+    o
+}
+const MAX_BRANCHES: usize = 64;
+/// AND of ORs of ANDs, as OR of ANDs.
+fn product(columns: &[Vec<Vec<String>>]) -> Vec<Vec<String>> {
+    let mut branches: Vec<Vec<String>> = vec![vec![]];
+    for c in columns {
+        branches = branches.iter().flat_map(|r| c.iter().map(move |a| r.iter().chain(a).cloned().collect())).take(MAX_BRANCHES).collect();
+    }
+    branches
+}
+/// The columns of an `autoFilter`: each one is a list of alternatives (OR), each a list of conditions (AND).
+fn filter_columns(a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> Vec<Vec<Vec<String>>> {
     let mut columns: Vec<Vec<Vec<String>>> = vec![];
     let cond = |k: u32, op: &str, v: &str, extra: &str| {
         let number = v.parse::<f64>().is_ok();
@@ -3052,22 +3085,7 @@ fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u3
             }
         }
     }
-    if columns.is_empty() {
-        if inside.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{inside}</table:database-range>")) }
-        return o;
-    }
-    // AND across columns, as OR of ANDs (ODF has no other way to put an OR inside).
-    let mut branches: Vec<Vec<String>> = vec![vec![]];
-    for c in &columns {
-        branches = branches.iter().flat_map(|r| c.iter().map(move |a| r.iter().chain(a).cloned().collect())).take(64).collect();
-    }
-    let y = |r: &[String]| if r.len() > 1 { format!("<table:filter-and>{}</table:filter-and>", r.concat()) } else { r.concat() };
-    let f = match branches.as_slice() {
-        [single] => y(single),
-        _ => format!("<table:filter-or>{}</table:filter-or>", branches.iter().map(|r| y(r)).collect::<String>()),
-    };
-    o.push_str(&format!("><table:filter>{f}</table:filter>{inside}</table:database-range>"));
-    o
+    columns
 }
 
 /// Excel serial number of the day after 9999-12-31, its last date.

@@ -226,7 +226,7 @@ impl Editor {
                 self.whole(l, (i, crate::Range::single(r.f0, col)), |s, l| {
                     if l.sheets[j].tables[k].filter.is_none() {
                         let mut v = l.sheets[j].tables.clone();
-                        v[k].filter = Some(Filter { range: r, criteria: Default::default() });
+                        v[k].filter = Some(Filter::new(r));
                         s.swap_tables(l, j, v);
                     }
                     s.free_slicers(l, j)?;

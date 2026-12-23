@@ -4641,3 +4641,11 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Gardar como imaxe…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hai formatos condicionais ou validacións en demasiados anacos: non foron coas celas.
 {} con fórmula	{} con fórmula
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	O filtro que hai non cabe aquí: ao aceptar cámbiase por este.
+Elige al menos una columna y su condición	Escolla polo menos unha columna e a súa condición
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel verá estas filas, pero non as condicións: non sabe unir así varias columnas
+Mostrar si	Mostrar se
+Quitar todas las condiciones	Retirar todas as condicións
+Sigue también lo elegido en los botones de: {}.	Segue tamén o escollido nos botóns de: {}.
+{} filas cumplen las condiciones	{} filas cumpren as condicións
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	«E ademais» vai antes que «ou ben»: «A e ademais B, ou ben C» mostra o que cumpre A e B, e o que cumpre C.

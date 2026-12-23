@@ -524,7 +524,7 @@ const SHEET_CALC: &[Row] = &[
 ];
 const DATA_CALC: &[Row] = &[
     Do("Ordenar…", opens(Open::Sort)), Always("Ordenar de menor a mayor", "", Action::Sort(false)), Always("Ordenar de mayor a menor", "", Action::Sort(true)), Line,
-    Own("Filtrar", Action::Filter), Do("Filtro estándar…", opens(Open::Standard(u16::MAX))), Do("Más filtros", dt(Dt::Menu(Group::Filter))), Line,
+    Own("Filtrar", Action::Filter), Do("Filtro estándar…", opens(Open::Standard(u32::MAX))), Do("Más filtros", dt(Dt::Menu(Group::Filter))), Line,
     Do("Validación de datos…", opens(Open::Validation)), Always("Seleccionar los datos no válidos", "", more(More::Invalid)), Do("Quitar duplicados…", opens(Open::Duplicates)), Do("Texto en columnas…", opens(Open::Columns)), Do("Formulario…", opens(Open::DataForm)), Do("Subtotales…", data(Da::Subtotals)), Line,
     Sub("Agrupar y esquema", &[
         Do("Agrupar filas", data(Da::Group(true))), Do("Agrupar columnas", data(Da::Group(false))), Do("Desagrupar filas", data(Da::Ungroup(true))), Do("Desagrupar columnas", data(Da::Ungroup(false))), Line,

@@ -4641,3 +4641,11 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Opslaan als afbeelding…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Sommige voorwaardelijke opmaak of validaties bestaan uit te veel stukken: ze zijn niet met de cellen meegegaan.
 {} con fórmula	{} met een formule
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Het huidige filter past hier niet: bij bevestigen wordt het door dit filter vervangen.
+Elige al menos una columna y su condición	Kies minstens één kolom en de voorwaarde ervan
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel ziet deze rijen wel, maar de voorwaarden niet: het kan kolommen niet zo combineren
+Mostrar si	Weergeven als
+Quitar todas las condiciones	Alle voorwaarden verwijderen
+Sigue también lo elegido en los botones de: {}.	Wat in deze knoppen is gekozen, blijft gelden: {}.
+{} filas cumplen las condiciones	{} rijen voldoen aan de voorwaarden
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	‘En’ gaat voor ‘of’: ‘A en B, of C’ toont wat aan A en B voldoet, en wat aan C voldoet.

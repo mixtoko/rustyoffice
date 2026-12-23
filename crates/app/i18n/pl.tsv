@@ -4641,3 +4641,11 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Zapisz jako obraz…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Niektóre formaty warunkowe lub reguły sprawdzania poprawności są w zbyt wielu częściach: nie przeszły razem z komórkami.
 {} con fórmula	z formułą: {}
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Obecny filtr się tu nie mieści: zatwierdzenie zastąpi go tym filtrem.
+Elige al menos una columna y su condición	Wybierz co najmniej jedną kolumnę i jej warunek
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel zobaczy te wiersze, ale nie warunki: nie potrafi tak łączyć kilku kolumn
+Mostrar si	Pokaż, jeśli
+Quitar todas las condiciones	Usuń wszystkie warunki
+Sigue también lo elegido en los botones de: {}.	Nadal obowiązuje wybór w przyciskach: {}.
+{} filas cumplen las condiciones	Liczba wierszy spełniających warunki: {}
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	„Oraz” ma pierwszeństwo przed „lub”: „A oraz B, lub C” pokazuje to, co spełnia A i B, oraz to, co spełnia C.

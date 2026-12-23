@@ -388,6 +388,13 @@ impl Editor {
         }
         r
     }
+    /// The changes made since version `before` are one step.
+    pub fn join_since(&mut self, before: u64) {
+        let Some(at) = self.done.iter().rposition(|p| p.before == before).filter(|at| at + 1 < self.done.len()) else { return };
+        let steps = self.done.split_off(at);
+        let (focus, weight) = (steps[0].focus, steps.iter().map(|p| p.weight).sum());
+        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight });
+    }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
         let mut p = if redo { self.undone.pop()? } else { self.done.pop()? };
@@ -479,7 +486,12 @@ impl Editor {
         self.wait_graph(l);
         let mut by: BTreeMap<usize, Vec<Snapshot>> = BTreeMap::new();
         v.into_iter().for_each(|f| by.entry(f.pos.0).or_default().push(f));
-        for (i, v) in by {
+        for (i, mut v) in by {
+            // What an array takes or leaves may be there twice: the first one is as it was.
+            if !l.sheets[i].arrays.is_empty() || v.iter().any(|f| f.array.is_some()) {
+                let mut seen = std::collections::HashSet::new();
+                v.retain(|f| seen.insert(f.pos));
+            }
             for f in &v {
                 *self.k[i].cells.entry((f.pos.1, f.pos.2)).or_default() |= CONTENT | STYLE;
             }
@@ -1391,6 +1403,10 @@ impl Editor {
                 return Err("Al combinar solo quedaría el primer dato: vacía antes las demás celdas".into());
             }
         }
+        self.joined(l, |s, l| s.merge_or_not(l, i, r, any))
+    }
+    fn merge_or_not(&mut self, l: &mut Workbook, i: usize, r: Range, any: bool) -> R<()> {
+        let inside = |m: &Range| m.f0 >= r.f0 && m.f1 <= r.f1 && m.c0 >= r.c0 && m.c1 <= r.c1;
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.merged.retain(|m| !inside(m));

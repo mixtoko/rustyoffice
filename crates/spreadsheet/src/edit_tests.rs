@@ -924,3 +924,18 @@ fn computed_again_it_can_be_saved() {
     e.recalculate_all(&mut l).unwrap();
     assert!(!e.is_modified());
 }
+
+/// Merging also centres: undone at once.
+#[test]
+fn merging_is_one_step() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "1")]);
+    let r = Range::read("A1:C1").unwrap();
+    e.merge(&mut l, 0, r).unwrap();
+    let centred = |l: &Workbook| l.styles.style(l.sheets[0].style(0, 0)).h == crate::styles::HAlign::Center;
+    assert!(centred(&l) && l.sheets[0].merged == [r]);
+    e.undo(&mut l, false).unwrap();
+    assert!(!centred(&l) && l.sheets[0].merged.is_empty() && ve(&l, 0, "A1") == "1");
+    e.undo(&mut l, true).unwrap();
+    assert!(centred(&l) && l.sheets[0].merged == [r]);
+}

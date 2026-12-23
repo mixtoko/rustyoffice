@@ -858,7 +858,7 @@ impl SheetView {
                 let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
                 let Some(k) = button_side(b, z).filter(|_| h.width.size(c) > 0.) else { continue };
                 let q = [b[0] + b[2] - k - 2., b[1] + b[3] - k - 2., k, k];
-                let active = g.criteria.contains_key(&c);
+                let active = g.uses(c);
                 o.push(Command::Rect { x: q[0], y: q[1], w: k, h: k, color: if active { t.accent } else { 0xF3F4F6 } });
                 o.extend(frame(q[0], q[1], k, k, px, if active { t.accent } else { 0x9AA0A6 }));
                 let (x, y, u) = (q[0] + k / 2., q[1] + k / 2., k * 0.24);

@@ -4705,3 +4705,11 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El
 Guardar como imagen…	Desa com a imatge…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hi ha formats condicionals o validacions en massa trossos: no han anat amb les cel·les.
 {} con fórmula	{} amb fórmula
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	El filtre que hi ha no hi cap: en acceptar es canvia per aquest.
+Elige al menos una columna y su condición	Tria almenys una columna i la seva condició
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	L’Excel veurà aquestes files, però no les condicions: no sap unir així diverses columnes
+Mostrar si	Mostra si
+Quitar todas las condiciones	Treu totes les condicions
+Sigue también lo elegido en los botones de: {}.	També segueix el que s’ha triat als botons de: {}.
+{} filas cumplen las condiciones	{} files compleixen les condicions
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	«I a més» va abans que «o bé»: «A i a més B, o bé C» mostra el que compleix A i B, i el que compleix C.

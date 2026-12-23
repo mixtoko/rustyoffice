@@ -4705,3 +4705,11 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Enregistrer comme image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Certaines mises en forme conditionnelles ou validations sont en trop de morceaux : elles n’ont pas suivi les cellules.
 {} con fórmula	{} avec une formule
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Le filtre actuel ne tient pas ici : valider le remplace par celui-ci.
+Elige al menos una columna y su condición	Choisissez au moins une colonne et sa condition
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel verra ces lignes, mais pas les conditions : il ne sait pas relier ainsi plusieurs colonnes
+Mostrar si	Afficher si
+Quitar todas las condiciones	Supprimer toutes les conditions
+Sigue también lo elegido en los botones de: {}.	Ce qui est choisi dans ces boutons s’applique toujours : {}.
+{} filas cumplen las condiciones	{} lignes remplissent les conditions
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	« Et » passe avant « ou » : « A et B, ou C » affiche ce qui remplit A et B, et ce qui remplit C.
