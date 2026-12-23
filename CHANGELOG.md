@@ -18,6 +18,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hand, automatic saving saves it too, while it loses nothing new.
 
 ### Fixed
+- **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
 - **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.
   With any doubt (another program's drawing, a script, a text that does not fit) it still does.
 - **What is being written in a dialog when the program ends badly is not lost** (a comment, a note, a long formula, an equation, a form):

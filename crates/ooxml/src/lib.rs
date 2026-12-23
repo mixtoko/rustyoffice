@@ -462,18 +462,21 @@ fn days_since_1970(a: i64, m: i64, d: i64) -> i64 {
     era * 146097 + already * 365 + already / 4 - already / 100 + day - 719468
 }
 
+/// Why a file could not be written.
+pub fn why_not_written(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => "no tienes permiso para escribir en esa carpeta".into(),
+        std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => "no queda espacio en el disco".into(),
+        std::io::ErrorKind::ReadOnlyFilesystem => "ese disco es de solo lectura".into(),
+        std::io::ErrorKind::NotFound => "la carpeta ya no está en su sitio".into(),
+        std::io::ErrorKind::InvalidFilename => "el nombre es demasiado largo o tiene algo que ese disco no admite".into(),
+        _ => e.to_string(),
+    }
+}
+
 /// Replaces the file in one go: either the new one is there whole, or the old one stays.
 pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
-    let io = |e: std::io::Error| {
-        Error::Write(match e.kind() {
-            std::io::ErrorKind::PermissionDenied => "no tienes permiso para escribir en esa carpeta".into(),
-            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => "no queda espacio en el disco".into(),
-            std::io::ErrorKind::ReadOnlyFilesystem => "ese disco es de solo lectura".into(),
-            std::io::ErrorKind::NotFound => "la carpeta ya no está en su sitio".into(),
-            std::io::ErrorKind::InvalidFilename => "el nombre es demasiado largo o tiene algo que ese disco no admite".into(),
-            _ => e.to_string(),
-        })
-    };
+    let io = |e: std::io::Error| Error::Write(why_not_written(&e));
     // A symbolic link is followed, not replaced.
     let target: PathBuf = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
     let previous = std::fs::metadata(&target).ok();
