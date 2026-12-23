@@ -193,6 +193,9 @@ impl Writer {
 }
 
 type ImageKey = (usize, [u32; 4], u32, u32, Filter);
+/// Gradients that fade made into pictures of a good size: any other is a small one.
+const MANY_FADES: usize = 100;
+
 struct State<'a> {
     w: Writer,
     op: &'a Options,
@@ -689,6 +692,9 @@ impl State<'_> {
         if let Some(id) = self.fades.get(&key) {
             return *id;
         }
+        // A file may bring thousands, all different.
+        let most = if self.fades.len() < MANY_FADES { 600 } else { 48 };
+        let (w, h) = (w.min(most), h.min(most));
         let table: Vec<[u8; 4]> = (0..=1023).map(|i| {
             let (c, a) = render::figure::color_at(stops, i as f32 / 1023.);
             [(c >> 16) as u8, (c >> 8) as u8, c as u8, (a.clamp(0., 1.) * 255.).round() as u8]
@@ -956,6 +962,19 @@ mod tests {
         assert_eq!(jpeg_components(b"\xFF\xD8\xFF"), None);
     }
     use super::*;
+    #[test]
+    fn thousands_of_gradients_that_fade_do_not_make_a_huge_file() {
+        let figure = |k: usize| {
+            let fill = Some(Paint::Rectangular { m: [900., 0., 0., 600., 0., 0.], focus: [0.5; 4], stops: vec![(0., k as u32, 1.), (1., 0xFF, 0.)] });
+            Command::Figure(Box::new(Figure { contours: vec![(vec![(0., 0.), (90., 0.), (90., 60.), (0., 60.)], true)], fill, stroke: None }))
+        };
+        let write = |n: usize| {
+            let page = Page { width: 200., height: 200., commands: (0..n).map(figure).collect(), ..Default::default() };
+            create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap().len()
+        };
+        let (few, many) = (write(MANY_FADES), write(3 * MANY_FADES));
+        assert!(many < few + few / 2, "{few} {many}");
+    }
     #[test]
     fn a_rectangular_gradient_that_fades_is_a_single_picture() {
         let figure = |a: f32| {
