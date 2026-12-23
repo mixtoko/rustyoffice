@@ -333,6 +333,10 @@ impl Track {
     fn items(&self) -> usize {
         self.list.len() + self.ghosts.len() + self.looks.len() + self.merged.len() + self.kept.len()
     }
+    /// Bytes, more or less. The changes themselves are shared with the steps to undo.
+    pub(crate) fn weight(&self) -> usize {
+        self.items() * 16 + self.texts
+    }
     fn room(&self, more: usize) -> Result<(), String> {
         if self.items() + more > MAX_CHANGES || self.texts > MAX_TEXTS || self.next > NEVER / 2 { Err(FULL.into()) } else { Ok(()) }
     }

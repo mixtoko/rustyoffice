@@ -856,6 +856,9 @@ pub struct Document {
     pub default_tab: f32,
     pub warnings: Vec<String>,
     pub comments: Vec<Comment>,
+    /// What each paragraph has open of those that span several.
+    #[doc(hidden)]
+    pub spans: reader::Spans,
     /// There are tracked changes.
     pub has_changes: bool,
     /// There are form fields to fill in.
@@ -939,7 +942,7 @@ impl Block {
     }
 }
 
-pub use ooxml::named_section::NamedSection;
+pub use ooxml::named_section::{NamedSection, SectionKey};
 /// A named section, or a part of one that a page section cuts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPart {

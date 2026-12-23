@@ -4778,3 +4778,16 @@ Solo se enseñan las {} primeras; las demás siguen en el archivo	Alleen de eers
 ¿Borrar la versión del {}?	Versie van {} verwijderen?
 Comentario del cambio	Opmerking bij de wijziging
 Comentario del cambio…	Opmerking bij de wijziging…
+Plegar la sección	Sectie samenvouwen
+Desplegar la sección	Sectie uitvouwen
+Plegar todas las secciones	Alle secties samenvouwen
+Desplegar todas las secciones	Alle secties uitvouwen
+Plegar o desplegar la sección	Sectie samenvouwen of uitvouwen
+La sección «{}» tiene contraseña	De sectie ‘{}’ heeft een wachtwoord
+Contraseña de la sección «{}»	Wachtwoord van de sectie ‘{}’
+Con contraseña	Met wachtwoord
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Dit wachtwoord is van een onbekende soort: verwijder het met het programma dat het heeft ingesteld
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Het wordt gevraagd om de sectie te wijzigen of de beveiliging op te heffen. Het versleutelt de tekst niet.
+En un DOCX solo la pide este programa.	In een DOCX vraagt alleen dit programma erom.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	een DOCX heeft geen plaats voor het wachtwoord van een beveiligde sectie: alleen dit programma vraagt erom
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	het wachtwoord van een blad of van de werkmapstructuur is van een soort die Excel niet begrijpt: daar gaat de beveiliging er zonder af

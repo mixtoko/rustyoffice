@@ -832,7 +832,6 @@ la selección no está en un solo texto	the selection is not in a single text
 ya hay una sección con ese nombre	there is already a section with that name
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	a section break cannot go inside a named section: put it before or after
 lo que hay en las secciones ocultas no se guarda	what the hidden sections hold is not saved
-La contraseña de las secciones protegidas no se conserva.	The password of protected sections is not kept.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sections linked to another file are saved with their contents, without the link.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Sections hidden by a condition stay as they are now.
 Las notas que se numeran por capítulo se cuentan por sección.	Notes numbered by chapter are counted by section.
@@ -1221,3 +1220,4 @@ Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	some areas with a link in a picture are not kept: there are too many or they are not understood
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Some areas with a link in a picture are not kept: there are too many or they are not understood.
 Ese cambio ya no está	That change is no longer there
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	The password of a protected section is not understood: it stays protected without it.

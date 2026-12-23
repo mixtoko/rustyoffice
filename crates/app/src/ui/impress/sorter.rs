@@ -2,6 +2,7 @@
 //! edits on the normal canvas, has its own module (`master`).
 use ooxml::light_sort::LightSort as _;
 use super::more::Mode;
+use super::sections::GRID_HEAD as HEAD;
 use super::*;
 
 /// Where the grid of thumbnails was drawn.
@@ -15,9 +16,22 @@ pub(in crate::ui) struct Grid {
     pub th: f32,
     pub n: usize,
     pub scroll_off: f32,
+    /// Below the last row.
+    pub end: f32,
     pub area: Rect,
 }
 const CELL_WIDTH: f32 = 250.;
+
+/// The slides of a section, or all of them, which begin a row.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::ui) struct Band {
+    from: usize,
+    to: usize,
+    /// Top of its first row, from that of the grid.
+    y: f32,
+    head: bool,
+    closed: bool,
+}
 
 impl SlidesView {
     /// Slides the slide commands act on: the picked ones, in order, or else the current one.
@@ -68,11 +82,15 @@ impl SlidesView {
     /// Scrolls the sorter to the slide in view.
     pub(super) fn current_in_grid(&mut self) {
         let (_, ty) = self.thumb_pos(self.current);
+        let (n, b) = (self.extra.grid.n, self.band_of(self.current));
+        // The heading of the first row is seen with it.
+        let top = if b.is_some_and(|b| b.head && self.current < b.from + n) { ty - HEAD } else { ty };
         let r = &mut self.extra.grid;
-        if ty < r.area[1] {
-            r.scroll_off -= r.area[1] - ty + 14.;
-        } else if ty + r.rh > r.area[1] + r.area[3] {
-            r.scroll_off += ty + r.rh - r.area[1] - r.area[3];
+        let rh = if b.is_some_and(|b| b.closed) { 0. } else { r.rh };
+        if top < r.area[1] {
+            r.scroll_off -= r.area[1] - top + 14.;
+        } else if ty + rh > r.area[1] + r.area[3] {
+            r.scroll_off += ty + rh - r.area[1] - r.area[3];
         }
     }
     /// The keys are for the slides: in the sorter, or in the panel after a click there.
@@ -102,16 +120,89 @@ impl SlidesView {
         let tw = (cw - 36.).max(20.);
         let th = tw * ratio;
         let rh = th + 40.;
-        let rows = self.num().div_ceil(n);
+        self.place_heads();
+        let num = self.num();
+        let mut starts: Vec<usize> = self.extra.heads.iter().map(|h| h.0).filter(|i| *i < num).collect();
+        let bare = starts.first() != Some(&0);
+        if bare {
+            starts.insert(0, 0);
+        }
+        let mut end = 0.;
+        let mut bands = vec![];
+        for (k, &from) in starts.iter().enumerate() {
+            let to = starts.get(k + 1).copied().unwrap_or(num);
+            let (head, closed) = (k > 0 || !bare, self.closed(from).is_some());
+            let y = end + if head { HEAD } else { 0. };
+            end = y + if closed { 0. } else { (to - from).div_ceil(n) as f32 * rh };
+            bands.push(Band { from, to, y, head, closed });
+        }
+        self.extra.folds.bands = bands;
         let r = &mut self.extra.grid;
-        r.scroll_off = r.scroll_off.min((rows as f32 * rh + 20. - h).max(0.)).max(0.);
+        r.end = end;
+        r.scroll_off = r.scroll_off.min((end + 20. - h).max(0.)).max(0.);
         (r.x0, r.y0, r.cw, r.rh, r.tw, r.th, r.n, r.area) = (x + 10., y + 14., cw, rh, tw, th, n, area);
     }
     /// Top left corner of a slide's thumbnail.
     fn thumb_pos(&self, i: usize) -> (f32, f32) {
         let r = &self.extra.grid;
-        let (f, c) = (i / r.n.max(1), i % r.n.max(1));
-        (r.x0 + c as f32 * r.cw + (r.cw - r.tw) / 2., r.y0 + f as f32 * r.rh - r.scroll_off)
+        let (k, y) = self.band_of(i).map_or((i, 0.), |b| (if b.closed { 0 } else { i - b.from }, b.y));
+        let (f, c) = (k / r.n.max(1), k % r.n.max(1));
+        (r.x0 + c as f32 * r.cw + (r.cw - r.tw) / 2., r.y0 + y + f as f32 * r.rh - r.scroll_off)
+    }
+    /// The one slide `i` is in, or the last one.
+    fn band_of(&self, i: usize) -> Option<Band> {
+        let v = &self.extra.folds.bands;
+        v.get(v.partition_point(|b| b.from <= i).checked_sub(1)?).copied()
+    }
+    /// First slide of the section whose heading is there.
+    pub(super) fn grid_head_at(&self, x: f32, y: f32) -> Option<usize> {
+        let r = &self.extra.grid;
+        let q = y - r.y0 + r.scroll_off;
+        self.extra.folds.bands.iter().find(|b| b.head && inside(r.area, x, y) && (b.y - HEAD..b.y - 6.).contains(&q)).map(|b| b.from)
+    }
+    /// Where a section dragged there would go: the start of the nearest one, or the end.
+    fn grid_section_gap(&self, y: f32) -> usize {
+        let r = &self.extra.grid;
+        let q = y - r.y0 + r.scroll_off;
+        let v = &self.extra.folds.bands;
+        let k = v.partition_point(|b| b.y < q);
+        // The edges round the mouse: where the band it is in begins, and the next one.
+        let Some(b) = k.checked_sub(1).map(|k| &v[k]) else { return 0 };
+        let end = v.get(k).map_or(r.end, |n| n.y - HEAD);
+        if q - (b.y - HEAD) < end - q { b.from } else { b.to }
+    }
+    /// The slide a row up or down of slide `i`, past folded sections.
+    fn row_from(&self, i: usize, down: bool) -> usize {
+        let (n, v) = (self.extra.grid.n.max(1), &self.extra.folds.bands);
+        let last = self.num().saturating_sub(1);
+        let Some(k) = v.partition_point(|b| b.from <= i).checked_sub(1) else { return i };
+        let b = v[k];
+        let (at, len) = (i - b.from, b.to - b.from);
+        let open = |b: &&Band| !b.closed;
+        if down {
+            if !b.closed && at / n < (len - 1) / n {
+                return (i + n).min(b.to - 1);
+            }
+            return v[k + 1..].iter().find(open).map_or(if b.closed { i } else { last.min(b.to - 1) }, |b| (b.from + at % n).min(b.to - 1));
+        }
+        if !b.closed && at >= n {
+            return i - n;
+        }
+        v[..k].iter().rev().find(open).map_or(if b.closed { i } else { b.from }, |b| (b.from + (b.to - b.from - 1) / n * n + at % n).min(b.to - 1))
+    }
+    /// The next slide, or the one before, that is not in a folded section.
+    fn open_from(&self, i: usize, back: bool) -> usize {
+        let mut j = i;
+        loop {
+            j = match if back { j.checked_sub(1) } else { Some(j + 1).filter(|j| *j < self.num()) } {
+                Some(j) => j,
+                None => return i,
+            };
+            match self.closed(j) {
+                Some(v) => j = if back { v.start } else { v.end - 1 },
+                None => return j,
+            }
+        }
     }
     fn paint_grid(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.measure_grid(area);
@@ -126,13 +217,26 @@ impl SlidesView {
         let face = f.find("Carlito", false, false);
         let mut o = vec![];
         let n = self.num();
-        let first = ((r.scroll_off - 14.) / r.rh).floor().max(0.) as usize * r.n;
         let mut views = vec![];
-        for i in first..n {
-            let (tx, ty) = self.thumb_pos(i);
-            if ty > y + h {
+        let bands = std::mem::take(&mut self.extra.folds.bands);
+        let mut seen = vec![];
+        for b in &bands {
+            let top = r.y0 + b.y - r.scroll_off;
+            if top - HEAD > y + h {
                 break;
             }
+            if b.head && top > y {
+                self.paint_head(&mut o, f, t, b.from, [r.x0 + 6., top - HEAD, area[2] - 32.]);
+            }
+            if !b.closed {
+                let first = b.from + ((r.scroll_off - 14. - b.y) / r.rh).floor().max(0.) as usize * r.n;
+                let rows = ((y + h - top) / r.rh).floor().max(-1.) as isize + 1;
+                seen.extend(first..b.to.min(b.from + rows as usize * r.n));
+            }
+        }
+        self.extra.folds.bands = bands;
+        for i in seen {
+            let (tx, ty) = self.thumb_pos(i);
             let show = self.show(i);
             views.push(show);
             let (num_x, num_y) = (tx + r.tw / 2., ty + r.th + 20.);
@@ -162,10 +266,18 @@ impl SlidesView {
             let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
             o.push(Command::Text { x: num_x - num.width * 13. / 2., y: num_y, size: 13., color, shape: num, rotation: 0. });
         }
-        if let Gesture::Mini { a, moved: true, .. } = self.gesture {
-            let (tx, ty) = if a < n { self.thumb_pos(a) } else { self.thumb_pos(n - 1) };
-            let x = if a < n { tx - (r.cw - r.tw) / 4. - 1.5 } else { tx + r.tw + (r.cw - r.tw) / 4. - 1.5 };
-            o.push(Command::Rect { x, y: ty - 4., w: 3., h: r.th + 8., color: t.accent });
+        let across = |y: f32| Command::Rect { x: r.x0 + 6., y, w: area[2] - 32., h: 3., color: t.accent };
+        if let Gesture::Mini { de, a, moved: true } = self.gesture {
+            // From above, it stays in the section that ends there.
+            let after = a >= n || de < a && self.extra.heads.iter().any(|h| h.0 == a);
+            let k = if after { a.min(n).saturating_sub(1) } else { a };
+            let (tx, ty) = self.thumb_pos(k);
+            let x = if after { tx + r.tw + (r.cw - r.tw) / 4. - 1.5 } else { tx - (r.cw - r.tw) / 4. - 1.5 };
+            o.push(if self.closed(k).is_some() { across(ty - 8.) } else { Command::Rect { x, y: ty - 4., w: 3., h: r.th + 8., color: t.accent } });
+        }
+        if let Gesture::Section { a, moved: true, .. } = self.gesture {
+            let y = self.band_of(a).filter(|_| a < n).map_or(r.end, |b| b.y - HEAD);
+            o.push(across(r.y0 + y - r.scroll_off - 3.));
         }
         painter.paint(l, &o, e, 0., 0.);
         l.pop_clip();
@@ -180,21 +292,30 @@ impl SlidesView {
         if !inside(r.area, x, y) || r.rh <= 0. {
             return None;
         }
-        let f = ((y - r.y0 + r.scroll_off) / r.rh).floor();
+        let q = y - r.y0 + r.scroll_off;
+        let v = &self.extra.folds.bands;
+        let b = v.get(v.partition_point(|b| b.y <= q).checked_sub(1)?).filter(|b| !b.closed)?;
+        let f = ((q - b.y) / r.rh).floor();
         let c = ((x - r.x0) / r.cw).floor();
         if f < 0. || c < 0. || c as usize >= r.n {
             return None;
         }
-        let i = f as usize * r.n + c as usize;
+        let i = b.from + f as usize * r.n + c as usize;
         let (tx, ty) = self.thumb_pos(i);
-        (i < self.num() && x >= tx - 4. && x <= tx + r.tw + 4. && y >= ty - 4. && y <= ty + r.th + 4.).then_some(i)
+        (i < b.to && x >= tx - 4. && x <= tx + r.tw + 4. && y >= ty - 4. && y <= ty + r.th + 4.).then_some(i)
     }
     /// Gap between thumbnails nearest to the mouse, to drop one.
     fn grid_gap(&self, x: f32, y: f32) -> usize {
         let r = &self.extra.grid;
-        let f = ((y - r.y0 + r.scroll_off) / r.rh).floor().max(0.) as usize;
+        let q = y - r.y0 + r.scroll_off;
+        let v = &self.extra.folds.bands;
+        let Some(b) = v.get(v.partition_point(|b| b.y - HEAD / 2. <= q).saturating_sub(1)) else { return 0 };
+        if b.closed {
+            return b.to;
+        }
+        let f = ((q - b.y) / r.rh).floor().max(0.) as usize;
         let c = ((x - r.x0) / r.cw + 0.5).floor().clamp(0., r.n as f32) as usize;
-        (f * r.n + c).min(self.num())
+        (b.from + f * r.n + c).min(b.to)
     }
 }
 
@@ -217,13 +338,14 @@ impl App {
             }
             return false;
         }
-        let row = if sorter { v.extra.grid.n.max(1) } else { 1 };
         let (i, last) = (v.current, v.num().saturating_sub(1));
         let to = match k {
             Key::Left => i.saturating_sub(1),
             Key::Right => i + 1,
-            Key::Up => i.saturating_sub(row),
-            Key::Down => i + row,
+            Key::Up if sorter => v.row_from(i, false),
+            Key::Down if sorter => v.row_from(i, true),
+            Key::Up => i.saturating_sub(1),
+            Key::Down => i + 1,
             Key::Home => 0,
             Key::End => last,
             _ => return false,
@@ -265,16 +387,22 @@ impl App {
             }
             v.gesture = Gesture::Mini { de: i, a: i, moved: false };
             self.dnd = Drag::Impress;
+            return Some(());
         }
+        self.section_click(x, y, m, times);
         Some(())
     }
     pub(super) fn mode_drag(&mut self, x: f32, y: f32) -> Option<(bool, Cursor)> {
         self.slides_mode().filter(|m| *m == Mode::Sorter)?;
         let still = (x - self.pressed.0).abs() < 4. && (y - self.pressed.1).abs() < 4.;
         let v = self.slides()?;
-        if let Gesture::Mini { de, moved, .. } = v.gesture {
-            let a = v.grid_gap(x, y);
-            v.gesture = Gesture::Mini { de, a, moved: moved || !still };
+        let g = match v.gesture {
+            Gesture::Mini { de, moved, .. } => Some(Gesture::Mini { de, a: v.grid_gap(x, y), moved: moved || !still }),
+            Gesture::Section { i, moved, .. } => Some(Gesture::Section { i, a: v.grid_section_gap(y), moved: moved || !still }),
+            _ => None,
+        };
+        if let Some(g) = g {
+            v.gesture = g;
             // Near the edges, the grid scrolls.
             let r = v.extra.grid;
             if y < r.area[1] + 20. {
@@ -310,15 +438,15 @@ impl App {
             return Some(true);
         }
         let v = self.slides()?;
-        let (n, i, c) = (v.num(), v.current, v.extra.grid.n.max(1));
+        let (n, i) = (v.num(), v.current);
         if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End) {
             v.extra.picked.clear();
         }
         let go_to = match k {
-            Key::Left => Some(i.saturating_sub(1)),
-            Key::Right => Some(i + 1),
-            Key::Up => Some(i.saturating_sub(c)),
-            Key::Down => Some(i + c),
+            Key::Left => Some(v.open_from(i, true)),
+            Key::Right => Some(v.open_from(i, false)),
+            Key::Up => Some(v.row_from(i, false)),
+            Key::Down => Some(v.row_from(i, true)),
             Key::Home => Some(0),
             Key::End => Some(n.saturating_sub(1)),
             _ => None,
@@ -355,6 +483,11 @@ impl App {
             return Some(());
         }
         let v = self.slides()?;
+        if let Some(o) = Self::section_options(v, x, y) {
+            self.menu_pos = (x, y);
+            self.open_menu(x, y, o);
+            return Some(());
+        }
         let Some(i) = v.grid_thumb_at(x, y) else { return Some(()) };
         if !v.picked().contains(&i) {
             v.extra.picked.clear();

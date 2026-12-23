@@ -77,6 +77,10 @@ impl Editor {
         let s = &self.state.slides;
         (0..s.len()).filter(|&i| i == 0 || !same(&s[i].section, &s[i - 1].section)).filter_map(|i| Some((i, &*s[i].section.as_ref()?.name))).collect()
     }
+    /// The identifier of each one of `sections`, which stays when it moves or changes its name.
+    pub fn section_ids(&self) -> Vec<&str> {
+        self.sections().into_iter().filter_map(|(i, _)| Some(&*self.state.slides[i].section.as_ref()?.id)).collect()
+    }
     /// The slides of the section slide `i` is in, or those before the first section.
     pub fn section_of(&self, i: usize) -> std::ops::Range<usize> {
         let s = &self.state.slides;
@@ -155,15 +159,29 @@ impl Editor {
     /// it begins now.
     pub fn move_section(&mut self, i: usize, up: bool) -> R<usize> {
         let v = self.section_of(i);
-        let other = match if up { v.start.checked_sub(1) } else { Some(v.end).filter(|k| *k < self.num()) } {
-            Some(k) if self.section_name(i).is_some() => self.section_of(k),
-            _ => return Ok(v.start),
-        };
+        let gap = if up { self.section_of(v.start.saturating_sub(1)).start } else { self.section_of(v.end).end.max(v.end) };
+        self.move_section_to(i, gap)
+    }
+    /// The section of slide `i`, with its slides, to where the one of slide `gap` begins, or to the end.
+    /// Returns where it begins now.
+    pub fn move_section_to(&mut self, i: usize, gap: usize) -> R<usize> {
+        let v = self.section_of(i);
+        if self.section_name(i).is_none() {
+            return Ok(v.start);
+        }
+        let other = self.section_of(gap);
+        // Slides in no section are always the first ones.
+        let gap = if gap >= self.num() { self.num() } else if self.section_name(gap).is_none() { other.end } else { other.start };
+        if (v.start..=v.end).contains(&gap) {
+            return Ok(v.start);
+        }
         self.make(None, |e| {
-            let all = v.start.min(other.start)..v.end.max(other.end);
-            let left = if up { other.len() } else { v.len() };
-            e.state.slides[all.clone()].rotate_left(left);
-            Ok(if up { all.start } else { all.start + other.len() })
+            if gap < v.start {
+                e.state.slides[gap..v.end].rotate_right(v.len());
+                return Ok(gap);
+            }
+            e.state.slides[v.start..gap].rotate_left(v.len());
+            Ok(gap - v.len())
         })
     }
     /// The list of the file, if it no longer says what there is.
@@ -322,6 +340,14 @@ mod tests {
         are(&e, &[(0, "First"), (1, "Aa"), (3, "B")]);
         assert_eq!(order(&e), was);
         assert_eq!(e.move_section(5, false).unwrap(), 3);
+        assert_eq!(e.move_section(0, true).unwrap(), 0);
+        // Anywhere, by the slides of the section it goes before.
+        let steps = e.undo_steps();
+        assert_eq!(e.move_section_to(4, 0).unwrap(), 0);
+        are(&e, &[(0, "B"), (3, "First"), (4, "Aa")]);
+        assert_eq!(e.move_section_to(1, 6).unwrap(), 3);
+        are(&e, &[(0, "First"), (1, "Aa"), (3, "B")]);
+        assert_eq!((order(&e), e.move_section_to(0, 1).unwrap(), e.undo_steps()), (was.clone(), 0, steps + 2));
         e.remove_section(3).unwrap();
         are(&e, &[(0, "First"), (1, "Aa")]);
         e.remove_section(0).unwrap();

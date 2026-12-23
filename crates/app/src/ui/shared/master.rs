@@ -121,7 +121,7 @@ impl App {
         match read {
             Ok((v, bytes)) => {
                 let list = v.into_iter().enumerate().map(|(i, p)| (Put::Old(i), p)).collect();
-                self.open_dialog(Box::new(Chapters { path, bytes, list, selected: 0, changed: false }), vec![], LIST);
+                self.open_dialog(Box::new(Chapters { path, bytes, list, selected: 0, changed: false, warned: false }), vec![], LIST);
             }
             Err(e) => self.notify(trf!("No se puede leer el documento maestro: {}", crate::lang::message(&e))),
         }
@@ -135,6 +135,8 @@ struct Chapters {
     list: Vec<(Put, Piece)>,
     selected: usize,
     changed: bool,
+    /// It was said that its signatures go.
+    warned: bool,
 }
 impl Chapters {
     fn chapter(&self) -> Option<&str> {
@@ -146,7 +148,7 @@ impl Content for Chapters {
         "Capítulos del documento maestro".into()
     }
     fn button(&self) -> Option<&'static str> {
-        Some("Aceptar")
+        Some(if self.warned { "Guardar sin las firmas" } else { "Aceptar" })
     }
     fn width(&self) -> f32 {
         560.
@@ -222,6 +224,10 @@ impl Content for Chapters {
         if std::fs::read(&self.path).map_err(|e| ooxml::why_not_written(&e))? != self.bytes {
             return Err("El archivo ha cambiado: cierra este cuadro y ábrelo otra vez".into());
         }
+        if !self.warned && ::signatures::is_signed(&self.bytes) {
+            self.warned = true;
+            return Err("Al guardarlo se quitan las firmas digitales".into());
+        }
         let new: Vec<Put> = self.list.iter().map(|x| x.0.clone()).collect();
         let b = odf::text::arranged(&self.bytes, &new)?;
         ooxml::save_atomic(&self.path, &b).map_err(|e| e.to_string())?;
@@ -289,5 +295,22 @@ mod tests {
         b.app.make(Action::Dialog(Act::Button(OPEN)));
         b.wait();
         assert!(b.app.tabs[b.app.current].path.ends_with("book 02 Two.odt"));
+        // One that is signed says so before it is changed, and is as it was until it is said again.
+        let mut q = ooxml::Package::from_bytes(std::fs::read(&p).unwrap()).unwrap();
+        q.set("META-INF/documentsignatures.xml", b"<document-signatures/>".to_vec());
+        let signed = q.write().unwrap();
+        assert!(::signatures::is_signed(&signed));
+        std::fs::write(&p, &signed).unwrap();
+        b.app.open(p.clone());
+        b.wait();
+        b.app.make(Action::Shared(Cmd::Master(Op::Chapters)));
+        b.app.make(Action::Dialog(Act::Button(DOWN)));
+        b.app.make(Action::Dialog(Act::Accept));
+        assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+        assert_eq!(std::fs::read(&p).unwrap(), signed);
+        b.app.make(Action::Dialog(Act::Accept));
+        assert!(b.app.dialog.is_none());
+        assert_eq!(names(&p), ["book 01 One.odt", "book 02 Two.odt", "new.odt"]);
+        assert!(!::signatures::is_signed(&std::fs::read(&p).unwrap()));
     }
 }

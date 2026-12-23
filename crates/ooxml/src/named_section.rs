@@ -1,44 +1,101 @@
 //! Named sections of a text document (`text:section` in ODF). Word has nothing like them, so in
 //! WordprocessingML each one is a block content control that says in its tag what it is: the name
 //! is its title, and Word respects its lock. The text of a hidden one is hidden text as well.
-use crate::tree::{insert, Child, Elem};
+use crate::key;
+use crate::tree::{escape, insert, Child, Elem};
 
 /// `w:tag` of the content control.
 pub const TAG: &str = "rustyoffice.section";
 const HIDDEN: &str = ".hidden";
+/// The attributes of its password in the `w:sdtPr`, with our prefix.
+pub const KEY: &str = "sectionKey";
+pub const ALGORITHM: &str = "sectionKeyAlgorithm";
 /// Word takes no longer titles.
 pub const MAX_NAME: usize = 64;
+
+/// Letters of a key or of the name of its algorithm: the longest ones take less than half.
+const MAX_KEY: usize = 200;
+
+/// The password of a section, as ODF keeps it: its digest in base64 and the address that names the
+/// algorithm, that may be missing. Word has nothing like it: in a DOCX they go in attributes of the
+/// content control that it ignores.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SectionKey {
+    hash: String,
+    algorithm: String,
+}
+impl SectionKey {
+    /// For a new password, with the digest LibreOffice writes.
+    pub fn new(password: &str) -> SectionKey {
+        SectionKey { hash: key::odf(password), algorithm: key::ODF_SHA256.into() }
+    }
+    /// The one a file has. Nothing if it cannot be a digest.
+    pub fn read(hash: &str, algorithm: Option<&str>) -> Option<SectionKey> {
+        let (hash, algorithm) = (hash.trim(), algorithm.unwrap_or("").trim());
+        let fine = hash.len() <= MAX_KEY && algorithm.len() <= MAX_KEY && !algorithm.chars().any(char::is_control);
+        (fine && key::from_base64(hash).is_some_and(|h| !h.is_empty())).then(|| SectionKey { hash: hash.into(), algorithm: algorithm.into() })
+    }
+    /// Whether that is the password; `None` if the algorithm is not known.
+    pub fn opens(&self, password: &str) -> Option<bool> {
+        // Without a name it is SHA-1, unless it is as long as the other one.
+        let algorithm = match &*self.algorithm {
+            "" if key::from_base64(&self.hash).is_some_and(|h| h.len() == 32) => key::ODF_SHA256,
+            "" => key::ODF_SHA1,
+            a => a,
+        };
+        key::Keys { odf: Some((self.hash.clone(), algorithm.into(), None)), ..Default::default() }.opener(password)
+    }
+    /// The attributes of a `text:section`.
+    pub fn odt_attributes(&self) -> String {
+        let mut o = format!(" text:protection-key=\"{}\"", escape(&self.hash));
+        if !self.algorithm.is_empty() {
+            o += &format!(" text:protection-key-digest-algorithm=\"{}\"", escape(&self.algorithm));
+        }
+        o
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NamedSection {
     pub name: String,
     pub hidden: bool,
     pub protected: bool,
+    pub key: Option<SectionKey>,
 }
 impl NamedSection {
-    /// From the `w:val` of the tag, the title and the lock of a content control.
-    pub fn read(tag: Option<&str>, alias: Option<&str>, lock: Option<&str>) -> Option<NamedSection> {
+    /// From the `w:val` of the tag, the title and the lock of a content control, and the attributes of its key.
+    pub fn read(tag: Option<&str>, alias: Option<&str>, lock: Option<&str>, key: [Option<&str>; 2]) -> Option<NamedSection> {
         let rest = tag?.strip_prefix(TAG)?;
         if !rest.is_empty() && rest != HIDDEN {
             return None;
         }
-        Some(NamedSection { name: clean_name(alias.unwrap_or("")), hidden: rest == HIDDEN, protected: matches!(lock, Some("sdtContentLocked" | "contentLocked")) })
+        Some(NamedSection { name: clean_name(alias.unwrap_or("")), hidden: rest == HIDDEN, protected: matches!(lock, Some("sdtContentLocked" | "contentLocked")), key: key[0].and_then(|k| SectionKey::read(k, key[1])) })
     }
     /// The one a content control is, if any.
     pub fn of(sdt: &Elem) -> Option<NamedSection> {
         let p = sdt.child("sdtPr").filter(|_| sdt.is("sdt"))?;
         let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
-        NamedSection::read(val("tag").as_deref(), val("alias").as_deref(), val("lock").as_deref())
+        NamedSection::read(val("tag").as_deref(), val("alias").as_deref(), val("lock").as_deref(), [p.attr(KEY).as_deref(), p.attr(ALGORITHM).as_deref()])
     }
     /// Its `w:sdtPr`.
     pub fn properties(&self, id: u32) -> String {
+        let key = self.key.as_ref().map_or(String::new(), |k| {
+            let mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+            format!(" xmlns:mc=\"{mc}\" xmlns:ro=\"{}\" mc:Ignorable=\"ro\" ro:{KEY}=\"{}\" ro:{ALGORITHM}=\"{}\"", crate::chart::ODF_URI, escape(&k.hash), escape(&k.algorithm))
+        });
         format!(
-            "<w:sdtPr><w:alias w:val=\"{}\"/><w:tag w:val=\"{TAG}{}\"/><w:id w:val=\"{id}\"/>{}</w:sdtPr>",
-            crate::tree::escape(&self.name),
+            "<w:sdtPr{key}><w:alias w:val=\"{}\"/><w:tag w:val=\"{TAG}{}\"/><w:id w:val=\"{id}\"/>{}</w:sdtPr>",
+            escape(&self.name),
             if self.hidden { HIDDEN } else { "" },
             if self.protected { "<w:lock w:val=\"sdtContentLocked\"/>" } else { "" }
         )
     }
+}
+/// Whether some section of a part of a DOCX has a password.
+pub fn any_key(xml: &[u8]) -> bool {
+    // As `NamedSection::properties` writes it: nobody else does.
+    let k = format!(" ro:{KEY}=\"");
+    memchr::memmem::find(xml, k.as_bytes()).is_some()
 }
 /// On one line, without control characters, and not too long.
 pub fn clean_name(s: &str) -> String {
@@ -162,12 +219,29 @@ mod tests {
         assert_eq!(o, xml);
     }
     #[test]
+    fn keys_of_other_programs() {
+        // Both of LibreOffice, for the same password: the second one says no algorithm.
+        let new = SectionKey::read("PNdEhh9iB/HiF27QZdCXfDAWnnvloWvTsLNgO9v63/c=", Some("http://www.w3.org/2000/09/xmldsig#sha256")).unwrap();
+        let old = SectionKey::read("MwhHSZzPegPmH8myri1lIL1syaE=", None).unwrap();
+        for k in [&new, &old, &SectionKey::new("clavé"), &SectionKey { algorithm: String::new(), ..new.clone() }] {
+            assert_eq!((k.opens("clavé"), k.opens("clave"), k.opens("")), (Some(true), Some(false), Some(false)), "{k:?}");
+        }
+        assert_eq!(SectionKey::new("clavé").hash, new.hash);
+        assert_eq!(SectionKey::read("AAAA", Some("urn:other")).unwrap().opens("clavé"), None);
+        for bad in ["", "no base64!", &"A".repeat(MAX_KEY + 1)] {
+            assert_eq!(SectionKey::read(bad, None), None);
+        }
+    }
+    #[test]
     fn names_and_tags() {
-        let s = NamedSection { name: "A \"b\" & c".into(), hidden: true, protected: true };
-        let x = format!("<w:sdt>{}<w:sdtContent/></w:sdt>", s.properties(7));
-        assert_eq!(NamedSection::of(&Tree::read(x.as_bytes()).unwrap().root), Some(s));
-        assert_eq!(NamedSection::read(Some("other"), Some("x"), None), None);
-        assert_eq!(NamedSection::read(Some("rustyoffice.sections"), Some("x"), None), None);
+        let s = NamedSection { name: "A \"b\" & c".into(), hidden: true, protected: true, key: None };
+        for key in [None, Some(SectionKey::new("clavé")), SectionKey::read("MwhHSZzPegPmH8myri1lIL1syaE=", None)] {
+            let s = NamedSection { key, ..s.clone() };
+            let x = format!("<w:sdt xmlns:w=\"w\">{}<w:sdtContent/></w:sdt>", s.properties(7));
+            assert_eq!(NamedSection::of(&Tree::read(x.as_bytes()).unwrap().root), Some(s));
+        }
+        assert_eq!(NamedSection::read(Some("other"), Some("x"), None, [None; 2]), None);
+        assert_eq!(NamedSection::read(Some("rustyoffice.sections"), Some("x"), None, [None; 2]), None);
         assert_eq!(clean_name("  a\n b\t"), "a b");
         assert_eq!(clean_name(&"ñ".repeat(200)).chars().count(), MAX_NAME);
     }

@@ -814,7 +814,6 @@ la selección no está en un solo texto	de selectie staat niet in één tekst
 ya hay una sección con ese nombre	er is al een sectie met die naam
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	binnen een benoemde sectie past geen sectie-einde: plaats het ervoor of erna
 lo que hay en las secciones ocultas no se guarda	de inhoud van verborgen secties wordt niet opgeslagen
-La contraseña de las secciones protegidas no se conserva.	Het wachtwoord van beveiligde secties wordt niet bewaard.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Secties die aan een ander bestand zijn gekoppeld, worden met hun inhoud opgeslagen, zonder de koppeling.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Secties die door een voorwaarde worden verborgen, blijven zoals ze nu zijn.
 Las notas que se numeran por capítulo se cuentan por sección.	Noten die per hoofdstuk zijn genummerd, worden per sectie geteld.
@@ -1200,3 +1199,4 @@ Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen.
 Ese cambio ya no está	Die wijziging is er niet meer
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Het wachtwoord van een beveiligde sectie wordt niet begrepen: ze blijft zonder wachtwoord beveiligd.

@@ -20,6 +20,15 @@ mod split;
 mod multi;
 mod mirror;
 
+/// Something over the cells: its box on the screen, which one it is, and the part of the sheet that
+/// shows it, frozen or not. Out of that part it is not seen.
+struct Placed(Rect, usize, Rect);
+impl Placed {
+    fn holds(&self, x: f32, y: f32) -> bool {
+        inside(self.0, x, y) && inside(self.2, x, y)
+    }
+}
+
 #[derive(Clone, Debug)]
 struct State {
     /// Scroll offset of the scrolling area, in sheet pixels.
@@ -78,9 +87,9 @@ pub struct SheetView {
     /// Outline buttons in view.
     pub outline_buttons: Vec<(Rect, OutlineButton)>,
     /// Images and charts in view.
-    bboxes: Vec<(Rect, usize)>,
+    bboxes: Vec<Placed>,
     /// The controls in view.
-    control_boxes: Vec<(Rect, usize)>,
+    control_boxes: Vec<Placed>,
     pub held: controls::Held,
     /// The selected one.
     pub selected: Option<usize>,
@@ -336,11 +345,15 @@ impl SheetView {
         if !inside(self.body(), x, y) {
             return None;
         }
-        self.bboxes.iter().rev().find(|c| inside(c.0, x, y)).map(|c| c.1)
+        self.bboxes.iter().rev().find(|c| c.holds(x, y)).map(|c| c.1)
     }
     /// Where object `i` is on screen, if it is in view.
     pub fn object_box(&self, i: usize) -> Option<Rect> {
         self.bboxes.iter().find(|c| c.1 == i).map(|c| c.0)
+    }
+    /// The same in each part of the sheet where it is, and that part: one that is frozen covers the rest.
+    pub fn object_boxes(&self, i: usize) -> impl Iterator<Item = (Rect, Rect)> + '_ {
+        self.bboxes.iter().filter(move |c| c.1 == i).map(|c| (c.0, c.2))
     }
     /// Scrolls just enough for the object to be visible.
     pub fn reveal_object(&mut self, i: usize) {
@@ -844,7 +857,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.bboxes.push(([x, y, w, hh], i));
+                self.bboxes.push(Placed([x, y, w, hh], i, pane));
             }
         }
         for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
@@ -861,7 +874,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.control_boxes.push(([x, y, w, hh], k));
+                self.control_boxes.push(Placed([x, y, w, hh], k, pane));
                 self.paint_held(k, [x, y, w, hh], o, t);
             }
         }

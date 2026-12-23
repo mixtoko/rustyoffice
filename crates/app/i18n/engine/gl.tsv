@@ -814,7 +814,6 @@ la selección no está en un solo texto	a selección non está nun só texto
 ya hay una sección con ese nombre	xa hai unha sección con ese nome
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	dentro dunha sección con nome non cabe unha quebra de sección: póñaa antes ou despois
 lo que hay en las secciones ocultas no se guarda	o que hai nas seccións agochadas non se garda
-La contraseña de las secciones protegidas no se conserva.	O contrasinal das seccións protexidas non se conserva.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seccións ligadas a outro ficheiro gárdanse co seu contido, sen a ligazón.
 Las secciones que se ocultan con una condición se quedan como están ahora.	As seccións que se agochan cunha condición quedan como están agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas que se numeran por capítulo cóntanse por sección.
@@ -1200,3 +1199,4 @@ Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden.
 Ese cambio ya no está	Ese cambio xa non está
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	O contrasinal dalgunha sección protexida non se entende: queda protexida sen el.

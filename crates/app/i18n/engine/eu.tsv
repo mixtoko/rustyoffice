@@ -814,7 +814,6 @@ la selección no está en un solo texto	hautapena ez dago testu bakar batean
 ya hay una sección con ese nombre	badago lehendik izen hori duen sekzio bat
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	izendun sekzio baten barruan ez da sekzio-jauzirik sartzen: jarri aurretik edo ondoren
 lo que hay en las secciones ocultas no se guarda	ezkutuko sekzioetan dagoena ez da gordetzen
-La contraseña de las secciones protegidas no se conserva.	Babestutako sekzioen pasahitza ez da mantentzen.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Beste fitxategi bati estekatutako sekzioak beren edukiarekin gordetzen dira, estekarik gabe.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Baldintza batekin ezkutatzen diren sekzioak orain dauden bezala geratzen dira.
 Las notas que se numeran por capítulo se cuentan por sección.	Kapituluka zenbakitzen diren oharrak sekzioka zenbatzen dira.
@@ -1200,3 +1199,4 @@ Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen.
 Ese cambio ya no está	Aldaketa hori jada ez dago
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Babestutako atal baten pasahitza ez da ulertzen: pasahitzik gabe geratzen da babestuta.

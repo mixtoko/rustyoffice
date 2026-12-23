@@ -132,6 +132,10 @@ struct DocReader<'a> {
     open: Vec<String>,
     /// Those of them that have something inside.
     covering: std::collections::HashSet<String>,
+    /// What each paragraph finds open, by its identifier. When one is read alone, it is given.
+    spans: Spans,
+    last_span: Option<Arc<Span>>,
+    alone: bool,
     /// Those that end in the paragraph being read, and those of a point that wait for its text.
     closed: std::collections::HashSet<String>,
     waiting: Vec<String>,
@@ -160,6 +164,22 @@ struct DocReader<'a> {
     gutter_top: bool,
 }
 
+/// The comments that begin before a paragraph and go on in it: all of them, and those that already
+/// have some text.
+#[derive(Debug, Default, PartialEq)]
+pub struct Span {
+    open: Vec<String>,
+    covering: std::collections::HashSet<String>,
+}
+impl Span {
+    pub fn is_empty(&self) -> bool {
+        self.open.is_empty()
+    }
+}
+pub type Spans = HashMap<u32, Arc<Span>>;
+/// With more open at once than these, the paragraph is not read alone.
+const MAX_OPEN: usize = 20;
+
 fn emu(n: &Node, k: &str) -> f32 {
     n.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / EMU
 }
@@ -184,7 +204,7 @@ fn compatible(b: &[u8]) -> bool {
 fn named_section(x: &Node) -> Option<NamedSection> {
     let p = x.child("sdtPr")?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
-    NamedSection::read(val("tag"), val("alias"), val("lock"))
+    NamedSection::read(val("tag"), val("alias"), val("lock"), [ooxml::named_section::KEY, ooxml::named_section::ALGORITHM].map(|k| p.attr(k)))
 }
 /// If a content control holds the text of a placeholder, still not filled in.
 fn placeholder(x: &Node) -> bool {
@@ -296,6 +316,17 @@ impl DocReader<'_> {
     }
     fn paragraph(&mut self, n: &Node, est: &[&Node]) -> Paragraph {
         let before = std::mem::take(&mut self.fonts);
+        if self.alone {
+            if let Some(s) = self.spans.get(&n.id) {
+                (self.open, self.covering) = (s.open.clone(), s.covering.clone());
+            }
+        } else if n.id != 0 && !self.open.is_empty() && self.open.len() <= MAX_OPEN {
+            // Many in a row are inside the same ones.
+            let s = Span { open: self.open.clone(), covering: self.covering.clone() };
+            let s = self.last_span.take().filter(|x| **x == s).unwrap_or_else(|| Arc::new(s));
+            self.last_span = Some(s.clone());
+            self.spans.insert(n.id, s);
+        }
         let points = (std::mem::take(&mut self.closed), std::mem::take(&mut self.waiting));
         let empty = Node::default();
         let pp = n.child("pPr").unwrap_or(&empty);
@@ -1622,6 +1653,10 @@ impl Document {
     }
     /// Like `read`, with other already parsed parts (notes, comments, headers) that take precedence over those of the package.
     pub fn read_with(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts) -> Result<Document, Error> {
+        Self::read_inside(q, part, n, images, extra, None)
+    }
+    /// The same of some paragraphs alone, with the comments that they are inside of.
+    pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, spans: Option<Spans>) -> Result<Document, Error> {
         let body = n.child("body").filter(|_| n.is("document")).ok_or_else(|| Error::Corrupt("no es un documento de Word".into()))?;
         let rels = q.relationships(part);
         let de = |t: &str| rels.values().find(|r| r.kind == t).map(|r| r.target.clone());
@@ -1702,6 +1737,9 @@ impl Document {
             revision: None,
             has_changes: false,
             open: vec![],
+            alone: spans.is_some(),
+            spans: spans.unwrap_or_default(),
+            last_span: None,
             closed: Default::default(),
             waiting: vec![],
             covering: Default::default(),
@@ -1793,6 +1831,7 @@ impl Document {
         *images = l.images;
         d.notes = l.notes;
         d.has_changes = l.has_changes;
+        d.spans = std::mem::take(&mut l.spans);
         d.forms = l.forms;
         d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.

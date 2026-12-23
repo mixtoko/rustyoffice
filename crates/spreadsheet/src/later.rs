@@ -37,6 +37,10 @@ pub(crate) struct Moved {
     pub count: usize,
 }
 impl Moved {
+    /// The bytes it keeps from being freed.
+    pub fn parts(&self) -> [&Arc<Vec<u8>>; 2] {
+        [&self.part, &self.stub]
+    }
     fn text(&self) -> Result<&str, Error> {
         self.part.get(self.rows.clone()).and_then(|b| std::str::from_utf8(b).ok()).ok_or_else(|| Error::Corrupt("hoja no válida".into()))
     }

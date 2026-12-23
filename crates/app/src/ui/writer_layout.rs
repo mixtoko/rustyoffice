@@ -24,6 +24,7 @@ mod drag_text;
 mod table_size;
 mod cell_ui;
 mod named_ui;
+mod section_key;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;

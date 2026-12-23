@@ -4842,3 +4842,16 @@ Solo se enseñan las {} primeras; las demás siguen en el archivo	Nur die ersten
 ¿Borrar la versión del {}?	Version vom {} löschen?
 Comentario del cambio	Kommentar zur Änderung
 Comentario del cambio…	Kommentar zur Änderung…
+Plegar la sección	Abschnitt reduzieren
+Desplegar la sección	Abschnitt erweitern
+Plegar todas las secciones	Alle Abschnitte reduzieren
+Desplegar todas las secciones	Alle Abschnitte erweitern
+Plegar o desplegar la sección	Abschnitt reduzieren oder erweitern
+La sección «{}» tiene contraseña	Der Bereich „{}“ hat ein Kennwort
+Contraseña de la sección «{}»	Kennwort des Bereichs „{}“
+Con contraseña	Mit Kennwort
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Dieses Kennwort ist von unbekannter Art: Entfernen Sie es mit dem Programm, das es gesetzt hat
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Es wird verlangt, um den Bereich zu ändern oder seinen Schutz aufzuheben. Es verschlüsselt den Text nicht.
+En un DOCX solo la pide este programa.	In einer DOCX-Datei verlangt es nur dieses Programm.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	eine DOCX-Datei hat keinen Platz für das Kennwort eines geschützten Bereichs: nur dieses Programm verlangt es
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	das Kennwort eines Blatts oder der Arbeitsmappenstruktur ist von einer Art, die Excel nicht versteht: dort lässt sich der Schutz ohne es aufheben

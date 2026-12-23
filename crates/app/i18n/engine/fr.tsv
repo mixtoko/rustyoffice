@@ -831,7 +831,6 @@ la selección no está en un solo texto	la sélection n’est pas dans un seul t
 ya hay una sección con ese nombre	une section porte déjà ce nom
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	un saut de section ne tient pas dans une section nommée : placez-le avant ou après
 lo que hay en las secciones ocultas no se guarda	le contenu des sections masquées n’est pas enregistré
-La contraseña de las secciones protegidas no se conserva.	Le mot de passe des sections protégées n’est pas conservé.
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les sections liées à un autre fichier sont enregistrées avec leur contenu, sans le lien.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Les sections masquées par une condition restent telles qu’elles sont maintenant.
 Las notas que se numeran por capítulo se cuentan por sección.	Les notes numérotées par chapitre sont comptées par section.
@@ -1220,3 +1219,4 @@ Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises.
 Ese cambio ya no está	Cette modification n’existe plus
+La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Le mot de passe d'une section protégée n'est pas compris : elle reste protégée sans lui.

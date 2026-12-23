@@ -418,6 +418,10 @@ fn marks<'a>(e: &'a Elem, v: &mut Vec<Mark<'a>>) {
 /// Whether nothing opened in it stays open for what follows, or closes what was open before: the
 /// fields and the ranges of the comments.
 fn closed(e: &Elem) -> bool {
+    closed_but(e, false)
+}
+/// The same, but for the comments with `spans`.
+fn closed_but(e: &Elem, spans: bool) -> bool {
     let (mut good, mut fields, mut open) = (true, 0, vec![]);
     e.walk(&mut |x| match x.local() {
         "sectPr" | "footnoteRef" | "endnoteRef" => good = false,
@@ -429,8 +433,8 @@ fn closed(e: &Elem) -> bool {
             }
             _ => {}
         },
-        "commentRangeStart" => open.push(x.attr("id")),
-        "commentRangeEnd" => {
+        "commentRangeStart" if !spans => open.push(x.attr("id")),
+        "commentRangeEnd" if !spans => {
             let id = x.attr("id");
             let n = open.len();
             open.retain(|o| *o != id);
@@ -443,13 +447,23 @@ fn closed(e: &Elem) -> bool {
 /// Whether from one to the other only text changes, and nothing outside depends on it: comments,
 /// fields and pictures are the same, and each one is whole in it.
 fn only_text(old: &Elem, new: &Elem) -> bool {
+    only_text_but(old, new, false)
+}
+fn only_text_but(old: &Elem, new: &Elem, spans: bool) -> bool {
     if !depends_but_notes(old) && !depends_but_notes(new) {
         return true;
     }
     let (mut a, mut b) = (vec![], vec![]);
     marks(old, &mut a);
     marks(new, &mut b);
-    a == b && closed(old) && closed(new)
+    a == b && closed_but(old, spans) && closed_but(new, spans)
+}
+/// The comments that some text of a paragraph has.
+fn commented(p: &Paragraph) -> Vec<&str> {
+    let mut v: Vec<&str> = p.chunks.iter().filter_map(|r| r.prop.comment.as_deref()).flat_map(|c| c.split(' ')).collect();
+    v.light_sort();
+    v.dedup();
+    v
 }
 /// The notes that some blocks refer to, in order.
 fn notes_of(b: &[Block]) -> Vec<usize> {
@@ -1099,6 +1113,13 @@ impl Editor {
     /// that the document has as the numbers in `notes`; their text is not read. It also says
     /// whether there are changes in them.
     fn read_alone(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize]) -> Option<(std::vec::IntoIter<Block>, bool)> {
+        if before.iter().chain(after).any(|x| self.doc.spans.contains_key(&x.id)) {
+            return None;
+        }
+        self.read_alone_inside(before, after, notes, Default::default())
+    }
+    /// The same, inside the comments that begin before.
+    fn read_alone_inside(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize], spans: crate::reader::Spans) -> Option<(std::vec::IntoIter<Block>, bool)> {
         // `notes` does not count those of a text box, as in what comes from an ODT.
         if before.iter().chain(after).any(|x| own_copies::notes_in_text(x).1) {
             return None;
@@ -1122,7 +1143,7 @@ impl Editor {
         }
         let mut root = self.tree.root.childless();
         root.children.push(Child::E(body));
-        let mut parts = self.parts_apart(&root)?;
+        let mut parts = self.parts_apart(&root, spans.values().any(|s| !s.is_empty()))?;
         for r in self.q.relationships(&self.part).into_values() {
             let end = r.kind == "endnotes";
             if end || r.kind == "footnotes" {
@@ -1130,7 +1151,7 @@ impl Editor {
                 parts.insert(r.target, ooxml::xml::Node::read(format!("<v>{empty}</v>").as_bytes()).ok()?);
             }
         }
-        let d = Document::read_with(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts);
+        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, Some(spans));
         for (k, x) in &mut self.apart {
             x.1 = parts.remove(k).unwrap_or_default();
         }
@@ -1152,8 +1173,8 @@ impl Editor {
     }
     /// The parts that say how paragraphs look, read only when they are others: `read_alone` puts
     /// them back in `apart`. The comments, that may be many, only if there is one in `root`.
-    fn parts_apart(&mut self, root: &Elem) -> Option<crate::reader::Parts> {
-        let mut commented = false;
+    fn parts_apart(&mut self, root: &Elem, inside: bool) -> Option<crate::reader::Parts> {
+        let mut commented = inside;
         root.walk(&mut |x| commented |= x.local().starts_with("comment"));
         let mut old = std::mem::take(&mut self.apart);
         let mut parts = crate::reader::Parts::new();
@@ -1191,12 +1212,14 @@ impl Editor {
             e
         };
         let (old, new) = (&own(old), &own(new));
-        if !only_text(old, new) {
+        // A comment may begin before the paragraph or end after it.
+        if !only_text_but(old, new, true) {
             return None;
         }
+        let spans = [(new.id, self.doc.spans.get(&new.id).cloned().unwrap_or_default())].into_iter().collect();
         let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == new.id))?)))?;
         let notes = notes_of(&self.doc.sections[s].blocks[b..=b]);
-        let (mut v, changes) = self.read_alone(&[old], &[new], &notes)?;
+        let (mut v, changes) = self.read_alone_inside(&[old], &[new], &notes, spans)?;
         let (Some(Block::Paragraph(mut a)), Some(Block::Paragraph(mut n)), None) = (v.next(), v.next(), v.next()) else { return None };
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
@@ -1206,6 +1229,10 @@ impl Editor {
             return None;
         }
         if format!("{a:?}") != format!("{current:?}") {
+            return None;
+        }
+        // What follows is shown in another way if a comment had no text and now it has, or not any more.
+        if commented(&a) != commented(&n) {
             return None;
         }
         n.mark = current.mark.take();

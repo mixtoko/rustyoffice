@@ -890,7 +890,7 @@ fn sections() -> Option<Vec<u8>> {
     e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco", &[]).ok()?;
     let ids = std::iter::successors(Some(e.start().p), |p| e.neighbor(*p, 1)).take(5).collect::<Vec<_>>();
     let at = |k: usize| TextPos { p: ids[k.min(ids.len() - 1)], i: 0 };
-    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected };
+    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected, key: None };
     e.insert_note((at(0), at(0)), false).ok()?;
     e.insert_note((at(1), at(1)), false).ok()?;
     e.set_note_numbering((at(0), at(0)), false, &NoteNumbering { restart: NoteRestart::Page, ..Default::default() }).ok()?;
@@ -902,7 +902,7 @@ fn sections() -> Option<Vec<u8>> {
     }
     e.group_objects((at(4), at(4)), &items, at(4).p, 70.).ok()?;
     e.insert_named_section((at(1), at(3)), &named("Fuera", false, false)).ok()?;
-    e.insert_named_section((at(2), at(2)), &named("Fija", false, true)).ok()?;
+    e.insert_named_section((at(2), at(2)), &NamedSection { key: Some(document::SectionKey::new("a")), ..named("Fija", false, true) }).ok()?;
     e.insert_named_section((at(3), at(3)), &named("Oculta", true, false)).ok()?;
     e.bytes().ok()
 }

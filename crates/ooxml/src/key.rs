@@ -258,7 +258,7 @@ impl Keys {
         let k = |n: &str| attr(&workbook_attr(n, workbook));
         let legacy = k("password").and_then(|h| u16::from_str_radix(h.trim(), 16).ok()).filter(|h| *h != 0);
         let xlsx = match (k("algorithmName"), k("hashValue"), k("saltValue")) {
-            (Some(a), Some(h), s) => Some((a, h, s.unwrap_or_default(), k("spinCount").and_then(|n| n.trim().parse().ok()).unwrap_or(0))),
+            (Some(a), Some(h), s) => Some((a, h, s.unwrap_or_default(), k("spinCount").map_or(0, |n| n.trim().parse().unwrap_or(u32::MAX)))),
             _ => None,
         };
         let odf = attr("odfKey").zip(attr("odfAlg")).map(|(c, a)| (c, a, attr("odfAlg2")));
@@ -367,7 +367,12 @@ impl Keys {
         let k = from_base64(k)?;
         match (a, a2) {
             (ODF_LEGACY, None) if k.len() == 2 => Some(u16::from_be_bytes([k[0], k[1]])),
-            (ODF_LEGACY, Some(b)) if b.ends_with("sha1") && k.len() == 20 => (0..=u16::MAX).find(|h| sha1(&h.to_be_bytes()) == k),
+            (ODF_LEGACY, Some(b)) if b.ends_with("sha1") && k.len() == 20 => {
+                // A workbook may have thousands of sheets: they are all worked out once.
+                static ALL: std::sync::OnceLock<std::collections::HashMap<[u8; 20], u16>> = std::sync::OnceLock::new();
+                let all = ALL.get_or_init(|| (0..=u16::MAX).filter_map(|h| Some((sha1(&h.to_be_bytes()).try_into().ok()?, h))).collect());
+                all.get(&*k).copied()
+            }
             _ => None,
         }
     }
@@ -377,9 +382,48 @@ impl Keys {
     }
 }
 
+/// Whether a sheet or a workbook of XLSX is protected with a password that only comes as ODF has it.
+pub fn only_odf(xml: &[u8]) -> bool {
+    use memchr::memmem::{find, rfind};
+    let Some(i) = find(xml, b" ro:odfKey=") else { return false };
+    let from = rfind(&xml[..i], b"<").unwrap_or(0);
+    let tag = &xml[from..i + find(&xml[i..], b">").unwrap_or(xml.len() - i)];
+    ![&b"assword="[..], b"ashValue="].iter().any(|a| find(tag, a).is_some())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn too_many_spins_are_not_tried() {
+        let read = |spins: &str| {
+            let v = [("algorithmName", "SHA-1"), ("hashValue", "AAAA"), ("saltValue", "AAAA"), ("spinCount", spins)];
+            Keys::read(&|k| v.iter().find(|x| x.0 == k).map(|x| x.1.to_string()), false).opener("a")
+        };
+        assert_eq!(read("100000"), Some(false));
+        for n in ["10000001", "99999999999999", "-1"] {
+            assert_eq!(read(n), None, "{n}");
+        }
+    }
+    /// The hash of Excel inside the one of LibreOffice is looked for among all of them: once for every sheet there is.
+    #[test]
+    fn many_sheets_with_the_hash_of_excel() {
+        let (k, a, b) = Keys::odf_from_legacy(0xC7F0);
+        let t = testdir::CpuTimer::start();
+        for _ in 0..10_000 {
+            assert_eq!(Keys::legacy_from_odf(&k, &a, b.as_deref()), Some(0xC7F0));
+        }
+        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    }
+    #[test]
+    fn a_password_only_odf_has() {
+        let sheet = |a: &str| format!("<worksheet><sheetProtection{a} sheet=\"1\"/><x password=\"C7F0\"/></worksheet>");
+        assert!(only_odf(sheet(" ro:odfKey=\"a\" ro:odfAlg=\"b\"").as_bytes()));
+        for a in ["", " password=\"C7F0\" ro:odfKey=\"a\"", " ro:odfKey=\"a\" hashValue=\"a\""] {
+            assert!(!only_odf(sheet(a).as_bytes()), "{a}");
+        }
+    }
     fn hex(b: &[u8]) -> String {
         b.iter().map(|x| format!("{x:02x}")).collect()
     }

@@ -284,7 +284,7 @@ impl Editor {
         if !self.links_change(l, i, dest, !what.links.is_empty()) {
             return Ok(());
         }
-        let (rows, cols) = Self::one_target(l, dest, what, transpose)?;
+        let (rows, cols) = Self::one_target(dest, what, transpose);
         let name = l.sheets.get(what.sheet).filter(|_| what.sheet != i).map(|h| h.name.clone());
         let mut v = vec![];
         for x in &what.links {

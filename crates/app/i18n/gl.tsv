@@ -4778,3 +4778,16 @@ Solo se enseñan las {} primeras; las demás siguen en el archivo	Só se amosan 
 ¿Borrar la versión del {}?	Borrar a versión do {}?
 Comentario del cambio	Comentario do cambio
 Comentario del cambio…	Comentario do cambio…
+Plegar la sección	Pregar a sección
+Desplegar la sección	Despregar a sección
+Plegar todas las secciones	Pregar todas as seccións
+Desplegar todas las secciones	Despregar todas as seccións
+Plegar o desplegar la sección	Pregar ou despregar a sección
+La sección «{}» tiene contraseña	A sección «{}» ten contrasinal
+Contraseña de la sección «{}»	Contrasinal da sección «{}»
+Con contraseña	Con contrasinal
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Este contrasinal é dun tipo que non se coñece: quíteo co programa que o puxo
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Pídese para cambiar a sección ou quitarlle a protección. Non cifra o texto.
+En un DOCX solo la pide este programa.	Nun DOCX só o pide este programa.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX non ten onde poñer o contrasinal dunha sección protexida: só o pide este programa
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	o contrasinal dunha folla ou da estrutura do libro é dun tipo que Excel non entende: nel a protección quítase sen el
