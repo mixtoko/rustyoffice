@@ -559,6 +559,19 @@ fn position(x: &Node) -> Option<TextPos> {
         fv: is_true(x.attr("flipV")),
     })
 }
+/// Boxes thinner than this, in points, are lines: many PDFs draw the borders of their tables with them.
+const THIN: f32 = 1.5;
+/// A box of a single colour. A thin one is a line, which is seen at any zoom: as a box, less than a
+/// pixel wide, it would be lost.
+fn solid_box(g: &TextPos, color: Color) -> Command {
+    let (x, y, w, h) = (g.x, g.y, g.w, g.h);
+    let thin = w.min(h);
+    if !(thin > 0. && thin < THIN && w.max(h) >= THIN) {
+        return Command::Rect { x, y, w, h, color };
+    }
+    let (x0, y0, x1, y1) = if h < w { (x, y + h / 2., x + w, y + h / 2.) } else { (x + w / 2., y, x + w / 2., y + h) };
+    Command::Line { x0, y0, x1, y1, thickness: thin, color, dash: Dash::Solid }
+}
 /// From the measurements inside a group to those of the page.
 #[derive(Clone, Copy)]
 struct Step {
@@ -1028,7 +1041,7 @@ impl Slide<'_, '_> {
             };
             // The common case takes the fast path.
             match (re, straight) {
-                (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(Command::Rect { x: g.x, y: g.y, w: g.w, h: g.h, color: c }),
+                (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(solid_box(&g, c)),
                 (Some(Paint::Image { data, clip, m, alpha, look }), true) if alpha >= 1. && look.is_plain() && m == [g.w, 0., 0., g.h, g.x, g.y] => {
                     d.cmds.push(Command::Image { x: g.x, y: g.y, w: g.w, h: g.h, data, clip });
                     if tr.is_some() {
