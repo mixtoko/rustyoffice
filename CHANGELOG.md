@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **Windows and macOS: what the fonts of the system are called is kept for the next time**, and the first document no longer waits for all of
+  them to be read again after the computer starts. On test machines with Windows that took 1.5 to 3.4 seconds, and now about 0.02. The very
+  first time it takes the same as before.
+
 ### Fixed
 - **Windows and macOS: a damaged font installed in the system no longer keeps documents from opening.** Only that font is missed.
 - **RustyCalc: the table and pivot table styles a workbook has of its own are painted**, also in the PDF and saved as ODS. They were seen
