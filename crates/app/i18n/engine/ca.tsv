@@ -1152,5 +1152,8 @@ hay demasiadas excepciones	hi ha massa excepcions
 la excepción debe ser una sola palabra, sin espacios	l'excepció ha de ser una sola paraula, sense espais
 Algunos objetos incrustados se guardan solo con su imagen.	Alguns objectes incrustats es desen només com a imatge.
 No caben más objetos	No hi caben més objectes
+todavía no hay notas a las que poner esos signos	encara no hi ha notes on posar aquests signes
+los signos de las notas son hasta diez, sin letras ni cifras	els signes de les notes són deu com a màxim, sense lletres ni xifres
+un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un camp, un comentari o un marcador va de l'un a l'altre: no es poden ordenar
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alguns objectes incrustats es desen tal com són, sense canviar de format: pot ser que altres programes no els obrin.
 Las macros de los objetos incrustados no se guardan.	Les macros dels objectes incrustats no es desen.

@@ -2,7 +2,7 @@
 members=["crates/*"]
 resolver="2"
 [workspace.package]
-version = "0.5.0"
+version = "0.5.1"
 edition="2021"
 license="MPL-2.0"
 repository="https://github.com/mixtoko/rustyoffice"
@@ -40,9 +40,10 @@ strip=true
 # to 40 % slower); at 2 it is 0.5 MB smaller, but inflating and encoding got 10 to 15 % slower.
 # Measure with tools/binary_size.py and tools/bench.py --against.
 # The interface (see crates/rustyoffice/build.rs): it runs once per event, and the program, which
-# sets the level of the whole link, stays at 3. About 1.5 MB less with the same times.
+# sets the level of the whole link, stays at 3. About 2.5 MB less with the same times. At "z" short
+# iterators over characters are not inlined: what goes over a whole document does it byte by byte.
 [profile.release.package."app"]
-opt-level="s"
+opt-level="z"
 [profile.release.package."binary"]
 opt-level="s"
 [profile.release.package."document"]
@@ -167,7 +168,7 @@ opt-level="s"
 [profile.release.package."spellcheck"]
 opt-level="s"
 [profile.release.package."search"]
-opt-level="s"
+opt-level="z"
 [profile.release.package."skrifa"]
 opt-level="s"
 [profile.release.package."read-fonts"]
@@ -219,9 +220,9 @@ opt-level="s"
 [profile.release.package."hayro-jbig2"]
 opt-level="s"
 [profile.release.package."accessibility"]
-opt-level="s"
+opt-level="z"
 [profile.release.package."fontfile"]
-opt-level="s"
+opt-level="z"
 [profile.release.package."argon2"]
 opt-level="s"
 [profile.release.package."blowfish"]

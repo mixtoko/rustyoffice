@@ -12,6 +12,7 @@ Nuevo texto	Nieuwe tekst
 Presentaciones	Presentaties
 Procesador de textos	Tekstverwerker
 Textos	Teksten
+contenido::Textos	Tekst
 Abrir…	Openen…
 Aquí saldrán los documentos que abras	Documenten die u opent, verschijnen hier
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Dat bestand staat niet meer op zijn plaats: verwijder het uit de lijst met ×
@@ -4549,6 +4550,48 @@ Comillas y excepciones	Aanhalingstekens en uitzonderingen
 Las del idioma ({} {})	Die van de taal ({} {})
 Palabras con DOs MAyúsculas	Woorden met TWee HOofdletters
 Seguido de	Gevolgd door
+Anchura (%)	Breedte (%)
+Relieve	Reliëf
+Realzado	Verhoogd
+Grabado	Verdiept
+La anchura de las letras va del 1 al 600 %	De breedte van de letters loopt van 1 tot 600%
+Línea de las notas al pie…	Voetnootlijn…
+Línea de las notas al pie	Voetnootlijn
+Largo (% del texto)	Lengte (% van de tekst)
+El largo de la línea va del 1 al 100 %	De lengte van de lijn loopt van 1 tot 100%
+El grosor de la línea va de 0,25 a 12 pt	De dikte van de lijn loopt van 0,25 tot 12 pt
+Signo delante del número	Teken voor het nummer
+Signo detrás del número	Teken na het nummer
+Los signos se escriben en cada nota: pon antes una	De tekens staan in elke noot: voeg er eerst een toe
+Línea entre párrafos iguales	Lijn tussen gelijke alinea's
+Separación del texto (pt)	Afstand tot de tekst (pt)
+Parte {}	Deel {}
+Todo el párrafo	Hele alinea
+Separación entre las partes	Scheidingsteken tussen de delen
+El primer párrafo es el encabezado	De eerste alinea is de kop
+Barra vertical	Verticale streep
+     Línea de las notas al pie…	     Voetnootlijn…
+está vacía	is leeg
+no está vacía	is niet leeg
+Cifras enteras como mínimo	Minimaal aantal gehele cijfers
+Contable	Boekhouding
+Contable doble	Boekhouding dubbel
+Ft	Ft
+Los que ya usa el libro	Al gebruikt in de werkmap
+Muy fino	Haarlijn
+Raya y dos puntos	Streep-punt-punt
+Rayas gruesas	Dikke strepen
+Raya y punto gruesos	Dikke streep-punt
+Raya y dos puntos gruesos	Dikke streep-punt-punt
+Raya y punto inclinados	Schuine streep-punt
+Celdas enteras	Hele cellen
+En las fórmulas	In formules
+Celdas enteras o en las fórmulas	Hele cellen of in formules
 relleno::Patrón	Patroon
 no hay celdas ni una tabla en el portapapeles	er staan geen cellen of tabel op het klembord
 Pegar como hoja incrustada	Plakken als ingesloten werkblad
+Palabras parecidas (Alt+P)	Vergelijkbare woorden (Alt+P)
+El orden nuevo no queda en el registro de cambios.	De nieuwe volgorde wordt niet als wijziging bijgehouden.
+Encabezado y pie	Koptekst en voettekst
+Encuadernación	Inbinden
+Márgenes	Marges

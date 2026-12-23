@@ -706,6 +706,17 @@ impl OdtWriter<'_> {
         if let Some(f) = &p.background {
             let _ = write!(o, " fo:background-color=\"#{f}\"");
         }
+        if let Some(v) = p.box_shadow {
+            o.push_str(if v { " style:shadow=\"#808080 3pt 3pt\"" } else { " style:shadow=\"none\"" });
+        }
+        // LibreOffice only knows how to give each paragraph a box of its own.
+        match &p.between {
+            Some(Some(b)) => {
+                let _ = write!(o, " style:join-border=\"false\" ro:border-between=\"{}\" ro:padding-between=\"{}\"", border(b), pt(b.space));
+            }
+            Some(None) => o.push_str(" style:join-border=\"true\""),
+            None => {}
+        }
         if let Some(b) = &p.borders {
             let seen = b.clone().map(|b| b.map(|b| b.filter(|b| !super::typography::unseen(b, p.background.as_deref()))));
             o.push_str(&borders(&seen, true));
@@ -833,7 +844,9 @@ impl OdtWriter<'_> {
         for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
             let more = super::references::odt_note_rules(n, k == 1);
             // The space after the number of a note is part of its text in DOCX, not here.
-            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-suffix=\" \" {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { &usual[k].format } else { &n.format }), n.start.max(1) - 1);
+            let [a, b] = n.signs.each_ref().map(|s| xml_escape(s));
+            let signs = format!("{}style:num-suffix=\"{b} \"", if a.is_empty() { String::new() } else { format!("style:num-prefix=\"{a}\" ") });
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" {signs} {} text:start-value=\"{}\"{more}/>", super::looks::odf_number_attr(if n.format.is_empty() { &usual[k].format } else { &n.format }), n.start.max(1) - 1);
         }
         o
     }
@@ -960,13 +973,17 @@ impl OdtWriter<'_> {
         // LibreOffice splits it before and after the line; Word's is a paragraph.
         let gap = self.d.note_gap.unwrap_or(13.4);
         let after = (gap / 2.).min(2.85);
-        let _ = write!(pages, "<style:footnote-sep style:width=\"0.5pt\" style:distance-before-sep=\"{}\" style:distance-after-sep=\"{}\" style:line-style=\"solid\" style:adjustment=\"left\" style:rel-width=\"25%\" style:color=\"#000000\"/>", pt((gap - after - 0.5).max(0.)), pt(after));
+        let (thick, look) = super::references::odt_note_line_attrs(self.d.note_line);
+        let _ = write!(pages, "<style:footnote-sep style:width=\"{}\" style:distance-before-sep=\"{}\" style:distance-after-sep=\"{}\" {look}/>", pt(thick), pt((gap - after - thick).max(0.)), pt(after));
         pages.push_str("</style:page-layout-properties>");
         if header {
             let _ = write!(pages, "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"0pt\" style:dynamic-spacing=\"true\"/></style:header-style>", pt((m[0] - top).max(0.)));
         }
         if footer {
-            let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"0pt\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt((m[2] - bottom).max(0.)));
+            // It stands on its distance to the edge and grows into the gap, as LibreOffice writes them:
+            // without a gap its text goes up to the top.
+            let height = (m[2] - bottom).max(0.);
+            let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"{}\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt(height), pt((height - 2.85).max(0.)));
         }
         pages.push_str("</style:page-layout>");
         let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
@@ -1778,6 +1795,15 @@ impl OdtWriter<'_> {
     fn z_index(&self, a: Option<&Anchor>, n: u32) -> u32 {
         a.and_then(|a| a.depth).map_or(n, |z| self.d.depths.range(..z).count() as u32)
     }
+    /// Those of `placement`, for something that may be higher or lower in its line.
+    fn lifted(anchor: Option<&Anchor>, rise: f32, height: f32) -> (String, String) {
+        let (mut props, mut attrs) = Self::placement(anchor);
+        if anchor.is_none() && rise != 0. {
+            props = props.replace("\"top\"", "\"from-top\"");
+            let _ = write!(attrs, " svg:y=\"{}\"", pt(-rise - height));
+        }
+        (props, attrs)
+    }
     /// Properties and attributes that say where something goes.
     fn placement(anchor: Option<&Anchor>) -> (String, String) {
         match anchor {
@@ -1830,12 +1856,14 @@ impl OdtWriter<'_> {
     }
     fn image(&mut self, im: &Image, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };
-        let (st, attrs) = self.frame(im.anchor.as_ref(), &if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() });
+        let (props, attrs) = Self::lifted(im.anchor.as_ref(), im.rise, im.height);
+        let extra = if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() };
+        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);
-        let called = ooxml::word("Imagen");
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        let called = if im.name.is_empty() { format!("{}{n}", ooxml::word("Imagen")) } else { xml_escape(&im.name).to_string() };
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
         if !im.description.is_empty() {
             let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
         }
@@ -1858,7 +1886,7 @@ impl OdtWriter<'_> {
         }
         // Without `Frame` behind it LibreOffice takes the box for a drawing, which cannot have
         // sections: it does not open the document.
-        let (props, attrs) = Self::placement(c.anchor.as_ref());
+        let (props, attrs) = Self::lifted(c.anchor.as_ref(), c.rise, c.height);
         self.frame_style = true;
         let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;

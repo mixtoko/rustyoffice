@@ -449,7 +449,10 @@ impl<'a> Reader<'a> {
         m.get(&(family, n)).copied()
     }
     fn style_el(&self, family: &str, n: &str) -> Option<&'a E> {
-        self.auto(family, n).or_else(|| self.common.get(&(family, n)).copied())
+        // LibreOffice writes a format only once: that of a date which is also in a header is there,
+        // and not in the content.
+        let shared = || (family == "data").then(|| self.autos_s.get(&(family, n)).copied()).flatten();
+        self.auto(family, n).or_else(|| self.common.get(&(family, n)).copied()).or_else(shared)
     }
 
     /// The format a data style says, as Excel's code.
@@ -472,8 +475,11 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
         }
-        // Word does not leave loose lines unless told to, and ODF does.
-        self.doc.default_pp.widow_control.get_or_insert(false);
+        // Word does not leave loose lines unless told to, and ODF does. Ours always say it since 0.5.1:
+        // one that does not is older, and was made without loose lines.
+        let meta = self.meta.child("office:meta").unwrap_or(self.meta);
+        let ours = meta.child("meta:generator").is_some_and(|g| g.text().trim().starts_with("RustyOffice"));
+        self.doc.default_pp.widow_control.get_or_insert(ours);
         // Without a direction of its own, a paragraph has that of the page.
         let page = self.master_page("Standard").or(self.master_pages.first().copied()).and_then(|m| m.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         if self.doc.default_pp.rtl.is_none() && page.and_then(|l| l.child("style:page-layout-properties")).is_some_and(right_to_left) {
@@ -643,7 +649,7 @@ impl<'a> Reader<'a> {
         c.hidden = a("text:display").map(|v| v == "none");
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
-        c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
+        c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map(|v| (v.round() as u16).clamp(1, 600));
         if a("fo:language") == Some(NOT_CHECKED) {
             c.lang = Some(NOT_CHECKED.into());
         }
@@ -681,6 +687,17 @@ impl<'a> Reader<'a> {
     }
     /// Borders, and the padding of a background without them, wherever each one is said.
     fn paragraph_borders(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
+        self.own_borders(p, parent, r);
+        r.box_shadow = p.attr("style:shadow").map(|s| s != "none");
+        r.between = match (p.attr("ro:border-between"), p.attr("style:join-border")) {
+            (Some(b), _) => border(b).map(|b| Some(Border { space: p.attr("ro:padding-between").and_then(length).unwrap_or(0.).clamp(0., 31.), ..b })),
+            // Each paragraph has its own box: one line of theirs in Word.
+            (None, Some("false")) => r.borders.as_ref().and_then(|b| b[1].clone().flatten().or(b[0].clone().flatten())).map(Some),
+            (None, Some(_)) => Some(None),
+            _ => None,
+        };
+    }
+    fn own_borders(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
         use super::typography::{odt_padding, unseen};
         let says = |p: &E| ["fo:border", "fo:padding"].iter().any(|k| ["", "-left", "-right", "-top", "-bottom"].iter().any(|s| p.attr(&format!("{k}{s}")).is_some()));
         let is_unseen = |b: &Borders, color: &str| b.iter().flatten().flatten().any(|b| unseen(b, Some(color)));
@@ -932,6 +949,7 @@ impl<'a> Reader<'a> {
             p.background = x.attr("fo:background-color").and_then(hex);
             if let Some(s) = x.child("style:footnote-sep") {
                 let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
+                self.doc.note_line = super::references::odt_note_line(s);
                 // As in Word, a paragraph: LibreOffice makes room for it.
                 let least = if self.doc.rules.iter().any(|r| r.0 == "ContinuousEndnotes" && r.1) { 13.4 } else { 0. };
                 self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(least, 200.));
@@ -1584,7 +1602,12 @@ impl<'a> Reader<'a> {
                     let t = self.table(t);
                     self.loose = outside;
                     self.floating.push(t);
-                } else if let Some(i) = self.frame(x) {
+                } else if let Some(mut i) = self.frame(x) {
+                    match &mut i {
+                        Ins::Image(Image { anchor: None, rise, height, .. }) => *rise = self.rise_of(x, *height, &ctx.pc),
+                        Ins::TextBox(b) if b.anchor.is_none() => b.rise = self.rise_of(x, b.height, &ctx.pc),
+                        _ => {}
+                    }
                     o.extend(self.object.take().map(|b| Ins::Object(Box::new(b))));
                     o.push(i);
                 }
@@ -1960,6 +1983,27 @@ impl<'a> Reader<'a> {
         0.
     }
 
+    /// How far over the line of the letters is the bottom of a frame that is one more of them.
+    fn rise_of(&self, f: &'a E, height: f32, pc: &PropC) -> f32 {
+        let chain = self.graphic(f);
+        let ga = |k: &str| chain.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k));
+        // How far the letters go up and down, more or less. What is as tall as the line is as tall as them.
+        let size = pc.size.unwrap_or(12.);
+        let (up, down) = if ga("style:vertical-rel").is_none_or(|r| r == "baseline") { (0., 0.) } else { (0.9 * size, 0.21 * size) };
+        let rise = match ga("style:vertical-pos") {
+            Some("from-top") => match f.attr("svg:y").and_then(length) {
+                Some(y) => up - y - height,
+                None => 0.,
+            },
+            Some("top") if up > 0. => up - height,
+            Some("middle") => (up - down - height) / 2.,
+            Some("bottom") if up > 0. => -down,
+            Some("bottom" | "below") => -height,
+            _ => 0.,
+        };
+        // Less than this is the rounding of the file.
+        if rise.abs() < 0.3 { 0. } else { rise.clamp(-1600., 1600.) }
+    }
     fn frame(&mut self, f: &'a E) -> Option<Ins> {
         let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         let gp = g.and_then(|g| g.child("style:graphic-properties"));
@@ -1981,7 +2025,7 @@ impl<'a> Reader<'a> {
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
         }
         let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));
         let href = object.and_then(|o| o.attr("xlink:href"));
@@ -2039,10 +2083,11 @@ impl<'a> Reader<'a> {
             let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
             let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
-            let shape = Shape { bbox, line, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
+            let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
         }
-        Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }))
+        let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }))
     }
 
     /// A picture to be painted from an object that has none.

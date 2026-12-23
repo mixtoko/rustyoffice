@@ -1152,5 +1152,8 @@ hay demasiadas excepciones	es gibt zu viele Ausnahmen
 la excepción debe ser una sola palabra, sin espacios	die Ausnahme muss ein einzelnes Wort ohne Leerzeichen sein
 Algunos objetos incrustados se guardan solo con su imagen.	Einige eingebettete Objekte werden nur als Bild gespeichert.
 No caben más objetos	Es ist kein Platz für weitere Objekte
+todavía no hay notas a las que poner esos signos	es gibt noch keine Fußnoten für diese Zeichen
+los signos de las notas son hasta diez, sin letras ni cifras	die Zeichen der Fuß- und Endnoten sind höchstens zehn, ohne Buchstaben und Ziffern
+un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	ein Feld, ein Kommentar oder eine Textmarke reicht von einem zum anderen: sie können nicht sortiert werden
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Einige eingebettete Objekte werden unverändert gespeichert, ohne ihr Format zu ändern: Andere Programme können sie eventuell nicht öffnen.
 Las macros de los objetos incrustados no se guardan.	Die Makros der eingebetteten Objekte werden nicht gespeichert.

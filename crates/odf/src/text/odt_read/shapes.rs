@@ -103,6 +103,29 @@ pub(in crate::text) fn remap(f: &mut Shape, m: &dyn Fn(usize) -> usize) {
     });
 }
 
+/// ODF does not say the box of a group: it is that of its shapes, turned as they are seen. Returns
+/// whether any of them is.
+fn turned_group(f: &mut Shape) -> bool {
+    let r = f.bbox;
+    let Kind::Group(v) = &mut f.kind else { return r.rot % 180. != 0. };
+    if v.iter_mut().fold(false, |any, x| turned_group(x) || any) {
+        let ends = v.iter().map(|x| {
+            let b = x.bbox;
+            let (sin, cos) = b.rot.to_radians().sin_cos();
+            let (w, h) = (b.w as f64, b.h as f64);
+            let (across, down) = ((w * cos.abs() + h * sin.abs()) / 2., (w * sin.abs() + h * cos.abs()) / 2.);
+            let (x, y) = (b.x as f64 + w / 2., b.y as f64 + h / 2.);
+            [x - across, y - down, x + across, y + down]
+        });
+        if let Some(e) = ends.reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).filter(|e| e.iter().all(|v| v.is_finite())) {
+            let e = e.map(|v| v.round() as i64);
+            f.bbox = crate::slides::model::Rect { x: e[0], y: e[1], w: e[2].saturating_sub(e[0]), h: e[3].saturating_sub(e[1]), ..r };
+            return true;
+        }
+    }
+    false
+}
+
 impl<'a> Reader<'a> {
     fn read_shapes(&mut self) {
         let mut tops = vec![];
@@ -199,6 +222,7 @@ impl<'a> Reader<'a> {
             self.doc.warn("Alguna forma de dibujo no se ve.");
             return None;
         };
+        turned_group(&mut shape);
         let elements = std::mem::take(&mut self.shapes.get_or_insert_default().elements);
         let mut with_text = vec![];
         each(&mut shape, &mut |f| {
@@ -233,7 +257,7 @@ impl<'a> Reader<'a> {
     }
 
     /// The graphic style of a shape and those it comes from.
-    fn graphic(&self, e: &E) -> Vec<&'a E> {
+    pub(super) fn graphic(&self, e: &E) -> Vec<&'a E> {
         let mut v = vec![];
         let mut g = e.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         while let Some(s) = g.filter(|_| v.len() < 12) {

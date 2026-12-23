@@ -568,6 +568,17 @@ fn an_object_of_the_header_is_beside_the_text() {
 }
 
 #[test]
+fn the_link_of_an_object_of_the_header() {
+    let mut head = para("cabecera");
+    push_run(&mut head, floating(100., 38., 0., Wrap::Square));
+    Arc::make_mut(&mut head.chunks.last_mut().unwrap().prop).link = Some("https://example.org/".into());
+    let mut d = doc((0..60).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+    d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
+    let p = build(&d);
+    assert!(p.len() > 1 && p.iter().all(|p| p.links.len() == 1 && p.links[0].bbox[2..] == [100., 38.] && &*p.links[0].target == "https://example.org/"));
+}
+
+#[test]
 fn the_text_of_a_cell_goes_round_its_objects() {
     let page = |w: f32, text: &str| {
         let mut a = para(text);
@@ -773,4 +784,20 @@ fn a_heading_goes_with_a_paragraph_that_is_kept_whole() {
         let at = |w: &str| p.iter().position(|p| p.texts.iter().any(|t| t.shape.text.starts_with(w))).unwrap();
         assert_eq!(at("Título"), at("palabra"), "{fill}");
     }
+}
+
+#[test]
+fn what_is_higher_in_its_line_makes_it_as_tall_as_it_needs() {
+    // The top of the next line and of the thing, with something 20 pt tall in the first one.
+    let with = |raise: f32| {
+        let mut a = para("one");
+        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 10., height: 20., anchor: None, drawing: Drawing::Stub("x".into()) })));
+        Arc::make_mut(&mut a.chunks.last_mut().unwrap().prop).raise = raise;
+        let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("end"))]));
+        (word(&p[0], "end").y, p[0].objects[0].bbox[1])
+    };
+    let (none, up, down) = (with(0.), with(30.), with(-20.));
+    assert!((up.0 - none.0 - 30.).abs() < 0.1 && (up.1 - none.1).abs() < 0.1, "{none:?} {up:?}");
+    // It hangs from where the letters stand, and the next line starts under it.
+    assert!(down.1 > none.1 + 5. && (down.0 - down.1 - 20.).abs() < 0.1, "{none:?} {down:?}");
 }

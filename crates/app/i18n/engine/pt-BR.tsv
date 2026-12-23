@@ -584,5 +584,6 @@ hay demasiadas excepciones	há exceções demais
 la excepción debe ser una sola palabra, sin espacios	a exceção deve ser uma só palavra, sem espaços
 Algunos objetos incrustados se guardan solo con su imagen.	Alguns objetos incorporados são salvos apenas como imagem.
 No caben más objetos	Não cabem mais objetos
+un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	um campo, um comentário ou um indicador vai de um a outro: não podem ser ordenados
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alguns objetos incorporados são salvos como estão, sem mudar de formato: outros programas podem não abri-los.
 Las macros de los objetos incrustados no se guardan.	As macros dos objetos incorporados não são salvas.

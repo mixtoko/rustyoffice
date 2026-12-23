@@ -74,7 +74,9 @@ struct MenuBox {
 impl MenuBox {
     fn row(&self, i: usize) -> Rect {
         let (Some(q), n) = (self.v.get(i), i / self.by.max(1)) else { return self.c };
-        let y: f32 = self.v[n * self.by..i].iter().map(row_height).sum();
+        // A line that would open a column takes no room, so that all begin at the same height.
+        let skipped = if n > 0 && i % self.by > 0 && self.v[n * self.by].order.is_none() { row_height(&self.v[n * self.by]) } else { 0. };
+        let y = self.v[n * self.by..i].iter().map(row_height).sum::<f32>() - skipped;
         [self.c[0] + self.ws[..n].iter().sum::<f32>() + 3., self.c[1] + 4. + y, self.ws[n] - 6., row_height(q)]
     }
 }
@@ -264,7 +266,7 @@ impl App {
         v.push(L(e.font.clone(), 120., Action::FontsMenu));
         v.extend([
             T("−", false, Action::Size(-1)),
-            L(if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() }, 44., Action::MenuSize),
+            L(if e.size > 0. { crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)) } else { String::new() }, 44., Action::MenuSize),
             T("+", false, Action::Size(1)),
             Separator,
             T("N", e.bold, Action::Bold),
@@ -523,7 +525,7 @@ impl App {
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
-            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Action::LineRule(i as u8))).chain(self.spacing_options()).collect(),
+            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).collect(),
             Action::InsertMenu => {
                 let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
@@ -845,22 +847,40 @@ impl App {
             self.prompt_at = None;
             return;
         };
-        self.areas.clear();
-        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.35 });
+        // Nothing under it can be clicked.
+        self.areas.iter_mut().for_each(|z| *z = ([0.; 4], Action::Dialog(super::dialog::Act::Nothing)));
+        self.areas.push(([0., 0., aw, ah], Action::Dialog(super::dialog::Act::Nothing)));
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.12 });
         let widths: Vec<f32> = p.buttons.iter().map(|b| self.width(b.0, SIZE, false) + 32.).collect();
         let w = (self.width(&p.text, 17., false) + 48.).max(p.detail.lines().map(|s| self.width(s, SIZE, false)).fold(0., f32::max) + 48.).max(widths.iter().sum::<f32>() + 60.).clamp(320f32.min(aw - 10.), (aw - 10.).max(320f32.min(aw)));
-        let h = 138. + p.detail.lines().count().saturating_sub(1) as f32 * 20.;
+        // What does not fit goes in more lines, and the buttons in more rows.
+        let title = self.lines(crate::lang::tr(&p.text), w - 48., 17., 4);
+        let detail: Vec<String> = crate::lang::tr(&p.detail).lines().flat_map(|s| if s.is_empty() { vec![String::new()] } else { self.lines(s, w - 48., SIZE, 6) }).collect();
+        let mut places = vec![(0., 0.); widths.len()];
+        let (mut bx, mut row) = (w - 20., 0.);
+        for i in (0..widths.len()).rev() {
+            if bx < w - 20. && bx - widths[i] < 12. {
+                (bx, row) = (w - 20., row + 1.);
+            }
+            bx -= widths[i];
+            places[i] = (bx, row);
+            bx -= 8.;
+        }
+        let more = title.len().saturating_sub(1) as f32 * 22.;
+        let h = 138. + more + detail.len().saturating_sub(1) as f32 * 20. + row * 38.;
         let (x, y) = ((aw - w) / 2., ((ah - h) / 2.).max(2.));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
-        self.clipped(o, &p.text, x + 24., y + 32., w - 48., 17., t.text);
-        for (i, s) in p.detail.lines().enumerate() {
-            self.clipped(o, s, x + 24., y + 60. + i as f32 * 20., w - 48., SIZE, t.muted);
+        for (i, s) in title.iter().enumerate() {
+            self.raw_label(o, s, x + 24., y + 32. + i as f32 * 22., 17., t.text, false);
         }
-        let mut bx = x + w - 20.;
+        for (i, s) in detail.iter().enumerate() {
+            self.raw_label(o, s, x + 24., y + 60. + more + i as f32 * 20., SIZE, t.muted, false);
+        }
         for (i, (s, a)) in p.buttons.iter().enumerate().rev() {
-            bx -= widths[i];
-            let c = [bx, y + h - 46., widths[i], 30.];
+            let bx = x + places[i].0;
+            let c = [bx, y + h - 46. - places[i].1 * 38., widths[i], 30.];
             let over = inside(c, self.mouse.0, self.mouse.1);
             let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
@@ -870,7 +890,6 @@ impl App {
                 o.extend(render::frame(c[0] - 3., c[1] - 3., c[2] + 6., c[3] + 6., 2., t.accent));
             }
             self.areas.push((c, *a));
-            bx -= 8.;
         }
         self.prompt = Some(p);
     }
@@ -1025,5 +1044,18 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::Letters(letters::Op::Menu) => "Más formato de las letras",
         Action::Letters(letters::Op::Brush) => "Copiar formato (doble clic: varias veces)",
         _ => "",
+    }
+}
+
+#[cfg(test)]
+mod column_tests {
+    use super::*;
+    /// The columns of a menu begin at the same height, also one that opens with a line.
+    #[test]
+    fn columns_begin_alike() {
+        let entry = || op("Uno", "", Action::Save);
+        let m = MenuBox { c: [0., 0., 200., 100.], v: vec![entry(), entry(), rule(), entry()], ws: vec![100., 100.], by: 2, ..Default::default() };
+        assert_eq!(m.row(3)[1], m.row(0)[1]);
+        assert!(m.row(1)[1] > m.row(0)[1]);
     }
 }

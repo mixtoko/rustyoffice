@@ -330,7 +330,7 @@ pub(crate) fn duration(ef: &Elem) -> u32 {
     let mut end = 0u32;
     l.walk(&mut |e| {
         if e.is("cTn") {
-            let d = num(e, "dur") as u64 * if e.attr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
+            let d = num(e, "dur") as u64 * if matches!(e.attr("autoRev").as_deref(), Some("1" | "true")) { 2 } else { 1 };
             let d = d * num(e, "repeatCount").max(1000) as u64 / 1000;
             let r = e.child("stCondLst").and_then(|c| c.child("cond")).map_or(0, |c| num(c, "delay"));
             end = end.max(d.min(3_600_000) as u32 + r);

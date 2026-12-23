@@ -41,7 +41,8 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     }
     let _ = write!(o, "<c:plotVisOnly val=\"{}\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", !g.hidden_cells as u8, blanks(g.blanks));
     if g.transparent {
-        o += "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>";
+        let line = g.outline.map_or("<a:noFill/>".into(), |c| fill(c));
+        let _ = write!(o, "<c:spPr><a:noFill/><a:ln>{line}</a:ln></c:spPr>");
     }
     o += &g.font.text_format();
     if let Some(id) = data {

@@ -23,6 +23,8 @@ impl App {
             }
             let i = match k {
                 Key::F10 if !m.ctrl && !m.alt => 0,
+                // While something is being looked for, the options of the search go first.
+                Key::Char('c' | 'w' | 'r' | 'q' | 'x' | 's' | 'l' | 'm' | 'f') if m.alt && !m.ctrl && self.query.is_some() && self.focus.is_some() => return None,
                 Key::Char(c) if m.alt && !m.ctrl => self.menus_letter(c.to_lowercase().next().unwrap_or(c))?,
                 _ => return None,
             };

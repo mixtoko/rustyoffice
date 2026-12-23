@@ -1132,5 +1132,8 @@ hay demasiadas excepciones	er zijn te veel uitzonderingen
 la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn
 Algunos objetos incrustados se guardan solo con su imagen.	Sommige ingesloten objecten worden alleen als afbeelding opgeslagen.
 No caben más objetos	Er is geen ruimte voor meer objecten
+todavía no hay notas a las que poner esos signos	er zijn nog geen noten voor die tekens
+los signos de las notas son hasta diez, sin letras ni cifras	de tekens van de noten zijn er hoogstens tien, zonder letters of cijfers
+un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	een veld, een opmerking of een bladwijzer loopt van de een naar de ander: ze kunnen niet worden gesorteerd
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Sommige ingesloten objecten worden ongewijzigd opgeslagen, zonder van indeling te veranderen: andere programma's kunnen ze mogelijk niet openen.
 Las macros de los objetos incrustados no se guardan.	De macro's van de ingesloten objecten worden niet opgeslagen.

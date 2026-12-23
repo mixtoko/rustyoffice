@@ -193,8 +193,16 @@ impl SlidesView {
                 o.push(Command::Line { x0: x + 24., y0: ty + th / 2., x1: tx - 4., y1: ty + th / 2., thickness: 1., color: t.line, dash: render::Dash::Solid });
             }
             let n = names.get(r.i - MASTER).cloned().unwrap_or_default();
-            let shape = f.shape_text(&face, &n);
-            o.push(Command::Clip { x: tx, y: ty + th, w: tw + 10., h: 24. });
+            // A name longer than the panel ends in dots.
+            let room = x + w - tx - 6.;
+            let mut shape = f.shape_text(&face, &n);
+            let mut kept = n.chars().count().min(60);
+            while shape.width * 12. > room && kept > 1 {
+                kept -= 1;
+                let s: String = n.chars().take(kept).collect();
+                shape = f.shape_text(&face, &format!("{}…", s.trim_end()));
+            }
+            o.push(Command::Clip { x: tx, y: ty + th, w: room, h: 24. });
             o.push(Command::Text { x: tx, y: ty + th + 17., size: 12., color: if selected { t.accent } else { t.text }, shape, rotation: 0. });
             o.push(Command::EndClip);
         }
@@ -465,19 +473,33 @@ impl App {
     /// The bar under the canvas in the master view, where the notes go in the normal view.
     pub(super) fn master_bar(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let Some(v) = self.slides() else { return };
-        let n = v.position.notes;
+        let mut n = v.position.notes;
         let text = v.master_status().unwrap_or_default();
+        let items = [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::Colors))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))];
+        let w = self.width("Cerrar vista de patrón", SIZE, false) + 28.;
+        let all: f32 = items.iter().map(|b| self.width(b.0, SIZE, false) + 36.).sum::<f32>() + w + 20.;
+        // In two rows when they do not fit in one, over some of the canvas if the bar is low.
+        let two = all > n[2];
+        if two && n[3] < 68. {
+            n = [n[0], n[1] + n[3] - 68., n[2], 68.];
+            self.areas.push((n, Action::Dialog(super::super::dialog::Act::Nothing)));
+        }
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: n[3], color: t.bar });
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
-        let my = n[1] + (n[3] - 30.) / 2.;
-        let mut x = n[0] + 10.;
-        for (s, a) in [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::Colors))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))] {
+        let mut my = n[1] + (n[3] - if two { 64. } else { 30. }) / 2.;
+        let yc = if two { my + 34. } else { my };
+        let (mut x, xc) = (n[0] + 10., n[0] + n[2] - w - 10.);
+        for (s, a) in items {
+            if two && my < yc && x + self.width(s, SIZE, false) + 28. > n[0] + n[2] {
+                (x, my) = (n[0] + 10., yc);
+            }
             x += self.dialog_button(o, s, x, my, false, a, t) + 8.;
         }
-        let w = self.width("Cerrar vista de patrón", SIZE, false) + 28.;
-        let xc = n[0] + n[2] - w - 10.;
-        self.dialog_button(o, "Cerrar vista de patrón", xc, my, true, Action::Impress(Op::Mode(0)), t);
-        self.raw_clipped(o, &text, x + 8., n[1] + n[3] / 2., (xc - x - 16.).max(0.), SIZE, t.muted);
+        self.dialog_button(o, "Cerrar vista de patrón", xc, yc, true, Action::Impress(Op::Mode(0)), t);
+        if my < yc {
+            x = n[0] + 2.;
+        }
+        self.raw_clipped(o, &text, x + 8., yc + 15., (xc - x - 16.).max(0.), SIZE, t.muted);
     }
 }
 

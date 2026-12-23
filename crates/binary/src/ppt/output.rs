@@ -101,7 +101,7 @@ pub fn pptx(d: &Doc) -> ConvResult {
             }
             x.push_str("</p:txBody></p:sp></p:spTree></p:cSld></p:notes>");
             e.z.set(&format!("ppt/notesSlides/notesSlide{n}.xml"), x.as_bytes())?;
-            put_rels(&mut e.z, &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"), &vec![("slide", format!("../slides/slide{n}.xml"))])?;
+            put_rels(&mut e.z, &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"), &vec![("slide", format!("../slides/slide{n}.xml")), ("notesMaster", "../notesMasters/notesMaster1.xml".into())])?;
         }
         if !s.comments.is_empty() {
             kind(&mut kinds, &format!("comments/comment{n}.xml"), "presentationml.comments");
@@ -119,8 +119,30 @@ pub fn pptx(d: &Doc) -> ConvResult {
         prels.push(("commentAuthors", "commentAuthors.xml".into()));
         e.z.set("ppt/commentAuthors.xml", links::authors_xml(HEADER, &who).as_bytes())?;
     }
+    // PowerPoint repairs a presentation with notes and without their master.
+    let mut notes = String::new();
+    if d.slides.iter().any(|s| !s.notes.is_empty()) {
+        kind(&mut kinds, "notesMasters/notesMaster1.xml", "presentationml.notesMaster");
+        kind(&mut kinds, "theme/theme2.xml", "theme");
+        e.z.set("ppt/theme/theme2.xml", theme(&d.masters[0].outline).as_bytes())?;
+        let place = |x, y, w, h| format!("<p:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr>");
+        let (slide, body) = (ooxml::word("Imagen de la diapositiva"), ooxml::word("Notas"));
+        let x = format!(
+            "{HEADER}<p:notesMaster {NS}><p:cSld><p:spTree>{GROUP}\
+<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"{slide}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"sldImg\" idx=\"2\"/></p:nvPr></p:nvSpPr>{}</p:sp>\
+<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"{body}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr>{}<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"{}\"/></a:p></p:txBody></p:sp>\
+</p:spTree></p:cSld>{CLR_MAP}<p:notesStyle><a:lvl1pPr><a:defRPr sz=\"1200\"/></a:lvl1pPr></p:notesStyle></p:notesMaster>",
+            place(685_800, 1_143_000, 5_486_400, 3_086_100),
+            place(685_800, 4_400_550, 5_486_400, 3_600_450),
+            e.usual
+        );
+        e.z.set("ppt/notesMasters/notesMaster1.xml", x.as_bytes())?;
+        put_rels(&mut e.z, "ppt/notesMasters/_rels/notesMaster1.xml.rels", &vec![("theme", "../theme/theme2.xml".into())])?;
+        prels.push(("notesMaster", "notesMasters/notesMaster1.xml".into()));
+        notes = format!("<p:notesMasterIdLst><p:notesMasterId r:id=\"rId{}\"/></p:notesMasterIdLst>", prels.len());
+    }
     let list = if ids.is_empty() { String::new() } else { format!("<p:sldIdLst>{ids}</p:sldIdLst>") };
-    let x = format!("{HEADER}<p:presentation {NS}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{list}<p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/></p:presentation>", d.width, d.height);
+    let x = format!("{HEADER}<p:presentation {NS}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes}{list}<p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/></p:presentation>", d.width, d.height);
     e.z.set("ppt/presentation.xml", x.as_bytes())?;
     put_rels(&mut e.z, "ppt/_rels/presentation.xml.rels", &prels)?;
     kinds.push_str("</Types>");

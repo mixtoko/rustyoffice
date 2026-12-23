@@ -3,6 +3,7 @@ use crate::edit::{err, Editor, R};
 use crate::objects::{anchor, point};
 use crate::{Anchor, Content, Object, Range, Workbook};
 use ooxml::parts::{add_part, edit};
+use ooxml::shapes::LineJoin;
 use ooxml::theme::{Color, Theme};
 use ooxml::tree::{escape, insert, Child, Elem};
 use ooxml::xml::Node;
@@ -34,6 +35,7 @@ pub struct Shape {
     pub border: Option<Color>,
     /// Width of the border, in pixels.
     pub width: f32,
+    pub join: LineJoin,
     /// Colour, size in points and weight of the letters.
     pub color: Color,
     pub size: f32,
@@ -61,6 +63,7 @@ impl Shape {
             fill: (!line).then_some(0xDDE8F7),
             border: Some(0x3A6EA5),
             width: 4. / 3.,
+            join: LineJoin::SHARP,
             color: 0,
             size: 11.,
             bold: false,
@@ -117,6 +120,7 @@ impl Shape {
             fill: if none(sp) || line { None } else { solid(sp).or(other).or_else(|| of_style("fillRef")) },
             border: if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) },
             width: ln.and_then(|l| l.num::<f32>("w")).map_or(4. / 3., |w| w / EMU as f32).clamp(0.25, 100.),
+            join: LineJoin::of_shape(ln, x.path(&["style", "lnRef"]).is_some_and(|r| r.attr("idx") != Some("0"))),
             color: first.and_then(|r| r.child("solidFill")).and_then(|f| theme.color_dml(f)).or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f))).unwrap_or(0),
             size: first.and_then(|r| r.num::<f32>("sz")).map_or(11., |s| s / 100.).clamp(1., 400.),
             bold: on("b"),

@@ -231,8 +231,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     if e.n_footnotes > 0 {
         rels.set("footnotes", "footnotes.xml", false);
-        let gap = d.note_gap.map(|g| format!("<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/></w:pPr>", tw(g))).unwrap_or_default();
-        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p>{gap}<w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
+        let line = super::references::docx_separator(d);
+        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\">{line}</w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
         parts.push(("word/footnotes.xml".into(), x.into_bytes()));
         if !e.notes_rels.v.is_empty() {
             parts.push(("word/_rels/footnotes.xml.rels".into(), e.notes_rels.xml().into_bytes()));
@@ -606,12 +606,17 @@ impl DocxWriter<'_> {
             let _ = write!(o, "<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>");
         }
         o.push_str(super::typography::docx_line_numbers(p));
-        if let Some(bs) = &p.borders {
+        if p.borders.is_some() || p.between.is_some() {
+            let bs = p.borders.clone().unwrap_or_default();
             o.push_str("<w:pBdr>");
             for (i, n) in [(0, "top"), (2, "left"), (1, "bottom"), (3, "right")] {
                 if let Some(x) = &bs[i] {
-                    o.push_str(&border(n, x.as_ref()));
+                    let x = border(n, x.as_ref());
+                    o.push_str(&p.box_shadow.map_or(x.clone(), |v| x.replace("/>", if v { " w:shadow=\"1\"/>" } else { " w:shadow=\"0\"/>" })));
                 }
+            }
+            if let Some(x) = &p.between {
+                o.push_str(&border("between", x.as_ref()));
             }
             o.push_str("</w:pBdr>");
         }
@@ -964,9 +969,8 @@ impl DocxWriter<'_> {
                     let rr = rpr(&r, None);
                     let ref_ = if *final_ { "endnoteReference" } else { "footnoteReference" };
                     self.run(o, &rr, &format!("<w:{ref_} w:id=\"{n}\"/>"));
-                    let mark = if *final_ { "endnoteRef" } else { "footnoteRef" };
                     let saved = self.change.take();
-                    self.prefix = Some(format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{mark}/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>"));
+                    self.prefix = Some(super::references::docx_note_mark(self.d, *final_));
                     let mut b = String::new();
                     let mut nrels = std::mem::take(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels });
                     let was = std::mem::replace(&mut self.inside, Inside::Apart);
@@ -996,7 +1000,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::Image(im) => {
                     let x = self.image(im, rels);
-                    self.run(o, "", &x);
+                    self.run(o, &position(im.anchor.is_none(), im.rise), &x);
                 }
                 Ins::Chart(c) => {
                     let rid = rels.set("chart", &format!("charts/chart{}.xml", self.charts.len() + 1), false);
@@ -1007,7 +1011,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::TextBox(c) => {
                     let x = self.frame(c, rels);
-                    self.run(o, "", &x);
+                    self.run(o, &position(c.anchor.is_none(), c.rise), &x);
                 }
                 Ins::Figure(f) => {
                     let x = self.figure(f, rels);
@@ -1088,9 +1092,9 @@ impl DocxWriter<'_> {
         let Some(rid) = self.middle(im.middle, rels) else { return String::new() };
         let (cx, cy) = (emu(im.width), emu(im.height));
         let n = self.docpr;
-        let called = ooxml::word("Imagen");
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{called} {n}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
-        self.drawing(cx, cy, im.anchor.as_ref(), &ooxml::numbered("Imagen", n), &im.description, &g)
+        let called = if im.name.is_empty() { ooxml::numbered("Imagen", n) } else { im.name.clone() };
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&called), xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
+        self.drawing(cx, cy, im.anchor.as_ref(), &called, &im.description, &g)
     }
 
     fn frame(&mut self, c: &TextBox, rels: &mut Rels) -> String {
@@ -1628,4 +1632,10 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         o.push_str("/>");
     }
     o
+}
+
+/// How high something is in its line, for its run.
+fn position(in_line: bool, rise: f32) -> String {
+    let v = (rise * 2.).round();
+    if in_line && v != 0. { format!("<w:position w:val=\"{v}\"/>") } else { String::new() }
 }

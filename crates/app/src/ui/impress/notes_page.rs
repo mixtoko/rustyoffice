@@ -55,7 +55,7 @@ impl SlidesView {
     }
     /// What the page has around: the line of the slide, header, date, footer and number.
     pub(super) fn notes_page_edges(&mut self, f: &mut Fonts, t: &Theme) -> Vec<Command> {
-        use crate::ui::imposition::{fit, notes_edges, scale_cmd, A4};
+        use crate::ui::imposition::{fit, notes_edges, scale_cmd, sheet};
         if self.extra.mode != Mode::NotesPage {
             return vec![];
         }
@@ -63,7 +63,7 @@ impl SlidesView {
         let ((sw, sh), p) = (self.sizes(), self.position);
         let mut o: Vec<Command> = render::frame(p.ox, p.oy, sw * p.k, sh * p.k, 1., t.line).into_iter().collect();
         // They are placed on the paper, where the page of the master is centred.
-        let (kp, px, py) = fit(look.size, [0., 0., A4.0, A4.1]);
+        let (kp, px, py) = fit(look.size, [0., 0., sheet().0, sheet().1]);
         let z = p.canvas[2] / look.size.0 / kp;
         for mut c in notes_edges(&look, self.current, f) {
             scale_cmd(&mut c, z, p.canvas[0] - px * z, p.canvas[1] - py * z);

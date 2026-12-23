@@ -123,6 +123,8 @@ pub struct Editor {
     pub(crate) restyled: crate::rich::Restyled,
     /// Steps that will be a single one are being made: none can be forgotten.
     gathering: bool,
+    /// Changes, undone ones included, that may have moved cells to another place.
+    moves: u64,
     /// In a workbook computed by hand, what is waiting; and it has been asked for.
     pub(crate) late: crate::calculation::Late,
     /// Which charts may no longer say what their cells do.
@@ -196,7 +198,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), stale: Default::default(), computing: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), stale: Default::default(), computing: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -211,6 +213,10 @@ impl Editor {
     /// Number of the current state, to know later whether it has changed.
     pub fn version(&self) -> u64 {
         self.id
+    }
+    /// It is another number after any change that may move cells: of sheets, rows, columns…
+    pub fn moves(&self) -> u64 {
+        self.moves
     }
     pub fn mark_saved(&mut self) {
         self.saved = self.id;
@@ -309,6 +315,7 @@ impl Editor {
         self.late.moved();
         match f(self, l) {
             Ok(()) => {
+                self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
                 Ok(())
             }
@@ -401,6 +408,7 @@ impl Editor {
                 What::Cells(now)
             }
             What::All(e) => {
+                self.moves += 1;
                 let now = self.state(l);
                 self.set_state(l, *e);
                 What::All(Box::new(now))
