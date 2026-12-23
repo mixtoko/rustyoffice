@@ -2695,6 +2695,8 @@ impl Xlsx {
             z.write_all(b).map_err(|e| bad(&e))?;
         }
         let bytes = z.finish().map_err(|e| bad(&e))?.into_inner();
+        #[cfg(test)]
+        testdir::package::check("the workbook", &bytes);
         Ok(Converted { bytes, warnings: self.warnings })
     }
 }
