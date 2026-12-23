@@ -19,10 +19,15 @@ pub(in crate::ui) enum Shape {
     Basic(u8),
     /// Of the library: group and place in it.
     Library(u8, u8),
+    /// An area to redact.
+    Mark,
 }
 impl Shape {
     /// The drawing tool that shows it while it is being drawn.
     pub(super) fn tool(self) -> Herr {
+        if self == Shape::Mark {
+            return Herr::Rect;
+        }
         let Shape::Basic(k) = self else { return Herr::Shape };
         match SHAPES.get(k as usize).map(|s| s.1) {
             None => Herr::Text,
@@ -65,6 +70,7 @@ impl App {
         match k {
             Shape::Basic(_) => drop(self.impress_op(k.centred())),
             Shape::Library(g, k) => self.insert_library_shape(g, k),
+            Shape::Mark => {}
         }
     }
     /// Enter puts it in the middle and Esc drops it. Says whether the key was used.
@@ -83,6 +89,9 @@ impl App {
     /// The mouse was released: the shape goes from one point to the other.
     pub(super) fn place_shape(&mut self, k: Shape, from: (f32, f32), until: (f32, f32)) {
         self.tabs[self.current].note = None;
+        if k == Shape::Mark {
+            return self.place_mark(from, until);
+        }
         let Some(v) = self.slides() else { return };
         let herr = k.tool();
         let short = (until.0 - from.0).hypot(until.1 - from.1) * v.position.k.max(0.01) < 4.;
@@ -116,6 +125,7 @@ impl App {
                         let (name, geometry) = super::stroke::draw_shapes::entry(g, k).ok_or("no se puede editar")?;
                         e.insert_geometry(i, crate::lang::tr(name), geometry, bbox)?
                     }
+                    Shape::Mark => return Ok(()),
                 },
             };
             v.sel = vec![id];

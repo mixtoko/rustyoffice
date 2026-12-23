@@ -48,10 +48,12 @@ fn table<'a>(f: &FontRef<'a>, t: &[u8; 4]) -> Option<&'a [u8]> {
 const COLOR_TABLES: [&[u8; 4]; 4] = [b"COLR", b"CBDT", b"sbix", b"SVG "];
 
 impl Font {
-    pub fn fresh(c: &Arc<Face>, w: &mut Writer) -> Font {
+    /// With `redrawn`, nothing of the font itself goes in the file: which glyphs it has, their
+    /// numbers and their widths tell the letters of the document it was made for.
+    pub fn fresh(c: &Arc<Face>, w: &mut Writer, redrawn: bool) -> Font {
         let f = c.font();
         let tt = [b"glyf", b"loca", b"head", b"hhea", b"hmtx", b"maxp"].iter().all(|t| table(&f, t).is_some());
-        let class = if tt && table(&f, b"fvar").is_none() && COLOR_TABLES.iter().all(|t| table(&f, t).is_none()) { Class::TrueType } else { Class::Drawn { order: vec![], codes: HashMap::new() } };
+        let class = if !redrawn && tt && table(&f, b"fvar").is_none() && COLOR_TABLES.iter().all(|t| table(&f, t).is_none()) { Class::TrueType } else { Class::Drawn { order: vec![], codes: HashMap::new() } };
         let objects = if matches!(class, Class::TrueType) { vec![w.reserve()] } else { vec![] };
         Font { face: c.clone(), class, used: BTreeMap::new(), with_text: vec![], widths: vec![], objects }
     }

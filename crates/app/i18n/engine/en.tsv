@@ -1045,6 +1045,8 @@ tiene un valor de un campo que no existe	has a value from a field that does not 
 usa una función que no se conoce aquí	uses a function that is not known here
 Una tabla dinámica admite 256 valores como mucho	A pivot table takes 256 values at most
 tiene más de 256 valores	has more than 256 values
+ahí no se puede marcar	that cannot be marked
+hay una marca de censura cuyo sitio no se sabe	there is a redaction mark whose place is not known
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Some header pictures were not saved: together they take up too much.
 El espacio entre las celdas de una tabla no se guarda en ODT.	The space between the cells of a table is not saved in ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tables with text around them are saved in their place in the text, without text around.

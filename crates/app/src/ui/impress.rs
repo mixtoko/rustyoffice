@@ -17,6 +17,7 @@ mod sorter;
 pub(super) mod deck;
 pub(super) mod pdf_form;
 mod shape_search;
+pub(super) mod redact;
 mod slide_page;
 pub(super) mod rich;
 mod notes_text;
@@ -1177,6 +1178,14 @@ impl App {
         None
     }
     fn copy_slides(&mut self, cut: bool) -> Option<WindowCommand> {
+        let marked = self.copies_marks();
+        let r = self.copy_what_is_chosen(cut);
+        if marked && r.is_some() {
+            self.copied_marks();
+        }
+        r
+    }
+    fn copy_what_is_chosen(&mut self, cut: bool) -> Option<WindowCommand> {
         let f = &mut self.fonts;
         let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Slides(v)) => v,

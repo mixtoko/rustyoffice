@@ -520,6 +520,8 @@ usa una función que no se conoce aquí	usa uma função que não é conhecida a
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são salvos em ODT.
+ahí no se puede marcar	não é possível marcar aí
+hay una marca de censura cuyo sitio no se sabe	há uma marca de ocultação cujo lugar não se conhece
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram salvas: juntas, elas ocupam espaço demais.
 El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as células de uma tabela não é salvo em ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto ao redor são salvas no seu lugar do texto, sem texto ao redor.

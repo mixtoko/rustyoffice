@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	ha un valore di un campo che non esiste
 usa una función que no se conoce aquí	usa una funzione che qui non si conosce
 Una tabla dinámica admite 256 valores como mucho	Una tabella pivot accetta al massimo 256 valori
 tiene más de 256 valores	ha più di 256 valori
+ahí no se puede marcar	lì non si può segnare
+hay una marca de censura cuyo sitio no se sabe	c’è un segno di oscuramento di cui non si sa la posizione
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alcune immagini delle intestazioni non sono state salvate: insieme occupano troppo.
 El espacio entre las celdas de una tabla no se guarda en ODT.	Lo spazio tra le celle di una tabella non viene salvato in ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Le tabelle con testo intorno vengono salvate al loro posto nel testo, senza testo intorno.

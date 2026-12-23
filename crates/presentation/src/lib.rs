@@ -12,6 +12,7 @@ mod text_edit;
 mod hatch;
 pub mod fontwork;
 mod layers;
+pub mod redact;
 mod measure;
 mod link;
 use ooxml::light_sort::LightSort as _;

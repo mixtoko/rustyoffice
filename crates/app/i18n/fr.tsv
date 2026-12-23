@@ -4097,6 +4097,21 @@ Fecha (MDA)	Date (MJA)
 ese archivo está abierto en otra ventana	ce fichier est ouvert dans une autre fenêtre
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Faites glisser sur ce qu’il faut caviarder ; Échap pour terminer
+El texto de las imágenes no se busca: márcalo arrastrando	Le texte des images n’est pas recherché : marquez-le en faisant glisser
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Il y a des marques de caviardage sur un masque : retirez-les et placez-les sur les pages
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Les zones marquées à caviarder ne cachent rien : ce qu’il y a dessous se voit et peut être copié
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Ce qui a été caché se lit encore dans d’autres lignes ou liens : {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pages exportées en image, car quelque chose ne pouvait pas être retiré de façon sûre : {}
+Zona marcada para censurar: no tapa nada	Zone marquée à caviarder : elle ne cache rien
+no se puede censurar	impossible à caviarder
+Censurar	Caviarder
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Exporter un PDF caviardé, avec les pages marquées en image…
+Marcar zonas arrastrando	Marquer des zones en faisant glisser
+Ese archivo está abierto: elige otro para el PDF censurado	Ce fichier est ouvert : choisissez-en un autre pour le PDF caviardé
+En el archivo se ve y se puede copiar.	Dans le fichier, cela se voit et peut être copié.
+Enviar igualmente	Envoyer quand même
+Hay zonas marcadas para censurar	Il y a des zones marquées à caviarder
 Cambiar…	Modifier…
 Asignar	Attribuer
 Cambiar los atajos de teclado	Modifier les raccourcis clavier

@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	hat einen Wert aus einem Feld, das es n
 usa una función que no se conoce aquí	verwendet eine hier unbekannte Funktion
 Una tabla dinámica admite 256 valores como mucho	Eine Pivot-Tabelle nimmt höchstens 256 Werte auf
 tiene más de 256 valores	hat mehr als 256 Werte
+ahí no se puede marcar	dort kann nicht markiert werden
+hay una marca de censura cuyo sitio no se sabe	die Lage einer Schwärzungsmarke ist unbekannt
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Einige Bilder der Kopfzeilen wurden nicht gespeichert: Zusammen sind sie zu groß.
 El espacio entre las celdas de una tabla no se guarda en ODT.	Der Abstand zwischen den Zellen einer Tabelle wird in ODT nicht gespeichert.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen mit Textumlauf werden an ihrer Stelle im Text gespeichert, ohne Umlauf.

@@ -1024,6 +1024,8 @@ tiene un valor de un campo que no existe	existitzen ez den eremu bateko balioa d
 usa una función que no se conoce aquí	hemen ezagutzen ez den funtzio bat erabiltzen du
 Una tabla dinámica admite 256 valores como mucho	Taula dinamiko batek gehienez 256 balio onartzen ditu
 tiene más de 256 valores	256 balio baino gehiago ditu
+ahí no se puede marcar	hor ezin da markatu
+hay una marca de censura cuyo sitio no se sabe	zentsura-marka baten lekua ez da ezagutzen
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Goiburuetako irudiren bat ez da gorde: denen artean gehiegi hartzen dute.
 El espacio entre las celdas de una tabla no se guarda en ODT.	Taula bateko gelaxken arteko tartea ez da ODTn gordetzen.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Testua inguruan duten taulak testuko beren lekuan gordetzen dira, inguruko testurik gabe.

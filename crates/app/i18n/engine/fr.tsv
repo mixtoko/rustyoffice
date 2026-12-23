@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	a une valeur d'un champ qui n'existe pa
 usa una función que no se conoce aquí	utilise une fonction inconnue ici
 Una tabla dinámica admite 256 valores como mucho	Un tableau croisé dynamique admet 256 valeurs au plus
 tiene más de 256 valores	a plus de 256 valeurs
+ahí no se puede marcar	impossible de marquer à cet endroit
+hay una marca de censura cuyo sitio no se sabe	l’emplacement d’une marque de caviardage est inconnu
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Certaines images des en-têtes n’ont pas été enregistrées : ensemble, elles sont trop volumineuses.
 El espacio entre las celdas de una tabla no se guarda en ODT.	L'espace entre les cellules d'un tableau n'est pas enregistré en ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les tableaux entourés de texte sont enregistrés à leur place dans le texte, sans habillage.

@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	té un valor d'un camp que no existeix
 usa una función que no se conoce aquí	fa servir una funció que aquí no es coneix
 Una tabla dinámica admite 256 valores como mucho	Una taula dinàmica admet 256 valors com a màxim
 tiene más de 256 valores	té més de 256 valors
+ahí no se puede marcar	aquí no es pot marcar
+hay una marca de censura cuyo sitio no se sabe	hi ha una marca de censura que no se sap on és
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alguna imatge de les capçaleres no s’ha desat: entre totes ocupen massa.
 El espacio entre las celdas de una tabla no se guarda en ODT.	L'espai entre les cel·les d'una taula no es desa en ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les taules amb text al voltant es desen al seu lloc del text, sense text al voltant.

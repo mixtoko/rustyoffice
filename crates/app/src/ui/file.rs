@@ -382,7 +382,8 @@ impl App {
         self.shared.files.lightened = r.as_ref().ok().filter(|_| lightening).map(|_| lighter.is_none());
         match r {
             Ok(true) if copying => {
-                p.note = Some(trf!("Copia guardada en {}", name));
+                let note = trf!("Copia guardada en {}", name);
+                p.note = Some(super::impress::redact::warned(p, note));
                 p.leave_editing();
                 None
             }
@@ -393,10 +394,11 @@ impl App {
                 crate::encrypted::saved(&p.path, &path, key.as_ref());
                 p.password = key;
                 p.modify.saved(wanted);
-                p.note = Some(match crate::formats::warn_once(&path, &lost) {
+                let note = match crate::formats::warn_once(&path, &lost) {
                     Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
                     None => "Guardado".into(),
-                });
+                };
+                p.note = Some(super::impress::redact::warned(p, note));
                 p.path = path;
                 p.title = name;
                 super::impress::names::tell(p);
