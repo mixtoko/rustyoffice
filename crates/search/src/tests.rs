@@ -157,3 +157,18 @@ fn words_that_are_almost_these() {
     assert!(find("abcdefghijklmnopqrstuvwxyzabcdefghijkl", &"abcdefghijklmnopqrstuvwxyzabcdefghijkm ".repeat(5000)).len() == 5000);
     assert!(clock.elapsed().as_secs() < 10);
 }
+
+#[test]
+fn a_whole_cell() {
+    let p = |s: &str, regex| Pattern::new(s, o(false, false, regex)).unwrap().whole();
+    assert!(p("Ana", false).any("ana") && !p("ana", false).any("anabel") && !p("ana", false).any("ana ana") && !p("aa", false).any("aaaa"));
+    // The longest of the alternatives counts, although the first one is found before.
+    assert!(p("a|ab", true).any("ab") && !p("a|b", true).any("ab") && !p("b", true).any("ab"));
+    assert!(p("a+", true).any("aaa") && !p("a", true).any("a\nb") && p("(a|b)*c", true).any("abac"));
+    assert_eq!(p("a(b)", true).replace("ab", "$1").0, "b");
+    let aside = Pattern::new("accion", Options { accents: true, ..Default::default() }).unwrap().whole();
+    assert!(aside.any("Acción") && aside.any("accio\u{301}n") && !aside.any("acciones"));
+    let near = Pattern::new("casa", Options { similar: true, ..Default::default() }).unwrap().whole();
+    assert!(near.any("cosa") && near.any("casa") && !near.any("cosa y casa"));
+    assert!(p("", true).no_text() && !p("", true).any(""));
+}

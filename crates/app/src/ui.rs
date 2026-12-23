@@ -1086,6 +1086,9 @@ impl App {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 if std::mem::take(&mut self.tabs[i].reloading) {
                     self.tabs[i].editor = None;
+                    if let View::Sheet(v) = &mut self.tabs[i].view {
+                        v.only.iter_mut().for_each(|o| o.moves = None);
+                    }
                 }
                 match &mut self.tabs[i].view {
                     View::Sheet(v) => v.update(l),
@@ -1815,10 +1818,30 @@ impl App {
 
     // ---------- Input ----------
 
-    fn find_again(&mut self) {
+    /// The results of a search in another thread that has not ended are not waited for.
+    fn stop_searching(&mut self) {
         self.search_seq += 1;
         if let Some(b) = self.searching.take() {
             b.store(true, Relaxed);
+        }
+    }
+    /// If the cells that were selected to search in them may be others now, the search is closed:
+    /// in the rest of the sheet it would change what nobody chose.
+    fn selection_moved(&mut self) -> bool {
+        let Some(p) = self.tabs.get_mut(self.current) else { return false };
+        let moves = p.editor.as_ref().map_or(0, ::spreadsheet::edit::Editor::moves);
+        let View::Sheet(v) = &mut p.view else { return false };
+        let moved = v.only.as_ref().is_some_and(|o| o.moves != Some(moves));
+        if moved {
+            v.only = None;
+            self.close_search();
+        }
+        moved
+    }
+    fn find_again(&mut self) {
+        self.stop_searching();
+        if self.selection_moved() {
+            return;
         }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
         self.cycle_options();
@@ -1829,13 +1852,13 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            let sheets = v.searched();
-            if !master.empty() && many_cells(v, &sheets) {
+            let scope = v.scope();
+            if !master.empty() && many_cells(v, &scope.sheets) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
-                    let r = crate::sheet_view::found(&l, &sheets, &master, &p);
+                    let r = crate::sheet_view::found(&l, &scope, &master, &p);
                     if !p.load(Relaxed) {
                         em(Event::Found(n, r));
                     }
@@ -1855,16 +1878,20 @@ impl App {
     }
     /// After a change, the results are brought up to date without moving the view.
     fn find_again_here(&mut self) {
+        self.stop_searching();
+        if self.selection_moved() {
+            return;
+        }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
         self.cycle_options();
         let master = self.master_of(&s);
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
-                let sheets = v.searched();
-                if many_cells(v, &sheets) {
+                let scope = v.scope();
+                if many_cells(v, &scope.sheets) {
                     self.close_search();
                 } else {
-                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &sheets, &p, &Default::default())).unwrap_or_default();
+                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default())).unwrap_or_default();
                     v.which = v.which.min(v.matches.len().saturating_sub(1));
                 }
             }
@@ -1881,7 +1908,10 @@ impl App {
         self.find_again();
         for p in &mut self.tabs {
             match &mut p.view {
-                View::Sheet(v) => v.matches.clear(),
+                View::Sheet(v) => {
+                    v.matches.clear();
+                    v.only = None;
+                }
                 View::Word(v) => {
                     v.matches.clear();
                     v.search_selection(false);

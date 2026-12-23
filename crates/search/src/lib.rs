@@ -397,13 +397,15 @@ pub struct Pattern {
     groups: usize,
     /// Only where it looks like this. Whoever looks for it has to check it.
     format: Format,
+    /// The text has to be all of it.
+    whole: bool,
 }
 
 impl Pattern {
     pub fn new(what: &str, mut o: Options) -> Result<Pattern, RegexError> {
         o.similar &= !o.regex && what.chars().any(is_word_char);
         o.accents |= o.similar;
-        let mut p = Pattern { o, literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
+        let mut p = Pattern { o, literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false };
         if !o.regex {
             p.literal = Text::new(what, o).c;
             if o.similar {
@@ -428,13 +430,22 @@ impl Pattern {
     }
     /// Finds nothing.
     pub fn nothing() -> Pattern {
-        Pattern { o: Options::default(), literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() }
+        Pattern { o: Options::default(), literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false }
     }
     pub fn options(&self) -> Options {
         self.o
     }
     pub fn with_format(mut self, f: Format) -> Pattern {
         self.format = f;
+        self
+    }
+    /// Only texts that are what is looked for from one end to the other (a whole cell).
+    pub fn whole(mut self) -> Pattern {
+        self.whole = true;
+        if self.o.regex && self.prog.len() > 3 {
+            // Before the mark of the end: whoever went there goes through it too.
+            self.prog.insert(self.prog.len() - 2, Ins::End);
+        }
         self
     }
     pub fn format(&self) -> &Format {
@@ -614,6 +625,14 @@ impl Pattern {
     }
     /// Groups (as byte places) of each match.
     fn walk(&self, t: &str, max: usize) -> Vec<Vec<Option<usize>>> {
+        if !self.whole {
+            return self.walk_all(t, max);
+        }
+        let mut v = self.walk_all(t, max.min(1));
+        v.retain(|g| g[0] == Some(0) && g[1] == Some(t.len()));
+        v
+    }
+    fn walk_all(&self, t: &str, max: usize) -> Vec<Vec<Option<usize>>> {
         let mut r = vec![];
         if self.empty() || max == 0 {
             return r;

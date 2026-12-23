@@ -959,6 +959,9 @@ impl App {
         if self.searching.is_none() && matches!(self.view(), Some(View::Word(_))) {
             return self.word_replace(&a, all);
         }
+        if self.selection_moved() {
+            return;
+        }
         let look = self.shared.new_format.clone();
         if self.searching.is_some() || de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {
             return;

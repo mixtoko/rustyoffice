@@ -7,7 +7,42 @@ use ooxml::format::Format as Code;
 const PAGES: [&str; 6] = ["Números", "Alineación", "Fuente", "Bordes", "Relleno", "Protección"];
 const CATEGORIES: [&str; 11] = ["General", "Número", "Moneda", "Contabilidad", "Fecha", "Hora", "Porcentaje", "Fracción", "Científico", "Texto", "Personalizado"];
 const NEGATIVES: [&str; 4] = ["-1.234,10", "-1.234,10 en rojo", "(1.234,10)", "(1.234,10) en rojo"];
-const CURRENCIES: [&str; 4] = ["€", "$", "£", "Sin símbolo"];
+const CURRENCIES: [&str; 16] = ["€", "$", "£", "Sin símbolo", "¥", "CHF", "R$", "kr", "zł", "Kč", "Ft", "lei", "TL", "₹", "EUR", "USD"];
+/// What each currency puts before and after the number.
+fn symbol(i: usize) -> (String, String) {
+    match i {
+        3 => Default::default(),
+        1 | 2 | 4 | 13 => (format!("\"{}\"", CURRENCIES[i]), String::new()),
+        6 => ("\"R$\"\\ ".into(), String::new()),
+        i => (String::new(), format!("\\ \"{}\"", CURRENCIES[i % CURRENCIES.len()])),
+    }
+}
+/// The currencies with their country (`[$€-C0A]`), as the plain ones.
+fn plain(code: &str) -> String {
+    let (mut o, mut rest) = (String::new(), code);
+    while let Some(i) = rest.find("[$") {
+        let Some(end) = rest[i..].find(']').map(|k| i + k) else { break };
+        let s = rest[i + 2..end].split('-').next().unwrap_or("");
+        o += &rest[..i];
+        if s.is_empty() {
+            o += &rest[i..=end];
+        } else {
+            o += &format!("\"{s}\"");
+        }
+        rest = &rest[end + 1..];
+    }
+    // A space is the same with its bar and without it.
+    o += rest;
+    let mut r = String::with_capacity(o.len() + 4);
+    for (i, c) in o.char_indices() {
+        // But not the one that `* ` repeats.
+        if c == ' ' && o[i + 1..].starts_with('"') && !o[..i].ends_with(['\\', '*', '_']) {
+            r.push('\\');
+        }
+        r.push(c);
+    }
+    r
+}
 const DATES: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d \"de\" mmmm \"de\" yyyy", "dddd, d \"de\" mmmm \"de\" yyyy", "yyyy-mm-dd", "dd/mm/yyyy h:mm"];
 const DATES_US: [&str; 10] = ["m/d/yyyy", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "dddd, mmmm d, yyyy", "yyyy-mm-dd", "m/d/yyyy h:mm"];
 const DATES_GB: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy hh:mm"];
@@ -27,7 +62,18 @@ const HORIZONTAL: [(&str, HAlign); 7] = [
     ("Centrar en la selección", HAlign::CenterContinuous),
 ];
 const VERTICAL: [(&str, VAlign); 3] = [("Arriba", VAlign::Top), ("Centro", VAlign::Center), ("Abajo", VAlign::Bottom)];
-const STROKES: [(&str, Stroke); 6] = [("Fino", Stroke::Thin), ("Medio", Stroke::Medium), ("Grueso", Stroke::Thick), ("Doble", Stroke::Double), ("Puntos", Stroke::Points), ("Rayas", Stroke::Dashed)];
+const STROKES: [(&str, Stroke); 13] = [
+    ("Fino", Stroke::Thin), ("Medio", Stroke::Medium), ("Grueso", Stroke::Thick), ("Doble", Stroke::Double), ("Puntos", Stroke::Points), ("Rayas", Stroke::Dashed),
+    ("Muy fino", Stroke::Hair),
+    ("Raya y punto", Stroke::DashDot),
+    ("Raya y dos puntos", Stroke::DashDotDot),
+    ("Rayas gruesas", Stroke::MediumDashed),
+    ("Raya y punto gruesos", Stroke::MediumDashDot),
+    ("Raya y dos puntos gruesos", Stroke::MediumDashDotDot),
+    ("Raya y punto inclinados", Stroke::SlantDashDot),
+];
+/// The second is double and the third of accounting.
+const UNDERLINES: [(&str, bool, bool); 5] = [("Ninguno", false, false), ("Simple", false, false), ("Doble", true, false), ("Contable", false, true), ("Contable doble", true, true)];
 const SIDES: [&str; 8] = ["Izquierda", "Derecha", "Arriba", "Abajo", "Diagonal ↘", "Diagonal ↗", "Interior horizontal", "Interior vertical"];
 const POSITIONS: [&str; 3] = ["Normal", "Superíndice", "Subíndice"];
 
@@ -38,11 +84,14 @@ const INDENT: u8 = 3;
 const ROTATION: u8 = 4;
 const SIZE: u8 = 5;
 const FONT: u8 = 6;
+const LEADING: u8 = 7;
 
 /// Everything the dialog lets you choose. Compared with how it was so only what was touched changes.
 #[derive(Clone, PartialEq)]
 struct Values {
     category: usize,
+    /// Digits that the whole part always has.
+    leading: usize,
     thousands: bool,
     negatives: usize,
     currency: usize,
@@ -56,7 +105,7 @@ struct Values {
     grouping: bool,
     bold: bool,
     italic: bool,
-    underline: bool,
+    underline: usize,
     strike: bool,
     position: usize,
     color: Option<u32>,
@@ -81,9 +130,27 @@ pub(in super::super) struct Format {
     /// Cell value for the preview.
     value: Option<f64>,
     text: String,
+    /// The codes that the book already has.
+    used: Vec<String>,
     f1904: bool,
 }
 
+/// The whole part of a number with at least those digits.
+fn whole_part(leading: usize, thousands: bool) -> String {
+    let n = leading.min(15);
+    if !thousands {
+        return if n == 0 { "#".into() } else { "0".repeat(n) };
+    }
+    let total = n.max(4);
+    let mut s = String::new();
+    for i in 0..total {
+        if i > 0 && (total - i) % 3 == 0 {
+            s.push(',');
+        }
+        s.push(if total - i > n { '#' } else { '0' });
+    }
+    s
+}
 /// A code as the language writes it: `dd/mm/aaaa`.
 fn local(code: &str) -> String {
     ooxml::format_local::to_local(code, ooxml::regional::current())
@@ -91,7 +158,7 @@ fn local(code: &str) -> String {
 /// Format code with those options.
 fn generate(v: &Values, dec: usize, own: &str) -> String {
     let d = if dec > 0 { format!(".{}", "0".repeat(dec.min(15))) } else { String::new() };
-    let num = format!("{}{d}", if v.thousands { "#,##0" } else { "0" });
+    let num = format!("{}{d}", whole_part(v.leading, v.thousands));
     let negatives = |p: &str| match v.negatives {
         1 => format!("{p};[Red]\\-{p}"),
         2 => format!("{p}_);\\({p}\\)"),
@@ -102,22 +169,13 @@ fn generate(v: &Values, dec: usize, own: &str) -> String {
         1 => negatives(&num),
         2 => {
             let p = format!("#,##0{d}");
-            let p = match v.currency {
-                0 => format!("{p}\\ \"€\""),
-                1 => format!("\"$\"{p}"),
-                2 => format!("\"£\"{p}"),
-                _ => p,
-            };
+            let (before, after) = symbol(v.currency);
+            let p = format!("{before}{p}{after}");
             if v.negatives % 2 == 1 { format!("{p};[Red]\\-{p}") } else { p }
         }
         3 => {
             let q = "?".repeat(dec.min(15));
-            let (a, b) = match v.currency {
-                0 => ("", "\\ \"€\""),
-                1 => ("\"$\"", ""),
-                2 => ("\"£\"", ""),
-                _ => ("", ""),
-            };
+            let (a, b) = symbol(v.currency);
             let zero = if dec > 0 { format!("\"-\"{q}") } else { "\"-\"".into() };
             format!("_-{a}* #,##0{d}{b}_-;\\-{a}* #,##0{d}{b}_-;_-{a}* {zero}{b}_-;_-@_-")
         }
@@ -135,12 +193,13 @@ fn generate(v: &Values, dec: usize, own: &str) -> String {
 /// Recognises a code among the ones the dialog can build. Returns the options and the decimals.
 fn recognise(code: &str, base: &Values) -> Option<(Values, usize)> {
     let mut v = base.clone();
+    let code = &plain(code);
     for cat in 0..10 {
         v.category = cat;
         let (decs, other_ones): (std::ops::RangeInclusive<usize>, usize) = match cat {
-            1 => (0..=10, 8),
-            2 => (0..=10, 8),
-            3 => (0..=10, 4),
+            1 => (0..=10, 8 * 11),
+            2 => (0..=10, 2 * CURRENCIES.len()),
+            3 => (0..=10, CURRENCIES.len()),
             4 => (0..=0, DATES.len()),
             5 => (0..=0, HOURS.len()),
             6 | 8 => (0..=10, 1),
@@ -150,13 +209,17 @@ fn recognise(code: &str, base: &Values) -> Option<(Values, usize)> {
         for d in decs {
             for k in 0..other_ones {
                 match cat {
-                    1 => (v.thousands, v.negatives) = (k / 4 == 1, k % 4),
+                    // One digit first, which is the usual.
+                    1 => (v.leading, v.thousands, v.negatives) = ((k / 8 + 1) % 11, k / 4 % 2 == 1, k % 4),
                     2 => (v.currency, v.negatives) = (k / 2, k % 2),
                     3 => v.currency = k,
                     4 => v.date = k,
                     5 => v.time = k,
                     7 => v.fraction = k,
                     _ => {}
+                }
+                if cat != 1 {
+                    v.leading = 1;
                 }
                 if generate(&v, d, "").eq_ignore_ascii_case(code) {
                     return Some((v, d));
@@ -170,10 +233,14 @@ fn recognise(code: &str, base: &Values) -> Option<(Values, usize)> {
 impl Format {
     fn code(&self, c: &HashMap<u8, TextField>) -> String {
         let dec = c.get(&DECIMALS).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as usize;
+        let leading = c.get(&LEADING).and_then(|x| number(&x.text)).unwrap_or(1.).clamp(0., 15.) as usize;
         // What nobody has touched stays as the file has it.
         let typed = c.get(&CODE).map_or("", |x| x.text.as_str());
-        let own = if typed == local(&self.code0) { self.code0.clone() } else { ooxml::format_local::from_shown(typed, ooxml::regional::current()) };
-        generate(&self.v, dec, &own)
+        let own = match [&self.code0].into_iter().chain(&self.used).find(|x| typed == local(x)) {
+            Some(x) => x.clone(),
+            None => ooxml::format_local::from_shown(typed, ooxml::regional::current()),
+        };
+        generate(&Values { leading, ..self.v.clone() }, dec, &own)
     }
     fn sample(&self, c: &HashMap<u8, TextField>, text: Option<String>) -> Box<Preview> {
         let v = &self.v;
@@ -186,7 +253,8 @@ impl Format {
             size,
             bold: v.bold,
             italic: v.italic,
-            underline: v.underline,
+            underline: v.underline > 0,
+            double: UNDERLINES[v.underline % 5].1,
             strike: v.strike,
             color: v.color,
             fill: v.fill,
@@ -229,6 +297,7 @@ impl Format {
                 match v.category {
                     1 => {
                         right.push(dec());
+                        right.push(vec![rot("Cifras enteras como mínimo"), Control::TextField { id: LEADING, width: 60. }]);
                         right.push(vec![bbox(11, "Separador de miles", v.thousands)]);
                         right.push(vec![rot("Negativos"), list(12, 170., &NEGATIVES, v.negatives)]);
                     }
@@ -255,6 +324,11 @@ impl Format {
                     10 => {
                         right.push(vec![rot("Código")]);
                         right.push(vec![Control::TextField { id: CODE, width: 300. }]);
+                        if !self.used.is_empty() {
+                            let now = c.get(&CODE).and_then(|t| self.used.iter().position(|x| local(x) == t.text));
+                            right.push(vec![rot("Los que ya usa el libro")]);
+                            right.push(vec![Control::List { id: 17, width: 300., rows: 4, options: self.used.iter().map(|x| local(x)).collect(), selected: now.unwrap_or(0) }]);
+                        }
                     }
                     _ => {}
                 }
@@ -276,8 +350,8 @@ impl Format {
             }
             2 => {
                 f.push(vec![rot("Fuente"), Control::Combo { id: FONT, width: 240., kind: picker::Kind::Font }, rot("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }]);
-                f.push(vec![bbox(31, "Negrita", v.bold), bbox(32, "Cursiva", v.italic), bbox(33, "Subrayado", v.underline), bbox(34, "Tachado", v.strike)]);
-                f.push(vec![rot("Posición"), list(35, 150., &POSITIONS, v.position), rot("Color"), Control::Color { id: 36, color: v.color }]);
+                f.push(vec![bbox(31, "Negrita", v.bold), bbox(32, "Cursiva", v.italic), bbox(34, "Tachado", v.strike), rot("Color"), Control::Color { id: 36, color: v.color }]);
+                f.push(vec![rot("Subrayado"), list(33, 150., &UNDERLINES.map(|x| x.0), v.underline), rot("Posición"), list(35, 130., &POSITIONS, v.position)]);
                 f.push(vec![Control::Preview(self.sample(c, None))]);
             }
             3 => {
@@ -291,7 +365,7 @@ impl Format {
                 for para in (0..n).collect::<Vec<_>>().chunks(2) {
                     f.push(para.iter().map(|i| bbox(40 + *i as u8, SIDES[*i], v.sides[*i].is_some())).collect());
                 }
-                f.push(vec![rot("Línea"), list(48, 130., &STROKES.map(|x| x.0), self.stroke), rot("Color"), Control::Color { id: 49, color: Some(self.border_color) }]);
+                f.push(vec![rot("Línea"), list(48, 200., &STROKES.map(|x| x.0), self.stroke), rot("Color"), Control::Color { id: 49, color: Some(self.border_color) }]);
                 f.push(vec![Control::Preview(self.sample(c, Some(String::new())))]);
             }
             4 => {
@@ -332,6 +406,7 @@ impl App {
         let multiple = (range.f0, range.c0) != (range.f1, range.c1);
         let mut v = Values {
             category: 0,
+            leading: 1,
             thousands: true,
             negatives: 0,
             currency: 0,
@@ -345,7 +420,7 @@ impl App {
             grouping: est.rotation == 255,
             bold: fu.bold,
             italic: fu.italic,
-            underline: fu.underline,
+            underline: if fu.underline { UNDERLINES.iter().rposition(|x| (x.1, x.2) == (fu.double, fu.accounting)).unwrap_or(1) } else { 0 },
             strike: fu.strike,
             position: match fu.position {
                 1 => 1,
@@ -363,6 +438,7 @@ impl App {
             v.sides[6] = b.bottom;
             v.sides[7] = b.right;
         }
+        let used = l.styles.codes();
         let mut dec = 2;
         match recognise(&code0, &v) {
             Some((x, d)) => {
@@ -379,10 +455,11 @@ impl App {
             (ROTATION, rotation.to_string()),
             (SIZE, format!("{}", fu.size).replace('.', ",")),
             (FONT, fu.name.clone()),
+            (LEADING, v.leading.to_string()),
         ];
         let stroke = v.sides.iter().flatten().next().map_or(0, |x| STROKES.iter().position(|t| t.1 == x.0).unwrap_or(0));
         let border_color = v.sides.iter().flatten().next().map_or(0, |x| x.1);
-        let fmt = Format { sheet, range, page: 0, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, code0, value, text, f1904: l.f1904 };
+        let fmt = Format { sheet, range, page: 0, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, code0, value, text, used, f1904: l.f1904 };
         self.open_dialog(Box::new(fmt), fields, 10);
     }
 }
@@ -430,6 +507,11 @@ fn change(&mut self, d: &mut Dialog, a: Act) -> (usize, usize, String) {
         Act::Choose(14, i) => v.date = i as usize,
         Act::Choose(15, i) => v.time = i as usize,
         Act::Choose(16, i) => v.fraction = i as usize,
+        Act::Choose(17, i) => {
+            if let Some(c) = f.used.get(i as usize) {
+                d.set(CODE, &local(c));
+            }
+        }
         Act::Choose(20, i) => v.h_align = i as usize % HORIZONTAL.len(),
         Act::Choose(21, i) => v.v_align = i as usize % VERTICAL.len(),
         Act::Toggle(22) => v.wrap_text = !v.wrap_text,
@@ -437,7 +519,7 @@ fn change(&mut self, d: &mut Dialog, a: Act) -> (usize, usize, String) {
         Act::Toggle(24) => v.grouping = !v.grouping,
         Act::Toggle(31) => v.bold = !v.bold,
         Act::Toggle(32) => v.italic = !v.italic,
-        Act::Toggle(33) => v.underline = !v.underline,
+        Act::Choose(33, i) => v.underline = i as usize % UNDERLINES.len(),
         Act::Toggle(34) => v.strike = !v.strike,
         Act::Choose(35, i) => v.position = i as usize % 3,
         Act::Color(36, c) => v.color = c,
@@ -503,7 +585,7 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     if Code::parse(&code).unknown {
         return Err("Ese código de formato no se entiende".into());
     }
-    if code != f.code0 && (v.category != a.category || is_modified(DECIMALS) || is_modified(CODE) || v != a) {
+    if code != f.code0 && (v.category != a.category || is_modified(DECIMALS) || is_modified(LEADING) || is_modified(CODE) || v != a) {
         x.push(Restyle::Format(code));
     }
     if v.h_align != a.h_align {
@@ -533,10 +615,14 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
         let t = number(&field(SIZE)).filter(|n| (1. ..=409.).contains(n)).ok_or("El tamaño va de 1 a 409 puntos")?;
         x.push(Restyle::Size(t as f32));
     }
-    for (s, b, k) in [(v.bold, a.bold, Restyle::Bold as fn(bool) -> Restyle), (v.italic, a.italic, Restyle::Italic), (v.underline, a.underline, Restyle::Underline), (v.strike, a.strike, Restyle::Strike)] {
+    for (s, b, k) in [(v.bold, a.bold, Restyle::Bold as fn(bool) -> Restyle), (v.italic, a.italic, Restyle::Italic), (v.strike, a.strike, Restyle::Strike)] {
         if s != b {
             x.push(k(s));
         }
+    }
+    if v.underline != a.underline {
+        let (_, double, accounting) = UNDERLINES[v.underline % 5];
+        x.push(if v.underline < 2 { Restyle::Underline(v.underline == 1) } else { Restyle::Underlined { double, accounting } });
     }
     if v.position != a.position {
         x.push(Restyle::Position([0, 1, -1][v.position % 3]));
@@ -590,6 +676,7 @@ mod tests {
     fn recognised_codes() {
         let base = Values {
             category: 0,
+            leading: 1,
             thousands: false,
             negatives: 0,
             currency: 0,
@@ -603,7 +690,7 @@ mod tests {
             grouping: false,
             bold: false,
             italic: false,
-            underline: false,
+            underline: 0,
             strike: false,
             position: 0,
             color: None,
@@ -620,8 +707,66 @@ mod tests {
         let (v, d) = recognise(c, &base).unwrap();
         assert_eq!((v.category, d, v.currency), (3, 2, 0));
         assert!(recognise("0.0\" kg\"", &base).is_none());
+        for (k, cat, currency, leading) in [("00000", 1, 0, 5), ("#", 1, 0, 0), ("00,000.0", 1, 0, 5), ("#,##0.00\\ [$€-C0A]", 2, 0, 1), ("[$$-409]#,##0.00", 2, 1, 1), ("\"R$\"\\ #,##0.00", 2, 6, 1), ("#,##0 \"kr\"", 2, 7, 1)] {
+            let v = recognise(k, &base).unwrap_or_else(|| panic!("{k}")).0;
+            assert_eq!((v.category, v.currency, v.leading), (cat, currency, leading), "{k}");
+        }
+        assert!(recognise("[$-F800]dddd, mmmm dd, yyyy", &base).is_none() && recognise("[$", &base).is_none());
         let mut v = base.clone();
         (v.category, v.thousands, v.negatives) = (1, true, 1);
         assert_eq!(generate(&v, 1, ""), "#,##0.0;[Red]\\-#,##0.0");
+    }
+    #[test]
+    fn digits_lines_and_underlines_from_the_dialog() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("123\t4\n");
+        b.paint();
+        b.a("A1");
+        let act = |b: &mut crate::ui::tests::Bench, a: Act| {
+            b.app.dialog_action(a);
+            b.paint();
+        };
+        let look = |b: &mut crate::ui::tests::Bench| {
+            let v = b.app.sheet_view().unwrap();
+            let l = &v.workbook;
+            let h = &l.sheets[0];
+            let s = l.styles.style(h.style(0, 0));
+            let f = l.styles.font(s);
+            (l.visible(h, 0, 0), l.styles.border(s).bottom, (f.underline, f.double, f.accounting))
+        };
+        let before = look(&mut b);
+        act(&mut b, Act::Open(Open::Format));
+        act(&mut b, Act::Choose(10, 1));
+        b.app.dialog.as_mut().unwrap().set(LEADING, "5");
+        b.app.dialog.as_mut().unwrap().set(DECIMALS, "0");
+        act(&mut b, Act::Toggle(11));
+        act(&mut b, Act::Choose(0, 2));
+        act(&mut b, Act::Choose(33, 4));
+        act(&mut b, Act::Choose(0, 3));
+        act(&mut b, Act::Choose(48, 7));
+        act(&mut b, Act::Toggle(43));
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let after = look(&mut b);
+        assert_eq!(after, ("00123".into(), Some((Stroke::DashDot, 0)), (true, true, true)));
+        b.app.make(Action::Undo);
+        assert_eq!(look(&mut b), before);
+        b.app.make(Action::Redo);
+        // What it has is shown, and accepting without changes leaves it so.
+        act(&mut b, Act::Open(Open::Format));
+        assert_eq!((b.app.dialog.as_ref().unwrap().text(LEADING), b.app.dialog.as_ref().unwrap().text(DECIMALS)), ("5", "0"));
+        act(&mut b, Act::Accept);
+        assert_eq!(look(&mut b), after);
+        // The code is there for another cell.
+        b.a("B1");
+        act(&mut b, Act::Open(Open::Format));
+        act(&mut b, Act::Choose(10, 10));
+        let used = b.app.sheet_view().unwrap().workbook.styles.codes();
+        let i = used.iter().position(|c| c == "00000").unwrap();
+        act(&mut b, Act::Choose(17, i as u16));
+        act(&mut b, Act::Accept);
+        let v = b.app.sheet_view().unwrap();
+        assert_eq!(v.workbook.visible(&v.workbook.sheets[0], 0, 1), "00004");
     }
 }

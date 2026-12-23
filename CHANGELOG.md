@@ -11,6 +11,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   already saved keep their lines and pages.
 - A column hidden in an XLSX that LibreOffice saved stays hidden: it was shown again.
 - A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
+- Straight lines of dashes and dots are drawn as such, on screen and in the PDF: all of them looked like plain dashes.
+- Turned and stacked text is drawn with its underline and its strike, and accounting formats with their strike. Double borders
+  written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
 - Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
@@ -34,6 +37,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   break a field, a comment or a bookmark is not sorted, and says so.
 - Find similar words (Alt+P in the find bar, in every app), with a letter or two that are not the same.
 - The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
+
+### RustyCalc
+- Format Cells: more currencies, the least digits of the whole part (`00123`), the codes the workbook already uses, all the line
+  styles of Excel for the borders (hairline, dash and dot, slanted…), and double and accounting underlines. Before, those lines
+  were drawn as the nearest one, and an accounting format lost its underline.
+- Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
+  results (the `…` button of the bar).
+- Standard filter: "is empty" and "is not empty".
 
 ## [0.5.1-alpha] - 2026-12-23
 

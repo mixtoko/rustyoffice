@@ -4633,6 +4633,22 @@ Separación entre las partes	Separator between the parts
 El primer párrafo es el encabezado	The first paragraph is the heading
 Barra vertical	Vertical bar
      Línea de las notas al pie…	     Footnote Line…
+está vacía	is empty
+no está vacía	is not empty
+Cifras enteras como mínimo	Minimum integer digits
+Contable	Accounting
+Contable doble	Double accounting
+Ft	Ft
+Los que ya usa el libro	Already used in the workbook
+Muy fino	Hairline
+Raya y dos puntos	Dash dot dot
+Rayas gruesas	Medium dashes
+Raya y punto gruesos	Medium dash dot
+Raya y dos puntos gruesos	Medium dash dot dot
+Raya y punto inclinados	Slanted dash dot
+Celdas enteras	Entire cells
+En las fórmulas	In formulas
+Celdas enteras o en las fórmulas	Entire cells or in formulas
 relleno::Patrón	Pattern
 Palabras parecidas (Alt+P)	Similar words (Alt+P)
 El orden nuevo no queda en el registro de cambios.	The new order is not recorded as a change.

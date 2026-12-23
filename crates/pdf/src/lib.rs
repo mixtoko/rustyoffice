@@ -421,14 +421,15 @@ impl State<'_> {
                 Command::Line { x0, y0, x1, y1, thickness, color, dash } => {
                     stroke(&mut s, &mut col, *color);
                     let g = thickness.max(0.25);
-                    let rule = match dash {
-                        Dash::Solid => None,
-                        Dash::Points => Some(g.max(1.)),
-                        Dash::Dashed | Dash::Pattern(_) => Some(g * 3.),
-                    };
-                    if let Some(r) = rule {
+                    let rule = dash.rhythm();
+                    if let Some(v) = rule {
+                        // The dots of a very fine line could not be told apart.
+                        let k = if *dash == Dash::Points { g.max(1.) } else { g };
                         s.push('[');
-                        digit(&mut s, r);
+                        match v {
+                            [a, b] if a == b => digit(&mut s, *a as f32 * k),
+                            v => digits(&mut s, &v.iter().map(|x| *x as f32 * k).collect::<Vec<_>>()),
+                        }
                         s.push_str("] 0 d ");
                     }
                     digit(&mut s, g);
@@ -1071,6 +1072,22 @@ mod tests {
         };
         let (few, many) = (write(MANY_FADES), write(3 * MANY_FADES));
         assert!(many < few + few / 2, "{few} {many}");
+    }
+    #[test]
+    fn straight_lines_keep_their_dashes() {
+        let write = |dash, thickness| {
+            let line = Command::Line { x0: 0., y0: 9., x1: 90., y1: 9., thickness, color: 0, dash };
+            let page = Page { width: 200., height: 200., commands: vec![line], ..Default::default() };
+            let (_, streams) = crate::tags_tests::read(&create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap());
+            let s = streams.concat();
+            s.split_once('[').map(|x| x.1.split(']').next().unwrap().trim().to_string())
+        };
+        let numbers = |s: Option<String>| s.map(|s| s.split(' ').map(|x| x.parse::<f32>().unwrap()).collect::<Vec<_>>());
+        assert_eq!(numbers(write(Dash::Solid, 1.)), None);
+        assert_eq!(numbers(write(Dash::Points, 0.5)), Some(vec![1.]));
+        assert_eq!(numbers(write(Dash::Dashed, 1.)), Some(vec![3.]));
+        assert_eq!(numbers(write(Dash::Pattern(&[4, 2, 1, 2]), 2.)), Some(vec![8., 4., 2., 4.]));
+        assert_eq!(numbers(write(Dash::Pattern(&[]), 1.)), None);
     }
     /// Thousands of shapes with a repeated picture have it once, and their outline once each.
     #[test]
