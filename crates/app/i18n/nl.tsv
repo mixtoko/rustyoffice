@@ -4204,3 +4204,42 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Begint opnieuw bij inactiviteit (s)
 escribe un tiempo entre 1 y {} segundos	typ een tijd tussen 1 en {} seconden
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In de kioskmodus wisselen klikken en toetsen niet van dia: alleen de tijden en de koppelingen. Esc beëindigt.
+Título 1	Kop 1
+Título 2	Kop 2
+Título 3	Kop 3
+Título 4	Kop 4
+Título 5	Kop 5
+Título 6	Kop 6
+Título {}	Kop {}
+Índice {}	Inhoudsopgave {}
+estilo::Subtítulo	Ondertitel
+estilo::Cita	Citaat
+estilo::Figura	Figuur
+Cita destacada	Duidelijk citaat
+Cuerpo del texto	Platte tekst (basis)
+Sin espaciado	Geen afstand
+Párrafo de lista	Lijstalinea
+Texto de nota al pie	Voetnoottekst
+Texto de nota final	Eindnoottekst
+Texto de comentario	Tekst van opmerking
+Referencia de comentario	Verwijzing naar opmerking
+Título de índice	Kop van inhoudsopgave
+Texto en negrita	Zwaar
+Énfasis sutil	Subtiele benadrukking
+Énfasis intenso	Intensieve benadrukking
+Referencia sutil	Subtiele verwijzing
+Referencia intensa	Intensieve verwijzing
+Título del libro	Titel van boek
+Fuente de párrafo predeterminada	Standaardalinea-lettertype
+Referencia de nota al pie	Voetnootmarkering
+Referencia de nota final	Eindnootmarkering
+Texto de globo	Ballontekst
+Título (base)	Kop (basis)
+Contenido de la tabla	Tabelinhoud
+Título de la tabla	Tabelkop
+Contenido del marco	Frame-inhoud
+Llamada de nota al pie	Voetnootanker
+Llamada de nota final	Eindnootanker
+Caracteres de nota al pie	Voetnoottekens
+Caracteres de nota final	Eindnoottekens
+Texto preformateado	Vooraf opgemaakte tekst

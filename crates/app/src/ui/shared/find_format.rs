@@ -71,7 +71,7 @@ impl Content for Ask {
             Act::Color(COLOR, c) => self.format.color = c,
             Act::Button(FROM_CURSOR) => {
                 if let Some(x) = app.appearance() {
-                    let style = app.style_at_cursor(x.paragraph.as_ref());
+                    let style = app.style_at_cursor();
                     self.format = Format { bold: Some(x.bold), italic: Some(x.italic), underline: Some(x.underline), strike: Some(x.strike), font: Some(x.font), size: Some(x.size), color: x.color, style };
                     self.put(d);
                 }
@@ -99,13 +99,15 @@ impl Content for Ask {
 }
 
 impl App {
-    fn style_at_cursor(&mut self, paragraph: Option<&String>) -> Option<String> {
+    fn style_at_cursor(&mut self) -> Option<String> {
         if let Some((_, _, (f, c))) = self.active() {
             let v = self.sheet_view()?;
             let h = v.sheet()?;
             return Some(v.workbook.styles.named_style(h.style(f, c)).map_or("Normal".into(), |s| s.name.clone()));
         }
-        paragraph.cloned()
+        let Some(View::Word(v)) = self.view() else { return None };
+        let p = v.current_selection()?.1.p;
+        v.with_editor(|e| e.paragraph(p).map(|p| p.prop.style.clone())).flatten()
     }
     pub(super) fn ask_find_format(&mut self) {
         self.ask_format(false);
@@ -147,7 +149,7 @@ impl App {
             }
         }
         let styles = match self.view() {
-            Some(View::Word(v)) => v.styles().into_iter().enumerate().filter_map(|(i, n)| Some((v.style(i)?, n))).collect(),
+            Some(View::Word(v)) => v.styles().into_iter().enumerate().filter_map(|(i, n)| Some((v.style(i)?, format!("¶ {n}")))).collect(),
             Some(View::Sheet(v)) => v.workbook.styles.style_names().into_iter().map(|n| (n.clone(), crate::ui::dialog::style_label(&n))).collect(),
             _ => vec![],
         };

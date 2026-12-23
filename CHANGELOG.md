@@ -54,6 +54,8 @@ read it. It is almost 1 MB smaller than 0.4.4.
 - Many texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole.
 
 ### RustyWriter
+- **The names of the styles are in the language of the interface**; they were in Spanish in all of them. Those of LibreOffice and Word are
+  shown by their name (Body Text, not `BodyText`) and can be chosen if the document uses them. Files keep the names they had.
 - **Table styles** (Table > Table Style): those of the document and 30 of Word's, in the colours of its theme, with header, total
   row
   and bands. Also cell margins, turned text in cells and any background colour.
