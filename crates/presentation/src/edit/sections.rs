@@ -282,11 +282,11 @@ mod tests {
         type Change = fn(&mut Editor);
         let all: [Change; 9] = [
             |e| e.delete_slide(3).unwrap(),
-            |e| drop(e.duplicate(2).unwrap()),
-            |e| drop(e.new_slide(Some(0), 0).unwrap()),
-            |e| drop(e.move_slides(&[0, 2], 5).unwrap()),
+            |e| { e.duplicate(2).unwrap(); },
+            |e| { e.new_slide(Some(0), 0).unwrap(); },
+            |e| { e.move_slides(&[0, 2], 5).unwrap(); },
             |e| e.move_slide(4, 0).unwrap(),
-            |e| drop(e.move_section(1, false).unwrap()),
+            |e| { e.move_section(1, false).unwrap(); },
             |e| e.remove_section(0).unwrap(),
             |e| {
                 let b = e.slides_bytes(&[0, 1]).unwrap();
