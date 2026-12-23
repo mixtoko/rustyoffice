@@ -1479,6 +1479,25 @@ RustyOffice tiene abierto este archivo ({})	O RustyOffice está com este arquivo
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O RustyOffice está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
 Guardar como imagen…	Salvar como imagem…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Há formatações condicionais ou validações em pedaços demais: elas não foram com as células.
+menú::Sección	Seção
+Añadir una sección…	Adicionar seção…
+Sección nueva	Nova seção
+Sección predeterminada	Seção padrão
+Sección sin título	Seção sem título
+ahí ya empieza una sección	já começa aí uma seção
+esta diapositiva no está en ninguna sección	este slide não está em nenhuma seção
+Subir la sección	Mover seção para cima
+Bajar la sección	Mover seção para baixo
+Quitar la sección sin sus diapositivas	Remover seção, manter slides
+Eliminar la sección y sus diapositivas	Excluir seção e seus slides
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	O filtro atual não cabe aqui: ao aceitar, ele é trocado por este.
+Elige al menos una columna y su condición	Escolha pelo menos uma coluna e a sua condição
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	O Excel verá estas linhas, mas não as condições: ele não sabe unir várias colunas assim
+Mostrar si	Mostrar se
+Quitar todas las condiciones	Remover todas as condições
+Sigue también lo elegido en los botones de: {}.	Continua valendo o que está escolhido nos botões de: {}.
+{} filas cumplen las condiciones	{} linhas atendem às condições
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	“E” vem antes de “ou”: “A e B, ou C” mostra o que atende a A e B, e o que atende a C.
 ya no se puede comprobar si el archivo original tenía algo más	não é mais possível verificar se o arquivo original tinha mais alguma coisa
 Lo que estabas escribiendo	O que você estava escrevendo
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Você não chegou a aceitá-lo, por isso não está no documento. Copie-o daqui se quiser.

@@ -220,6 +220,9 @@ impl Editor {
                 numbered |= matches!(z.local(), "docPr" | "sdtPr");
             });
         }
+        if self.in_body(at) {
+            self.copy_comments(v)?;
+        }
         self.own_anchors(v, self.in_body(at));
         if numbered {
             self.numbers_of_its_own(v);

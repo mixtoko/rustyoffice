@@ -207,7 +207,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if h.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && intersect(g.range, zone).is_some()) {
+        if h.filter.as_ref().is_some_and(|g| g.active() && intersect(g.range, zone).is_some()) {
             return Err("Quita antes el filtro: con filas filtradas no se pueden mover celdas".into());
         }
         Ok(())

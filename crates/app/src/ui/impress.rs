@@ -13,6 +13,7 @@ mod animation_pane;
 mod effect_options;
 mod motion_path;
 mod transition_options;
+mod sections;
 mod sorter;
 pub(super) mod deck;
 pub(super) mod pdf_form;
@@ -42,6 +43,7 @@ mod more;
 mod master;
 mod footer;
 pub(super) mod paint;
+mod hit;
 mod mouse;
 mod svg;
 mod stroke;
@@ -73,6 +75,7 @@ pub(super) use extra::OpX;
 pub(super) use objects::OpO;
 pub(super) use curve_edit::CurveCmd;
 pub(super) use deck::DeckCmd;
+pub(super) use sections::SectionCmd;
 pub(super) use place_shape::TEXT_BOX;
 pub(super) use stroke::draw_shapes::frame as gallery_frame;
 pub(super) use stroke::draw_snap::SnapCmd;
@@ -235,8 +238,8 @@ pub(super) enum Gesture {
     /// Moving the selected shapes: from where and by how much, in slide points.
     /// `write`: if released without moving, typing starts in that shape.
     Move { from: (f32, f32), d: (f32, f32), shift: bool, write: Option<u32> },
-    /// Resizing through a handle.
-    Size { id: u32, handle: u8, bbox0: [f32; 4], bbox: [f32; 4], from: (f32, f32), shift: bool },
+    /// Resizing through a handle; `flip`, when it is past the opposite side.
+    Size { id: u32, handle: u8, bbox0: [f32; 4], bbox: [f32; 4], from: (f32, f32), shift: bool, flip: (bool, bool) },
     /// Selecting with a marquee.
     Frame { from: (f32, f32), until: (f32, f32) },
     Text,
@@ -281,6 +284,7 @@ pub(super) struct TextPos {
 pub struct SlidesView {
     read_cells: Vec<Arc<Page>>,
     hidden_items: Vec<bool>,
+    read_sections: Vec<(usize, String)>,
     notes: Vec<presentation::Notes>,
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
@@ -320,6 +324,7 @@ impl SlidesView {
         SlidesView {
             read_cells: p.pages.into_iter().map(Arc::new).collect(),
             hidden_items: p.hidden_items,
+            read_sections: p.sections,
             notes: p.notes,
             read_notes_page: p.notes_page,
             read_comments: p.comments,
@@ -349,7 +354,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -589,9 +594,10 @@ impl SlidesView {
     pub(super) fn show_thumbnail(&mut self) {
         let (i, s) = (self.current, self.position);
         if s.step > 0. {
-            let y = 10. + i as f32 * s.step;
-            if y < self.scroll_off {
-                self.scroll_off = y - 10.;
+            self.place_heads();
+            let (top, y) = (self.mini_top(i), self.mini_y(i));
+            if top < self.scroll_off {
+                self.scroll_off = top - 10.;
             } else if y + s.step > self.scroll_off + s.panel[3] {
                 self.scroll_off = y + s.step - s.panel[3] + 4.;
             }
@@ -1400,11 +1406,13 @@ impl App {
         let s = v.position;
         let mut o = vec![];
         if inside(s.panel, x, y) {
-            if let Some(i) = v.thumb_at(x, y) {
+            if let Some(of) = Self::section_options(v, x, y) {
+                o = of;
+            } else if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
                 let hidden = v.hidden(i);
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), op("Añadir una sección…", "", sections::section(sections::SectionCmd::Add)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
             }
         } else {
             v.panel_focus = false;

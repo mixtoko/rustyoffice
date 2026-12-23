@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	De opmaak van sommige lege rijen
 Las formas y dibujos de LibreOffice no se ven.	Vormen en tekeningen van LibreOffice worden niet weergegeven.
 Algún gráfico es de un tipo que no se puede mostrar.	Een diagram is van een type dat niet kan worden weergegeven.
 Hay demasiados gráficos: faltan algunos.	Er zijn te veel diagrammen: er ontbreken er enkele.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Een filter heeft te veel voorwaarden: ze zijn verwijderd en de rijen blijven zoals ze waren.
 Las imágenes incrustadas en un ODS plano no se ven.	Afbeeldingen in een platte ODS worden niet weergegeven.
 Algún rango con nombre no se pudo traducir.	Een benoemd bereik kon niet worden omgezet.
 Falta alguna imagen dentro del archivo.	Er ontbreekt een afbeelding in het bestand.
@@ -1148,8 +1149,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	De tekst om het nummer van de noten is te lang of heeft cijfers ernaast: hij wordt niet gelezen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Een lettertype in het document is gecomprimeerd op een manier die niet wordt gelezen: het wordt niet mee opgeslagen.
+Son demasiadas condiciones	Te veel voorwaarden
 Hay texto eliminado que no se ha podido leer.	Er is verwijderde tekst die niet kon worden gelezen.
 Una sección con columnas se queda en una sola columna.	Een sectie met kolommen houdt maar één kolom over.
+ahí ya empieza una sección	daar begint al een sectie
+aquí no hay ninguna sección	hier is geen sectie
+no hay ninguna diapositiva	er zijn geen dia’s
 hay partes del archivo que no se conocen y se pierden	delen van het bestand worden niet herkend en gaan verloren
 la protección del documento se pierde	de beveiliging van het document gaat verloren
 las formas agrupadas quedan sueltas	gegroepeerde vormen worden losgemaakt

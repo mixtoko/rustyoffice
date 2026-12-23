@@ -118,6 +118,15 @@ impl Editor {
     pub(super) fn write_notes(&mut self) {
         let out = self.left_out();
         let order = self.order_of_notes();
+        // LibreOffice takes them by their numbers, wherever they are written.
+        let numbers: HashMap<(bool, String), String> = self.others.iter().filter_map(|p| anchors::in_sequence(&p.tree.root, &order)).flatten().collect();
+        if !numbers.is_empty() {
+            let back = numbers.iter().map(|((end, old), new)| ((*end, new.clone()), old.clone())).collect();
+            // Only as it is written: what can be undone goes on with those it had.
+            anchors::renumber(&mut self.tree.root, &numbers);
+            self.q.set(&self.part, self.tree.write());
+            anchors::renumber(&mut self.tree.root, &back);
+        }
         for p in &self.others {
             let Some(kind) = kind_of(&p.tree.root) else { continue };
             let mut t = std::borrow::Cow::Borrowed(&p.tree);
@@ -126,6 +135,9 @@ impl Editor {
                 t.to_mut().root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
             }
             anchors::put_in_order(&mut t, &order);
+            if !numbers.is_empty() && kind != "comment" {
+                anchors::renumber(&mut t.to_mut().root, &numbers);
+            }
             if let std::borrow::Cow::Owned(t) = t {
                 self.q.set(&p.name, t.write());
             }

@@ -230,6 +230,7 @@ Se omitió el formato de algunas filas vacías.	The formatting of some empty row
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice shapes and drawings are not shown.
 Algún gráfico es de un tipo que no se puede mostrar.	A chart is of a type that cannot be shown.
 Hay demasiados gráficos: faltan algunos.	There are too many charts: some are missing.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Some filter has too many conditions: they have been removed, and the rows stay as they were.
 Las imágenes incrustadas en un ODS plano no se ven.	Pictures embedded in a flat ODS are not shown.
 Algún rango con nombre no se pudo traducir.	Some named range could not be converted.
 Falta alguna imagen dentro del archivo.	Some picture is missing from the file.
@@ -1169,8 +1170,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	The text around the number of the notes is too long or has digits next to it: it is not read.
 Hay demasiados objetos sobre las celdas: faltan algunos.	There are too many objects over the cells: some are missing.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	There are too many objects over the cells: some will be missing when the ODS is opened again.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	A font inside the document is compressed in a way that is not read: it is not saved with it.
+Son demasiadas condiciones	Too many conditions
 Hay texto eliminado que no se ha podido leer.	There is deleted text that could not be read.
 Una sección con columnas se queda en una sola columna.	A section with columns is left with a single column.
+ahí ya empieza una sección	a section already starts there
+aquí no hay ninguna sección	there is no section here
+no hay ninguna diapositiva	there are no slides
 hay partes del archivo que no se conocen y se pierden	parts of the file are not recognised and are lost
 la protección del documento se pierde	the protection of the document is lost
 las formas agrupadas quedan sueltas	grouped shapes are ungrouped

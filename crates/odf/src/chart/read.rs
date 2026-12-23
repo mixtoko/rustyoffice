@@ -104,7 +104,7 @@ impl Table {
             }
         }
         // Several ranges copied as a single column.
-        if v.is_empty() && list.len() > 1 {
+        if v.is_empty() && (2..=MAX_COLS).contains(&list.len()) && !self.origins.is_empty() {
             if let Some(&(f0, c)) = self.origins.get(&key(range)) {
                 v.extend((f0..self.rows.len()).map(|f| (f, c)));
             }

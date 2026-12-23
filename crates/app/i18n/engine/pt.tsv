@@ -230,6 +230,7 @@ Se omitió el formato de algunas filas vacías.	Omitiu-se a formatação de algu
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são mostrados.
 Algún gráfico es de un tipo que no se puede mostrar.	Um gráfico é de um tipo que não pode ser mostrado.
 Hay demasiados gráficos: faltan algunos.	Há demasiados gráficos: faltam alguns.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algum filtro tem demasiadas condições: foram removidas, e as linhas ficam como estavam.
 Las imágenes incrustadas en un ODS plano no se ven.	As imagens incorporadas num ODS simples não são mostradas.
 Algún rango con nombre no se pudo traducir.	Algum intervalo com nome não pôde ser convertido.
 Falta alguna imagen dentro del archivo.	Falta alguma imagem dentro do ficheiro.
@@ -1168,8 +1169,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodeia o número das notas é demasiado longo ou tem algarismos ao lado: não é lido.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há demasiados objetos sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há demasiados objetos sobre as células: ao voltar a abrir o ODS faltarão alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Um tipo de letra contido no documento está comprimido de uma forma que não é lida: não é guardado com ele.
+Son demasiadas condiciones	São demasiadas condições
 Hay texto eliminado que no se ha podido leer.	Há texto eliminado que não foi possível ler.
 Una sección con columnas se queda en una sola columna.	Uma secção com colunas fica com uma só coluna.
+ahí ya empieza una sección	já começa aí uma secção
+aquí no hay ninguna sección	não há aqui nenhuma secção
+no hay ninguna diapositiva	não há nenhum diapositivo
 hay partes del archivo que no se conocen y se pierden	há partes do ficheiro que não são reconhecidas e perdem-se
 la protección del documento se pierde	a proteção do documento perde-se
 las formas agrupadas quedan sueltas	as formas agrupadas ficam soltas

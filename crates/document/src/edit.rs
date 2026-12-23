@@ -2512,10 +2512,16 @@ impl Editor {
     /// Copies the selection with its format, if it is all in one place.
     pub fn copy(&self, sel: Selection) -> Option<Clip> {
         let mut r = self.copy_verbatim(sel)?;
+        for p in [sel.0.p, sel.1.p] {
+            if let (Some(e), Ok((_, _, was))) = (r.0.iter_mut().find(|e| e.id == p), self.place(p)) {
+                comments::whole_comments(&was, e);
+            }
+        }
         // Deleted text is not copied, and inserted text becomes normal text.
         for e in &mut r.0 {
             clear_changes(e);
         }
+        whole_text::whole_fields(&mut r.0);
         Some(r)
     }
     fn copy_verbatim(&self, sel: Selection) -> Option<Clip> {

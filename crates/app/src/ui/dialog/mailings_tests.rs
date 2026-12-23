@@ -85,6 +85,8 @@ fn envelope_of_the_document() {
     b.wait();
     assert_eq!(b.app.tabs.len(), 2, "{}", notice(&b));
     assert!((vw(&b).pages[0].width - 200. / 25.4 * 72.).abs() < 0.2);
+    // What was typed in the dialog is not lost by closing without a word.
+    assert!(vw(&b).is_modified());
 }
 
 /// The fields are chosen from a list: the usual ones, or those of the file with the data.

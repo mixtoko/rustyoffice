@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algu
 Las formas y dibujos de LibreOffice no se ven.	Les formes i els dibuixos de LibreOffice no es veuen.
 Algún gráfico es de un tipo que no se puede mostrar.	Algun diagrama és d'un tipus que no es pot mostrar.
 Hay demasiados gráficos: faltan algunos.	Hi ha massa diagrames: en falten alguns.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algun filtre té massa condicions: s'han tret, i les files es queden com estaven.
 Las imágenes incrustadas en un ODS plano no se ven.	Les imatges incrustades en un ODS pla no es veuen.
 Algún rango con nombre no se pudo traducir.	Algun interval amb nom no s'ha pogut convertir.
 Falta alguna imagen dentro del archivo.	Falta alguna imatge dins del fitxer.
@@ -1168,8 +1169,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	El text que envolta el número de les notes és massa llarg o té xifres al costat: no es llegeix.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hi ha massa objectes sobre les cel·les: en falten alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hi ha massa objectes sobre les cel·les: en tornar a obrir l'ODS en faltaran alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Alguna lletra que el document porta dins està comprimida d'una manera que no es llegeix: no s'hi desa.
+Son demasiadas condiciones	Són massa condicions
 Hay texto eliminado que no se ha podido leer.	Hi ha text suprimit que no s'ha pogut llegir.
 Una sección con columnas se queda en una sola columna.	Una secció amb columnes es queda en una sola columna.
+ahí ya empieza una sección	ací ja comença una secció
+aquí no hay ninguna sección	ací no hi ha cap secció
+no hay ninguna diapositiva	no hi ha cap diapositiva
 hay partes del archivo que no se conocen y se pierden	hi ha parts del fitxer que no es reconeixen i es perden
 la protección del documento se pierde	la protecció del document es perd
 las formas agrupadas quedan sueltas	les formes agrupades queden soltes

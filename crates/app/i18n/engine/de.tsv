@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	Die Formatierung einiger leerer 
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice-Formen und -Zeichnungen werden nicht angezeigt.
 Algún gráfico es de un tipo que no se puede mostrar.	Ein Diagramm hat einen Typ, der nicht angezeigt werden kann.
 Hay demasiados gráficos: faltan algunos.	Es gibt zu viele Diagramme: Einige fehlen.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Ein Filter hat zu viele Bedingungen: Sie wurden entfernt, und die Zeilen bleiben, wie sie waren.
 Las imágenes incrustadas en un ODS plano no se ven.	In eine einfache ODS-Datei eingebettete Bilder werden nicht angezeigt.
 Algún rango con nombre no se pudo traducir.	Ein benannter Bereich konnte nicht umgewandelt werden.
 Falta alguna imagen dentro del archivo.	In der Datei fehlt ein Bild.
@@ -1168,8 +1169,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Der Text um die Nummer der Fuß- und Endnoten ist zu lang oder hat Ziffern daneben: er wird nicht gelesen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Es sind zu viele Objekte über den Zellen: Einige fehlen.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Es sind zu viele Objekte über den Zellen: Beim erneuten Öffnen der ODS-Datei werden einige fehlen.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Eine Schriftart im Dokument ist auf eine Weise komprimiert, die nicht gelesen wird: Sie wird nicht mitgespeichert.
+Son demasiadas condiciones	Zu viele Bedingungen
 Hay texto eliminado que no se ha podido leer.	Es gibt gelöschten Text, der nicht gelesen werden konnte.
 Una sección con columnas se queda en una sola columna.	Ein Abschnitt mit Spalten hat jetzt nur noch eine Spalte.
+ahí ya empieza una sección	dort beginnt schon ein Abschnitt
+aquí no hay ninguna sección	hier gibt es keinen Abschnitt
+no hay ninguna diapositiva	es gibt keine Folien
 hay partes del archivo que no se conocen y se pierden	Teile der Datei werden nicht erkannt und gehen verloren
 la protección del documento se pierde	der Schutz des Dokuments geht verloren
 las formas agrupadas quedan sueltas	gruppierte Formen werden aufgelöst

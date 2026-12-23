@@ -375,3 +375,15 @@ fn tables_that_stay_together() {
         assert_eq!(d.matches("<w:keepNext/>").count(), v.iter().filter(|k| **k).count(), "{d}");
     }
 }
+
+/// The last paragraph with the section in it, and nothing after it: there is no other paragraph.
+#[test]
+fn a_section_that_ends_the_document() {
+    let last = |after: &str| body(&format!("<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:pgSz w:w=\"8000\" w:h=\"9000\"/></w:sectPr></w:pPr><w:r><w:t>two</w:t></w:r></w:p>{after}"));
+    for after in ["", "<w:sectPr/>"] {
+        let (_, d, _) = last(after);
+        assert!(d.contains("w:w=\"8000\""), "{d}");
+        // With the settings of one more section, that one has its paragraph.
+        assert!(d.contains("two") && d.matches("<w:p>").count() + d.matches("<w:p ").count() == if after.is_empty() { 2 } else { 3 }, "{d}");
+    }
+}

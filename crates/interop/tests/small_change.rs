@@ -36,8 +36,12 @@ fn change(name: &str, b: Vec<u8>, bad: &mut Vec<String>) {
     let Some(i) = (0..rows.len()).find(|i| rows[*i] < 900_000 && e.write(&mut l, *i, vec![(rows[*i], 0, "x".into())]).is_ok()) else { return };
     let row = rows[i];
     e.undo(&mut l, false);
-    let before = cells(&l);
+    // Not the one that is written: with a format of its own, it was there already.
+    let own = l.sheets[i].name.to_string();
+    let others = |v: Vec<(String, u32, u32, String, String)>| v.into_iter().filter(|c| (&c.0, c.1, c.2) != (&own, row, 0)).collect::<Vec<_>>();
+    let before = others(cells(&l));
     e.write(&mut l, i, vec![(row, 0, "new & <x>".into())]).unwrap();
+    let written = others(cells(&l));
     let saved = e.bytes(&l).unwrap_or_else(|x| panic!("{name}: {x}"));
     bad.extend(testdir::package::problems(&saved).into_iter().map(|x| format!("{name}: {x}")));
     let (after, _) = open(saved.clone()).unwrap();
@@ -48,7 +52,9 @@ fn change(name: &str, b: Vec<u8>, bad: &mut Vec<String>) {
         Some(c) if c.3 == "new & <x>" => {}
         c => bad.push(format!("{name}: the new cell is {c:?}")),
     }
-    for (a, b) in before.iter().zip(&now).filter(|(a, b)| a != b).take(3) {
+    // A formula that looks at the whole column counts it: what it gives is what was seen before saving.
+    let counted = |k: usize, a: &(String, u32, u32, String, String), b: &(String, u32, u32, String, String)| !a.3.is_empty() && a.3 == b.3 && a.3.starts_with('=') && written.get(k) == Some(b);
+    for (a, b) in before.iter().zip(&now).enumerate().filter(|(k, (a, b))| a != b && !counted(*k, a, b)).map(|x| x.1).take(3) {
         bad.push(format!("{name}: {a:?} is now {b:?}"));
     }
     if before.len() != now.len() {

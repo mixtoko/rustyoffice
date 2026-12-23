@@ -7,7 +7,7 @@ use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, form
 use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, local, Ev, Reader, Node};
 use ooxml::Error;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::io::{Cursor, Read, Write};
@@ -408,7 +408,7 @@ struct Sheet {
     /// The controls of its forms, and those that have been seen over the cells.
     forms: super::controls::Forms,
     controls: Vec<(Floating, ooxml::form_controls::Control)>,
-    /// The `extLst` with its sparklines.
+    /// The `extLst` with its sparklines and the conditions of its filter that Excel does not have.
     sparklines: String,
     multiple: super::data_tables::Found,
     /// This table is a scenario of the sheet before it.
@@ -2588,6 +2588,8 @@ impl Ods {
     /// The Excel tables and the filters of the sheets, from the database ranges.
     fn database_ranges(&mut self) {
         let mut columns_left = super::tables_kept::MAX_COLUMNS;
+        // What the conditions that Excel does not have may take in the book.
+        let (mut filters_left, mut cut) = (16 << 20, false);
         let shared = super::tables::by_number(&self.sst.mapping);
         let mut starts = std::collections::HashMap::new();
         for b in std::mem::take(&mut self.bases) {
@@ -2607,7 +2609,8 @@ impl Ods {
             let fits = (c1 - c0) < columns_left;
             if named && fits && self.sheets[h].tables.len() < 1000 {
                 columns_left -= c1 - c0 + 1;
-                let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
+                let end = if footer && f1 > f0 { f1 - 1 } else { f1 };
+                let (criteria, any) = b.child("filter").map(|f| filter_xml(f, (f0, c0, end, c1), &mut |c| self.x.filter_dxf(c), &mut filters_left)).unwrap_or_else(|| Some(Default::default())).unwrap_or_else(|| { cut = true; Default::default() });
                 let header = b.attr("contains-header") != Some("false");
                 let names = if header {
                     let d = &self.sheets[h].data;
@@ -2620,7 +2623,7 @@ impl Ods {
                 } else {
                     vec![]
                 };
-                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some(criteria.as_str()), &names, &kept, self.structured);
+                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some((criteria.as_str(), any.as_str())), &names, &kept, self.structured);
                 if self.structured {
                     self.tables_named.extend(kept.formulas().filter_map(super::tables_kept::named).flatten().map(str::to_lowercase));
                 }
@@ -2631,8 +2634,17 @@ impl Ods {
             if self.sheets[h].filter.is_some() {
                 continue;
             }
-            let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
+            let (criteria, any) = b.child("filter").map(|f| filter_xml(f, (f0, c0, f1, c1), &mut |c| self.x.filter_dxf(c), &mut filters_left)).unwrap_or_else(|| Some(Default::default())).unwrap_or_else(|| { cut = true; Default::default() });
+            if !any.is_empty() {
+                let list = &mut self.sheets[h].sparklines;
+                let inside = list.strip_suffix("</extLst>").unwrap_or("<extLst>");
+                *list = format!("{inside}{any}</extLst>");
+            }
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
+        }
+        drop(shared);
+        if cut {
+            self.warning(super::TOO_MANY_CONDITIONS);
         }
     }
     /// A formula that names tables, if it can be one.
@@ -3654,24 +3666,33 @@ fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
 /// The filter is a tree of `filter-and` and `filter-or`; Excel has AND across columns and, in
 /// one column, a list of values, two conditions joined by AND or OR, or the top N. The tree
 /// is flattened to OR of ANDs: what every branch has is ANDed, and if the branches differ by
-/// one condition each on the same column, that column is an OR.
-fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
-    let branches = branches(f, 0);
-    let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.all_items("filter-set-item").filter_map(|i| i.attr("value")).collect::<Vec<_>>().join("\u{1}");
+/// one condition each on the same column, that column is an OR. Any other one goes, branch by
+/// branch, to the extension that keeps them for the range `r` (the second text).
+/// `None`: there are too many.
+fn filter_xml(f: &Node, r: (u32, u32, u32, u32), dxf: &mut dyn FnMut(Option<&str>) -> u32, left: &mut usize) -> Option<(String, String)> {
+    let branches = asked(&branches(f, 0)?);
     // What each branch has of each column, and the different ones per column.
-    let mut cols: Vec<u32> = branches.iter().flatten().filter_map(|c| c.num::<u32>("field-number")).collect();
+    let mut cols: Vec<u32> = branches.iter().flatten().map(|c| c.col).collect();
     cols.light_sort();
     cols.dedup();
-    let parts: Vec<Vec<(Vec<String>, Vec<&Node>)>> = cols
+    let by_column: Vec<Vec<Asked>> = branches
+        .iter()
+        .map(|b| {
+            let mut b = b.clone();
+            b.light_sort_by_key(|c| c.col);
+            b
+        })
+        .collect();
+    let parts: Vec<Vec<(Vec<u32>, Vec<&Node>)>> = cols
         .iter()
         .map(|k| {
-            let mut v: Vec<(Vec<String>, Vec<&Node>)> = vec![];
-            for r in &branches {
-                let cs: Vec<&Node> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
-                let mut ks: Vec<String> = cs.iter().map(|c| key(c)).collect();
+            let mut v: Vec<(Vec<u32>, Vec<&Node>)> = vec![];
+            for b in &by_column {
+                let cs = &b[b.partition_point(|c| c.col < *k)..b.partition_point(|c| c.col <= *k)];
+                let mut ks: Vec<u32> = cs.iter().map(|c| c.what).collect();
                 ks.light_sort();
                 if !v.iter().any(|x| x.0 == ks) {
-                    v.push((ks, cs));
+                    v.push((ks, cs.iter().map(|c| c.node).collect()));
                 }
             }
             v
@@ -3684,25 +3705,89 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
         match p.as_slice() {
             [single] => by_col.push((*k, true, single.1.clone())),
             v if product == Some(branches.len()) && v.iter().all(|x| x.1.len() == 1) => by_col.push((*k, false, v.iter().map(|x| x.1[0]).collect())),
-            // Not something Excel can say: all its conditions ANDed, as before.
-            v => {
-                let mut every: Vec<&Node> = vec![];
-                for c in v.iter().flat_map(|x| x.1.iter().copied()) {
-                    if !every.iter().any(|x| key(x) == key(c)) {
-                        every.push(c);
-                    }
-                }
-                by_col.push((*k, true, every));
-            }
+            // Not something Excel can say.
+            _ => return split_xml(branches, r, dxf, left),
         }
     }
+    // Nor more than two conditions on a column, but for a list of values.
+    if by_col.iter().any(|(_, y, cs)| cs.len() > 2 && (*y || !is_list(cs))) {
+        return split_xml(branches, r, dxf, left);
+    }
+    Some((columns_xml(by_col, dxf), String::new()))
+}
+/// A condition of a branch: its column, and a number that is the same for those that ask the same.
+#[derive(Clone, Copy)]
+struct Asked<'a> {
+    col: u32,
+    what: u32,
+    node: &'a Node,
+}
+fn asked<'a>(branches: &[Vec<&'a Node>]) -> Vec<Vec<Asked<'a>>> {
+    let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).chain(c.all_items("filter-set-item").filter_map(|i| i.attr("value"))).collect::<Vec<_>>().join("\u{1}");
+    // The same node may be in many branches.
+    let mut texts: HashMap<String, u32> = HashMap::new();
+    let mut nodes: HashMap<*const Node, Option<(u32, u32)>> = HashMap::new();
+    let mut of = |c: &'a Node| {
+        let (col, what) = (*nodes.entry(c as *const Node).or_insert_with(|| {
+            let n = texts.len() as u32;
+            Some((c.num::<u32>("field-number")?, *texts.entry(key(c)).or_insert(n)))
+        }))?;
+        Some(Asked { col, what, node: c })
+    };
+    branches.iter().map(|b| b.iter().filter_map(|c| of(c)).collect()).collect()
+}
+/// Values of a column joined by OR.
+fn is_list(cs: &[&Node]) -> bool {
+    cs.iter().all(|c| matches!(c.attr("operator").unwrap_or("="), "=" | "empty") && !c.attr("value").unwrap_or("").contains(['*', '?']))
+}
+/// What all the branches ask of a column, as its filter, and the rest branch by branch.
+fn split_xml(mut branches: Vec<Vec<Asked>>, r: (u32, u32, u32, u32), dxf: &mut dyn FnMut(Option<&str>) -> u32, left: &mut usize) -> Option<(String, String)> {
+    let mut common: Vec<(u32, bool, Vec<&Node>)> = vec![];
+    if branches.len() > 1 {
+        let others: Vec<HashSet<(u32, u32)>> = branches[1..].iter().map(|b| b.iter().map(|c| (c.col, c.what)).collect()).collect();
+        let mut taken: HashMap<u32, u32> = HashMap::new();
+        for c in &branches[0] {
+            if !taken.contains_key(&c.col) && others.iter().all(|b| b.contains(&(c.col, c.what))) {
+                taken.insert(c.col, c.what);
+                common.push((c.col, true, vec![c.node]));
+            }
+        }
+        branches.iter_mut().for_each(|b| b.retain(|c| taken.get(&c.col) != Some(&c.what)));
+    }
+    // A branch that asks for nothing else lets the rest go.
+    let any = if branches.iter().any(Vec::is_empty) { String::new() } else { any_xml(&branches, r, dxf, *left)? };
+    *left -= any.len();
+    common.light_sort_by_key(|x| x.0);
+    Some((columns_xml(common, dxf), any))
+}
+/// Each branch as the filter it would be alone. `None`: they take more than what is `left`.
+fn any_xml(branches: &[Vec<Asked>], (f0, c0, f1, c1): (u32, u32, u32, u32), dxf: &mut dyn FnMut(Option<&str>) -> u32, left: usize) -> Option<String> {
+    let mut area = String::new();
+    cell(&mut area, f0, c0);
+    area.push(':');
+    cell(&mut area, f1, c1);
+    let mut o = format!("<ext uri=\"{0}\"><ro:any xmlns:ro=\"{0}\">", ooxml::FILTER_ANY);
+    for b in branches {
+        o.push_str(&format!("<autoFilter ref=\"{area}\">"));
+        for c in b {
+            o.push_str(&columns_xml(vec![(c.col, true, vec![c.node])], dxf));
+            if o.len() > left {
+                return None;
+            }
+        }
+        o.push_str("</autoFilter>");
+    }
+    o.push_str("</ro:any></ext>");
+    Some(o).filter(|o| o.len() <= left)
+}
+fn columns_xml(by_col: Vec<(u32, bool, Vec<&Node>)>, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
     let mut o = String::new();
     for (k, y, cs) in by_col {
         let op = cs[0].attr("operator").unwrap_or("=");
         let icon_set: Vec<&str> = cs[0].all_items("filter-set-item").filter_map(|i| i.attr("value")).collect();
         let empty = |c: &&Node| c.attr("operator") == Some("empty");
         // A list of values: a set, or equal conditions joined by OR.
-        let list = !icon_set.is_empty() || (cs.len() > 1 && !y && cs.iter().all(|c| matches!(c.attr("operator").unwrap_or("="), "=" | "empty") && !c.attr("value").unwrap_or("").contains(['*', '?'])));
+        let list = !icon_set.is_empty() || (cs.len() > 1 && !y && is_list(&cs));
         if op == "=" && list || (cs.len() > 1 && !y && cs.iter().any(empty) && list) {
             let mut vals: Vec<&str> = icon_set;
             if vals.is_empty() {
@@ -3768,31 +3853,49 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
     o
 }
 
-/// A filter tree as OR of ANDs of conditions. Bounded: past 64 branches, it stops expanding.
-fn branches(n: &Node, depth: u32) -> Vec<Vec<&Node>> {
+/// A filter tree as OR of ANDs of conditions. `None`: more branches, or conditions in them all, than
+/// anyone writes.
+fn branches(n: &Node, depth: u32) -> Option<Vec<Vec<&Node>>> {
     const MAX: usize = 64;
+    const MAX_CONDITIONS: usize = 1 << 16;
     if n.is("filter-condition") {
-        return vec![vec![n]];
+        return Some(vec![vec![n]]);
     }
     if depth > 16 {
-        return vec![];
+        return None;
     }
     let children = n.children.iter().filter(|h| h.is("filter-condition") || h.is("filter-and") || h.is("filter-or"));
     if n.is("filter-or") {
-        let mut v: Vec<Vec<&Node>> = children.flat_map(|h| branches(h, depth + 1)).collect();
-        v.truncate(MAX);
-        return v;
+        let mut v: Vec<Vec<&Node>> = vec![];
+        let mut conditions = 0;
+        for h in children {
+            let r = branches(h, depth + 1)?;
+            conditions += r.iter().map(Vec::len).sum::<usize>();
+            v.extend(r);
+            if v.len() > MAX || conditions > MAX_CONDITIONS {
+                return None;
+            }
+        }
+        return Some(v);
     }
     // `filter` and `filter-and`.
     let mut v: Vec<Vec<&Node>> = vec![vec![]];
+    let mut conditions = 0;
     for h in children {
-        let r = branches(h, depth + 1);
+        let mut r = branches(h, depth + 1)?;
         if r.is_empty() {
             continue;
         }
-        v = v.iter().flat_map(|a| r.iter().map(move |b| a.iter().chain(b).copied().collect())).take(MAX).collect();
+        conditions = conditions * r.len() + v.len() * r.iter().map(Vec::len).sum::<usize>();
+        if v.len() * r.len() > MAX || conditions > MAX_CONDITIONS {
+            return None;
+        }
+        match &mut r[..] {
+            [one] => v.iter_mut().for_each(|a| a.extend_from_slice(one)),
+            _ => v = v.iter().flat_map(|a| r.iter().map(move |b| a.iter().chain(b).copied().collect())).collect(),
+        }
     }
-    v
+    Some(v)
 }
 
 /// ODF validation to `dataValidation`.

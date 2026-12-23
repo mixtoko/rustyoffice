@@ -67,17 +67,23 @@ pub fn read(s: &str, text: &str, c: &Char) -> Vec<Run> {
 
 /// LibreOffice shows in the field of the slide's title the name of its page. The slides without a
 /// name of their own where that field is seen get that of their title; `ro:title` tells it apart.
+/// With sections all of them get one: LibreOffice finds the slides of each by their names, and one
+/// without is only found by a LibreOffice in the same language.
 pub fn name_by_title(p: &mut Pres) {
     let masters: Vec<bool> = p.masters.iter().map(|m| shows_name(&m.shapes)).collect();
     let mut used: HashSet<String> = p.slides.iter().filter_map(|l| l.name.clone()).collect();
-    for l in &mut p.slides {
+    let sections = p.slides.iter().any(|l| l.section.is_some());
+    for (k, l) in p.slides.iter_mut().enumerate() {
         let own = l.name.as_ref().is_some_and(|n| !super::read_odp::is_auto_name(n));
-        if own || !(shows_name(&l.shapes) || l.show_master_shapes && masters.get(l.master) == Some(&true)) {
+        if own || !(sections || shows_name(&l.shapes) || l.show_master_shapes && masters.get(l.master) == Some(&true)) {
             continue;
         }
         let title = l.shapes.iter().filter(|f| !f.empty && f.placeholder.is_some_and(|m| matches!(m.class, Class::Title | Class::CenteredTitle))).find_map(|f| f.text.as_ref());
         let words: Vec<String> = title.into_iter().flat_map(|t| &t.paragraphs).flat_map(|p| p.text().split_whitespace().map(String::from).collect::<Vec<_>>()).collect();
-        let title: String = words.join(" ").chars().take(MAX_NAME).collect();
+        let mut title: String = words.join(" ").chars().take(MAX_NAME).collect();
+        if sections && (title.is_empty() || super::read_odp::is_auto_name(&title)) {
+            title = format!("Slide {}", k + 1);
+        }
         if title.is_empty() || super::read_odp::is_auto_name(&title) {
             continue;
         }

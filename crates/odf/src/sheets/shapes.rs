@@ -43,7 +43,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
     let line = x.is("cxnSp") || straight;
     let fill = if none(sp) || line { None } else { solid(sp).or(gradient).or_else(|| of_style("fillRef")) };
     let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) };
-    let width = ln.and_then(|l| l.num::<f64>("w")).map_or(1., |w| w / EMU).clamp(0., 200.);
+    let width = ln.and_then(|l| l.num::<f64>("w")).map(|w| w / EMU).or_else(|| theme.line_width(x.path(&["style", "lnRef"])).map(f64::from)).unwrap_or(1.).clamp(0., 200.);
     let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
 
     let id = p.index;

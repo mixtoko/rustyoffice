@@ -4641,6 +4641,25 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Gorde irudi gisa…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Baldintzapeko formatu edo balidazio batzuk zati gehiegitan daude: ez dira gelaxkekin joan.
 {} con fórmula	{} formularekin
+menú::Sección	Atala
+Añadir una sección…	Gehitu atala…
+Sección nueva	Atal berria
+Sección predeterminada	Atal lehenetsia
+Sección sin título	Izenik gabeko atala
+ahí ya empieza una sección	hor hasten da jada atal bat
+esta diapositiva no está en ninguna sección	diapositiba hau ez dago inongo ataletan
+Subir la sección	Igo atala
+Bajar la sección	Jaitsi atala
+Quitar la sección sin sus diapositivas	Kendu atala, diapositibak utzi
+Eliminar la sección y sus diapositivas	Ezabatu atala eta bere diapositibak
+El filtro que hay no cabe aquí: al aceptar se cambia por este.	Dagoen iragazkia ez da hemen sartzen: onartzean honekin ordeztuko da.
+Elige al menos una columna y su condición	Aukeratu gutxienez zutabe bat eta haren baldintza
+Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excelek errenkada hauek ikusiko ditu, baina ez baldintzak: ez daki hainbat zutabe horrela lotzen
+Mostrar si	Erakutsi baldin
+Quitar todas las condiciones	Kendu baldintza guztiak
+Sigue también lo elegido en los botones de: {}.	Botoi hauetan aukeratutakoak ere balio du: {}.
+{} filas cumplen las condiciones	{} errenkadak betetzen dituzte baldintzak
+«Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	“Eta” “edo” baino lehenago doa: “A eta B, edo C” adierazpenak A eta B betetzen dituena eta C betetzen duena erakusten ditu.
 ya no se puede comprobar si el archivo original tenía algo más	jada ezin da egiaztatu jatorrizko fitxategiak beste ezer zuen
 Lo que estabas escribiendo	Idazten ari zinena
 No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Ez zenuen onartu, eta beraz ez dago dokumentuan. Kopiatu hemendik nahi baduzu.
