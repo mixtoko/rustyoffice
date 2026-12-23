@@ -146,11 +146,11 @@ fn to_limit(l: &Limit, typed: &str) -> Result<Limit, String> {
     if t.is_empty() {
         return Err("Falta un valor".into());
     }
-    // A formula where a number is asked for is one.
+    // The number may be calculated: it is still a percentage, if it was one.
     if l.kind == "formula" || t.starts_with('=') {
         let f = to_english(t.trim_start_matches('='))?;
         ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
-        return of("formula", f);
+        return of(&l.kind, f);
     }
     let n = number(t).ok_or("Escribe un número, o una fórmula que empiece por =")?;
     if l.kind != "num" && !(0. ..=100.).contains(&n) {
@@ -700,7 +700,10 @@ impl Content for CfRule {
                 }
             }
             Act::Choose(20, i) => self.deviations = (i as usize).min(3),
-            Act::Color(21, Some(c)) => self.whole_bar().negative = c,
+            Act::Color(21, Some(c)) => {
+                let b = self.whole_bar();
+                (b.negative, b.alike) = (c, false);
+            }
             Act::Choose(22, i) => self.whole_bar().place = PLACES[i as usize % PLACES.len()].1,
             Act::Color(23, Some(c)) => self.whole_bar().axis = c,
             Act::Toggle(24) => {
@@ -723,7 +726,12 @@ impl Content for CfRule {
                 }
             }
             Act::Toggle(12) => self.pct = !self.pct,
-            Act::Color(k @ 13..=15, Some(c)) => self.colors[(k - 13) as usize] = c,
+            Act::Color(k @ 13..=15, Some(c)) => {
+                self.colors[(k - 13) as usize] = c;
+                if let Some(b) = self.bar.as_mut().filter(|b| b.alike && k == 13) {
+                    b.negative = c;
+                }
+            }
             Act::Choose(16, i) => {
                 let n = self.count();
                 self.icons = i as usize % ICONS.len();
@@ -811,7 +819,9 @@ mod tests {
             }
         }
         let l = |kind: &str| Limit::new(kind, "");
-        assert_eq!(to_limit(&l("num"), "=A1*2").unwrap(), Limit::new("formula", "A1*2"));
+        for kind in ["num", "percent", "percentile", "formula"] {
+            assert_eq!(to_limit(&l(kind), "=A1*2").unwrap(), Limit::new(kind, "A1*2"));
+        }
         assert_eq!(to_limit(&l("max"), "tonterías").unwrap(), l("max"));
         for (kind, bad) in [("num", "hola"), ("percent", "101"), ("percentile", "-1"), ("formula", "=)("), ("num", "")] {
             assert!(to_limit(&l(kind), bad).is_err(), "{kind} {bad}");

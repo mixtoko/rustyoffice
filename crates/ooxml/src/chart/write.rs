@@ -58,12 +58,7 @@ pub fn fill_colors(g: &mut Chart) {
         let slices = q.kind.is_round() || q.vary && q.series.len() == 1 && !q.kind.is_line();
         for s in &mut q.series {
             if slices {
-                for k in 0..s.values.len().min(MAX_SLICES) {
-                    if !s.point_colors.iter().any(|p| p.0 == k) {
-                        s.point_colors.push((k, base.palette(k)));
-                    }
-                }
-                s.point_colors.light_sort_by_key(|p| p.0);
+                s.color_points((0..s.values.len().min(MAX_SLICES)).collect(), |k| base.palette(k));
             } else if s.color.is_none() {
                 s.color = Some(base.palette(i));
             }
@@ -294,16 +289,21 @@ pub(super) fn trend(t: &Trend, of: Option<Color>) -> String {
     o + "</c:trendline>"
 }
 
+/// The colour of the error bars that say none.
+pub(super) const ERROR_COLOR: Color = 0x595959;
+pub(super) fn error_sides(e: &ErrorBars) -> &'static str {
+    match (e.plus, e.minus) {
+        (true, false) => "plus",
+        (false, true) => "minus",
+        _ => "both",
+    }
+}
 pub(super) fn errors(e: &ErrorBars, kind: Kind) -> String {
     let mut o = String::from("<c:errBars>");
     if kind.is_xy() {
         let _ = write!(o, "<c:errDir val=\"{}\"/>", if e.horizontal { "x" } else { "y" });
     }
-    let sides = match (e.plus, e.minus) {
-        (true, false) => "plus",
-        (false, true) => "minus",
-        _ => "both",
-    };
+    let sides = error_sides(e);
     let (name, v) = match &e.size {
         ErrorSize::Fixed(v) => ("fixedVal", Some(*v)),
         ErrorSize::Percent(v) => ("percentage", Some(*v)),
@@ -321,7 +321,7 @@ pub(super) fn errors(e: &ErrorBars, kind: Kind) -> String {
     if let Some(v) = v {
         let _ = write!(o, "<c:val val=\"{v}\"/>");
     }
-    let _ = write!(o, "<c:spPr><a:ln w=\"9525\">{}</a:ln></c:spPr>", fill(e.color.unwrap_or(0x595959)));
+    let _ = write!(o, "<c:spPr><a:ln w=\"9525\">{}</a:ln></c:spPr>", fill(e.color.unwrap_or(ERROR_COLOR)));
     o + "</c:errBars>"
 }
 
@@ -334,8 +334,8 @@ pub(super) fn point(i: usize, s: &Series, kind: Kind) -> String {
     if let Some(e) = s.point_explosion.iter().find(|p| p.0 == i) {
         let _ = write!(o, "<c:explosion val=\"{}\"/>", e.1);
     }
-    if let Some((_, c)) = s.point_colors.iter().find(|p| p.0 == i) {
-        let c = fill(*c);
+    if let Some(c) = s.point_color(i) {
+        let c = fill(c);
         let _ = if kind.is_line() {
             write!(o, "<c:spPr><a:ln w=\"28575\" cap=\"rnd\">{c}<a:round/></a:ln></c:spPr>")
         } else if kind.is_round() {

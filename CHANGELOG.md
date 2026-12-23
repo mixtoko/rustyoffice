@@ -9,14 +9,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   includes them.
 - Conditional formatting: the limits of colour scales, data bars and icon sets can be chosen (lowest or highest value, number,
   percentage, percentile or formula). Data bars also have the colour of the negatives, the place and colour of the axis, a plain
-  fill and an option to hide the value, and rules by the average can count standard deviations. Editing a rule loses none of it.
+  fill and an option to hide the value, and rules by the average can count standard deviations. Editing a rule loses none of it, nor the
+  borders and the direction of the bars that Excel makes. Percentages and percentiles given by a formula work.
 - Sort by up to eight columns.
+- Charts of .xls files that include hidden cells keep doing it.
 
 ### Charts in every app
 - Axes: where their texts go, where they cross the other axis, tick marks, minor interval and colour of the line. An axis that
   crosses in the middle is drawn there, with its texts beside it.
 - Overlap of the bars, separator of the labels; name, colour, backward extension and intercept of trend lines; side, colour and
-  caps of error bars, and those of X in scatter charts.
+  caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
+- Changing the colour of the line of an axis keeps its width, dashes and arrows.
+- Charts with numbers close to the largest there is no longer close the program.
 
 ## [0.5.0-alpha] - 2026-12-23
 

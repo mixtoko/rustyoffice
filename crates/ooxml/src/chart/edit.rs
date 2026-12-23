@@ -375,11 +375,21 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
         }
     }
     if old.line != new.line {
-        let sp = have(m, e, "c:spPr", AXIS);
-        sp.remove("ln");
-        if let Some(l) = w::axis_line(new.line) {
-            let l = m.make(&l);
-            insert(sp, l, SHAPE);
+        // Its width, its dashes and its ends stay.
+        if new.line == AxisLine::Automatic {
+            if let Some(ln) = e.child_mut("spPr").and_then(|s| s.child_mut("ln")) {
+                FILLS.iter().for_each(|f| {
+                    ln.remove(f);
+                });
+            }
+        } else {
+            let sp = have(m, e, "c:spPr", AXIS);
+            let fresh = sp.child("ln").is_none();
+            let ln = have(m, sp, "a:ln", SHAPE);
+            if fresh {
+                ln.set_attr("w", "9525");
+            }
+            paint(m, ln, if let AxisLine::Color(c) = new.line { Some(c) } else { None }, LINE);
         }
     }
     if old.hidden != new.hidden {
@@ -634,8 +644,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
             replace(m, e, "trendline", new.trends.iter().map(|t| (w::trend(t, new.color), old.trends.iter().position(|o| o == t))).collect());
         }
         if old.errors != new.errors || moved && ka.is_xy() != kb.is_xy() {
-            let same = |x: &ErrorBars| old.errors.iter().position(|o| o == x && ka.is_xy() == kb.is_xy());
-            replace(m, e, "errBars", new.errors.iter().map(|x| (w::errors(x, kb), same(x))).collect());
+            error_bars(m, e, if ka.is_xy() == kb.is_xy() { &old.errors } else { &[] }, &new.errors, kb);
         }
     }
 }
@@ -649,6 +658,33 @@ fn relabel(m: &mut Maker, e: &mut Elem, s: Option<String>) {
     let Some(s) = s else { return };
     let x = m.make(&s);
     insert(e, x, SERIES);
+}
+const ERRORS: &[&str] = &["errDir", "errBarType", "errValType", "noEndCap", "plus", "minus", "val", "spPr", "extLst"];
+/// Those with the same size only change what is new: the sizes may come from cells.
+fn error_bars(m: &mut Maker, e: &mut Elem, old: &[ErrorBars], new: &[ErrorBars], kind: Kind) {
+    let had: Vec<Elem> = e.elems().filter(|x| x.is("errBars")).cloned().collect();
+    e.remove("errBars");
+    for x in new {
+        let same = old.iter().position(|o| (o.horizontal, &o.size) == (x.horizontal, &x.size));
+        let b = match same.and_then(|k| Some((had.get(k)?.clone(), &old[k]))) {
+            Some((mut b, o)) => {
+                if (o.plus, o.minus) != (x.plus, x.minus) {
+                    m.val(&mut b, "errBarType", Some(w::error_sides(x)), ERRORS);
+                }
+                if o.cap != x.cap {
+                    m.val(&mut b, "noEndCap", Some(if x.cap { "0" } else { "1" }), ERRORS);
+                }
+                if o.color != x.color {
+                    let sp = have(m, &mut b, "c:spPr", ERRORS);
+                    let ln = have(m, sp, "a:ln", SHAPE);
+                    paint(m, ln, Some(x.color.unwrap_or(w::ERROR_COLOR)), LINE);
+                }
+                b
+            }
+            None => m.make(&w::errors(x, kind)),
+        };
+        insert(e, b, SERIES);
+    }
 }
 /// All the children with that name: those that stay, as they were.
 fn replace(m: &mut Maker, e: &mut Elem, tag: &str, v: Vec<(String, Option<usize>)>) {

@@ -46,11 +46,7 @@ pub fn without(g: &mut Chart, gone: &Gone) {
             if !slices {
                 s.color = s.color.or(Some(palette.palette(i - 1)));
             } else if s.color.is_none() {
-                for k in (0..s.values.len()).filter(|k| !gone.get(*k).copied().unwrap_or(false)) {
-                    if !s.point_colors.iter().any(|p| p.0 == k) {
-                        s.point_colors.push((k, palette.palette(k)));
-                    }
-                }
+                s.color_points((0..s.values.len()).filter(|k| !gone.get(*k).copied().unwrap_or(false)).collect(), |k| palette.palette(k));
             }
             leave_out(s, gone);
             true
@@ -141,5 +137,19 @@ mod tests {
         assert_eq!((d.series().count(), d.groups[0].series[0].color), (1, color));
         g.hidden_cells = true;
         assert_eq!(l.drawn_chart(&g, 0).series().map(|s| s.values.len()).collect::<Vec<_>>(), [5, 5]);
+    }
+
+    #[test]
+    fn many_points_with_hidden_rows_do_not_take_long() {
+        let s = Series { values: vec![Some(1.); 20_000], ..Default::default() };
+        let mut g = Chart { groups: vec![Group { kind: Kind::Circular { stub: true }, series: vec![s; 64], ..Default::default() }], ..Default::default() };
+        let mut gone = vec![false; 20_000];
+        gone[0] = true;
+        let t = testdir::CpuTimer::start();
+        super::without(&mut g, &vec![Some(gone); 64]);
+        assert!(t.elapsed().as_millis() < 1500, "{:?}", t.elapsed());
+        let s = &g.groups[0].series[63];
+        assert_eq!((s.values.len(), s.point_colors.len(), s.point_colors[0]), (19_999, 19_999, (0, Chart::default().palette(1))));
+        assert!(s.point_colors.is_sorted_by_key(|p| p.0));
     }
 }

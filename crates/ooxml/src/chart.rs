@@ -170,6 +170,7 @@ pub struct ErrorBars {
 pub struct Series {
     pub name: String,
     pub color: Option<Color>,
+    /// In the order of the points: see `point_color`.
     pub point_colors: Vec<(usize, Color)>,
     pub categories: Vec<String>,
     pub xs: Vec<f64>,
@@ -196,6 +197,19 @@ pub struct Series {
     pub size_ref: Option<String>,
     /// Which series of the file this one is, counting all of them, to keep what it had.
     pub origin: Option<usize>,
+}
+impl Series {
+    /// The colour of its own of a point. There may be thousands of them, asked for one by one.
+    pub fn point_color(&self, i: usize) -> Option<Color> {
+        let k = self.point_colors.partition_point(|p| p.0 < i);
+        self.point_colors.get(k).filter(|p| p.0 == i).map(|p| p.1)
+    }
+    /// Gives a colour to those points that have none.
+    pub fn color_points(&mut self, mut points: Vec<usize>, color: impl Fn(usize) -> Color) {
+        points.retain(|k| self.point_color(*k).is_none());
+        self.point_colors.extend(points.into_iter().map(|k| (k, color(k))));
+        self.point_colors.light_sort_by_key(|p| p.0);
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Group {
@@ -729,7 +743,11 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             q.series.push(Series {
                 name: s.child("tx").map(name).unwrap_or_default(),
                 color,
-                point_colors: points_of("spPr").filter_map(|(i, p)| Some((i, color_of(Some(p), theme)?))).collect(),
+                point_colors: {
+                    let mut v: Vec<(usize, Color)> = points_of("spPr").filter_map(|(i, p)| Some((i, color_of(Some(p), theme)?))).collect();
+                    v.light_sort_by_key(|p| p.0);
+                    v
+                },
                 categories: s.child("cat").map(points).unwrap_or_default().into_iter().map(Option::unwrap_or_default).collect(),
                 xs: s
                     .child("xVal")

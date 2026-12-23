@@ -15,7 +15,7 @@ fn limits_through_ods() {
     let def = |kind: &str| Definition { kind: kind.into(), ..Default::default() };
     let v = vec![
         Definition { colors: vec![0xFF0000, 0xFFFF00, 0x00FF00], limits: vec![Limit::new("num", "5"), Limit::new("percentile", "40"), Limit::new("formula", "$A$4+1")], ..def("colorScale") },
-        Definition { colors: vec![0x638EC6], limits: vec![Limit::new("num", "-10"), Limit::new("percent", "90")], bar: Some(Bar { negative: 0x112233, axis: 0x445566, place: AxisPlace::Middle, gradient: false, length: [5., 80.] }), icon_only: true, ..def("dataBar") },
+        Definition { colors: vec![0x638EC6], limits: vec![Limit::new("num", "-10"), Limit::new("percent", "90")], bar: Some(Bar { negative: 0x112233, axis: 0x445566, place: AxisPlace::Middle, gradient: false, length: [5., 80.], ..Default::default() }), icon_only: true, ..def("dataBar") },
         Definition { colors: vec![0x638EC6], limits: vec![Limit::new("autoMin", ""), Limit::new("autoMax", "")], bar: Some(Bar::default()), ..def("dataBar") },
         Definition { icons: "3Flags".into(), limits: vec![Limit::new("percent", "0"), Limit::new("num", "20"), Limit { past: true, ..Limit::new("num", "30") }], ..def("iconSet") },
     ];

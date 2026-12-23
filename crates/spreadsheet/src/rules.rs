@@ -99,10 +99,37 @@ pub struct Bar {
     pub gradient: bool,
     /// Shortest and longest, as a percentage of the cell.
     pub length: [f64; 2],
+    /// The negatives are like the rest: their colour is that of the bar.
+    pub alike: bool,
+    /// What is not edited here, as it came: attributes, and the colours of the borders.
+    pub kept: [String; 3],
 }
 impl Default for Bar {
     fn default() -> Bar {
-        Bar { negative: 0xFF0000, axis: 0, place: AxisPlace::Automatic, gradient: true, length: [0., 100.] }
+        Bar { negative: 0xFF0000, axis: 0, place: AxisPlace::Automatic, gradient: true, length: [0., 100.], alike: false, kept: Default::default() }
+    }
+}
+impl Bar {
+    /// Takes from the twin of a bar what is not edited.
+    pub(crate) fn keep(&mut self, e: &Node) {
+        let mut all = String::new();
+        for k in ["border", "direction", "negativeBarBorderColorSameAsPositive"] {
+            if let Some(v) = e.attr(k) {
+                all += &format!(" {k}=\"{}\"", escape(v));
+            }
+        }
+        let color = |n: &str| {
+            let Some(c) = e.child(n) else { return String::new() };
+            let mut s = format!("<x14:{n}");
+            for k in ["auto", "indexed", "rgb", "theme", "tint"] {
+                if let Some(v) = c.attr(k) {
+                    s += &format!(" {k}=\"{}\"", escape(v));
+                }
+            }
+            s + "/>"
+        };
+        self.alike = e.attr("negativeBarColorSameAsPositive").is_some_and(|x| x == "1" || x == "true");
+        self.kept = [all, color("borderColor"), color("negativeBorderColor")];
     }
 }
 const X14: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
@@ -258,12 +285,17 @@ impl Definition {
         };
         let limits: String = self.limits(2).iter().map(Limit::xml_extended).collect();
         let shown = if self.icon_only { " showValue=\"0\"" } else { "" };
+        let [all, border, negative_border] = &b.kept;
+        let (alike, negative) = if b.alike && self.colors.first() == Some(&b.negative) {
+            (" negativeBarColorSameAsPositive=\"1\"", String::new())
+        } else {
+            ("", format!("<x14:negativeFillColor rgb=\"{}\"/>", rgb(b.negative)))
+        };
         Some(format!(
-            "<x14:conditionalFormatting xmlns:x14=\"{X14}\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar minLength=\"{}\" maxLength=\"{}\"{shown} gradient=\"{}\" axisPosition=\"{place}\">{limits}<x14:negativeFillColor rgb=\"{}\"/><x14:axisColor rgb=\"{}\"/></x14:dataBar></x14:cfRule><xm:sqref>{ranges}</xm:sqref></x14:conditionalFormatting>",
+            "<x14:conditionalFormatting xmlns:x14=\"{X14}\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar minLength=\"{}\" maxLength=\"{}\"{shown} gradient=\"{}\" axisPosition=\"{place}\"{alike}{all}>{limits}{border}{negative}{negative_border}<x14:axisColor rgb=\"{}\"/></x14:dataBar></x14:cfRule><xm:sqref>{ranges}</xm:sqref></x14:conditionalFormatting>",
             b.length[0].clamp(0., 100.) as u32,
             b.length[1].clamp(0., 100.) as u32,
             b.gradient as u8,
-            rgb(b.negative),
             rgb(b.axis)
         ))
     }
@@ -604,7 +636,7 @@ mod tests {
     fn limits_and_bars_write_and_read() {
         let (mut e, mut l) = workbook("");
         let def = |kind: &str| Definition { kind: kind.into(), ..Default::default() };
-        let bar = Bar { negative: 0x112233, axis: 0x445566, place: AxisPlace::Middle, gradient: false, length: [5., 80.] };
+        let bar = Bar { negative: 0x112233, axis: 0x445566, place: AxisPlace::Middle, gradient: false, length: [5., 80.], ..Default::default() };
         let v = vec![
             Definition { colors: vec![0xFF0000, 0x00FF00], limits: vec![Limit::new("num", "20"), Limit::new("formula", "$A$4&\"\"<\"x\"")], ..def("colorScale") },
             Definition { colors: vec![0x638EC6], limits: vec![Limit::new("num", "-10"), Limit::new("percentile", "90")], bar: Some(bar), icon_only: true, ..def("dataBar") },
@@ -704,5 +736,40 @@ mod tests {
         assert_ne!(check(&mut e, &l, "by a formula"), b);
         e.undo(&mut l, false);
         assert_eq!(check(&mut e, &l, "undone"), b);
+    }
+
+    #[test]
+    fn a_bar_keeps_what_is_not_edited() {
+        let twin = "<x14:cfRule type=\"dataBar\" id=\"{1}\"><x14:dataBar minLength=\"0\" maxLength=\"100\" border=\"1\" direction=\"rightToLeft\" negativeBarColorSameAsPositive=\"1\" negativeBarBorderColorSameAsPositive=\"0\"><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/><x14:borderColor rgb=\"FF010203\"/><x14:negativeBorderColor theme=\"4\"/><x14:axisColor rgb=\"FF000000\"/></x14:dataBar></x14:cfRule>";
+        let cf = format!("<conditionalFormatting sqref=\"A1:A6\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"{X14}\"><x14:id>{{1}}</x14:id></ext></extLst></cfRule></conditionalFormatting><extLst><ext uri=\"{EXTENSION}\" xmlns:x14=\"{X14}\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\">{twin}<xm:sqref>A1:A6</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>");
+        let (mut e, mut l) = workbook(&cf);
+        let mut d = l.sheets[0].conditional[0].def.clone();
+        d.icon_only = true;
+        let new = |d: &Definition| vec![NewRule { ranges: vec![Range::read("A1:A6").unwrap()], source: RuleSource::New(d.clone(), None) }];
+        e.conditional(&mut l, 0, new(&d)).unwrap();
+        let sheet = |e: &mut Editor, l: &Workbook| String::from_utf8(ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        let x = sheet(&mut e, &l);
+        for t in ["border=\"1\"", "direction=\"rightToLeft\"", "negativeBarColorSameAsPositive=\"1\"", "negativeBarBorderColorSameAsPositive=\"0\"", "<x14:borderColor rgb=\"FF010203\"/><x14:negativeBorderColor theme=\"4\"/>"] {
+            assert_eq!(x.matches(t).count(), 1, "{t}: {x}");
+        }
+        assert_eq!(reread(&mut e, &l).sheets[0].conditional[0].def, d);
+        // The negatives with a colour of their own are no longer like the rest.
+        let mut own = d.clone();
+        own.bar.as_mut().unwrap().negative = 0x445566;
+        e.conditional(&mut l, 0, new(&own)).unwrap();
+        let x = sheet(&mut e, &l);
+        assert!(x.contains("negativeFillColor rgb=\"FF445566\"") && !x.contains("negativeBarColorSameAsPositive=\"1\""), "{x}");
+        assert_eq!(reread(&mut e, &l).sheets[0].conditional[0].def.bar.as_ref().unwrap().negative, 0x445566);
+    }
+    #[test]
+    fn percentages_from_a_cell() {
+        let (mut e, mut l) = workbook("");
+        // A2 is 20: from 20 % on, which is 20, and from the percentile 20 on, which is also 20.
+        for kind in ["percent", "percentile"] {
+            let d = Definition { kind: "iconSet".into(), icons: "3Flags".into(), limits: vec![Limit::new("percent", "0"), Limit::new(kind, "$A$2"), Limit::new("max", "")], ..Default::default() };
+            e.conditional(&mut l, 0, vec![NewRule { ranges: vec![Range::read("A1:A6").unwrap()], source: RuleSource::New(d, None) }]).unwrap();
+            let icons: Vec<u8> = (0..6).map(|f| conditional::effect(&l, &l.sheets[0], f, 0).unwrap().icon.unwrap().1).collect();
+            assert_eq!(icons, [0, 1, 1, 1, 1, 2], "{kind}");
+        }
     }
 }

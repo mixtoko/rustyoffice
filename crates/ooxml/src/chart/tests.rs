@@ -352,3 +352,39 @@ fn letters_keep_what_they_had() {
     let r = edit::update(r.as_bytes(), &g, &theme).unwrap();
     assert_eq!(of(&r), g);
 }
+
+/// Changing one thing of an error bar or of the line of an axis leaves the rest of it.
+#[test]
+fn error_bars_from_cells_and_lines_with_a_style_keep_the_rest() {
+    let x = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:lineChart><c:grouping val="standard"/><c:ser><c:idx val="0"/><c:order val="0"/>
+    <c:errBars><c:errDir val="y"/><c:errBarType val="both"/><c:errValType val="cust"/><c:noEndCap val="0"/><c:plus><c:numRef><c:f>S!$C$1:$C$2</c:f></c:numRef></c:plus><c:minus><c:numRef><c:f>S!$D$1:$D$2</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:minus><c:spPr><a:ln w="31750"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr></c:errBars>
+    <c:val><c:numRef><c:f>S!$B$1:$B$2</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>4</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:lineChart>
+    <c:catAx><c:axId val="1"/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:axPos val="l"/><c:spPr><a:ln w="38100" cap="rnd"><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill><a:prstDash val="dash"/><a:headEnd type="oval"/><a:tailEnd type="triangle"/></a:ln></c:spPr><c:crossAx val="1"/></c:valAx></c:plotArea></c:chart></c:chartSpace>"#;
+    let old = parsed(x.as_bytes());
+    let change = |f: &dyn Fn(&mut Chart)| {
+        let mut n = old.clone();
+        f(&mut n);
+        let r = edit::update(x.as_bytes(), &n, &Theme::default()).unwrap();
+        (String::from_utf8(r.clone()).unwrap(), parsed(&r), n)
+    };
+    for k in 0..3 {
+        let (r, back, n) = change(&|g| {
+            let e = &mut g.groups[0].series[0].errors[0];
+            match k {
+                0 => e.color = Some(0xFF),
+                1 => (e.plus, e.minus) = (true, false),
+                _ => e.cap = false,
+            }
+        });
+        for t in ["<c:f>S!$C$1:$C$2</c:f>", "<c:f>S!$D$1:$D$2</c:f>", "w=\"31750\"", "<a:prstDash val=\"dash\"/>"] {
+            assert!(r.contains(t), "{k}: {t}: {r}");
+        }
+        assert_eq!(back.groups[0].series[0].errors, n.groups[0].series[0].errors, "{k}");
+    }
+    let ends = ["<a:prstDash val=\"dash\"/>", "<a:headEnd type=\"oval\"/>", "<a:tailEnd type=\"triangle\"/>", "w=\"38100\""];
+    for line in [AxisLine::Color(0x123456), AxisLine::None, AxisLine::Automatic] {
+        let (r, back, _) = change(&|g| g.y.line = line);
+        assert!(ends.iter().all(|t| r.contains(t)), "{line:?}: {r}");
+        assert_eq!(back.y.line, line);
+    }
+}

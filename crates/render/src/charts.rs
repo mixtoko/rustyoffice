@@ -136,7 +136,7 @@ impl D<'_> {
             Some(k) => k,
         };
         let m = s.marker.unwrap_or_default();
-        let color = s.point_colors.iter().find(|p| p.0 == i).map(|p| p.1).or(m.color).unwrap_or(color);
+        let color = s.point_color(i).or(m.color).unwrap_or(color);
         let k = m.size.unwrap_or(7.) * self.point() / 2.;
         let thin = (k * 0.35).max(0.8);
         let mut bars = |v: &[[f32; 4]]| v.iter().for_each(|b| self.line(x + b[0] * k, y + b[1] * k, x + b[2] * k, y + b[3] * k, thin, color));
@@ -258,8 +258,11 @@ pub fn scale(min: f64, max: f64, fixed: (Option<f64>, Option<f64>), marks: f64) 
     if b < 0. && (b - a) > -a * 0.16667 {
         b = 0.;
     }
-    a = fixed.0.unwrap_or(a);
-    b = fixed.1.unwrap_or(b);
+    // Far enough from the last number there is for what is between them, and the marks, to be one.
+    const FAR: f64 = f64::MAX / 1000.;
+    let near = |v: f64| v.clamp(-FAR, FAR);
+    a = near(fixed.0.unwrap_or(a));
+    b = near(fixed.1.unwrap_or(b));
     if b <= a {
         b = a + if a == 0. { 1. } else { a.abs() };
     }
@@ -453,7 +456,7 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
     if let Some(q) = circular {
         if let Some(s) = q.series.first() {
             for i in 0..num_cats(q).min(60) {
-                let c = s.point_colors.iter().find(|k| k.0 == i).map_or_else(|| g.palette(i), |k| k.1);
+                let c = s.point_color(i).unwrap_or_else(|| g.palette(i));
                 e.push((s.categories.get(i).cloned().unwrap_or_else(|| (i + 1).to_string()), Sample::Box(c)));
             }
         }
@@ -766,6 +769,35 @@ mod tests {
         for (stub, n) in [(true, 4), (false, 2)] {
             let g = Chart { groups: vec![Group { kind: Kind::Circular { stub }, ..q() }], ..Default::default() };
             assert_eq!(draw(&g, 0., 0., 400., 300., &mut f).iter().filter(|c| matches!(c, Command::Polygon { .. })).count(), n);
+        }
+    }
+    #[test]
+    fn many_coloured_points_do_not_take_long() {
+        let s = Series { values: vec![Some(1.); 20_000], point_colors: (0..20_000).map(|i| (i, i as Color)).collect(), ..Default::default() };
+        let mut f = Fonts::default();
+        for kind in [Kind::Circular { stub: true }, Kind::Bars { horizontal: false }] {
+            let g = Chart { groups: vec![Group { kind, series: vec![s.clone(); 24], ..Default::default() }], ..Default::default() };
+            let t = testdir::CpuTimer::start();
+            draw_new(&g, 0., 0., 400., 300., &mut f);
+            assert!(t.elapsed().as_millis() < 2500, "{kind:?} {:?}", t.elapsed());
+        }
+    }
+    #[test]
+    fn numbers_as_far_as_they_go() {
+        let far = f64::MAX * 0.9;
+        for (a, b) in [(-far, far), (-f64::MAX, f64::MAX), (0., f64::MAX), (-f64::MAX, 0.), (f64::MAX, f64::MAX)] {
+            for fixed in [(None, None), (Some(-far), Some(far)), (Some(far), None), (None, Some(-far))] {
+                let (x, y, p) = scale(a, b, fixed, 5.);
+                assert!(x < y && p > 0. && [x, y, p, y - x].iter().all(|v| v.is_finite()), "{a} {b} {fixed:?}: {x} {y} {p}");
+            }
+        }
+        let mut f = Fonts::default();
+        for kind in KINDS {
+            let s = Series { xs: vec![-far, far], values: vec![Some(-far), Some(far)], line: true, ..Default::default() };
+            for cross in [None, Some(0.)] {
+                let axis = Axis { cross, ..Default::default() };
+                draw_new(&Chart { groups: vec![Group { kind, series: vec![s.clone()], ..Default::default() }], x: axis.clone(), y: axis, ..Default::default() }, 0., 0., 400., 300., &mut f);
+            }
         }
     }
 }

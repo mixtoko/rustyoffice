@@ -795,6 +795,7 @@ impl ChartDialog {
             }
             3 => {
                 let log = Self::axis(g, self.axis).log.is_some();
+                let measured = self.axis > 0 || self.group().kind.is_xy();
                 let turn = within(A_TURN, -90., 90.)?;
                 let (min, max, step) = (within(A_MIN, f64::MIN, f64::MAX)?, within(A_MAX, f64::MIN, f64::MAX)?, within(A_STEP, 0., f64::MAX)?);
                 let (cross, minor) = (within(A_AT, f64::MIN, f64::MAX)?, within(A_MINOR_STEP, 0., f64::MAX)?);
@@ -810,8 +811,13 @@ impl ChartDialog {
                 a.max = max.unwrap_or(a.max);
                 a.step = step.unwrap_or(a.step).filter(|s| *s > 0.);
                 a.minor_step = minor.unwrap_or(a.minor_step).filter(|s| *s > 0.);
-                if matches!((a.step, a.minor_step), (Some(x), Some(y)) if y >= x) {
-                    return Err("El intervalo secundario tiene que ser menor que el principal".into());
+                // What the file already had is nobody's mistake, and in an axis of dates each one has its unit.
+                if measured && matches!((a.step, a.minor_step), (Some(x), Some(y)) if y >= x) {
+                    if minor.is_some() {
+                        return Err("El intervalo secundario tiene que ser menor que el principal".into());
+                    } else if step.is_some() {
+                        a.minor_step = None;
+                    }
                 }
                 a.cross = cross.unwrap_or(a.cross);
                 if matches!((a.min, a.max), (Some(x), Some(y)) if x >= y) {
@@ -1529,7 +1535,7 @@ impl ChartDialog {
         let mut points = vec![crate::lang::tr("Toda la serie").to_string()];
         points.extend((0..s.values.len().min(MAX_POINTS)).map(|i| s.categories.get(i).filter(|c| !c.trim().is_empty()).map_or_else(|| trf!("Punto {}", i + 1), |c| c.chars().take(60).collect())));
         let color = match self.point.checked_sub(1) {
-            Some(p) => s.point_colors.iter().find(|x| x.0 == p).map(|x| x.1).or(if q.vary { Some(self.g.palette(p)) } else { s.color.or(Some(self.g.palette(self.series))) }),
+            Some(p) => s.point_color(p).or(if q.vary { Some(self.g.palette(p)) } else { s.color.or(Some(self.g.palette(self.series))) }),
             None if q.vary && q.kind.is_round() => s.color,
             None => s.color.or(Some(self.g.palette(self.series))),
         };

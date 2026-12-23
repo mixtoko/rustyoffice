@@ -635,4 +635,32 @@ mod tests {
         assert_eq!(column_names(&l, &h, r, true), ["Nombre", "Edad"]);
         assert_eq!(data_range(&h, Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 }, (0, 1)), Range::read("B1:B7").unwrap());
     }
+
+    #[test]
+    fn sorted_by_more_than_three_columns() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("a\tb\tc\td\te\n1\t1\t1\t2\t1\n1\t1\t1\t1\t1\n1\t1\t1\t1\t2\n0\t9\t9\t9\t9\n");
+        b.paint();
+        let act = |b: &mut crate::ui::tests::Bench, a: Act| {
+            b.app.dialog_action(a);
+            b.paint();
+        };
+        let all = |b: &mut crate::ui::tests::Bench| {
+            let v = b.app.sheet_view().unwrap();
+            (1..5).map(|f| (0..5).map(|c| v.workbook.visible(&v.workbook.sheets[0], f, c)).collect::<String>()).collect::<Vec<_>>()
+        };
+        let before = all(&mut b);
+        act(&mut b, Act::Open(Open::Sort));
+        for k in 0..5u8 {
+            // The first list has no "none".
+            act(&mut b, Act::Choose(SORT_KEY + 2 * k, k as u16 + (k > 0) as u16));
+        }
+        act(&mut b, Act::Choose(SORT_KEY + 1 + 2 * 4, 1));
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.is_none());
+        assert_eq!(all(&mut b), ["09999", "11112", "11111", "11121"]);
+        b.app.make(Action::Undo);
+        assert_eq!(all(&mut b), before);
+    }
 }

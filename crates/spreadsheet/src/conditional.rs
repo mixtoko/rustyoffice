@@ -20,6 +20,9 @@ enum Threshold {
     Num(f64),
     Pct(f64),
     Percentile(f64),
+    /// The same two, with a number that is calculated.
+    PctOf(Expr),
+    PercentileOf(Expr),
     Formula(Expr),
 }
 #[derive(Clone, Debug)]
@@ -124,8 +127,14 @@ fn threshold(c: &Node) -> Option<Threshold> {
         "max" => Threshold::Max,
         "autoMin" => Threshold::AutoMin,
         "autoMax" => Threshold::AutoMax,
-        "percent" => Threshold::Pct(num.ok()?),
-        "percentile" => Threshold::Percentile(num.ok()?),
+        "percent" => match num {
+            Ok(x) => Threshold::Pct(x),
+            Err(_) => Threshold::PctOf(compile(t)?),
+        },
+        "percentile" => match num {
+            Ok(x) => Threshold::Percentile(x),
+            Err(_) => Threshold::PercentileOf(compile(t)?),
+        },
         _ => match num {
             Ok(x) => Threshold::Num(x),
             Err(_) => Threshold::Formula(compile(t)?),
@@ -169,7 +178,9 @@ pub fn extended(ext: &Node, rules: &mut [CfRule], color: &dyn Fn(&Node) -> Optio
             Axis::Middle => AxisPlace::Middle,
             Axis::Automatic => AxisPlace::Automatic,
         };
-        r.def.bar = Some(crate::rules::Bar { negative: b.negative, axis: b.axis, place, gradient: b.gradient, length: b.length.map(|v| (v * 100.).round()) });
+        let mut bar = crate::rules::Bar { negative: b.negative, axis: b.axis, place, gradient: b.gradient, length: b.length.map(|v| (v * 100.).round()), ..Default::default() };
+        bar.keep(e);
+        r.def.bar = Some(bar);
     }
 }
 fn lengths(e: &Node) -> [f64; 2] {
@@ -345,6 +356,8 @@ impl CfRule {
                 let y = |i: usize| o.get(i).or(o.last()).copied().unwrap_or(0.);
                 y(i) + (y(i + 1) - y(i)) * f
             }
+            Threshold::PctOf(e) => self.threshold(&Threshold::Pct(x.eval(e).num().unwrap_or(0.)), r, x),
+            Threshold::PercentileOf(e) => self.threshold(&Threshold::Percentile(x.eval(e).num().unwrap_or(0.)), r, x),
             Threshold::Formula(e) => x.eval(e).num().unwrap_or(0.),
         }
     }

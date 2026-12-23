@@ -445,8 +445,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             let c = color_of(g, s, first + on);
             let v = &data[gi][on];
             let own_color = |i: usize| {
-                let k = s.point_colors.iter().find(|x| x.0 == i).map(|x| x.1);
-                k.unwrap_or_else(|| if q.vary && q.series.len() == 1 && s.color.is_none() { g.palette(i) } else { c })
+                s.point_color(i).unwrap_or_else(|| if q.vary && q.series.len() == 1 && s.color.is_none() { g.palette(i) } else { c })
             };
             // Where the labels and the error bars of each point go: along, and from where to where.
             let mut tops: Vec<(usize, f32, f32, f32)> = vec![];

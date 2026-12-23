@@ -386,3 +386,48 @@ fn the_rarer_options_and_the_hidden_rows() {
     b.app.make(Action::Redo);
     check(&drawings(&mut b)[0]);
 }
+
+#[test]
+fn a_minor_step_that_was_not_touched_does_not_stop_anybody() {
+    use std::sync::Arc;
+    let open = |x: (f64, f64), y: (f64, f64)| {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("mes\ta\nene\t1\nfeb\t2\n");
+        b.app.make(Action::Chart(0));
+        b.paint();
+        let v = b.app.sheet_view().unwrap();
+        for o in &mut Arc::make_mut(&mut v.workbook.sheets[0]).objects {
+            if let Object::Chart(g) = &mut o.content {
+                let g = Arc::make_mut(g);
+                (g.x.step, g.x.minor_step) = (Some(x.0), Some(x.1));
+                (g.y.step, g.y.minor_step) = (Some(y.0), Some(y.1));
+            }
+        }
+        act(&mut b, Act::Open(Open::Chart));
+        act(&mut b, Act::Choose(TAB, 3));
+        b
+    };
+    // An axis of dates, by months with marks by weeks, and one with both the same.
+    let mut b = open((1., 7.), (2., 2.));
+    write(&mut b, A_TITLE, "Meses");
+    act(&mut b, Act::Choose(AXIS, 1));
+    no_note(&b);
+    write(&mut b, A_TITLE, "Euros");
+    act(&mut b, Act::Choose(TAB, 2));
+    no_note(&b);
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    assert_eq!(drawings(&mut b)[0].y.title.as_deref(), Some("Euros"));
+    // Only the main one changes: the other one, which no longer suits, goes back to automatic.
+    let mut b = open((1., 7.), (5., 1.));
+    act(&mut b, Act::Choose(AXIS, 1));
+    write(&mut b, A_STEP, "0,5");
+    act(&mut b, Act::Button(A_MORE));
+    no_note(&b);
+    assert_eq!(dialog(&b).text(A_MINOR_STEP), "");
+    // Typed too big, it is said.
+    write(&mut b, A_MINOR_STEP, "3");
+    act(&mut b, Act::Accept);
+    assert!(dialog(&b).note.is_some());
+}
