@@ -601,6 +601,45 @@ impl State<'_> {
                 }
                 s.push_str("Q\n");
             }
+            Some(Paint::Rectangular { m, focus, stops }) if !stops.is_empty() => {
+                s.push_str("q ");
+                path(s);
+                s.push_str("W* n ");
+                let same = stops.iter().all(|q| q.2 == stops[0].2);
+                let bands = if same { 1 } else { 16 };
+                let opaque = same && stops[0].2 >= 1.;
+                let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
+                for i in 0..bands {
+                    let (t0, t1) = (i as f32 / bands as f32, (i + 1) as f32 / bands as f32);
+                    if i == 0 && focus[2] > focus[0] && focus[3] > focus[1] {
+                        // Inside, all of the first colour.
+                        let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
+                        s.push_str("q ");
+                        overlay(s, stops[0].2);
+                        paint_at(s, stops[0].1, false, self.w.grey);
+                        s.push(' ');
+                        for (k, q) in [at(focus[0], focus[1]), at(focus[2], focus[1]), at(focus[2], focus[3]), at(focus[0], focus[3])].into_iter().enumerate() {
+                            digits(s, &[q.0, q.1]);
+                            s.push_str(if k == 0 { "m " } else { "l " });
+                        }
+                        s.push_str("f Q ");
+                    }
+                    let function = self.function(stops);
+                    for (v, a, b) in Paint::sides(m, focus, t0, t1, opaque) {
+                        let o = self.w.object(&format!("<</ShadingType 2/ColorSpace/{space}/Coords[{} {} {} {}]/Function {function}/Extend[true true]>>", n(a.0), n(h - a.1), n(b.0), n(h - b.1)));
+                        shadows.push(o);
+                        s.push_str("q ");
+                        for (k, q) in v.iter().enumerate() {
+                            digits(s, &[q.0, h - q.1]);
+                            s.push_str(if k == 0 { "m " } else { "l " });
+                        }
+                        s.push_str("W n ");
+                        overlay(s, render::figure::color_at(stops, (t0 + t1) / 2.).1);
+                        let _ = write!(s, "/S{o} sh Q ");
+                    }
+                }
+                s.push_str("Q\n");
+            }
             Some(Paint::Image { data, clip, m, alpha, look }) => {
                 let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
                 let r = clip.map(|v| v.clamp(0., 0.99));

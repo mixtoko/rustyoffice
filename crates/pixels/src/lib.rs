@@ -316,6 +316,25 @@ impl<'a> Canvas<'a> {
             *d = blend(*d, c, cover_buf * a >> 8);
         });
     }
+    /// The same, from the rectangle `focus` of the unit square out to the sides of that square,
+    /// which `m` takes to its place.
+    pub fn cover_rectangular(&mut self, c: &[&[(f32, f32)]], table: &[(Color, u32)], m: &[f32; 6], focus: &[f32; 4]) {
+        let det = m[0] * m[3] - m[1] * m[2];
+        if det == 0. || !det.is_finite() {
+            return;
+        }
+        let [l, t, r, b] = *focus;
+        // On the way to each side; nothing towards a side the rectangle is already at.
+        let q = [l, t, 1. - r, 1. - b].map(|w| if w > 1e-4 { 255. / w } else { 0. });
+        self.cover(c, false, |x, y, d, cover_buf| {
+            let (px, py) = (x as f32 + 0.5 - m[4], y as f32 + 0.5 - m[5]);
+            let u = (px * m[3] - py * m[2]) / det;
+            let v = (py * m[0] - px * m[1]) / det;
+            let k = ((l - u) * q[0]).max((t - v) * q[1]).max((u - r) * q[2]).max((v - b) * q[3]);
+            let (c, a) = table[k.clamp(0., 255.) as usize];
+            *d = blend(*d, c, cover_buf * a >> 8);
+        });
+    }
     /// Fills with a picture at `k` of 256, placed by the matrix `m`; without one, with grey.
     pub fn cover_picture(&mut self, c: &[&[(f32, f32)]], im: Option<&Scaled>, m: &[f32; 6], k: u32) {
         let det = m[0] * m[3] - m[1] * m[2];

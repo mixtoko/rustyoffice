@@ -41,7 +41,6 @@ mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
 mod expand;
 use crate::NotesPage;
-pub(crate) use insert::date_field;
 pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide, FIXED};
@@ -73,6 +72,7 @@ mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
+pub(crate) use footer::civil;
 pub use footer::{today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
 

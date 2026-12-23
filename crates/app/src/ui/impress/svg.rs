@@ -128,6 +128,28 @@ pub(super) fn from_page(p: &Page) -> String {
                         s.push_str("</radialGradient></defs>\n");
                         format!("url(#{i})")
                     }
+                    Some(Paint::Rectangular { m, focus, stops }) => {
+                        // SVG has none: a straight one towards each side, cut by the outline.
+                        let i = id();
+                        let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><path clip-rule=\"evenodd\" d=\"{}\"/></clipPath></defs><g clip-path=\"url(#{i})\">", path(f));
+                        let opaque = stops.iter().all(|q| q.2 >= 1.);
+                        let quad = |v: [(f32, f32); 4]| v.map(|p| format!("{},{}", n(p.0), n(p.1))).join(" ");
+                        if let Some((_, c, al)) = stops.first() {
+                            let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+                            let [l, t, r, b] = *focus;
+                            let _ = writeln!(s, "<polygon points=\"{}\" fill=\"{}\" fill-opacity=\"{}\"/>", quad([at(l, t), at(r, t), at(r, b), at(l, b)]), color(*c), n(*al));
+                        }
+                        for (v, a, b) in Paint::sides(m, focus, 0., 1., opaque) {
+                            let i = id();
+                            let _ = write!(s, "<defs><linearGradient id=\"{i}\" gradientUnits=\"userSpaceOnUse\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\">", n(a.0), n(a.1), n(b.0), n(b.1));
+                            for (t, c, al) in stops {
+                                let _ = write!(s, "<stop offset=\"{}\" stop-color=\"{}\" stop-opacity=\"{}\"/>", n(*t), color(*c), n(*al));
+                            }
+                            let _ = writeln!(s, "</linearGradient></defs><polygon points=\"{}\" fill=\"url(#{i})\"/>", quad(v));
+                        }
+                        s.push_str("</g>\n");
+                        "none".to_string()
+                    }
                     Some(Paint::Image { data, clip: r, m, alpha, look }) => {
                         let data = &adjusted(data, looks.allows(data, *look));
                         // The image clipped by the outline; what is cropped lies out of it.
