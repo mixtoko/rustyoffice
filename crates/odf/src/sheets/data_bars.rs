@@ -44,6 +44,24 @@ pub fn x14(c: &Node, id: &str, sqref: &str) -> String {
     let _ = write!(o, "</x14:dataBar></x14:cfRule><xm:sqref>{sqref}</xm:sqref></x14:conditionalFormatting>");
     o
 }
+/// A rule with the icons that only the extension of the sheet can have. `at`: its number and priority.
+pub fn x14_icons(c: &Node, set: &str, more: &str, at: (usize, usize), sqref: &str) -> String {
+    let mut o = format!(
+        "<x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"{}\" id=\"{{00000000-0000-4000-8000-{:012X}}}\"><x14:iconSet iconSet=\"{set}\"{more}>",
+        at.1, at.0
+    );
+    for e in c.all_items("formatting-entry").take(5) {
+        let v = e.attr("value").unwrap_or("0");
+        let kind = match e.attr("type").unwrap_or("") {
+            t @ ("percent" | "percentile" | "formula") => t,
+            _ => "num",
+        };
+        let v = if kind == "formula" { formulas::to_excel(&format!("of:={v}")).unwrap_or_else(|_| "0".into()) } else { v.to_string() };
+        let _ = write!(o, "<x14:cfvo type=\"{kind}\"{}><xm:f>{}</xm:f></x14:cfvo>", if e.attr("gte") == Some("false") { " gte=\"0\"" } else { "" }, escaped(&v));
+    }
+    let _ = write!(o, "</x14:iconSet></x14:cfRule><xm:sqref>{sqref}</xm:sqref></x14:conditionalFormatting>");
+    o
+}
 /// The `extLst` of a sheet with its twin rules and what it had already.
 pub fn ext_list(rules: &str, other: &str) -> String {
     if rules.is_empty() {
@@ -86,6 +104,9 @@ pub fn odf(rule: &Node, bar: &Node, ext: Option<&Node>, color: &dyn Fn(&Node) ->
     }
     if e.attr("gradient").is_some_and(|v| v == "0" || v == "false") {
         o.push_str(" calcext:gradient=\"false\"");
+    }
+    if bar.attr("showValue").is_some_and(|v| v == "0" || v == "false") {
+        o.push_str(" calcext:show-value=\"false\"");
     }
     o.push('>');
     for v in e.all_items("cfvo").take(2) {

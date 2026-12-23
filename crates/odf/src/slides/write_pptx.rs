@@ -3,7 +3,7 @@ use super::dom::Xml;
 use super::model::*;
 use super::Zip;
 use ooxml::theme::Theme;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
@@ -179,15 +179,13 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
-    let (core, own) = super::properties::to_pptx(HEADER, p);
-    let mut own_rel = String::new();
-    if let Some(x) = own {
-        s.part(ooxml::custom::PART, Some(ooxml::custom::CONTENT_TYPE), &x)?;
-        own_rel = format!("<Relationship Id=\"rId4\" Type=\"{}\" Target=\"{}\"/>", ooxml::custom::REL, ooxml::custom::PART);
+    let mut own_rels = String::new();
+    for (k, (path, kind, rel, x)) in p.about.parts().into_iter().enumerate() {
+        s.part(path, Some(kind), &x)?;
+        let _ = write!(own_rels, "<Relationship Id=\"rId{}\" Type=\"{rel}\" Target=\"{path}\"/>", k + 3);
     }
-    s.part("docProps/core.xml", Some("application/vnd.openxmlformats-package.core-properties+xml"), &core)?;
     s.part("docProps/app.xml", Some("application/vnd.openxmlformats-officedocument.extended-properties+xml"), &format!("{HEADER}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>RustyOffice</Application><Slides>{}</Slides></Properties>", p.slides.len()))?;
-    s.part("_rels/.rels", None, &format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"ppt/presentation.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"{REL}/extended-properties\" Target=\"docProps/app.xml\"/>{own_rel}</Relationships>"))?;
+    s.part("_rels/.rels", None, &format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"ppt/presentation.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/extended-properties\" Target=\"docProps/app.xml\"/>{own_rels}</Relationships>"))?;
     let mut ct = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
     if p.charts.iter().any(|c| c.book.is_some()) {
         ct += crate::chart::BOOK_TYPE;
@@ -231,6 +229,8 @@ struct Ctx<'m> {
     ids: HashMap<u32, u32>,
     /// Clips of the slide that say how they play, by their id in the file.
     clips: Vec<(u32, super::media::Clip)>,
+    /// Shapes with text, by model id: the effects on them go in the build list.
+    texts: HashSet<u32>,
     /// Site in the file of each connection (shape and point), when it is not the same number.
     sites: HashMap<(u32, u32), u32>,
     used: std::collections::HashSet<u32>,
@@ -243,7 +243,7 @@ struct Ctx<'m> {
 }
 impl Ctx<'_> {
     fn new<'m>(rels: Rels, media: &'m [String]) -> Ctx<'m> {
-        Ctx { rels, media, id: 1, ids: HashMap::new(), clips: vec![], sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
+        Ctx { rels, media, id: 1, ids: HashMap::new(), clips: vec![], texts: HashSet::new(), sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
     }
     fn next(&mut self) -> String {
         self.id += 1;
@@ -484,7 +484,8 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
     }
     let ids = std::mem::take(&mut ctx.ids);
     let clips = std::mem::take(&mut ctx.clips);
-    x.0 += &super::animations::to_pptx(&l.animations, &clips, &ids, &mut |m| ctx.sound(m));
+    let texts = std::mem::take(&mut ctx.texts);
+    x.0 += &super::animations::to_pptx(&l.animations, &clips, (&ids, &texts), &mut |m| ctx.sound(m));
     ctx.ids = ids;
     x.raw("</p:sld>");
     x.0
@@ -524,7 +525,7 @@ fn notes(l: &Slide, p: &Pres, rels: &mut Rels) -> String {
     shape(&mut x, &m, &mut ctx, Role::Layout);
     let mut n = new_placeholder(Class::Notes, Rect::default());
     n.empty = false;
-    n.text = Some(Body { paragraphs: l.notes.clone(), ..Default::default() });
+    n.text = Some(Box::new(Body { paragraphs: l.notes.clone(), ..Default::default() }));
     shape(&mut x, &n, &mut ctx, Role::Layout);
     *rels = ctx.rels;
     x.raw("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>");
@@ -706,7 +707,7 @@ fn outline(x: &mut Xml, f: &Shape) {
         _ => {
             let begin = x.0.len();
             geometry(x, &f.kind);
-            if let (Kind::Custom(_), Some([l, t, r, b])) = (&f.kind, f.area) {
+            if let (Kind::Custom(_), Some(&[l, t, r, b])) = (&f.kind, f.area.as_deref()) {
                 let v = [("wa", "w", l), ("ha", "h", t), ("we", "w", 1. - r), ("he", "h", 1. - b)].map(|(n, of, v)| format!("<a:gd name=\"{n}\" fmla=\"*/ {of} {} 100000\"/>", (v * 100_000.).round() as i64)).concat();
                 let area = x.0.split_off(begin).replacen("<a:gdLst/>", &format!("<a:gdLst>{v}</a:gdLst>"), 1).replacen("<a:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/>", "<a:rect l=\"wa\" t=\"ha\" r=\"we\" b=\"he\"/>", 1);
                 x.0 += &area;
@@ -905,6 +906,9 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                     x.raw("</p:txBody>");
                 }
                 _ => {}
+            }
+            if let Some(k) = f.id.filter(|_| x.0.ends_with("</p:txBody>")) {
+                ctx.texts.insert(k);
             }
             x.raw("</p:sp>");
         }

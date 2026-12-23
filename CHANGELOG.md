@@ -94,6 +94,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
+- Check boxes, option buttons, lists, bars and buttons over the cells are drawn and printed, and a click on a check box or an option changes its cell. Buttons run nothing: macros are never run. Kept in XLSX and ODS.
 - Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
 - Dates and amounts filled with Fill > Series, Ctrl+D, Ctrl+J or Ctrl and the handle widen their column, as those of the handle did, and do not come out as ####.
 - Charts of columns that are not together, chosen with Ctrl, as long as they have the same rows; the box with the name of the cell also takes several ranges («A1:A9;D1:D9»).
@@ -153,7 +154,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The print and PDF dialogs fit a sheet to the width of a page or to one page, and turning the paper shares the cells out again.
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
+- ODS and XLSX keep between them the margins of sheets without header or footer (they went to 0.3 inches at the top and bottom), the letters, colours and file name of headers and footers, the title, author and other data of the document, hairlines, cells filled by repeating their text, and conditional formats of the newer Excel kinds, with their icons hidden, reversed or in stars.
+
 ### RustyWriter
+- A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.
+- DOCX, ODT and RTF keep more of each other: uncommon underlines and list numbers, emphasis marks, embossed and boxed letters, the look of the number of a list, the data of the document and the fields that show it, mirrored margins and gutters, what the old form fields ask, and shapes and pictures that are turned and flipped. What a format has no place for is said on saving. Citations read in LibreOffice as they do here.
 - What is typed in a document that was just opened goes in where the text begins, and Ctrl+End to its end: it was lost without a click first.
 - What is written after a check box of a form keeps the font of the text.
 - Table styles (Table > Table Style): those the document brings and 30 of Word's, in the colours of its theme, chosen from a sample, with header row, total row, first and last column and bands. Rows added later get the look of their place. They are saved in DOCX as real styles, and in ODT as the look of each cell. They replace AutoFormat.

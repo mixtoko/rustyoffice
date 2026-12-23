@@ -9,6 +9,9 @@ mod formulas;
 mod frames;
 mod forms;
 mod indents;
+mod looks;
+mod marks;
+pub(crate) mod properties;
 mod model;
 mod named_sections;
 pub(crate) mod odt_write;
@@ -16,7 +19,7 @@ mod references;
 mod rtf_write;
 mod odt_read;
 mod typography;
-pub(crate) mod user_fields;
+mod user_fields;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -31,6 +34,8 @@ mod tests_typography;
 mod tests_indents;
 #[cfg(test)]
 mod tests_shapes;
+#[cfg(test)]
+mod tests_roundtrip;
 #[cfg(test)]
 mod tests_sections;
 #[cfg(test)]
@@ -54,6 +59,7 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let mut doc = docx_read::read(ooxml)?;
+    doc.fit_odf();
     let bytes = odt_write::write(&doc)?;
     let roundtrip = odt_read::read(&bytes).map_err(|e| format!("El ODT escrito no se puede releer: {e}"))?;
     let (before, after) = (doc.shapes(), roundtrip.shapes());
@@ -66,6 +72,7 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     Ok(Converted { bytes, warnings: doc.warnings })
 }
 
+pub use looks::rtf_number;
 pub use rtf_write::language_of;
 
 /// Paints a chart, at that size in points, as a PNG.

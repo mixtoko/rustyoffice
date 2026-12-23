@@ -218,6 +218,9 @@ impl App {
     /// What can be clicked of the slicers in view.
     pub(super) fn slicer_areas(&mut self) {
         let Some(v) = self.sheet_view() else { return };
+        let controls = v.control_spots();
+        self.areas.extend(controls.into_iter().map(|(c, k)| (c, Action::Data(data::DataAction::Tool(Tool::Control(k as u16))))));
+        let Some(v) = self.sheet_view() else { return };
         let list = v.slicer_spots();
         let cmd = |t| Action::Data(data::DataAction::Tool(t));
         for (i, s) in list {
@@ -295,6 +298,14 @@ impl App {
     pub(super) fn time_level(&mut self, i: usize, k: u8) {
         let Some(level) = ::spreadsheet::timelines::LEVELS.get(k as usize) else { return };
         self.edit(|e, v| e.time_level(&mut v.workbook, v.idx, i, *level));
+    }
+    /// A click on a control of the sheet.
+    pub(super) fn press_control(&mut self, k: usize) {
+        let Some(v) = self.sheet_view() else { return };
+        if v.sheet().and_then(|h| Some(h.controls.get(k)?.kind)) == Some(::spreadsheet::controls::Kind::Button) {
+            return self.notify("RustyOffice no ejecuta macros: este botón no hace nada");
+        }
+        self.edit(|e, v| e.press_control(&mut v.workbook, v.idx, k));
     }
     /// A button of a slicer: only it or, with Ctrl, it as well.
     pub(super) fn slicer_click(&mut self, i: usize, n: usize) {

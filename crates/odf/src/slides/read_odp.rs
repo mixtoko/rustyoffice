@@ -62,9 +62,11 @@ struct Base<'a> {
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let content = dom::read(&z.read("content.xml").ok_or("falta content.xml")?)?;
     let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
-    let meta = z.read("meta.xml").and_then(|b| dom::read(&b).ok());
+    let about = z.read("meta.xml");
+    let meta = about.as_ref().and_then(|b| dom::read(b).ok());
     let settings = z.read("settings.xml").and_then(|b| dom::read(&b).ok());
     let mut p = read_trees(&content, &styles, meta.as_ref(), z)?;
+    p.about = about.map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
     if let Some(s) = settings {
         p.guides = super::guides::from_odf(&s);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
@@ -140,9 +142,6 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
     let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
-    if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
-        super::properties::from_odf(m, &mut p);
-    }
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -295,6 +294,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         l.shapes.splice(0..0, shapes);
         l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
+            if n.elems().any(|e| (e.n.starts_with("draw:") || e.n.starts_with("dr3d:")) && &*e.n != "draw:page-thumbnail" && e.attr("presentation:class").is_none()) {
+                p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
+            }
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
                 if let Some(tb) = fr.child("draw:text-box") {
                     let b = Base { string: vec![], list: None, scope: Scope::Content, body: false };
@@ -871,7 +873,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             let (whole, usual) = self.based(family, &string);
             cu.margins = padding(&custom, &whole, placeholder.is_some() && style_scope == Scope::Content, usual);
             cu.paragraphs = pars;
-            f.text = Some(cu);
+            f.text = Some(Box::new(cu));
         };
         match &*e.n {
             "draw:frame" => {
@@ -929,7 +931,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             "draw:custom-shape" => {
                 with_text(&mut f, e);
                 let g = e.child("draw:enhanced-geometry");
-                f.area = g.and_then(|g| text_area(g, &f.bbox));
+                f.area = g.and_then(|g| text_area(g, &f.bbox)).map(Box::new);
                 f.kind = g.map(|g| self.geometry(g, &f.bbox, p)).unwrap_or(Kind::Geom { prst: "rect".into(), aj: vec![] });
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
@@ -1476,7 +1478,7 @@ fn inherit_fit(f: &mut Shape, m: &Master) {
 }
 
 /// The text of a master's footer or date with another run, keeping its alignment and its font.
-fn with_run(body: Option<Body>, run: impl FnOnce(Char) -> Run) -> Body {
+fn with_run(body: Option<Box<Body>>, run: impl FnOnce(Char) -> Run) -> Box<Body> {
     let mut b = body.unwrap_or_default();
     b.paragraphs.truncate(1);
     if b.paragraphs.is_empty() {

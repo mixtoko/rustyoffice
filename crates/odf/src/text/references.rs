@@ -250,6 +250,10 @@ pub fn odf_field(x: &E) -> Option<Field> {
 /// The source a `text:bibliography-mark` holds, and its citation.
 pub fn odf_citation(x: &E, d: &mut Doc) -> Option<bib::Citation> {
     let s = bib::from_odf(&|k| x.attr(&format!("text:{k}")).map(String::from))?;
+    let mut s = s;
+    if let Some(t) = x.attr("text:custom4").and_then(|t| t.strip_prefix(TAG)).filter(|t| !t.is_empty()) {
+        s.tag = t.chars().take(200).collect();
+    }
     let pages = x.attr("text:custom5").and_then(|t| t.strip_prefix("p. ")).unwrap_or("").to_string();
     let tag = s.tag.clone();
     if d.sources.len() < bib::MAX_SOURCES && !d.sources.iter().any(|y| y.tag == tag) {
@@ -351,7 +355,7 @@ pub fn each_paragraph(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
     }
 }
 /// One of the fields of `word_field` in ODF, with its text; `None` for the others.
-pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>) -> Option<String> {
+pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>, around: &Around) -> Option<String> {
     let t = xml_escape(text);
     Some(match f {
         Field::Ref { target, show } => {
@@ -370,18 +374,35 @@ pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>) ->
             None => t.into(),
         },
         Field::Citation(c) => {
-            // A mark holds one source: the first one carries the text of them all.
+            // A mark holds one source: the first one carries the text of them all, also as its
+            // short name, which is what LibreOffice shows. The others are not seen.
+            let shown = around.inside(text);
             let mut o = String::new();
             for (k, (tag, pages)) in c.items.iter().enumerate() {
                 let s = d.sources.iter().find(|s| s.tag == *tag).cloned().unwrap_or_else(|| bib::Source { tag: tag.clone(), ..Default::default() });
                 o += "<text:bibliography-mark";
-                for (k, v) in bib::to_odf(&s) {
+                if k == 1 {
+                    o.truncate(o.len() - "<text:bibliography-mark".len());
+                    let _ = write!(o, "<text:span text:style-name=\"{HIDDEN}\"><text:bibliography-mark");
+                }
+                for (name, v) in bib::to_odf(&s) {
+                    let v = match shown {
+                        Some(t) if name == "identifier" && k == 0 && t != *tag => {
+                            let _ = write!(o, " text:custom4=\"{TAG}{}\"", xml_escape(tag));
+                            t.to_string()
+                        }
+                        _ => v,
+                    };
+                    let k = name;
                     let _ = write!(o, " text:{k}=\"{}\"", xml_escape(&v));
                 }
                 if !pages.is_empty() {
                     let _ = write!(o, " text:custom5=\"p. {}\"", xml_escape(pages));
                 }
                 let _ = write!(o, ">{}</text:bibliography-mark>", if k == 0 { t.as_ref() } else { "" });
+            }
+            if c.items.len() > 1 {
+                o += "</text:span>";
             }
             o
         }
@@ -464,7 +485,52 @@ pub fn warn_uncited(d: &mut Doc) {
         d.warn("Las fuentes bibliográficas que no se citan no se guardan en ODT.");
     }
 }
-pub const NUMBERED: &str = "<text:bibliography-configuration text:prefix=\"[\" text:suffix=\"]\" text:numbered-entries=\"true\" text:sort-by-position=\"true\"/>";
+/// Before the short name of a source in `text:custom4`, when the citation has another text.
+const TAG: &str = "tag: ";
+/// The style of the marks that only hold a source.
+pub const HIDDEN: &str = "Hidden_5f_source";
+/// What goes around every citation. LibreOffice does not show the text of a citation but the
+/// short name of its source between these two, one pair for the whole document.
+pub enum Around {
+    /// Numbers given in order of appearance.
+    Numbered,
+    Text(&'static str, &'static str),
+}
+impl Around {
+    pub fn of(d: &Doc) -> Around {
+        if d.citation_style == bib::Style::Ieee {
+            return Around::Numbered;
+        }
+        let mut pairs = vec![("(", ")"), ("[", "]"), ("", "")];
+        for s in &d.sections {
+            each_paragraph(&s.blocks, &mut |p| {
+                for i in &p.ins {
+                    if let Ins::Field { field: Field::Citation(_), text, .. } = i {
+                        pairs.retain(|(a, b)| text.len() >= a.len() + b.len() && text.starts_with(a) && text.ends_with(b));
+                    }
+                }
+            });
+        }
+        let (a, b) = pairs.first().copied().unwrap_or(("", ""));
+        Around::Text(a, b)
+    }
+    /// The part of a citation that goes as the short name; `None` if it has a number.
+    fn inside<'a>(&self, text: &'a str) -> Option<&'a str> {
+        match self {
+            Around::Numbered => None,
+            Around::Text(a, b) => Some(text.strip_prefix(a).and_then(|t| t.strip_suffix(b)).unwrap_or(text)).filter(|t| !t.trim().is_empty()),
+        }
+    }
+    /// `text:bibliography-configuration`, if the document cites something.
+    pub fn configuration(&self, d: &Doc) -> String {
+        let hidden = format!("<style:style style:name=\"{HIDDEN}\" style:family=\"text\"><style:text-properties text:display=\"none\"/></style:style>");
+        match self {
+            Around::Numbered => format!("<text:bibliography-configuration text:prefix=\"[\" text:suffix=\"]\" text:numbered-entries=\"true\" text:sort-by-position=\"true\"/>{hidden}"),
+            Around::Text(a, b) if !d.sources.is_empty() => format!("<text:bibliography-configuration text:prefix=\"{a}\" text:suffix=\"{b}\"/>{hidden}"),
+            _ => String::new(),
+        }
+    }
+}
 
 // ---------- Numbers of the notes ----------
 
@@ -475,7 +541,7 @@ pub fn docx_note_numbers(s: &E, d: &mut Doc) {
     }
     for (k, n) in ["w:footnotePr", "w:endnotePr"].iter().enumerate() {
         let val = |x: &str| s.path(&[n, x]).and_then(|y| y.attr("w:val"));
-        if let Some(f) = val("w:numFmt").filter(|f| super::odt_write::odf_format(f).is_some()) {
+        if let Some(f) = val("w:numFmt").filter(|f| super::looks::odf_number(f).is_some_and(|x| !x.is_empty())) {
             d.note_numbers[k].format = f.into();
         }
         if let Some(n) = val("w:numStart").and_then(|v| v.parse::<u32>().ok()) {
@@ -536,13 +602,7 @@ pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
     d.note_numbers = NoteNumbers::usual();
     for c in styles.children("text:notes-configuration") {
         let k = usize::from(c.attr("text:note-class") == Some("endnote"));
-        let f = match c.attr("style:num-format") {
-            Some("i") => "lowerRoman",
-            Some("I") => "upperRoman",
-            Some("a") => "lowerLetter",
-            Some("A") => "upperLetter",
-            _ => "decimal",
-        };
+        let f = c.attr("style:num-format").filter(|f| !f.is_empty()).map_or("decimal", super::looks::word_number);
         let start = c.attr("text:start-value").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(32766) + 1;
         let restart = match c.attr("text:start-numbering-at") {
             // Unsaid, LibreOffice begins again on every page.

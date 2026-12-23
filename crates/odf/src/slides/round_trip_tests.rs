@@ -286,3 +286,36 @@ fn actions_that_are_lost_are_said() {
     assert!(!lost(r#"<a:hlinkClick r:id="" action="ppaction://hlinkshowjump?jump=nextslide"/>"#));
     assert!(!lost(r#"<a:hlinkClick r:id="" action="ppaction://media"/>"#));
 }
+
+/// The notes keep their text; what is drawn around it is said to be lost.
+#[test]
+fn shapes_on_the_notes_are_said() {
+    let o = super::from_pptx(&deck(&shape("", RECT, "", ""))).unwrap().bytes;
+    let lost = |more: &str| {
+        let o = relayout(&o, &|n, x| if n == "content.xml" { x.replacen("</presentation:notes>", &format!("{more}</presentation:notes>"), 1) } else { x });
+        super::to_pptx(&o).unwrap().warnings.iter().any(|w| w.contains("páginas de notas"))
+    };
+    assert_eq!((lost(""), lost("<draw:custom-shape/>")), (false, true));
+}
+
+#[test]
+fn what_the_presentation_says_of_itself_comes_back() {
+    const CORE: &str = r#"<cp:coreProperties xmlns:cp="c" xmlns:dc="d" xmlns:dcterms="t"><dc:title>T &amp; t</dc:title><dc:subject>S</dc:subject><dc:creator>A</dc:creator><cp:keywords>one, two</cp:keywords><dc:description>D</dc:description><cp:lastModifiedBy>B</cp:lastModifiedBy><cp:category>C</cp:category><dcterms:created>2026-01-02T03:04:05Z</dcterms:created></cp:coreProperties>"#;
+    let b = relayout(&deck(""), &|n, x| if n == "docProps/core.xml" { CORE.into() } else { x });
+    let o = super::from_pptx(&b).unwrap().bytes;
+    assert!(part(&o, "meta.xml").contains("<meta:keyword>two</meta:keyword>"));
+    let c = part(&super::to_pptx(&o).unwrap().bytes, "docProps/core.xml");
+    for x in ["<dc:title>T &amp; t<", "<dc:creator>A<", "<dc:subject>S<", ">one, two<", ">D<", ">B<", ">C<", "2026-01-02T03:04:05Z<"] {
+        assert!(c.contains(x), "{x} did not come back: {c}");
+    }
+}
+
+/// PowerPoint names in the build list the shapes with text that are animated whole.
+#[test]
+fn animated_text_is_in_the_build_list() {
+    let mut e = presentation::edit::Editor::new(deck(&letters("<a:rPr/>"))).unwrap();
+    e.set_effect(0, &[7], Some((presentation::animation::Effect::Fade, false))).unwrap();
+    let p = part(&super::to_pptx(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes, "ppt/slides/slide1.xml");
+    let id = p.split("spid=\"").nth(1).unwrap().split('"').next().unwrap();
+    assert!(p.contains(&format!("<p:bldLst><p:bldP spid=\"{id}\" grpId=\"0\" animBg=\"1\"/></p:bldLst>")), "{p}");
+}

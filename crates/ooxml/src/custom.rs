@@ -81,8 +81,7 @@ impl Variable {
     }
 }
 
-/// Its first `n` characters, without the control ones.
-pub fn cut(s: &str, n: usize) -> String {
+fn cut(s: &str, n: usize) -> String {
     s.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).take(n).collect()
 }
 /// A name that can be used, without the spaces around it.

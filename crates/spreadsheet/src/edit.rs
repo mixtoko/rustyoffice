@@ -1356,6 +1356,7 @@ impl Editor {
         self.package.refresh();
         self.sync_tables(l)?;
         self.sync_books(l)?;
+        self.sync_controls(l)?;
         if std::mem::take(&mut self.fresh) {
             // The first sheet is found by its part: it may have been moved.
             let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);

@@ -1044,9 +1044,19 @@ usa una función que no se conoce aquí	usa uma função que aqui não se conhec
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram guardadas: em conjunto ocupam demasiado.
+El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as células de uma tabela não é guardado em ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto à volta são guardadas no seu lugar do texto, sem texto à volta.
+Los cambios de formato registrados se guardan ya aceptados.	As alterações de formatação registadas são guardadas já aceites.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato não tem são guardados como o texto que mostram.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas numa célula são guardadas em ODT como o seu resultado.
+El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é guardado em RTF.
 algunas transiciones se cambian por un fundido	algumas transições são trocadas por um esbatimento
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efeitos perdem-se (reflexos, relevos, sombras interiores ou imagens em dois tons)
 las líneas diagonales de las celdas se pierden	as linhas diagonais das células perdem-se
 hay imágenes que no se muestran: entre todas ocupan demasiado	há imagens que não são mostradas: em conjunto ocupam demasiado
 las animaciones no se leen	as animações não são lidas
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algumas ações das ligações perdem-se (ao passar o rato, macros, programas ou apresentações personalizadas)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os gradientes das células são guardados em ODS como uma cor lisa.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Os ícones escolhidos um a um num formato condicional são guardados em ODS como os do seu conjunto.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer numa folha protegida é guardado em ODS só em parte: ordenar, formatar e os intervalos com permissão não.
+las formas dibujadas en las páginas de notas se pierden	as formas desenhadas nas páginas de notas perdem-se

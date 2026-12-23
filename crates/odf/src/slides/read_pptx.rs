@@ -69,7 +69,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     let (core, own) = (l.z.read("docProps/core.xml"), l.z.read(ooxml::custom::PART));
-    super::properties::from_pptx(core.as_deref(), own.as_deref(), &mut l.p);
+    l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), own.as_deref());
     let (ids, sizes): (Vec<String>, Vec<_>) = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| Some((pres.rels.get(s.rel("id")?)?.target.clone(), super::page_sizes::from_pptx(s)))).take(5000).unzip();
     l.slide_parts = ids.clone();
     l.table_styles = l.of_kind(&pres, "tableStyles");
@@ -469,7 +469,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         super::table_style::each_letter(t, |l| _ = l.font.get_or_insert_with(|| c.theme.minor.clone()));
                     }
                     if f.empty {
-                        f.text = f.text.map(|t| Body { paragraphs: vec![], ..t });
+                        f.text.iter_mut().for_each(|t| t.paragraphs.clear());
                     }
                     master_def.shapes.insert(0, f);
                 }
@@ -562,6 +562,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(n) = self.of_kind(&s, "notesSlide") {
             let cn = Layers { slide: Some(n.clone()), layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
             if let Some(a) = n.node.path(&["cSld", "spTree"]) {
+                if a.children.iter().any(|s| ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"].iter().any(|k| s.is(k)) && placeholder_of(s).is_none()) {
+                    self.p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
+                }
                 for sp in a.all_items("sp").filter(|sp| placeholder_of(sp).is_some_and(|m| m.2 == "body")) {
                     if let Some(tx) = sp.child("txBody") {
                         let b = self.body(tx, &cn, None, false, None, &[]);
@@ -727,7 +730,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     Some(g) if g.is("custGeom") => {
                         let size = (f.bbox.w as f64, f.bbox.h as f64);
                         let guides = render::geometry::sized_guides(g, size.0 as f32, size.1 as f32);
-                        f.area = text_area(g, &guides, size);
+                        f.area = text_area(g, &guides, size).map(Box::new);
                         Kind::Custom(paths(g, &guides))
                     }
                     Some(g) => {
@@ -830,7 +833,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
             }
             if !cu.paragraphs.is_empty() || f.placeholder.is_some() {
-                f.text = Some(cu);
+                f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {
             f.empty = true;

@@ -1024,9 +1024,19 @@ usa una función que no se conoce aquí	gebruikt een functie die hier niet beken
 Una tabla dinámica admite 256 valores como mucho	Een draaitabel kan hoogstens 256 waarden bevatten
 tiene más de 256 valores	heeft meer dan 256 waarden
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Sommige afbeeldingen in de kopteksten zijn niet opgeslagen: samen zijn ze te groot.
+El espacio entre las celdas de una tabla no se guarda en ODT.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen met tekst eromheen worden op hun plaats in de tekst opgeslagen, zonder tekst eromheen.
+Los cambios de formato registrados se guardan ya aceptados.	Bijgehouden opmaakwijzigingen worden als al geaccepteerd opgeslagen.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Velden die de indeling niet kent, worden opgeslagen als de tekst die ze tonen.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formules die niet alleen in een cel staan, worden in ODT opgeslagen als hun resultaat.
+El espacio entre las celdas de una tabla no se guarda en RTF.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in RTF.
 algunas transiciones se cambian por un fundido	sommige overgangen worden vervangen door vervagen
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	sommige effecten gaan verloren (weerspiegelingen, schuine randen, binnenschaduwen of tweekleurige afbeeldingen)
 las líneas diagonales de las celdas se pierden	de diagonale lijnen van cellen gaan verloren
 hay imágenes que no se muestran: entre todas ocupan demasiado	sommige afbeeldingen worden niet getoond: samen zijn ze te groot
 las animaciones no se leen	animaties worden niet gelezen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	sommige acties van koppelingen gaan verloren (bij aanwijzen met de muis, macro's, programma's of aangepaste voorstellingen)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	De patronen en kleurverlopen van de cellen worden in ODS als een effen kleur opgeslagen.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Pictogrammen die een voor een zijn gekozen in een voorwaardelijke opmaak, worden in ODS opgeslagen als die van hun set.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Wat in een beveiligd blad mag, wordt in ODS maar deels opgeslagen: sorteren, opmaken en de bereiken met toestemming niet.
+las formas dibujadas en las páginas de notas se pierden	de vormen die op de notitiepagina's zijn getekend, gaan verloren

@@ -7,7 +7,7 @@ use ooxml::light_sort::LightSort as _;
 use super::dom::{xml_escape, El};
 use names::Class;
 use ooxml::xml::Node;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 mod names;
@@ -537,9 +537,9 @@ fn pptx_clicks(v: &[(&Anim, u32)], n: &mut Ids, interactive: bool, media: &mut d
 }
 
 /// `p:timing` of a slide, with its shapes renamed by `ids` (model id to `cNvPr` id); empty if
-/// there is nothing to animate. `clips` are the videos and sounds with something to say of how
+/// there is nothing to animate. `texts` are the ones with text, by model id. `clips` are the videos and sounds with something to say of how
 /// they play, by `cNvPr` id; `media` gives the relationship of a sound.
-pub fn to_pptx(v: &[Anim], clips: &[(u32, super::media::Clip)], ids: &HashMap<u32, u32>, media: &mut dyn FnMut(usize) -> String) -> String {
+pub fn to_pptx(v: &[Anim], clips: &[(u32, super::media::Clip)], (ids, texts): (&HashMap<u32, u32>, &HashSet<u32>), media: &mut dyn FnMut(usize) -> String) -> String {
     let v: Vec<(&Anim, u32)> = v.iter().filter_map(|a| Some((a, *ids.get(&a.target)?))).filter(|(a, _)| a.trigger.is_none_or(|t| ids.contains_key(&t))).take(MAX).collect();
     if v.is_empty() && clips.is_empty() {
         return String::new();
@@ -563,14 +563,14 @@ pub fn to_pptx(v: &[Anim], clips: &[(u32, super::media::Clip)], ids: &HashMap<u3
         s += &super::media::pptx_node(c, *spid, n.next());
     }
     s += "</p:childTnLst></p:cTn></p:par></p:tnLst>";
-    // Texts built paragraph by paragraph say so in the build list.
-    let mut built: Vec<(u32, u32)> = v.iter().filter(|x| x.0.para.is_some()).map(|x| (x.1, x.0.class as u32)).collect();
+    // The build list names the shapes with text: whether they come in whole or by paragraphs.
+    let mut built: Vec<(u32, u32, bool)> = v.iter().filter(|x| texts.contains(&x.0.target)).map(|x| (x.1, x.0.class as u32, x.0.para.is_none())).collect();
     built.light_sort();
-    built.dedup();
+    built.dedup_by_key(|b| (b.0, b.1));
     if !built.is_empty() {
         s += "<p:bldLst>";
-        for (spid, g) in built {
-            let _ = write!(s, "<p:bldP spid=\"{spid}\" grpId=\"{g}\" build=\"p\"/>");
+        for (spid, g, whole) in built {
+            let _ = write!(s, "<p:bldP spid=\"{spid}\" grpId=\"{g}\" {}/>", if whole { "animBg=\"1\"" } else { "build=\"p\"" });
         }
         s += "</p:bldLst>";
     }
