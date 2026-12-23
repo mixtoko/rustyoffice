@@ -435,6 +435,8 @@ impl DocReader<'_> {
                     let i = x.attr("instr").unwrap_or("").to_string();
                     match field_kind(&i) {
                         FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
+                        // Struck out whole, as the ones with marks.
+                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => {}
                         t => {
                             let mut c = base.clone();
                             if let Some(r) = x.find("rPr") {

@@ -82,13 +82,13 @@ impl Editor {
     /// Takes out of the package, to write it, the notes and the comments whose mark has been deleted
     /// with the text it was in. Here they stay: undoing brings the mark back. Those that already came
     /// without a mark are not of the ones deleted, and are written.
-    pub(super) fn leave_out_unmarked(&mut self) {
+    fn left_out(&mut self) -> HashSet<(&'static str, String)> {
         let marked = self.marked();
         let gone = |kind: &'static str, x: &Elem| is_normal(x, kind) && x.attr("id").is_some_and(|i| !marked.contains(&(kind, i)));
         if !self.others.iter().any(|p| kind_of(&p.tree.root).is_some_and(|k| p.tree.root.elems().any(|x| gone(k, x)))) {
-            return;
+            return HashSet::new();
         }
-        let Some(mut stay) = self.unmarked_before() else { return };
+        let Some(mut stay) = self.unmarked_before() else { return HashSet::new() };
         // An answer may have no mark of its own: it goes with what it answers to.
         let comments = &self.doc.comments;
         for c in comments {
@@ -96,12 +96,23 @@ impl Editor {
                 stay.remove(&("comment", c.id.clone()));
             }
         }
+        let kinds = self.others.iter().filter_map(|p| Some((kind_of(&p.tree.root)?, &p.tree.root)));
+        kinds.flat_map(|(k, r)| r.elems().filter(|x| gone(k, x)).filter_map(|x| x.attr("id")).map(|i| (k, i)).collect::<Vec<_>>()).filter(|k| !stay.contains(k)).collect()
+    }
+    /// The parts with the notes and the comments, as they are written: without those, and the notes
+    /// in the order of the text.
+    pub(super) fn write_notes(&mut self) {
+        let out = self.left_out();
+        let order = self.order_of_notes();
         for p in &self.others {
             let Some(kind) = kind_of(&p.tree.root) else { continue };
-            let gone = |x: &Elem| gone(kind, x) && x.attr("id").is_some_and(|i| !stay.contains(&(kind, i)));
-            if p.tree.root.elems().any(gone) {
-                let mut t = p.tree.clone();
-                t.root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
+            let mut t = std::borrow::Cow::Borrowed(&p.tree);
+            let gone = |x: &Elem| is_normal(x, kind) && x.attr("id").is_some_and(|i| out.contains(&(kind, i)));
+            if t.root.elems().any(gone) {
+                t.to_mut().root.children.retain(|c| !matches!(c, Child::E(x) if gone(x)));
+            }
+            anchors::put_in_order(&mut t, &order);
+            if let std::borrow::Cow::Owned(t) = t {
                 self.q.set(&p.name, t.write());
             }
         }

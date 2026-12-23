@@ -80,6 +80,8 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod whole_text;
+#[cfg(test)]
+mod tracked_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
@@ -576,6 +578,7 @@ fn fields(p: &Elem) -> Vec<Field> {
                         z.depth = z.depth.saturating_sub(1);
                         if let Some(c) = z.v.last_mut().filter(|_| z.depth == 0) {
                             c.end = Some(x.id);
+                            c.inside.insert(x.id);
                             c.marks.push(x.id);
                         }
                     }
@@ -786,7 +789,11 @@ fn clear_changes(e: &mut Elem) {
 }
 /// Format that will be used to type in the empty paragraph.
 fn set_mark(p: &mut Elem, rpr: Option<Elem>) {
-    let (Some(r), Some(pp)) = (rpr, p.child_mut("pPr")) else { return };
+    let (Some(mut r), Some(pp)) = (rpr, p.child_mut("pPr")) else { return };
+    // That it was inserted or deleted is not format.
+    let changed = changes::marks_of(Some(pp));
+    r.children.retain(|h| !matches!(h, Child::E(m) if changes::is_rev(m)));
+    r.children.splice(0..0, changed);
     pp.remove("rPr");
     insert(pp, r, PPR_ORDER);
 }
@@ -901,7 +908,8 @@ fn point(p: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, Cut)> {
         return Some((path(p, x.id)?, Cut::After));
     }
     let right = runs(f).find(|(a, x)| x.id != 0 && *a >= i);
-    right.and_then(|(_, x)| Some((path(p, x.id)?, Cut::Before)))
+    // What stands for a field in the text is its end: before it is before where it begins.
+    right.and_then(|(_, x)| Some((path(p, shown_field(p, x.id).first().copied().filter(|_| !x.text).unwrap_or(x.id))?, Cut::Before)))
 }
 /// Separates the runs so that a position falls exactly between two.
 fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
@@ -2239,7 +2247,9 @@ impl Editor {
             let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { len(&f) });
             if d < h {
                 let (pp, i, mut e) = self.place(p)?;
+                let empty = anchors::empty_anchors(&e);
                 delete_in(&mut e, &f, d, h);
+                anchors::drop_emptied(&mut e, &empty);
                 self.set_paragraph(pp, i, e);
             }
         }
@@ -2339,9 +2349,11 @@ impl Editor {
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
-                let anchored = anchors::emptied_by(&x, &f, a.i, b.i);
+                // With the changes tracked only what the author had just written is really gone.
+                let tracks = e.doc.track_changes;
+                let before = if tracks { anchors::empty_anchors(&x) } else { anchors::emptied_by(&x, &f, a.i, b.i) };
                 let gone = e.replace_in(&mut x, &f, a.i, b.i, s);
-                anchors::drop_anchors(&mut x, &anchored);
+                if tracks { anchors::drop_emptied(&mut x, &before) } else { anchors::drop_anchors(&mut x, &before) }
                 e.set_paragraph(pp, i, x);
                 if e.doc.track_changes {
                     b.i -= gone;
@@ -2459,10 +2471,16 @@ impl Editor {
             if a.i > 0 && at >= len(&f) {
                 if let Some(next) = e.next_style(&style) {
                     let sect_pr = d.child("pPr").and_then(|p| p.child("sectPr")).cloned();
+                    let marks = changes::marks_of(d.child("pPr"));
                     d.remove("pPr");
                     let mut q = e.e("pPr", &[]);
                     let s = e.e("pStyle", &[("val", &next)]);
                     q.children.push(Child::E(s));
+                    if !marks.is_empty() {
+                        let mut r = e.e("rPr", &[]);
+                        r.children = marks;
+                        q.children.push(Child::E(r));
+                    }
                     q.children.extend(sect_pr.map(Child::E));
                     d.children.insert(0, Child::E(q));
                 }
@@ -2545,8 +2563,10 @@ impl Editor {
                 if let Some(mut q) = format {
                     // A whole paragraph on an empty line is still a heading, or of its list.
                     q.remove("sectPr");
+                    let old = x.child("pPr").cloned();
                     x.remove("pPr");
                     x.children.insert(0, Child::E(q));
+                    e.same_mark(&mut x, old);
                 }
                 let mark = x.id;
                 let empty = a.i >= len(&f);
@@ -2567,9 +2587,13 @@ impl Editor {
             let remaining = len(&f) - a.i;
             // Without its mark, the last one joins the one it falls in, unless there was nothing there.
             let joins = r.2 && len(&f) > 0;
+            let old = end.child("pPr").cloned();
             e.join_at(&mut last, &mut end, joins, !joins && remaining == 0);
+            e.same_mark(&mut last, old);
             // A table goes where the empty line was, and not after it.
-            let bare = a.i == 0 && v.first().is_some_and(|t| t.is("tbl")) && !x.elems().any(|e| !e.is("pPr"));
+            // But two tables with nothing between them would be one.
+            let below_table = i > 0 && matches!(e.root(pp).find(pp).and_then(|q| q.children.get(i - 1)), Some(Child::E(t)) if t.is("tbl"));
+            let bare = a.i == 0 && !below_table && v.first().is_some_and(|t| t.is("tbl")) && !x.elems().any(|e| !e.is("pPr"));
             let mut new_ones = if bare { vec![] } else { vec![Child::E(x)] };
             new_ones.extend(v.into_iter().map(Child::E));
             new_ones.push(Child::E(last));
@@ -2746,7 +2770,7 @@ impl Editor {
                         }
                     }
                 }
-                CharFormat::Clear => r.children.retain(|h| matches!(h, Child::E(e) if matches!(e.local(), "lang" | "rtl" | "cs"))),
+                CharFormat::Clear => r.children.retain(|h| matches!(h, Child::E(e) if matches!(e.local(), "lang" | "rtl" | "cs" | "rPrChange" | "ins" | "del" | "moveFrom" | "moveTo"))),
             }
         }
     }
@@ -2950,7 +2974,7 @@ impl Editor {
                     let q = e.e("pPr", &[]);
                     x.children.insert(0, Child::E(q));
                 }
-                let old = x.child("pPr").filter(|_| e.doc.track_changes).cloned();
+                let old = x.child("pPr").filter(|_| e.doc.track_changes && !e.is_new(&x)).cloned();
                 let Some(q) = x.child_mut("pPr") else { continue };
                 match f {
                     ParaFormat::Align(a) => {
@@ -3399,7 +3423,7 @@ impl Editor {
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
         let had = self.q.changes.clone();
-        self.leave_out_unmarked();
+        self.write_notes();
         self.without_old_charts();
         self.without_old_objects();
         let b = self.q.write_linked().map_err(err);
@@ -3427,7 +3451,6 @@ impl Editor {
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
-        self.notes_in_order();
         self.save_tracking();
         let b = std::sync::Arc::new(self.written()?);
         let read = (|| {

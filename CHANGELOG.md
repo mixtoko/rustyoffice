@@ -35,6 +35,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
 - **With the changes tracked, what is pasted is marked as inserted and a change of format is recorded too**, and the cursor goes past
   what Delete strikes out: what is typed over a selection comes after it.
+- **With the changes tracked, accepting them all leaves what the same edits leave untracked, and rejecting them all what there was**: a
+  deleted table goes with its rows, the comments of what is struck out stay with it, and pasting, styles and Clear Formatting
+  record how it was.
 - Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
   comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still

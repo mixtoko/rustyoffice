@@ -71,12 +71,19 @@ pub(super) fn drop_anchors(p: &mut Elem, gone: &HashSet<Anchor>) {
         x.children.retain(|h| !is_run(h) && !matches!(h, Child::E(y) if of(y)));
     });
 }
-/// Of what is deleted whole, the ends of the ones whose other end is somewhere else.
+/// Of what is deleted whole, the ends of the ones whose other end is somewhere else, and the sign
+/// of the comments that end there: without it there is no comment.
 pub(super) fn half_anchors(gone: &[Child]) -> Vec<Child> {
     let mut v: Vec<(Anchor, Elem)> = vec![];
+    let mut signs: HashMap<String, Elem> = HashMap::new();
     for h in gone {
         let Child::E(e) = h else { continue };
         e.walk(&mut |x| {
+            if let Some(id) = x.child("commentReference").filter(|_| x.is("r")).and_then(|c| c.attr("id")) {
+                let mut r = x.clone();
+                r.children.retain(|h| matches!(h, Child::E(y) if matches!(y.local(), "rPr" | "commentReference")));
+                signs.insert(id, r);
+            }
             let Some((b, begins, id)) = end_of_anchor(x) else { return };
             let k = (b, id);
             match v.iter().position(|y| y.0 == k).filter(|_| !begins) {
@@ -85,7 +92,8 @@ pub(super) fn half_anchors(gone: &[Child]) -> Vec<Child> {
             }
         });
     }
-    v.into_iter().map(|x| Child::E(x.1)).collect()
+    let sign = |k: &Anchor, x: &Elem, signs: &mut HashMap<String, Elem>| if k.0 || !x.is("commentRangeEnd") { None } else { signs.remove(&k.1) };
+    v.into_iter().flat_map(|(k, x)| [sign(&k, &x, &mut signs).map(Child::E), Some(Child::E(x))].into_iter().rev().flatten().collect::<Vec<_>>()).collect()
 }
 
 impl Editor {
@@ -137,17 +145,6 @@ impl Editor {
             });
         }
     }
-    /// Writes the notes in the order of the text, as Word does: LibreOffice gives the first mark the
-    /// first note that is written, whatever its number says. Here they stay where they are.
-    pub(super) fn notes_in_order(&mut self) {
-        let order = self.order_of_notes();
-        for p in &self.others {
-            let mut t = std::borrow::Cow::Borrowed(&p.tree);
-            if put_in_order(&mut t, &order) {
-                self.q.set(&p.name, t.write());
-            }
-        }
-    }
     /// The place of each note in the text: whether it is an endnote, and its number.
     pub(super) fn order_of_notes(&self) -> HashMap<(bool, String), usize> {
         let mut order = HashMap::new();
@@ -162,7 +159,8 @@ impl Editor {
         order
     }
 }
-/// Sorts the notes of a part, if they are not. The ones that are for the lines above the notes stay
+/// Sorts the notes of a part as the text has them, if they are not: so does Word, and LibreOffice
+/// gives the first mark the first note that is written, whatever its number says. The ones that are for the lines above the notes stay
 /// first, and last the ones that nothing marks.
 pub(super) fn put_in_order(t: &mut std::borrow::Cow<Tree>, order: &HashMap<(bool, String), usize>) -> bool {
     let last = t.root.is("endnotes");
