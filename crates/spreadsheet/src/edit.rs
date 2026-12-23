@@ -166,6 +166,8 @@ pub struct Clipboard {
     /// Notes, counted from the corner, and validations with the cell their formulas are seen from.
     pub(crate) notes: Vec<(u32, u32, String)>,
     pub(crate) rules: Vec<(Range, (u32, u32), crate::validation::Validation)>,
+    /// The conditional formats and validations, as the sheet has them.
+    pub(crate) carries: crate::carried_rules::CellRules,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -852,7 +854,19 @@ impl Editor {
                 })
                 .collect();
             let n = (view.len() as u32).max(1);
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![] };
+            // The rows together that are seen, and where they get to.
+            let mut runs: Vec<(u32, u32, u32)> = vec![];
+            let mut seen: Vec<_> = view.iter().map(|x| (*x.0, *x.1)).collect();
+            seen.light_sort();
+            for (f, k) in seen {
+                match runs.last_mut() {
+                    Some(x) if x.1 + 1 == f => x.1 = f,
+                    _ => runs.push((f, f, k)),
+                }
+            }
+            let runs: Vec<_> = runs.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
+            let carries = crate::carried_rules::CellRules::gathered(h, &runs);
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![], carries };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
@@ -862,7 +876,7 @@ impl Editor {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
             rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
         }
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules, carries: crate::carried_rules::CellRules::of(h, r) }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
@@ -911,14 +925,18 @@ impl Editor {
             (0..vf).flat_map(|a| (0..vc).map(move |b| (dest.f0 + a * al, dest.c0 + b * an))).flat_map(|(f, c)| what.merged.iter().map(move |m| Range { f0: m.f0 + f, f1: m.f1 + f, c0: m.c0 + c, c1: m.c1 + c })).filter(|m| crate::areas::inside(*m, dest)).collect()
         };
         if !what.cut {
-            let extras = !values && !self.is_csv() && !(what.notes.is_empty() && what.rules.is_empty());
-            if brings.is_empty() && !extras {
+            let notes = !values && !self.is_csv() && !what.notes.is_empty();
+            let rules = if values { Default::default() } else { self.pasted_rules(l, i, what, dest, false) };
+            if brings.is_empty() && !notes && rules.is_empty() {
                 self.change(l, i, v, dest)?;
             } else {
                 self.whole(l, (i, dest), |s, l| {
                     s.change_unrecorded(l, vec![(i, v)])?;
                     s.merge_pasted(l, i, dest, brings)?;
-                    if extras { s.bring(l, i, dest, what, false, (true, true)) } else { Ok(()) }
+                    if notes {
+                        s.bring(l, i, dest, what, false, (true, false))?;
+                    }
+                    s.put_rules(l, i, rules)
                 })?;
             }
             self.heights(l, i, (dest.f0..=dest.f1).collect());
@@ -974,8 +992,8 @@ impl Editor {
             return Ok(dest);
         }
         let used = self.is_used(l, what.sheet, &op)?;
-        let extras = (!what.notes.is_empty(), !what.rules.is_empty());
-        if !used && brings.is_empty() && extras == (false, false) {
+        let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
+        if !used && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
             return Ok(dest);
@@ -988,10 +1006,11 @@ impl Editor {
                 s.merge_pasted(l, i, dest, brings)?;
             }
             // Notes and rules go too, before what they name is fixed.
-            s.bring(l, i, dest, what, false, extras)?;
+            s.bring(l, i, dest, what, false, (true, false))?;
+            s.put_rules(l, i, arrive)?;
+            s.put_rules(l, what.sheet, leave)?;
             s.unrecorded(|s| {
-                what.notes.iter().try_for_each(|(f, c, _)| s.set_comment(l, what.sheet, (o.f0 + f, o.c0 + c), None))?;
-                if extras.1 { s.validate(l, what.sheet, o, None) } else { Ok(()) }
+                what.notes.iter().try_for_each(|(f, c, _)| s.set_comment(l, what.sheet, (o.f0 + f, o.c0 + c), None))
             })?;
             if used { s.carry(l, what.sheet, &op, dest) } else { Ok(()) }
         })?;
@@ -1032,6 +1051,7 @@ impl Editor {
         let (a0, a1, b0, b1) = if vertical { (de.f0, de.f1, until.f0, until.f1) } else { (de.c0, de.c1, until.c0, until.c1) };
         let n = (a1 - a0 + 1) as i64;
         let mut v = vec![];
+        let rules = if l.sheets[i].has_filtered(until.f0, until.f1) { Default::default() } else { self.filled_rules(l, i, &[crate::carried_rules::Spread { from: de, to: until, transpose: false }]) };
         for x in if vertical { de.c0..=de.c1 } else { de.f0..=de.f1 } {
             let pos = |k: u32| if vertical { (k, x) } else { (x, k) };
             let source = |f: u32, c: u32| Self::copied(l, i, Range::single(f, c), f, c);
@@ -1078,7 +1098,7 @@ impl Editor {
                 }
             }
         }
-        self.change(l, i, v, until)
+        self.change_with_rules(l, i, v, until, rules)
     }
     /// Sorts the rows of the range by one column. Numbers go before texts, and empty ones at the end.
     pub fn sort(&mut self, l: &mut Workbook, i: usize, r: Range, col: u32, descending: bool) -> R<()> {

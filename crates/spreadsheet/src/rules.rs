@@ -158,6 +158,10 @@ pub enum RuleSource {
     /// The existing one, by its order number in the file.
     Equals(u32),
     New(Definition, Option<Format>),
+    /// The existing one on other cells: its formulas are seen from the first of them.
+    Moved(u32),
+    /// Like another, maybe of another sheet, with the format it has in the list of the workbook.
+    Like(Box<Definition>, Option<usize>),
 }
 
 const MAX_LIMITS: usize = 8;
@@ -231,6 +235,12 @@ impl Definition {
             _ => {}
         }
         d.kind = kind;
+        d
+    }
+    /// The same rule when its first cell is another, that many rows and columns away.
+    pub(crate) fn seen_from(&self, df: i64, dc: i64) -> Definition {
+        let mut d = self.clone();
+        d.formulas.iter_mut().for_each(|f| *f = crate::functions::shift(f, df, dc));
         d
     }
     /// Equivalent formula that Excel also writes, with the top-left cell.
@@ -425,8 +435,10 @@ impl Editor {
             // Formats first, since they change styles.xml.
             let mut dxf = vec![None; new_items.len()];
             for (k, r) in new_items.iter().enumerate() {
-                if let RuleSource::New(_, Some(f)) = &r.source {
-                    dxf[k] = Some(s.dxf(l, f)?);
+                match &r.source {
+                    RuleSource::New(_, Some(f)) => dxf[k] = Some(s.dxf(l, f)?),
+                    RuleSource::Like(_, d) => dxf[k] = *d,
+                    _ => {}
                 }
             }
             let part = s.parts[i].clone();
@@ -452,7 +464,7 @@ impl Editor {
                     for (k, r) in new_items.iter().enumerate() {
                         let anchor = (r.ranges.iter().map(|g| g.f0).min().unwrap_or(0), r.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
                         let (mut e, attrs) = match &r.source {
-                            RuleSource::Equals(o) => {
+                            RuleSource::Equals(o) | RuleSource::Moved(o) => {
                                 let Some(v) = old.get(*o as usize) else { continue };
                                 used[*o as usize] = true;
                                 if v.2 != r.ranges {
@@ -460,9 +472,22 @@ impl Editor {
                                         changing.push((g, sqref(&r.ranges)));
                                     }
                                 }
-                                (a.copy(&v.0), (v.2 == r.ranges).then(|| v.1.clone()))
+                                let mut e = a.copy(&v.0);
+                                if matches!(r.source, RuleSource::Moved(_)) {
+                                    let (from, to) = (crate::carried_rules::corner(&v.2), crate::carried_rules::corner(&r.ranges));
+                                    for f in e.elems_mut().filter(|f| f.is("formula") && from != to) {
+                                        let t = crate::functions::shift(&f.text(), to.0 as i64 - from.0 as i64, to.1 as i64 - from.1 as i64);
+                                        f.set_text(&t);
+                                    }
+                                }
+                                (e, (v.2 == r.ranges).then(|| v.1.clone()))
                             }
-                            RuleSource::New(d, _) => {
+                            RuleSource::New(..) | RuleSource::Like(..) => {
+                                let d = match &r.source {
+                                    RuleSource::Like(d, _) => d,
+                                    RuleSource::New(d, _) => d,
+                                    _ => continue,
+                                };
                                 let id = loop {
                                     number += 1;
                                     let id = format!("{{00000000-0000-4000-9000-{number:012X}}}");

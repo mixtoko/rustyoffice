@@ -8,6 +8,7 @@ pub mod pages;
 pub mod header_footer;
 pub mod logos;
 pub mod controls;
+mod carried_rules;
 mod controls_edit;
 mod controls_move;
 mod embedded_edit;
