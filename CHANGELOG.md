@@ -4,6 +4,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Faster
+- **RustyWriter: typing in a table**, above all in a long one or with tables inside others, and in the tables of a header or a footer.
+  With each letter all the table was read and laid out again; now only the cell that changes.
+
+### Fixed
+- RustyCalc: a row or a column cut whole and pasted over a longer one of another sheet left the rest of the longer one. It takes its place
+  whole, as in LibreOffice and Excel.
+- RustyWriter: a comment over several paragraphs whose only text is deleted is shown at once in the paragraph where it is now.
+
 ## [0.6.1-alpha] - 2026-12-23
 
 ### Fixed first

@@ -181,14 +181,17 @@ pub(crate) struct Engine<'a> {
     limit: Option<f32>,
     remaining_notes: Vec<Piece>,
     heights: HashMap<(usize, usize, bool), f32>,
-    /// Something laid out shows the number of the page or how many there are.
-    pub by_page: bool,
+    /// Something laid out does not depend only on its text: it shows the number of the page, a
+    /// field, a note or a comment.
+    pub varies: bool,
+    /// The cells already laid out, while a change is.
+    pub cells: Option<crate::cells::Cells>,
     /// The headers and footers that are the same in all the pages, laid out: which one, section,
     /// left margin and width; what goes behind, the text and its height.
     stories: Vec<(StoryKey, Arc<(DrawList, DrawList, f32)>)>,
     /// What the headers and footers push aside, by the same key.
     story_boxes: HashMap<(usize, usize, bool), Vec<Excluded>>,
-    depth: usize,
+    pub(crate) depth: usize,
     pub in_cell: bool,
     /// Inside a turned cell.
     pub in_turned: bool,
@@ -210,7 +213,7 @@ pub(crate) struct Engine<'a> {
     /// While a section with balanced columns is laid out: the state at the first block of the last page.
     last_page: Option<Option<ColumnStart>>,
     /// A drop cap waiting for its paragraph.
-    drop: Option<drop_cap::Pending>,
+    pub(crate) drop: Option<drop_cap::Pending>,
     /// Lines in a row ending with a hyphen: paragraph, where the next line starts, and how many.
     pub(crate) hyphen_run: (usize, usize, u8),
     /// Height beyond which the next `stack_up` stops (a header or footer is not laid out
@@ -347,7 +350,8 @@ impl<'a> Engine<'a> {
             limit: None,
             remaining_notes: vec![],
             heights: HashMap::new(),
-            by_page: false,
+            varies: false,
+            cells: None,
             stories: vec![],
             story_boxes: HashMap::new(),
             depth: 0,
@@ -1661,7 +1665,12 @@ impl<'a> Engine<'a> {
         let old = std::mem::take(&mut c.points);
         self.checkpoints = Some(old[..k].to_vec());
         self.query = Some(Query { at: (sec, block), touched, old, fresh: c.fresh, valid: c.valid });
+        self.cells = c.cells.take();
+        if let Some(x) = &mut self.cells {
+            x.turn();
+        }
         self.go_on(sec, from);
+        c.cells = self.cells.take();
         let old = self.query.take().map(|q| q.old).unwrap_or_default();
         // The page left halfway is of no use.
         let end = match self.found {
@@ -1928,17 +1937,17 @@ impl<'a> Engine<'a> {
             background.put(x.0.clone(), 0., 0.);
             return (x.1.clone(), x.2);
         }
-        let before = std::mem::take(&mut self.by_page);
+        let before = std::mem::take(&mut self.varies);
         let mut b = DrawList::default();
         let (d, h) = self.painted_area(z, s, left, footer, w, &mut b);
         // Fields that show a heading of the page, and boxes whose text goes on in others, neither.
-        if !self.by_page && !self.doc.shows_headings && !self.doc.linked_boxes {
+        if !self.varies && !self.doc.shows_headings && !self.doc.linked_boxes {
             if self.stories.len() >= MAX_STORIES {
                 self.stories.remove(0);
             }
             self.stories.push((k, Arc::new((b.clone(), d.clone(), h))));
         }
-        self.by_page |= before;
+        self.varies |= before;
         background.put(b, 0., 0.);
         (d, h)
     }

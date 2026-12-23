@@ -496,11 +496,34 @@ pub struct Cell {
     /// Text turned a quarter, clockwise (1) or anticlockwise (-1).
     pub turn: i8,
 }
+/// A number for the text of a cell, another one each time that it is read. What does not change
+/// keeps it, so that it is not laid out again.
+#[derive(Clone)]
+pub struct TextStamp(u64);
+impl TextStamp {
+    pub fn number(&self) -> u64 {
+        self.0
+    }
+}
+impl Default for TextStamp {
+    fn default() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        TextStamp(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+/// The same text read twice is shown as the same.
+impl std::fmt::Debug for TextStamp {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("_")
+    }
+}
 #[derive(Clone, Debug, Default)]
 pub struct Row {
     /// Grid columns skipped at the start.
     pub before: usize,
     pub cells: Vec<Cell>,
+    /// Which text each cell has, if it is known.
+    pub texts: Vec<TextStamp>,
     pub height: f32,
     pub exact: bool,
     pub header: bool,

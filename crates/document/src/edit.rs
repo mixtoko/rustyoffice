@@ -422,6 +422,7 @@ fn holder(b: &[Block], p: u32) -> Option<(&[Block], usize)> {
         _ => None,
     })
 }
+/// The same to change them: the cells it is in have another text.
 fn holder_mut(b: &mut Vec<Block>, p: u32) -> Option<(&mut Vec<Block>, usize)> {
     match b.iter().position(|b| matches!(b, Block::Paragraph(q) if q.id == p)) {
         Some(k) => Some((b, k)),
@@ -430,7 +431,13 @@ fn holder_mut(b: &mut Vec<Block>, p: u32) -> Option<(&mut Vec<Block>, usize)> {
 }
 fn in_cells(b: &mut Block, p: u32) -> Option<(&mut Vec<Block>, usize)> {
     match b {
-        Block::Table(t) => t.rows.iter_mut().flat_map(|r| &mut r.cells).find_map(|c| holder_mut(&mut c.blocks, p)),
+        Block::Table(t) => t.rows.iter_mut().find_map(|r| {
+            let (i, found) = r.cells.iter_mut().enumerate().find_map(|(i, c)| Some((i, holder_mut(&mut c.blocks, p)?)))?;
+            if let Some(t) = r.texts.get_mut(i) {
+                *t = TextStamp::default();
+            }
+            Some(found)
+        }),
         _ => None,
     }
 }
