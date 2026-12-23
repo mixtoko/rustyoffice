@@ -712,6 +712,12 @@ fn letters_of_type_3_fonts_are_drawn() {
     // And the path that was being made goes on.
     assert_eq!(paths, [(0xFF, [70., 74., 88., 92.]), (0xFF, [3., 784., 8., 789.])]);
     assert!(w.iter().any(|x| x.contains("no dice cuáles son")) && w.iter().any(|x| x.contains("fuente instalada")) && !w.iter().any(|x| x.contains("faltan letras")), "{w:?}");
+    // The size of the text, whatever the units of the font; what has no width takes no room.
+    let size = v.iter().find_map(|i| if let Item::Text(r) = i { Some(r.size) } else { None });
+    assert_eq!(size, Some(20.));
+    assert_eq!(of(&open(b"10 0 d0 0 0 9 9 re f", b"BT /F 20 Tf 50 700 Td (b b) Tj ET").0).1[1].1[0], 70.);
+    let (v, _) = open(b"10 0 d0 0 0 9 9 re f", b"BT /F 20 Tf 50 700 Td (ba) Tj ET");
+    assert_eq!(v.iter().find_map(|i| if let Item::Text(r) = i { Some(r.x) } else { None }), Some(70.));
     // With its own colours.
     let (v, _) = open(b"10 0 d0 1 0 0 rg 0 0 9 9 re f", b"BT 0 0 1 rg /F 20 Tf 50 700 Td (b) Tj ET 0 0 1 1 re f");
     assert_eq!(of(&v).1.iter().map(|p| p.0).collect::<Vec<_>>(), [0xFF0000, 0xFF]);

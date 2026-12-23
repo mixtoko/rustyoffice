@@ -1012,7 +1012,7 @@ impl<'a> Interp<'a> {
         let visible = !matches!(self.st.mode, 3 | 7);
         let paint = if matches!(self.st.mode, 1 | 5) { self.st.stroke } else { self.st.fill };
         let fm = font.matrix;
-        let em = if font.type3 { (fm[3].abs() * 1000.).clamp(0.01, 100.) } else { 1. };
+        let em = font.em;
         let strong = matches!(self.st.mode, 2 | 6) && self.st.width * self.scale() > 0.01 * fs.abs() * self.scale() && self.st.stroke.rgb == self.st.fill.rgb;
         let mut run: Option<Run> = None;
         // Drawn once the text is there: which, and where.
@@ -1044,6 +1044,11 @@ impl<'a> Interp<'a> {
                     Some(Some(o)) if shapes.len() < MAX_ITEMS => {
                         self.letters.unknown += 1;
                         shapes.push((o.clone(), mul(&fm, &trm)));
+                        // The text goes on after it.
+                        if let Some(r) = run.take() {
+                            self.push_run(r);
+                        }
+                        continue;
                     }
                     _ => self.letters.lost += usize::from(!g.space),
                 }
