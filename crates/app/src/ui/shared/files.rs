@@ -74,6 +74,7 @@ impl App {
         if matches!(&p.view, View::Word(v) if v.slides.is_none()) {
             more.push(op("Exportar a EPUB…", "", own(Op::ExportEpub)));
             more.push(op("Crear una presentación con el esquema", "", own(Op::OutlineToSlides)));
+            more.push(self.master_choice());
         }
         if matches!(&p.view, View::Slides(v) if !v.is_drawing()) {
             more.push(op("Enviar el esquema a RustyWriter", "", own(Op::OutlineToText)));

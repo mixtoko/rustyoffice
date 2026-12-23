@@ -116,6 +116,8 @@ struct Order {
 
 fn order(l: &Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: &SortOptions) -> R<Order> {
     let h = &l.sheets[i];
+    // The cells have to be unlocked too: that is seen when they are written.
+    crate::protection::allowed(h, crate::protection::Permission::Sort)?;
     if h.merged.iter().any(|m| crate::areas::intersect(*m, r).is_some()) {
         return Err("No se puede ordenar con celdas combinadas".into());
     }

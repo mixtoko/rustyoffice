@@ -24,6 +24,8 @@ pub type Issue = ::accessibility::Issue<Place>;
 
 /// Cells looked at in each sheet for their colours.
 const MAX_CELLS: usize = 500_000;
+/// And times that a cell is compared with a range of a table or of a rule.
+const MAX_LOOKS: usize = 200_000_000;
 const MAX_TEXT: usize = 4_000;
 
 fn labels(a: &Elem) -> Option<&Elem> {
@@ -100,6 +102,7 @@ impl Editor {
         let mut looks: HashMap<u16, Option<(u32, u32, f32, bool)>> = HashMap::new();
         // The colours of a table or of a rule are not in the cell.
         let painted: Vec<Range> = h.tables.iter().filter(|t| t.style.is_some()).map(|t| t.range).chain(h.pivots.iter().copied()).chain(h.conditional.iter().flat_map(|r| r.ranges.iter().copied())).collect();
+        let mut looks_done = 0;
         let mut found: Vec<(u16, Range)> = vec![];
         // The last range of each style that can still grow.
         let mut open: HashMap<u16, Vec<usize>> = HashMap::new();
@@ -114,6 +117,10 @@ impl Editor {
                 continue;
             }
             let one = Range::single(f, x.col as u32);
+            looks_done += painted.len();
+            if looks_done > MAX_LOOKS {
+                break;
+            }
             if painted.iter().any(|r| touches(r, &one)) {
                 continue;
             }

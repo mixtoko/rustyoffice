@@ -54,6 +54,7 @@ fn value(t: &str) -> Value {
 impl Editor {
     /// Replaces the scenarios of a sheet.
     fn write_scenarios(&mut self, l: &mut Workbook, i: usize, v: Vec<Scenario>) -> R<()> {
+        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Scenarios)?;
         self.tail(l, i, |a, pre| {
             a.root.remove("scenarios");
             if v.is_empty() {

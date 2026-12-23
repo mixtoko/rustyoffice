@@ -58,6 +58,42 @@ fn key(v: &Value) -> String {
     }
 }
 
+/// The fields of a text. What goes in quotes, from the start of a field, is one of them even with
+/// separators inside, and a double quote there is a single one; quotes that do not close are letters.
+fn cut<'a>(t: &'a str, separates: &dyn Fn(char) -> bool) -> Vec<std::borrow::Cow<'a, str>> {
+    let mut v = vec![];
+    let mut rest = Some(t);
+    while let Some(s) = rest {
+        let mut own = None;
+        let mut after = 0;
+        if s.starts_with('"') {
+            let mut at = 1;
+            let mut field = String::new();
+            while let Some(k) = s[at..].find('"') {
+                field.push_str(&s[at..at + k]);
+                at += k + 1;
+                if !s[at..].starts_with('"') {
+                    (own, after) = (Some(field), at);
+                    break;
+                }
+                field.push('"');
+                at += 1;
+            }
+        }
+        let end = s[after..].char_indices().find(|x| separates(x.1)).map(|(k, c)| (after + k, after + k + c.len_utf8()));
+        let to = end.map_or(s.len(), |e| e.0);
+        v.push(match own {
+            Some(mut x) => {
+                x.push_str(&s[after..to]);
+                x.into()
+            }
+            None => s[..to].into(),
+        });
+        rest = end.map(|e| &s[e.1..]);
+    }
+    v
+}
+
 impl Editor {
     /// Fills the range with a series that starts in its first row (or column).
     pub fn fill_series(&mut self, l: &mut Workbook, i: usize, r: Range, in_rows: bool, kind: Series, step: f64, limit: Option<f64>) -> R<Range> {
@@ -237,9 +273,12 @@ impl Editor {
                 continue;
             }
             let t = l.visible(h, f, r.c0);
-            let chunks: Vec<&str> = t.split(|c: char| if separators.is_empty() { c == ' ' } else { separators.contains(&c) }).collect();
-            let chunks: Vec<&str> = if join { chunks.into_iter().filter(|s| !s.is_empty()).collect() } else { chunks };
-            if chunks.len() < 2 {
+            let mut chunks = cut(&t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
+            if join {
+                chunks.retain(|s| !s.is_empty());
+            }
+            // One in quotes is left without them even if there is nothing else.
+            if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
                 continue;
             }
             width = width.max(chunks.len() as u32);
@@ -325,5 +364,17 @@ mod tests {
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);
         assert_eq!(l.sheets[0].cell(0, 2).map(|c| c.kind), Some(crate::Kind::Num));
+    }
+
+    /// As LibreOffice and Excel do.
+    #[test]
+    fn text_in_quotes_is_a_single_column() {
+        let comma = |t: &str| cut(t, &|c| c == ',').into_iter().map(|x| x.into_owned()).collect::<Vec<_>>();
+        assert_eq!(comma("uno,\"tres, y pico\",x"), ["uno", "tres, y pico", "x"]);
+        assert_eq!(comma("\"a\"\"b\",\"\",,\"c\"d,"), ["a\"b", "", "", "cd", ""]);
+        assert_eq!(comma("5\" x,\"sin cerrar,\"\"y"), ["5\" x", "\"sin cerrar", "y"]);
+        let (mut l, mut e) = workbook(&[("A1", "Ana,\"Vigo, Lugo\",7"), ("A2", "\"solo, uno\""), ("A3", "nada")]);
+        e.text_to_columns(&mut l, 0, Range::read("A1:A3").unwrap(), &[','], false).unwrap();
+        assert_eq!(col(&l, "A1:C3"), ["Ana", "Vigo, Lugo", "7", "solo, uno", "", "", "nada", "", ""]);
     }
 }

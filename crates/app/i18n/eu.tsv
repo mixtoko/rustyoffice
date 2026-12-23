@@ -4676,5 +4676,45 @@ Color de fondo, primero	Atzeko planoaren kolorea, lehenik
 Color de fondo, al final	Atzeko planoaren kolorea, amaieran
 Color de letra, primero	Letraren kolorea, lehenik
 Color de letra, al final	Letraren kolorea, amaieran
-Hay más colores: solo se ofrecen los 24 primeros	Kolore gehiago daude: lehen 24ak bakarrik eskaintzen dira
+Solo se ofrecen los 24 primeros colores	Lehen 24 koloreak bakarrik eskaintzen dira
 Todas las celdas de ahí se ven del mismo color	Hango gelaxka guztiek kolore bera dute
+Espacio de firma…	Sinadura-lerroa…
+Editar el espacio de firma…	Editatu sinadura-lerroa…
+Espacio de firma	Sinadura-lerroa
+Instrucciones para quien firma	Sinatzailearentzako jarraibideak
+Mostrar la fecha de la firma	Erakutsi sinaduraren data
+Quien firma puede escribir un comentario	Sinatzaileak iruzkin bat idatz dezake
+El capítulo tiene que estar en la carpeta del documento maestro	Kapituluak dokumentu maisuaren karpetan egon behar du
+El nombre de ese archivo no se puede escribir en un documento maestro	Fitxategi horren izena ezin da dokumentu maisu batean idatzi
+Ese archivo no es un documento de texto	Fitxategi hori ez da testu-dokumentu bat
+No se encuentra ese archivo	Ez da fitxategi hori aurkitu
+Un documento maestro no puede ser un capítulo	Dokumentu maisu bat ezin da kapitulu izan
+el nombre tiene que acabar en .odm	izenak .odm amaiera izan behar du
+no hay carpeta	ez dago karpetarik
+saldrían {} capítulos, y como mucho puede haber {}	{} kapitulu aterako lirateke, eta gehienez {} egon daitezke
+Capítulos del documento maestro…	Dokumentu maisuaren kapituluak…
+Crear un documento maestro…	Sortu dokumentu maisua…
+Acepta antes los cambios	Onartu lehenik aldaketak
+Al quitar uno, su archivo se queda donde está.	Bat kentzean, haren fitxategia dagoen tokian geratzen da.
+Añadir…	Gehitu…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Kapitulu bakoitza bere fitxategian gordetzen da, dokumentu maisuaren ondoan.
+Capítulos del documento maestro	Dokumentu maisuaren kapituluak
+Creando el documento maestro…	Dokumentu maisua sortzen…
+Crear un documento maestro	Sortu dokumentu maisua
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Dokumentu maisua kapitulurik gabe sortu da: ez dago mozteko izenbururik
+Documento maestro creado, con 1 capítulo	Dokumentu maisua sortu da, kapitulu batekin
+Documento maestro creado, con {} capítulos	Dokumentu maisua sortu da, {} kapiturekin
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	Fitxategia aldatu da: itxi koadro hau eta ireki berriro
+El capítulo no está en la carpeta del documento maestro	Kapitulua ez dago dokumentu maisuaren karpetan
+Este documento se queda como está.	Dokumentu hau dagoen bezala geratzen da.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Gorde lehenik aldaketak beste dokumentu batean: maisua berriro irakurtzen da kapituluak aldatzean
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	Kapituluak dokumentu maisuaren karpetan daude, edo haren barrukoetan.
+No se ha creado el documento maestro: {}	Ez da dokumentu maisua sortu: {}
+No se puede leer el documento maestro: {}	Ezin da dokumentu maisua irakurri: {}
+Texto del documento maestro	Dokumentu maisuaren testua
+Texto: {}	Testua: {}
+Título 1 y Título 2	1. izenburua eta 2. izenburua
+Título 1, Título 2 y Título 3	1. izenburua, 2. izenburua eta 3. izenburua
+Un capítulo por cada	Kapitulu bat honako bakoitzeko
+no se ha podido crear el documento maestro	ezin izan da dokumentu maisua sortu
+Documento maestro ODF	ODF dokumentu maisua

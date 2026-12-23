@@ -4,6 +4,7 @@ use crate::edit::{Content, Editor, MAX_CELLS, R};
 use crate::eval::{cell_value, Ctx, Value};
 use crate::filter::{Comparison, Condition, Criterion, Filter};
 use ooxml::theme::Color;
+use crate::edit::Clipboard;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use std::collections::HashSet;
 
@@ -225,7 +226,23 @@ impl Editor {
                 v.push((f0 + k as u32, c0 + m as u32, Some(x), Some(h.style(*f, *c))));
             }
         }
-        self.change(l, j, v, dest)
+        // The links of what is copied. The rows are in order, and arrive one after another.
+        let kept: Vec<u32> = std::iter::once(&data.f0).chain(rows).copied().collect();
+        let arrive = |a: u32, b: u32| {
+            let (a, end) = (kept.partition_point(|f| *f < a) as u32, kept.partition_point(|f| *f <= b) as u32);
+            (a < end).then(|| (a, end - 1))
+        };
+        let own: Vec<u32> = cols.iter().map(|c| c - data.c0).collect();
+        let links = crate::links::of_columns(crate::links::copied_rows(h, data, &arrive), &own)?;
+        if !self.links_change(l, j, dest, !links.is_empty()) {
+            return self.change(l, j, v, dest);
+        }
+        let what = Clipboard { links, ..Self::copy(l, i, Range { f1: data.f0, ..data }, String::new(), false) };
+        let what = Clipboard { range: Range { f0: 0, c0: 0, f1: dest.f1 - dest.f0, c1: dest.c1 - dest.c0 }, ..what };
+        self.whole(l, (j, dest), |s, l| {
+            s.unrecorded(|s| s.change(l, j, v, dest))?;
+            s.bring_links(l, j, dest, &what, false, false)
+        })
     }
     /// Shows every row of the used part of a sheet again: what a filter hid, and by hand.
     pub fn show_all_rows(&mut self, l: &mut Workbook, i: usize) -> R<()> {

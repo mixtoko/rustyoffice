@@ -186,7 +186,7 @@ impl Content for Sort {
             if let Some(((i, n), s)) = self.colors[k].zip(self.shown(k)) {
                 f.push(vec![Control::Label("Color".into()), Control::Swatches { id: COLORS + k as u8, colors: s[i].clone(), selected: n }]);
                 if s[i].len() >= ::spreadsheet::filter_more::MAX_COLORS {
-                    f.push(vec![Control::Muted("Hay más colores: solo se ofrecen los 24 primeros".into())]);
+                    f.push(vec![Control::Muted("Solo se ofrecen los 24 primeros colores".into())]);
                 }
             }
         }

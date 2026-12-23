@@ -9,6 +9,7 @@ mod names;
 pub mod objects;
 pub mod sheets;
 pub mod slides;
+pub mod repack;
 pub mod text;
 pub mod vector;
 
@@ -64,6 +65,8 @@ pub fn kind(b: &[u8]) -> Option<Kind> {
     None
 }
 
+#[cfg(test)]
+mod signature_line_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

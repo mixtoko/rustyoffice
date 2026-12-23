@@ -1166,7 +1166,13 @@ los cambios de formato registrados se dan por aceptados	erregistratutako formatu
 los párrafos dentro de un marco quedan en su sitio del texto	marko baten barruko paragrafoak testuko beren lekuan geratzen dira
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat hondatuta dago edo handiegia da: ez da harekin gordetzen.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen batek ez du kapsulatzea onartzen: ez da harekin gordetzen.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Esteka gehiegi dira aldi berean: itsatsi formulak edo balioak bakarrik
 Elige una opción	Aukeratu bat
 Elige una fecha	Aukeratu data bat
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ordena aldatzean, forma batzuek beste batzuk estaliko lituzkete: egin Antolatu erabiliz
 escribe el título	idatzi izenburua
+el espacio de firma ya no está en el documento	sinadura-lerroa ez dago jada dokumentuan
+el documento no tiene texto	dokumentuak ez du testurik
+no hay más capítulos	ez dago kapitulu gehiagorik
+El documento maestro ha cambiado.	Dokumentu maisua aldatu da.
+El documento no tiene texto.	Dokumentuak ez du testurik.

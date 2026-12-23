@@ -18,7 +18,7 @@ mod linked;
 mod looks;
 mod marks;
 mod master;
-pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
+pub use master::{arranged, chapter_mark, chapters, is_master, master_to_docx, pieces, Chapter, Piece, Put};
 pub(crate) mod properties;
 mod model;
 mod objects;
@@ -30,7 +30,7 @@ mod odt_read;
 mod typography;
 mod user_fields;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod linked_tests;
 #[cfg(test)]

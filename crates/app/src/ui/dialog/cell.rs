@@ -83,7 +83,7 @@ impl App {
         }
         let Some((sheet, _, p)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        if h.protected {
+        if h.forbids(::spreadsheet::protection::Permission::Objects) {
             return self.warn("La hoja está protegida");
         }
         let before = h.comments.get(&p).cloned().unwrap_or_default();
@@ -104,7 +104,7 @@ impl App {
         let Some((sheet, _, p)) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        if h.protected {
+        if h.forbids(::spreadsheet::protection::Permission::InsertHyperlinks) {
             return self.warn("La hoja está protegida");
         }
         let target = h.link(p.0, p.1).map(String::from);

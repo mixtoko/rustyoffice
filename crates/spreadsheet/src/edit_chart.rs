@@ -285,7 +285,7 @@ impl Editor {
     }
     /// Leaves the chart as `g` says, in one step.
     pub fn set_chart(&mut self, l: &mut Workbook, i: usize, k: usize, g: &Chart) -> R<()> {
-        if l.sheets[i].protected {
+        if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let part = self.chart_part(l, i, k)?;

@@ -70,8 +70,20 @@ fn contains(points: &[(f32, f32)], (x, y): (f32, f32)) -> bool {
     }
     inside
 }
+/// Points and commands gone through on each slide to see what is behind its texts, at most: from there on
+/// nobody knows.
+const MAX_LOOKS: usize = 200_000_000;
 /// The colour that is seen behind a box, going through what was painted before it.
-fn behind(commands: &[Command], c: [f32; 4]) -> Behind {
+fn behind(commands: &[Command], c: [f32; 4], looks: &mut usize) -> Behind {
+    let points = |o: &Command| match o {
+        Command::Polygon { points, .. } => points.len(),
+        Command::Figure(g) => g.contours.iter().map(|c| c.0.len()).sum(),
+        _ => 0,
+    };
+    *looks = looks.saturating_add(commands.iter().map(|o| 1 + points(o)).sum());
+    if *looks > MAX_LOOKS {
+        return Behind::Unknown;
+    }
     let mut now = Behind::Unknown;
     let covers = |r: [f32; 4]| r[0] <= c[0] + 0.5 && r[1] <= c[1] + 0.5 && r[0] + r[2] >= c[0] + c[2] - 0.5 && r[1] + r[3] >= c[1] + c[3] - 0.5;
     let corners = [(c[0], c[1]), (c[0] + c[2], c[1]), (c[0] + c[2], c[1] + c[3]), (c[0], c[1] + c[3])];
@@ -182,6 +194,7 @@ impl Editor {
                     c.add(Item::Unordered { place: Place { shape: Some(v[b].id), ..whole }, text: &v[b].text, before: &v[a].text });
                 }
             }
+            let mut looks = 0;
             for v in &views {
                 let Ok(x) = self.xml(i) else { break };
                 let Some(f) = scoped(&x.0).and_then(|t| t.elems().find(|e| e.id == v.id)) else { continue };
@@ -203,7 +216,7 @@ impl Editor {
                 let own = page.commands.get(..v.commands.1).unwrap_or(&[]);
                 for t in v.text.iter().chain(v.cells.iter().map(|c| &c.text)) {
                     if v.rotation == 0. && t.frame.way == Way::Level {
-                        self.contrast(&mut c, place, t, own);
+                        self.contrast(&mut c, place, t, own, &mut looks);
                     }
                     if linked {
                         self.links_in(&mut c, place, t);
@@ -213,7 +226,7 @@ impl Editor {
         }
         c.finish()
     }
-    fn contrast(&self, c: &mut Checker<Place>, place: Place, t: &TextView, commands: &[Command]) {
+    fn contrast(&self, c: &mut Checker<Place>, place: Place, t: &TextView, commands: &[Command], looks: &mut usize) {
         // Consecutive pieces that look the same are one thing.
         let mut last: Option<((usize, u32, u32, u32, bool), usize, usize, String)> = None;
         let put = |c: &mut Checker<Place>, x: Option<((usize, u32, u32, u32, bool), usize, usize, String)>| {
@@ -226,7 +239,7 @@ impl Editor {
             let w = k.shape.width * k.size;
             // The letters, without the room above and below them.
             let bbox = [k.x, k.y + k.h * 0.2, w, k.h * 0.6];
-            let ground = k.letter.fill.map_or_else(|| behind(commands, bbox), Behind::Colour);
+            let ground = k.letter.fill.map_or_else(|| behind(commands, bbox, looks), Behind::Colour);
             let Behind::Colour(ground) = ground else { continue };
             let look = (k.para, k.letter.color, ground, k.size.to_bits(), k.letter.bold);
             match &mut last {

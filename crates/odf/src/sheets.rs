@@ -40,7 +40,7 @@ pub(crate) mod numbers;
 /// Said when a filter has more than what is read or written.
 const TOO_MANY_CONDITIONS: &str = "Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.";
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod regional_tests;
 #[cfg(test)]

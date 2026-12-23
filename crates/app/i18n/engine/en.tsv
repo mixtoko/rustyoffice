@@ -1187,7 +1187,13 @@ los cambios de formato registrados se dan por aceptados	tracked formatting chang
 los párrafos dentro de un marco quedan en su sitio del texto	paragraphs inside a frame stay in their place in the text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	A font inside the document is damaged or too large: it is not saved with it.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	A font inside the document does not allow embedding: it is not saved with it.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Too many links at once: paste only the formulas or the values
 Elige una opción	Choose an option
 Elige una fecha	Choose a date
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	with another order some shapes would cover others: do it with Arrange
 escribe el título	type the title
+el espacio de firma ya no está en el documento	the signature line is no longer in the document
+el documento no tiene texto	the document has no text
+no hay más capítulos	there are no more chapters
+El documento maestro ha cambiado.	The master document has changed.
+El documento no tiene texto.	The document has no text.

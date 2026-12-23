@@ -1166,7 +1166,13 @@ los cambios de formato registrados se dan por aceptados	śledzone zmiany formato
 los párrafos dentro de un marco quedan en su sitio del texto	akapity w ramce pozostaną na swoim miejscu w tekście
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Czcionka zawarta w dokumencie jest uszkodzona lub zbyt duża: nie zostanie z nim zapisana.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Czcionka zawarta w dokumencie nie zezwala na osadzanie: nie zostanie z nim zapisana.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Za dużo łączy naraz: wklej tylko formuły albo wartości
 Elige una opción	Wybierz opcję
 Elige una fecha	Wybierz datę
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	po zmianie kolejności jedne kształty zasłoniłyby inne: zrób to poleceniem Rozmieść
 escribe el título	wpisz tytuł
+el espacio de firma ya no está en el documento	wiersza podpisu nie ma już w dokumencie
+el documento no tiene texto	dokument nie ma tekstu
+no hay más capítulos	nie ma więcej rozdziałów
+El documento maestro ha cambiado.	Dokument główny się zmienił.
+El documento no tiene texto.	Dokument nie ma tekstu.

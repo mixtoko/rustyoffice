@@ -5,7 +5,7 @@ use layout::{Page, PageLink, PageList};
 use presentation::{Notes, NotesPage};
 use super::poster::Tiles;
 use super::sheets::Sheets;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Pages shared between threads; those of a workbook are drawn as they are asked for.
 pub type Pages = Arc<dyn PageList + Send + Sync>;
@@ -183,14 +183,13 @@ fn note_pages(notes: &[Notes], page: &NotesPage, selected: &[usize], f: &mut Fon
     v
 }
 /// The notes of a slide from a row on.
-fn notes_go_on(notes: &[Notes], page: &NotesPage, slide: usize, row: usize, f: &mut Fonts) -> Option<Page> {
+fn notes_go_on((r, b): &(super::impress::rich::Rich, [f32; 4]), page: &NotesPage, slide: usize, row: usize, f: &mut Fonts) -> Page {
     let (w, h) = sheet();
-    let (r, b) = written(notes, page, slide, f)?;
     let mut p = Page { width: w, height: h, ..Default::default() };
-    let end = (row + rows_in(&r, h - 2. * EDGE)).min(r.len());
+    let end = (row + rows_in(r, h - 2. * EDGE)).min(r.len());
     r.paint(&mut p.commands, b[0], EDGE - row as f32 * r.step, 0x202020, row..end);
     p.commands.extend(notes_edges(page, slide, f));
-    Some(p)
+    p
 }
 
 /// Output page `i` for the `selected` slides.
@@ -294,6 +293,8 @@ pub struct Source {
     extra: Vec<Page>,
     /// With `Content::Notes`, what each page has: see `note_pages`.
     parts: Vec<(usize, usize)>,
+    /// The last notes that went on in more pages, with their slide: laid out once for all of them.
+    last: Mutex<Option<(usize, Arc<(super::impress::rich::Rich, [f32; 4])>)>>,
     /// Each page on several sheets.
     tiles: Option<Tiles>,
 }
@@ -305,7 +306,7 @@ impl Source {
             _ => vec![],
         };
         let parts = if content == Content::Notes { note_pages(&notes, &page, &selected, f) } else { vec![] };
-        Source { font, notes, page, selected, content, comments, extra, parts, tiles: None }
+        Source { font, notes, page, selected, content, comments, extra, parts, last: Mutex::default(), tiles: None }
     }
     /// The page where the chosen one number `k` comes out.
     pub fn place(&self, k: usize) -> usize {
@@ -371,7 +372,16 @@ impl Source {
         }
         let i = match self.parts.get(i) {
             Some(&(k, 0)) => k,
-            Some(&(k, row)) => return notes_go_on(&self.notes, &self.page, *self.selected.get(k)?, row, f),
+            Some(&(k, row)) => {
+                let slide = *self.selected.get(k)?;
+                let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+                let there = match &*last {
+                    Some((s, r)) if *s == slide => r.clone(),
+                    _ => Arc::new(written(&self.notes, &self.page, slide, f)?),
+                };
+                *last = Some((slide, there.clone()));
+                return Some(notes_go_on(&there, &self.page, slide, row, f));
+            }
             None => i,
         };
         let p = output(&*self.font, &self.notes, &self.page, &self.selected, self.content, i, f)?;
