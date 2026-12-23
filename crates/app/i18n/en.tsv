@@ -4734,3 +4734,26 @@ Cerrar de todos modos	Close anyway
 Elige una opción	Choose an option
 Elige una fecha	Choose a date
 Tabla {}	Table {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	in an XLSX file only RustyCalc sees the tracked changes: in other programs the cells are as they are now, without their history
+1 columna	1 column
+1 fila	1 row
+Antes: {}	Before: {}
+Aquí no hay ningún cambio registrado	There are no tracked changes here
+Ese cambio está en algo que ya no está	That change is in something that is no longer there
+Los últimos 30 días	The last 30 days
+Los últimos 7 días	The last 7 days
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Changes are being recorded. In an XLSX file only RustyCalc will see them; in an ODS file, LibreOffice too
+Todas las fechas	All dates
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	The deleted cells are back, with their formats and formulas; any objects, comments, validations and conditional formats they had are not in the record
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Changes are no longer being recorded. Those recorded stay in the workbook until you accept or reject them
+columna {}	column {}
+columnas {}	columns {}
+en algo que ya no está	in something that is no longer there
+fila {}	row {}
+filas {}	rows {}
+hoja {}	sheet {}
+{} antes de {}	{} before {}
+{} cambios siguen sin rechazar: {}	{} changes are still not rejected: {}
+{} filas	{} rows
+{} (ya no se puede rechazar)	{} (can no longer be rejected)
+Cambios registrados, con su autor y lo que había antes: {}	Tracked changes, with their author and what there was before: {}

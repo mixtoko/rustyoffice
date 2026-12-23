@@ -1168,3 +1168,17 @@ Alguna letra que el documento lleva dentro está dañada o es demasiado grande: 
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Czcionka zawarta w dokumencie nie zezwala na osadzanie: nie zostanie z nim zapisana.
 Elige una opción	Wybierz opcję
 Elige una fecha	Wybierz datę
+los cambios registrados no se guardan	zarejestrowane zmiany nie są zapisywane
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Zarejestrowanych zmian jest zbyt wiele, aby widziały je inne programy: będzie je miał tylko RustyOffice.
+Los cambios registrados del archivo no se han podido leer.	Nie udało się odczytać zarejestrowanych zmian z pliku.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Nie można tego zrobić podczas rejestrowania zmian: najpierw przerwij rejestrowanie
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Zarejestrowanych zmian jest zbyt wiele: zaakceptuj lub odrzuć część z nich albo przerwij rejestrowanie
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	plik nie podaje, z którego arkusza są niektóre zarejestrowane zmiany: zostają przy arkuszu usuniętym później
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	zarejestrowane zmiany nie zostały wczytane: plik został później zmieniony w innym programie
+los cambios registrados no se han podido leer	nie udało się odczytać zarejestrowanych zmian
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Przecięłoby to formułę tablicową: tutaj nie można tego zrobić
+El registro de cambios está protegido con una contraseña en el archivo	Rejestr zmian jest w pliku chroniony hasłem
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Plik CSV nie zachowuje zarejestrowanych zmian: zapisz go jako Excel, aby je rejestrować
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Przeniesione komórki lub te w miejscu pochodzenia zmieniły się później: najpierw cofnij te zmiany
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Zbyt wiele zmian naraz: akceptuj je lub odrzucaj częściami
+Ya no hay cambios registrados	Nie ma już zarejestrowanych zmian

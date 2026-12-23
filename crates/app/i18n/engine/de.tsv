@@ -1188,3 +1188,17 @@ Alguna letra que el documento lleva dentro está dañada o es demasiado grande: 
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Eine Schriftart im Dokument darf nicht eingebettet werden: Sie wird nicht mitgespeichert.
 Elige una opción	Option wählen
 Elige una fecha	Datum wählen
+los cambios registrados no se guardan	die nachverfolgten Änderungen werden nicht gespeichert
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Es gibt zu viele nachverfolgte Änderungen, als dass andere Programme sie sehen könnten: Nur RustyOffice wird sie haben.
+Los cambios registrados del archivo no se han podido leer.	Die nachverfolgten Änderungen der Datei konnten nicht gelesen werden.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Das geht nicht, solange Änderungen aufgezeichnet werden: Beenden Sie zuerst die Aufzeichnung
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Es gibt zu viele nachverfolgte Änderungen: Nehmen Sie einige an oder lehnen Sie sie ab, oder beenden Sie die Aufzeichnung
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	die Datei sagt nicht, zu welcher Tabelle einige nachverfolgte Änderungen gehören: Sie gehen mit der Tabelle, die danach gelöscht wurde
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	die nachverfolgten Änderungen wurden nicht geladen: Die Datei wurde danach mit einem anderen Programm geändert
+los cambios registrados no se han podido leer	die nachverfolgten Änderungen konnten nicht gelesen werden
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Eine Matrixformel würde zerschnitten: Das geht hier nicht
+El registro de cambios está protegido con una contraseña en el archivo	Die Änderungsaufzeichnung ist in der Datei mit einem Passwort geschützt
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Eine CSV-Datei speichert keine nachverfolgten Änderungen: Speichern Sie sie als Excel, um sie aufzuzeichnen
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Die verschobenen Zellen oder die an ihrem Ursprung haben sich danach geändert: Machen Sie zuerst diese Änderungen rückgängig
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Zu viele Änderungen auf einmal: Nehmen Sie sie in Teilen an oder lehnen Sie sie in Teilen ab
+Ya no hay cambios registrados	Es gibt keine nachverfolgten Änderungen mehr

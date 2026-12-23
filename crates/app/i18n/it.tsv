@@ -4733,3 +4733,26 @@ Cerrar de todos modos	Chiudi comunque
 Elige una opción	Scegli un'opzione
 Elige una fecha	Scegli una data
 Tabla {}	Tabella {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	in un XLSX le modifiche registrate le vede solo RustyCalc: negli altri programmi le celle sono come adesso, senza la loro cronologia
+1 columna	1 colonna
+1 fila	1 riga
+Antes: {}	Prima: {}
+Aquí no hay ningún cambio registrado	Qui non ci sono modifiche registrate
+Ese cambio está en algo que ya no está	Questa modifica è in qualcosa che non c'è più
+Los últimos 30 días	Gli ultimi 30 giorni
+Los últimos 7 días	Gli ultimi 7 giorni
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Le modifiche vengono registrate. In un XLSX le vedrà solo RustyCalc; in un ODS, anche LibreOffice
+Todas las fechas	Tutte le date
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Tornano le celle eliminate, con i loro formati e formule; gli oggetti, i commenti, le convalide e i formati condizionali che avevano non sono nella registrazione
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Le modifiche non vengono più registrate. Quelle registrate restano nella cartella finché non le accetti o le rifiuti
+columna {}	colonna {}
+columnas {}	colonne {}
+en algo que ya no está	in qualcosa che non c'è più
+fila {}	riga {}
+filas {}	righe {}
+hoja {}	foglio {}
+{} antes de {}	{} prima di {}
+{} cambios siguen sin rechazar: {}	{} modifiche non sono state rifiutate: {}
+{} filas	{} righe
+{} (ya no se puede rechazar)	{} (non si può più rifiutare)
+Cambios registrados, con su autor y lo que había antes: {}	Modifiche registrate, con l'autore e ciò che c'era prima: {}

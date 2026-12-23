@@ -4669,3 +4669,26 @@ Cerrar de todos modos	Pechar de todos os xeitos
 Elige una opción	Escolla unha opción
 Elige una fecha	Escolla unha data
 Tabla {}	Táboa {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	nun XLSX os cambios rexistrados só os ve RustyCalc: noutros programas as celas están como agora, sen o seu historial
+1 columna	1 columna
+1 fila	1 fila
+Antes: {}	Antes: {}
+Aquí no hay ningún cambio registrado	Aquí non hai ningún cambio rexistrado
+Ese cambio está en algo que ya no está	Ese cambio está en algo que xa non está
+Los últimos 30 días	Os últimos 30 días
+Los últimos 7 días	Os últimos 7 días
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Rexístranse os cambios. Nun XLSX só os verá RustyCalc; nun ODS, tamén LibreOffice
+Todas las fechas	Todas as datas
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Volven as celas eliminadas, cos seus formatos e fórmulas; os obxectos, comentarios, validacións e formatos condicionais que tivesen non están no rexistro
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Xa non se rexistran os cambios. Os rexistrados seguen no libro ata que os aceptes ou os rexeites
+columna {}	columna {}
+columnas {}	columnas {}
+en algo que ya no está	en algo que xa non está
+fila {}	fila {}
+filas {}	filas {}
+hoja {}	folla {}
+{} antes de {}	{} antes de {}
+{} cambios siguen sin rechazar: {}	{} cambios seguen sen rexeitar: {}
+{} filas	{} filas
+{} (ya no se puede rechazar)	{} (xa non se pode rexeitar)
+Cambios registrados, con su autor y lo que había antes: {}	Cambios rexistrados, co seu autor e o que había antes: {}

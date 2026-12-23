@@ -4669,3 +4669,26 @@ Cerrar de todos modos	Toch sluiten
 Elige una opción	Kies een optie
 Elige una fecha	Kies een datum
 Tabla {}	Tabel {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	in een XLSX ziet alleen RustyCalc de bijgehouden wijzigingen: in andere programma's zijn de cellen zoals nu, zonder hun geschiedenis
+1 columna	1 kolom
+1 fila	1 rij
+Antes: {}	Eerst: {}
+Aquí no hay ningún cambio registrado	Hier zijn geen bijgehouden wijzigingen
+Ese cambio está en algo que ya no está	Die wijziging zit in iets dat er niet meer is
+Los últimos 30 días	De laatste 30 dagen
+Los últimos 7 días	De laatste 7 dagen
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Wijzigingen worden bijgehouden. In een XLSX ziet alleen RustyCalc ze; in een ODS ook LibreOffice
+Todas las fechas	Alle datums
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	De verwijderde cellen zijn terug, met hun opmaak en formules; objecten, opmerkingen, validaties en voorwaardelijke opmaak die ze hadden, zijn niet bijgehouden
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Wijzigingen worden niet meer bijgehouden. De bijgehouden wijzigingen blijven in de werkmap tot u ze accepteert of verwerpt
+columna {}	kolom {}
+columnas {}	kolommen {}
+en algo que ya no está	in iets dat er niet meer is
+fila {}	rij {}
+filas {}	rijen {}
+hoja {}	blad {}
+{} antes de {}	{} voor {}
+{} cambios siguen sin rechazar: {}	{} wijzigingen zijn nog niet verworpen: {}
+{} filas	{} rijen
+{} (ya no se puede rechazar)	{} (kan niet meer worden verworpen)
+Cambios registrados, con su autor y lo que había antes: {}	Bijgehouden wijzigingen, met auteur en wat er eerst stond: {}

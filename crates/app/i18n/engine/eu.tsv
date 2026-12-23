@@ -1168,3 +1168,17 @@ Alguna letra que el documento lleva dentro está dañada o es demasiado grande: 
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen batek ez du kapsulatzea onartzen: ez da harekin gordetzen.
 Elige una opción	Aukeratu bat
 Elige una fecha	Aukeratu data bat
+los cambios registrados no se guardan	erregistratutako aldaketak ez dira gordetzen
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Erregistratutako aldaketa gehiegi daude beste programek ikusteko: RustyOffice-k bakarrik izango ditu.
+Los cambios registrados del archivo no se han podido leer.	Ezin izan dira irakurri fitxategiko erregistratutako aldaketak.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Hori ezin da egin aldaketak grabatzen diren bitartean: utzi lehenago grabatzeari
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Erregistratutako aldaketa gehiegi daude: onartu edo baztertu batzuk, edo utzi grabatzeari
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	fitxategiak ez du esaten zein orritakoak diren erregistratutako aldaketa batzuk: gero ezabatu zen orriarekin doaz
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	erregistratutako aldaketak ez dira kargatu: fitxategia gero beste programa batekin aldatu da
+los cambios registrados no se han podido leer	ezin izan dira irakurri erregistratutako aldaketak
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Matrize-formula bat moztuko luke: eragiketa hau ezin da hemen egin
+El registro de cambios está protegido con una contraseña en el archivo	Aldaketen erregistroa pasahitz batez babestuta dago fitxategian
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	CSV batek ez ditu erregistratutako aldaketak gordetzen: gorde Excel gisa grabatzeko
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Lekuz aldatutako gelaxkak edo jatorrikoak gero aldatu dira: desegin lehenago aldaketa horiek
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Aldaketa gehiegi dira aldi berean: onartu edo baztertu zatika
+Ya no hay cambios registrados	Jada ez dago erregistratutako aldaketarik

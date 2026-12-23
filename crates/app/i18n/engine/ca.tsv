@@ -1188,3 +1188,17 @@ Alguna letra que el documento lleva dentro está dañada o es demasiado grande: 
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Alguna lletra que el document porta dins no permet anar incrustada: no s'hi desa.
 Elige una opción	Trieu una opció
 Elige una fecha	Trieu una data
+los cambios registrados no se guardan	els canvis registrats no es desen
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Hi ha massa canvis registrats perquè els vegin altres programes: només els tindrà RustyOffice.
+Los cambios registrados del archivo no se han podido leer.	Els canvis registrats del fitxer no s'han pogut llegir.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Això no es pot fer mentre s'enregistren els canvis: deixa abans d'enregistrar-los
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Hi ha massa canvis registrats: accepta'n o rebutja'n alguns, o deixa d'enregistrar-los
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	el fitxer no diu de quin full són alguns canvis registrats: van amb el full que es va eliminar després
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	els canvis registrats no s'han carregat: el fitxer s'ha modificat després amb un altre programa
+los cambios registrados no se han podido leer	els canvis registrats no s'han pogut llegir
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Tallaria una fórmula matricial: aquesta operació no es pot fer aquí
+El registro de cambios está protegido con una contraseña en el archivo	El registre de canvis està protegit amb una contrasenya al fitxer
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un CSV no desa canvis registrats: desa'l com a Excel per enregistrar-los
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Les cel·les mogudes o les del seu origen han canviat després: desfés abans aquests canvis
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Són massa canvis de cop: accepta'ls o rebutja'ls per parts
+Ya no hay cambios registrados	Ja no hi ha canvis registrats

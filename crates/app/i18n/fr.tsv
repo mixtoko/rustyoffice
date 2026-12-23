@@ -4733,3 +4733,26 @@ Cerrar de todos modos	Fermer quand même
 Elige una opción	Choisissez une option
 Elige una fecha	Choisissez une date
 Tabla {}	Tableau {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	dans un fichier XLSX, seul RustyCalc voit les modifications suivies : dans les autres programmes, les cellules sont telles qu’elles sont maintenant, sans leur historique
+1 columna	1 colonne
+1 fila	1 ligne
+Antes: {}	Avant : {}
+Aquí no hay ningún cambio registrado	Il n’y a aucune modification suivie ici
+Ese cambio está en algo que ya no está	Cette modification se trouve dans quelque chose qui n’existe plus
+Los últimos 30 días	Les 30 derniers jours
+Los últimos 7 días	Les 7 derniers jours
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Les modifications sont enregistrées. Dans un fichier XLSX, seul RustyCalc les verra ; dans un fichier ODS, LibreOffice aussi
+Todas las fechas	Toutes les dates
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Les cellules supprimées reviennent, avec leurs formats et leurs formules ; les objets, commentaires, validations et formats conditionnels qu’elles avaient ne sont pas dans le suivi
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Les modifications ne sont plus enregistrées. Celles déjà suivies restent dans le classeur jusqu’à ce que vous les acceptiez ou les rejetiez
+columna {}	colonne {}
+columnas {}	colonnes {}
+en algo que ya no está	dans quelque chose qui n’existe plus
+fila {}	ligne {}
+filas {}	lignes {}
+hoja {}	feuille {}
+{} antes de {}	{} avant {}
+{} cambios siguen sin rechazar: {}	{} modifications n’ont pas été rejetées : {}
+{} filas	{} lignes
+{} (ya no se puede rechazar)	{} (ne peut plus être rejeté)
+Cambios registrados, con su autor y lo que había antes: {}	Modifications suivies, avec leur auteur et ce qu’il y avait avant : {}

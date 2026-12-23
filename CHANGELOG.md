@@ -4,6 +4,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyCalc: tracked changes** (Edit > Track changes, Ctrl+Shift+C). What is typed, cleared or pasted, the rows, columns and sheets inserted
+  or deleted and the cells moved are recorded with their author and date. They are seen with a frame of the colour of their author and, under
+  the mouse, who, when and what there was before; and in a side panel, filtered by author, kind and date, where one, several or all are
+  accepted or rejected. Rejecting a deletion brings back the cells with their formats, sizes and formulas.
+- **ODS: the tracked changes of LibreOffice are read and written**, so they go from one program to the other. In XLSX only RustyCalc sees
+  them, and saving says so: other programs open the cells as they are now.
+
 ### Changed
 - **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
   the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.

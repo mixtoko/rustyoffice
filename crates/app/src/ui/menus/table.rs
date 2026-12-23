@@ -3,6 +3,7 @@
 //! from these lists.
 use super::*;
 use crate::ui::calc_cells::CellsOp;
+use crate::ui::calc_changes::Op as Tr;
 use crate::ui::calc_more::More;
 use crate::ui::common::Op as Common;
 use crate::ui::data::DataAction as Da;
@@ -40,6 +41,9 @@ const fn cells(o: CellsOp) -> Action {
 }
 const fn more(m: More) -> Action {
     crate::ui::calc_more::order(m)
+}
+const fn tr(o: Tr) -> Action {
+    crate::ui::calc_changes::order(o)
 }
 const fn data(d: Da) -> Action {
     Action::Data(d)
@@ -296,6 +300,12 @@ const EDIT_CALC: &[Row] = &[
     ALL, Line,
     FIND, REPLACE, Line,
     Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
+    Sub("Control de cambios", &[
+        Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
+        Do("Aceptar este cambio", tr(Tr::Here(true))), Do("Rechazar este cambio", tr(Tr::Here(false))), Line,
+        Do("Siguiente cambio", tr(Tr::Next(1))), Do("Cambio anterior", tr(Tr::Next(-1))), Line,
+        Do("Aceptar todos", tr(Tr::All(true))), Do("Rechazar todos", tr(Tr::All(false))),
+    ], &[Menu(tr(Tr::Menu))]),
     Always("Vínculos con otros libros…", "", opens(Open::Books)),
 ];
 const EDIT_IMPRESS: &[Row] = &[

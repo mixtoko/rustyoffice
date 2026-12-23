@@ -1189,3 +1189,17 @@ Alguna letra que el documento lleva dentro está dañada o es demasiado grande: 
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	A font inside the document does not allow embedding: it is not saved with it.
 Elige una opción	Choose an option
 Elige una fecha	Choose a date
+los cambios registrados no se guardan	the tracked changes are not saved
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	There are too many tracked changes for other programs to see them: only RustyOffice will have them.
+Los cambios registrados del archivo no se han podido leer.	The tracked changes in the file could not be read.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	This cannot be done while changes are being recorded: stop recording them first
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	There are too many tracked changes: accept or reject some, or stop recording them
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	the file does not say which sheet some tracked changes are of: they go with the sheet that was deleted later
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	the tracked changes were not loaded: the file has been changed later with another program
+los cambios registrados no se han podido leer	the tracked changes could not be read
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	It would cut an array formula: this cannot be done here
+El registro de cambios está protegido con una contraseña en el archivo	The change record is protected with a password in the file
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	A CSV file does not keep tracked changes: save it as Excel to record them
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	The moved cells or those they came from have changed since: undo those changes first
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Too many changes at once: accept or reject them in parts
+Ya no hay cambios registrados	There are no tracked changes any more

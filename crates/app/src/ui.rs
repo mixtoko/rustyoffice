@@ -89,6 +89,8 @@ mod calc_tools;
 mod calc_cells;
 mod cell_list;
 mod calc_more;
+mod calc_changes;
+pub(crate) use calc_changes::change_said;
 mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
@@ -3079,6 +3081,9 @@ impl App {
         }
         if let Some(a) = self.writer_key(k, m) {
             return self.writer_op(a);
+        }
+        if self.changes_key(k, m) {
+            return None;
         }
         if m.ctrl {
             let a = match k {

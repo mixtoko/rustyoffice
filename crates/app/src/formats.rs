@@ -430,6 +430,9 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             if !warnings.iter().any(|w| w == odf::macros::NOTICE) && with_macros(own).is_some() {
                 warnings.push(odf::macros::NOTICE.into());
             }
+            if odf(own) == Some(odf::Kind::Sheet) && ::spreadsheet::changes::in_file(&ooxml) {
+                warnings.push("en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial".into());
+            }
             let (ooxml, moved) = document::edit::for_word(ooxml)?;
             if moved {
                 warnings.push("un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto".into());

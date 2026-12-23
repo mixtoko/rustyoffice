@@ -216,7 +216,7 @@ impl App {
         }
         self.writer_layout.changes = Some(Panel { from, ..p });
     }
-    fn change_box(&mut self, o: &mut Vec<Command>, r: Rect, on: bool, a: Action, t: &Theme) {
+    pub(in crate::ui) fn change_box(&mut self, o: &mut Vec<Command>, r: Rect, on: bool, a: Action, t: &Theme) {
         let (x, y) = (r[0] + r[2] / 2. - 6., r[1] + r[3] / 2. - 6.);
         o.push(Command::Rect { x, y, w: 12., h: 12., color: if on { t.accent } else { t.muted } });
         if !on {

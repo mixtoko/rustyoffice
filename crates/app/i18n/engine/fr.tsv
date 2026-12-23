@@ -1188,3 +1188,17 @@ Alguna letra que el documento lleva dentro está dañada o es demasiado grande: 
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Une police contenue dans le document n'autorise pas l'incorporation : elle n'est pas enregistrée avec lui.
 Elige una opción	Choisissez une option
 Elige una fecha	Choisissez une date
+los cambios registrados no se guardan	les modifications suivies ne sont pas enregistrées
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Il y a trop de modifications suivies pour que d’autres programmes les voient : seul RustyOffice les aura.
+Los cambios registrados del archivo no se han podido leer.	Les modifications suivies du fichier n’ont pas pu être lues.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Impossible pendant l’enregistrement des modifications : arrêtez-le d’abord
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Il y a trop de modifications suivies : acceptez-en ou rejetez-en, ou arrêtez l’enregistrement
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	le fichier ne dit pas de quelle feuille sont certaines modifications suivies : elles vont avec la feuille supprimée ensuite
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	les modifications suivies n’ont pas été chargées : le fichier a été modifié ensuite avec un autre programme
+los cambios registrados no se han podido leer	les modifications suivies n’ont pas pu être lues
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Cela couperait une formule matricielle : opération impossible ici
+El registro de cambios está protegido con una contraseña en el archivo	Le suivi des modifications est protégé par un mot de passe dans le fichier
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un CSV ne conserve pas les modifications suivies : enregistrez-le au format Excel pour les suivre
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Les cellules déplacées ou celles d’origine ont changé depuis : annulez d’abord ces modifications
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Trop de modifications à la fois : acceptez-les ou rejetez-les par parties
+Ya no hay cambios registrados	Il n’y a plus de modifications suivies

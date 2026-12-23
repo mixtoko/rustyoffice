@@ -1188,3 +1188,17 @@ Alguna letra que el documento lleva dentro está dañada o es demasiado grande: 
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Um tipo de letra contido no documento não permite incorporação: não é guardado com ele.
 Elige una opción	Escolha uma opção
 Elige una fecha	Escolha uma data
+los cambios registrados no se guardan	as alterações registadas não são guardadas
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Há demasiadas alterações registadas para que outros programas as vejam: só o RustyOffice as terá.
+Los cambios registrados del archivo no se han podido leer.	Não foi possível ler as alterações registadas do ficheiro.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Não é possível fazer isto enquanto se registam as alterações: deixe primeiro de as registar
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Há demasiadas alterações registadas: aceite ou rejeite algumas, ou deixe de as registar
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	o ficheiro não diz de que folha são algumas alterações registadas: vão com a folha eliminada depois
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	as alterações registadas não foram carregadas: o ficheiro foi modificado depois com outro programa
+los cambios registrados no se han podido leer	não foi possível ler as alterações registadas
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Cortaria uma fórmula matricial: esta operação não pode ser feita aqui
+El registro de cambios está protegido con una contraseña en el archivo	O registo de alterações está protegido com uma palavra-passe no ficheiro
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Um CSV não guarda alterações registadas: guarde-o como Excel para as registar
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	As células movidas ou as da sua origem mudaram depois: anule primeiro essas alterações
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	São demasiadas alterações de uma vez: aceite-as ou rejeite-as por partes
+Ya no hay cambios registrados	Já não há alterações registadas

@@ -4669,3 +4669,26 @@ Cerrar de todos modos	Zamknij mimo to
 Elige una opción	Wybierz opcję
 Elige una fecha	Wybierz datę
 Tabla {}	Tabela {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	w pliku XLSX zarejestrowane zmiany widzi tylko RustyCalc: w innych programach komórki są takie jak teraz, bez historii
+1 columna	1 kolumna
+1 fila	1 wiersz
+Antes: {}	Przedtem: {}
+Aquí no hay ningún cambio registrado	Tutaj nie ma zarejestrowanych zmian
+Ese cambio está en algo que ya no está	Ta zmiana jest w czymś, czego już nie ma
+Los últimos 30 días	Ostatnie 30 dni
+Los últimos 7 días	Ostatnie 7 dni
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Zmiany są rejestrowane. W pliku XLSX zobaczy je tylko RustyCalc, w pliku ODS także LibreOffice
+Todas las fechas	Wszystkie daty
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Usunięte komórki wróciły wraz z formatami i formułami; obiektów, komentarzy, reguł poprawności i formatów warunkowych, które miały, nie ma w rejestrze
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Zmiany nie są już rejestrowane. Zarejestrowane pozostają w skoroszycie, dopóki ich nie zaakceptujesz lub nie odrzucisz
+columna {}	kolumna {}
+columnas {}	kolumny {}
+en algo que ya no está	w czymś, czego już nie ma
+fila {}	wiersz {}
+filas {}	wiersze {}
+hoja {}	arkusz {}
+{} antes de {}	{} przed {}
+{} cambios siguen sin rechazar: {}	Zmiany nadal nieodrzucone: {}. {}
+{} filas	Wiersze: {}
+{} (ya no se puede rechazar)	{} (nie można już odrzucić)
+Cambios registrados, con su autor y lo que había antes: {}	Zarejestrowane zmiany, z autorem i poprzednią zawartością: {}
