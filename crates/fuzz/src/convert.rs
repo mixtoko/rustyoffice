@@ -80,7 +80,7 @@ pub fn run(b: &[u8], home: &Path) -> bool {
     let paper = !(ext == "ods" || ext == "xlsx") || cells(b, ext == "ods") < 100_000;
     // The same ones each time for the same file.
     let first = b.iter().fold(b.len(), |a, c| a.wrapping_mul(31).wrapping_add(*c as usize));
-    let mut ok = false;
+    let (mut ok, mut printed) = (false, false);
     for to in paper.then_some("pdf").into_iter().chain((0..2).map(|k| others[(first % others.len() + k) % others.len()])) {
         let output = home.join(format!("made.{to}"));
         let _ = std::fs::remove_file(&output);
@@ -91,6 +91,7 @@ pub fn run(b: &[u8], home: &Path) -> bool {
         ok = true;
         match to {
             "pdf" => {
+                printed = true;
                 let d = pdf_import::Document::open(made, None).unwrap_or_else(|_| panic!("the PDF of a {ext} is not read"));
                 assert!(d.page_count() > 0, "the PDF of a {ext} has no pages");
             }
@@ -98,7 +99,8 @@ pub fn run(b: &[u8], home: &Path) -> bool {
                 // A package keeps the parts it brought; the others are made here.
                 whole(&format!("a {ext} saved as {to}"), b.starts_with(b"PK").then_some(b), &made);
                 let again = home.join(format!("again.{}", if to == "odg" { "odg" } else { "pdf" }));
-                if !paper {
+                // What had nothing to print does not have it now either.
+                if !printed {
                     continue;
                 }
                 rustyoffice::convert(&output, &again, to != "odg").unwrap_or_else(|e| panic!("a {ext} saved as {to} is not opened: {e}"));

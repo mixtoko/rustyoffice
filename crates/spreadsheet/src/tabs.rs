@@ -50,7 +50,9 @@ impl Editor {
             return Ok(());
         }
         self.workbook_xml(|a| {
-            if a.root.child("bookViews").is_none() {
+            // A damaged one may have the list without any.
+            if a.root.child("bookViews").is_none_or(|v| v.child("workbookView").is_none()) {
+                a.root.children.retain(|c| !matches!(c, Child::E(e) if e.is("bookViews")));
                 let pre = a.root.name.strip_suffix("workbook").unwrap_or_default().to_string();
                 let (mut views, view) = (a.new(&format!("{pre}bookViews")), a.new(&format!("{pre}workbookView")));
                 views.children.push(Child::E(view));
@@ -444,6 +446,22 @@ mod tests {
                     assert!(n <= 1 && chosen == (i == active) && view.contains("a=\"1\"") && view.contains("workbookViewId=\"0\"/>"), "{old} {i}: {view}");
                 }
             }
+        }
+    }
+    /// A damaged workbook with nowhere to say which sheet it opens on.
+    #[test]
+    fn a_workbook_without_windows() {
+        for with in ["", "<bookViews></bookViews>", "<bookViews/>"] {
+            let (mut l, mut e) = three();
+            let xml = String::from_utf8(e.package.part("xl/workbook.xml").unwrap()).unwrap();
+            let (at, end) = (xml.find("<sheets>").unwrap(), xml.find("<bookViews>").zip(xml.find("</bookViews>")));
+            let xml = match end {
+                Some((i, j)) => format!("{}{with}{}", &xml[..i], &xml[j + "</bookViews>".len()..]),
+                None => format!("{}{with}{}", &xml[..at], &xml[at..]),
+            };
+            e.package.set("xl/workbook.xml", xml.into_bytes());
+            l.active = 2;
+            assert_eq!(reread(&mut e, &l).active, 2, "{with}");
         }
     }
     #[test]
