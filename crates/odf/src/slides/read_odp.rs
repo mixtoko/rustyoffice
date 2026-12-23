@@ -5,7 +5,7 @@ use super::language::Lang;
 use super::model::*;
 use ooxml::light_sort::LightSort as _;
 use super::{transition_from_smil, Zip};
-use ooxml::drawing_scale::Unit;
+use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Unit};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -653,6 +653,31 @@ impl<'a, 'b> Odp<'a, 'b> {
         Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join })
     }
 
+    /// How a dimension line says its length.
+    fn measure_look(&self, c: &[&El]) -> MeasureLook {
+        let g = |k: &str| prop(c, "style:graphic-properties", k);
+        let decimals = g("draw:decimal-places").and_then(|v| v.trim().parse::<u8>().ok());
+        let distance = match g("draw:line-distance") {
+            Some(v) => length(v).unwrap_or(0),
+            // The drawings of versions that drew it over the points did not say it: they do say
+            // the usual decimals.
+            None if decimals == Some(2) => 0,
+            None => 288_000,
+        };
+        let unit = Some(g("draw:unit").and_then(Unit::read).unwrap_or_default());
+        MeasureLook {
+            decimals: decimals.unwrap_or(2).min(MeasureLook::MOST_DECIMALS),
+            unit: unit.filter(|u| self.unit.get().is_some_and(|x| x != *u)),
+            show_unit: g("draw:show-unit") == Some("true"),
+            place: match g("draw:measure-vertical-align") {
+                Some("center") => MeasurePlace::Middle,
+                Some("below") => MeasurePlace::Below,
+                _ => MeasurePlace::Above,
+            },
+            distance: (distance as f32 / 12_700.).clamp(-MeasureLook::FARTHEST, MeasureLook::FARTHEST),
+        }
+    }
+
     /// That of the data style of a field.
     fn date_format(&self, e: &El) -> Option<u8> {
         self.data.get(e.attr("style:data-style-name")?).copied()
@@ -987,9 +1012,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if e.is("draw:measure") {
                     // Its text is the measured length, drawn by the slide engine.
                     if self.unit.get().is_none() {
-                        self.unit.set(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read));
+                        // One that says none is in centimetres, whatever the others say.
+                        self.unit.set(Some(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read).unwrap_or_default()));
                     }
-                    f.extras.push(("measure".into(), "1".into()));
+                    f.extras.push(("measure".into(), self.measure_look(&custom).written()));
                 } else {
                     with_text(&mut f, e);
                 }
@@ -997,7 +1023,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
                 f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };
                 let prst = match (&*e.n, e.attr("draw:type")) {
-                    ("draw:line", _) => "line",
+                    ("draw:line" | "draw:measure", _) => "line",
                     (_, Some("line")) => "straightConnector1",
                     (_, Some("curve")) => "curvedConnector3",
                     _ => "bentConnector3",

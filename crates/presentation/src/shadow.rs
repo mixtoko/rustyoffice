@@ -111,7 +111,7 @@ impl Shadow {
             let scale = |side: f32| if side > 0.1 { ((side + 2. * grow) / side).max(0.) } else { 1. };
             let (ex, ey) = if filled { (scale(w), scale(h)) } else { (1., 1.) };
             let contours = paths.iter().map(|(p, closed)| (p.iter().map(|p| (cx + (p.0 - cx) * ex + dx, cy + (p.1 - cy) * ey + dy)).collect(), *closed)).collect();
-            let stroke = if filled { None } else { stroke.map(|s| Stroke { thickness: (s.thickness + 2. * grow).max(0.2), color: self.color, alpha, dash: s.dash }) };
+            let stroke = if filled { None } else { stroke.map(|s| Stroke { thickness: (s.thickness + 2. * grow).max(0.2), color: self.color, alpha, ..s }) };
             o.push(Command::Figure(Box::new(Figure { contours, fill: filled.then_some(Paint::Solid(self.color, alpha)), stroke })));
         }
     }

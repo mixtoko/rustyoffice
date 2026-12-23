@@ -193,7 +193,7 @@ fn jpeg_420(im: &image::RgbImage, o: &mut Vec<u8>) {
 #[test]
 fn shapes_under_it() {
     let shape = |points: Vec<(f32, f32)>, fill: Option<Paint>, stroke: Option<Stroke>| Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill, stroke }));
-    let line = |c| Some(Stroke { thickness: 2., color: c, alpha: 1., dash: Dash::Dashed });
+    let line = |c| Some(Stroke { thickness: 2., color: c, alpha: 1., dash: Dash::Dashed, cap: Default::default(), join: Default::default() });
     let solid = |c| Some(Paint::Solid(c, 0.5));
     let fade = |c| Some(Paint::Linear { a: (110., 0.), b: (190., 0.), stops: vec![(0., c, 1.), (1., 0, 0.3)] });
     let round = |c| Some(Paint::Radial { center: (150., 115.), radio: 14., stops: vec![(0., c, 1.), (1., 0, 1.)] });
@@ -482,7 +482,7 @@ fn a_page_with_a_background_goes_as_text() {
     let shape = layout::letter_space(&shape, -0.02);
     let end = 20. + shape.width * size;
     let area = [end.ceil(), 108., end.ceil() + 60., 124.];
-    let border = |x0: f32, x1: f32, y: f32| Command::Figure(Box::new(Figure { contours: vec![(vec![(x0, y), (x1, y)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.5, color: 0, alpha: 1., dash: Dash::Solid }) }));
+    let border = |x0: f32, x1: f32, y: f32| Command::Figure(Box::new(Figure { contours: vec![(vec![(x0, y), (x1, y)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.5, color: 0, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }) }));
     let v = vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: 0xFFFFFF }, Command::Text { x, y, size, color, shape, rotation }, p.text(end + 2., 120., "Marina"), p.text(end + 70., 120., "y sigue"), border(10., 390., 125.)];
     let (o, r, f) = done(v, &[area], false);
     assert!(r.doubtful.is_empty());
@@ -517,7 +517,7 @@ fn what_goes_with_the_words_does_not_measure_either() {
         let q = |x: f32, y: f32| if up { (y, 400. - x) } else { (x, y) };
         let mut o = vec![
             Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 109.), q(b, 109.), q(b, 123.), q(a, 123.)], true)], fill: Some(Paint::Solid(0xFFFF00, 1.)), stroke: None })),
-            Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 122.), q(b, 122.)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.7, color: 0, alpha: 1., dash: Dash::Solid }) })),
+            Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 122.), q(b, 122.)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.7, color: 0, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }) })),
         ];
         let (x, y) = q(*x, *y);
         o.push(Command::Text { x, y, size: *size, color: *color, shape: shape.clone(), rotation: if up { 90. } else { 0. } });

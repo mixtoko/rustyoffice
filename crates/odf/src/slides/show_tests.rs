@@ -1,5 +1,5 @@
 use super::super::{to_pptx, from_pptx};
-use presentation::edit::{CustomShow, Editor, ShowRange, ShowSettings};
+use presentation::edit::{CustomShow, Editor, Pointer, ShowRange, ShowSettings};
 
 #[test]
 fn show_settings_survive_odp_both_ways() {
@@ -7,7 +7,7 @@ fn show_settings_survive_odp_both_ways() {
     for k in 0..3 {
         e.new_slide(Some(k), 1).unwrap();
     }
-    let s = ShowSettings { looping: true, pause: 75, use_timings: false, kiosk: None, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Final & cierre".into(), slides: vec![3, 1] }] };
+    let s = ShowSettings { looping: true, pause: 75, use_timings: false, kiosk: None, by_click: false, pointer: Pointer::Always, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Final & cierre".into(), slides: vec![3, 1] }] };
     e.set_show_settings(&s).unwrap();
     let odp = from_pptx(&e.bytes().unwrap()).unwrap();
     let content = {
@@ -20,7 +20,7 @@ fn show_settings_survive_odp_both_ways() {
     let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
     assert_eq!(f.show_settings(), s);
     // Starting from a slide, and the default settings write nothing special.
-    let s2 = ShowSettings { range: ShowRange::From(2), custom: vec![], ..Default::default() };
+    let s2 = ShowSettings { range: ShowRange::From(2), pointer: Pointer::Never, ..Default::default() };
     f.set_show_settings(&s2).unwrap();
     let mut g = Editor::new(to_pptx(&from_pptx(&f.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
     assert_eq!(g.show_settings(), s2);

@@ -10,6 +10,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Accepting it no longer reduces a gradient to its first and last colours.
 - Format > Position, Size and Effects also puts glow, soft edges and a reflection on shapes, and turns or stacks their text.
 - Slide Transition takes any time to go on by itself, and Header and Footer any of the thirteen formats of date and time.
+- The Line dialog also has the size of each arrowhead, the corners (pointed, rounded or bevelled) and the ends (flat, round or
+  square), which are drawn like that on screen, in PDF and in SVG; rounded lines of other programs were drawn with sharp corners.
+- Dimension lines can be away from what they measure, with their text above, on or below the line, in their own unit or without
+  it, and with up to six decimals. Those of LibreOffice drawings are now shown where LibreOffice shows them.
+- Slide Show Settings: whether a click changes the slide, and whether the mouse pointer is seen always, never or while it moves.
+- The names of some dashes and arrowheads were always in Spanish.
+
+### PDF
+- The export dialog has a View tab: what is seen beside the pages, the page and the size it opens at, how the pages are arranged,
+  full screen, and opening the PDF once it is made. A text can be written across every page as a watermark.
+- The comments of slides and drawings can go as PDF notes.
 
 ## [0.5.0-alpha] - 2026-12-23
 

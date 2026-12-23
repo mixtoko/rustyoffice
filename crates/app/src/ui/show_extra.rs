@@ -4,7 +4,7 @@
 //! screen when a preview or a show started from a dialog begins or ends).
 use ooxml::light_sort::LightSort as _;
 use super::*;
-use presentation::edit::ShowRange;
+use presentation::edit::{Pointer, ShowRange};
 
 /// Pause between the effects of a preview.
 const PREVIEW_PAUSE: Duration = Duration::from_millis(350);
@@ -24,6 +24,9 @@ pub(in crate::ui) struct ShowExtra {
     pub rehearsal: Option<Rehearsal>,
     /// Nobody changes the slide but with its links; without use for this long, back to the first.
     pub kiosk: Option<Duration>,
+    /// A click on the slide does not go on.
+    pub no_click: bool,
+    pub pointer: Pointer,
     /// Last click or movement.
     pub used: Option<Instant>,
     /// The slide a jump left.
@@ -48,6 +51,14 @@ impl ShowExtra {
         }
         // While rehearsing, the one presenting decides.
         (self.manual || self.rehearsal.is_some()).then_some(None)
+    }
+    /// Whether the pointer is hidden, `still` for a while or not.
+    pub fn hides_pointer(&self, still: bool) -> bool {
+        match self.pointer {
+            Pointer::Moving => still,
+            Pointer::Always => false,
+            Pointer::Never => true,
+        }
     }
     /// The rehearsal clock changes every second.
     pub fn next_tick(&self) -> Option<Instant> {
@@ -81,6 +92,7 @@ impl App {
         let hidden_items: Vec<bool> = (0..n).map(|i| v.hidden(i)).collect();
         let Some(p) = self.show.as_mut() else { return };
         p.extra.kiosk = s.kiosk.map(|ms| Duration::from_millis(ms.max(1000).into()));
+        (p.extra.no_click, p.extra.pointer) = (!s.by_click, s.pointer);
         (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {
             return;

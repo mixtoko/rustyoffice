@@ -108,13 +108,30 @@ fn dimension_lines_are_kept_and_drawn_with_their_length() {
     // Drawn with its length.
     let mut e = presentation::edit::Editor::new(c.bytes.clone()).unwrap();
     let p = e.page(0, &mut render::Fonts::default()).unwrap();
-    assert!(p.commands.iter().any(|o| matches!(o, render::Command::Text { shape, .. } if &*shape.text == "6,00 cm")));
+    assert!(p.commands.iter().any(|o| matches!(o, render::Command::Text { shape, .. } if &*shape.text == "6,00")), "as LibreOffice shows one that says nothing else");
     let back = from_pptx_drawing(&c.bytes).unwrap().bytes;
     let content = part(&back, "content.xml");
     assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
     assert!(content.contains("svg:x2=\"8cm\""), "{content}");
     // With the fields LibreOffice needs to show it.
     assert!(content.contains("<text:measure text:kind=\"value\">6.00</text:measure><text:measure text:kind=\"unit\">cm</text:measure>"), "{content}");
+}
+
+#[test]
+fn how_a_dimension_line_is_written_survives() {
+    let auto = |n: &str, more: &str| format!(r##"<style:style style:name="{n}" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" {more}/></style:style>"##);
+    let line = |n: &str, y: u8| format!(r#"<draw:measure draw:name="{n}" draw:style-name="{n}" svg:x1="2cm" svg:y1="{y}cm" svg:x2="8cm" svg:y2="{y}cm"><text:p/></draw:measure>"#);
+    let styles = auto("a", r#"draw:unit="cm" draw:show-unit="true" draw:decimal-places="2""#) + &auto("b", r#"draw:unit="mm" draw:show-unit="false" draw:decimal-places="0" draw:measure-vertical-align="center" draw:line-distance="-1cm""#) + &auto("c", "");
+    let (pptx, back) = round_trip(&odg("", "", &styles, &(line("a", 3) + &line("b", 6) + &line("c", 9))));
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains("prst=\"line\"") && !slide.contains("bentConnector"), "straight, not an elbow: {slide}");
+    for m in ["measure=\"1\"", "measure=\"0 mm 0 1 -28.346\"", "measure=\"2 - 0 0 22.677\""] {
+        assert!(slide.contains(m), "{m}: {slide}");
+    }
+    let c = part(&back, "content.xml");
+    for s in ["draw:line-distance=\"0cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\""] {
+        assert!(c.contains(s), "{s}: {c}");
+    }
 }
 
 #[test]

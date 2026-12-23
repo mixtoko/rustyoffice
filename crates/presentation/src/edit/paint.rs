@@ -3,7 +3,7 @@
 use super::*;
 use std::collections::{HashMap, HashSet};
 use crate::look::{FillLook, Spread};
-use stroke::{ARROWHEADS, DASHES};
+use stroke::{ARROWHEADS, DASHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 
 /// What changes in a line; what is `None` stays as it is.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -19,6 +19,11 @@ pub struct LineChange {
     pub dash: Option<&'static str>,
     /// Of `ARROWHEADS`: at the start and at the end.
     pub ends: [Option<&'static str>; 2],
+    /// Of `HEAD_SIZES`: of those two.
+    pub sizes: [Option<&'static str>; 2],
+    /// Of `LINE_CAPS` and `LINE_JOINS`.
+    pub cap: Option<&'static str>,
+    pub join: Option<&'static str>,
 }
 
 /// How a picture fills a shape.
@@ -75,6 +80,25 @@ impl Editor {
         });
         Some((dash, [end("headEnd"), end("tailEnd")]))
     }
+    /// Ends and corners of that line, and the sizes of its heads: positions in `LINE_CAPS`,
+    /// `LINE_JOINS` and `HEAD_SIZES`. What it leaves to the theme shows as the usual.
+    pub fn line_finish(&mut self, i: usize, id: u32) -> (usize, usize, [usize; 2]) {
+        let read = |e: &mut Self| {
+            let x = e.xml(i).ok()?;
+            let mut f = scoped(&x.0)?.elems().find(|e| e.id == id)?.clone();
+            let s = sites_mut(&mut f).into_iter().next()?;
+            let ln = s.child("spPr").and_then(|p| p.child("ln"))?;
+            let cap = ln.attr("cap").and_then(|c| LINE_CAPS.iter().position(|x| x.1 == c)).unwrap_or(0);
+            let join = LINE_JOINS.iter().position(|x| ln.child(x.1).is_some()).unwrap_or(0);
+            // Of one that is not there, what a new one has.
+            let size = |k: &str| match ln.child(k).filter(|e| !matches!(e.attr("type").as_deref(), None | Some("none"))) {
+                Some(e) => e.attr("w").and_then(|w| HEAD_SIZES.iter().position(|x| x.1 == w)).unwrap_or(1),
+                None => 2,
+            };
+            Some((cap, join, [size("headEnd"), size("tailEnd")]))
+        };
+        read(self).unwrap_or((0, 0, [2, 2]))
+    }
     /// Changes the line of the shapes, all in one step to undo. `was` is the colour and the
     /// transparency each one shows, for when only one of them changes.
     pub fn change_line(&mut self, i: usize, ids: &[u32], was: &[(u32, f32)], c: &LineChange) -> R<()> {
@@ -115,6 +139,9 @@ impl Editor {
             }
             if c.ends.iter().any(Option::is_some) {
                 e.set_arrowheads(i, ids, c.ends[0], c.ends[1])?;
+            }
+            if c.cap.is_some() || c.join.is_some() || c.sizes.iter().any(Option::is_some) {
+                e.finish_line(i, ids, c.cap, c.join, c.sizes)?;
             }
             Ok(())
         })
@@ -327,6 +354,24 @@ mod tests {
         assert_eq!(e.line_marks(0, a), Some(("lgDash", ["none", "triangle"])));
         e.change_line(0, &[a], &[], &LineChange { on: Some(false), ..Default::default() }).unwrap();
         assert_eq!(look(&mut e, a).line, None);
+    }
+    #[test]
+    fn ends_corners_and_sizes_of_the_heads() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_line(0, (0., 0.), (100., 50.), ["none", "triangle"], [None, None]).unwrap();
+        assert_eq!(e.line_finish(0, a), (0, 0, [2, 2]));
+        e.change_line(0, &[a], &[], &LineChange { cap: Some("rnd"), join: Some("bevel"), sizes: [None, Some("sm")], ..Default::default() }).unwrap();
+        assert_eq!(e.line_finish(0, a), (1, 2, [2, 0]));
+        let mut f = render::Fonts::default();
+        let page = e.page(0, &mut f).unwrap();
+        assert!(page.commands.iter().any(|c| matches!(c, render::Command::Figure(g) if g.stroke.is_some_and(|s| s.cap == render::LineCap::Round && s.join == render::LineJoin::Bevel))));
+        // Another head keeps the size, and another corner replaces the one there was.
+        e.change_line(0, &[a], &[], &LineChange { ends: [None, Some("oval")], join: Some("miter"), ..Default::default() }).unwrap();
+        assert_eq!(e.line_finish(0, a), (1, 0, [2, 0]));
+        let x = xml(&mut e);
+        assert!(!x.contains("bevel") && x.contains("<a:miter lim=\"800000\"/><a:tailEnd type=\"oval\" w=\"sm\" len=\"sm\"/>"), "{x}");
+        assert!(e.undo(false));
+        assert_eq!(e.line_finish(0, a), (1, 2, [2, 0]));
     }
     #[test]
     fn fills_are_what_was_chosen() {

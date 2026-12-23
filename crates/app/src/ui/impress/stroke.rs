@@ -1031,6 +1031,8 @@ pub(super) mod draw_image;
 pub(super) mod draw_names;
 #[path = "draw_area.rs"]
 pub(super) mod draw_area;
+#[path = "draw_measure.rs"]
+mod draw_measure;
 #[path = "draw_style.rs"]
 pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]

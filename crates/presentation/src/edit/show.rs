@@ -29,6 +29,21 @@ pub struct CustomShow {
     /// Slides (from 0), in the order they are shown.
     pub slides: Vec<usize>,
 }
+/// When the mouse pointer is seen over the slides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pointer {
+    /// While it moves.
+    #[default]
+    Moving,
+    Always,
+    Never,
+}
+impl Pointer {
+    pub const ALL: [Pointer; 3] = [Pointer::Moving, Pointer::Always, Pointer::Never];
+    fn name(self) -> &'static str {
+        ["moving", "always", "never"][self as usize]
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShowSettings {
     /// Starts again after the last slide, until Esc.
@@ -40,12 +55,15 @@ pub struct ShowSettings {
     /// In a kiosk nobody can change the slide but with its links: after how many milliseconds
     /// without use it goes back to the first one.
     pub kiosk: Option<u32>,
+    /// A click on the slide goes on; without it, only keys, buttons and links do.
+    pub by_click: bool,
+    pub pointer: Pointer,
     pub range: ShowRange,
     pub custom: Vec<CustomShow>,
 }
 impl Default for ShowSettings {
     fn default() -> Self {
-        ShowSettings { looping: false, pause: 0, use_timings: true, kiosk: None, range: ShowRange::All, custom: vec![] }
+        ShowSettings { looping: false, pause: 0, use_timings: true, kiosk: None, by_click: true, pointer: Pointer::Moving, range: ShowRange::All, custom: vec![] }
     }
 }
 
@@ -56,6 +74,8 @@ pub(super) struct Stored {
     pause: u32,
     use_timings: bool,
     kiosk: Option<u32>,
+    no_click: bool,
+    pointer: Pointer,
     from: Option<u32>,
     current: Option<usize>,
     custom: Vec<(String, Vec<u32>)>,
@@ -87,6 +107,8 @@ impl Editor {
         // PPTX has no place for it: an extension of ours.
         let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(page::ODF_URI))).and_then(|e| e.child("odf"));
         s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);
+        s.no_click = ext.is_some_and(|e| e.attr("click") == Some("0"));
+        s.pointer = ext.and_then(|e| e.attr("pointer")).and_then(|v| Pointer::ALL.into_iter().find(|p| p.name() == v)).unwrap_or_default();
         s.use_timings = !matches!(pr.attr("useTimings"), Some("0" | "false"));
         if let Some(r) = pr.child("sldRg") {
             s.from = r.num::<usize>("st").filter(|n| *n > 1).and_then(|n| self.state.slides.get(n - 1)).map(|d| d.sid);
@@ -119,7 +141,7 @@ impl Editor {
             (None, Some(k)) if k > 0 => ShowRange::From(k),
             _ => ShowRange::All,
         };
-        ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, kiosk: s.kiosk, range, custom }
+        ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, kiosk: s.kiosk, by_click: !s.no_click, pointer: s.pointer, range, custom }
     }
     pub fn set_show_settings(&mut self, x: &ShowSettings) -> R<()> {
         let sid = |k: &usize| self.state.slides.get(*k).map(|d| d.sid);
@@ -132,7 +154,7 @@ impl Editor {
             ShowRange::From(k) => (sid(&k).filter(|_| k > 0), None),
             ShowRange::Custom(c) => (None, Some(c).filter(|c| *c < custom.len())),
         };
-        let s = Stored { looping: x.looping || x.kiosk.is_some(), kiosk: x.kiosk.map(|k| k.min(MAX_RESTART)), pause: x.pause.min(MAX_PAUSE), use_timings: x.use_timings, from, current, custom };
+        let s = Stored { looping: x.looping || x.kiosk.is_some(), kiosk: x.kiosk.map(|k| k.min(MAX_RESTART)), pause: x.pause.min(MAX_PAUSE), use_timings: x.use_timings, no_click: !x.by_click, pointer: x.pointer, from, current, custom };
         if s == self.stored() {
             return Ok(());
         }
@@ -204,9 +226,19 @@ impl Editor {
         if let Some(l) = &mut ext {
             l.children.retain(|h| !matches!(h, Child::E(e) if e.attr("uri").as_deref() == Some(page::ODF_URI)));
         }
+        let mut own = String::new();
         if s.pause > 0 {
+            let _ = write!(own, " pause=\"{}\"", s.pause);
+        }
+        if s.no_click {
+            own += " click=\"0\"";
+        }
+        if s.pointer != Pointer::Moving {
+            let _ = write!(own, " pointer=\"{}\"", s.pointer.name());
+        }
+        if !own.is_empty() {
             let l = ext.get_or_insert_with(|| a.new(&format!("{p}:extLst")));
-            l.children.push(Child::E(a.from_text(&format!("<{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" pause=\"{1}\"/></{p}:ext>", page::ODF_URI, s.pause))));
+            l.children.push(Child::E(a.from_text(&format!("<{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{own}/></{p}:ext>", page::ODF_URI))));
         }
         if let Some(l) = ext.filter(|l| l.elems().next().is_some()) {
             pr.children.push(Child::E(l));

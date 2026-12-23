@@ -13,10 +13,9 @@ pub struct Union {
     pub position: u8,
 }
 
-/// Arrowheads that can be put on a line end.
-pub const ARROWHEADS: [(&str, &str); 6] = [("Sin punta", "none"), ("Triángulo", "triangle"), ("Flecha", "arrow"), ("Flecha fina", "stealth"), ("Círculo", "oval"), ("Rombo", "diamond")];
-/// Line dashes: name and `prstDash`.
-pub const DASHES: [(&str, &str); 5] = [("Continua", "solid"), ("Puntos", "sysDot"), ("Rayas", "dash"), ("Raya y punto", "dashDot"), ("Rayas largas", "lgDash")];
+#[path = "line_names.rs"]
+mod line_names;
+pub use line_names::*;
 
 /// Place of a shape in slide points, with its rotation in degrees.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -566,14 +565,42 @@ impl Editor {
         self.change_ln(i, ids, |a, ln, pa| {
             for (k, v) in [("headEnd", begin), ("tailEnd", end)] {
                 let Some(v) = v else { continue };
+                // Large heads: the medium ones are hard to see on thin lines. One that was there
+                // keeps its size.
+                let old = ln.child(k).filter(|e| !matches!(e.attr("type").as_deref(), None | Some("none")));
+                let size = ["w", "len"].map(|s| old.map_or("lg".to_string(), |e| e.attr(s).unwrap_or("med".into())));
                 ln.remove(k);
                 if v != "none" {
                     let mut e = a.new(&format!("{pa}:{k}"));
                     e.set_attr("type", v);
-                    // Large heads: the medium ones are hard to see on thin lines.
-                    e.set_attr("w", "lg");
-                    e.set_attr("len", "lg");
+                    e.set_attr("w", &size[0]);
+                    e.set_attr("len", &size[1]);
                     insert(ln, e, LN_ORDER);
+                }
+            }
+        })
+    }
+    /// Ends (`LINE_CAPS`), corners (`LINE_JOINS`) and sizes of the heads (`HEAD_SIZES`), each only
+    /// if given.
+    pub(super) fn finish_line(&mut self, i: usize, ids: &[u32], cap: Option<&str>, join: Option<&str>, sizes: [Option<&str>; 2]) -> R<()> {
+        self.change_ln(i, ids, |a, ln, pa| {
+            if let Some(c) = cap {
+                ln.set_attr("cap", c);
+            }
+            if let Some(j) = join {
+                for x in LINE_JOINS {
+                    ln.remove(x.1);
+                }
+                let mut e = a.new(&format!("{pa}:{j}"));
+                if j == "miter" {
+                    e.set_attr("lim", "800000");
+                }
+                insert(ln, e, LN_ORDER);
+            }
+            for (k, size) in ["headEnd", "tailEnd"].iter().zip(sizes) {
+                if let (Some(e), Some(s)) = (ln.child_mut(k), size) {
+                    e.set_attr("w", s);
+                    e.set_attr("len", s);
                 }
             }
         })
