@@ -579,8 +579,11 @@ fn table_cells_are_typed() {
     b.app.make(Action::Impress(Op::Table(4)));
     b.paint();
     assert_eq!(b.vl().shape(t).unwrap().cells.len(), 9);
+    assert_eq!(b.vl().current_cell(), Some((2, 0)), "it goes on where it was");
     // The new, empty column goes again.
-    b.vl().extra.menu_cell = Some((0, 1));
+    let p = cell(&mut b, 1);
+    b.app.right_click(p.0, p.1);
+    b.app.menu = None;
     b.app.make(Action::Impress(Op::Table(5)));
     b.paint();
     assert_eq!(b.vl().shape(t).unwrap().cells.len(), 6);
