@@ -220,3 +220,24 @@ fn comments_and_small_capitals() {
     document::paragraphs(&f.doc.sections[0].blocks, &mut |q| caps.extend(q.chunks.iter().map(|t| (t.prop.small_caps, t.prop.caps))));
     assert!(caps.contains(&(true, false)), "{caps:?}");
 }
+
+/// LibreOffice has notes in frames, and comments in headers; a DOCX with them there is not opened.
+#[test]
+fn notes_and_comments_out_of_the_text() {
+    let note = |t: &str| format!(r#"<text:note text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>{t}</text:p></text:note-body></text:note>"#);
+    let comment = r#"<office:annotation><dc:creator>Ana</dc:creator><dc:date>2026-01-02T03:04:05</dc:date><text:p>arriba</text:p></office:annotation>"#;
+    let body = format!(r#"<text:p>Uno{}<draw:frame text:anchor-type="paragraph" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Caja{}</text:p></draw:text-box></draw:frame></text:p><text:p>Fin</text:p>"#, note("del texto"), note("de la &lt;caja&gt;"));
+    let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Encabezado{comment}</text:p></style:header></style:master-page>"#);
+    let b = to_docx(&odt("", "", &body, &master)).unwrap().bytes;
+    testdir::package::check("the DOCX", &b);
+    let x = part(&b, "word/document.xml");
+    assert_eq!(x.matches("<w:footnoteReference ").count(), 1, "{x}");
+    assert!(x.contains(" (de la &lt;caja&gt;)"), "{x}");
+    let end = x.rfind("</w:p>").unwrap();
+    assert!(x[..end].ends_with("<w:commentReference w:id=\"0\"/></w:r>"), "{x}");
+    let q = ooxml::Package::from_bytes(b.clone()).unwrap();
+    for n in q.names().filter(|n| n.starts_with("word/header")) {
+        assert!(!part(&b, n).contains("comment"), "{n}");
+    }
+    assert_eq!(editor(&b).doc.comments[0].text, "arriba");
+}

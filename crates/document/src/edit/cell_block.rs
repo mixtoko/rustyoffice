@@ -175,7 +175,7 @@ impl Editor {
                 let a = e.delete_sel(sel)?;
                 e.reread()?;
                 let mut n = e.tree.copy(clip);
-                strip_marks(&mut n);
+                e.make_own(std::slice::from_mut(&mut n), a.p)?;
                 let mut target = None;
                 n.walk(&mut |x| if target.is_none() && x.is("p") { target = Some(x.id) });
                 let f = e.fonts(a.p);
@@ -228,7 +228,7 @@ impl Editor {
                     let Some(j) = here.iter().position(|q| q.0 <= from + p.0 && from + p.0 < q.1) else { continue };
                     let Some(x) = f.elems_mut().filter(|x| x.is("tc")).nth(j) else { continue };
                     let mut n = e.tree.copy(c);
-                    strip_marks(&mut n);
+                    e.make_own(std::slice::from_mut(&mut n), at.p)?;
                     x.children.retain(|h| matches!(h, Child::E(y) if y.is("tcPr")));
                     x.children.extend(n.children.into_iter().filter(|h| !matches!(h, Child::E(y) if y.is("tcPr"))));
                     target = target.or(x.child("p").map(|p| p.id));
@@ -307,15 +307,6 @@ impl Editor {
         }
         self.fixed_widths(sel, &w)
     }
-}
-/// Copied text leaves behind what may only be once in a document.
-fn strip_marks(n: &mut Elem) {
-    n.walk_mut(&mut |z| {
-        z.remove("sectPr");
-        z.children.retain(|h| !matches!(h, Child::E(e) if matches!(e.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "commentReference")));
-        z.remove_attr("paraId");
-        z.remove_attr("textId");
-    });
 }
 /// A table with only some of its cells.
 pub(super) fn cut_table(t: &Table, chosen: &HashSet<u32>) -> Table {

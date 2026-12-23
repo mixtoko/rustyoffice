@@ -10,6 +10,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
 ### Fixed
+- **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
+  open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
+  it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words
+  stay in the header. The same with an ODT that has notes in frames or comments in headers, saved as DOCX.
+- Text copied with a note takes its note along: before, both marks led to the same one. Pictures, shapes and form controls that are
+  copied have a number of their own, and comments the styles that Word gives them.
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth

@@ -382,6 +382,8 @@ impl Reader<'_> {
                     self.between(&format!("<w:bookmarkEnd w:id=\"{n}\"/>"));
                 }
             }
+            // Comments go only in the text, as in `new_story`.
+            Name::CommentStart | Name::CommentEnd if self.stories.len() > 1 => {}
             Name::CommentStart | Name::CommentEnd => {
                 let n = self.comment_number(t);
                 self.between(&format!("<w:commentRange{} w:id=\"{n}\"/>", if kind == Name::CommentStart { "Start" } else { "End" }));
