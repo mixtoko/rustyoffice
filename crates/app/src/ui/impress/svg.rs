@@ -290,5 +290,13 @@ mod tests {
         assert!(s.contains("<path d=\"M0 0 L10 0 L10 5 Z\" fill=\"#FF0000\""));
         assert!(s.contains("data:image/png;base64,iVA="));
         assert_eq!(s.matches("<g ").count(), s.matches("</g>").count());
+    }    /// A repeated picture is in the file once, however many copies there are.
+    #[test]
+    fn a_repeated_picture_is_a_pattern() {
+        let t = render::tiles::Tiled { data: Arc::new(vec![0x89, b'P']), clip: [0.; 4], m: [10., 0., 0., 5., 3., 4.], count: [20, 30], flips: [Some(false), None], alpha: 0.5, look: Default::default() };
+        let f = Figure { contours: vec![(vec![(3., 4.), (90., 4.), (90., 45.)], true)], fill: Some(Paint::Tiled(Box::new(t))), stroke: None };
+        let s = from_page(&Page { width: 100., height: 50., commands: vec![Command::Figure(Box::new(f))], ..Default::default() });
+        assert_eq!((s.matches("iVA=").count(), s.matches("<use ").count(), s.matches("<pattern ").count()), (1, 2, 1), "{s}");
+        assert!(s.contains("patternTransform=\"matrix(10 0 0 5 3 4)\"") && s.contains("matrix(-1 0 0 1 2 0)"), "{s}");
     }
 }

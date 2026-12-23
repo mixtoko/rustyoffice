@@ -396,6 +396,32 @@ fn the_check_sees_what_was_left() {
     }
     assert!(!check::leaks(&page(vec![fig(None, None), p.text(20., 60., "Lejos")]), &[A]));
 }
+/// Each copy of a repeated picture is cut as if it were alone; so many that they do not fit are one.
+#[test]
+fn a_repeated_picture_under_it() {
+    let png = encoded(image::RgbImage::from_pixel(40, 40, image::Rgb([200, 10, 10])), image::ImageFormat::Png);
+    let tiled = |points: usize| {
+        let t = render::tiles::Tiled { data: png.clone(), clip: [0.; 4], m: [20., 0., 0., 20., 60., 80.], count: [10, 6], flips: [Some(true), None], alpha: 1., look: Default::default() };
+        let mut c = vec![(60., 80.), (260., 80.), (260., 200.), (60., 200.)];
+        c.resize(points, (60., 200.));
+        Command::Figure(Box::new(Figure { contours: vec![(c, true)], fill: Some(Paint::Tiled(Box::new(t))), stroke: None }))
+    };
+    assert!(check::leaks(&page(vec![tiled(4)]), &[A]));
+    for (points, copies) in [(4, 60), (100_000, 1)] {
+        let (p, o, _) = done(vec![tiled(points)], &[A], false);
+        assert!(o.doubtful.is_empty(), "{points}");
+        let places: std::collections::HashSet<_> = p.commands.iter().filter_map(|c| match c {
+            Command::Figure(g) => match &g.fill {
+                Some(Paint::Image { m, .. }) => Some(m.map(f32::to_bits)),
+                Some(Paint::Tiled(_)) => panic!("not taken apart"),
+                _ => None,
+            },
+            _ => None,
+        }).collect();
+        // Those that are whole under the area are gone.
+        assert!(if copies == 1 { places.len() == 1 } else { places.len() > 20 && places.len() < copies }, "{points}: {}", places.len());
+    }
+}
 #[test]
 fn the_same_picture_twice() {
     let png = encoded(image::RgbImage::from_pixel(40, 40, image::Rgb([200, 10, 10])), image::ImageFormat::Png);
