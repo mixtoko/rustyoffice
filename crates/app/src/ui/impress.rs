@@ -710,6 +710,14 @@ impl App {
         match r {
             Ok(x) => {
                 p.note = None;
+                if let Some(s) = v.editor.as_mut().and_then(|e| e.swapped_fonts()) {
+                    let told = trf!("la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece", s.from, s.lacking, s.to);
+                    // The note goes with the next key: it also stays in the list.
+                    if !p.warnings.contains(&told) {
+                        p.warnings.push(told.clone());
+                    }
+                    p.note = Some(told);
+                }
                 Some(x)
             }
             Err(e) => {
@@ -1371,6 +1379,9 @@ fn kind_of(k: u8) -> Kind {
 #[cfg(test)]
 #[path = "impress_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "impress/pdf_text_tests.rs"]
+mod pdf_text_tests;
 #[cfg(test)]
 #[path = "drawing_tests.rs"]
 mod drawing_tests;

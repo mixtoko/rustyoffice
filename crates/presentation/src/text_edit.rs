@@ -68,7 +68,7 @@ const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFi
 const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
 
 /// Length of a paragraph child in the logical text.
-fn child_len(e: &Elem) -> usize {
+pub(crate) fn child_len(e: &Elem) -> usize {
     match e.local() {
         "r" | "fld" => e.child("t").map_or(0, |t| t.text().len()),
         "br" => 1,
