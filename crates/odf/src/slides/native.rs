@@ -58,7 +58,8 @@ fn read(s: &str) -> El {
     for x in s.split('|').filter(|x| !x.is_empty()) {
         let (what, rest) = x.split_at(x.chars().next().map_or(0, char::len_utf8));
         match (what, rest.split_once('=')) {
-            ("a", Some((k, v))) if ATTRS.contains(&k) => g.a.push((k.into(), v.into())),
+            // Once each: an element with the same attribute twice cannot be read.
+            ("a", Some((k, v))) if ATTRS.contains(&k) && g.attr(k).is_none() => g.a.push((k.into(), v.into())),
             ("e", Some((k, v))) => {
                 let mut e = El::new("draw:equation");
                 e.a = vec![("draw:name".into(), k.into()), ("draw:formula".into(), v.into())];
@@ -67,7 +68,12 @@ fn read(s: &str) -> El {
             ("h", _) => {
                 let mut e = El::new("draw:handle");
                 let known = |k: &str| !k.is_empty() && k.bytes().all(|b| b.is_ascii_lowercase() || b == b'-');
-                e.a = rest.split('~').filter_map(|p| p.split_once('=')).filter(|p| known(p.0)).map(|(k, v)| (format!("{HANDLE}{k}").into(), v.into())).collect();
+                for (k, v) in rest.split('~').filter_map(|p| p.split_once('=')).filter(|p| known(p.0)) {
+                    let k = format!("{HANDLE}{k}");
+                    if e.attr(&k).is_none() {
+                        e.a.push((k.into(), v.into()));
+                    }
+                }
                 g.h.push(Node::E(e));
             }
             _ => {}
@@ -142,6 +148,10 @@ mod tests {
         f.extras = vec![("geometry".into(), kept.into())];
         let x = super::write(&f, "").expect("the same outline");
         assert!(!x.contains("<evil") && !x.contains("<x") && x.contains("draw:handle-position=\"$0 1\""), "{x}");
+        // Said twice, once: an element cannot have the same attribute two times.
+        f.extras[0].1 = format!("{kept}|adraw:type=y|hposition=$0 1~position=$1 2");
+        let twice = super::write(&f, "").expect("the same outline");
+        assert_eq!((twice.matches("draw:type=").count(), twice.matches("$1 2").count()), (1, 0), "{twice}");
         f.kind = path(80.);
         assert_eq!(super::write(&f, ""), None);
         for s in ["", "a", "h", "|||", "adraw:enhanced-path=M", "ef=f|ég"] {

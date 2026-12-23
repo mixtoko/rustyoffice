@@ -644,7 +644,7 @@ impl App {
                     };
                     v.sel = vec![id];
                     if text {
-                        v.extra.fresh = Some(id);
+                        v.extra.fresh = Some((i, id));
                         v.text = Some(InText { shape: id, body: 0, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], x: None });
                     }
                     Ok(())
