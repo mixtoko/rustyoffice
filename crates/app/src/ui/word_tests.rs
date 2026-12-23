@@ -350,6 +350,30 @@ fn half_typed_cell_is_not_lost() {
     assert_eq!(b.app.quit(), None);
     assert!(b.app.is_editing(), "vuelve a la celda");
 }
+/// An ODT with deleted text that cannot be read is seen and not changed: saving it would lose that text.
+#[test]
+fn a_text_not_read_whole_is_not_edited() {
+    let d = testdir::TempDir::new("unread");
+    let path = d.join("a.odt");
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    e.write((s, s), "seen", &[]).unwrap();
+    let mut q = ooxml::Package::from_bytes(odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    let change = |k: usize| format!("<text:change text:change-id=\"c{k}\"/>");
+    let regions: String = (0..12).map(|k| format!("<text:changed-region text:id=\"c{k}\"><text:deletion><text:list><text:list-item><text:p>x{}</text:p></text:list-item></text:list></text:deletion></text:changed-region>", change(k + 1))).collect();
+    let x = x.replacen("seen", &format!("seen{}", change(0)), 1).replacen("<office:text>", &format!("<office:text><text:tracked-changes>{regions}</text:tracked-changes>"), 1);
+    assert!(x.contains("c11"));
+    q.set("content.xml", x.into_bytes());
+    std::fs::write(&path, q.write().unwrap()).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let mut b = Bench::new();
+    b.opened(&path);
+    assert!(b.app.tabs[0].warnings.iter().any(|a| a == odf::text::UNREAD), "{:?}", b.app.tabs[0].warnings);
+    assert!(b.app.load_word().is_err());
+    b.app.make(Action::Save);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+}
 /// 0.4.3 left the wrapped pictures without a prefix that other programs need.
 #[test]
 fn saving_mends_a_damaged_document_that_has_not_changed() {

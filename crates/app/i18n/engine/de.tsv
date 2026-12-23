@@ -1169,5 +1169,14 @@ El texto que rodea el número de las notas es demasiado largo o tiene cifras jun
 Hay demasiados objetos sobre las celdas: faltan algunos.	Es sind zu viele Objekte über den Zellen: Einige fehlen.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Es sind zu viele Objekte über den Zellen: Beim erneuten Öffnen der ODS-Datei werden einige fehlen.
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Eine Schriftart im Dokument ist auf eine Weise komprimiert, die nicht gelesen wird: Sie wird nicht mitgespeichert.
+Hay texto eliminado que no se ha podido leer.	Es gibt gelöschten Text, der nicht gelesen werden konnte.
+Una sección con columnas se queda en una sola columna.	Ein Abschnitt mit Spalten hat jetzt nur noch eine Spalte.
+hay partes del archivo que no se conocen y se pierden	Teile der Datei werden nicht erkannt und gehen verloren
+la protección del documento se pierde	der Schutz des Dokuments geht verloren
+las formas agrupadas quedan sueltas	gruppierte Formen werden aufgelöst
+las propiedades propias y las variables del documento se pierden	die benutzerdefinierten Eigenschaften und die Variablen des Dokuments gehen verloren
+las viñetas con imagen quedan con otro signo	Bildaufzählungszeichen erhalten ein anderes Zeichen
+los cambios de formato registrados se dan por aceptados	aufgezeichnete Formatänderungen gelten als angenommen
+los párrafos dentro de un marco quedan en su sitio del texto	Absätze in einem Rahmen bleiben an ihrer Stelle im Text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Eine Schriftart im Dokument ist beschädigt oder zu groß: Sie wird nicht mitgespeichert.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Eine Schriftart im Dokument darf nicht eingebettet werden: Sie wird nicht mitgespeichert.

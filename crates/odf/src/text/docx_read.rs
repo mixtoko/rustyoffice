@@ -925,7 +925,13 @@ impl L<'_, '_> {
                                 *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
                             }
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
-                            o.push(Ins::Field { field: c, text: texts(&v), pc });
+                            // Its change goes around it: inside there is only its last result.
+                            let change = v.iter().position(|i| matches!(i, Ins::ChangeStart { .. })).filter(|_| matches!(v.last(), Some(Ins::ChangeEnd(_))) && v.iter().filter(|i| matches!(i, Ins::ChangeStart { .. })).count() == 1);
+                            let text = texts(&v);
+                            let end = v.pop().filter(|_| change.is_some());
+                            o.extend(change.map(|k| v.swap_remove(k)));
+                            o.push(Ins::Field { field: c, text, pc });
+                            o.extend(end);
                         }
                         None => o.extend(v),
                     }
@@ -1604,6 +1610,10 @@ impl L<'_, '_> {
                 }
                 row.header = p.child("w:tblHeader").is_some_and(active);
                 row.cant_split = p.child("w:cantSplit").is_some_and(active);
+                row.mark = [("w:del", ChangeKind::Deleted), ("w:ins", ChangeKind::Insertion)].into_iter().find_map(|(n, kind)| {
+                    let m = p.child(n)?;
+                    Some(Box::new(Mark { kind, author: m.attr("w:author").unwrap_or("").into(), date: m.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
+                });
                 before = val(p, "w:gridBefore").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(63);
             }
             if before > 0 {

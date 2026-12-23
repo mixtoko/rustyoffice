@@ -7,11 +7,15 @@ pub const SPREAD: f32 = 8.;
 /// The glow that pixels with their opacity in the top byte leave `r` pixels around them: red,
 /// green, blue and opacity.
 pub fn glow(px: &[u32], w: usize, h: usize, r: f32, c: Color, a: f32) -> Vec<u8> {
-    let m = spread(px.iter().map(|p| (p >> 24) as u8).collect(), w, h, r, Some(true));
-    let mut out = Vec::with_capacity(px.len() * 4);
+    of_mask(&spread(px.iter().map(|p| (p >> 24) as u8).collect(), w, h, r, Some(true)), c, a)
+}
+/// The shadow of a drawing: its edge fades along `r` pixels, half of them outside.
+pub fn shade(px: &[u32], w: usize, h: usize, r: f32, c: Color, a: f32) -> Vec<u8> {
+    of_mask(&spread(px.iter().map(|p| (p >> 24) as u8).collect(), w, h, r, None), c, a)
+}
+fn of_mask(m: &[u8], c: Color, a: f32) -> Vec<u8> {
     let a = a.clamp(0., 1.);
-    out.extend(m.iter().flat_map(|m| [(c >> 16) as u8, (c >> 8) as u8, c as u8, (*m as f32 * a).round() as u8]));
-    out
+    m.iter().flat_map(|m| [(c >> 16) as u8, (c >> 8) as u8, c as u8, (*m as f32 * a).round() as u8]).collect()
 }
 
 /// Those pixels, fading `r` of them inwards from their edge.

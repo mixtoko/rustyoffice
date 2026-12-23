@@ -1149,5 +1149,14 @@ El texto que rodea el número de las notas es demasiado largo o tiene cifras jun
 Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Een lettertype in het document is gecomprimeerd op een manier die niet wordt gelezen: het wordt niet mee opgeslagen.
+Hay texto eliminado que no se ha podido leer.	Er is verwijderde tekst die niet kon worden gelezen.
+Una sección con columnas se queda en una sola columna.	Een sectie met kolommen houdt maar één kolom over.
+hay partes del archivo que no se conocen y se pierden	delen van het bestand worden niet herkend en gaan verloren
+la protección del documento se pierde	de beveiliging van het document gaat verloren
+las formas agrupadas quedan sueltas	gegroepeerde vormen worden losgemaakt
+las propiedades propias y las variables del documento se pierden	de aangepaste eigenschappen en de variabelen van het document gaan verloren
+las viñetas con imagen quedan con otro signo	opsommingstekens met een afbeelding krijgen een ander teken
+los cambios de formato registrados se dan por aceptados	bijgehouden opmaakwijzigingen gelden als geaccepteerd
+los párrafos dentro de un marco quedan en su sitio del texto	alinea's in een kader blijven op hun plaats in de tekst
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Een lettertype in het document is beschadigd of te groot: het wordt niet mee opgeslagen.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Een lettertype in het document mag niet worden ingesloten: het wordt niet mee opgeslagen.

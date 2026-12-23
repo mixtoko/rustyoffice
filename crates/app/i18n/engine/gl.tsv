@@ -1149,5 +1149,14 @@ El texto que rodea el número de las notas es demasiado largo o tiene cifras jun
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hai demasiados obxectos sobre as celas: faltan algúns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hai demasiados obxectos sobre as celas: ao volver abrir o ODS faltarán algúns.
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Algunha letra que o documento leva dentro está comprimida dun xeito que non se le: non se garda con el.
+Hay texto eliminado que no se ha podido leer.	Hai texto eliminado que non se puido ler.
+Una sección con columnas se queda en una sola columna.	Unha sección con columnas queda nunha soa columna.
+hay partes del archivo que no se conocen y se pierden	hai partes do ficheiro que non se recoñecen e pérdense
+la protección del documento se pierde	a protección do documento pérdese
+las formas agrupadas quedan sueltas	as formas agrupadas quedan soltas
+las propiedades propias y las variables del documento se pierden	as propiedades personalizadas e as variables do documento pérdense
+las viñetas con imagen quedan con otro signo	as viñetas con imaxe quedan con outro signo
+los cambios de formato registrados se dan por aceptados	os cambios de formato rexistrados danse por aceptados
+los párrafos dentro de un marco quedan en su sitio del texto	os parágrafos dentro dun marco quedan no seu sitio do texto
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Algunha letra que o documento leva dentro está danada ou é grande de máis: non se garda con el.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Algunha letra que o documento leva dentro non permite ir incrustada: non se garda con el.

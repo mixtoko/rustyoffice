@@ -61,6 +61,22 @@ fn entering_records_its_shapes_and_is_no_change() {
     assert!(e.enter_group(0, ids[0]).is_err(), "not a group of the slide");
 }
 
+/// From outside, a group shows the text of its last shape: only its paragraphs, or typing after them
+/// would be lost.
+#[test]
+fn a_group_does_not_add_up_the_paragraphs_of_its_shapes() {
+    let (mut e, g, ids) = grouped();
+    e.enter_group(0, g).unwrap();
+    for (id, s) in ids.iter().zip(["one\ntwo\nthree", "four"]) {
+        let body = e.draw(0, &mut Fonts::default()).unwrap().1.iter().find(|f| f.id == *id).unwrap().text.as_ref().unwrap().body;
+        e.write(0, *id, body, BodyPos::default(), BodyPos::default(), s, &[]).unwrap();
+    }
+    while e.leave_group().is_some() {}
+    let v = e.draw(0, &mut Fonts::default()).unwrap().1;
+    let t = v.iter().find(|f| f.id == g).unwrap().text.clone().unwrap();
+    assert_eq!((t.paragraphs.len(), e.lines_of(0, t.body)), (1, Some(vec!["four".to_string()])));
+    assert!(t.checkpoints.iter().all(|h| h.para == 0));
+}
 #[test]
 fn turned_flipped_and_scaled_groups_look_the_same_inside() {
     for (rot, fh, fv) in [(0., false, false), (30., false, false), (0., true, false), (0., false, true), (75., true, false), (200., true, true)] {

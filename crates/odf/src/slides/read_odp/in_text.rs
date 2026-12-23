@@ -32,10 +32,6 @@ pub fn read(content: &El, styles: &El, jobs: &[(El, bool)], z: &mut Zip) -> Foun
     fn renumber(f: &mut Shape, m: &HashMap<u32, u32>) {
         f.id = f.id.and_then(|i| m.get(&i).copied());
         f.link = None;
-        if let Some(Fill::Gradient(g)) = &mut f.fill {
-            // In ODF the gradient does not turn with the shape.
-            g.angle = (g.angle - f.bbox.rot as f32).rem_euclid(360.);
-        }
         if let Kind::Group(v) = &mut f.kind {
             v.iter_mut().for_each(|h| renumber(h, m));
         }

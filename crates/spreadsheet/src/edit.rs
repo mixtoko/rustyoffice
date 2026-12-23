@@ -176,6 +176,16 @@ pub struct Clipboard {
     pub(crate) rules: Vec<(Range, (u32, u32), crate::validation::Validation)>,
     /// The conditional formats and validations, as the sheet has them.
     pub(crate) carries: crate::carried_rules::CellRules,
+    /// Row and column of the sheet each row and column of the block comes from, when they were
+    /// not together: of only what a filter leaves, or of several ranges.
+    pub(crate) apart: Option<(Vec<u32>, Vec<u32>)>,
+}
+impl Clipboard {
+    /// The cell of the sheet that this one of the block comes from: its formula is as it is there.
+    pub(crate) fn source(&self, (f, c): (u32, u32)) -> (u32, u32) {
+        let at = |v: Option<&Vec<u32>>, k: u32, from: u32| v.and_then(|v| v.get(k as usize)).copied().unwrap_or(from + k);
+        (at(self.apart.as_ref().map(|a| &a.0), f, self.range.f0), at(self.apart.as_ref().map(|a| &a.1), c, self.range.c0))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -860,8 +870,7 @@ impl Editor {
                 .filter_map(|(f, c)| Some((f, *view.get(&f)?, c)))
                 .take(MAX_CELLS as usize)
                 .map(|(f, k, c)| {
-                    let mut x = Self::copied(l, i, r, f, c.col as u32);
-                    x.formula = x.formula.map(|t| functions::shift(&t, (r.f0 + k) as i64 - f as i64, 0));
+                    let x = Self::copied(l, i, r, f, c.col as u32);
                     (k, c.col as u32 - r.c0, c.style, x, crate::eval::cell_value(l, h, f, c.col as u32))
                 })
                 .collect();
@@ -870,6 +879,7 @@ impl Editor {
             let mut runs: Vec<(u32, u32, u32)> = vec![];
             let mut seen: Vec<_> = view.iter().map(|x| (*x.0, *x.1)).collect();
             seen.light_sort();
+            let apart = Some((seen.iter().map(|x| x.0).collect(), vec![]));
             for (f, k) in seen {
                 match runs.last_mut() {
                     Some(x) if x.1 + 1 == f => x.1 = f,
@@ -878,7 +888,7 @@ impl Editor {
             }
             let runs: Vec<_> = runs.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![], carries };
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![], carries, apart };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
@@ -888,7 +898,7 @@ impl Editor {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
             rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
         }
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules, carries: crate::carried_rules::CellRules::of(h, r) }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
@@ -921,7 +931,8 @@ impl Editor {
                     None => (0, Content::empty(), Value::Empty),
                 };
                 if !what.cut {
-                    let (df, dc) = (f as i64 - (o.f0 + k.0) as i64, c as i64 - (o.c0 + k.1) as i64);
+                    let from = what.source(k);
+                    let (df, dc) = (f as i64 - from.0 as i64, c as i64 - from.1 as i64);
                     x.formula = x.formula.map(|t| functions::shift(&t, df, dc));
                 }
                 if values && (x.formula.is_some() || x.covered) {

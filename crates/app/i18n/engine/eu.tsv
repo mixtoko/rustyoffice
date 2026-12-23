@@ -1149,5 +1149,14 @@ El texto que rodea el número de las notas es demasiado largo o tiene cifras jun
 Hay demasiados objetos sobre las celdas: faltan algunos.	Objektu gehiegi daude gelaxken gainean: batzuk falta dira.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Objektu gehiegi daude gelaxken gainean: ODSa berriro irekitzean batzuk faltako dira.
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat irakurtzen ez den modu batean konprimituta dago: ez da harekin gordetzen.
+Hay texto eliminado que no se ha podido leer.	Ezabatutako testu bat ezin izan da irakurri.
+Una sección con columnas se queda en una sola columna.	Zutabeak dituen sekzio bat zutabe bakarrean geratzen da.
+hay partes del archivo que no se conocen y se pierden	fitxategiaren zati batzuk ez dira ezagutzen eta galdu egiten dira
+la protección del documento se pierde	dokumentuaren babesa galdu egiten da
+las formas agrupadas quedan sueltas	taldekatutako formak bereizita geratzen dira
+las propiedades propias y las variables del documento se pierden	dokumentuaren propietate pertsonalizatuak eta aldagaiak galdu egiten dira
+las viñetas con imagen quedan con otro signo	irudidun buletek beste zeinu bat hartzen dute
+los cambios de formato registrados se dan por aceptados	erregistratutako formatu-aldaketak onartutzat ematen dira
+los párrafos dentro de un marco quedan en su sitio del texto	marko baten barruko paragrafoak testuko beren lekuan geratzen dira
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat hondatuta dago edo handiegia da: ez da harekin gordetzen.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen batek ez du kapsulatzea onartzen: ez da harekin gordetzen.

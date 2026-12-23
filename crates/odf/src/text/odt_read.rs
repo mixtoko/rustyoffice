@@ -228,6 +228,8 @@ struct Reader<'a> {
     here: Option<(Option<&'a str>, Option<ListRef>)>,
     /// How many times each deletion has been read.
     times: HashMap<&'a str, u32>,
+    /// How many deletions with tables or lists the one being read is in.
+    deep: u8,
     /// Open index marks that span text: identifier, where the text starts and the keys.
     index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
     /// Data styles already read, as Excel's codes. Headers have their own under the same names.
@@ -342,6 +344,7 @@ impl<'a> Reader<'a> {
             open: vec![],
             here: None,
             times: HashMap::new(),
+            deep: 0,
             index_marks: vec![],
             codes: HashMap::new(),
             pointed: super::references::Pointed::read(content),
@@ -1126,14 +1129,7 @@ impl<'a> Reader<'a> {
                 self.set(b);
             }
             "text:section" => {
-                let props = c
-                    .attr("text:style-name")
-                    .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
-                    .and_then(|s| s.child("style:section-properties"));
-                let cols = props
-                    .and_then(|s| s.child("style:columns"))
-                    .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16)))
-                    .filter(|c| c.1 > 1);
+                let (props, cols) = self.section_columns(c);
                 let outside = self.columns;
                 if cols.is_some() {
                     self.columns = cols;
@@ -1235,6 +1231,9 @@ impl<'a> Reader<'a> {
             }
             "table:table" => vec![Block::T(self.table(c))],
             "text:section" => {
+                if self.section_columns(c).1.is_some() {
+                    self.doc.warn("Una sección con columnas se queda en una sola columna.");
+                }
                 let named = super::named_sections::from_odt(c, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 let inside = self.blocks(c);
@@ -1275,6 +1274,19 @@ impl<'a> Reader<'a> {
             }
             _ => vec![],
         }
+    }
+
+    /// The properties of a section, and its columns if there are several.
+    fn section_columns(&self, c: &'a E) -> (Option<&'a E>, Option<(&'a E, u32)>) {
+        let props = c
+            .attr("text:style-name")
+            .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
+            .and_then(|s| s.child("style:section-properties"));
+        let cols = props
+            .and_then(|s| s.child("style:columns"))
+            .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16)))
+            .filter(|c| c.1 > 1);
+        (props, cols)
     }
 
     fn instance(&mut self, list: usize, continue_list: bool) -> u32 {
@@ -1457,13 +1469,16 @@ impl<'a> Reader<'a> {
             }
         }
         // An insertion that goes on in the next paragraph has also this end.
-        let mark = self.open.last().and_then(|o| self.changes.get(&o.0)?.child("text:insertion")).map(|d| {
-            let (author, date) = who(d);
-            Box::new(Mark { kind: ChangeKind::Insertion, author, date })
-        });
+        let mark = self.insertion();
         let mut p = Paragraph { style, pp, pc, list, ins, before, mark };
         super::typography::odt_word_letters(&mut p);
         p
+    }
+
+    /// The insertion that is open, if there is one.
+    fn insertion(&self) -> Option<Box<Mark>> {
+        let (author, date) = who(self.changes.get(&self.open.last()?.0)?.child("text:insertion")?);
+        Some(Box::new(Mark { kind: ChangeKind::Insertion, author, date }))
     }
 
     /// The level and the indents of a paragraph.
@@ -1488,7 +1503,46 @@ impl<'a> Reader<'a> {
         let n = e.attr("text:style-name").filter(|n| Some(*n) != name)?;
         let (style, mut pp, ..) = self.para_style(Some(n));
         self.settle(e, style.as_deref(), &mut pp, list.as_ref());
-        Some(Look { style, pp })
+        Some(Look { style, pp, list })
+    }
+
+    /// A deletion that goes over lists, tables or sections.
+    fn deleted_blocks(&mut self, d: &'a E, end: &Mark, o: &mut Vec<Ins>) {
+        let here = self.here.as_ref().and_then(|h| h.1.clone());
+        let (last, formatted) = (self.last.clone(), self.formatted.take());
+        let mut blocks = self.blocks(d);
+        self.formatted = formatted;
+        // The numbers go on from those of the text around it.
+        let goes_on = |l: &mut ListRef| match &here {
+            Some(h) if h.list == l.list => l.instance = h.instance,
+            _ => l.instance = last.get(&l.list).copied().unwrap_or(l.instance),
+        };
+        let (mut started, mut between, mut was) = (false, vec![], None);
+        for b in &mut blocks {
+            if let Block::P(p) = b {
+                p.list.iter_mut().for_each(goes_on);
+            }
+        }
+        self.last = last;
+        for b in blocks {
+            let Block::P(p) = b else {
+                between.push(b);
+                continue;
+            };
+            if started || !between.is_empty() {
+                super::deletions::strike(&mut between, end, &mut self.next_change);
+                let next = Some(Look::of(&p));
+                o.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: end.clone(), next, was: was.take(), between: std::mem::take(&mut between), bare: !started })));
+            } else {
+                was = Some(Look::of(&p));
+            }
+            started = true;
+            o.extend(p.ins);
+        }
+        if !between.is_empty() {
+            super::deletions::strike(&mut between, end, &mut self.next_change);
+            o.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: end.clone(), next: None, was, between, bare: !started })));
+        }
     }
 
     fn inline(&mut self, e: &'a E, ctx: &Ctx, o: &mut Vec<Ins>, spacing: &mut bool) {
@@ -1690,15 +1744,23 @@ impl<'a> Reader<'a> {
                     }
                     let end = Mark { kind, author: author.clone(), date: date.clone() };
                     o.push(Ins::ChangeStart { id, kind, author, date });
-                    let mut first = true;
-                    for p in d.elems().filter(|p| p.is("text:p") || p.is("text:h")) {
-                        if !first {
-                            let look = self.look_of(p);
-                            o.push(Ins::DeletedBreak(Box::new((end.clone(), look))));
+                    if d.elems().all(|p| p.is("text:p") || p.is("text:h") || p.is("office:change-info")) {
+                        let mut first = true;
+                        for p in d.elems().filter(|p| !p.is("office:change-info")) {
+                            if !first {
+                                let next = self.look_of(p);
+                                o.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: end.clone(), next, was: None, between: vec![], bare: false })));
+                            }
+                            first = false;
+                            let mut e2 = true;
+                            self.inline(p, ctx, o, &mut e2);
                         }
-                        first = false;
-                        let mut e2 = true;
-                        self.inline(p, ctx, o, &mut e2);
+                    } else if self.deep < 8 {
+                        self.deep += 1;
+                        self.deleted_blocks(d, &end, o);
+                        self.deep -= 1;
+                    } else {
+                        self.doc.warn(super::UNREAD);
                     }
                     o.push(Ins::ChangeEnd(id));
                 } else if kind == ChangeKind::Insertion && self.open.len() < 256 {
@@ -2271,7 +2333,7 @@ impl<'a> Reader<'a> {
         }
     }
     fn row(&mut self, f: &'a E, header: bool, pending: &mut Vec<(u32, u32)>) -> Row {
-        let mut row = Row { header: header, ..Default::default() };
+        let mut row = Row { header, mark: self.insertion(), ..Default::default() };
         if let Some(p) = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties")) {
             row.height = p.attr("style:row-height").and_then(length).map(|a| (a, true)).or_else(|| p.attr("style:min-row-height").and_then(length).map(|a| (a, false)));
             row.cant_split = p.attr("fo:keep-together") == Some("always");
@@ -2335,6 +2397,10 @@ impl<'a> Reader<'a> {
                 skip = cs - 1;
                 col += 1;
             }
+        }
+        let whole = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties"));
+        if row.mark.is_none() && whole.is_some_and(|p| p.attr("loext:text-changes-only") == Some("false")) {
+            row.mark = super::deletions::of_row(&row);
         }
         // Merged cells that continue downwards copy the formatting of the top one when written.
         row

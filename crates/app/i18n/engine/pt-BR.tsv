@@ -594,5 +594,11 @@ El texto que rodea el número de las notas es demasiado largo o tiene cifras jun
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há objetos demais sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há objetos demais sobre as células: ao abrir o ODS novamente, faltarão alguns.
 Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Uma fonte contida no documento está compactada de uma forma que não é lida: ela não é salva com ele.
+Hay texto eliminado que no se ha podido leer.	Há texto excluído que não foi possível ler.
+Una sección con columnas se queda en una sola columna.	Uma seção com colunas fica com uma só coluna.
+hay partes del archivo que no se conocen y se pierden	há partes do arquivo que não são reconhecidas e se perdem
+la protección del documento se pierde	a proteção do documento se perde
+las propiedades propias y las variables del documento se pierden	as propriedades personalizadas e as variáveis do documento se perdem
+los cambios de formato registrados se dan por aceptados	as alterações de formatação registradas são consideradas aceitas
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Uma fonte contida no documento está danificada ou é grande demais: ela não é salva com ele.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Uma fonte contida no documento não permite incorporação: ela não é salva com ele.

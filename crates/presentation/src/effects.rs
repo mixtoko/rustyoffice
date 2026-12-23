@@ -51,6 +51,8 @@ pub(crate) struct Mirror {
 #[derive(Clone, Copy, Debug)]
 enum Kind {
     Glow(Color, f32),
+    /// The shadow of a shape: its colour and opacity.
+    Shade(Color, f32),
     Soft,
     Inner(Inner),
     Mirror(Mirror),
@@ -59,7 +61,7 @@ impl Kind {
     fn hash(&self, s: &mut DefaultHasher) {
         std::mem::discriminant(self).hash(s);
         match self {
-            Kind::Glow(c, a) => (c, a.to_bits()).hash(s),
+            Kind::Glow(c, a) | Kind::Shade(c, a) => (c, a.to_bits()).hash(s),
             Kind::Soft => {}
             Kind::Inner(i) => (i.color, [i.opacity, i.by.0, i.by.1].map(f32::to_bits)).hash(s),
             // How tall it is and where it falls change its place, not its pixels.
@@ -163,6 +165,10 @@ impl Made {
     pub(crate) fn again(self) -> Made {
         Made { spent: 0, cover: 0., ..self }
     }
+    /// Some orders, where a shadow falls, as that shadow.
+    pub(crate) fn shade(&mut self, cmds: &[Command], color: Color, opacity: f32, blur: f32) -> Option<Command> {
+        self.picture(cmds, blur, Kind::Shade(color, opacity))
+    }
     /// The glow of some orders, or the orders themselves with soft edges.
     fn picture(&mut self, cmds: &[Command], radius: f32, kind: Kind) -> Option<Command> {
         let b = render::sprite::bounds(cmds)?;
@@ -172,7 +178,7 @@ impl Made {
         if radius < 0.5 && matches!(kind, Kind::Soft | Kind::Glow(..)) || !(w > 0. && h > 0. && w < 20_000. && h < 20_000.) {
             return None;
         }
-        let margin = if matches!(kind, Kind::Glow(..)) { 2. * radius } else { 0. };
+        let margin = if matches!(kind, Kind::Glow(..) | Kind::Shade(..)) { 2. * radius } else { 0. };
         let cover = (w + margin) * (h + margin);
         if self.cover + cover > COVER {
             return None;
@@ -312,7 +318,7 @@ fn key(cmds: &[Command], o: (f32, f32), radius: f32, kind: Kind, from: &mut Vec<
 /// `left` for it.
 #[allow(clippy::type_complexity)]
 fn make(cmds: &[Command], b: [f32; 4], radius: f32, kind: Kind, left: usize) -> (Option<(Vec<u8>, [f32; 4])>, usize) {
-    let glow = matches!(kind, Kind::Glow(..));
+    let glow = matches!(kind, Kind::Glow(..) | Kind::Shade(..));
     let margin = if glow { radius + 1. } else { 0. };
     let (w, h) = (b[2] - b[0] + 2. * margin, b[3] - b[1] + 2. * margin);
     let (most, dense) = if glow { (GLOW, (render::blur::SPREAD / radius).min(2.)) } else { (SOFT, 2.) };
@@ -332,6 +338,7 @@ fn make(cmds: &[Command], b: [f32; 4], radius: f32, kind: Kind, left: usize) -> 
     }
     let out = match kind {
         Kind::Glow(c, a) => render::blur::glow(&px, pw, ph, radius * scale, c, a),
+        Kind::Shade(c, a) => render::blur::shade(&px, pw, ph, radius * scale, c, a),
         Kind::Soft => render::blur::soft(&px, pw, ph, radius * scale),
         Kind::Inner(i) => render::blur::inner(&px, pw, ph, radius * scale, (i.by.0 * scale, i.by.1 * scale), i.color, i.opacity),
         Kind::Mirror(m) => render::blur::mirrored(&px, pw, ph, |k| {

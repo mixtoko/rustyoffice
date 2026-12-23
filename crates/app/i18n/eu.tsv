@@ -4641,3 +4641,9 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Gorde irudi gisa…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Baldintzapeko formatu edo balidazio batzuk zati gehiegitan daude: ez dira gelaxkekin joan.
 {} con fórmula	{} formularekin
+ya no se puede comprobar si el archivo original tenía algo más	jada ezin da egiaztatu jatorrizko fitxategiak beste ezer zuen
+Lo que estabas escribiendo	Idazten ari zinena
+No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Ez zenuen onartu, eta beraz ez dago dokumentuan. Kopiatu hemendik nahi baduzu.
+Estás escribiendo algo en «{}» y no lo has aceptado	Zerbait idazten ari zara «{}» dokumentuan eta ez duzu onartu
+Si cierras ahora, se pierde.	Orain ixten baduzu, galdu egingo da.
+Cerrar de todos modos	Itxi hala ere

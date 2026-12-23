@@ -62,6 +62,13 @@ pub(super) struct Lines {
 
 /// Words of `\info` and their names in `docProps/core.xml`; the last two are dates.
 const CORE: [(&str, &str); 7] = [("subject", "dc:subject"), ("keywords", "cp:keywords"), ("doccomm", "dc:description"), ("category", "cp:category"), ("operator", "cp:lastModifiedBy"), ("creatim", "dcterms:created"), ("revtim", "dcterms:modified")];
+/// Groups that a program writes for itself, or that say again what is said elsewhere.
+const FOR_THEMSELVES: &[&str] = &[
+    "generator", "themedata", "colorschememapping", "latentstyles", "datastore", "wgrffmtfilter", "rsidtbl", "xmlnstbl", "mmathPr", "pnseclvl", "defchp", "defpap", "blipuid", "pgdsctbl", "pgdscno", "updnprop",
+    "fchars", "lchars", "hlinkbase", "ud", "ts", "keycode", "datafield", "atnicn", "bkmkcolf", "bkmkcoll", "levelmarker",
+    // An object, whose loss is said on reading it.
+    "objclass", "objdata", "objname", "objtime", "objalias", "objsect",
+];
 /// The rest of what is known of a document.
 #[derive(Default)]
 pub(super) struct Extra {
@@ -263,6 +270,25 @@ impl Reader<'_> {
             }
         }
         true
+    }
+    /// A word that is not understood here: if it is of something that would be missed, it is noted.
+    pub(super) fn leave_out(&mut self, w: &str, group: bool) {
+        if self.state.dest == Dest::Skip {
+            return;
+        }
+        let what = match w {
+            "posx" | "posy" | "posnegx" | "posnegy" | "posxc" | "posxr" | "posxi" | "posxo" | "posyc" | "posyt" | "posyb" | "absw" | "absh" => "los párrafos dentro de un marco quedan en su sitio del texto",
+            "oldcprops" | "oldpprops" | "oldtprops" | "oldsprops" => "los cambios de formato registrados se dan por aceptados",
+            "userprops" | "docvar" => "las propiedades propias y las variables del documento se pierden",
+            "passwordhash" | "protusertbl" | "readprot" | "annotprot" | "revprot" => "la protección del documento se pierde",
+            "shpgrp" => "las formas agrupadas quedan sueltas",
+            "listpicture" => "las viñetas con imagen quedan con otro signo",
+            _ if group && !FOR_THEMSELVES.contains(&w) => "hay partes del archivo que no se conocen y se pierden",
+            _ => return,
+        };
+        if !self.left_out.contains(&what) {
+            self.left_out.push(what);
+        }
     }
     /// Words of the data of the document.
     pub(super) fn info_word(&mut self, w: &str, v: i32) -> bool {

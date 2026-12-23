@@ -2,9 +2,10 @@
 //! table looks with one of them.
 //!
 //! As in the styles of tables, each family is a pattern over the theme: the first style of each
-//! row of seven is grey and the other six use the accents. They are those of `presetTableStyles.xml`,
-//! which comes with ECMA-376. What each row and column is of (total, subtotal, group) is said by the
-//! definition of the table.
+//! row of seven is grey and the other six use the accents. The patterns were
+//! taken from `presetTableStyles.xml` as it comes with Apache POI (Apache-2.0, see
+//! THIRD-PARTY-LICENSES.txt), written here in another way. What each row and column is of (total,
+//! subtotal, group) is said by the definition of the table.
 use crate::styles::Stroke;
 use crate::table_styles::{paint, Element, Look};
 use crate::Range;

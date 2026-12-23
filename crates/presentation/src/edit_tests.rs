@@ -174,6 +174,46 @@ fn text_with_format_and_bullets() {
     assert!(o.iter().any(|o| matches!(o, Command::Text { .. })));
 }
 
+/// Copied letters keep their format, level, bullets and links, on another slide too.
+#[test]
+fn copied_text_goes_with_its_format() {
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, _) = e.write(0, f, c, P0, P0, "Hola mundo\nsegunda\ntercera", &[]).unwrap();
+    let at = |p, i| BodyPos { p, i };
+    e.format_value(0, f, c, at(0, 5), at(0, 10), &TextFormat::Bold(true)).unwrap();
+    e.paragraphs(0, f, c, 1, 1, ParaFormat::Bullet(1), &[(0, 0)]).unwrap();
+    e.paragraphs(0, f, c, 1, 1, ParaFormat::Level(1), &[(0, 1)]).unwrap();
+    let c = e.link(0, f, c, at(2, 0), at(2, 7), Some(&crate::ClickAction::Web("https://example.org/a".into()))).unwrap();
+    // From the middle of the first word in bold to the middle of the link.
+    let clip = e.copy_text(0, c, at(0, 7), at(2, 4)).unwrap();
+    assert_eq!(clip.text, "ndo\nsegunda\nterc");
+    let before = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    // In another slide, in the middle of a text.
+    e.duplicate(0).unwrap();
+    let r = e.insert_text_box(1, [100., 300., 300., 80.]).unwrap();
+    let (c2, _) = e.write(1, r, 0, P0, P0, "AB", &[]).unwrap();
+    let (c2, end) = e.paste_text(1, r, c2, at(0, 1), at(0, 1), &clip).unwrap();
+    assert_eq!((e.lines_of(1, c2).unwrap(), end), (vec!["Ando".to_string(), "segunda".into(), "tercB".into()], at(2, 4)));
+    assert_eq!(e.link_range(1, c2, at(2, 2)).map(|l| (l.0, l.1, l.2)), Some((crate::ClickAction::Web("https://example.org/a".into()), at(2, 0), at(2, 4))));
+    let bytes = e.bytes().unwrap();
+    let slide = |n: &str| part(&bytes, n);
+    let new = ["ppt/slides/slide1.xml", "ppt/slides/slide2.xml"].map(slide).into_iter().find(|s| s.contains("tercB") || s.contains(">terc<")).unwrap();
+    let boxed = &new[new.find("txBox=").unwrap()..];
+    assert!(boxed.contains("buChar") && boxed.contains("lvl=\"1\""), "{boxed}");
+    assert_eq!(boxed.matches("b=\"1\"").count(), 1, "{boxed}");
+    assert_eq!(part(&bytes, "ppt/slides/slide1.xml"), before, "copying changes nothing");
+    // Over a whole text, as when it is cut and pasted back.
+    let all = e.copy_text(0, c, P0, at(2, 7)).unwrap();
+    let (c, end) = e.paste_text(0, f, c, P0, at(2, 7), &all).unwrap();
+    assert_eq!(end, at(2, 7));
+    assert_eq!(e.copy_text(0, c, P0, at(2, 7)).unwrap().text, all.text);
+    let again = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    for x in ["b=\"1\"", "lvl=\"1\"", "buChar", "hlinkClick"] {
+        assert_eq!(again.matches(x).count(), before.matches(x).count(), "{x}");
+    }
+}
+
 #[test]
 fn links_set_read_and_removed() {
     let mut e = Editor::blank();
@@ -197,6 +237,26 @@ fn links_set_read_and_removed() {
     e.link(0, f, c, a, b, None).unwrap();
     assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }), None);
     assert!(reread(e.bytes().unwrap()).pages[0].links.is_empty());
+}
+
+#[test]
+fn a_link_takes_the_colour_it_is_given() {
+    use crate::text_edit::TextFormat;
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, end) = e.write(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
+    let c = e.link(0, f, c, P0, end, Some(&crate::ClickAction::Web("https://example.org".into()))).unwrap();
+    let ink = |e: &mut Editor| reread(e.bytes().unwrap()).pages[0].commands.iter().find_map(|c| if let Command::Text { color, .. } = c { Some(*color) } else { None }).unwrap();
+    let theirs = ink(&mut e);
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(Some(0x00AA00))).unwrap();
+    assert_eq!(ink(&mut e), 0x00AA00);
+    // Another colour does not say it twice, and it stays when the link goes somewhere else.
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(Some(0xAA0000))).unwrap();
+    e.link(0, f, c, P0, end, Some(&crate::ClickAction::Web("https://example.org/b".into()))).unwrap();
+    let x = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert_eq!((ink(&mut e), x.matches("hlinkClr").count()), (0xAA0000, x.matches("<a:hlinkClick").count()));
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(None)).unwrap();
+    assert!(ink(&mut e) == theirs && !part(&e.bytes().unwrap(), "ppt/slides/slide1.xml").contains("extLst><a:ext uri=\"{A12"));
 }
 
 #[test]

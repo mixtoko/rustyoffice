@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
+  that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
+  without them, of fixed width). The fonts inside go from DOCX to ODT and back, if they allow it.
+- **RustyCalc shows pivot tables with their style**, the 84 of Excel, on screen, on paper and in PDF: headers, groups, subtotals,
+  totals, filters and stripes. In ODS other programs see it as the format of the cells.
+- **An RTF goes on being an RTF**: Ctrl+S writes the file that was opened, instead of always offering a DOCX. If something in it is
+  not kept (custom properties, framed paragraphs, objects inside…), it says what before writing over it. Once it has been saved by
+  hand, automatic saving saves it too, while it loses nothing new.
 - **A chart can be saved as a picture**, from its menu, and in RustyCalc, RustyImpress and RustyDraw a picture as it was put in.
 - **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
   file beside it that LibreOffice leaves. Only looking at it leaves nothing.
@@ -13,13 +21,46 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
   (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
-- **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
-  that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
-  without them, of fixed width). The fonts inside go from DOCX to ODT and back, if they allow it.
-- **RustyCalc shows pivot tables with their style**, the 84 of Excel, on screen, on paper and in PDF: headers, groups, subtotals,
-  totals, filters and stripes. In ODS other programs see it as the format of the cells.
 
 ### Fixed
+- **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
+  its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
+- **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges
+  copied at once, and Paste Special > Link linked to rows that were not the copied ones.
+- **RustyImpress: text copied inside a slide keeps its format when pasted**: letters, levels, bullets and links. Ctrl+Shift+V pastes only
+  the text.
+- **RustyImpress: the frame of a table is as tall as its rows** when the file says something else, as those of LibreOffice do. Moving
+  such a table, or one with rows taller than they say, also made its rows taller.
+- ODP: the rows of a table fill its frame when it is taller than them, as in LibreOffice.
+- **The columns of an Excel workbook are as wide on paper as Excel prints them**, by the digits of its font: 5 to 7 % more than on
+  screen with the usual ones. Pages end in the same column, and fitting to pages gives the same scale. A sheet with settings for its
+  pages that do not say the paper is Letter, as in Excel.
+- **In a protected sheet, the ranges that Excel lets anyone edit can be written in**, as the box to search in some workbooks. Those
+  with a password, or only for some users, stay closed.
+- The line of a shape of a DOCX or an XLSX that takes its width from the theme is as thick as in Office, and not always the thinnest.
+- Going between PPTX and ODP, the fonts inside whose owner does not let them be embedded stay behind, and a note says so; also when
+  they are damaged, or compressed as PowerPoint does.
+- In PDF import, superscripts and the marks of the notes stay at their height, justified paragraphs end where they did, and small
+  letters at the side of a title are a text of their own.
+- **ODT: rejecting in LibreOffice something inserted that had a note or a table left them there.** And an index deleted whole left empty
+  paragraphs when it was accepted, and lost its styles when it was rejected.
+- **ODT: rows of a table inserted or deleted with tracked changes are read and saved as such**, and so is a page number.
+- **What is being written in a dialog when the program ends badly is not lost** (a comment, a note, a long formula, an equation, a form):
+  it goes with the recovery copy, and is shown when it is recovered, to be copied. Closing asks before throwing it away. In very
+  large workbooks the cell being typed is recovered this way too.
+- **A file that was opened and then deleted, renamed or taken away can be edited and saved elsewhere** also on Windows and when it was
+  in a memory stick or another disk that can be taken out, which is not kept busy: what is kept is a copy.
+- An RTF of Word or LibreOffice saved as RTF had one more style each time, and the properties changed in one were not saved.
+- **RustyImpress: the gradient of a mirrored shape is mirrored with it**, and one that does not turn with its shape stays still. Slides made
+  with PowerPoint's Designer showed marked edges. In ODP, gradients of turned or mirrored shapes go and come back as they are seen.
+- RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;
+  text that does not fit in its box goes out by the side opposite to where it is anchored; and links have the colour of the theme for
+  them, as in PowerPoint, unless they are given another one.
+- PDF: gradients that fade out have no dots or lines across them.
+- RustyImpress: the number and the date of a slide keep the words written beside them ("Page 3") when saved as ODP, and an empty place for
+  the number no longer shows one there.
+- **ODT: opening a file from LibreOffice lost, without a word, the tables, lists and sections deleted with tracked changes.** They are read,
+  and saved back as they were. A note, a comment, a bookmark and the formatting of deleted text are deleted with it and come back with it.
 - **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
 - **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
 - **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.
@@ -81,16 +122,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The text that LibreOffice writes in the shapes of an RTF is read.
 - What a format does not keep is asked about before writing the file, also when it is added later, once for each thing.
 - Deleting a comment takes with it what Word says of it in other parts of the file, and its author if nothing else is theirs.
-- **The columns of an Excel workbook are as wide on paper as Excel prints them**, by the digits of its font: 5 to 7 % more than on
-  screen with the usual ones. Pages end in the same column, and fitting to pages gives the same scale. A sheet with settings for its
-  pages that do not say the paper is Letter, as in Excel.
-- **In a protected sheet, the ranges that Excel lets anyone edit can be written in**, as the box to search in some workbooks. Those
-  with a password, or only for some users, stay closed.
-- The line of a shape of a DOCX or an XLSX that takes its width from the theme is as thick as in Office, and not always the thinnest.
-- Going between PPTX and ODP, the fonts inside whose owner does not let them be embedded stay behind, and a note says so; also when
-  they are damaged, or compressed as PowerPoint does.
-- In PDF import, superscripts and the marks of the notes stay at their height, justified paragraphs end where they did, and small
-  letters at the side of a title are a text of their own.
 
 ### Changed
 - **Inserting and removing rows and columns in big sheets is three to four times faster**, and renaming, moving and copying a sheet,

@@ -119,6 +119,8 @@ struct DocxWriter<'a> {
     prefix: Option<String>,
     /// If the paragraph being written has another one after it.
     followed: bool,
+    /// The blocks that are written next are followed by a paragraph: those of an index.
+    then: bool,
     /// The tracked change of its end.
     end: String,
     parts: Vec<(String, String, Rels)>,
@@ -159,6 +161,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         formats: 0,
         prefix: None,
         followed: false,
+        then: false,
         end: String::new(),
         parts: vec![],
         headers: vec![],
@@ -730,6 +733,7 @@ impl DocxWriter<'_> {
     // ---------- Body ----------
 
     fn blocks(&mut self, bs: &[Block], o: &mut String, rels: &mut Rels) {
+        let then = std::mem::take(&mut self.then);
         for (k, b) in bs.iter().enumerate() {
             if let Some(gap) = super::table_gaps::before(bs, k) {
                 o.push_str(&super::table_gaps::word(gap));
@@ -747,11 +751,11 @@ impl DocxWriter<'_> {
             }
             match b {
                 Block::P(p) => {
-                    self.followed = matches!(bs.get(k + 1), Some(Block::P(_)));
+                    self.followed = super::deletions::goes_on(bs, k + 1) || super::deletions::insertion_goes_on(bs, k) || then && k + 1 == bs.len();
                     self.paragraph(p, o, rels, None)
                 }
                 Block::T(t) => self.table(t, super::table_gaps::spaces(bs, k), o, rels),
-                Block::Index(x) => self.index(x, o, rels),
+                Block::Index(x) => self.index(x, super::deletions::goes_on(bs, k + 1), o, rels),
                 Block::Open(_) | Block::Close(_) => {}
             }
         }
@@ -759,14 +763,16 @@ impl DocxWriter<'_> {
 
     /// The field of an index around its last result: it starts in the first paragraph and ends in
     /// the last one.
-    fn index(&mut self, x: &Index, o: &mut String, rels: &mut Rels) {
+    fn index(&mut self, x: &Index, followed: bool, o: &mut String, rels: &mut Rels) {
         let (instr, gallery) = super::references::index_instruction(x);
         if let Some(g) = gallery {
             let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"{g}\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>");
         }
+        self.then = true;
         self.blocks(&x.title, o, rels);
         self.prefix = Some(format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(&instr)));
         let mut b = String::new();
+        self.then = followed;
         self.blocks(&x.blocks, &mut b, rels);
         let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
         match self.prefix.take() {
@@ -792,8 +798,19 @@ impl DocxWriter<'_> {
         if let Some(v) = p.at_deleted_breaks() {
             for (k, x) in v.iter().enumerate() {
                 let last = k + 1 == v.len();
-                self.followed = !last || followed;
-                self.paragraph(x, o, rels, sect.filter(|_| last));
+                match x {
+                    Block::P(x) => {
+                        self.sections.start(o);
+                        self.followed = !last || followed;
+                        self.paragraph(x, o, rels, sect.filter(|_| last));
+                    }
+                    _ => {
+                        // The change that is open goes on after it, where each piece has its own.
+                        let change = self.change.take();
+                        self.blocks(&v[k..=k], o, rels);
+                        self.change = change;
+                    }
+                }
             }
             return;
         }
@@ -1296,7 +1313,7 @@ impl DocxWriter<'_> {
         let mut top: HashMap<usize, &Cell> = HashMap::new();
         for f in &t.rows {
             o.push_str("<w:tr>");
-            if f.cant_split || f.height.is_some() || f.header {
+            if f.cant_split || f.height.is_some() || f.header || f.mark.is_some() {
                 o.push_str("<w:trPr>");
                 if f.cant_split {
                     o.push_str("<w:cantSplit/>");
@@ -1306,6 +1323,10 @@ impl DocxWriter<'_> {
                 }
                 if f.header {
                     o.push_str("<w:tblHeader/>");
+                }
+                if let Some(m) = &f.mark {
+                    let who = self.who(&m.author, &m.date);
+                    let _ = write!(o, "<w:{} {who}/>", if m.kind == ChangeKind::Insertion { "ins" } else { "del" });
                 }
                 o.push_str("</w:trPr>");
             }

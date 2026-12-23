@@ -23,15 +23,25 @@ pub fn legacy(p: &Path) -> bool {
     OLD.contains(&extension(p).as_str())
 }
 
-/// Rich Text Format, by content: read like the legacy formats. Writing it is an export that
-/// loses things, so saving offers DOCX.
-fn is_rtf(p: &Path) -> bool {
+/// Rich Text Format, by content: read like the legacy formats. It is written again once it has been
+/// said what it loses (`rtf_losses`).
+pub fn is_rtf(p: &Path) -> bool {
     let mut begin = vec![];
     std::fs::File::open(p).and_then(|f| f.take(128).read_to_end(&mut begin)).is_ok() && binary::rtf::is_rtf(&begin)
 }
+/// An `.rtf` that is one. One that is gone from its place was: whoever had it open read it.
+pub fn own_rtf(p: &Path) -> bool {
+    extension(p) == "rtf" && (is_rtf(p) || std::fs::metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound))
+}
+/// What was in the RTF of a tab, as it was when it was read, and is not in what is on screen.
+pub fn rtf_losses(p: &Path, was: Option<crate::kept::Stamp>) -> Vec<String> {
+    let there = || std::fs::read(p).ok().filter(|_| crate::kept::stamp(p) == was);
+    // Of one that is not there any more nobody knows, and it is said.
+    there().or_else(|| crate::kept::held(p, was?)).map_or_else(|| vec!["ya no se puede comprobar si el archivo original tenía algo más".into()], |b| binary::rtf::losses(&b))
+}
 /// Formats the app opens but does not save its edits to.
 pub fn read_only(p: &Path) -> bool {
-    legacy(p) || matches!(extension(p).as_str(), "rtf" | "pdf") || pdf(p) || crate::master::is_master(p)
+    legacy(p) || extension(p) == "pdf" || extension(p) == "rtf" && !own_rtf(p) || pdf(p) || crate::master::is_master(p)
 }
 
 /// A PDF, by content: opened in RustyDraw as a drawing, never written over.
@@ -308,7 +318,8 @@ pub fn read_unchanged(p: &Path, was: Option<crate::kept::Stamp>) -> Option<Resul
             b
         }
     };
-    if b.is_ok() {
+    // What an RTF has and is not read is looked for when it is written over.
+    if b.is_ok() && !own_rtf(p) {
         crate::kept::release(p);
     }
     // Its marks are for whoever opens the file, not to be read.

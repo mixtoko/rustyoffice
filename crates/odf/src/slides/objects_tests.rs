@@ -316,3 +316,123 @@ fn protected_objects_stay_so() {
     let odg = super::from_pptx_drawing(&b).unwrap();
     assert_eq!(locks(super::to_pptx(&odg.bytes).unwrap().bytes), was);
 }
+
+/// A gradient of a turned or mirrored shape is seen the same in ODF, where it does neither.
+#[test]
+fn gradients_of_turned_shapes() {
+    use super::model::{Fill, Rect};
+    let mut e = Editor::blank();
+    e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+    let base = e.bytes().unwrap();
+    let with = |attr: &str, turns: &str, way: &str| {
+        let mut q = ooxml::Package::from_bytes(base.clone()).unwrap();
+        let n = "ppt/slides/slide1.xml";
+        let s = String::from_utf8(q.part(n).unwrap()).unwrap();
+        // The one just put in is the last.
+        let (pr, end) = (s.rfind("<a:xfrm").unwrap(), s.rfind("</a:prstGeom>").unwrap() + 13);
+        let fill = format!("<a:gradFill{turns}><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst>{way}</a:gradFill>");
+        q.set(n, format!("{}<a:xfrm {attr}{}{fill}{}", &s[..pr], &s[pr + 7..end], &s[end..]).into_bytes());
+        q.write().unwrap()
+    };
+    let gradient = |b: &[u8]| match super::tests::pptx_model(b).slides[0].shapes.last().unwrap() {
+        super::model::Shape { fill: Some(Fill::Gradient(g)), bbox, .. } => (g.clone(), *bbox),
+        f => panic!("{f:?}"),
+    };
+    let line = "<a:lin ang=\"1800000\" scaled=\"0\"/>";
+    // In ODF angles go the other way, from below.
+    for (attr, turns, own, page) in [
+        ("", "", 30., 60.),
+        ("flipH=\"1\"", "", 30., 300.),
+        ("rot=\"5400000\"", "", 30., 330.),
+        ("rot=\"5400000\" flipV=\"1\"", "", 30., 30.),
+        ("rot=\"5400000\"", " rotWithShape=\"0\"", 300., 60.),
+        ("rot=\"10800000\" flipH=\"1\"", " rotWithShape=\"0\"", 210., 300.),
+    ] {
+        let a = with(attr, turns, line);
+        assert!((gradient(&a).0.angle - own).abs() < 0.1, "{attr}{turns} {}", gradient(&a).0.angle);
+        let odp = from_pptx(&a).unwrap().bytes;
+        let x = draw_tests::part(&odp, "styles.xml") + &draw_tests::part(&odp, "content.xml");
+        assert!(x.contains(&format!("draw:angle=\"{page}deg\"")), "{attr}{turns} {x}");
+        let back = gradient(&to_pptx(&odp).unwrap().bytes);
+        let seen = |(g, b): &(super::model::Gradient, Rect)| g.on_page(b).angle;
+        assert!((seen(&back) - seen(&gradient(&a))).abs() < 0.2, "{attr}{turns}");
+    }
+    // The centre of a round one goes to another corner.
+    let b = Rect { x: 0, y: 0, w: 200, h: 100, rot: 90., fh: true, fv: false };
+    let g = gradient(&with("", "", "<a:path path=\"circle\"><a:fillToRect r=\"100000\" b=\"100000\"/></a:path>")).0;
+    let c = g.on_page(&b);
+    assert!((c.center.0 - 1.).abs() < 0.001 && (c.center.1 - 1.).abs() < 0.001, "{:?}", c.center);
+    let c = c.in_shape(&b).center;
+    assert!(c.0.abs() < 0.001 && c.1.abs() < 0.001, "{c:?}");
+}
+/// The colour of a link of a slide is that of the theme unless it says otherwise, there and back.
+#[test]
+fn colours_of_links() {
+    use presentation::edit::TextFormat;
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [10., 10., 300., 50.]).unwrap();
+    let body = e.draw(0, &mut Default::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().text.as_ref().unwrap().body;
+    let (body, end) = e.write(0, id, body, BodyPos::default(), BodyPos::default(), "web", &[TextFormat::Color(Some(0xAA5500))]).unwrap();
+    let body = e.link(0, id, body, BodyPos::default(), end, Some(&ClickAction::Web("https://example.org".into()))).unwrap();
+    let ink = |b: Vec<u8>| Editor::new(b).unwrap().draw(0, &mut Default::default()).unwrap().0.commands.iter().find_map(|c| if let render::Command::Text { color, .. } = c { Some(*color) } else { None }).unwrap();
+    let there = |b: &[u8]| to_pptx(&from_pptx(b).unwrap().bytes).unwrap().bytes;
+    let plain = e.bytes().unwrap();
+    assert!(ink(plain.clone()) != 0xAA5500 && ink(plain.clone()) == ink(there(&plain)));
+    e.format_value(0, id, body, BodyPos::default(), end, &TextFormat::Color(Some(0xAA5500))).unwrap();
+    let own = e.bytes().unwrap();
+    assert_eq!((ink(own.clone()), ink(there(&own))), (0xAA5500, 0xAA5500));
+}
+
+/// The number of a slide with words of its own keeps them in ODF, which only says whether it is seen;
+/// an empty place for it shows none.
+#[test]
+fn a_slide_number_with_words() {
+    let mut e = Editor::blank();
+    let ids = [0, 1, 2];
+    ids[1..].iter().for_each(|k| assert_eq!(e.new_slide(Some(k - 1), 6).unwrap(), *k));
+    e.set_footer(&ids, &presentation::edit::Footer { number: true, ..Default::default() }, false).unwrap();
+    let place = |e: &mut Editor, i: usize| {
+        let s = e.draw(i, &mut Default::default()).unwrap().1.into_iter().find(|s| s.placeholder.as_deref() == Some("sldNum")).unwrap();
+        (s.id, s.text.unwrap().body)
+    };
+    let (f, c) = place(&mut e, 1);
+    e.write(1, f, c, BodyPos::default(), BodyPos::default(), "Page ", &[]).unwrap();
+    let (f, c) = place(&mut e, 2);
+    let end = e.text_end(2, c);
+    e.delete_text(2, f, c, BodyPos::default(), end).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let mut back = Editor::new(to_pptx(&odp).unwrap().bytes).unwrap();
+    let said: Vec<String> = ids.iter().map(|i| back.draw(*i, &mut Default::default()).unwrap().0.text()).collect();
+    assert_eq!(said.iter().map(|t| t.trim()).collect::<Vec<_>>(), ["1", "Page 2", ""]);
+}
+
+/// Slides born in ODF keep the lines of the font shown, there and back; those of PowerPoint, theirs.
+#[test]
+fn whose_lines_they_are() {
+    let marked = |b: &[u8]| draw_tests::part(b, "ppt/presentation.xml").contains("urn:rustyoffice:lines");
+    let ppt = Editor::blank().bytes().unwrap();
+    assert!(!marked(&ppt));
+    let odp = from_pptx(&ppt).unwrap().bytes;
+    assert!(!marked(&to_pptx(&odp).unwrap().bytes));
+    let odg = from_pptx_drawing(&Editor::blank_drawing().bytes().unwrap()).unwrap().bytes;
+    assert!(!marked(&to_pptx(&odg).unwrap().bytes));
+    // As any other program writes them.
+    let content = draw_tests::part(&odp, "content.xml");
+    assert!(content.contains(" ro:lines=\"even\""));
+    let mut z = ooxml::Package::from_bytes(odp).unwrap();
+    z.set("content.xml", content.replacen(" ro:lines=\"even\"", "", 1).into_bytes());
+    let plain = z.write().unwrap();
+    let from_odf = to_pptx(&plain).unwrap().bytes;
+    assert!(marked(&from_odf));
+    // What is not known of the font is as tall as what is shown in its place, also when typing.
+    let mut e = Editor::new(from_odf).unwrap();
+    let id = e.insert_text_box(0, [50., 50., 300., 40.]).unwrap();
+    let mut f = render::Fonts::default();
+    let body = e.draw(0, &mut f).unwrap().1.iter().find(|s| s.id == id).unwrap().text.as_ref().unwrap().body;
+    e.write(0, id, body, BodyPos::default(), BodyPos::default(), "x", &[TextFormat::Font("Nothing Like It".into()), TextFormat::Size(20.)]).unwrap();
+    let c = f.find("Nothing Like It", false, false);
+    let t = e.draw(0, &mut f).unwrap().1.into_iter().find(|s| s.id == id).unwrap().text.unwrap();
+    assert!((t.checkpoints[0].h - (c.ascent + c.line_gap + c.descent) * 20.).abs() < 0.1, "{}", t.checkpoints[0].h);
+    e.set_guides(vec![]).unwrap();
+    assert!(marked(&to_pptx(&from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes));
+}
