@@ -55,6 +55,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles. Errors in a formula are
   explained in it too, and not always in English.
 ### Fixed
+- **ODT keeps the paragraph breaks deleted or inserted with tracking**: opening and saving was enough to lose them, and when the
+  change was rejected the paragraphs came back joined in one. Each keeps its style, also when LibreOffice rejects the change.
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
 - **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of

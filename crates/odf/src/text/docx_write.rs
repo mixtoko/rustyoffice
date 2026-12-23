@@ -105,6 +105,10 @@ struct DocxWriter<'a> {
     formats: u32,
     /// What goes at the start of the next paragraph (the mark of a note).
     prefix: Option<String>,
+    /// If the paragraph being written has another one after it.
+    followed: bool,
+    /// The tracked change of its end.
+    end: String,
     parts: Vec<(String, String, Rels)>,
     headers: Vec<(Vec<Block>, String)>,
     even_pages: bool,
@@ -137,6 +141,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         format: None,
         formats: 0,
         prefix: None,
+        followed: false,
+        end: String::new(),
         parts: vec![],
         headers: vec![],
         even_pages: d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()),
@@ -666,7 +672,7 @@ impl DocxWriter<'_> {
             let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", n - 1);
         }
         if let Some(m) = mark {
-            let r = rpr(m, None);
+            let r = std::mem::take(&mut self.end) + &rpr(m, None);
             if !r.is_empty() {
                 let _ = write!(o, "<w:rPr>{r}</w:rPr>");
             }
@@ -680,7 +686,7 @@ impl DocxWriter<'_> {
     // ---------- Body ----------
 
     fn blocks(&mut self, bs: &[Block], o: &mut String, rels: &mut Rels) {
-        for b in bs {
+        for (k, b) in bs.iter().enumerate() {
             match b {
                 Block::Open(s) => {
                     self.sections.open(s);
@@ -693,7 +699,10 @@ impl DocxWriter<'_> {
                 _ => self.sections.start(o),
             }
             match b {
-                Block::P(p) => self.paragraph(p, o, rels, None),
+                Block::P(p) => {
+                    self.followed = matches!(bs.get(k + 1), Some(Block::P(_)));
+                    self.paragraph(p, o, rels, None)
+                }
                 Block::T(t) => self.table(t, o, rels),
                 Block::Index(x) => self.index(x, o, rels),
                 Block::Open(_) | Block::Close(_) => {}
@@ -732,8 +741,18 @@ impl DocxWriter<'_> {
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String, rels: &mut Rels, sect: Option<&str>) {
+        let followed = std::mem::take(&mut self.followed);
+        if let Some(v) = p.at_deleted_breaks() {
+            for (k, x) in v.iter().enumerate() {
+                let last = k + 1 == v.len();
+                self.followed = !last || followed;
+                self.paragraph(x, o, rels, sect.filter(|_| last));
+            }
+            return;
+        }
         if let Some((frame, rest)) = super::typography::split_drop_cap(p) {
             self.paragraph(&frame, o, rels, None);
+            self.followed = followed;
             return self.paragraph(&rest, o, rels, sect);
         }
         let (num, ind) = match &p.list {
@@ -746,6 +765,11 @@ impl DocxWriter<'_> {
         if pp.tabs.is_some() {
             super::marks::clear_tabs(&mut pp.tabs, &self.tabs_of(p.style.as_deref()));
         }
+        // The end that is before a table or closes a cell cannot go.
+        self.end = p.mark.as_ref().filter(|_| followed).map_or_else(String::new, |m| {
+            let who = self.who(&m.author, &m.date);
+            format!("<w:{} {who}/>", if m.kind == ChangeKind::Insertion { "ins" } else { "del" })
+        });
         let mut ppr = self.ppr(&pp, p.style.as_deref(), num, ind, Some(&p.pc), sect);
         if let Some(b) = &p.before {
             let mut pp = b.pp.clone();
@@ -960,6 +984,8 @@ impl DocxWriter<'_> {
                     self.format = Some((who, was));
                 }
                 Ins::FormatEnd => self.format = None,
+                // The paragraph has been cut at them.
+                Ins::DeletedBreak(_) => {}
                 Ins::ChangeEnd(id) => {
                     if self.change.as_ref().is_some_and(|c| c.1 == *id) {
                         self.change = None;
