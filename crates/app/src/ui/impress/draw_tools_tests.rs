@@ -515,3 +515,17 @@ fn the_right_button_ungroups_only_a_group() {
     let g = vd(&mut b).sel.clone();
     assert_eq!(groups(&mut b, g), ["Desagrupar"]);
 }
+
+#[test]
+fn a_tooltip_says_its_shortcut_once() {
+    let mut b = drawing();
+    for kind in [crate::ui::menus::Kind::Impress, crate::ui::menus::Kind::Draw] {
+        for (name, _, a) in crate::ui::menus::named_orders(kind) {
+            let (tip, keys) = (crate::ui::access::tooltip(a), b.app.keys_of(a));
+            assert!(keys.is_empty() || !tip.contains(&format!("({keys})")), "{name}: {tip} ({keys})");
+        }
+    }
+    b.app.new_presentation();
+    b.paint();
+    assert_eq!((crate::ui::access::tooltip(Action::Impress(super::Op::NewSlideMenu)), b.app.keys_of(Action::Impress(super::Op::NewSlideMenu))), ("Diapositiva nueva", "Ctrl+M"));
+}
