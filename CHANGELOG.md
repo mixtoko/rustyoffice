@@ -20,6 +20,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.
 - **RustyImpress: text copied inside a slide keeps its format when pasted**: letters, levels, bullets and links. Ctrl+Shift+V pastes only
   the text.
+- **RustyImpress: the frame of a table is as tall as its rows** when the file says something else, as those of LibreOffice do. Moving
+  such a table, or one with rows taller than they say, also made its rows taller.
 - **RustyImpress: Tab at the start of a paragraph moves it in** also in shapes and in texts without bullets, where nothing was seen.
 - **RustyImpress: tables with one of the styles PowerPoint brings are seen with it.** The file only says which one it is, and all but a
   few were seen without colours or lines. Also in PDF, and when saved as ODP.
