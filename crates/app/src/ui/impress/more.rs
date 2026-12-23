@@ -62,6 +62,7 @@ pub(in crate::ui) struct Extra {
     pub media: super::media_view::MediaCache,
     /// Where the headings of the sections go in the panel.
     pub heads: Vec<(usize, String)>,
+    pub folds: super::sections::Folds,
     /// Slides picked with Ctrl or Shift in the sorter or the panel (with the current one).
     pub picked: Vec<usize>,
     /// Where a Shift click range starts.

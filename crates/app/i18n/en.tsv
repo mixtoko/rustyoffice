@@ -4818,3 +4818,16 @@ No se podrá recuperar. Se guardan también los cambios del documento.	It cannot
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Only OpenDocument files keep versions: first save this one as .odt, .ods, .odp or .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Only the first {} are shown; the others are still in the file
 ¿Borrar la versión del {}?	Delete the version of {}?
+Plegar la sección	Collapse section
+Desplegar la sección	Expand section
+Plegar todas las secciones	Collapse all sections
+Desplegar todas las secciones	Expand all sections
+Plegar o desplegar la sección	Collapse or expand section
+La sección «{}» tiene contraseña	The section “{}” has a password
+Contraseña de la sección «{}»	Password of the section “{}”
+Con contraseña	With a password
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	This password is of an unknown kind: remove it with the program that set it
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	It is asked for to change the section or remove its protection. It does not encrypt the text.
+En un DOCX solo la pide este programa.	In a DOCX only this program asks for it.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	a DOCX has no place for the password of a protected section: only this program asks for it
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	the password of a sheet or of the workbook structure is of a kind that Excel does not understand: there, the protection is removed without it

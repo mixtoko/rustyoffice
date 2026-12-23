@@ -519,10 +519,14 @@ pub(crate) fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, St
     (v.collect(), pre(tx))
 }
 /// Puts paragraphs over a range. The first one goes on with the one it falls in, unless that is
-/// empty; the rest bring their own format, but for a last one without letters.
+/// empty or there are more, put at its start; the rest bring their own format, but for a last one
+/// without letters.
 pub(crate) fn paste(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, v: Vec<Elem>, pre: &str) -> BodyPos {
     let mut pos = delete(a, tx, from, until, pre);
-    let lone = len(tx, pos.p) == 0;
+    let before = pos.i == 0 && v.len() > 1;
+    let lone = len(tx, pos.p) == 0 || before;
+    // Whole paragraphs put before one leave it as it was.
+    let own = (before && v.last().is_some_and(|p| child_len_total(p) == 0)).then(|| para(tx, pos.p).and_then(|p| p.child("pPr")).cloned());
     for (k, new) in v.into_iter().enumerate() {
         if k > 0 {
             pos = split(a, tx, pos, pre);
@@ -558,6 +562,12 @@ pub(crate) fn paste(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, 
         *para_mut(tx, pos.p).expect("párrafo") = p2;
         pos.i += n;
     }
+    if let (Some(own), Some(p)) = (own, para_mut(tx, pos.p)) {
+        p.remove("pPr");
+        if let Some(e) = own {
+            p.children.insert(0, Child::E(e));
+        }
+    }
     pos
 }
 pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
@@ -578,9 +588,15 @@ pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos,
     let n = child_len_total(&first);
     delete_in(a, &mut first, from.i, n, pre);
     // What is left of the last one moves to the first one.
-    let rest: Vec<Child> = last.children.into_iter().filter(|h| matches!(h, Child::E(e) if is_run(e))).collect();
-    let k = end_of(&first);
-    if !rest.is_empty() {
+    let (rest, kept): (Vec<Child>, Vec<Child>) = std::mem::take(&mut last.children).into_iter().partition(|h| matches!(h, Child::E(e) if is_run(e)));
+    if from.i == 0 && !rest.is_empty() {
+        // Nothing stays of the first one: the last one is still itself, with its level.
+        last.children = kept;
+        let k = end_of(&last);
+        last.children.splice(k..k, rest);
+        first = last;
+    } else if !rest.is_empty() {
+        let k = end_of(&first);
         first.children.splice(k..k, rest);
     }
     tx.children[kd] = Child::E(first);
@@ -903,6 +919,29 @@ mod tests {
         with_body_of(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Nuevo\nDos", &[TextFormat::Italic(true)], p));
         assert_eq!(text(&a.root), "Nuevo\nDos");
         assert!(xml(&a).contains("<a:rPr lang=\"es-ES\" i=\"1\"/><a:t>Nuevo</a:t>"), "{}", xml(&a));
+    }
+    /// Cut a whole paragraph and the next one keeps its level; put back, both are as they were.
+    #[test]
+    fn a_whole_paragraph_goes_and_comes_back() {
+        let lines = "<a:p><a:pPr algn='ctr'/><a:r><a:rPr b='1'/><a:t>One</a:t></a:r></a:p><a:p><a:pPr lvl='2'/><a:r><a:rPr i='1'/><a:t>Two</a:t></a:r><a:endParaRPr sz='900'/></a:p><a:p><a:pPr lvl='1'/><a:r><a:t>Three</a:t></a:r></a:p>";
+        let mut a = body(lines);
+        let was = xml(&a);
+        let (from, until) = (BodyPos::default(), BodyPos { p: 1, i: 0 });
+        let v = chosen(&a.root, from, until).0;
+        with_body_of(&mut a, |a, t, p| delete(a, t, from, until, p));
+        assert_eq!(xml(&a), was[was.find("</a:p>").unwrap() + 6..]);
+        with_body_of(&mut a, |a, t, p| paste(a, t, from, from, v, p));
+        let plain = |s: String| s.replace("<a:endParaRPr sz='900'/>", "");
+        assert_eq!(plain(xml(&a)), plain(was));
+        // Up to the middle of the next one, which stays as it was too.
+        with_body_of(&mut a, |a, t, p| delete(a, t, from, BodyPos { p: 1, i: 1 }, p));
+        assert!(xml(&a).starts_with("<a:p><a:pPr lvl='2'/><a:r><a:rPr i='1'/><a:t>wo</a:t>"), "{}", xml(&a));
+        // From inside the first one, or with nothing left of the last, it is the first one that stays.
+        for (from, until) in [(BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 1 }), (BodyPos::default(), BodyPos { p: 2, i: 5 })] {
+            let mut a = body(lines);
+            with_body_of(&mut a, |a, t, p| delete(a, t, from, until, p));
+            assert!(xml(&a).starts_with("<a:p><a:pPr algn='ctr'/>"), "{}", xml(&a));
+        }
     }
     #[test]
     fn splits_and_joins_paragraphs() {

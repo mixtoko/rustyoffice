@@ -437,6 +437,14 @@ fn undo_is_limited_and_groups_are_still_one() {
     assert!(e.undo(false));
     assert_eq!(place(&mut e), 609.);
     assert!(e.undo(true));
+    // More changes in one than the steps that are kept.
+    e.group(|e| (1000..1600).try_for_each(|i| moved(e, i))).unwrap();
+    assert_eq!(place(&mut e), 1609.);
+    assert!(e.undo(false));
+    assert_eq!(place(&mut e), 719.);
+    let n = e.done.len();
+    assert!(e.all_or_nothing(|e| (2000..2600).try_for_each(|i| moved(e, i)).and(Err("no".into()))).is_err());
+    assert_eq!((e.done.len(), place(&mut e)), (n, 719.));
     let each = e.done[200].weight;
     assert!(each > 1000, "{each}");
     e.forget_old_steps(each * 10);

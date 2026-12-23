@@ -62,7 +62,7 @@ impl Sheet {
     /// Style of a cell that does not exist: that of its row or its column.
     fn base_style(&self, f: u32, c: u32) -> u16 {
         let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style());
-        row.or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map(|e| e.2)).unwrap_or(0)
+        row.or_else(|| self.col_style(c).map(|e| e.2)).unwrap_or(0)
     }
     /// The range without the rows and columns after the last one in use.
     pub fn in_use(&self, r: Range) -> Range {
@@ -433,7 +433,7 @@ impl Editor {
         let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, links, notes: vec![], rules: vec![], carries, apart })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, links, notes: vec![], rules: vec![], carries, apart, under: crate::edit::Under::of(h, mark.f0, mark.f1) })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {
@@ -456,9 +456,14 @@ impl Editor {
         let h = l.sheets[i].clone();
         crate::protection::allowed(&h, crate::protection::Permission::FormatRows)?;
         let whole = v.iter().any(|x| *x == (0, MAX_ROWS - 1));
-        // Rows with something of their own: the rest look like the default.
-        let known = h.used.0.max(h.rows.last().map_or(0, |r| r.num + 1)).max(h.height.list().last().map_or(0, |x| x.1.min(MAX_ROWS)));
-        let rows = |v: &[(u32, u32)], end: u32| v.iter().flat_map(|x| x.0..=x.1.min(end)).collect::<Vec<u32>>();
+        // Rows with something of their own: the rest look like the default. One of them may be the last
+        // of the sheet, with a million before that have nothing.
+        let known = || {
+            let mut v: Vec<u32> = h.rows.iter().map(|r| r.num).chain(h.height.list().flat_map(|x| x.0..x.1.min(MAX_ROWS))).chain(h.fixed_heights.iter().copied()).chain(self.k.get(i).into_iter().flat_map(|k| k.rows.keys().copied())).collect();
+            v.light_sort();
+            v.dedup();
+            v
+        };
         let focus = Range { f0: first.0, c0: 0, f1: end.1, c1: MAX_COLS - 1 };
         let csv = self.is_csv();
         let (heights, default): (Vec<(u32, f32)>, Option<f32>) = match size {
@@ -467,17 +472,16 @@ impl Editor {
                 if t == 0. {
                     return self.show_rows(l, i, true, v, false);
                 }
-                let end = if whole { known.saturating_sub(1) } else { MAX_ROWS - 1 };
                 if !whole && v.iter().map(|x| x.1 - x.0 + 1).sum::<u32>() > MAX_SIZED {
                     return Err("Son demasiadas filas de una vez".into());
                 }
-                let all = if whole && known == 0 { vec![] } else { rows(if whole { &[(0, MAX_ROWS - 1)] } else { v }, end) };
+                let all = if whole { known() } else { v.iter().flat_map(|x| x.0..=x.1.min(MAX_ROWS - 1)).collect() };
                 (all.into_iter().filter(|f| !h.filtered(*f)).map(|f| (f, t)).collect(), whole.then_some(t))
             }
             Size::Optimal => {
                 let default = h.height.default as f32;
-                let all = if known == 0 { vec![] } else { rows(v, known - 1) };
-                (all.into_iter().filter(|f| h.height.size(*f) > 0. && *f < known).map(|f| (f, Self::needed_height(l, &h, f).max(default))).filter(|(f, t)| h.height.size(*f) as f32 != *t || h.fixed_heights.binary_search(f).is_ok()).collect(), None)
+                let all = known().into_iter().filter(|f| v.iter().any(|x| (x.0..=x.1).contains(f)));
+                (all.filter(|f| h.height.size(*f) > 0.).map(|f| (f, Self::needed_height(l, &h, f).max(default))).filter(|(f, t)| h.height.size(*f) as f32 != *t || h.fixed_heights.binary_search(f).is_ok()).collect(), None)
             }
         };
         let own = matches!(size, Size::Pixels(_));
@@ -540,7 +544,7 @@ impl Editor {
             for (a, b, w) in v {
                 let w = w.clamp(0., 1790.);
                 h.width.set(*a, *b, w);
-                s.k[i].cols.push((*a, *b, Some(w), None));
+                s.k[i].column((*a, *b, Some(w), None));
             }
             Ok(())
         })
