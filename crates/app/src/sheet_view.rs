@@ -1638,7 +1638,8 @@ pub fn line_look(t: Stroke) -> (f32, Dash) {
         Stroke::Thin | Stroke::Double => (1., Dash::Solid),
         Stroke::Medium => (2., Dash::Solid),
         Stroke::Thick => (3., Dash::Solid),
-        Stroke::Points => (1., Dash::Points),
+        // Those of a hairline are closer.
+        Stroke::Points => (1., Dash::Pattern(&[2, 2])),
         Stroke::Dashed => (1., Dash::Dashed),
         Stroke::Hair => (0.5, Dash::Points),
         Stroke::DashDot => (1., Dash::Pattern(&[8, 3, 3, 3])),
