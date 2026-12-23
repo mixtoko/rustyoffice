@@ -32,19 +32,23 @@ pub(super) fn attr(s: &Elem, k: &str) -> Option<String> {
 pub(super) fn glue_of(s: &Elem) -> Vec<(f32, f32)> {
     attr(s, "glue").map_or(vec![], |g| points(&g))
 }
-/// Added to the side of a connection that was chosen by hand: it is kept when the shapes move,
-/// instead of taking the side that faces the other end. Past every `glue_site`.
+/// Added to the side of a connection that is kept when the shapes move, instead of taking the
+/// side that faces the other end: chosen by hand, or of another program, which always says the
+/// side. Past every `glue_site`.
 pub const FIXED: u8 = 160;
 
-/// Which own point (from 1, or 0) each end of a connector uses; `FIXED / 4` for a side chosen by
-/// hand (`sides`, a 1 for each end).
+/// Which own point (from 1) each end of a connector uses; `FIXED / 4` for a side that is kept and
+/// 0 for one that is chosen again (`sides`, with a 1 for each end that is kept: both, without it).
 pub(super) fn joins_attr(s: &Elem) -> [u8; 2] {
     let two = |k: &str, f: &dyn Fn(&str) -> u8| attr(s, k).map_or([0; 2], |v| {
         let mut k = v.split(',').map(f);
         [k.next().unwrap_or(0), k.next().unwrap_or(0)]
     });
     let own = two("joins", &|n| n.parse::<u8>().ok().filter(|n| *n as usize <= MAX_GLUE).unwrap_or(0));
-    let sides = two("sides", &|n| if n == "1" { FIXED / 4 } else { 0 });
+    let sides = match attr(s, "sides") {
+        Some(_) => two("sides", &|n| if n == "1" { FIXED / 4 } else { 0 }),
+        None => [FIXED / 4; 2],
+    };
     [0, 1].map(|k| if own[k] == 0 { sides[k] } else { own[k] })
 }
 /// Writes the own points used in a connector, or takes the note away.
@@ -63,7 +67,8 @@ pub(super) fn set_joins(a: &mut Tree, s: &mut Elem, own: [u8; 2], pp: &str) {
 fn joins_values(own: [u8; 2]) -> [(&'static str, Option<String>); 2] {
     let text = |v: [String; 2]| Some(v.join(",")).filter(|s| s != ",");
     let one = |k: u8, fixed: bool| if k == 0 || (k == FIXED / 4) != fixed { String::new() } else if fixed { "1".into() } else { k.to_string() };
-    [("joins", text(own.map(|k| one(k, false)))), ("sides", text(own.map(|k| one(k, true))))]
+    let sides = own.contains(&0).then(|| own.map(|k| one(k, true)).join(","));
+    [("joins", text(own.map(|k| one(k, false)))), ("sides", sides)]
 }
 /// The same as attributes of a new connector.
 pub(super) fn joins_text(own: [u8; 2]) -> String {

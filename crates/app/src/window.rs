@@ -611,6 +611,7 @@ impl<P: Screen> Frame<P> {
                             let t = crate::component::Component::Writer.token();
                             d.set_title(crate::lang::tr("Cargar estilos de un archivo")).add_filter(crate::lang::tr(t.kinds), t.extensions).pick_file().map(|f| vec![f])
                         }
+                        crate::ui::FilesFor::Object => d.set_title(crate::lang::tr("Elegir un archivo")).add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Link => d.set_title(crate::lang::tr("Elegir un archivo")).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
@@ -774,7 +775,7 @@ impl<P: Screen> Frame<P> {
         if let Event::Quit = ev {
             return self.run_request(e, Some(WindowCommand::Leave));
         }
-        if matches!(&ev, Event::Open(_) | Event::Dropped(..)) {
+        if matches!(&ev, Event::Dropped(..)) || matches!(&ev, Event::Open(v) if !crate::embedded::only_returned(v)) {
             self.come_forward(true);
         }
         let o = self.app.handle_event(ev);

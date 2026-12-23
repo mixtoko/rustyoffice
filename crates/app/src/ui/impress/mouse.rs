@@ -247,6 +247,9 @@ impl App {
         let (v, _) = self.slides_view()?;
         if inside(s.panel, x, y) {
             v.panel_focus = true;
+            // The keys are for the slides from now on, also when it is the one in view.
+            v.leave_text();
+            v.sel.clear();
             if let Some(i) = v.thumb_at(x, y) {
                 if let Err(e) = v.pick(i, m) {
                     self.notify(e);
@@ -594,7 +597,7 @@ impl App {
             return r;
         }
         // In the sorter, Ctrl shortcuts (new slide, duplicate) still work.
-        if let Some(r) = self.mode_key(k) {
+        if let Some(r) = self.mode_key(k, m) {
             if r || !m.ctrl {
                 return r;
             }
@@ -629,9 +632,11 @@ impl App {
                 }
                 Key::Char('d') => {
                     let (v, _) = self.slides_view().expect("vista");
-                    if v.sel.is_empty() || v.text.is_some() {
+                    if v.sel.is_empty() {
                         self.impress_op(Op::Duplicate);
                     } else {
+                        // Also the one being typed in, and not the whole slide.
+                        v.leave_text();
                         self.duplicate_apart();
                     }
                     return true;
@@ -686,6 +691,8 @@ impl App {
                         // A chart has its dialog, as with a double click.
                         if let Some(a) = crate::ui::dialog::edit_chart().order.filter(|_| self.chosen_chart()) {
                             self.make(a);
+                        } else if !self.object_choices().is_empty() {
+                            self.embedded_op(crate::ui::embedded::Op::Open);
                         }
                         return true;
                     };
@@ -707,6 +714,10 @@ impl App {
             }
             return true;
         }
+        if v.panel_focus && self.slides_by_key(k, m) {
+            return true;
+        }
+        let Some((v, _)) = self.slides_view() else { return false };
         let n = v.num();
         let i = v.current;
         let go_to = match k {

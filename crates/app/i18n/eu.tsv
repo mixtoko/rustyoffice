@@ -3530,6 +3530,8 @@ Pluma	Luma
 ✓ Pluma	✓ Luma
 Ir a la diapositiva…	Joan diapositibara…
 Mover al final	Eraman amaierara
+Subir un puesto	Igo leku bat
+Bajar un puesto	Jaitsi leku bat
 Mover al principio	Eraman hasierara
 Propiedades de la diapositiva…	Diapositibaren propietateak…
 Eso no es un archivo	Hori ez da fitxategi bat
@@ -4244,3 +4246,162 @@ en el centro	erdian
 fórmula	formula
 número	zenbakia
 sin contar desviaciones	desbideratzerik kontuan hartu gabe
+Abajo a la derecha	Behean eskuinean
+Abajo a la izquierda	Behean ezkerrean
+Arriba a la derecha	Goian eskuinean
+Arriba a la izquierda	Goian ezkerrean
+Añadir un color	Gehitu kolore bat
+Celosía	Sareta
+Centro (%)	Erdigunea (%)
+Colocación	Kokapena
+Confeti grande	Konfeti handia
+Confeti pequeño	Konfeti txikia
+Cuadros grandes	Lauki handiak
+Cuadros pequeños	Lauki txikiak
+En mosaico	Mosaikoan
+Esferas	Esferak
+Estirada	Luzatuta
+Hierba	Belarra
+Ladrillos	Adreiluak
+Ladrillos en diagonal	Adreiluak diagonalean
+Llenar sin deformar	Bete deformatu gabe
+Ondas	Uhinak
+Posición (%)	Kokapena (%)
+Puntos al {} %	Puntuak: % {}
+Rectangular	Laukizuzena
+Reflejado	Islatua
+Rejilla de puntos	Puntuzko sareta
+Rombos	Erronboak
+Rombos de puntos	Puntuzko erronboak
+Rombos rellenos	Erronbo beteak
+Tamaño (%)	Tamaina (%)
+Tejas	Teilak
+Tejido	Ehuna
+Tela escocesa	Eskoziar oihala
+Una vez, a su tamaño	Behin, bere tamainan
+elige antes una imagen	aukeratu irudi bat lehenbizi
+un degradado necesita colores	gradiente batek koloreak behar ditu
+Anchura (pt)	Zabalera (pt)
+Bordes suaves	Ertz leunak
+Centrado a lo ancho	Zabaleran zentratua
+Girado a la derecha	Eskuinera biratua
+Girado a la izquierda	Ezkerrera biratua
+Letras apiladas	Letra pilatuak
+Reflejo	Isla
+Resplandor	Distira
+Pasar sola a los segundos:	Bakarrik aurrera segundo hauek igarota:
+el tiempo tiene que ser un número de segundos	denborak segundo kopuru bat izan behar du
+Abrir el objeto	Ireki objektua
+Desde un archivo…	Fitxategi batetik…
+El documento no trae lo que tiene dentro el objeto	Dokumentuak ez dakar objektuaren edukia
+el documento que lo contiene ya no está abierto	hura daukan dokumentua ez dago jada irekita
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Hura daukan dokumentua ez dago jada irekita: gorde beste fitxategi batean
+el objeto es demasiado grande	objektua handiegia da
+el objeto ya no está en el documento	objektua ez dago jada dokumentuan
+Elige antes un objeto pulsando en él	Aukeratu lehenengo objektu bat, haren gainean klik eginda
+Este objeto es de otro programa: {}	Objektu hau beste programa batena da: {}
+Este objeto es un enlace a otro archivo: {}	Objektu hau beste fitxategi baterako esteka da: {}
+Este objeto lleva dentro un archivo: {}	Objektu honek fitxategi bat dauka barruan: {}
+Guardado en el documento que lo contiene	Hura daukan dokumentuan gordeta
+Guardar una copia del objeto…	Gorde objektuaren kopia bat…
+No se ha podido poner en el documento lo que has guardado del objeto	Ezin izan da dokumentuan jarri objektuan gorde duzuna
+No se puede abrir: {}	Ezin da ireki: {}
+no se puede poner un archivo con contraseña o de otro formato	ezin da pasahitza duen edo beste formatu bateko fitxategirik jarri
+Objeto	Objektua
+objeto::Presentación	Aurkezpena
+Objeto actualizado	Objektua eguneratuta
+Objeto de {}	{} dokumentuko objektua
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOfficek ez du barruan daramana irekitzen, ezta exekutatzen ere. Kopia bat gorde eta bere programarekin ireki dezakezu, dokumentua bidali dizunaz fidatzen bazara.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Hartaz gorde zen azken irudia ikusten da. RustyOfficek ez dio estekari jarraitzen.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	testuak, kalkulu-orriak, aurkezpenak eta marrazkiak soilik txerta daitezke
+Título 1	1. izenburua
+Título 2	2. izenburua
+Título 3	3. izenburua
+Título 4	4. izenburua
+Título 5	5. izenburua
+Título 6	6. izenburua
+Título {}	{}. izenburua
+Índice {}	{}. aurkibidea
+estilo::Subtítulo	Azpititulua
+estilo::Cita	Aipua
+estilo::Figura	Irudia
+Cita destacada	Aipu nabarmendua
+Cuerpo del texto	Testuaren gorputza
+Sin espaciado	Tarterik gabe
+Párrafo de lista	Zerrendako paragrafoa
+Texto de nota al pie	Oin-oharraren testua
+Texto de nota final	Amaiera-oharraren testua
+Texto de comentario	Iruzkinaren testua
+Referencia de comentario	Iruzkinaren erreferentzia
+Título de índice	Aurkibidearen izenburua
+Texto en negrita	Testu lodia
+Énfasis sutil	Enfasi leuna
+Énfasis intenso	Enfasi bizia
+Referencia sutil	Erreferentzia leuna
+Referencia intensa	Erreferentzia bizia
+Título del libro	Liburuaren titulua
+Fuente de párrafo predeterminada	Paragrafoaren letra-tipo lehenetsia
+Referencia de nota al pie	Oin-oharraren erreferentzia
+Referencia de nota final	Amaiera-oharraren erreferentzia
+Texto de globo	Bunbuiloko testua
+Título (base)	Izenburua (oinarria)
+Contenido de la tabla	Taularen edukia
+Título de la tabla	Taularen izenburua
+Contenido del marco	Markoaren edukia
+Llamada de nota al pie	Oin-oharraren aingura
+Llamada de nota final	Amaiera-oharraren aingura
+Caracteres de nota al pie	Oin-oharraren karaktereak
+Caracteres de nota final	Amaiera-oharraren karaktereak
+Texto preformateado	Aurrez formateatutako testua
+Diapositiva de título	Izenburu-diapositiba
+Título y objetos	Izenburua eta edukia
+Encabezado de sección	Sekzioaren goiburua
+Dos objetos	Bi eduki
+Solo el título	Izenburua soilik
+Subtítulo	Azpititulua
+Cantidad	Kopurua
+Media	Batezbestekoa
+Error típico	Errore estandarra
+Imagen de la diapositiva	Diapositibaren irudia
+Software libre ({})	Software librea ({})
+Combinado {}	Konbinatua {}
+No se ha podido combinar: {}	Ezin izan da konbinatu: {}
+No se ha podido hacer el PDF: {}	Ezin izan da PDFa egin: {}
+no se ha guardado {}: {}	ez da gorde {}: {}
+La hoja {}	{} orria
+Registro {}	Erregistroa {}
+No se ha recuperado {}	Ez da berreskuratu {}
+copia {}	kopia {}
+Insertar: {}	Txertatu: {}
+Exacto {} pt	Zehatz {} pt
+Mínimo {} pt	Gutxienez {} pt
+Usuario	Erabiltzailea
+Campo	Eremua
+Imagen externa	Kanpoko irudia
+Imagen {} no compatible	{} irudi bateraezina
+Objeto incrustado	Objektu kapsulatua
+Escenario	Agertokia
+Cota	Kota-lerroa
+Sin punta	Puntarik gabe
+Flecha fina	Gezi mehea
+Raya y punto	Marra eta puntua
+Rayas largas	Marra luzeak
+{}–{} de {}	{}–{} / {}
+(texto demasiado largo)	(testu luzeegia)
+no se han guardado las preferencias: {}	ez dira hobespenak gorde: {}
+no se puede leer la plantilla: {}	ezin da txantiloia irakurri: {}
+Contenido izquierdo	Ezkerreko edukia
+Contenido derecho	Eskuineko edukia
+Título y contenido	Titulua eta edukia
+Organizar los objetos	Antolatu objektuak
+Ajustar a la celda	Doitu gelaxkara
+Al cambiar las celdas	Gelaxkak aldatzean
+Algunos objetos no se pueden copiar	Objektu batzuk ezin dira kopiatu
+Arrastra un recuadro para elegir objetos. Esc para terminar	Arrastatu lauki bat objektuak hautatzeko. Esc amaitzeko
+Elige antes dos objetos o más	Hautatu lehenik bi objektu edo gehiago
+Elige antes tres objetos o más	Hautatu lehenik hiru objektu edo gehiago
+Mover con las celdas sin cambiar de tamaño	Mugitu gelaxkekin tamaina aldatu gabe
+Mover y cambiar de tamaño con las celdas	Mugitu eta aldatu tamaina gelaxkekin
+No mover ni cambiar con las celdas	Ez mugitu ez aldatu gelaxkekin
+Posición y tamaño…	Posizioa eta tamaina…
+Seleccionar objetos	Hautatu objektuak

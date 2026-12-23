@@ -464,7 +464,7 @@ impl App {
     }
     /// The one a menu entry shows: the real one, whatever it was written with.
     pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {
-        let Some(a) = a else { return written };
+        let Some(a) = a.map(objects::shares_key) else { return written };
         match self.keys_of(a) {
             // Another action took it in this language, or the user did.
             "" if self.shortcuts().find(|e| e.1 == written).is_some_and(|e| e.2 != ELSEWHERE && e.2 != a) => "",
@@ -486,12 +486,11 @@ impl App {
                 }
             }
             Do::Heading(n) => {
-                let name = if n == 0 { "Normal".to_string() } else { format!("Título {n}") };
                 let i = match self.view() {
-                    Some(View::Word(v)) => v.styles().iter().position(|s| *s == name)?,
+                    Some(View::Word(v)) => v.heading_style(n as usize)?,
                     _ => return None,
                 };
-                return self.make(Action::Style(i as u8));
+                return self.make(Action::Style(i as u16));
             }
             Do::RemoveList => self.lists_op(lists::Op::Remove),
             Do::Help => self.open_keys_help(),

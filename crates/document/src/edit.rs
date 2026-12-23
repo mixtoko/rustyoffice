@@ -50,6 +50,7 @@ mod import_styles;
 pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
+pub mod embedded;
 mod linked;
 mod join;
 pub use linked::BoxLinks;
@@ -96,7 +97,7 @@ pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
-pub use doc_styles::{display_name, StyleProps, StyleInfo};
+pub use doc_styles::{display_name, shown_names, StyleInfo, StyleName, StyleProps};
 pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
@@ -238,6 +239,8 @@ pub struct Editor {
     touched: HashSet<u32>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
+    /// Those of the objects with a document inside: their contents and their pictures.
+    embedded: Vec<String>,
     /// What changed since the last read.
     pending: Pending,
     /// What changed since the last time it was asked.
@@ -252,9 +255,18 @@ pub struct Editor {
 /// A paragraph: where it is in the tree of its part, and its section and block in the document.
 #[derive(Default)]
 struct Place {
-    id: u32,
+    /// The part it is in; `None` if it is the document.
+    part: Option<usize>,
     path: Vec<usize>,
     block: (usize, usize),
+}
+impl Place {
+    /// What contains the last one does not take its place: the next one follows it, not that.
+    fn keep(&mut self, path: &[usize]) {
+        if !self.path.starts_with(path) {
+            self.path = path.to_vec();
+        }
+    }
 }
 /// Paragraphs replaced (before and after) since the last read, if there are no other changes.
 #[derive(Default)]
@@ -943,6 +955,7 @@ impl Editor {
             saved: 0,
             touched: HashSet::new(),
             charts: vec![],
+            embedded: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
             #[cfg(test)]
@@ -1323,8 +1336,70 @@ impl Editor {
     pub(crate) fn part_at(&self, id: u32) -> String {
         self.part_of_id(id).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone())
     }
+    /// Finds an element without going over the whole document, if it is where the last one was or
+    /// near it: what is done to many paragraphs goes from each one to the next.
+    fn nearby(&self, last: &Place, id: u32) -> Option<Vec<usize>> {
+        const AROUND: usize = 60;
+        if id == 0 {
+            return None;
+        }
+        let root = match last.part {
+            Some(i) => &self.others.get(i)?.tree.root,
+            None => &self.tree.root,
+        };
+        let path = &last.path;
+        if root.at_path(path).is_some_and(|e| e.id == id) {
+            return Some(path.clone());
+        }
+        // From the inside out. The body itself is not gone over, only its children.
+        for n in (0..path.len()).rev() {
+            let Some(up) = root.at_path(&path[..n]) else { continue };
+            if up.id == id {
+                return Some(path[..n].to_vec());
+            }
+            if n == 0 && last.part.is_none() {
+                break;
+            }
+            // After it and before it (undoing goes backwards), the nearest first.
+            for i in (0..=AROUND).flat_map(|d| [Some(path[n] + d), path[n].checked_sub(d + 1)]).flatten() {
+                let Some(Child::E(e)) = up.children.get(i) else { continue };
+                if let Some(more) = e.path(id) {
+                    let mut c = path[..n].to_vec();
+                    c.push(i);
+                    c.extend(more);
+                    return Some(c);
+                }
+            }
+        }
+        None
+    }
+    /// The part an element is in and its place there, which is kept for the next time.
+    fn locate(&self, last: &mut Place, id: u32) -> Option<(Option<usize>, Vec<usize>)> {
+        let path = match self.nearby(last, id) {
+            Some(path) => path,
+            None => {
+                last.part = self.search_part(id);
+                last.path.clear();
+                self.part_root(last.part).path(id)?
+            }
+        };
+        last.keep(&path);
+        Some((last.part, path))
+    }
+    fn part_root(&self, part: Option<usize>) -> &Elem {
+        part.map_or(&self.tree.root, |i| &self.others[i].tree.root)
+    }
     /// Part an element is in; `None` if it is the document.
     pub(crate) fn part_of_id(&self, id: u32) -> Option<usize> {
+        if let Ok(mut last) = self.last.lock() {
+            if let Some(path) = self.nearby(&last, id) {
+                last.keep(&path);
+                return last.part;
+            }
+        }
+        self.search_part(id)
+    }
+    fn search_part(&self, id: u32) -> Option<usize> {
         // The body itself, the usual container, without searching the other parts.
         if self.tree.root.elems().any(|x| x.id == id) {
             return None;
@@ -1340,21 +1415,22 @@ impl Editor {
     }
     /// Child positions from the root of its part down to an element.
     pub(crate) fn path(&self, id: u32) -> Option<Vec<usize>> {
-        let r = self.root(id);
-        let Ok(mut last) = self.last.lock() else { return r.path(id) };
-        if last.id != id || r.at_path(&last.path).is_none_or(|e| e.id != id) {
-            let path = r.path(id)?;
-            (last.id, last.path) = (id, path);
-        }
-        Some(last.path.clone())
+        let mut last = self.last.lock().ok()?;
+        self.locate(&mut last, id).map(|x| x.1)
     }
     fn elem_mut(&mut self, id: u32) -> Option<&mut Elem> {
-        match self.part_of_id(id) {
+        let mut last = std::mem::take(self.last.get_mut().ok()?);
+        let found = self.locate(&mut last, id);
+        if let Ok(x) = self.last.get_mut() {
+            *x = last;
+        }
+        let (part, path) = found?;
+        match part {
             Some(i) => {
                 self.others[i].dirty = true;
-                self.others[i].tree.root.find_mut(id)
+                self.others[i].tree.root.at_path_mut(&path)
             }
-            None => self.tree.root.find_mut(id),
+            None => self.tree.root.at_path_mut(&path),
         }
     }
     /// The other parts, with their identifiers, to read them.
@@ -1510,7 +1586,10 @@ impl Editor {
             let (s, b) = last.block;
             let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b)).filter(|b| is(b));
             let found = found.or_else(|| {
-                let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| x.blocks.iter().position(is).map(|b| (s, b, &x.blocks[b])))?;
+                // The ones that follow it come next when the same is done to many.
+                let near = self.doc.sections.get(s).and_then(|x| (b + 1..x.blocks.len().min(b + 4)).find(|b| is(&x.blocks[*b])).map(|b| (s, b, &x.blocks[b])));
+                let all = || self.doc.sections.iter().enumerate().find_map(|(s, x)| x.blocks.iter().position(is).map(|b| (s, b, &x.blocks[b])));
+                let (s, b, x) = near.or_else(all)?;
                 last.block = (s, b);
                 Some(x)
             });
@@ -1535,7 +1614,9 @@ impl Editor {
                     let (s, b) = last.block;
                     let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b..b + 1)).filter(|b| inside(b));
                     let found = found.or_else(|| {
-                        let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| (0..x.blocks.len()).find(|b| inside(&x.blocks[*b..b + 1])).map(|b| (s, b, &x.blocks[b..b + 1])))?;
+                        let of = |s: usize, x: &'a crate::Section, mut r: std::ops::Range<usize>| r.find(|b| inside(&x.blocks[*b..b + 1])).map(|b| (s, b, &x.blocks[b..b + 1]));
+                        let near = self.doc.sections.get(s).and_then(|x| of(s, x, b + 1..x.blocks.len().min(b + 4)));
+                        let (s, b, x) = near.or_else(|| self.doc.sections.iter().enumerate().find_map(|(s, x)| of(s, x, 0..x.blocks.len())))?;
                         last.block = (s, b);
                         Some(x)
                     });
@@ -2790,22 +2871,42 @@ impl Editor {
     }
     /// Paragraph styles offered: key and name.
     pub fn styles(&mut self) -> Vec<(String, String)> {
+        self.style_names().into_iter().filter(|s| s.listed).map(|s| (s.id, s.name)).collect()
+    }
+    /// Every paragraph style: first those to choose, which are the usual ones, those of the
+    /// document that it uses and those of the user; then the rest.
+    pub fn style_names(&mut self) -> Vec<StyleName> {
         let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
         self.q.refresh();
-        let any: Vec<_> = n
+        let mut used: HashSet<&str> = HashSet::new();
+        all_paragraphs(&self.doc, &mut |p| {
+            used.insert(&p.prop.style);
+        });
+        let mut any: Vec<_> = n
             .all_items("style")
             .filter(|s| s.attr("type") == Some("paragraph"))
-            .filter_map(|s| Some((s.attr("styleId")?.to_string(), s.child("name")?.attr("val")?.to_string(), s.attr("customStyle") == Some("1") && s.child("semiHidden").is_none())))
+            .filter_map(|s| Some((s.attr("styleId")?.to_string(), s.child("name")?.attr("val")?.to_string(), doc_styles::is_own(s), s.child("semiHidden").is_none())))
             .collect();
-        let mut v: Vec<(String, String)> = STYLES
-            .iter()
-            .filter_map(|e| match any.iter().find(|h| h.1.eq_ignore_ascii_case(e.0)) {
-                Some(h) => Some((h.0.clone(), e.1.to_string())),
-                None if e.2.is_empty() => None,
-                None => Some((format!("+{}", e.0), e.1.to_string())),
+        let mut v: Vec<StyleName> = vec![];
+        for (key, name, properties, _) in STYLES {
+            let id = match any.iter().position(|h| h.1.eq_ignore_ascii_case(key)) {
+                Some(i) => any.remove(i).0,
+                None if properties.is_empty() => continue,
+                None => format!("+{key}"),
+            };
+            v.push(StyleName { id, name: name.to_string(), own: false, listed: true });
+        }
+        let mut room = 25;
+        let mut rest: Vec<StyleName> = any
+            .into_iter()
+            .map(|(id, name, own, visible)| {
+                let listed = used.contains(&*id) || own && visible && room > 0;
+                room -= (own && listed && room > 0) as usize;
+                StyleName { name: display_name(&name, own), id, own, listed }
             })
             .collect();
-        v.extend(any.into_iter().filter(|h| h.2).take(25).map(|h| (h.0, h.1)));
+        rest.light_sort_by_key(|s| (!s.listed, s.own));
+        v.extend(rest);
         v
     }
     /// Style identifier, creating it if the document does not have it.
@@ -3106,8 +3207,9 @@ impl Editor {
                     tab = Some(y.id)
                 }
             });
+            let called = ooxml::word("Imagen");
             let d = e.xml(&format!(
-                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"Imagen {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Imagen {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
+                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"{called} {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"{called} {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
                 1000 + n
             ));
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner la imagen aquí")?;
@@ -3139,7 +3241,8 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let had = self.without_old_charts()?;
+        let had = self.without_old_charts();
+        let had = self.without_old_objects().map(|c| had.clone().unwrap_or(c)).or(had);
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write().map_err(err);
@@ -3175,7 +3278,7 @@ pub fn system_author() -> String {
         let g = l.split(':').nth(4)?.split(',').next()?.trim().to_string();
         (!g.is_empty()).then_some(g)
     });
-    real.unwrap_or_else(|| "Usuario".into()).chars().filter(|c| !c.is_control()).take(80).collect()
+    real.unwrap_or_else(|| ooxml::word("Usuario").into()).chars().filter(|c| !c.is_control()).take(80).collect()
 }
 
 /// Position after moving forwards or backwards one character or one word.

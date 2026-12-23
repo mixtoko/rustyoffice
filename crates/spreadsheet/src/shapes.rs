@@ -240,14 +240,14 @@ impl Editor {
                     "<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}{}{}<xdr:clientData/></xdr:twoCellAnchor>",
                     cell("from", &from),
                     cell("to", &to),
-                    shape.xml(id, &format!("Forma {id}"), (w, h))
+                    shape.xml(id, &ooxml::numbered("Forma", id), (w, h))
                 ));
                 a.root.children.push(Child::E(e));
                 Ok(a.root.elems().count() - 1)
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(shape.clone().into()), n });
+            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(shape.clone().into()), n, art: false });
             Ok(h.objects.len() - 1)
         })
     }

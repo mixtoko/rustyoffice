@@ -8,6 +8,7 @@ pub mod cfb;
 pub mod doc;
 pub mod modify;
 mod write;
+pub mod ole;
 mod reading;
 pub mod ppt;
 pub mod protected;

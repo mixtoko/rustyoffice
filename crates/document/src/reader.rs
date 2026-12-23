@@ -63,6 +63,44 @@ impl<'a> VmlStyle<'a> {
         Some((x * k).clamp(-4000., 4000.))
     }
 }
+/// Where a VML shape goes, if it is not in the line of the text.
+fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
+    style.has("position", "absolute").then(|| {
+        let axis = |p: &str, rel: &str, d: &str| {
+            let r = match style.0.get(rel).copied() {
+                Some("page") => RelativeTo::Page,
+                Some("margin") => RelativeTo::Margin,
+                _ => RelativeTo::Text,
+            };
+            let x = match style.0.get(p).copied() {
+                Some("center") => Place::Aligned(0.5),
+                Some("right" | "bottom") => Place::Aligned(1.),
+                Some("left" | "top") => Place::Aligned(0.),
+                _ => Place::Offset(style.length(d).unwrap_or(0.)),
+            };
+            (r, x)
+        };
+        Anchor {
+            h: axis("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left"),
+            v: axis("mso-position-vertical", "mso-position-vertical-relative", "margin-top"),
+            fitting: match s.child("wrap").and_then(|w| w.attr("type")) {
+                Some("square" | "tight" | "through") => Wrap::Square,
+                Some("topAndBottom") => Wrap::TopAndBottom,
+                _ => Wrap::Nothing,
+            },
+            side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
+            behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
+            depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
+            distance: [0., 9., 0., 9.],
+        }
+    })
+}
+/// Size, place and alternative text of an old drawing that is a single shape.
+pub(crate) fn vml_place(s: &Node) -> (f32, f32, Option<Anchor>, String) {
+    let style = VmlStyle::from_node(s);
+    let side = |k: &str| style.length(k).unwrap_or(0.).max(0.);
+    (side("width"), side("height"), vml_anchor(s, &style), s.attr("alt").unwrap_or("").to_string())
+}
 /// Pair of numbers `a,b`.
 fn pair(n: &Node, k: &str) -> Option<(f32, f32)> {
     let (a, b) = n.attr(k)?.split_once(',')?;
@@ -91,6 +129,11 @@ struct DocReader<'a> {
     comments: HashMap<String, usize>,
     /// Those that span what is being read.
     open: Vec<String>,
+    /// Those of them that have something inside.
+    covering: std::collections::HashSet<String>,
+    /// Those that end in the paragraph being read, and those of a point that wait for its text.
+    closed: std::collections::HashSet<String>,
+    waiting: Vec<String>,
     images: Images,
     warnings: BTreeSet<String>,
     linked_boxes: bool,
@@ -248,6 +291,7 @@ impl DocReader<'_> {
     }
     fn paragraph(&mut self, n: &Node, est: &[&Node]) -> Paragraph {
         let before = std::mem::take(&mut self.fonts);
+        let points = (std::mem::take(&mut self.closed), std::mem::take(&mut self.waiting));
         let empty = Node::default();
         let pp = n.child("pPr").unwrap_or(&empty);
         let id = pp.child("pStyle").and_then(|s| s.attr("val"));
@@ -317,6 +361,14 @@ impl DocReader<'_> {
                 FieldKind::Other => {}
             }
         }
+        let waiting = std::mem::replace(&mut self.waiting, points.1);
+        if !waiting.is_empty() {
+            match chunks.iter().position(|t| matches!(&t.content, RunContent::Text(s) if !s.trim().is_empty())) {
+                Some(k) => comment_word(&mut chunks, k, false, &waiting),
+                None => waiting.iter().for_each(|i| add_comment(&mut end, i)),
+            }
+        }
+        self.closed = points.0;
         let fonts = std::mem::replace(&mut self.fonts, before);
         // Only needed for editing.
         let fonts = if n.id == 0 { vec![] } else { fonts };
@@ -341,6 +393,8 @@ impl DocReader<'_> {
                 "commentRangeEnd" => {
                     let k = x.attr("id").and_then(|i| self.comments.get(i)).map(|i| i.to_string());
                     self.open.retain(|i| Some(i) != k.as_ref());
+                    // One that ends where it begins is on no text: LibreOffice writes them so in ODT.
+                    self.closed.extend(k.filter(|k| self.covering.remove(k)));
                 }
                 "hyperlink" => {
                     let d: Option<Arc<str>> = x
@@ -419,11 +473,32 @@ impl DocReader<'_> {
         c.link = link.cloned().or_else(|| self.fields.iter().rev().find_map(|k| k.link.clone()));
         let c = Arc::new(c);
         self.pieces(n, &c, v);
+        if !self.open.is_empty() && v.last().is_some_and(|t| t.prop.comment == c.comment) {
+            for i in &self.open {
+                if !self.covering.contains(i) {
+                    self.covering.insert(i.clone());
+                }
+            }
+        }
     }
 
     fn pieces(&mut self, n: &Node, c: &Arc<PropC>, v: &mut Vec<Run>) {
         for x in &n.children {
             match &*x.name {
+                "commentReference" => {
+                    // On no text, as LibreOffice makes them if nothing is selected: it is shown on the word
+                    // before it or, if there is none, on the first one of the paragraph.
+                    let Some(i) = x.attr("id").and_then(|i| self.comments.get(i)).map(|i| i.to_string()) else { continue };
+                    if self.open.contains(&i) || self.closed.contains(&i) {
+                        continue;
+                    }
+                    let seen = |t: &Run| matches!(&t.content, RunContent::Text(s) if !s.trim().is_empty()) && t.prop.change.as_ref().is_none_or(|c| c.kind != RevisionKind::Deleted);
+                    match v.iter().rev().take(LOOK_BACK).position(seen) {
+                        Some(k) => comment_word(v, v.len() - 1 - k, true, &[i]),
+                        None if self.waiting.len() < MAX_AT_POINT && !self.waiting.contains(&i) => self.waiting.push(i),
+                        None => {}
+                    }
+                }
                 "fldChar" => match x.attr("fldCharType") {
                     Some("begin") if self.fields.len() < 100 => {
                         self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
@@ -581,7 +656,7 @@ impl DocReader<'_> {
         let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub("Imagen no encontrada".into()) };
         if r.external {
             self.warn("imagen externa no descargada");
-            return Drawing::Stub("Imagen externa".into());
+            return Drawing::Stub(ooxml::word("Imagen externa").into());
         }
         if !self.images.contains_key(&r.target) {
             let b = self.q.part(&r.target).ok().filter(|b| compatible(b)).map(Arc::new);
@@ -593,7 +668,7 @@ impl DocReader<'_> {
                 // A target without a short extension names no format (and may be long).
                 let ext = r.target.rsplit_once('.').map(|x| x.1).filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or("").to_uppercase();
                 self.warn(&format!("imagen {ext} no compatible"));
-                Drawing::Stub(format!("Imagen {ext} no compatible"))
+                Drawing::Stub(ooxml::word("Imagen {} no compatible").replace("{}", &ext))
             }
         }
     }
@@ -603,7 +678,7 @@ impl DocReader<'_> {
         let blip = f.and_then(|f| f.child("blip"));
         let svg = blip.and_then(ooxml::parts::svg_blip);
         let Some(id) = blip.and_then(|b| b.rel("embed").or(b.rel("link"))).or(svg) else {
-            return Drawing::Stub("Imagen".into());
+            return Drawing::Stub(ooxml::word("Imagen").into());
         };
         let mut d = self.image(id);
         // Without its PNG, or with one that cannot be shown, the SVG it was made from.
@@ -884,35 +959,7 @@ impl DocReader<'_> {
         if w <= 0. || h <= 0. {
             return None;
         }
-        let anchor = style.has("position", "absolute").then(|| {
-            let axis = |p: &str, rel: &str, d: &str| {
-                let r = match style.0.get(rel).copied() {
-                    Some("page") => RelativeTo::Page,
-                    Some("margin") => RelativeTo::Margin,
-                    _ => RelativeTo::Text,
-                };
-                let x = match style.0.get(p).copied() {
-                    Some("center") => Place::Aligned(0.5),
-                    Some("right" | "bottom") => Place::Aligned(1.),
-                    Some("left" | "top") => Place::Aligned(0.),
-                    _ => Place::Offset(style.length(d).unwrap_or(0.)),
-                };
-                (r, x)
-            };
-            Anchor {
-                h: axis("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left"),
-                v: axis("mso-position-vertical", "mso-position-vertical-relative", "margin-top"),
-                fitting: match s.child("wrap").and_then(|w| w.attr("type")) {
-                    Some("square" | "tight" | "through") => Wrap::Square,
-                    Some("topAndBottom") => Wrap::TopAndBottom,
-                    _ => Wrap::Nothing,
-                },
-                side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
-                behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
-                depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
-                distance: [0., 9., 0., 9.],
-            }
-        });
+        let anchor = vml_anchor(s, &style);
         let alt = s.attr("alt").map(alt_text).unwrap_or_default();
         Some(Object { width: w, height: h, anchor, drawing, alt })
     }
@@ -944,8 +991,7 @@ impl DocReader<'_> {
             return Some(Drawing::Label(Arc::new(vml_label(s, t))));
         }
         if embedded {
-            self.warn("objeto incrustado no visible");
-            return Some(Drawing::Stub("Objeto incrustado".into()));
+            return Some(Drawing::Stub(ooxml::word("Objeto incrustado").into()));
         }
         self.warn("forma antigua no visible");
         None
@@ -1399,6 +1445,41 @@ fn set(v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent) {
     v.push(Run { prop: p.clone(), content: c });
 }
 
+/// More comments than these on the same word are not shown: they stay in the file.
+const MAX_AT_POINT: usize = 200;
+/// How many pieces back the word of a comment is looked for.
+const LOOK_BACK: usize = 64;
+
+/// Whether a comment is still to be shown there, and there is room for it.
+fn takes_comment(p: &PropC, i: &str) -> bool {
+    p.comment.as_ref().is_none_or(|c| c.split(' ').take(MAX_AT_POINT).all(|x| x != i) && c.split(' ').nth(MAX_AT_POINT - 1).is_none())
+}
+fn add_comment(p: &mut PropC, i: &str) {
+    if takes_comment(p, i) {
+        p.comment = Some(p.comment.as_ref().map_or_else(|| i.to_string(), |c| format!("{c} {i}")).into());
+    }
+}
+/// Puts comments on the last or the first word of a run of text, which is split for it.
+fn comment_word(v: &mut Vec<Run>, k: usize, last: bool, ids: &[String]) {
+    if !ids.iter().any(|i| takes_comment(&v[k].prop, i)) {
+        return;
+    }
+    let RunContent::Text(s) = &v[k].content else { return };
+    let (a, b) = if last {
+        let end = s.trim_end().len();
+        (s[..end].rfind(char::is_whitespace).map_or(0, |a| a + s[a..].chars().next().map_or(1, char::len_utf8)), end)
+    } else {
+        let a = s.len() - s.trim_start().len();
+        (a, s[a..].find(char::is_whitespace).map_or(s.len(), |b| a + b))
+    };
+    let mut prop = (*v[k].prop).clone();
+    ids.iter().for_each(|i| add_comment(&mut prop, i));
+    let (plain, commented) = (v[k].prop.clone(), Arc::new(prop));
+    let parts = [(&plain, &s[..a]), (&commented, &s[a..b]), (&plain, &s[b..])];
+    let parts: Vec<Run> = parts.into_iter().filter(|t| !t.1.is_empty()).map(|(p, t)| Run { prop: p.clone(), content: RunContent::Text(t.into()) }).collect();
+    v.splice(k..=k, parts);
+}
+
 fn revision(x: &Node, kind: RevisionKind) -> Revision {
     let t = |k: &str| -> Arc<str> { x.attr(k).unwrap_or("").chars().take(200).collect::<String>().into() };
     Revision { kind, author: t("author"), date: t("date") }
@@ -1552,6 +1633,9 @@ impl Document {
             revision: None,
             has_changes: false,
             open: vec![],
+            closed: Default::default(),
+            waiting: vec![],
+            covering: Default::default(),
             images: std::mem::take(images),
             warnings,
             linked_boxes: false,
@@ -1736,6 +1820,54 @@ mod tests {
         for blip in [format!("<a:blip>{ext}</a:blip>"), format!("<a:blip r:embed='lost'>{ext}</a:blip>"), "<a:blip r:embed='image'/>".into()] {
             let d = doc(&pic(&blip), &[("image", "a.svg", "<svg><rect width='9' height='9'/></svg>")]);
             assert!(para(&d, 0).chunks.iter().any(|c| matches!(&c.content, RunContent::Object(o) if matches!(o.drawing, Drawing::Image { .. }))), "{blip}");
+        }
+    }
+    /// A comment on no text is shown on the word before it, on the first one or on the empty paragraph.
+    #[test]
+    fn comments_on_no_text() {
+        // Word writes only the reference; LibreOffice, in ODT, a range with nothing inside.
+        for range in [false, true] {
+            let r = |i: u32| {
+                let range = if range { format!("<w:commentRangeStart w:id='{i}'/><w:commentRangeEnd w:id='{i}'/>") } else { String::new() };
+                format!("{range}<w:r><w:commentReference w:id='{i}'/></w:r>")
+            };
+            let c = format!("<w:p><w:r><w:t>uno dos </w:t></w:r><w:ins w:id='9' w:author='Ana'>{}</w:ins>{}<w:r><w:t>tres</w:t></w:r></w:p><w:p>{}<w:r><w:t>cuatro cinco</w:t></w:r></w:p><w:p>{}</w:p>", r(1), r(2), r(3), r(4));
+            let list: String = (1..=4).map(|i| format!("<w:comment w:id='{i}' w:author='Ana'><w:p><w:r><w:t>Ojo</w:t></w:r></w:p></w:comment>")).collect();
+            let d = doc(&c, &[("comments", "c.xml", &format!("<w:comments>{list}</w:comments>"))]);
+            let v = |i: usize| para(&d, i).chunks.iter().map(|t| (if let RunContent::Text(s) = &t.content { s.as_str() } else { "" }, t.prop.comment.as_deref())).collect::<Vec<_>>();
+            assert_eq!(v(0), [("uno ", None), ("dos", Some("0 1")), (" tres", None)]);
+            assert_eq!(v(1), [("cuatro", Some("2")), (" cinco", None)]);
+            assert_eq!((v(2), para(&d, 2).end.comment.as_deref()), (vec![], Some("3")));
+        }
+    }
+    /// And so it is in a cell, in a footnote and in a header.
+    #[test]
+    fn comments_on_no_text_away_from_the_body() {
+        let p = |i: u32, t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r><w:r><w:commentReference w:id='{i}'/></w:r></w:p>");
+        let body = format!("<w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl><w:p><w:r><w:footnoteReference w:id='5'/></w:r></w:p><w:sectPr><w:headerReference w:type='default' r:id='header'/></w:sectPr>", p(1, "la celda"));
+        let list: String = (1..=3).map(|i| format!("<w:comment w:id='{i}' w:author='Ana'><w:p><w:r><w:t>Ojo</w:t></w:r></w:p></w:comment>")).collect();
+        let parts = [("comments", "c.xml", format!("<w:comments>{list}</w:comments>")), ("footnotes", "f.xml", format!("<w:footnotes><w:footnote w:id='5'>{}</w:footnote></w:footnotes>", p(2, "la nota"))), ("header", "h.xml", format!("<w:hdr>{}</w:hdr>", p(3, "el encabezado")))];
+        let d = doc(&body, &parts.each_ref().map(|x| (x.0, x.1, x.2.as_str())));
+        let mut v = vec![];
+        crate::all_paragraphs(&d, &mut |p| v.extend(p.chunks.iter().filter_map(|t| match &t.content { RunContent::Text(s) => Some((s.clone(), t.prop.comment.as_ref()?.to_string())), _ => None })));
+        v.sort_by(|a, b| a.1.cmp(&b.1));
+        assert_eq!(v, [("celda", "0"), ("nota", "1"), ("encabezado", "2")].map(|x| (x.0.to_string(), x.1.to_string())));
+    }
+    /// Made on purpose to take long: the time grows with the file, not with its square.
+    #[test]
+    fn many_comments_on_no_text() {
+        const N: usize = 100_000;
+        let one = |i: usize| format!("<w:r><w:commentReference w:id='{i}'/></w:r>");
+        let same = format!("<w:p><w:r><w:t>uno</w:t></w:r>{}</w:p>", one(1).repeat(N));
+        let tabs = format!("<w:p><w:r><w:t>uno</w:t></w:r>{}</w:p>", format!("<w:r><w:tab/></w:r>{}", one(1)).repeat(N));
+        let long = format!("<w:p><w:r><w:t>{}</w:t></w:r>{}</w:p>", "a".repeat(1 << 20), (0..N).map(one).collect::<String>());
+        let before = format!("<w:p>{}</w:p>", format!("<w:r><w:tab/></w:r>{}", one(1)).repeat(N));
+        let ranges = format!("<w:p><w:r><w:t>uno</w:t></w:r>{}{}</w:p>", (0..N).map(|i| format!("<w:commentRangeStart w:id='{i}'/><w:r><w:t>a</w:t></w:r><w:commentRangeEnd w:id='{i}'/>")).collect::<String>(), (0..N).rev().map(one).collect::<String>());
+        let all: String = (0..N).map(|i| format!("<w:comment w:id='{i}'/>")).collect();
+        for (n, c) in [("same", same), ("tabs", tabs), ("long", long), ("before", before), ("ranges", ranges)] {
+            let t = testdir::CpuTimer::start();
+            doc(&c, &[("comments", "c.xml", &format!("<w:comments>{all}</w:comments>"))]);
+            assert!(t.elapsed().as_secs_f64() < 3., "{n}: {:?}", t.elapsed());
         }
     }
     #[test]

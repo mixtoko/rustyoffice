@@ -1,6 +1,7 @@
 //! Excel number and date formats, displayed according to the locale.
 use crate::regional::{current, separates, Conventions};
 use crate::theme::Color;
+use std::fmt::Write;
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Formatted {
@@ -353,6 +354,46 @@ fn last_date(p: &[P]) -> Option<&P> {
 
 /// Decimal digits rounded half up, as Excel does (15 significant digits).
 fn round(v: f64, dec: usize) -> (String, String) {
+    round_usual(v.abs(), dec).unwrap_or_else(|| round_any(v, dec))
+}
+/// The same for the numbers of nearly every cell, with whole numbers: a big sheet has millions.
+fn round_usual(v: f64, dec: usize) -> Option<(String, String)> {
+    let zeros = |n| "0".repeat(n);
+    if v == 0. {
+        return Some((String::new(), zeros(dec)));
+    }
+    if !(0.01..1e15).contains(&v) {
+        return None;
+    }
+    // The 15 digits, as a number: v × 10^p.
+    let (mut ten, mut p) = (0.1, 16);
+    while v >= ten {
+        (ten, p) = (if ten < 1. { 1. } else { ten * 10. }, p - 1);
+    }
+    let bits = v.to_bits();
+    let (m, right) = (bits & ((1 << 52) - 1) | 1 << 52, 1075 - (bits >> 52) as i32);
+    let x = m as u128 * 10u128.pow(p as u32);
+    let (whole, rest, half) = (x >> right, x & ((1 << right) - 1), 1 << (right - 1));
+    // In the middle, whatever the standard library does.
+    if rest == half {
+        return None;
+    }
+    let ten = |n: usize| 10u64.pow(n as u32);
+    let (mut n, mut kept) = ((whole + (rest > half) as u128) as u64, p);
+    if p > dec {
+        let unit = ten(p - dec);
+        n = n / unit + (n % unit >= unit / 2) as u64;
+        kept = dec;
+    }
+    let (whole, rest) = (n / ten(kept), n % ten(kept));
+    let mut after = String::with_capacity(dec);
+    if kept > 0 {
+        let _ = write!(after, "{rest:0kept$}");
+    }
+    after.extend(std::iter::repeat_n('0', dec - kept));
+    Some((if whole == 0 { String::new() } else { whole.to_string() }, after))
+}
+fn round_any(v: f64, dec: usize) -> (String, String) {
     let s = format!("{:.14e}", v.abs());
     let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
     let e: i32 = e.parse().unwrap_or(0);
@@ -872,6 +913,35 @@ mod tests {
     use super::*;
     fn t(v: f64, c: &str) -> String {
         format_value(v, c, false).text.replace(FIGURE_SPACE, " ")
+    }
+    #[test]
+    fn usual_numbers_are_rounded_like_any() {
+        let mut k = 7u64;
+        let mut next = || {
+            k = k.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            k >> 11
+        };
+        let mut usual = 0;
+        for i in 0..200_000 {
+            let r = next();
+            let v = match i % 6 {
+                0 => (r % 1_000_000) as f64 / 100.,
+                1 => (r % 10_000_000) as f64,
+                2 => r as f64 / (1u64 << 53) as f64 * 10f64.powi((r % 20) as i32 - 3),
+                3 => (r % 100_000) as f64 / 1000. + 0.0005,
+                4 => 10f64.powi((r % 18) as i32 - 3) - f64::from(r as u32 % 3) * 1e-3,
+                _ => f64::from_bits(10f64.powi((r % 19) as i32 - 3).to_bits() - r % 3),
+            };
+            let dec = (next() % 25) as usize;
+            if let Some(x) = round_usual(v.abs(), dec) {
+                usual += 1;
+                assert_eq!(x, round_any(v, dec), "{v:?} {dec}");
+            }
+        }
+        assert!(usual > 150_000, "{usual}");
+        for (v, dec) in [(0., 0), (0., 3), (0.5, 0), (9.995, 2), (999_999_999_999_999., 0), (99_999_999_999_999.9, 0), (0.1, 1), (1., 0), (0.01, 1), (0.05, 1)] {
+            assert_eq!(round(v, dec), round_any(v, dec), "{v}");
+        }
     }
     #[test]
     fn numbers() {

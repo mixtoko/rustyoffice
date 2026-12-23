@@ -28,6 +28,7 @@ mod outline;
 mod media;
 mod media_length;
 mod charts;
+mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
@@ -67,7 +68,7 @@ mod lines;
 pub(crate) mod locks;
 pub use locks::{Lock, HELD, SIZED};
 mod paint;
-pub use paint::LineChange;
+pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::Look;
 mod links;
@@ -78,7 +79,7 @@ pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
-pub use footer::{today_date, FooterDate, Footer};
+pub use footer::{date_shown, today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
 
 type R<T> = Result<T, String>;
@@ -1211,13 +1212,15 @@ impl Editor {
         let lang = crate::text_language();
         let xf = xfrm_xml(c);
         self.put(i, |p, a, _, n| {
-            format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"CuadroTexto {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
+            let called = ooxml::word("Cuadro de texto");
+            format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
         })
     }
     /// `k` is the position in `SHAPES`.
     pub fn insert_shape(&mut self, i: usize, k: usize, c: [f32; 4]) -> R<u32> {
         let lang = crate::text_language();
         let (name, geo) = SHAPES[k.min(SHAPES.len() - 1)];
+        let name = ooxml::word(name);
         let line = matches!(geo, "line" | "straightConnector1");
         let c = if line { [c[0], c[1] + c[3] / 2., c[2], 0.] } else { c };
         let xf = xfrm_xml(c);
@@ -1251,7 +1254,8 @@ impl Editor {
             let rid = e.make(None, |e| Ok(add_rel(&mut e.touch(i)?.1, dir_of(&part), "image", &media, false)))?;
             e.put(i, |p, a, r, n| {
                 let xf = xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:"));
-                format!("<{p}:pic><{p}:nvPicPr><{p}:cNvPr id=\"{n}\" name=\"Imagen {n}\"/><{p}:cNvPicPr><{a}:picLocks noChangeAspect=\"1\"/></{p}:cNvPicPr><{p}:nvPr/></{p}:nvPicPr><{p}:blipFill><{a}:blip {r}:embed=\"{rid}\"/><{a}:stretch><{a}:fillRect/></{a}:stretch></{p}:blipFill><{p}:spPr>{xf}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom></{p}:spPr></{p}:pic>")
+                let called = ooxml::word("Imagen");
+                format!("<{p}:pic><{p}:nvPicPr><{p}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{p}:cNvPicPr><{a}:picLocks noChangeAspect=\"1\"/></{p}:cNvPicPr><{p}:nvPr/></{p}:nvPicPr><{p}:blipFill><{a}:blip {r}:embed=\"{rid}\"/><{a}:stretch><{a}:fillRect/></{a}:stretch></{p}:blipFill><{p}:spPr>{xf}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom></{p}:spPr></{p}:pic>")
             })
         })
     }
@@ -1658,6 +1662,9 @@ fn set_xfrm(a: &mut Tree, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
     let ext = xf.child_mut("ext").expect("ext");
     ext.set_attr("cx", &emu(w.max(0.)));
     ext.set_attr("cy", &emu(h.max(0.)));
+    if content.is_none() {
+        embedded::picture_follows(s, [x, y, w, h]);
+    }
 }
 #[cfg(test)]
 #[path = "edit_tests.rs"]

@@ -3530,6 +3530,8 @@ Pluma	Pluma
 ✓ Pluma	✓ Pluma
 Ir a la diapositiva…	Ir á diapositiva…
 Mover al final	Mover ao final
+Subir un puesto	Subir un posto
+Bajar un puesto	Baixar un posto
 Mover al principio	Mover ao principio
 Propiedades de la diapositiva…	Propiedades da diapositiva…
 Eso no es un archivo	Iso non é un ficheiro
@@ -4244,3 +4246,162 @@ en el centro	no centro
 fórmula	fórmula
 número	número
 sin contar desviaciones	sen contar desviacións
+Abajo a la derecha	Abaixo á dereita
+Abajo a la izquierda	Abaixo á esquerda
+Arriba a la derecha	Arriba á dereita
+Arriba a la izquierda	Arriba á esquerda
+Añadir un color	Engadir unha cor
+Celosía	Celosía
+Centro (%)	Centro (%)
+Colocación	Colocación
+Confeti grande	Confeti grande
+Confeti pequeño	Confeti pequeno
+Cuadros grandes	Cadros grandes
+Cuadros pequeños	Cadros pequenos
+En mosaico	En mosaico
+Esferas	Esferas
+Estirada	Estirada
+Hierba	Herba
+Ladrillos	Ladrillos
+Ladrillos en diagonal	Ladrillos en diagonal
+Llenar sin deformar	Encher sen deformar
+Ondas	Ondas
+Posición (%)	Posición (%)
+Puntos al {} %	Puntos ao {} %
+Rectangular	Rectangular
+Reflejado	Reflectido
+Rejilla de puntos	Grella de puntos
+Rombos	Rombos
+Rombos de puntos	Rombos de puntos
+Rombos rellenos	Rombos cheos
+Tamaño (%)	Tamaño (%)
+Tejas	Tellas
+Tejido	Tecido
+Tela escocesa	Tea escocesa
+Una vez, a su tamaño	Unha vez, no seu tamaño
+elige antes una imagen	escolla antes unha imaxe
+un degradado necesita colores	un degradado necesita cores
+Anchura (pt)	Largura (pt)
+Bordes suaves	Bordos suaves
+Centrado a lo ancho	Centrado ao ancho
+Girado a la derecha	Xirado á dereita
+Girado a la izquierda	Xirado á esquerda
+Letras apiladas	Letras amoreadas
+Reflejo	Reflexo
+Resplandor	Resplandor
+Pasar sola a los segundos:	Pasar soa aos segundos:
+el tiempo tiene que ser un número de segundos	o tempo ten que ser un número de segundos
+Abrir el objeto	Abrir o obxecto
+Desde un archivo…	Desde un ficheiro…
+El documento no trae lo que tiene dentro el objeto	O documento non trae o contido do obxecto
+el documento que lo contiene ya no está abierto	o documento que o contén xa non está aberto
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	O documento que o contén xa non está aberto: gárdao noutro ficheiro
+el objeto es demasiado grande	o obxecto é demasiado grande
+el objeto ya no está en el documento	o obxecto xa non está no documento
+Elige antes un objeto pulsando en él	Escolle antes un obxecto premendo nel
+Este objeto es de otro programa: {}	Este obxecto é doutro programa: {}
+Este objeto es un enlace a otro archivo: {}	Este obxecto é unha ligazón a outro ficheiro: {}
+Este objeto lleva dentro un archivo: {}	Este obxecto leva dentro un ficheiro: {}
+Guardado en el documento que lo contiene	Gardado no documento que o contén
+Guardar una copia del objeto…	Gardar unha copia do obxecto…
+No se ha podido poner en el documento lo que has guardado del objeto	Non se puido poñer no documento o que gardaches do obxecto
+No se puede abrir: {}	Non se pode abrir: {}
+no se puede poner un archivo con contraseña o de otro formato	non se pode poñer un ficheiro con contrasinal ou doutro formato
+Objeto	Obxecto
+objeto::Presentación	Presentación
+Objeto actualizado	Obxecto actualizado
+Objeto de {}	Obxecto de {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice non abre nin executa o que leva dentro. Podes gardar unha copia e abrila co seu programa, se te fías de quen che mandou o documento.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Vese a última imaxe que se gardou del. RustyOffice non o segue.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	só se poden inserir textos, follas de cálculo, presentacións e debuxos
+Título 1	Título 1
+Título 2	Título 2
+Título 3	Título 3
+Título 4	Título 4
+Título 5	Título 5
+Título 6	Título 6
+Título {}	Título {}
+Índice {}	Índice {}
+estilo::Subtítulo	Subtítulo
+estilo::Cita	Cita
+estilo::Figura	Figura
+Cita destacada	Cita destacada
+Cuerpo del texto	Corpo do texto
+Sin espaciado	Sen espazado
+Párrafo de lista	Parágrafo de lista
+Texto de nota al pie	Texto de nota ao pé
+Texto de nota final	Texto de nota final
+Texto de comentario	Texto de comentario
+Referencia de comentario	Referencia de comentario
+Título de índice	Título de índice
+Texto en negrita	Texto en grosa
+Énfasis sutil	Énfase sutil
+Énfasis intenso	Énfase intensa
+Referencia sutil	Referencia sutil
+Referencia intensa	Referencia intensa
+Título del libro	Título do libro
+Fuente de párrafo predeterminada	Tipo de letra predeterminado do parágrafo
+Referencia de nota al pie	Referencia de nota ao pé
+Referencia de nota final	Referencia de nota final
+Texto de globo	Texto de globo
+Título (base)	Título (base)
+Contenido de la tabla	Contido da táboa
+Título de la tabla	Título da táboa
+Contenido del marco	Contido do marco
+Llamada de nota al pie	Áncora de nota ao pé
+Llamada de nota final	Áncora de nota final
+Caracteres de nota al pie	Caracteres de nota ao pé
+Caracteres de nota final	Caracteres de nota final
+Texto preformateado	Texto preformatado
+Diapositiva de título	Diapositiva de título
+Título y objetos	Título e contido
+Encabezado de sección	Cabeceira de sección
+Dos objetos	Dous contidos
+Solo el título	Só o título
+Subtítulo	Subtítulo
+Cantidad	Cantidade
+Media	Media
+Error típico	Erro típico
+Imagen de la diapositiva	Imaxe da diapositiva
+Software libre ({})	Software libre ({})
+Combinado {}	Combinado {}
+No se ha podido combinar: {}	Non se puido combinar: {}
+No se ha podido hacer el PDF: {}	Non se puido facer o PDF: {}
+no se ha guardado {}: {}	non se gardou {}: {}
+La hoja {}	A folla {}
+Registro {}	Rexistro {}
+No se ha recuperado {}	Non se recuperou {}
+copia {}	copia {}
+Insertar: {}	Inserir: {}
+Exacto {} pt	Exacto {} pt
+Mínimo {} pt	Mínimo {} pt
+Usuario	Usuario
+Campo	Campo
+Imagen externa	Imaxe externa
+Imagen {} no compatible	Imaxe {} non compatible
+Objeto incrustado	Obxecto incrustado
+Escenario	Escenario
+Cota	Cota
+Sin punta	Sen punta
+Flecha fina	Frecha fina
+Raya y punto	Raia e punto
+Rayas largas	Raias longas
+{}–{} de {}	{}–{} de {}
+(texto demasiado largo)	(texto longo de máis)
+no se han guardado las preferencias: {}	non se gardaron as preferencias: {}
+no se puede leer la plantilla: {}	non se pode ler o modelo: {}
+Contenido izquierdo	Contido esquerdo
+Contenido derecho	Contido dereito
+Título y contenido	Título e contido
+Organizar los objetos	Organizar os obxectos
+Ajustar a la celda	Axustar á cela
+Al cambiar las celdas	Ao cambiar as celas
+Algunos objetos no se pueden copiar	Algúns obxectos non se poden copiar
+Arrastra un recuadro para elegir objetos. Esc para terminar	Arrastra un recadro para escoller obxectos. Esc para rematar
+Elige antes dos objetos o más	Escolle antes dous obxectos ou máis
+Elige antes tres objetos o más	Escolle antes tres obxectos ou máis
+Mover con las celdas sin cambiar de tamaño	Mover coas celas sen cambiar de tamaño
+Mover y cambiar de tamaño con las celdas	Mover e cambiar de tamaño coas celas
+No mover ni cambiar con las celdas	Non mover nin cambiar coas celas
+Posición y tamaño…	Posición e tamaño…
+Seleccionar objetos	Seleccionar obxectos

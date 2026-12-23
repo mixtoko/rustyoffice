@@ -13,6 +13,7 @@ mod clipboard;
 mod clip;
 mod text_field;
 mod component;
+mod embedded;
 mod encrypted;
 mod file_link;
 mod formats;
@@ -270,7 +271,7 @@ fn help() -> &'static str {
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
-/// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
+/// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
@@ -569,7 +570,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         }
         let mut px = vec![0u32; w * h];
         l.paint(&mut px, w, h, e);
-        say!("lanzador listo en {:.1?}", t.elapsed());
+        say!("launcher ready in {:.1?}", t.elapsed());
         if let Some(g) = op("--script") {
             script(&mut l, g, &mut |l, _| {
                 l.paint(&mut px, w, h, e);
@@ -623,6 +624,8 @@ fn screenshot(a: &[String]) -> Result<(), String> {
             while let Ok(ev) = rx.try_recv() {
                 asked = a.handle_event(ev).or(asked);
             }
+            // What a dialog asks of the window: a file, or where to leave one.
+            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_))));
             // Waits for background work (e.g. reading mail merge data) between steps.
             while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };
@@ -652,9 +655,9 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     let t = std::time::Instant::now() - t1;
     app.paint(&mut px, w, h, e);
-    say!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
+    say!("drawing {t1:.1?}, again {:.1?}", t.elapsed() - t1);
     if let Some(s) = app.spelling_report() {
-        say!("ortografía: {s}");
+        say!("spelling: {s}");
     }
     if let Some(p) = app.tabs.first() {
         match &p.view {
@@ -717,10 +720,11 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
     if matches!(paper, instance::Paper::Client) {
         return Ok(());
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         if let Some(d) = libreoffice::cache() {
             libreoffice::clear(&d)
         }
+        embedded::clear(c);
     });
     window::component(c, v, saved_theme(), start, socket, |em| listen(paper, em))
 }

@@ -90,9 +90,10 @@ impl Editor {
         let (cx, cy) = (objects::emu(w.max(1.) * k), objects::emu(h.max(1.) * k));
         let n = self.max_docpr() + 1;
         let descr = description.filter(|d| !d.is_empty()).map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(d))).unwrap_or_default();
+        let called = ooxml::word("Gráfico");
         self.insert_drawing(
             sel,
-            &format!("<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{n}\" name=\"Gráfico {n}\"{descr}/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/chart\">{}</a:graphicData></a:graphic></wp:inline></w:drawing>", parts::reference(rel)),
+            &format!("<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{n}\" name=\"{called} {n}\"{descr}/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/chart\">{}</a:graphicData></a:graphic></wp:inline></w:drawing>", parts::reference(rel)),
         )
     }
     /// Leaves the chart as `g` says. Without a workbook, the one it had stays.
@@ -106,12 +107,20 @@ impl Editor {
         })
     }
     /// Takes out of the package, to write it, the charts that are no longer in the document.
-    /// Returns what there was, to put it back: undoing may need them.
-    pub(super) fn without_old_charts(&mut self) -> R<Option<ooxml::Changes>> {
+    /// Returns what there was, to put it back: undoing may need them. In a damaged file they
+    /// stay: tidying up never stops it from being saved.
+    pub(super) fn without_old_charts(&mut self) -> Option<ooxml::Changes> {
         if self.charts.is_empty() {
-            return Ok(None);
+            return None;
         }
         let before = self.q.changes.clone();
+        if self.take_charts_out().is_err() {
+            self.q.changes = before;
+            return None;
+        }
+        Some(before)
+    }
+    fn take_charts_out(&mut self) -> R<()> {
         let mut live = HashSet::new();
         let trees = std::iter::once((&self.part, &self.tree)).chain(self.others.iter().map(|p| (&p.name, &p.tree)));
         for (name, tree) in trees {
@@ -137,7 +146,7 @@ impl Editor {
         let gone = parts::prune(&mut self.q, &self.charts, &live);
         let types = self.q.part("[Content_Types].xml").and_then(|b| parts::without_types(&b, &gone)).map_err(err)?;
         self.q.set("[Content_Types].xml", types);
-        Ok(Some(before))
+        Ok(())
     }
 }
 

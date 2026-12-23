@@ -18,8 +18,8 @@ pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "
 fn err(e: ooxml::Error) -> String {
     e.to_string()
 }
-/// The point of the sheet at those pixels.
-pub(crate) fn point(h: &Sheet, x: f64, y: f64) -> Point {
+/// The cell where a pixel of the sheet is.
+pub fn point(h: &Sheet, x: f64, y: f64) -> Point {
     let (x, y) = (x.max(0.), y.max(0.));
     let (col, row) = (h.width.index(x, MAX_COLS), h.height.index(y, MAX_ROWS));
     Point { col, dx: (x - h.width.pos(col)).clamp(0., h.width.size(col)), row, dy: (y - h.height.pos(row)).clamp(0., h.height.size(row)) }
@@ -38,6 +38,7 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
             let a = to_px(h, a);
             [a.0, a.1, *w, *al]
         }
+        Anchor::Absolute(x, y, w, al) => [*x, *y, *w, *al],
     }
 }
 
@@ -121,8 +122,9 @@ impl Editor {
             let n = edit(q, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
+                let called = ooxml::word("Gráfico");
                 let e = a.from_text(&format!(
-                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"Gráfico {id}\"{descr}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{DML}/chart\"><c:chart xmlns:c=\"{DML}/chart\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>",
+                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"{descr}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{DML}/chart\"><c:chart xmlns:c=\"{DML}/chart\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>",
                     p.col,
                     (p.dx * EMU) as i64,
                     p.row,
@@ -135,7 +137,7 @@ impl Editor {
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n });
+            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n, art: false });
             Ok(h.objects.len() - 1)
         })
     }
@@ -251,8 +253,9 @@ impl Editor {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let (cx, cy) = ((size.0 * EMU) as i64, (size.1 * EMU) as i64);
+                let called = ooxml::word("Imagen");
                 let e = a.from_text(&format!(
-                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"{cx}\" cy=\"{cy}\"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{id}\" name=\"Imagen {id}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>",
+                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"{cx}\" cy=\"{cy}\"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>",
                     p.col, p.row
                 ));
                 a.root.children.push(ooxml::tree::Child::E(e));
@@ -260,7 +263,7 @@ impl Editor {
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(crate::Picture::new(data)), n });
+            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(crate::Picture::new(data)), n, art: false });
             Ok(h.objects.len() - 1)
         })
     }
@@ -397,45 +400,7 @@ impl Editor {
     }
     /// Puts it in another position and size, in sheet pixels.
     pub fn move_object(&mut self, l: &mut Workbook, i: usize, k: usize, c: [f64; 4]) -> R<()> {
-        self.touch_object(l, i, k, |a, n, h| {
-            let (w, al) = (c[2].max(16.), c[3].max(16.));
-            let (p, q) = (point(h, c[0], c[1]), point(h, c[0].max(0.) + w, c[1].max(0.) + al));
-            let e = anchor(a, n)?;
-            let set = |e: &mut Elem, p: &Point| -> Option<()> {
-                for (k, v) in [("col", p.col as i64), ("colOff", (p.dx * EMU) as i64), ("row", p.row as i64), ("rowOff", (p.dy * EMU) as i64)] {
-                    e.child_mut(k)?.set_text(&v.to_string());
-                }
-                Some(())
-            };
-            let measure = |e: &mut Elem| -> Option<()> {
-                let x = e.child_mut("ext")?;
-                x.set_attr("cx", &((w * EMU) as i64).to_string());
-                x.set_attr("cy", &((al * EMU) as i64).to_string());
-                Some(())
-            };
-            let o = h.objects.get_mut(k)?;
-            match e.local() {
-                "twoCellAnchor" => {
-                    set(e.child_mut("from")?, &p)?;
-                    set(e.child_mut("to")?, &q)?;
-                    o.anchor = if matches!(o.content, Content::Slicer(_)) { Anchor::OneCell(p, w, al) } else { Anchor::TwoCell(p, q) };
-                }
-                "oneCellAnchor" => {
-                    set(e.child_mut("from")?, &p)?;
-                    measure(e)?;
-                    o.anchor = Anchor::OneCell(p, w, al);
-                }
-                "absoluteAnchor" => {
-                    let x = e.child_mut("pos")?;
-                    x.set_attr("x", &((c[0].max(0.) * EMU) as i64).to_string());
-                    x.set_attr("y", &((c[1].max(0.) * EMU) as i64).to_string());
-                    measure(e)?;
-                    o.anchor = Anchor::OneCell(p, w, al);
-                }
-                _ => return None,
-            }
-            Some(())
-        })
+        self.place_items(l, i, &[(crate::objects_many::Item::Object(k), c)])
     }
 }
 

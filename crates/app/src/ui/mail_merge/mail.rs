@@ -69,7 +69,7 @@ pub(super) fn write(m: &Mail, dir: &Path, p: &Template, d: &Data, rows: &[usize]
         let first = to.split([',', '<', '>']).find(|s| s.contains('@') && !s.contains('"')).unwrap_or("").trim();
         let base = format!("{:04} {}", row + 1, first.chars().map(|c| if c.is_ascii_alphanumeric() || "@.-_+".contains(c) { c } else { '_' }).take(80).collect::<String>());
         let path = (1..1000).map(|k| dir.join(if k == 1 { format!("{base}.eml") } else { format!("{base} ({k}).eml") })).find(|p| !p.exists()).ok_or("la carpeta ya tiene demasiados borradores de lo mismo")?;
-        ooxml::save_atomic(&path, &bytes).map_err(|e| format!("no se ha guardado {}: {e}", super::name(&path)))?;
+        ooxml::save_atomic(&path, &bytes).map_err(|e| trf!("no se ha guardado {}: {}", super::name(&path), e))?;
         n += 1;
     }
     advance(rows.len());

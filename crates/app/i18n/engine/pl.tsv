@@ -728,7 +728,6 @@ Alguna forma de dibujo no se ve.	Niektóre kształty rysunkowe nie są wyświetl
 El documento tiene demasiadas formas: algunas no se ven.	Dokument ma za dużo kształtów: niektóre nie są wyświetlane.
 Algún dibujo de LibreOffice no se ve.	Niektóre rysunki LibreOffice nie są wyświetlane.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Niektórych operacji wielokrotnych nie można przekształcić: zachowano ich ostatnią wartość.
-Los grupos de formas se guardan en ODS como formas sueltas.	Grupy kształtów są zapisywane w ODS jako osobne kształty.
 El número de intervalos va de 1 a 1000	Liczba przedziałów może wynosić od 1 do 1000
 El periodo va de 2 a la cantidad de números	Okres może wynosić od 2 do liczby wartości
 Hacen falta al menos dos columnas con varios números	Potrzebne są co najmniej dwie kolumny z kilkoma liczbami
@@ -1084,3 +1083,36 @@ Ya hay un campo que se llama así	Istnieje już pole o tej nazwie
 tiene un campo calculado en el sitio de una columna	ma pole obliczeniowe w miejscu kolumny
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	obrazy z zaokrąglonymi rogami lub o innym kształcie są w innych programach prostokątne
 las imágenes recortadas con una forma libre quedan rectangulares	obrazy przycięte dowolnym kształtem stają się prostokątne
+no se pudieron leer los estilos	nie udało się odczytać stylów
+esa cadena ya tiene demasiados cuadros	ten łańcuch ma już za dużo ramek
+Al documento le falta su contenido (content.xml).	W dokumencie brakuje treści (content.xml).
+falta {}	brakuje {}
+XML sin cierre	niezamknięty XML
+al paquete le falta su manifiesto	w pakiecie brakuje manifestu
+diapositiva sin formas	slajd bez kształtów
+Son demasiados datos: elige como mucho 200 columnas	Za dużo danych: wybierz najwyżej 200 kolumn
+Son demasiados resultados: caben 20.000	Za dużo wyników: mieści się 20 000
+falta cerrar unas comillas	brakuje zamykającego cudzysłowu
+{} tiene {} argumentos	{} ma argumentów: {}
+tiene elementos calculados	ma elementy obliczane
+tiene filtros por etiqueta o por valor	ma filtry według etykiet lub wartości
+No existe ese escenario	Nie ma takiego scenariusza
+El libro ya tiene demasiadas segmentaciones	Skoroszyt ma już za dużo fragmentatorów
+Son demasiadas celdas: caben {}	Za dużo komórek: mieści się {}
+Son demasiadas condiciones: caben {}	Za dużo warunków: mieści się {}
+La hoja tiene controles u objetos incrustados	Arkusz ma formanty lub obiekty osadzone
+El libro ya tiene demasiadas tablas	Skoroszyt ma już za dużo tabel
+nombre desconocido: {}	nieznana nazwa: {}
+XML mal cerrado	źle zamknięty XML
+fila incompleta	niepełny wiersz
+celda incompleta	niepełna komórka
+hoja incompleta	niepełny arkusz
+Escribe la fórmula, como =Ventas*0,21	Wpisz formułę, np. =Sprzedaż*0,21
+esa imagen no se puede leer	nie można odczytać tego obrazu
+el objeto es demasiado grande	obiekt jest za duży
+el objeto ya no está en el documento	obiektu nie ma już w dokumencie
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	Diagramy SmartArt są zapisywane w ODS jako grupy kształtów.
+Elige antes dos objetos o más	Najpierw wybierz co najmniej dwa obiekty
+Elige antes un grupo pulsando en él	Najpierw wybierz grupę, klikając ją
+Solo se pueden agrupar formas, líneas e imágenes	Grupować można tylko kształty, linie i obrazy
+este grupo no se puede separar	tej grupy nie można rozdzielić

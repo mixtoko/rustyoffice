@@ -557,6 +557,46 @@ fn part(e: &mut Editor, n: &str) -> String {
     Package::from_bytes(b).unwrap().part(n).map(|x| String::from_utf8(x.to_vec()).unwrap()).unwrap_or_default()
 }
 
+/// The comments on no text of LibreOffice: only the reference, sometimes several together.
+#[test]
+fn comments_at_a_point_reply_resolve_and_delete() {
+    let mut e = editor_with(&format!("{}<w:p/>", p("Hola mundo cruel")));
+    let at = |e: &Editor, i| (pos_at(e, 0, i), pos_at(e, 0, i));
+    for (i, t) in [(7, "uno"), (8, "dos")] {
+        e.set_comment(at(&e, i), t).unwrap();
+    }
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let mut x = xml(&mut e);
+    while let Some(i) = x.find("<w:commentRange") {
+        let end = i + x[i..].find("/>").unwrap() + 2;
+        x.replace_range(i..end, "");
+    }
+    q.set("word/document.xml", x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let shown = |e: &Editor| -> Vec<(String, String)> {
+        let q = e.paragraph(e.start().p).unwrap();
+        q.chunks.iter().filter_map(|t| if let RunContent::Text(s) = &t.content { Some((s.clone(), t.prop.comment.as_deref()?.to_string())) } else { None }).collect()
+    };
+    assert_eq!(shown(&e), [("mundo".to_string(), "1 0".to_string())]);
+    assert_eq!((texts(&e), e.comment_at(pos_at(&e, 0, 7))), (vec!["Hola mundo cruel".to_string(), String::new()], Some(1)));
+    let s = at(&e, 0);
+    e.reply(s, 0, "respuesta").unwrap();
+    let r = e.doc.comments.iter().position(|c| c.text == "respuesta").unwrap();
+    assert_eq!(e.doc.comments[r].parent, Some(0));
+    assert_eq!(shown(&e)[0].1.split(' ').count(), 3);
+    e.resolve_comment(s, 1, true).unwrap();
+    assert!(e.doc.comments[1].resolved);
+    // Typing next to it leaves it in its place.
+    e.write(at(&e, 0), "Ay ", &[]).unwrap();
+    assert_eq!(shown(&e)[0].0, "mundo");
+    e.delete_comment(s, 0).unwrap();
+    assert_eq!((shown(&e), e.doc.comments[0].text.as_str()), (vec![("mundo".to_string(), "0".to_string())], "dos"));
+    e.undo(false).unwrap();
+    assert_eq!(e.doc.comments.len(), 3);
+    while e.undo(false).is_some() {}
+    assert_eq!(shown(&e), [("mundo".to_string(), "1 0".to_string())]);
+}
+
 #[test]
 fn comments_reply_resolve_and_delete() {
     let mut e = editor_with(&p("Hola mundo cruel"));
@@ -1454,4 +1494,60 @@ fn typing_after_hiding_the_selection() {
             assert_eq!(texts(&e), ["uno dos tres", "cuatro"]);
         }
     }
+}
+
+/// The body with tables and notes, whose paragraphs are in another part.
+fn long(n: usize) -> Editor {
+    let cell = |i: usize| format!("<w:tc><w:tcPr/><w:p><w:r><w:t>c{i}</w:t></w:r></w:p></w:tc>");
+    let body: String = (0..n)
+        .map(|i| match i % 7 {
+            3 => format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"100\"/><w:gridCol w:w=\"100\"/></w:tblGrid><w:tr>{0}{0}</w:tr><w:tr>{0}{0}</w:tr></w:tbl>", cell(i)),
+            5 => format!("<w:p><w:r><w:t>with note {i}</w:t></w:r><w:r><w:footnoteReference w:id=\"{i}\"/></w:r></w:p>"),
+            _ => p(&format!("paragraph {i}")),
+        })
+        .collect();
+    let mut q = Package::from_bytes(editor_with(&body).bytes().unwrap()).unwrap();
+    let w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let notes: String = (0..n).filter(|i| i % 7 == 5).map(|i| format!("<w:footnote w:id=\"{i}\">{}{}</w:footnote>", p("one"), p("two"))).collect();
+    ooxml::parts::add_part(&mut q, "word/document.xml", "word/footnotes.xml", format!("<w:footnotes xmlns:w=\"{w}\">{notes}</w:footnotes>").into_bytes(), "footnotes", "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml").unwrap();
+    Editor::new(q.write().unwrap()).unwrap()
+}
+#[test]
+fn elements_are_found_from_anywhere() {
+    let mut e = long(150);
+    let mut ids = vec![];
+    e.tree.root.walk(&mut |x| ids.push((None, x.id)));
+    for (i, p) in e.others.iter().enumerate() {
+        p.tree.root.walk(&mut |x| ids.push((Some(i), x.id)));
+    }
+    ids.retain(|x| x.1 != 0);
+    assert!(ids.iter().any(|x| x.0.is_some()) && ids.len() > 1000);
+    let check = |e: &Editor, (part, id): (Option<usize>, u32)| {
+        let root = part.map_or(&e.tree.root, |i| &e.others[i].tree.root);
+        assert!(e.path(id) == root.path(id) && e.part_of_id(id) == part, "{part:?} {id}");
+    };
+    // In order, backwards, and jumping from one place to another.
+    ids.iter().for_each(|x| check(&e, *x));
+    ids.iter().rev().for_each(|x| check(&e, *x));
+    let mut k = 1usize;
+    for _ in 0..2000 {
+        k = k * 48271 % 2147483647;
+        check(&e, ids[k % ids.len()]);
+        check(&e, ids[(k + k % 5) % ids.len()]);
+    }
+    // And after what was there is gone.
+    let s = (pos_at(&e, 20, 0), pos_at(&e, 60, 0));
+    e.delete(s).unwrap();
+    assert!(e.path(u32::MAX).is_none());
+    e.undo(false).unwrap();
+    ids.iter().rev().step_by(3).for_each(|x| check(&e, *x));
+}
+#[test]
+fn a_change_to_all_the_text_does_not_go_over_it_for_each_paragraph() {
+    let mut e = long(12_000);
+    let all = (e.start(), e.end_of(e.start().p));
+    let t = testdir::CpuTimer::start();
+    e.format_value(all, &[CharFormat::Bold(true)]).unwrap();
+    e.undo(false).unwrap();
+    assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
 }

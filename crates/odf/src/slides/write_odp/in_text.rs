@@ -48,7 +48,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
     let mut g = match &f.fill {
         // In ODF the gradient does not turn with the shape.
         Some(Fill::Gradient(d)) if !d.radial && f.bbox.rot != 0. => fill_attrs(&Fill::Gradient(Gradient { angle: (d.angle + f.bbox.rot as f32).rem_euclid(360.), ..d.clone() }), ctx),
-        Some(r) => fill_attrs(r, ctx),
+        Some(r) => fill_in(r, f.bbox.w, f.bbox.h, ctx),
         None => " draw:fill=\"none\"".into(),
     };
     g += &match &f.line {

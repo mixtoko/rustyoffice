@@ -3530,6 +3530,8 @@ Pluma	Pen
 ✓ Pluma	✓ Pen
 Ir a la diapositiva…	Ga naar dia…
 Mover al final	Naar het einde verplaatsen
+Subir un puesto	Eén plaats omhoog
+Bajar un puesto	Eén plaats omlaag
 Mover al principio	Naar het begin verplaatsen
 Propiedades de la diapositiva…	Dia-eigenschappen…
 Eso no es un archivo	Dat is geen bestand
@@ -4244,3 +4246,162 @@ en el centro	in het midden
 fórmula	formule
 número	getal
 sin contar desviaciones	zonder standaardafwijkingen
+Abajo a la derecha	Rechtsonder
+Abajo a la izquierda	Linksonder
+Arriba a la derecha	Rechtsboven
+Arriba a la izquierda	Linksboven
+Añadir un color	Kleur toevoegen
+Celosía	Traliewerk
+Centro (%)	Midden (%)
+Colocación	Plaatsing
+Confeti grande	Grote confetti
+Confeti pequeño	Kleine confetti
+Cuadros grandes	Grote ruiten
+Cuadros pequeños	Kleine ruiten
+En mosaico	Naast elkaar
+Esferas	Bollen
+Estirada	Uitgerekt
+Hierba	Graspollen
+Ladrillos	Bakstenen
+Ladrillos en diagonal	Diagonale bakstenen
+Llenar sin deformar	Vullen zonder vervormen
+Ondas	Golven
+Posición (%)	Positie (%)
+Puntos al {} %	Stippen {}%
+Rectangular	Rechthoekig
+Reflejado	Gespiegeld
+Rejilla de puntos	Stippenraster
+Rombos	Ruiten
+Rombos de puntos	Gestippelde ruiten
+Rombos rellenos	Gevulde ruiten
+Tamaño (%)	Grootte (%)
+Tejas	Dakpannen
+Tejido	Weefsel
+Tela escocesa	Schotse ruit
+Una vez, a su tamaño	Eén keer, op ware grootte
+elige antes una imagen	kies eerst een afbeelding
+un degradado necesita colores	een kleurverloop heeft kleuren nodig
+Anchura (pt)	Breedte (pt)
+Bordes suaves	Zachte randen
+Centrado a lo ancho	Gecentreerd over de breedte
+Girado a la derecha	Naar rechts gedraaid
+Girado a la izquierda	Naar links gedraaid
+Letras apiladas	Gestapelde letters
+Reflejo	Weerspiegeling
+Resplandor	Gloed
+Pasar sola a los segundos:	Gaat vanzelf verder na (seconden):
+el tiempo tiene que ser un número de segundos	de tijd moet een aantal seconden zijn
+Abrir el objeto	Object openen
+Desde un archivo…	Uit een bestand…
+El documento no trae lo que tiene dentro el objeto	Het document bevat de inhoud van het object niet
+el documento que lo contiene ya no está abierto	het document waar het in staat is niet meer geopend
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Het document waar het in staat is niet meer geopend: sla het op als een ander bestand
+el objeto es demasiado grande	het object is te groot
+el objeto ya no está en el documento	het object staat niet meer in het document
+Elige antes un objeto pulsando en él	Kies eerst een object door erop te klikken
+Este objeto es de otro programa: {}	Dit object is van een ander programma: {}
+Este objeto es un enlace a otro archivo: {}	Dit object is een koppeling naar een ander bestand: {}
+Este objeto lleva dentro un archivo: {}	Dit object bevat een bestand: {}
+Guardado en el documento que lo contiene	Opgeslagen in het document waar het in staat
+Guardar una copia del objeto…	Een kopie van het object opslaan…
+No se ha podido poner en el documento lo que has guardado del objeto	Wat u in het object hebt opgeslagen, kon niet in het document worden gezet
+No se puede abrir: {}	Kan niet openen: {}
+no se puede poner un archivo con contraseña o de otro formato	een bestand met een wachtwoord of in een andere indeling kan niet worden geplaatst
+Objeto	Object
+objeto::Presentación	Presentatie
+Objeto actualizado	Object bijgewerkt
+Objeto de {}	Object in {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice opent de inhoud niet en voert die niet uit. U kunt een kopie opslaan en die met het bijbehorende programma openen, als u de afzender van het document vertrouwt.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	U ziet de laatste afbeelding die ervan is opgeslagen. RustyOffice volgt de koppeling niet.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	alleen teksten, spreadsheets, presentaties en tekeningen kunnen worden ingevoegd
+Título 1	Kop 1
+Título 2	Kop 2
+Título 3	Kop 3
+Título 4	Kop 4
+Título 5	Kop 5
+Título 6	Kop 6
+Título {}	Kop {}
+Índice {}	Inhoudsopgave {}
+estilo::Subtítulo	Ondertitel
+estilo::Cita	Citaat
+estilo::Figura	Figuur
+Cita destacada	Duidelijk citaat
+Cuerpo del texto	Platte tekst (basis)
+Sin espaciado	Geen afstand
+Párrafo de lista	Lijstalinea
+Texto de nota al pie	Voetnoottekst
+Texto de nota final	Eindnoottekst
+Texto de comentario	Tekst van opmerking
+Referencia de comentario	Verwijzing naar opmerking
+Título de índice	Kop van inhoudsopgave
+Texto en negrita	Zwaar
+Énfasis sutil	Subtiele benadrukking
+Énfasis intenso	Intensieve benadrukking
+Referencia sutil	Subtiele verwijzing
+Referencia intensa	Intensieve verwijzing
+Título del libro	Titel van boek
+Fuente de párrafo predeterminada	Standaardalinea-lettertype
+Referencia de nota al pie	Voetnootmarkering
+Referencia de nota final	Eindnootmarkering
+Texto de globo	Ballontekst
+Título (base)	Kop (basis)
+Contenido de la tabla	Tabelinhoud
+Título de la tabla	Tabelkop
+Contenido del marco	Frame-inhoud
+Llamada de nota al pie	Voetnootanker
+Llamada de nota final	Eindnootanker
+Caracteres de nota al pie	Voetnoottekens
+Caracteres de nota final	Eindnoottekens
+Texto preformateado	Vooraf opgemaakte tekst
+Diapositiva de título	Titeldia
+Título y objetos	Titel en inhoud
+Encabezado de sección	Sectiekop
+Dos objetos	Twee inhouden
+Solo el título	Alleen titel
+Subtítulo	Ondertitel
+Cantidad	Aantal
+Media	Gemiddelde
+Error típico	Standaardfout
+Imagen de la diapositiva	Dia-afbeelding
+Software libre ({})	Vrije software ({})
+Combinado {}	Samengevoegd {}
+No se ha podido combinar: {}	Samenvoegen is niet gelukt: {}
+No se ha podido hacer el PDF: {}	De pdf kon niet worden gemaakt: {}
+no se ha guardado {}: {}	{} is niet opgeslagen: {}
+La hoja {}	Het blad {}
+Registro {}	Record {}
+No se ha recuperado {}	{} is niet hersteld
+copia {}	kopie {}
+Insertar: {}	Invoegen: {}
+Exacto {} pt	Exact {} pt
+Mínimo {} pt	Minstens {} pt
+Usuario	Gebruiker
+Campo	Veld
+Imagen externa	Gekoppelde afbeelding
+Imagen {} no compatible	Niet-ondersteunde afbeelding ({})
+Objeto incrustado	Ingesloten object
+Escenario	Scenario
+Cota	Maatlijn
+Sin punta	Geen pijlpunt
+Flecha fina	Dunne pijl
+Raya y punto	Streep en punt
+Rayas largas	Lange strepen
+{}–{} de {}	{}–{} van {}
+(texto demasiado largo)	(te lange tekst)
+no se han guardado las preferencias: {}	de voorkeuren zijn niet opgeslagen: {}
+no se puede leer la plantilla: {}	het sjabloon kan niet worden gelezen: {}
+Contenido izquierdo	Inhoud links
+Contenido derecho	Inhoud rechts
+Título y contenido	Titel en inhoud
+Organizar los objetos	Objecten schikken
+Ajustar a la celda	Aan cel aanpassen
+Al cambiar las celdas	Als cellen veranderen
+Algunos objetos no se pueden copiar	Sommige objecten kunnen niet worden gekopieerd
+Arrastra un recuadro para elegir objetos. Esc para terminar	Sleep een kader om objecten te kiezen. Esc om te stoppen
+Elige antes dos objetos o más	Kies eerst twee of meer objecten
+Elige antes tres objetos o más	Kies eerst drie of meer objecten
+Mover con las celdas sin cambiar de tamaño	Met cellen verplaatsen zonder formaat te wijzigen
+Mover y cambiar de tamaño con las celdas	Met cellen verplaatsen en formaat wijzigen
+No mover ni cambiar con las celdas	Niet met cellen verplaatsen of wijzigen
+Posición y tamaño…	Positie en grootte…
+Seleccionar objetos	Objecten selecteren

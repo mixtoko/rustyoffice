@@ -746,7 +746,6 @@ El documento tiene demasiadas formas: algunas no se ven.	The document has too ma
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Some LibreOffice drawing is not shown.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Some multiple operations cannot be translated: their last value stays.
-Los grupos de formas se guardan en ODS como formas sueltas.	Groups of shapes are saved in ODS as separate shapes.
 El número de intervalos va de 1 a 1000	The number of intervals goes from 1 to 1000
 El periodo va de 2 a la cantidad de números	The period goes from 2 to the count of numbers
 Hacen falta al menos dos columnas con varios números	At least two columns with several numbers are needed
@@ -1105,3 +1104,36 @@ Ya hay un campo que se llama así	There is already a field with that name
 tiene un campo calculado en el sitio de una columna	it has a calculated field in the place of a column
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	pictures with rounded corners or another shape look rectangular in other programs
 las imágenes recortadas con una forma libre quedan rectangulares	pictures cut with a freehand shape become rectangular
+no se pudieron leer los estilos	the styles could not be read
+esa cadena ya tiene demasiados cuadros	that chain already has too many boxes
+Al documento le falta su contenido (content.xml).	The document lacks its content (content.xml).
+falta {}	{} is missing
+XML sin cierre	unclosed XML
+al paquete le falta su manifiesto	the package lacks its manifest
+diapositiva sin formas	slide without shapes
+Son demasiados datos: elige como mucho 200 columnas	Too much data: choose at most 200 columns
+Son demasiados resultados: caben 20.000	Too many results: 20,000 fit
+falta cerrar unas comillas	a quotation mark is not closed
+{} tiene {} argumentos	{} has {} arguments
+tiene elementos calculados	it has calculated items
+tiene filtros por etiqueta o por valor	it has filters by label or by value
+No existe ese escenario	That scenario does not exist
+El libro ya tiene demasiadas segmentaciones	The workbook already has too many slicers
+Son demasiadas celdas: caben {}	Too many cells: {} fit
+Son demasiadas condiciones: caben {}	Too many conditions: {} fit
+La hoja tiene controles u objetos incrustados	The sheet has controls or embedded objects
+El libro ya tiene demasiadas tablas	The workbook already has too many tables
+nombre desconocido: {}	unknown name: {}
+XML mal cerrado	badly closed XML
+fila incompleta	incomplete row
+celda incompleta	incomplete cell
+hoja incompleta	incomplete sheet
+Escribe la fórmula, como =Ventas*0,21	Type the formula, such as =Sales*0.21
+esa imagen no se puede leer	that picture cannot be read
+el objeto es demasiado grande	the object is too large
+el objeto ya no está en el documento	the object is no longer in the document
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagrams are saved in ODS as groups of shapes.
+Elige antes dos objetos o más	Select two or more objects first
+Elige antes un grupo pulsando en él	Select a group first by clicking it
+Solo se pueden agrupar formas, líneas e imágenes	Only shapes, lines and pictures can be grouped
+este grupo no se puede separar	this group cannot be ungrouped

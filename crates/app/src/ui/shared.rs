@@ -35,6 +35,10 @@ pub(super) enum Cmd {
     NewFormat,
     Qr,
     Fontwork,
+    /// An object with a document inside.
+    Object(super::embedded::Op),
+    /// Save what could not be put back in its document.
+    ObjectLost,
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -72,6 +76,8 @@ pub(super) struct State {
     lighter_number: u64,
     /// A QR code, ready to be put.
     qr: Option<Vec<u8>>,
+    /// What an object has inside, to be saved, and its name.
+    pub(super) object: Option<(String, Vec<u8>)>,
     #[cfg(test)]
     pub(super) opened_outside: Option<std::path::PathBuf>,
 }
@@ -98,6 +104,8 @@ impl App {
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
             Cmd::Fontwork => self.ask_fontwork(),
+            Cmd::Object(o) => return self.embedded_op(o),
+            Cmd::ObjectLost => return self.lost_object(),
         }
         None
     }
