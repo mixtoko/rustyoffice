@@ -19,7 +19,7 @@ const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 const X14: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const VML_TYPE: &str = "application/vnd.openxmlformats-officedocument.vmlDrawing";
-const CANNOT: &str = "Los controles de esta hoja no se pueden cambiar aquí";
+pub(crate) const CANNOT: &str = "Los controles de esta hoja no se pueden cambiar aquí";
 
 /// The kinds that can be made here: not the buttons, which only run macros.
 pub const KINDS: [Kind; 7] = [Kind::Check, Kind::Radio, Kind::Group, Kind::List, Kind::Drop, Kind::Spin, Kind::Scroll];
@@ -92,12 +92,12 @@ fn shape_says(c: &Control, old: Option<&Control>, e: &mut Elem, words: Option<El
     }
     Ok(())
 }
-fn prefix(e: &Elem) -> String {
+pub(crate) fn prefix(e: &Elem) -> String {
     if e.prefix().is_empty() { String::new() } else { format!("{}:", e.prefix()) }
 }
 
 impl Editor {
-    fn takes_controls(&self, l: &Workbook, i: usize) -> R<()> {
+    pub(crate) fn takes_controls(&self, l: &Workbook, i: usize) -> R<()> {
         if self.is_csv() {
             return Err("Un CSV no guarda controles: guárdalo como Excel u ODS".into());
         }
@@ -133,31 +133,8 @@ impl Editor {
                 Some(d) => d,
                 None => s.new_control_drawing(i)?,
             };
-            // The place of the new one, which no other has.
-            let mut a = Tree::read(&well_formed(s.package.part(&drawing).map_err(err)?)).map_err(|_| CANNOT)?;
-            let mut n = 1024 * (i as u32 + 1);
-            let mut z = 0;
-            a.root.walk(&mut |e| {
-                z += e.is("shape") as usize;
-                if let Some(x) = e.attr("id").and_then(|v| v.strip_prefix("_x0000_s")?.parse::<u32>().ok()) {
-                    n = n.max(x);
-                }
-            });
-            let number = n.checked_add(1).ok_or(CANNOT)?;
+            let number = s.new_shape(i, &drawing, ("_x0000_t201", fc::SHAPE_TYPE), |id, z| fc::shape(&c, id, z))?;
             c.id = shape_id(&number.to_string());
-            if !a.root.elems().any(|e| e.is("shapetype") && e.attr("id").as_deref() == Some("_x0000_t201")) {
-                let t = a.from_text(fc::SHAPE_TYPE);
-                let at = a.root.children.iter().position(|h| matches!(h, Child::E(e) if e.is("shape"))).unwrap_or(a.root.children.len());
-                a.root.children.insert(at, Child::E(t));
-            }
-            let mut e = a.from_text(&fc::shape(&c, &c.id, z + 1));
-            for (k, ns) in [("v", "urn:schemas-microsoft-com:vml"), ("o", "urn:schemas-microsoft-com:office:office"), ("x", "urn:schemas-microsoft-com:office:excel")] {
-                if a.root.attr(&format!("xmlns:{k}")).as_deref() != Some(ns) {
-                    e.set_attr(&format!("xmlns:{k}"), ns);
-                }
-            }
-            a.root.children.push(Child::E(e));
-            s.package.set(&drawing, a.write());
             if !dangling(&mut s.package, &sheet, "ctrlProp").is_empty() {
                 c.part = Some(s.list_control(i, &c, number)?);
             }
@@ -168,6 +145,35 @@ impl Editor {
             s.settle_controls(l, i, k, state, (!link.is_empty()).then_some(link))?;
             Ok(k)
         })
+    }
+    /// Puts a shape in the drawing `part` of sheet `i`, of a kind that goes with it if it is not
+    /// there. `shape` makes it from its name and its place in the order. Returns its number.
+    pub(crate) fn new_shape(&mut self, i: usize, drawing: &str, kind: (&str, &str), shape: impl FnOnce(&str, usize) -> String) -> R<u32> {
+        // The place of the new one, which no other has.
+        let mut a = Tree::read(&well_formed(self.package.part(&drawing).map_err(err)?)).map_err(|_| CANNOT)?;
+        let mut n = 1024 * (i as u32 + 1);
+        let mut z = 0;
+        a.root.walk(&mut |e| {
+            z += e.is("shape") as usize;
+            if let Some(x) = e.attr("id").and_then(|v| v.strip_prefix("_x0000_s")?.parse::<u32>().ok()) {
+                n = n.max(x);
+            }
+        });
+        let number = n.checked_add(1).ok_or(CANNOT)?;
+        if !a.root.elems().any(|e| e.is("shapetype") && e.attr("id").as_deref() == Some(kind.0)) {
+            let t = a.from_text(kind.1);
+            let at = a.root.children.iter().position(|h| matches!(h, Child::E(e) if e.is("shape"))).unwrap_or(a.root.children.len());
+            a.root.children.insert(at, Child::E(t));
+        }
+        let mut e = a.from_text(&shape(&shape_id(&number.to_string()), z + 1));
+        for (k, ns) in [("v", "urn:schemas-microsoft-com:vml"), ("o", "urn:schemas-microsoft-com:office:office"), ("x", "urn:schemas-microsoft-com:office:excel")] {
+            if a.root.attr(&format!("xmlns:{k}")).as_deref() != Some(ns) {
+                e.set_attr(&format!("xmlns:{k}"), ns);
+            }
+        }
+        a.root.children.push(Child::E(e));
+        self.package.set(&drawing, a.write());
+        Ok(number)
     }
     /// Changes a control: its text, its cell, its list, its limits or its place.
     pub fn change_control(&mut self, l: &mut Workbook, i: usize, k: usize, c: &Control) -> R<()> {
@@ -225,7 +231,7 @@ impl Editor {
         self.write_controls(l, i, &v, &[k])
     }
     /// Writes some controls, and the option buttons, which may be in another group.
-    fn write_controls(&mut self, l: &Workbook, i: usize, v: &[Control], some: &[usize]) -> R<()> {
+    pub(crate) fn write_controls(&mut self, l: &Workbook, i: usize, v: &[Control], some: &[usize]) -> R<()> {
         let drawing = self.control_drawing(l, i).ok_or(CANNOT)?;
         let all: Vec<(usize, &Control)> = v.iter().enumerate().filter(|(n, c)| some.contains(n) || c.kind == Kind::Radio).collect();
         let mut a = Tree::read(&well_formed(self.package.part(&drawing).map_err(err)?)).map_err(|_| CANNOT)?;
@@ -238,22 +244,28 @@ impl Editor {
             let (Some(e), None) = (same.next(), same.next()) else {
                 if some.contains(n) { return Err(CANNOT.into()) } else { continue }
             };
-            shape_says(c, read.get(&c.id), e, Some(words), &mut news)?;
             found += 1;
+            if c.kind == Kind::Object {
+                if let Some(d) = e.child_mut("ClientData") {
+                    put(d, "Anchor", &c.anchor.map(|x| x.to_string()).join(", "), news.pop());
+                }
+                continue;
+            }
+            shape_says(c, read.get(&c.id), e, Some(words), &mut news)?;
         }
         if found == 0 {
             return Err(CANNOT.into());
         }
         self.package.set(&drawing, a.write());
         for (_, c) in &all {
-            let Some(p) = c.part.as_ref().filter(|p| self.package.exists(p)) else { continue };
+            let Some(p) = c.part.as_ref().filter(|p| c.kind != Kind::Object && self.package.exists(p)) else { continue };
             edit(&mut self.package, p, |a| {
                 part_attrs(c, &mut a.root);
                 Ok(())
             })
             .map_err(err)?;
         }
-        let listed: HashMap<&str, [u32; 8]> = some.iter().map(|k| &v[*k]).filter(|c| c.part.is_some()).map(|c| (c.id.as_str(), c.anchor)).collect();
+        let listed: HashMap<&str, [u32; 8]> = some.iter().map(|k| &v[*k]).filter(|c| c.part.is_some() || c.kind == Kind::Object).map(|c| (c.id.as_str(), c.anchor)).collect();
         if !listed.is_empty() {
             self.place_listed(i, &listed)?;
         }
@@ -263,8 +275,8 @@ impl Editor {
     fn place_listed(&mut self, i: usize, to: &HashMap<&str, [u32; 8]>) -> R<()> {
         self.with_listed(i, |a| {
             a.root.walk_mut(&mut |e| {
-                let at = if e.is("control") { e.attr("shapeId").and_then(|s| to.get(shape_id(&s).as_str())) } else { None };
-                if let Some((x, at)) = e.child_mut("controlPr").and_then(|p| p.child_mut("anchor")).zip(at) {
+                let at = if e.is("control") || e.is("oleObject") { e.attr("shapeId").and_then(|s| to.get(shape_id(&s).as_str())) } else { None };
+                if let Some((x, at)) = e.elems_mut().find(|p| p.is("controlPr") || p.is("objectPr")).and_then(|p| p.child_mut("anchor")).zip(at) {
                     set_corners(x, at);
                 }
             });
@@ -284,7 +296,7 @@ impl Editor {
         }
         Ok(())
     }
-    fn with_listed(&mut self, i: usize, f: impl FnOnce(&mut Tree) -> R<()>) -> R<()> {
+    pub(crate) fn with_listed(&mut self, i: usize, f: impl FnOnce(&mut Tree) -> R<()>) -> R<()> {
         let part = &self.parts[i];
         let s = crate::chunks::text(&self.package.part(part).map_err(err)?).map_err(err)?;
         let (n, r) = around(&s, |a, _| Ok(f(a)), |f, _, o| {
@@ -297,7 +309,7 @@ impl Editor {
         Ok(())
     }
     /// The drawing where the notes and the controls go, for a sheet without one.
-    fn new_control_drawing(&mut self, i: usize) -> R<String> {
+    pub(crate) fn new_control_drawing(&mut self, i: usize) -> R<String> {
         let q = &mut self.package;
         let p = (1..).map(|k| format!("xl/drawings/vmlDrawing{k}.vml")).find(|p| !q.exists(p)).unwrap_or_default();
         let b = format!("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"{}\"/></o:shapelayout></xml>", i + 1);
@@ -356,13 +368,34 @@ impl Editor {
             s.package.refresh();
             let drawing = s.control_drawing(l, i).ok_or(CANNOT)?;
             let mut a = Tree::read(&well_formed(s.package.part(&drawing).map_err(err)?)).map_err(|_| CANNOT)?;
+            let mut shown = vec![];
+            if c.kind == Kind::Object {
+                let rels = s.package.relationships(&drawing);
+                let shape = a.root.elems().find(|e| e.is("shape") && e.attr("id").as_deref() == Some(&c.id));
+                let id = shape.and_then(|e| e.child("imagedata")?.attr("relid"));
+                shown.extend(id.and_then(|i| rels.get(&i)).filter(|r| !r.external && r.kind == "image").map(|r| r.target.clone()));
+            }
             let before = a.root.children.len();
             a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("shape") && e.attr("id").as_deref() == Some(&c.id)));
             if before != a.root.children.len() + 1 {
                 return Err(CANNOT.into());
             }
             s.package.set(&drawing, a.write());
-            if let Some(p) = &c.part {
+            // The copy that the drawing has of it: another one may get its number.
+            for p in dangling(&mut s.package, &s.parts[i], "drawing") {
+                let b = s.package.part(&p).map_err(err)?;
+                if !b.windows(9).any(|w| w == b"compatExt") {
+                    continue;
+                }
+                edit(&mut s.package, &p, |a| {
+                    a.root.children.retain(|h| !matches!(h, Child::E(e) if holds(e, &|e| e.is("compatExt") && e.attr("spid").as_deref() == Some(&c.id))));
+                    Ok(())
+                })
+                .map_err(err)?;
+            }
+            if c.kind == Kind::Object {
+                s.unlist_object(i, &c, &drawing, shown)?;
+            } else if let Some(p) = &c.part {
                 let own = |e: &Elem| e.is("control") && e.attr("shapeId").map(|s| shape_id(&s)).as_deref() == Some(&c.id);
                 s.with_listed(i, |a| {
                     drop_inside(&mut a.root, "controls", &|e| holds(e, &own));
@@ -370,13 +403,6 @@ impl Editor {
                     drop_inside(&mut a.root, "", &|e| (e.is("AlternateContent") || e.is("controls")) && empty_list(e));
                     Ok(())
                 })?;
-                for p in dangling(&mut s.package, &s.parts[i], "drawing") {
-                    edit(&mut s.package, &p, |a| {
-                        a.root.children.retain(|h| !matches!(h, Child::E(e) if holds(e, &|e| e.is("compatExt") && e.attr("spid").as_deref() == Some(&c.id))));
-                        Ok(())
-                    })
-                    .map_err(err)?;
-                }
                 let sheet = s.parts[i].clone();
                 remove_part(&mut s.package, &sheet, p).map_err(err)?;
             }
@@ -402,7 +428,7 @@ fn drawn_as(e: &Elem) -> Option<String> {
     });
     id
 }
-fn holds(e: &Elem, f: &dyn Fn(&Elem) -> bool) -> bool {
+pub(crate) fn holds(e: &Elem, f: &dyn Fn(&Elem) -> bool) -> bool {
     let mut any = false;
     e.walk(&mut |x| any |= f(x));
     any
@@ -412,7 +438,7 @@ fn empty_list(e: &Elem) -> bool {
     holds(e, &|x| x.is("controls")) && !holds(e, &|x| x.is("control"))
 }
 /// Removes the children of `parent` (or of the root, without a name) that say so.
-fn drop_inside(root: &mut Elem, parent: &str, f: &dyn Fn(&Elem) -> bool) {
+pub(crate) fn drop_inside(root: &mut Elem, parent: &str, f: &dyn Fn(&Elem) -> bool) {
     if parent.is_empty() {
         return root.children.retain(|h| !matches!(h, Child::E(e) if f(e)));
     }

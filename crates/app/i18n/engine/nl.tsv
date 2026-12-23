@@ -1130,6 +1130,8 @@ este grupo no se puede separar	deze groep kan niet worden opgeheven
 los comentarios solo se ponen en el texto del documento	opmerkingen kunnen alleen in de documenttekst worden geplaatst
 hay demasiadas excepciones	er zijn te veel uitzonderingen
 la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn
+Algunos objetos incrustados se guardan solo con su imagen.	Sommige ingesloten objecten worden alleen als afbeelding opgeslagen.
+No caben más objetos	Er is geen ruimte voor meer objecten
 Elige un valor de la tabla dinámica	Kies een waarde van de draaitabel
 el nombre es demasiado largo o tiene algo que ese disco no admite	de naam is te lang of bevat iets wat die schijf niet toestaat
 ese disco es de solo lectura	die schijf is alleen-lezen
@@ -1144,3 +1146,5 @@ las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	vorme
 las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	bijgesneden, gedraaide of bewerkte afbeeldingen worden in hun geheel en zoals ze waren opgeslagen
 lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	wat om het nummer van de noten staat, heeft hoogstens dertig letters, zonder cijfers ernaast
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	De tekst om het nummer van de noten is te lang of heeft cijfers ernaast: hij wordt niet gelezen.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.

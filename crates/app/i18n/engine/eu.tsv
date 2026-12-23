@@ -1130,6 +1130,8 @@ este grupo no se puede separar	talde hau ezin da banandu
 los comentarios solo se ponen en el texto del documento	iruzkinak dokumentuaren testuan soilik jartzen dira
 hay demasiadas excepciones	salbuespen gehiegi daude
 la excepción debe ser una sola palabra, sin espacios	salbuespena hitz bakarra izan behar da, tarterik gabe
+Algunos objetos incrustados se guardan solo con su imagen.	Kapsulatutako objektu batzuk irudi gisa bakarrik gordetzen dira.
+No caben más objetos	Ez dago objektu gehiagorentzako lekurik
 Elige un valor de la tabla dinámica	Hautatu taula dinamikoko balio bat
 el nombre es demasiado largo o tiene algo que ese disco no admite	izena luzeegia da edo disko horrek onartzen ez duen zerbait dauka
 ese disco es de solo lectura	disko hori irakurtzeko soilik da
@@ -1144,3 +1146,5 @@ las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	forma
 las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	moztutako, biratutako edo ukitutako irudiak osorik eta zeuden bezala gordetzen dira
 lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	oharren zenbakiaren inguruan dagoenak hogeita hamar letra ditu gehienez, ondoan zifrarik gabe
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Oharren zenbakiaren inguruko testua luzeegia da edo zifrak ditu ondoan: ez da irakurtzen.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Objektu gehiegi daude gelaxken gainean: batzuk falta dira.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Objektu gehiegi daude gelaxken gainean: ODSa berriro irekitzean batzuk faltako dira.

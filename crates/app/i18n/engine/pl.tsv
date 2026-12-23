@@ -1130,6 +1130,8 @@ este grupo no se puede separar	tej grupy nie można rozdzielić
 los comentarios solo se ponen en el texto del documento	komentarze można wstawiać tylko w tekście dokumentu
 hay demasiadas excepciones	jest za dużo wyjątków
 la excepción debe ser una sola palabra, sin espacios	wyjątek musi być jednym słowem, bez spacji
+Algunos objetos incrustados se guardan solo con su imagen.	Niektóre osadzone obiekty są zapisywane tylko jako obraz.
+No caben más objetos	Nie ma miejsca na więcej obiektów
 Elige un valor de la tabla dinámica	Wybierz wartość z tabeli przestawnej
 el nombre es demasiado largo o tiene algo que ese disco no admite	nazwa jest za długa lub zawiera coś, czego ten dysk nie przyjmuje
 ese disco es de solo lectura	ten dysk jest tylko do odczytu
@@ -1144,3 +1146,5 @@ las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	kszta
 las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	obrazy przycięte, obrócone lub retuszowane są zapisywane w całości i w pierwotnej postaci
 lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	tekst wokół numeru przypisów ma najwyżej trzydzieści liter, bez cyfr obok niego
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Tekst wokół numeru przypisów jest za długi lub ma obok cyfry: nie jest odczytywany.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Nad komórkami jest za dużo obiektów: brakuje niektórych.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Nad komórkami jest za dużo obiektów: po ponownym otwarciu pliku ODS niektórych zabraknie.

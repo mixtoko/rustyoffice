@@ -57,6 +57,8 @@ pub struct PageLook {
     /// Pages go to the right first, and then down.
     pub across: bool,
     pub first_page: Option<u32>,
+    /// The comments of the cells, after the sheet.
+    pub comments: bool,
 }
 /// Size and repeated rows and columns, as [`Editor::fit_to_pages`] and [`Editor::print_titles`] take them.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -79,7 +81,7 @@ impl Editor {
                 s.print_titles(l, i, size.rows, size.cols)
             })?;
             let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
-            (p.gridlines, p.headings, p.centered, p.across, p.first_page) = (look.gridlines, look.headings, look.centered, look.across, look.first_page);
+            (p.gridlines, p.headings, p.centered, p.across, p.first_page, p.comments) = (look.gridlines, look.headings, look.centered, look.across, look.first_page, look.comments);
             s.k[i].print = true;
             Ok(())
         })

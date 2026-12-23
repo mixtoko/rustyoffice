@@ -1,6 +1,6 @@
 //! Several objects of a sheet copied at once, to put them in the same sheet, in another one or in
 //! another workbook.
-use crate::controls::{corners, Control};
+use crate::controls::{corners, Control, Kind};
 use crate::edit::{Editor, R};
 use crate::objects_many::{around, emu, frame_of, set_frame, Hold, Item, DML};
 use crate::shape_copy::LooseShape;
@@ -19,6 +19,8 @@ enum What {
         description: Option<String>,
     },
     Control(Control),
+    /// A document inside of the sheet, and what it has.
+    Embedded(Control, std::sync::Arc<Vec<u8>>),
 }
 #[derive(Clone, Debug)]
 struct Piece {
@@ -57,7 +59,14 @@ impl Editor {
         for x in v {
             let Some(at) = h.item_box(x) else { continue };
             let (hold, what) = match x {
-                Item::Control(k) => (Hold::Cells, h.controls.get(k).cloned().map(What::Control)),
+                Item::Control(k) => {
+                    let c = h.controls.get(k).cloned();
+                    let what = match c {
+                        Some(c) if c.kind == Kind::Object => self.embedded_data(l, i, k).filter(|_| c.picture.is_some()).map(|b| What::Embedded(c, b.into())),
+                        c => c.map(What::Control),
+                    };
+                    (Hold::Cells, what)
+                }
                 Item::Object(k) => {
                     let o = &h.objects[k];
                     let what = match &o.content {
@@ -158,6 +167,10 @@ impl Editor {
                         What::Control(c) => {
                             let new = Control { anchor: corners(&l.sheets[i], place(p.at)), id: String::new(), part: None, ..c.clone() };
                             out.push(Item::Control(s.insert_control(l, i, new)?));
+                        }
+                        What::Embedded(c, b) => {
+                            let picture = c.picture.as_ref().map(|p| p.to_vec()).unwrap_or_default();
+                            out.push(Item::Control(s.insert_embedded(l, i, place(p.at), b.to_vec(), &c.text, picture)?));
                         }
                         What::Shape(_) => {}
                     }

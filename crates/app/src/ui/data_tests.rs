@@ -368,6 +368,9 @@ fn import_ambiguous_csv() {
     assert!(b.app.data.panel.is_none());
     b.open("dudoso.csv", b"Informe\nfecha|importe\n03/04/2024|1.5\n");
     let Some(Panel::Csv(_)) = &b.app.data.panel else { panic!("no dialog") };
+    // Clicking outside does not throw away what was being opened.
+    b.click(5., 595.);
+    assert!(b.app.data.panel.is_some());
     // Start at line 2, decimal point, first column as month-day-year.
     b.action(Action::Data(DataAction::Focus(1)));
     b.app.key(Key::Char('2'), Mods::default(), Some("2"));

@@ -1130,6 +1130,8 @@ este grupo no se puede separar	este grupo non se pode separar
 los comentarios solo se ponen en el texto del documento	os comentarios só se poñen no texto do documento
 hay demasiadas excepciones	hai demasiadas excepcións
 la excepción debe ser una sola palabra, sin espacios	a excepción debe ser unha soa palabra, sen espazos
+Algunos objetos incrustados se guardan solo con su imagen.	Algúns obxectos incrustados gárdanse só coa súa imaxe.
+No caben más objetos	Non caben máis obxectos
 Elige un valor de la tabla dinámica	Escolle un valor da táboa dinámica
 el nombre es demasiado largo o tiene algo que ese disco no admite	o nome é longo de máis ou ten algo que ese disco non admite
 ese disco es de solo lectura	ese disco é de só lectura
@@ -1144,3 +1146,5 @@ las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	as fo
 las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	as imaxes recortadas, xiradas ou retocadas gárdanse enteiras e como eran
 lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	o que rodea o número das notas ten trinta letras como máximo, sen cifras ao lado
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodea o número das notas é longo de máis ou ten cifras ao lado: non se le.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Hai demasiados obxectos sobre as celas: faltan algúns.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hai demasiados obxectos sobre as celas: ao volver abrir o ODS faltarán algúns.

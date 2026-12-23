@@ -1150,6 +1150,8 @@ este grupo no se puede separar	diese Gruppe kann nicht aufgelöst werden
 los comentarios solo se ponen en el texto del documento	Kommentare können nur in den Dokumenttext eingefügt werden
 hay demasiadas excepciones	es gibt zu viele Ausnahmen
 la excepción debe ser una sola palabra, sin espacios	die Ausnahme muss ein einzelnes Wort ohne Leerzeichen sein
+Algunos objetos incrustados se guardan solo con su imagen.	Einige eingebettete Objekte werden nur als Bild gespeichert.
+No caben más objetos	Es ist kein Platz für weitere Objekte
 Elige un valor de la tabla dinámica	Wählen Sie einen Wert der Pivot-Tabelle
 el nombre es demasiado largo o tiene algo que ese disco no admite	der Name ist zu lang oder enthält etwas, das dieser Datenträger nicht zulässt
 ese disco es de solo lectura	dieser Datenträger ist schreibgeschützt
@@ -1164,3 +1166,5 @@ las formas, los cuadros y los gráficos no se dibujan: solo queda su texto	Forme
 las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	zugeschnittene, gedrehte oder bearbeitete Bilder werden ganz und im ursprünglichen Zustand gespeichert
 lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él	was die Nummer der Fuß- und Endnoten umgibt, hat höchstens dreißig Buchstaben, ohne Ziffern daneben
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Der Text um die Nummer der Fuß- und Endnoten ist zu lang oder hat Ziffern daneben: er wird nicht gelesen.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Es sind zu viele Objekte über den Zellen: Einige fehlen.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Es sind zu viele Objekte über den Zellen: Beim erneuten Öffnen der ODS-Datei werden einige fehlen.

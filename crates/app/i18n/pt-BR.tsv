@@ -1434,6 +1434,8 @@ Comillas y excepciones	Aspas e exceções
 Las del idioma ({} {})	As do idioma ({} {})
 Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
 Seguido de	Seguido de
+no hay celdas ni una tabla en el portapapeles	não há células nem uma tabela na área de transferência
+Pegar como hoja incrustada	Colar como planilha incorporada
 Transiciones y tiempos de las diapositivas	Transições e tempos dos slides
 Pantalla de la presentación	Tela da apresentação
 Consola del presentador en la otra pantalla	Console do apresentador na outra tela
@@ -1468,3 +1470,5 @@ Mostrar en la leyenda	Mostrar na legenda
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O LibreOffice está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
 No se ha guardado: elige otra vez la contraseña	Não foi salvo: escolha a senha novamente
 LibreOffice tiene abierto este archivo ({})	O LibreOffice está com este arquivo aberto ({})
+«{}» no guardará todo lo que tiene el documento	“{}” não vai guardar tudo o que o documento tem
+Imprimir los comentarios al final	Imprimir os comentários no final

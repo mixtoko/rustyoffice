@@ -4676,6 +4676,8 @@ Celdas enteras	Celle intere
 En las fórmulas	Nelle formule
 Celdas enteras o en las fórmulas	Celle intere o nelle formule
 relleno::Patrón	Motivo
+no hay celdas ni una tabla en el portapapeles	negli appunti non ci sono celle né una tabella
+Pegar como hoja incrustada	Incolla come foglio incorporato
 Ver las filas de este valor	Mostra le righe di questo valore
 Fondo de los datos	Sfondo dei dati
 Mostrar en la leyenda	Mostra nella legenda
@@ -4693,3 +4695,5 @@ Encuadernación	Rilegatura
 Márgenes	Margini
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ha aperto questo file ({}): intanto non viene salvato automaticamente
 No se ha guardado: elige otra vez la contraseña	Non salvato: scegli di nuovo la password
+«{}» no guardará todo lo que tiene el documento	«{}» non conserverà tutto il contenuto del documento
+Imprimir los comentarios al final	Stampa i commenti alla fine

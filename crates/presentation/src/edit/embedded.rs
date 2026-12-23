@@ -80,6 +80,10 @@ impl Editor {
         let side = |k: &str| ext.attr(k)?.parse::<f32>().ok().map(|v| v / EMU).filter(|v| *v > 0.);
         Some((data, picture, (side("cx")?, side("cy")?)))
     }
+    /// What tells an object apart while the document is open, whatever changes around it.
+    pub fn embedded_mark(&self, i: usize, shape: u32) -> Option<String> {
+        self.d(i).map(|d| format!("{} {} {shape}", d.part, d.sid))
+    }
     /// The objects of a slide.
     pub fn embedded_objects(&mut self, i: usize) -> Vec<u32> {
         let mut v = vec![];

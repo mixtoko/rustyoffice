@@ -309,7 +309,9 @@ impl App {
     /// Frame of a centered panel. Returns its corner.
     pub(super) fn panel_frame(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, w: f32, h: f32, title: &str, t: &Theme) -> (f32, f32) {
         let (x, y) = (((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.));
-        self.areas.push(([0., 0., aw, ah], Action::Data(DataAction::Cancel)));
+        // The file being imported was chosen: only a button or Esc leaves it.
+        let keeps = matches!(&self.data.panel, Some(Panel::Csv(p)) if p.imports());
+        self.areas.push(([0., 0., aw, ah], Action::Data(if keeps { DataAction::Focus(u8::MAX) } else { DataAction::Cancel })));
         self.dialog_panel(o, [x, y, w, h], [aw, ah], 12., title, t);
         // Clicking inside, outside the controls, does nothing.
         self.areas.push(([x, y, w, h], Action::Data(DataAction::Focus(u8::MAX))));

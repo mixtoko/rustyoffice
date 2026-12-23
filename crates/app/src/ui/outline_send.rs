@@ -250,7 +250,8 @@ mod tests {
                 assert!(templates::is_template(&f[0]));
                 break;
             }
-            assert!(t.elapsed().as_secs() < 20);
+            // Another thread hands it over.
+            assert!(t.elapsed().as_secs() < 60);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }

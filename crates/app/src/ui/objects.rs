@@ -102,7 +102,7 @@ impl App {
         // A control and the buttons of a slicer are used, unless they are being arranged.
         let item = v.item_at(sx, y).filter(|i| match i {
             _ if arrow => true,
-            Item::Control(_) => m.ctrl || m.shift && !picks.is_empty() || picks.contains(i),
+            Item::Control(k) => v.is_object(*k) || m.ctrl || m.shift && !picks.is_empty() || picks.contains(i),
             Item::Object(_) => !over,
         });
         if grip.is_none() && item.is_none() && !arrow {
@@ -147,7 +147,9 @@ impl App {
     fn double_click_item(&mut self, item: Item, x: f32, y: f32) -> bool {
         if let Item::Control(k) = item {
             self.choose_items(vec![item]);
-            self.edit_control(k);
+            if !self.double_click_object(x, y) {
+                self.edit_control(k);
+            }
             return true;
         }
         if self.double_click_chart(x, y) {
@@ -167,7 +169,10 @@ impl App {
     fn keeps(&self, shift: bool) -> bool {
         let Some(View::Sheet(v)) = self.view() else { return shift };
         let Some(h) = v.sheet() else { return shift };
-        let pictures = v.picks().iter().all(|i| i.object().and_then(|k| h.objects.get(k)).is_some_and(|o| matches!(o.content, ::spreadsheet::Content::Image(_))));
+        let pictures = v.picks().iter().all(|i| match i {
+            Item::Object(k) => h.objects.get(*k).is_some_and(|o| matches!(o.content, ::spreadsheet::Content::Image(_))),
+            Item::Control(k) => v.is_object(*k),
+        });
         pictures != shift
     }
     fn dragged(&self, grip: Grip, keep: bool, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {
@@ -541,12 +546,14 @@ impl App {
         let edge = 3.;
         let picture = Picture { commands, area: [-edge, -edge, w + 2. * edge, h + 2. * edge], ppi: 96. };
         // Those that are not all shapes are whole only here; for the rest they are a picture.
-        let mark = group.unwrap_or_else(|| {
+        let tab = p.id;
+        let object = if group.is_none() { self.sheet_object_out(&picture) } else { None };
+        let mark = group.or(object).unwrap_or_else(|| {
             self.calc.copies += 1;
             format!("rustyoffice sheet objects {} {}", std::process::id(), self.calc.copies).into_bytes()
         });
         let left_out = what.left_out > 0;
-        self.calc.several = Some(Several { tab: p.id, mark: mark.clone(), what });
+        self.calc.several = Some(Several { tab, mark: mark.clone(), what });
         self.offer(Out { mark, picture });
         if cut {
             self.remove_picks();
@@ -554,6 +561,10 @@ impl App {
             self.notify("Algunos objetos no se pueden copiar");
         }
         Some(Some(WindowCommand::Copy(String::new())))
+    }
+    /// Whether these are the last ones copied in this window.
+    pub(super) fn copied_here(&self, b: &[u8]) -> bool {
+        self.calc.several.as_ref().is_some_and(|s| s.mark == b)
     }
     /// Several copied in this window, in the sheet in view. False if that is not what there is.
     pub(super) fn paste_picks(&mut self, b: &[u8]) -> bool {

@@ -419,16 +419,9 @@ impl Editor {
         // Shapes that use something that did not travel are left out: their references would
         // point at whatever has that name here.
         let refers = |e: &Elem| {
-            let mut ok = true;
-            e.walk(&mut |x| {
-                for (k, v) in x.list() {
-                    // Compared as the reader will see it: `rId&#49;` is `rId1`.
-                    let v = ooxml::xml::unescape(v.as_bytes());
-                    if k.strip_prefix(rp.as_str()).is_some_and(|l| l.starts_with(':')) && !(x.is("cNvPr") && k.ends_with(":id")) && !v.is_empty() && !relationships.contains_key(v.as_ref()) {
-                        ok = false;
-                    }
-                }
-            });
+            // Compared as the reader will see it: `rId&#49;` is `rId1`.
+            let (mut ok, prefixes) = (true, reference_prefixes(e, rp));
+            e.walk(&mut |x| ok &= references(x, &prefixes).iter().all(|r| relationships.contains_key(&r.1)));
             ok
         };
         let all = t.root.elems().filter(|e| !e.is("extLst")).count();
@@ -487,6 +480,29 @@ mod tests {
         assert_eq!(e.paste_bytes(0, &with(" name=\"", " name=\"\u{1}")).unwrap().len(), 1);
         let slide = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
         assert!(!slide.contains('\u{1}'), "{slide}");
+    }
+    /// A reference with a name that nobody knows, or with another prefix, went on naming the
+    /// relationship it had where it came from.
+    #[test]
+    fn every_reference_is_to_something_of_this_presentation() {
+        let mut a = Editor::blank();
+        let pic = a.insert_image(0, b"\x89PNG\r\n\x1a\nx".to_vec(), "png", 4, 3).unwrap();
+        let c = a.copy(0, &[(pic, [0., 0., 9., 9.])]).unwrap();
+        let clip = a.clip_bytes(0, &c).unwrap();
+        let xml = std::str::from_utf8(find(&clip, 1).unwrap()).unwrap();
+        let (id, picture) = (c.rels.iter().find(|r| r.1.kind == "image").unwrap().0, find(&clip, 3).unwrap());
+        assert!(xml.contains("r:embed="), "{xml}");
+        for (from, to) in [("r:embed=", "r:other="), ("<a:blip r:embed=", &format!("<a:blip xmlns:q=\"{RNS}\" q:embed="))] {
+            let mut o = MAGIC.to_vec();
+            // With an identifier that is not free by chance.
+            record(&mut o, 1, xml.replacen(from, to, 1).replace(&format!("\"{id}\""), "\"rId77\"").as_bytes());
+            record(&mut o, 3, &[b"rId77", &picture[id.len()..]].concat());
+            let mut b = Editor::blank();
+            assert_eq!(b.paste_bytes(0, &o).unwrap().len(), 1);
+            let b = b.bytes().unwrap();
+            assert!(!part(&b, "ppt/slides/slide1.xml").contains("rId77"), "{to}");
+            testdir::package::check(to, &b);
+        }
     }
     /// What only the slide it comes from declares goes with the shape.
     #[test]

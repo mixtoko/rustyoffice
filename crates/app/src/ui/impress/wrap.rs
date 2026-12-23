@@ -6,7 +6,7 @@ use super::*;
 use render::Face;
 
 /// Bytes where the rows of `text` start when it is `w` points wide at `size`.
-pub(in crate::ui) fn wrap(f: &mut Fonts, face: &Arc<Face>, text: &str, w: f32, size: f32) -> Vec<usize> {
+pub(crate) fn wrap(f: &mut Fonts, face: &Arc<Face>, text: &str, w: f32, size: f32) -> Vec<usize> {
     let w = w.max(size);
     let mut starts = vec![];
     let mut begin = 0;
