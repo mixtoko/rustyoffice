@@ -39,6 +39,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
 - Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their results (the `…` button of the bar).
 - Standard filter: "is empty" and "is not empty".
+- Pivot tables: a double click on a value copies the rows it comes from to a new sheet.
 
 ### Charts in every app
 - Axes: where their texts go, where they cross the other axis, tick marks, minor interval and colour of the line. An axis that
@@ -47,6 +48,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
 - Changing the colour of the line of an axis keeps its width, dashes and arrows.
 - Charts with numbers close to the largest there is no longer close the program.
+- Colours of the background and the border of a chart and of its data (Elements > More options). Those a file had are drawn: it
+  was always white. Any series can be left out of the legend; what a file leaves out is not shown either.
 
 ### OpenDocument with a designed page
 - **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.

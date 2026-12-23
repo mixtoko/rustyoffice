@@ -186,7 +186,7 @@ impl Editor {
         Ok(Range { f0: all.f0 + calc.page_idx, ..all })
     }
     /// Widens the columns of a pivot table to what they show, as Excel does: labels and totals too.
-    fn fit_pivot(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
+    pub(crate) fn fit_pivot(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
         let mut widths: BTreeMap<u32, f32> = BTreeMap::new();
         let h = l.sheets[i].clone();
         for (f, x) in h.in_range(r).filter(|x| x.1.kind != Kind::Blank).take(MAX_FITTED) {
@@ -491,6 +491,11 @@ impl Editor {
             Ok(())
         })
         .map_err(err)
+    }
+    /// What a table summarizes, and where it starts with its filters.
+    pub(crate) fn pivot_and_corner(&mut self, l: &Workbook, sheet: usize, k: usize) -> R<(Definition, (u32, u32))> {
+        let g = self.saved(l, sheet, k)?;
+        Ok((g.def?, (g.location.f0.saturating_sub(g.page_idx), g.location.c0)))
     }
     /// Collapses or expands the item in that cell.
     pub fn toggle_pivot_item(&mut self, l: &mut Workbook, sheet: usize, f: u32, c: u32) -> R<()> {

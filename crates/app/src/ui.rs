@@ -2446,6 +2446,9 @@ impl App {
                     return None;
                 }
                 let cell = self.sheet_view().and_then(|v| v.place(x, y)).is_some_and(|d| d.0.is_some() && d.1.is_some());
+                if times == 2 && cell && !m.shift && self.pivot_details(false) {
+                    return None;
+                }
                 if times == 2 && cell && !m.shift {
                     self.start_cell(None);
                     return None;

@@ -201,6 +201,24 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return };
         self.edit(|e, v| e.toggle_pivot_item(&mut v.workbook, sheet, f, c));
     }
+    /// The rows the active value comes from, in a new sheet. Returns whether it was one; if not,
+    /// it is only said when it was asked for by name.
+    pub(super) fn pivot_details(&mut self, asked: bool) -> bool {
+        if self.pivot_here().is_none() {
+            return false;
+        }
+        let Some((sheet, _, (f, c))) = self.active() else { return false };
+        let made = self.sheet_view().is_some_and(|v| v.workbook.sheets[sheet].cell(f, c).is_some_and(|x| x.kind == ::spreadsheet::Kind::Num));
+        if !made && !asked {
+            return false;
+        }
+        if let Some((i, _)) = self.edit(|e, v| e.pivot_details(&mut v.workbook, sheet, f, c)) {
+            if let Some(v) = self.sheet_view() {
+                v.go_to_sheet(i);
+            }
+        }
+        true
+    }
     /// Opens the item list of a field, to choose which ones count.
     fn items_of(&mut self, c: usize) {
         let Some(Panel::Pivot(p)) = &self.data.panel else { return };

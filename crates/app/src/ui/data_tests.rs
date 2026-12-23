@@ -79,6 +79,16 @@ fn pivot_table_from_menu() {
     // Undo goes back to the old values.
     b.key(Key::Char('z'), true);
     assert_eq!(b.cell("B5"), "42");
+    // A double click on a value shows its rows in a new sheet; on a label there is none.
+    b.a("B3");
+    b.app.press(b.app.mouse.0, b.app.mouse.1, Mods::default(), 2);
+    b.paint();
+    assert_eq!((b.data_workbook().workbook.sheets.len(), b.cell("A1"), b.cell("A2"), b.cell("A4")), (3, "Region".into(), "Norte".into(), "".into()));
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.data_workbook().workbook.sheets.len(), 2);
+    b.a("A3");
+    b.action(Action::Data(DataAction::Behind));
+    assert_eq!(b.data_workbook().workbook.sheets.len(), 2);
     // Changing it: Ventas becomes a count.
     b.action(Action::Dialog(super::dialog::Act::DataMenu));
     b.action(Action::Data(DataAction::Pivot));
