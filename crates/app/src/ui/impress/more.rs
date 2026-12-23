@@ -310,7 +310,7 @@ impl App {
             }
             Op::ViewMenu => {
                 let mode = self.slides().map(|v| v.extra.mode).unwrap_or_default();
-                let mark = |m: Mode, s: &str| format!("{}{s}", if m == mode { "✓ " } else { "     " });
+                let mark = |m: Mode, s: &str| format!("{}{}", if m == mode { "✓ " } else { "     " }, crate::lang::tr(s));
                 let mut v = vec![
                     op(mark(Mode::Normal, "Normal"), "", Action::Impress(Op::Mode(0))),
                     op(mark(Mode::Sorter, "Clasificador de diapositivas"), "", Action::Impress(Op::Mode(1))),

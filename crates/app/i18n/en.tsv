@@ -4438,6 +4438,57 @@ no se han guardado las preferencias: {}	the preferences were not saved: {}
 no se puede leer la plantilla: {}	the template cannot be read: {}
 Contenido izquierdo	Left content
 Contenido derecho	Right content
+Sumar (Alt+=)	Sum (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	As if it were for the first cell of the range, e.g. =$B2>100
+Un número, un texto o una fórmula que empiece por =	A number, a text or a formula starting with =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Type the values separated by semicolons, or a range such as =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Dates such as 12/31/2025, or a formula such as =TODAY()
+Números, o una fórmula que empiece por =	Numbers, or a formula starting with =
+no hay escritorio gráfico: {}	there is no graphical desktop: {}
+no se puede crear la ventana: {}	the window cannot be created: {}
+no se puede ejecutar {}: {}	{} cannot be run: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Type, for example: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Values separated by semicolons, or a range such as =$A$1:$A$9
+entre	between
+contiene	contains
+hoy	today
+ayer	yesterday
+duplicados	duplicate
+superiores	top
+inferiores	bottom
+cancelado	cancelled
+puntos	points
+lista	ready
+imprimiendo	printing
+parada	stopped
+Raya ______	Line ______
+{} copias	{} copies
+{} combinado.pdf	{} merged.pdf
+{} registros, {} elegidos	{} records, {} selected
+ele	letter l
+grado	degree
+euro	euro
+libra	pound
+yen	yen
+centavo	cent
+infinito	infinity
+sumatorio	summation sum
+integral	integral
+pi	pi
+micro	micro
+alfa	alpha
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	phi
+estrella	star
+rombo	diamond
+arroba	at sign
+almohadilla	hash number sign
+Entero	Integer
 Título y contenido	Title and Content
 Organizar los objetos	Arrange objects
 Ajustar a la celda	Fit to cell
@@ -4471,3 +4522,4 @@ Comillas simples	Single quotes
 Comillas y excepciones	Quotes and Exceptions
 Las del idioma ({} {})	Those of the language ({} {})
 Palabras con DOs MAyúsculas	Words with TWo INitial capitals
+Seguido de	Followed by

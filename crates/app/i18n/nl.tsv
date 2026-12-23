@@ -4373,6 +4373,57 @@ no se han guardado las preferencias: {}	de voorkeuren zijn niet opgeslagen: {}
 no se puede leer la plantilla: {}	het sjabloon kan niet worden gelezen: {}
 Contenido izquierdo	Inhoud links
 Contenido derecho	Inhoud rechts
+Sumar (Alt+=)	Som (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Alsof het voor de eerste cel van het bereik is, bijv. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Een getal, een tekst of een formule die met = begint
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Typ de waarden gescheiden door puntkomma’s, of een bereik zoals =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datums zoals 31-12-2025, of een formule zoals =VANDAAG()
+Números, o una fórmula que empiece por =	Getallen, of een formule die met = begint
+no hay escritorio gráfico: {}	er is geen grafisch bureaublad: {}
+no se puede crear la ventana: {}	het venster kan niet worden gemaakt: {}
+no se puede ejecutar {}: {}	{} kan niet worden uitgevoerd: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Typ bijvoorbeeld: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Waarden gescheiden door puntkomma’s, of een bereik zoals =$A$1:$A$9
+entre	tussen
+contiene	bevat
+hoy	vandaag
+ayer	gisteren
+duplicados	dubbel
+superiores	hoogste
+inferiores	laagste
+cancelado	geannuleerd
+puntos	punten
+lista	gereed
+imprimiendo	bezig met afdrukken
+parada	gestopt
+Raya ______	Lijn ______
+{} copias	{} exemplaren
+{} combinado.pdf	{} samengevoegd.pdf
+{} registros, {} elegidos	{} records, {} gekozen
+ele	letter l
+grado	graad
+euro	euro
+libra	pond
+yen	yen
+centavo	cent
+infinito	oneindig
+sumatorio	som sommatie
+integral	integraal
+pi	pi
+micro	micro
+alfa	alfa
+beta	bèta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	thèta
+fi	phi
+estrella	ster
+rombo	ruit
+arroba	apenstaartje
+almohadilla	hekje
+Entero	Geheel getal
 Título y contenido	Titel en inhoud
 Organizar los objetos	Objecten schikken
 Ajustar a la celda	Aan cel aanpassen
@@ -4406,3 +4457,4 @@ Comillas simples	Enkele aanhalingstekens
 Comillas y excepciones	Aanhalingstekens en uitzonderingen
 Las del idioma ({} {})	Die van de taal ({} {})
 Palabras con DOs MAyúsculas	Woorden met TWee HOofdletters
+Seguido de	Gevolgd door

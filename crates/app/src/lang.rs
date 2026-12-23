@@ -318,6 +318,10 @@ fn with_command(s: &str) -> &str {
     v.push((s.to_string(), new));
     new
 }
+/// A name of the interface to go inside a sentence: in lower case, but in German its nouns.
+pub fn inside(s: &str) -> String {
+    if lang() == Lang::De { tr(s).to_string() } else { tr(s).to_lowercase() }
+}
 /// The interface string in a given language, whatever the current one (`.desktop` files).
 pub fn in_language(l: Lang, s: &str) -> &str {
     if l == Lang::Es {

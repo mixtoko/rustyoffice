@@ -1032,6 +1032,14 @@ fn lists_to_choose() {
     assert_eq!(marks(&e), ["1.", "Art. IV -", "2.", "3."]);
     let q = e.paragraph(pos_at(&e, 1, 0).p).unwrap();
     assert_eq!((q.prop.left, q.prop.first_line), (90., -30.));
+    let look = |e: &Editor| {
+        let m = e.paragraph(pos_at(e, 1, 0).p).unwrap().mark.clone().unwrap();
+        (m.prop.bold, m.prop.color, m.align, m.tab, m.space)
+    };
+    assert_eq!(look(&e), (true, Some(0xC00000), Align::Right, false, true));
+    let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+    let at = pos_at(&f, 1, 0).p;
+    assert_eq!((look(&f), &f.list_levels(at).unwrap().0), (look(&e), &l));
     e.set_list(one(&e, 0), &bullet_library()[5]).unwrap();
     assert_eq!(marks(&e), ["✓", "–", "✓", "✓"]);
     // Saved and read again.

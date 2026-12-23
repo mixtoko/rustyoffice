@@ -139,7 +139,7 @@ pub(super) fn for_document(c: &Change) -> CharFormat {
         Change::Raise(p) => CharFormat::Raise(p),
         Change::Hidden(b) => CharFormat::Hidden(b),
         Change::Language(document::lang::NO_PROOFING) => CharFormat::Language("zxx".into()),
-        Change::Language(l) => CharFormat::Language(document::lang::name(l).unwrap_or_default()),
+        Change::Language(l) => CharFormat::Language(document::lang::name(l).map_or_else(String::new, |n| n.to_string())),
     }
 }
 
@@ -408,12 +408,15 @@ mod tests {
         assert!(b.app.dialog.is_some());
         b.app.make(Action::Dialog(dialog::Act::Choose(dialog::LETTERS_UNDERLINE, 6)));
         b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SPACING, "1,5");
+        // The language: the second one is «not to be checked».
+        b.app.make(Action::Dialog(dialog::Act::Choose(dialog::LETTERS_LANGUAGE, 1)));
         b.paint();
         b.key(Key::Enter, false);
         assert!(b.app.dialog.is_none());
         let v = chunks(&b);
         assert!(v.iter().all(|c| c.1.bold && c.1.underline == Some(Underline::Wave) && c.1.char_spacing == 1.5));
         assert_eq!(v.iter().map(|c| c.1.italic).collect::<Vec<_>>(), [true, false]);
+        assert!(v.iter().all(|c| c.1.lang == document::lang::NO_PROOFING));
         // One step to undo.
         b.action(Action::Undo);
         assert!(chunks(&b).iter().all(|c| c.1.underline.is_none() && c.1.char_spacing == 0.));

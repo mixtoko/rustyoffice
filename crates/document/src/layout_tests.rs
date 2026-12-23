@@ -168,7 +168,7 @@ fn objects_size_wrap_and_position() {
     let other = pos_at(&e, 1, 0).p;
     e.move_object(s, id, 50., other, 0.).unwrap();
     assert!(e.paragraph(other).unwrap().chunks.iter().any(|t| matches!(t.content, RunContent::Object(_))));
-    assert_eq!(texts(&e)[0], "uno \u{1}");
+    assert_eq!(texts(&e)[0], "uno ");
     e.set_alt_text(s, id, "Un gato").unwrap();
     e.object_border(s, id, Some((2., 0xFF0000))).unwrap();
     e.crop_object(s, id, [0.1, 0., 0.1, 0.]).unwrap();

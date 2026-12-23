@@ -1445,7 +1445,7 @@ impl App {
         let name = if one {
             format!("{}{}", ::spreadsheet::letters(c), f + 1)
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 && r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
-            "Toda la hoja".into()
+            crate::lang::tr("Toda la hoja").into()
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 {
             format!("{}:{}", ::spreadsheet::letters(r.c0), ::spreadsheet::letters(r.c1))
         } else if r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {

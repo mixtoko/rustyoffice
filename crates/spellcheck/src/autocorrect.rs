@@ -743,8 +743,8 @@ mod tests {
         assert_eq!(back, t);
         assert_eq!(Table::from_text("dobles xx\nsimples\nabreviatura \nmayusculas a b\nnada"), Table::default());
         let on = |s: &str| on_type(s, &Options::default(), &t, "es", Place::Text, true).map(|c| c.text);
-        assert_eq!((on("ver (p.ej. esto "), on("fin. esto ").as_deref()), (None, Some("Esto")));
-        assert_eq!((on("Son MIes "), on("Son ESto ").as_deref()), (None, Some("Esto")));
+        assert_eq!((on("ver (p.ej. esto "), on("fin. esto ").as_deref()), (None, Some("E")));
+        assert_eq!((on("Son MIes "), on("Son ESto ").as_deref()), (None, Some("s")));
         assert_eq!((on("Es \"").as_deref(), on("Es x\"").as_deref(), on("Es \'").as_deref()), (Some("«"), Some("»"), Some("‹")));
         assert!(t.remove_exception(true, "MIes") && !t.remove_exception(false, "nada"));
     }

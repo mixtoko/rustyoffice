@@ -154,7 +154,7 @@ impl Content for Form {
         let k = &l.look;
         let list = |id: u8, v: [&str; 3], selected: u8| Control::Dropdown { id, width: 110., options: v.iter().map(|s| s.to_string()).collect(), selected: selected as usize };
         right.push(vec![Control::Checkbox { id: BOLD, text: "Negrita".into(), on: k.bold == Some(true) }, Control::Checkbox { id: ITALIC, text: "Cursiva".into(), on: k.italic == Some(true) }, tag("Color"), Control::Color { id: COLOR, color: k.color }]);
-        right.push(vec![tag("Alineación"), list(ALIGN, ["Izquierda", "Centro", "Derecha"], k.align), tag("Detrás"), list(FOLLOW, ["Tabulación", "Espacio", "Nada"], k.follow)]);
+        right.push(vec![tag("Alineación"), list(ALIGN, ["Izquierda", "Centro", "Derecha"], k.align), tag("Seguido de"), list(FOLLOW, ["Tabulación", "Espacio", "Nada"], k.follow)]);
         right.push(vec![Control::Marks((0..9).map(|i| (now[i].left - now[i].hanging, now[i].left, first_mark(&now, i), i == self.level)).collect())]);
         let names = (1..=9).map(|n| if self.chapters { format!("{} {n}", crate::lang::trc("nivel", "Título")) } else { trf!("Nivel {}", n) }).collect();
         rows.push(vec![Control::List { id: LEVEL, width: 120., rows: 9, options: names, selected: self.level }, Control::Column(450., right)]);

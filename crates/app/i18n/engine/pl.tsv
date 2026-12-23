@@ -1095,7 +1095,6 @@ diapositiva sin formas	slajd bez kształtów
 Son demasiados datos: elige como mucho 200 columnas	Za dużo danych: wybierz najwyżej 200 kolumn
 Son demasiados resultados: caben 20.000	Za dużo wyników: mieści się 20 000
 falta cerrar unas comillas	brakuje zamykającego cudzysłowu
-{} tiene {} argumentos	{} ma argumentów: {}
 tiene elementos calculados	ma elementy obliczane
 tiene filtros por etiqueta o por valor	ma filtry według etykiet lub wartości
 No existe ese escenario	Nie ma takiego scenariusza
@@ -1110,6 +1109,15 @@ fila incompleta	niepełny wiersz
 celda incompleta	niepełna komórka
 hoja incompleta	niepełny arkusz
 Escribe la fórmula, como =Ventas*0,21	Wpisz formułę, np. =Sprzedaż*0,21
+falta content.xml	brak content.xml
+falta /Size	brak /Size
+tiene DOCTYPE	zawiera DOCTYPE
+comentario sin cerrar	niezamknięty komentarz
+CDATA sin cerrar	niezamknięte CDATA
+etiqueta sin cerrar	niezamknięty znacznik
+tabla sin padre	tabela bez elementu nadrzędnego
+{} tiene pocos argumentos	{} ma za mało argumentów
+{} tiene demasiados argumentos	{} ma za dużo argumentów
 esa imagen no se puede leer	nie można odczytać tego obrazu
 el objeto es demasiado grande	obiekt jest za duży
 el objeto ya no está en el documento	obiektu nie ma już w dokumencie

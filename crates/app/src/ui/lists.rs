@@ -131,9 +131,17 @@ mod tests {
         d.set(dialog::LIST_BEFORE, "Art. ");
         d.set(dialog::LIST_START, "5");
         b.paint();
+        use dialog::Act;
+        for x in [Act::Toggle(dialog::LIST_BOLD), Act::Color(dialog::LIST_COLOR, Some(0xC00000)), Act::Choose(dialog::LIST_FOLLOW, 1)] {
+            b.app.make(Action::Dialog(x));
+        }
         b.key(Key::Enter, false);
         assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
         assert_eq!(marks(&b), ["Art. 5)", "Art. 6)"]);
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let e = v.editor().unwrap();
+        let m = e.paragraph(e.start().p).unwrap().mark.clone().unwrap();
+        assert_eq!((m.prop.bold, m.prop.color, m.tab, m.space), (true, Some(0xC00000), false, true));
     }
 
     #[test]

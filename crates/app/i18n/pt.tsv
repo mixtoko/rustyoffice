@@ -4437,6 +4437,57 @@ no se han guardado las preferencias: {}	as preferências não foram guardadas: {
 no se puede leer la plantilla: {}	não é possível ler o modelo: {}
 Contenido izquierdo	Conteúdo esquerdo
 Contenido derecho	Conteúdo direito
+Sumar (Alt+=)	Soma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Como se fosse a da primeira célula do intervalo, por ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Um número, um texto ou uma fórmula que comece por =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escreva os valores separados por ponto e vírgula, ou um intervalo como =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datas como 31/12/2025, ou uma fórmula como =HOJE()
+Números, o una fórmula que empiece por =	Números, ou uma fórmula que comece por =
+no hay escritorio gráfico: {}	não há ambiente gráfico: {}
+no se puede crear la ventana: {}	não é possível criar a janela: {}
+no se puede ejecutar {}: {}	não é possível executar {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Escreva, por exemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valores separados por ponto e vírgula, ou um intervalo como =$A$1:$A$9
+entre	está entre
+contiene	contém
+hoy	hoje
+ayer	ontem
+duplicados	duplicados
+superiores	superiores
+inferiores	inferiores
+cancelado	cancelado
+puntos	pontos
+lista	pronta
+imprimiendo	a imprimir
+parada	parada
+Raya ______	Linha ______
+{} copias	{} cópias
+{} combinado.pdf	{} impressão em série.pdf
+{} registros, {} elegidos	{} registos, {} escolhidos
+ele	letra l
+grado	grau
+euro	euro
+libra	libra
+yen	iene
+centavo	cêntimo
+infinito	infinito
+sumatorio	somatório
+integral	integral
+pi	pi
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gama
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	teta
+fi	fi
+estrella	estrela
+rombo	losango
+arroba	arroba
+almohadilla	cardinal
+Entero	Inteiro
 Título y contenido	Título e conteúdo
 Organizar los objetos	Organizar os objetos
 Ajustar a la celda	Ajustar à célula
@@ -4470,3 +4521,4 @@ Comillas simples	Aspas simples
 Comillas y excepciones	Aspas e exceções
 Las del idioma ({} {})	As do idioma ({} {})
 Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
+Seguido de	Seguido de

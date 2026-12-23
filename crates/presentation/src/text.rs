@@ -171,7 +171,7 @@ pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
     }
 }
 /// Sizes tried to make a text fit: part of the letter size and what the lines lose.
-pub(crate) const SCALES: [(f32, f32); 10] = [(1., 0.), (0.925, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.25, 0.2)];
+pub(crate) const SCALES: [(f32, f32); 13] = [(1., 0.), (1., 0.1), (0.925, 0.1), (0.85, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.325, 0.2), (0.25, 0.2)];
 
 /// The size the file says the text is drawn at because it would not fit, and whether it is to be
 /// found here: it asks for the text to fit but whoever wrote it did not say how small.
@@ -193,7 +193,10 @@ impl Slide<'_, '_> {
     fn letter(&mut self, r: Option<&Node>, h: &Inheritance, lvl: &[&Node], own_items: usize, scale: f32) -> Char {
         let defs: Vec<&Node> = r.into_iter().chain(lvl.iter().filter_map(|n| n.child("defRPr"))).collect();
         let attr = |k: &str| defs.iter().find_map(|d| d.attr(k));
-        let size = attr("sz").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite()).map_or(18., |s| s / 100.).clamp(1., 1000.) * scale;
+        let size = attr("sz").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite()).map_or(18., |s| s / 100.).clamp(1., 1000.);
+        // LibreOffice draws whole points when it looks for the size itself.
+        let scale = if self.m.finds_size && scale < 1. { (size * scale + 0.001).round().max(1.) / size } else { scale };
+        let size = size * scale;
         let bold = r.and_then(|r| r.attr("b")).map(|b| b == "1" || b == "true").or(h.bold).unwrap_or_else(|| matches!(attr("b"), Some("1" | "true")));
         let italic = matches!(attr("i"), Some("1" | "true"));
         let latin = defs.iter().find_map(|d| d.child("latin").and_then(|l| l.attr("typeface"))).unwrap_or("+mn-lt");
@@ -432,7 +435,8 @@ impl Slide<'_, '_> {
                 None => 0.,
             }
         };
-        let (before, after) = (spacing("spcBef", self) * scale.0, spacing("spcAft", self) * scale.0);
+        let gap = if self.m.finds_size { 1. - scale.1 } else { scale.0 };
+        let (before, after) = (spacing("spcBef", self) * gap, spacing("spcAft", self) * gap);
         let inter = match child("lnSpc").and_then(ratio).unwrap_or(Ok(1.)) {
             Ok(p) => Ok((p - scale.1).max(0.1)),
             x => x,
@@ -534,7 +538,7 @@ impl Slide<'_, '_> {
                     Some("b") => 1.,
                     _ => 0.,
                 };
-                self.m.text_scale = fit_scale(&h.bodies).0 .0;
+                self.m.text_scale = fit_scale(&h.bodies).0;
                 let mut d = Batch::default();
                 self.stacked(tx, h, [bbox[0] + l, bbox[1] + t, w, a], anchor, rtl == 1, &mut d);
                 if let Some(turn) = body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite() && *r != 0.) {
@@ -571,6 +575,7 @@ impl Slide<'_, '_> {
             Err(v) => v,
         };
         let mut sizes = SCALES[1..].iter();
+        self.m.finds_size = search;
         let letters = self.m.letters;
         let (mut ps, rows, total) = loop {
             let mut counts = [0; 9];
@@ -601,7 +606,7 @@ impl Slide<'_, '_> {
             let Some(next) = sizes.next() else { break (ps, rows, total) };
             (scale, self.m.letters) = (*next, letters);
         };
-        self.m.text_scale = scale.0;
+        (self.m.text_scale, self.m.finds_size) = (scale, false);
         if !paints {
             return if rotation == 0. { total + mt + mb } else { 0. };
         }

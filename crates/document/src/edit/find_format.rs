@@ -189,8 +189,10 @@ impl Editor {
     pub(super) fn follow_within(&mut self, known: Vec<Moved>) -> Vec<Moved> {
         let Some(mut w) = self.within.take() else { return vec![] };
         let moved = std::mem::take(&mut w.moved);
+        // All of them at once: one by one, each is looked for from the start of the document.
+        let shown = self.shown();
         for (p, old) in &mut w.texts {
-            let Some(q) = self.paragraph(*p) else { continue };
+            let Some(q) = shown.get(p) else { continue };
             let now = q.logical();
             if now == *old {
                 continue;
@@ -335,6 +337,29 @@ mod tests {
             e.replace("", "é", None, (place(0), place(0))).unwrap();
             assert!(e.logical(p).contains('é'));
         }
+    }
+    /// Looking in what is selected, each key costs a bit more, not once more for each paragraph.
+    #[test]
+    fn typing_while_it_looks_in_a_long_selection_is_quick() {
+        let time = |n: usize| {
+            let mut e = Editor::blank();
+            let s = e.start();
+            e.paste_text((s, s), &"una línea de texto\n".repeat(n)).unwrap();
+            let all = (e.start(), e.final_());
+            let keys = |e: &mut Editor| {
+                let t = testdir::CpuTimer::start();
+                for _ in 0..5 {
+                    e.write((e.start(), e.start()), "a", &[]).unwrap();
+                }
+                t.elapsed().as_secs_f64()
+            };
+            let plain = keys(&mut e);
+            assert!(e.look_within(&[all]));
+            assert_eq!(e.within().unwrap().len(), n + 1);
+            (plain, keys(&mut e))
+        };
+        let (plain, looking) = time(24_000);
+        assert!(looking < plain * 1.5 + 0.1, "{plain} {looking}");
     }
     /// With the changes tracked, what is struck out is still in the text.
     #[test]

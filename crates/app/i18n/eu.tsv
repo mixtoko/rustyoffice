@@ -4373,6 +4373,57 @@ no se han guardado las preferencias: {}	ez dira hobespenak gorde: {}
 no se puede leer la plantilla: {}	ezin da txantiloia irakurri: {}
 Contenido izquierdo	Ezkerreko edukia
 Contenido derecho	Eskuineko edukia
+Sumar (Alt+=)	Batura (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Barrutiko lehen gelaxkarena balitz bezala, adib. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Zenbaki bat, testu bat edo = ikurrarekin hasten den formula bat
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Idatzi balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
+Fechas como 31/12/2025, o una fórmula como =HOY()	2025/12/31 bezalako datak, edo =TODAY() bezalako formula bat
+Números, o una fórmula que empiece por =	Zenbakiak, edo = ikurrarekin hasten den formula bat
+no hay escritorio gráfico: {}	ez dago mahaigain grafikorik: {}
+no se puede crear la ventana: {}	ezin da leihoa sortu: {}
+no se puede ejecutar {}: {}	ezin da {} exekutatu: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Idatzi, adibidez: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
+entre	hauen artean
+contiene	dauka
+hoy	gaur
+ayer	atzo
+duplicados	bikoiztuak
+superiores	goikoak
+inferiores	behekoak
+cancelado	bertan behera utzita
+puntos	puntuak
+lista	prest
+imprimiendo	inprimatzen
+parada	geldirik
+Raya ______	Marra ______
+{} copias	{} kopia
+{} combinado.pdf	{} konbinatua.pdf
+{} registros, {} elegidos	{} erregistro, {} aukeratuta
+ele	ele
+grado	gradua
+euro	euroa
+libra	libera
+yen	yena
+centavo	zentaboa
+infinito	infinitua
+sumatorio	batukaria
+integral	integrala
+pi	pi
+micro	mikro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	izarra
+rombo	erronboa
+arroba	a bildua
+almohadilla	traola
+Entero	Osoa
 Título y contenido	Titulua eta edukia
 Organizar los objetos	Antolatu objektuak
 Ajustar a la celda	Doitu gelaxkara
@@ -4406,3 +4457,4 @@ Comillas simples	Komatxo bakunak
 Comillas y excepciones	Komatxoak eta salbuespenak
 Las del idioma ({} {})	Hizkuntzarenak ({} {})
 Palabras con DOs MAyúsculas	BI LArri dituzten hitzak
+Seguido de	Ondoren

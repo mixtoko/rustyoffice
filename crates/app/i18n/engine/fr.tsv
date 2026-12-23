@@ -1115,7 +1115,6 @@ diapositiva sin formas	diapositive sans formes
 Son demasiados datos: elige como mucho 200 columnas	Trop de données : choisissez au plus 200 colonnes
 Son demasiados resultados: caben 20.000	Trop de résultats : la limite est de 20 000
 falta cerrar unas comillas	des guillemets ne sont pas fermés
-{} tiene {} argumentos	{} a {} arguments
 tiene elementos calculados	il a des éléments calculés
 tiene filtros por etiqueta o por valor	il a des filtres par étiquette ou par valeur
 No existe ese escenario	Ce scénario n’existe pas
@@ -1130,6 +1129,15 @@ fila incompleta	ligne incomplète
 celda incompleta	cellule incomplète
 hoja incompleta	feuille incomplète
 Escribe la fórmula, como =Ventas*0,21	Saisissez la formule, par exemple =Ventes*0,21
+falta content.xml	content.xml est absent
+falta /Size	/Size est absent
+tiene DOCTYPE	il contient un DOCTYPE
+comentario sin cerrar	commentaire non fermé
+CDATA sin cerrar	CDATA non fermé
+etiqueta sin cerrar	balise non fermée
+tabla sin padre	tableau sans parent
+{} tiene pocos argumentos	{} a trop peu d’arguments
+{} tiene demasiados argumentos	{} a trop d’arguments
 esa imagen no se puede leer	cette image ne peut pas être lue
 el objeto es demasiado grande	l'objet est trop volumineux
 el objeto ya no está en el documento	l'objet n'est plus dans le document

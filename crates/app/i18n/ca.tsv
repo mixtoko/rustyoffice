@@ -4437,6 +4437,57 @@ no se han guardado las preferencias: {}	no s’han desat les preferències: {}
 no se puede leer la plantilla: {}	no es pot llegir la plantilla: {}
 Contenido izquierdo	Contingut esquerre
 Contenido derecho	Contingut dret
+Sumar (Alt+=)	Suma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Com si fos la de la primera cel·la de l’interval, p. ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un número, un text o una fórmula que comenci per =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escriu els valors separats per punt i coma, o un interval com =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Dates com 31/12/2025, o una fórmula com =AVUI()
+Números, o una fórmula que empiece por =	Números, o una fórmula que comenci per =
+no hay escritorio gráfico: {}	no hi ha escriptori gràfic: {}
+no se puede crear la ventana: {}	no es pot crear la finestra: {}
+no se puede ejecutar {}: {}	no es pot executar {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Escriu, per exemple: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valors separats per punt i coma, o un interval com =$A$1:$A$9
+entre	entre
+contiene	conté
+hoy	avui
+ayer	ahir
+duplicados	duplicats
+superiores	superiors
+inferiores	inferiors
+cancelado	cancel·lat
+puntos	punts
+lista	a punt
+imprimiendo	s’està imprimint
+parada	aturada
+Raya ______	Ratlla ______
+{} copias	{} còpies
+{} combinado.pdf	{} combinat.pdf
+{} registros, {} elegidos	{} registres, {} triats
+ele	ela
+grado	grau
+euro	euro
+libra	lliura
+yen	ien
+centavo	centau
+infinito	infinit
+sumatorio	sumatori
+integral	integral
+pi	pi
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	estrella
+rombo	rombe
+arroba	arrova
+almohadilla	coixinet
+Entero	Enter
 Título y contenido	Títol i contingut
 Organizar los objetos	Organitza els objectes
 Ajustar a la celda	Ajusta a la cel·la
@@ -4470,3 +4521,4 @@ Comillas simples	Cometes simples
 Comillas y excepciones	Cometes i excepcions
 Las del idioma ({} {})	Les de l'idioma ({} {})
 Palabras con DOs MAyúsculas	Paraules amb DUes MAjúscules
+Seguido de	Seguit de

@@ -4437,6 +4437,57 @@ no se han guardado las preferencias: {}	die Einstellungen wurden nicht gespeiche
 no se puede leer la plantilla: {}	die Dokumentvorlage kann nicht gelesen werden: {}
 Contenido izquierdo	Inhalt links
 Contenido derecho	Inhalt rechts
+Sumar (Alt+=)	Summe (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Wie für die erste Zelle des Bereichs, z. B. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Eine Zahl, ein Text oder eine Formel, die mit = beginnt
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Geben Sie die Werte durch Semikolons getrennt ein oder einen Bereich wie =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datumsangaben wie 31.12.2025 oder eine Formel wie =HEUTE()
+Números, o una fórmula que empiece por =	Zahlen oder eine Formel, die mit = beginnt
+no hay escritorio gráfico: {}	es gibt keinen grafischen Desktop: {}
+no se puede crear la ventana: {}	das Fenster kann nicht erstellt werden: {}
+no se puede ejecutar {}: {}	{} kann nicht ausgeführt werden: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Geben Sie zum Beispiel ein: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Werte durch Semikolons getrennt oder ein Bereich wie =$A$1:$A$9
+entre	zwischen
+contiene	enthält
+hoy	heute
+ayer	gestern
+duplicados	doppelt
+superiores	obere
+inferiores	untere
+cancelado	abgebrochen
+puntos	Punkt
+lista	bereit
+imprimiendo	druckt
+parada	angehalten
+Raya ______	Linie ______
+{} copias	{} Kopien
+{} combinado.pdf	{} Seriendruck.pdf
+{} registros, {} elegidos	{} Datensätze, {} ausgewählt
+ele	Buchstabe l
+grado	Grad
+euro	Euro
+libra	Pfund
+yen	Yen
+centavo	Cent
+infinito	Unendlich
+sumatorio	Summe
+integral	Integral
+pi	Pi
+micro	Mikro
+alfa	Alpha
+beta	Beta
+gamma	Gamma
+delta	Delta
+lambda	Lambda
+sigma	Sigma
+theta	Theta
+fi	Phi
+estrella	Stern
+rombo	Raute
+arroba	At-Zeichen Klammeraffe
+almohadilla	Raute Rautezeichen
+Entero	Ganzzahl
 Título y contenido	Titel und Inhalt
 Organizar los objetos	Objekte anordnen
 Ajustar a la celda	An Zelle anpassen
@@ -4470,3 +4521,4 @@ Comillas simples	Einfache Anführungszeichen
 Comillas y excepciones	Anführungszeichen und Ausnahmen
 Las del idioma ({} {})	Die der Sprache ({} {})
 Palabras con DOs MAyúsculas	Wörter mit ZWei GRoßbuchstaben
+Seguido de	Gefolgt von
