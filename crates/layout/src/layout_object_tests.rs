@@ -10,7 +10,7 @@ fn para(t: &str, id: u32) -> Paragraph {
 }
 fn object(p: &mut Paragraph, anchor: Option<Anchor>, drawing: Drawing) {
     let prop = p.end.clone();
-    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { alt: String::new(), width: 40., height: 30., anchor, drawing })) });
+    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { around: [0.; 4], alt: String::new(), width: 40., height: 30., anchor, drawing })) });
 }
 
 #[test]
@@ -31,6 +31,27 @@ fn objects_with_their_position() {
     assert_eq!((f.source.p, f.source.begin, f.bbox[0]), (9, 8, 100.));
     // The arrow is a filled polygon with its outline.
     assert!(p[0].commands.iter().any(|x| matches!(x, render::Command::Figure(f) if matches!(f.fill, Some(render::Paint::Solid(0xFF0000, _))))));
+}
+
+/// The line keeps the room an object asks for around it.
+#[test]
+fn room_around_what_goes_in_the_line() {
+    let place = |around: [f32; 4]| {
+        let mut a = para("a", 1);
+        object(&mut a, None, Drawing::Stub("x".into()));
+        if let RunContent::Object(o) = &mut a.chunks[1].content {
+            Arc::make_mut(o).around = around;
+        }
+        a.chunks.push(para("b", 1).chunks.remove(0));
+        let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks: vec![Block::Paragraph(a), Block::Paragraph(para("c", 2))], ..Default::default() }], default_tab: 36., ..Default::default() };
+        let p = layout(&d, &mut render::Fonts::default()).remove(0);
+        let words: Vec<_> = p.commands.iter().filter_map(|c| if let render::Command::Text { x, y, .. } = c { Some((*x, *y)) } else { None }).collect();
+        // The second one is the object.
+        (p.objects[0].bbox, words[2], words[3])
+    };
+    let ((o, b, c), (o2, b2, c2)) = (place([0.; 4]), place([1., 2., 4., 8.]));
+    let near = |x: f32, y: f32| assert!((x - y).abs() < 0.01, "{x} {y}");
+    [(o2[0], o[0] + 8.), (o2[1], o[1] + 1.), (o2[2], 40.), (o2[3], 30.), (b2.0, b.0 + 10.), (b2.1, b.1 + 5.), (c2.1, c.1 + 5.)].iter().for_each(|v| near(v.0, v.1));
 }
 
 #[test]
@@ -58,7 +79,7 @@ fn page_borders_watermark_and_column_line() {
     let r = Label { text: "BORRADOR".into(), font: "Carlito".into(), color: 0, opacity: 0.5, rotation: 45., watermark: true };
     let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Margin, Place::Aligned(0.5)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4] };
     let mut c = Paragraph::default();
-    c.chunks.push(Run { prop: Default::default(), content: RunContent::Object(Arc::new(Object { alt: String::new(), width: 200., height: 50., anchor: Some(anchor), drawing: Drawing::Label(Arc::new(r)) })) });
+    c.chunks.push(Run { prop: Default::default(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], alt: String::new(), width: 200., height: 50., anchor: Some(anchor), drawing: Drawing::Label(Arc::new(r)) })) });
     let text: Vec<Block> = (0..40).map(|i| Block::Paragraph(Paragraph { chunks: vec![Run { prop: Default::default(), content: RunContent::Text(format!("línea {i}")) }], ..Default::default() })).collect();
     let s = Section { width: 300., height: 300., margin: [20.; 4], borders: [Some(side); 4], text_borders: true, columns: 2, column_line: true, headers: [Some(Arc::new(vec![Block::Paragraph(c)])), None, None], blocks: text, ..Default::default() };
     let d = Document { sections: vec![s], default_tab: 36., ..Default::default() };

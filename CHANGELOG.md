@@ -57,6 +57,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
 - **Words around the number of the notes, as in “Note 1:” or “1º”, are seen and kept** in ODT, and can be set where the signs were.
 - HTML pages with a tag of more than a million letters are no longer read as text from there on.
+- An object of a slide (a sheet, a text…) is pasted in a document as an object, that opens with a double click, and not as a picture.
+- What a shape asks for around it in a line of text, as for its shadow, is kept free, as LibreOffice does, and it is saved in ODT; so is the
+  empty part of the box of a group.
+- The text that LibreOffice writes in the shapes of an RTF is read.
 - Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in

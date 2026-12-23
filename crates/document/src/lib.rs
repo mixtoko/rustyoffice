@@ -630,8 +630,21 @@ pub struct Object {
     pub drawing: Drawing,
     /// Alternative text, for readers that cannot see it.
     pub alt: String,
+    /// What it asks for around its box if it goes in the line, as for a shadow: top, right, bottom
+    /// and left.
+    pub around: [f32; 4],
 }
 impl Object {
+    /// The room it takes in the line beyond its box: top, right, bottom and left.
+    pub fn room(&self) -> [f32; 4] {
+        let (x, y) = self.overhang();
+        let mut v = [y, x, y, x];
+        // What says so of one that is turned counts from its box as well.
+        for (v, a) in v.iter_mut().zip(self.around) {
+            *v = if a > 0. { v.max(a) } else { *v };
+        }
+        v
+    }
     /// How much more than its own box it takes on each side, to the left and right and above and
     /// below, if it is turned. It may be less than nothing: one lying down that stands up.
     pub fn overhang(&self) -> (f32, f32) {

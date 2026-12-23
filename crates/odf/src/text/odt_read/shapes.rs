@@ -253,7 +253,13 @@ impl<'a> Reader<'a> {
                 a.fitting = Wrap::InFront;
             }
         }
-        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor })))
+        let mut room = [0.; 4];
+        if anchor.is_none() && shape.bbox.rot == 0. {
+            let styles = self.graphic(e);
+            let margin = |k: &str| styles.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k)).and_then(length);
+            room = ["top", "right", "bottom", "left"].map(|k| margin(&format!("fo:margin-{k}")).or_else(|| margin("fo:margin")).unwrap_or(0.).clamp(0., 500.));
+        }
+        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor, room })))
     }
 
     /// The graphic style of a shape and those it comes from.
