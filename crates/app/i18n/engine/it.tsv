@@ -1054,6 +1054,10 @@ algunas transiciones se cambian por un fundido	alcune transizioni vengono sostit
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alcuni effetti vanno persi (riflessi, smussi, ombre interne o immagini a due tonalità)
 las líneas diagonales de las celdas se pierden	le linee diagonali delle celle vanno perse
 hay imágenes que no se muestran: entre todas ocupan demasiado	alcune immagini non vengono mostrate: insieme occupano troppo
+las animaciones no se leen	le animazioni non vengono lette
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	alcune azioni dei collegamenti vanno perse (al passaggio del mouse, macro, programmi o presentazioni personalizzate)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	I motivi e le sfumature delle celle vengono salvati in ODS come un colore uniforme.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Le icone scelte una per una in una formattazione condizionale vengono salvate in ODS come quelle del loro insieme.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Gli intervalli autorizzati di un foglio protetto non vengono salvati in ODS.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ciò che si può fare in un foglio protetto viene salvato in ODS solo in parte: non l'ordinamento, la formattazione né gli intervalli autorizzati.
+las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse

@@ -11,6 +11,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A chart deleted from a slide leaves the file, with its data. If it had been copied, a piece of the copy could stay in it, broken.
 - The alternative text and the title of a group are kept between ODP and PPTX.
 - Between PPTX and ODP a lot more is kept: gradients that fade away, the fill of a group, dashes and the ends of lines, every kind of underline, hollow and shaded letters, hidden shapes, sections, the format of dates, turned text in cells, bent connectors and where they join round shapes, glow and soft edges. The ODP looks in LibreOffice as the PPTX did (margins, table borders, letters of other scripts), and what ODP cannot hold is told.
+- The 57 preset shapes of PowerPoint that were drawn as rectangles have their own outline, and the area of their text: callouts, curved arrows, ribbons, scrolls, gears, action buttons and the rest.
+- Subject, keywords, description, dates and custom properties of a presentation are kept between PPTX and ODP.
+- Old PPT presentations open with their links, comments, hidden shapes, alternative texts, turned text, patterns, repeated pictures and the brightness, contrast and grey of their pictures. Animations, which are not read, are told.
 - Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
 - Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
