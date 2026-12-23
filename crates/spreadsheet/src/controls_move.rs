@@ -239,7 +239,7 @@ impl Editor {
             let own_parts = dangling(q, part, "ctrlProp");
             let mut c = Change { own, name, op, places: HashMap::new(), changed: false };
             // An object has its place there too.
-            let listed = !own_parts.is_empty() || own && ["package", "oleObject"].iter().any(|k| !dangling(q, part, k).is_empty());
+            let listed = !own_parts.is_empty() || own && q.relationships(part).values().any(|r| matches!(r.kind.as_str(), "package" | "oleObject"));
             let mut any = listed;
             let mut keep = |q: &mut ooxml::Package, c: &mut Change, p: &str, b: Vec<u8>| {
                 if std::mem::take(&mut c.changed) {

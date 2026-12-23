@@ -217,7 +217,7 @@ impl Editor {
                 },
             )
             .map_err(err)?;
-            let part = (1..).map(|k| format!("xl/worksheets/sheet{k}.xml")).find(|p| !s.package.exists(p)).unwrap_or_default();
+            let part = crate::structure::free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
             let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), lost };

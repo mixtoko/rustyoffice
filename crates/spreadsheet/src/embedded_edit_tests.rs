@@ -198,3 +198,133 @@ fn damaged_lists() {
     assert!(e.insert_embedded(&mut l, 0, [0., 0., 10., 10.], vec![], "x", vec![]).is_ok());
     e.delete(&mut l, 0, Range::single(0, 0)).unwrap();
 }
+
+/// Every part, by its name in lowercase.
+fn all_parts(b: &[u8]) -> std::collections::BTreeSet<String> {
+    Package::from_bytes(b.to_vec()).unwrap().names().map(|n| n.to_lowercase()).collect()
+}
+#[test]
+fn a_sheet_goes_with_all_it_had() {
+    let (mut l, mut e) = new();
+    e.insert_embedded(&mut l, 0, [10., 40., 200., 90.], inside("una"), PROG, PNG.to_vec()).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    let before = all_parts(&e.bytes(&l).unwrap());
+    e.set_comment(&mut l, 1, (1, 1), Some("secreto".into())).unwrap();
+    e.insert_embedded(&mut l, 1, [100., 40., 200., 90.], inside("secreto"), PROG, OTHER.to_vec()).unwrap();
+    // A picture that the other sheet has too, and that stays.
+    let (one, two) = (e.parts[0].clone(), e.parts[1].clone());
+    let kept = "xl/media/de las dos.png";
+    add_part(&mut e.package, &one, kept, PNG.to_vec(), "image", "image/png").unwrap();
+    add_relationship(&mut e.package, &two, kept, "image").unwrap();
+    let full = e.bytes(&l).unwrap();
+    assert!(all_parts(&full).len() > before.len() + 5);
+    e.remove_sheet(&mut l, 1).unwrap();
+    let b = e.bytes(&l).unwrap();
+    testdir::package::check("without a sheet", &b);
+    let mut left = before.clone();
+    left.remove(&two.to_lowercase());
+    left.insert(kept.into());
+    let now = all_parts(&b);
+    assert_eq!(now.iter().filter(|n| !left.contains(*n)).collect::<Vec<_>>(), Vec::<&String>::new());
+    assert!(now.contains(kept) && !String::from_utf8_lossy(&Package::from_bytes(b).unwrap().part("[Content_Types].xml").unwrap()).contains("comments"));
+    // The new one, with the same name of part, begins with nothing.
+    e.add_sheet(&mut l, 0).unwrap();
+    assert_eq!(e.parts[1], two);
+    e.insert_embedded(&mut l, 1, [100., 40., 200., 90.], inside("otra"), PROG, PNG.to_vec()).unwrap();
+    same(&l, &mut e);
+    for _ in 0..3 {
+        e.undo(&mut l, false).unwrap();
+    }
+    assert_eq!(e.embedded_data(&l, 1, 0).unwrap(), inside("secreto"));
+    assert_eq!(all_parts(&e.bytes(&l).unwrap()), all_parts(&full));
+    // What a file of before left behind is not taken by a new sheet.
+    e.undo(&mut l, true).unwrap();
+    e.package.set("xl/worksheets/_rels/sheet2.xml.rels", b"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
+    e.add_sheet(&mut l, 0).unwrap();
+    assert_eq!(e.parts[1], "xl/worksheets/sheet3.xml");
+}
+/// The same picture in the objects of many sheets.
+#[test]
+fn a_picture_of_many_sheets_is_read_once() {
+    let (mut l, mut e) = new();
+    e.insert_embedded(&mut l, 0, [10., 40., 200., 90.], inside("una"), PROG, vec![7; 1 << 20]).unwrap();
+    for _ in 0..12 {
+        e.copy_sheet(&mut l, 0).unwrap();
+    }
+    let (l, _) = open(&e.bytes(&l).unwrap());
+    let all: std::collections::HashMap<usize, usize> = l.sheets.iter().map(|h| h.controls[0].picture.as_ref().unwrap()).map(|p| (Arc::as_ptr(p) as usize, p.len())).collect();
+    assert_eq!((l.sheets.len(), all.values().sum::<usize>()), (13, 1 << 20));
+}
+#[test]
+fn too_many_are_said() {
+    let line = |k: usize| format!("<oleObject progId=\"a\" shapeId=\"{k}\" r:id=\"@2\"/>");
+    let shapes: String = (0..MAX_OBJECTS + 1).map(|k| vml(k as u32 + 1, "1, 1, 2, 2, 4, 1, 9, 2")).collect();
+    for (n, said) in [(MAX_OBJECTS, false), (MAX_OBJECTS + 1, true)] {
+        // Each one twice, as they come with something for the older programs.
+        let list: String = (0..n).map(|k| line(k + 1).repeat(2)).collect();
+        let (l, _) = written(&format!("<oleObjects>{list}</oleObjects>"), &shapes);
+        assert_eq!((l.sheets[0].controls.len(), !l.sheets[0].warnings.is_empty()), (MAX_OBJECTS, said));
+    }
+}
+const COPY: &str = "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><xdr:twoCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>4</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>9</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"2\" name=\"Object 1\" hidden=\"1\"><a:extLst><a:ext uri=\"{63B3BB69-23CF-44E3-9099-C40C66FF867C}\"><a14:compatExt xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" spid=\"_x0000_s1025\"/></a:ext></a:extLst></xdr:cNvPr><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr/></xdr:sp><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>";
+#[test]
+fn its_copy_in_the_drawing_goes_too() {
+    let (mut l, mut e) = written("<oleObjects><oleObject progId=\"a\" shapeId=\"1025\" r:id=\"@2\"/></oleObjects>", &vml(1025, "1, 0, 2, 0, 4, 0, 9, 0"));
+    let d = "xl/drawings/drawing1.xml";
+    let id = add_part(&mut e.package, "xl/worksheets/sheet1.xml", d, COPY.into(), "drawing", "application/vnd.openxmlformats-officedocument.drawing+xml").unwrap();
+    e.with_listed(0, |a| {
+        let x = a.from_text(&format!("<drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{id}\"/>"));
+        insert(&mut a.root, x, ORDER);
+        Ok(())
+    })
+    .unwrap();
+    e.remove_control(&mut l, 0, 0).unwrap();
+    let t = String::from_utf8(e.package.part(d).unwrap()).unwrap();
+    assert!(!t.contains("compatExt") && !t.contains("twoCellAnchor"), "{t}");
+}
+/// Only links to other files: they move with the cells too.
+#[test]
+fn links_go_with_the_cells() {
+    let place = |t: &str, c: u32, r: u32| format!("<{t}><xdr:col>{c}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{r}</xdr:row><xdr:rowOff>0</xdr:rowOff></{t}>");
+    let list = format!("<oleObjects><oleObject progId=\"a\" link=\"b\" shapeId=\"1025\" r:id=\"@2\"><objectPr r:id=\"@3\"><anchor moveWithCells=\"1\">{}{}</anchor></objectPr></oleObject></oleObjects>", place("from", 1, 2), place("to", 4, 9));
+    let (_, mut e) = written(&list, &vml(1025, "1, 0, 2, 0, 4, 0, 9, 0"));
+    edit(&mut e.package, "xl/worksheets/_rels/sheet1.xml.rels", |a| {
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Target").is_some_and(|t| t.contains("Hoja.xlsx"))));
+        for x in a.root.elems_mut().filter(|e| e.attr("Target").is_some_and(|t| t.contains("oleObject1"))) {
+            x.set_attr("Target", "file:///otro.xlsx");
+            x.set_attr("TargetMode", "External");
+        }
+        Ok(())
+    })
+    .unwrap();
+    let (mut l, mut e) = open(&e.package.write().unwrap());
+    assert_eq!(l.sheets[0].controls[0].link, "file:///otro.xlsx");
+    e.insert(&mut l, 0, Axis2::Rows, 0, 3).unwrap();
+    assert_eq!(l.sheets[0].controls[0].anchor[2], 5);
+    let (m, _) = open(&e.bytes(&l).unwrap());
+    assert_eq!(m.sheets[0].controls[0].anchor, l.sheets[0].controls[0].anchor);
+}
+/// A name that is written in another way in the relationships.
+#[test]
+fn a_picture_of_another_sheet_stays() {
+    let (mut l, mut e) = new();
+    e.add_sheet(&mut l, 0).unwrap();
+    e.insert_embedded(&mut l, 0, [100., 40., 200., 90.], inside("uno"), PROG, PNG.to_vec()).unwrap();
+    let shared = "xl/media/uno & dos.png";
+    e.package.set(shared, PNG.to_vec());
+    let lists: Vec<String> = e.package.names().filter(|n| n.ends_with(".rels")).map(String::from).collect();
+    for n in lists {
+        let t = String::from_utf8(e.package.part(&n).unwrap()).unwrap();
+        e.package.set(&n, t.replace("object1.png", "uno &amp; dos.png").into_bytes());
+    }
+    let other = e.parts[1].clone();
+    add_relationship(&mut e.package, &other, shared, "image").unwrap();
+    let (mut l, mut e) = open(&e.bytes(&l).unwrap());
+    e.remove_control(&mut l, 0, 0).unwrap();
+    assert!(e.package.exists(shared));
+    // And with nobody else, it goes.
+    e.undo(&mut l, false).unwrap();
+    e.package.delete(&rels_path(&other));
+    e.remove_control(&mut l, 0, 0).unwrap();
+    assert!(!e.package.exists(shared));
+}

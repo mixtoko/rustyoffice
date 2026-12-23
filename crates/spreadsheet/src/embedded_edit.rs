@@ -14,6 +14,7 @@ use ooxml::parts::{add_part, add_relationship, edit, rels_path};
 use ooxml::sheet_objects as so;
 use ooxml::tree::{Child, Elem, Tree};
 use ooxml::Package;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 const GONE: &str = "el objeto ya no está en el documento";
@@ -44,6 +45,11 @@ impl Editor {
         let part = l.sheets.get(i)?.controls.get(k).filter(|c| c.kind == Kind::Object)?.part.clone()?;
         self.package.refresh();
         self.package.part(&part).ok().filter(|b| b.len() <= MAX_BYTES)
+    }
+    /// What tells an object apart while the workbook is open, whatever changes around it.
+    pub fn embedded_mark(&self, l: &Workbook, i: usize, k: usize) -> Option<String> {
+        let c = l.sheets.get(i)?.controls.get(k).filter(|c| c.kind == Kind::Object)?;
+        Some(format!("{} {}", self.parts.get(i)?, c.id))
     }
     /// Puts an object over the cells, in that box in pixels of the sheet. `prog` is the program it
     /// is of. Returns its place in the list.
@@ -209,12 +215,11 @@ impl Editor {
                 .map_err(err)?;
             }
         }
-        let lists: Vec<String> = q.names().filter(|n| n.ends_with(".rels")).map(String::from).collect();
-        let all: Vec<Vec<u8>> = lists.iter().filter_map(|n| q.part(n).ok()).collect();
+        // Those that have relationships, by the names of their lists.
+        let lists: Vec<String> = q.names().filter_map(|n| Some(n.strip_suffix(".rels")?.replacen("_rels/", "", 1))).collect();
+        let used: HashSet<String> = lists.iter().flat_map(|n| q.relationships(n).into_values()).filter(|r| !r.external).map(|r| r.target.to_ascii_lowercase()).collect();
         for p in parts {
-            // By its name alone: when in doubt, it stays.
-            let name = p.rsplit('/').next().unwrap_or(p).as_bytes();
-            if !p.starts_with("xl/") || name.is_empty() || !q.exists(p) || all.iter().any(|b| b.windows(name.len()).any(|w| w.eq_ignore_ascii_case(name))) {
+            if !p.starts_with("xl/") || !q.exists(p) || used.contains(&p.to_ascii_lowercase()) {
                 continue;
             }
             q.delete(p);

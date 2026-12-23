@@ -381,6 +381,18 @@ impl Editor {
                 return Err(CANNOT.into());
             }
             s.package.set(&drawing, a.write());
+            // The copy that the drawing has of it: another one may get its number.
+            for p in dangling(&mut s.package, &s.parts[i], "drawing") {
+                let b = s.package.part(&p).map_err(err)?;
+                if !b.windows(9).any(|w| w == b"compatExt") {
+                    continue;
+                }
+                edit(&mut s.package, &p, |a| {
+                    a.root.children.retain(|h| !matches!(h, Child::E(e) if holds(e, &|e| e.is("compatExt") && e.attr("spid").as_deref() == Some(&c.id))));
+                    Ok(())
+                })
+                .map_err(err)?;
+            }
             if c.kind == Kind::Object {
                 s.unlist_object(i, &c, &drawing, shown)?;
             } else if let Some(p) = &c.part {
@@ -391,13 +403,6 @@ impl Editor {
                     drop_inside(&mut a.root, "", &|e| (e.is("AlternateContent") || e.is("controls")) && empty_list(e));
                     Ok(())
                 })?;
-                for p in dangling(&mut s.package, &s.parts[i], "drawing") {
-                    edit(&mut s.package, &p, |a| {
-                        a.root.children.retain(|h| !matches!(h, Child::E(e) if holds(e, &|e| e.is("compatExt") && e.attr("spid").as_deref() == Some(&c.id))));
-                        Ok(())
-                    })
-                    .map_err(err)?;
-                }
                 let sheet = s.parts[i].clone();
                 remove_part(&mut s.package, &sheet, p).map_err(err)?;
             }
