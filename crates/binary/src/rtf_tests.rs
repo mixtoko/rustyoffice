@@ -298,3 +298,27 @@ fn the_words_of_the_shapes_have_a_limit() {
     assert!(x.len() < 6 << 20 && (5_000..=10_001).contains(&lines), "{} {lines}", x.len());
     assert!(x.contains("a a a a z<") && letters >= 30, "{letters}");
 }
+
+#[test]
+fn what_would_be_missed_is_said_before_writing_it_again() {
+    let lost = |s: &str| losses(format!("{{\\rtf1\\ansi {s}}}").as_bytes());
+    // What Word and LibreOffice write for themselves is no loss.
+    assert!(lost("{\\*\\generator Riched20;}{\\*\\themedata 504b}{\\*\\pnseclvl1\\pndec{\\pntxta .}}{\\stylesheet{\\s0 Normal;}{\\*\\ts11\\tsrowd Table;}}hola {\\b que tal}\\par").is_empty());
+    assert!(lost("{\\upr{a}{\\*\\ud{b}}}\\par").is_empty());
+    for (x, said) in [
+        ("\\pard\\absw3000\\posx200 marco\\par", "marco"),
+        ("{\\shpgrp{\\*\\shpinst{\\shp{\\*\\shpinst{\\sp{\\sn shapeType}{\\sv 1}}}}}}a\\par", "agrupadas"),
+        ("{\\*\\invented 1234}a\\par", "no se conocen"),
+        ("{\\*\\userprops{\\propname a}}a\\par", "propiedades"),
+        ("{\\b\\*\\oldcprops\\b0 a}\\par", "formato"),
+        ("{\\object\\objemb{\\*\\objclass X}{\\*\\objdata 0105}{\\result a}}\\par", "objetos"),
+    ] {
+        let l = lost(x);
+        assert!(l.len() == 1 && l[0].contains(said), "{x}: {l:?}");
+        // What is read is the same.
+        assert!(to_docx(format!("{{\\rtf1\\ansi {x}}}").as_bytes()).is_ok());
+    }
+    // Within what is thrown away nothing counts twice, and junk says nothing.
+    assert_eq!(lost("{\\*\\invented{\\*\\another a}\\posx3}a").len(), 1);
+    assert!(losses(b"junk").is_empty());
+}

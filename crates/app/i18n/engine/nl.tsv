@@ -1150,3 +1150,10 @@ Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel object
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.
 Hay texto eliminado que no se ha podido leer.	Er is verwijderde tekst die niet kon worden gelezen.
 Una sección con columnas se queda en una sola columna.	Een sectie met kolommen houdt maar één kolom over.
+hay partes del archivo que no se conocen y se pierden	delen van het bestand worden niet herkend en gaan verloren
+la protección del documento se pierde	de beveiliging van het document gaat verloren
+las formas agrupadas quedan sueltas	gegroepeerde vormen worden losgemaakt
+las propiedades propias y las variables del documento se pierden	de aangepaste eigenschappen en de variabelen van het document gaan verloren
+las viñetas con imagen quedan con otro signo	opsommingstekens met een afbeelding krijgen een ander teken
+los cambios de formato registrados se dan por aceptados	bijgehouden opmaakwijzigingen gelden als geaccepteerd
+los párrafos dentro de un marco quedan en su sitio del texto	alinea's in een kader blijven op hun plaats in de tekst

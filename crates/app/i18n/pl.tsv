@@ -4641,3 +4641,9 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Zapisz jako obraz…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Niektóre formaty warunkowe lub reguły sprawdzania poprawności są w zbyt wielu częściach: nie przeszły razem z komórkami.
 {} con fórmula	z formułą: {}
+ya no se puede comprobar si el archivo original tenía algo más	nie można już sprawdzić, czy oryginalny plik zawierał coś jeszcze
+Lo que estabas escribiendo	To, co było właśnie pisane
+No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Nie zostało zatwierdzone, więc nie ma tego w dokumencie. Skopiuj to stąd, jeśli jest potrzebne.
+Estás escribiendo algo en «{}» y no lo has aceptado	W „{}” jest pisany tekst, który nie został zatwierdzony
+Si cierras ahora, se pierde.	Zamknięcie teraz spowoduje jego utratę.
+Cerrar de todos modos	Zamknij mimo to
