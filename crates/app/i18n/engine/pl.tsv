@@ -1148,6 +1148,7 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Tekst wokół numeru przypisów jest za długi lub ma obok cyfry: nie jest odczytywany.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Nad komórkami jest za dużo obiektów: brakuje niektórych.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Nad komórkami jest za dużo obiektów: po ponownym otwarciu pliku ODS niektórych zabraknie.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Czcionka zawarta w dokumencie jest skompresowana w sposób, który nie jest odczytywany: nie zostanie z nim zapisana.
 Hay texto eliminado que no se ha podido leer.	Nie udało się odczytać części usuniętego tekstu.
 Una sección con columnas se queda en una sola columna.	Sekcja z kolumnami pozostaje z jedną kolumną.
 hay partes del archivo que no se conocen y se pierden	części pliku nie są rozpoznawane i zostaną utracone

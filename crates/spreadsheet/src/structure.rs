@@ -1268,7 +1268,7 @@ impl Editor {
         crate::protection::allowed(&h, crate::protection::Permission::DeleteRows)?;
         let is_gone = |f: u32| gone.binary_search(&f).is_ok();
         let focus = Range { f0: first, c0: 0, f1: last, c1: MAX_COLS - 1 };
-        if h.protected && h.in_range(focus).any(|(f, c)| is_gone(f) && (c.kind != crate::Kind::Blank || c.formula) && !l.styles.style(c.style).unlocked) {
+        if h.protected && h.in_range(focus).any(|(f, c)| is_gone(f) && (c.kind != crate::Kind::Blank || c.formula) && !l.is_open_as(&h, f, c.col as u32, c.style)) {
             return Err("La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría".into());
         }
         let another = |what: &str| Err(format!("{what}: esta operación no se puede hacer aquí"));
@@ -1333,7 +1333,7 @@ impl Editor {
         if h.protected && n < 0 {
             // Deleting may not take locked cells with something in them.
             let r = if rows { Range { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: en, f1: MAX_ROWS - 1, c1: en + k - 1 } };
-            if h.in_range(r).any(|(_, c)| (c.kind != crate::Kind::Blank || c.formula) && !l.styles.style(c.style).unlocked) {
+            if h.in_range(r).any(|(f, c)| (c.kind != crate::Kind::Blank || c.formula) && !l.is_open_as(&h, f, c.col as u32, c.style)) {
                 return Err("La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría".into());
             }
         }

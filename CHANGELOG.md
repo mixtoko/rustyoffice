@@ -23,6 +23,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **In a protected sheet, the ranges that Excel lets anyone edit can be written in**, as the box to search in some workbooks. Those
+  with a password, or only for some users, stay closed.
+- The line of a shape of a DOCX or an XLSX that takes its width from the theme is as thick as in Office, and not always the thinnest.
+- Going between PPTX and ODP, the fonts inside whose owner does not let them be embedded stay behind, and a note says so; also when
+  they are damaged, or compressed as PowerPoint does.
 - PDF: a font of which only spaces are used no longer makes some readers complain.
 - **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
 - **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.

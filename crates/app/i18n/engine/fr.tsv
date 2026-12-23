@@ -1168,6 +1168,7 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Le texte qui entoure le numéro des notes est trop long ou a des chiffres à côté : il n'est pas lu.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Il y a trop d'objets sur les cellules : certains manquent.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Il y a trop d'objets sur les cellules : certains manqueront à la réouverture de l'ODS.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Une police contenue dans le document est compressée d'une façon qui n'est pas lue : elle n'est pas enregistrée avec lui.
 Hay texto eliminado que no se ha podido leer.	Du texte supprimé n'a pas pu être lu.
 Una sección con columnas se queda en una sola columna.	Une section avec colonnes n'a plus qu'une seule colonne.
 hay partes del archivo que no se conocen y se pierden	certaines parties du fichier ne sont pas reconnues et sont perdues

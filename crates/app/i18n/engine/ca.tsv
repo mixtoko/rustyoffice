@@ -1168,6 +1168,7 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	El text que envolta el número de les notes és massa llarg o té xifres al costat: no es llegeix.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hi ha massa objectes sobre les cel·les: en falten alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hi ha massa objectes sobre les cel·les: en tornar a obrir l'ODS en faltaran alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Alguna lletra que el document porta dins està comprimida d'una manera que no es llegeix: no s'hi desa.
 Hay texto eliminado que no se ha podido leer.	Hi ha text suprimit que no s'ha pogut llegir.
 Una sección con columnas se queda en una sola columna.	Una secció amb columnes es queda en una sola columna.
 hay partes del archivo que no se conocen y se pierden	hi ha parts del fitxer que no es reconeixen i es perden

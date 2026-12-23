@@ -1148,6 +1148,7 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	De tekst om het nummer van de noten is te lang of heeft cijfers ernaast: hij wordt niet gelezen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Een lettertype in het document is gecomprimeerd op een manier die niet wordt gelezen: het wordt niet mee opgeslagen.
 Hay texto eliminado que no se ha podido leer.	Er is verwijderde tekst die niet kon worden gelezen.
 Una sección con columnas se queda en una sola columna.	Een sectie met kolommen houdt maar één kolom over.
 hay partes del archivo que no se conocen y se pierden	delen van het bestand worden niet herkend en gaan verloren

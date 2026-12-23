@@ -68,7 +68,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.scale = super::extras::read_scale(&pres.node);
     l.p.font_lines = super::extras::read_lines(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
-    l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
+    super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     let (core, own) = (l.z.read("docProps/core.xml"), l.z.read(ooxml::custom::PART));
     l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), own.as_deref());

@@ -1168,6 +1168,7 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodeia o número das notas é demasiado longo ou tem algarismos ao lado: não é lido.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há demasiados objetos sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há demasiados objetos sobre as células: ao voltar a abrir o ODS faltarão alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Um tipo de letra contido no documento está comprimido de uma forma que não é lida: não é guardado com ele.
 Hay texto eliminado que no se ha podido leer.	Há texto eliminado que não foi possível ler.
 Una sección con columnas se queda en una sola columna.	Uma secção com colunas fica com uma só coluna.
 hay partes del archivo que no se conocen y se pierden	há partes do ficheiro que não são reconhecidas e perdem-se

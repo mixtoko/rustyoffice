@@ -581,7 +581,7 @@ impl ReadState<'_> {
                         }
                         if !matches!(
                             &name[..],
-                            b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
+                            b"sheetPr" | b"sheetProtection" | b"protectedRanges" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
                                 | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension" | b"AlternateContent"
@@ -637,6 +637,7 @@ impl ReadState<'_> {
                                 h.permissions = crate::protection::Permissions::read(&attr);
                                 h.keys = crate::protection::read_keys(&attr, false);
                             }
+                            b"protectedRanges" => h.open_ranges = crate::protection::open_ranges(&n),
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
                                 // As versions 0.5.0 and 0.5.1 left the sheet in front of some workbooks of LibreOffice.
