@@ -1081,9 +1081,7 @@ impl OdtWriter<'_> {
                     // It goes in the insertion that starts in the paragraph before it.
                     Block::T(t) if self.end_inserted.is_some() => {
                         let open = self.end_inserted.take();
-                        if let [Block::T(t)] = &super::deletions::unmarked(&[Block::T(t.clone())])[..] {
-                            self.table(t, o);
-                        }
+                        self.table(&super::deletions::not_inserted(t), o);
                         self.end_inserted = open;
                     }
                     Block::T(t) => self.table(t, o),

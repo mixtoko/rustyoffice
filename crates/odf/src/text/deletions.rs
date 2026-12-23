@@ -100,7 +100,7 @@ pub fn insertion_goes_on(bs: &[Block], k: usize) -> bool {
         let Block::T(t) = b else { return false };
         let Some(m) = t.rows.first().and_then(|r| r.mark.as_deref()).filter(|m| m.kind == ChangeKind::Insertion && own.as_ref() == Some(m)) else { return false };
         let mut only = t.float.is_none() && t.rows.iter().all(|r| r.mark.as_deref() == Some(m));
-        look(std::slice::from_ref(*b), &mut |p| only &= p.mark.as_deref().is_none_or(|x| x == m) && p.before.is_none() && p.ins.iter().all(|i| change(i).is_none_or(|x| x == *m)));
+        look(std::slice::from_ref(*b), &mut |p| only &= p.mark.as_deref().is_none_or(|x| x == m) && p.ins.iter().all(|i| change(i).is_none_or(|x| x == *m)));
         only
     };
     let n = bs.get(k..).map_or(0, |b| b.iter().take_while(inserted).count());
@@ -310,7 +310,17 @@ fn is_mark(i: &Ins) -> bool {
     matches!(i, Ins::ChangeStart { .. } | Ins::ChangeEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd)
 }
 /// Without the marks of each piece: the deletion they are in says it once.
-pub fn unmarked(b: &[Block]) -> Vec<Block> {
+/// Without the marks of having been inserted: the changes of format are kept.
+pub fn not_inserted(t: &Table) -> Table {
+    let mut v = [Block::T(t.clone())];
+    each(&mut v, &mut |r| r.mark = None, &mut |p| {
+        p.ins.retain(|i| !matches!(i, Ins::ChangeStart { .. } | Ins::ChangeEnd(_)));
+        p.mark = None;
+    });
+    let [Block::T(t)] = v else { unreachable!() };
+    t
+}
+fn unmarked(b: &[Block]) -> Vec<Block> {
     let mut v = b.to_vec();
     each(&mut v, &mut |r| r.mark = None, &mut |p| {
         p.ins.retain(|i| !is_mark(i));
