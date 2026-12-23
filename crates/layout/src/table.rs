@@ -395,8 +395,12 @@ impl Engine<'_> {
             let bottom = y + h + if f.last { -below } else { below };
             side(borders, &c.borders[0], x, top, x + c.w, top);
             side(borders, &c.borders[2], x, bottom, x + c.w, bottom);
-            side(borders, &c.borders[3], x, y, x, y + h);
-            side(borders, &c.borders[1], x + c.w, y, x + c.w, y + h);
+            // At the top and the bottom they meet the middle of the thin rules: on the screen, those
+            // that went on to the edge stuck out a pixel.
+            let corner = |k: usize| (border_width(&c.borders[k]) / 2.).min(0.25);
+            let (from, to) = (y + if i == 0 { corner(0) } else { 0. }, y + h - if f.last { corner(2) } else { 0. });
+            side(borders, &c.borders[3], x, from, x, to);
+            side(borders, &c.borders[1], x + c.w, from, x + c.w, to);
             let total: f32 = heights.iter().take(c.spans).sum();
             let free = (total - c.height).max(0.);
             let mut cy = y + c.margin[0]

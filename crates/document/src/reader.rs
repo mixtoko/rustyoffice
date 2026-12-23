@@ -1502,7 +1502,7 @@ fn read_comments(c: Option<Node>, ext: Option<Node>) -> (HashMap<String, usize>,
             per_paragraph.insert(p.to_string(), v.len());
         }
         ids.insert(id.to_string(), v.len());
-        v.push(Comment { id: id.into(), author: x("author"), initials: x("initials"), date: x("date"), text: t.trim().chars().take(4000).collect(), parent: None, resolved: false });
+        v.push(Comment { id: id.into(), author: x("author"), initials: x("initials"), date: Some(x("date")).filter(|d| !d.starts_with("0000")).unwrap_or_default(), text: t.trim().chars().take(4000).collect(), parent: None, resolved: false });
     }
     for e in ext.iter().flat_map(|e| e.all_items("commentEx")) {
         let Some(&i) = e.attr("paraId").and_then(|p| per_paragraph.get(p)) else { continue };
@@ -1877,6 +1877,9 @@ mod tests {
         let v: Vec<Option<&str>> = (0..2).flat_map(|i| &para(&d, i).chunks).map(|t| t.prop.comment.as_deref()).collect();
         assert_eq!(v, [None, Some("0"), Some("0"), None]);
         assert_eq!(d.comments_text("0"), "Ana: Ojo");
+        // LibreOffice writes zeros if there is no date.
+        let d = doc(c, &[("comments", "c.xml", "<w:comments><w:comment w:id='3' w:author='Ana' w:date='0000-00-00T00:00:00'><w:p/></w:comment></w:comments>")]);
+        assert_eq!(d.comments[0].date, "");
     }
     #[test]
     fn inheritance_and_cycles() {

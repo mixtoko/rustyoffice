@@ -145,7 +145,13 @@ impl App {
                     Ok(())
                 });
             }
-            Extra::Decide(on) => self.edit_word(|e, s| e.decide(s, on)),
+            Extra::Decide(on) => {
+                // Away from the changes it goes to the next one, so that it is seen before deciding on it.
+                match self.in_word(|v, _| Ok(v.current_selection().zip(v.editor()).is_none_or(|(s, e)| e.in_change(s))))? {
+                    true => self.edit_word(|e, s| e.decide(s, on)),
+                    false => return self.make(Action::Writer(Extra::NextChange(1))),
+                }
+            }
             Extra::DecideAll(on) => self.edit_word(|e, s| e.resolve_all_changes(s, on)),
             Extra::Compare(t) => return self.ask_compare(t),
             Extra::NextChange(d) => {
