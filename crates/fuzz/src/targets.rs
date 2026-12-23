@@ -1075,7 +1075,11 @@ fn odf(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = from(k, &office) {
-        whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
+        // What it has inside and is not understood goes back byte by byte too.
+        let kept = q.names().any(|n| n.contains("/embeddings/"));
+        if !kept || testdir::package::problems(b).is_empty() {
+            whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
+        }
         // The macros of the file go on in the new one, byte by byte: as good as they came.
         if let Ok(m) = odf::macros::carry(std::io::Cursor::new(b), &c.bytes) {
             if testdir::package::problems(b).is_empty() {
