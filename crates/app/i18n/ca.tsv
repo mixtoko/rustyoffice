@@ -4404,6 +4404,49 @@ Título y objetos	Títol i contingut
 Encabezado de sección	Capçalera de secció
 Dos objetos	Dos continguts
 Solo el título	Només el títol
+A pantalla completa	A pantalla completa
+Al abrirlo	En obrir-lo
+De dos en dos	De dues en dues
+De dos en dos, con la primera sola	De dues en dues, amb la primera sola
+El ancho de la página	L'amplada de la pàgina
+El del lector	El del lector
+En la página	A la pàgina
+La del lector	La del lector
+La página entera	La pàgina sencera
+Los marcadores, si hay	Els marcadors, si n'hi ha
+Marcadores y páginas	Marcadors i pàgines
+Miniaturas y páginas	Miniatures i pàgines
+Solo las páginas	Només les pàgines
+Una tras otra	Una darrere l'altra
+Ver el PDF al terminar	Mostra el PDF en acabar
+Vista	Vista
+la página en la que se abre tiene que ser una de las que salen	la pàgina en què s'obre ha de ser una de les que surten
+Debajo de la línea	Sota la línia
+Distancia a lo que mide (cm)	Distància al que mesura (cm)
+Elige antes una línea de cota	Tria abans una línia de cota
+En la línea	A la línia
+Encima de la línea	Damunt de la línia
+Escribir la unidad	Escriu la unitat
+La del dibujo ({})	La del dibuix ({})
+Unidad	Unitat
+Esquinas	Cantonades
+Extremos	Extrems
+Línea de cota…	Línia de cota…
+Biseladas	Bisellades
+Cuadrados	Quadrats
+En punta	En punta
+Flecha fina	Fletxa fina
+Planos	Plans
+Raya y punto	Ratlla i punt
+Rayas largas	Ratlles llargues
+Redondeadas	Arrodonides
+Redondos	Rodons
+Sin punta	Sense punta
+Pasar de diapositiva también con un clic	Canvia de diapositiva també amb un clic
+Puntero del ratón	Punter del ratolí
+Se ve al moverlo	Es veu en moure'l
+Se ve siempre	Es veu sempre
+No se ve	No es veu
 Subtítulo	Subtítol
 Cantidad	Quantitat
 Media	Mitjana
@@ -4428,10 +4471,6 @@ Imagen {} no compatible	Imatge {} no compatible
 Objeto incrustado	Objecte incrustat
 Escenario	Escenari
 Cota	Cota
-Sin punta	Sense punta
-Flecha fina	Fletxa fina
-Raya y punto	Ratlla i punt
-Rayas largas	Ratlles llargues
 {}–{} de {}	{}–{} de {}
 (texto demasiado largo)	(text massa llarg)
 no se han guardado las preferencias: {}	no s’han desat les preferències: {}

@@ -4340,6 +4340,49 @@ Título y objetos	Izenburua eta edukia
 Encabezado de sección	Sekzioaren goiburua
 Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
+A pantalla completa	Pantaila osoan
+Al abrirlo	Irekitzean
+De dos en dos	Binaka
+De dos en dos, con la primera sola	Binaka, lehenengoa bakarrik
+El ancho de la página	Orriaren zabalera
+El del lector	Irakurgailuarena
+En la página	Orri honetan
+La del lector	Irakurgailuarena
+La página entera	Orri osoa
+Los marcadores, si hay	Laster-markak, baldin badaude
+Marcadores y páginas	Laster-markak eta orriak
+Miniaturas y páginas	Miniaturak eta orriak
+Solo las páginas	Orriak bakarrik
+Una tras otra	Bata bestearen atzetik
+Ver el PDF al terminar	Ikusi PDFa amaitzean
+Vista	Ikuspegia
+la página en la que se abre tiene que ser una de las que salen	irekitzean ikusten den orriak esportatzen direnetako bat izan behar du
+Debajo de la línea	Marraren azpian
+Distancia a lo que mide (cm)	Neurtzen duenarekiko distantzia (cm)
+Elige antes una línea de cota	Aukeratu lehenengo kota-marra bat
+En la línea	Marraren gainean
+Encima de la línea	Marraren goian
+Escribir la unidad	Idatzi unitatea
+La del dibujo ({})	Marrazkiarena ({})
+Unidad	Unitatea
+Esquinas	Izkinak
+Extremos	Muturrak
+Línea de cota…	Kota-marra…
+Biseladas	Alakatuak
+Cuadrados	Karratuak
+En punta	Zorrotzak
+Flecha fina	Gezi mehea
+Planos	Lauak
+Raya y punto	Marra eta puntua
+Rayas largas	Marra luzeak
+Redondeadas	Biribilduak
+Redondos	Biribilak
+Sin punta	Puntarik gabe
+Pasar de diapositiva también con un clic	Aldatu diapositiba klik batekin ere
+Puntero del ratón	Saguaren erakuslea
+Se ve al moverlo	Mugitzean ikusten da
+Se ve siempre	Beti ikusten da
+No se ve	Ez da ikusten
 Subtítulo	Azpititulua
 Cantidad	Kopurua
 Media	Batezbestekoa
@@ -4364,10 +4407,6 @@ Imagen {} no compatible	{} irudi bateraezina
 Objeto incrustado	Objektu kapsulatua
 Escenario	Agertokia
 Cota	Kota-lerroa
-Sin punta	Puntarik gabe
-Flecha fina	Gezi mehea
-Raya y punto	Marra eta puntua
-Rayas largas	Marra luzeak
 {}–{} de {}	{}–{} / {}
 (texto demasiado largo)	(testu luzeegia)
 no se han guardado las preferencias: {}	ez dira hobespenak gorde: {}

@@ -63,7 +63,11 @@ pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, f: &m
     let shown = if hidden { (0..v.num()).collect() } else { v.shown() };
     let notes = shown.iter().map(|&i| v.rich_notes_of(i)).collect();
     let mut notes_page = v.notes_page();
-    let pages = v.pages_of(&shown, f);
+    let mut pages = v.pages_of(&shown, f);
+    // Where the notes of a PDF go.
+    for (p, i) in pages.iter_mut().zip(&shown) {
+        p.balloons.extend(v.comments_of(*i).iter().enumerate().map(|(k, c)| layout::Balloon { x: c.at.0, y: c.at.1, h: 14., comment: k, data: Arc::new(document::Comment { author: c.author.clone(), date: c.date.clone(), text: c.text.clone(), ..Default::default() }) }));
+    }
     let topics = if v.is_drawing() { vec![] } else { v.topics(&pages, &shown) };
     let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
     let numbers = if shown.len() < v.num() { shown } else { vec![] };

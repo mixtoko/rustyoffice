@@ -2,7 +2,7 @@
 //! custom shows (named lists of slides, typed as "1, 3, 5-7").
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::*;
-use presentation::edit::{CustomShow, ShowRange, ShowSettings, KIOSK_RESTART, MAX_PAUSE, MAX_RESTART};
+use presentation::edit::{CustomShow, Pointer, ShowRange, ShowSettings, KIOSK_RESTART, MAX_PAUSE, MAX_RESTART};
 
 const RANGE: u8 = 10;
 const FROM: u8 = 11;
@@ -13,6 +13,8 @@ const REHEARSE: u8 = 15;
 const PAUSE: u8 = 16;
 const KIOSK: u8 = 17;
 const RESTART: u8 = 18;
+const BY_CLICK: u8 = 19;
+const POINTER: u8 = 27;
 
 const LIST: u8 = 20;
 const NAME: u8 = 21;
@@ -154,6 +156,11 @@ impl Content for SettingsDialog {
             kiosk,
             vec![Control::Muted("En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.".into())],
             vec![Control::Checkbox { id: TIMINGS, text: "Pasar las diapositivas con sus tiempos".into(), on: self.s.use_timings }],
+            vec![Control::Checkbox { id: BY_CLICK, text: "Pasar de diapositiva también con un clic".into(), on: self.s.by_click }],
+            vec![
+                Control::Label("Puntero del ratón".into()),
+                Control::Dropdown { id: POINTER, width: 260., options: ["Se ve al moverlo", "Se ve siempre", "No se ve"].map(|s| crate::lang::tr(s).to_string()).into(), selected: self.s.pointer as usize },
+            ],
             vec![Control::Button { id: CUSTOM, text: "Presentaciones personalizadas…".into() }, Control::Button { id: REHEARSE, text: "Ensayar los tiempos".into() }],
         ]
     }
@@ -175,6 +182,8 @@ impl Content for SettingsDialog {
                 self.s.looping |= self.s.kiosk.is_some();
             }
             Act::Toggle(TIMINGS) => self.s.use_timings = !self.s.use_timings,
+            Act::Toggle(BY_CLICK) => self.s.by_click = !self.s.by_click,
+            Act::Choose(POINTER, k) => self.s.pointer = Pointer::ALL[k as usize % 3],
             Act::Button(CUSTOM) => {
                 let fields = self.s.custom.first().map(|c| vec![(NAME, c.name.clone()), (SLIDES, format_slides(&c.slides))]).unwrap_or_default();
                 d.over(Box::new(CustomDialog { s: self.s.clone(), n: self.n, sel: 0 }), fields, LIST);

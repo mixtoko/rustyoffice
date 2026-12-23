@@ -112,6 +112,28 @@ fn rehearsal_records_the_time_of_each_slide() {
 }
 
 #[test]
+fn a_show_that_clicks_do_not_move_and_its_pointer() {
+    let mut b = four();
+    b.app.make(Action::Impress(Op::Extra(OpX::ShowSettings)));
+    b.app.dialog_action(Act::Toggle(BY_CLICK));
+    b.app.dialog_action(Act::Choose(POINTER, 2));
+    b.app.dialog_action(Act::Accept);
+    let s = settings(&mut b);
+    assert_eq!((s.by_click, s.pointer), (false, Pointer::Never));
+    b.app.key(Key::F5, Mods::default(), None);
+    let mut px = vec![0u32; 320 * 180];
+    b.app.paint_show(&mut Canvas::new(&mut px, 320, 180), 320, 180, 1.);
+    b.app.show_mouse_move(100., 100.);
+    b.app.show_click(100., 100.);
+    assert_eq!((b.app.show.as_ref().unwrap().i, b.app.show_cursor_hidden()), (0, true));
+    b.app.key(Key::Right, Mods::default(), None);
+    assert_eq!(b.app.show.as_ref().unwrap().i, 1);
+    let p = b.app.show.as_mut().unwrap();
+    (p.extra.pointer, p.moved_at) = (Pointer::Always, std::time::Instant::now() - std::time::Duration::from_secs(60));
+    assert!(!b.app.show_cursor_hidden());
+}
+
+#[test]
 fn a_kiosk_only_moves_by_itself_and_starts_again() {
     let mut b = four();
     b.app.make(Action::Impress(Op::Extra(OpX::ShowSettings)));

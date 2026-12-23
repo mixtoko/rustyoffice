@@ -319,7 +319,7 @@ impl<'f> Player<'f> {
         let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
         let stroke = pen.map(|p| {
             let k = if p.fixed { (self.base[0] * self.base[3]).abs().sqrt() } else { scale };
-            Stroke { thickness: f(p.width * k).clamp(0., 1e4), color: p.color, alpha: p.alpha, dash: p.dash }
+            Stroke { thickness: f(p.width * k).clamp(0., 1e4), color: p.color, alpha: p.alpha, dash: p.dash, cap: Default::default(), join: Default::default() }
         });
         let half = stroke.map_or(0., |s| s.thickness as f64 / 2.);
         if !self.ready([b[0] - half, b[1] - half, b[2] + half, b[3] + half]) {

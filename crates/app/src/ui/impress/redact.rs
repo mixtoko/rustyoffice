@@ -276,6 +276,7 @@ impl App {
             target: Target::Visor,
             protected,
             sign: None,
+            show_it: false,
             notes_page: Default::default(),
             redacted: Some(Redaction::Areas(Arc::new(Plan { areas, numbers, whole, said: OnceLock::new() }))),
         };

@@ -69,12 +69,48 @@ pub fn shaded(c: Color, k: f32) -> Color {
         o | ((v + (end - v) * k.abs().min(1.)).round() as Color) << b
     })
 }
+/// How the ends of a line, and of each of its dashes, are finished.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum LineCap {
+    #[default]
+    Flat,
+    Round,
+    Square,
+}
+/// How its corners are.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum LineJoin {
+    #[default]
+    Miter,
+    Round,
+    Bevel,
+}
 #[derive(Clone, Copy, Debug)]
 pub struct Stroke {
     pub thickness: f32,
     pub color: Color,
     pub alpha: f32,
     pub dash: Dash,
+    pub cap: LineCap,
+    pub join: LineJoin,
+}
+impl Stroke {
+    /// The lengths drawn and skipped, one after another; none if it is whole. Ends that stick out
+    /// are part of the dash, or dots would touch each other.
+    pub fn dashes(&self, thickness: f32) -> Vec<f32> {
+        let mut v = match self.dash {
+            Dash::Solid => vec![],
+            Dash::Points => vec![thickness, thickness],
+            Dash::Dashed => vec![thickness * 4., thickness * 3.],
+            Dash::Pattern(v) => v.iter().map(|k| thickness * *k as f32).collect(),
+        };
+        if self.cap != LineCap::Flat {
+            for (i, k) in v.iter_mut().enumerate() {
+                *k = if i % 2 == 0 { (*k - thickness).max(thickness * 0.01) } else { *k + thickness };
+            }
+        }
+        v
+    }
 }
 #[derive(Clone, Debug, Default)]
 pub struct Figure {
@@ -118,7 +154,7 @@ pub fn color_at(v: &[GradientStop], t: f32) -> (Color, f32) {
 }
 
 /// Outline of the stroke, to fill it with the non-zero rule.
-pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, p: Dash) -> Vec<Vec<(f32, f32)>> {
+pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, look: &Stroke) -> Vec<Vec<(f32, f32)>> {
     let mut path: Vec<Command> = vec![];
     for (v, closes) in c {
         // Repeated points spoil the corners.
@@ -135,17 +171,22 @@ pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, p: D
             path.close();
         }
     }
-    let dashes = match p {
-        Dash::Solid => vec![],
-        Dash::Points => vec![thickness, thickness],
-        Dash::Dashed => vec![thickness * 4., thickness * 3.],
-        Dash::Pattern(v) => v.iter().map(|k| thickness * *k as f32).collect(),
-    };
+    let dashes = look.dashes(thickness);
     // With so many dashes they could not be told apart, and stroking them one by one would never finish.
     let len: f64 = c.iter().flat_map(|(v, _)| v.windows(2)).map(|w| ((w[1].0 - w[0].0) as f64).hypot((w[1].1 - w[0].1) as f64)).filter(|x| x.is_finite()).sum();
     let dashes = if len > 10_000. * dashes.iter().sum::<f32>() as f64 { vec![] } else { dashes };
     let mut s = ZenoStroke::new(thickness);
-    s.join(Join::Miter).cap(Cap::Butt).dash(&dashes, 0.);
+    let join = match look.join {
+        LineJoin::Miter => Join::Miter,
+        LineJoin::Round => Join::Round,
+        LineJoin::Bevel => Join::Bevel,
+    };
+    let cap = match look.cap {
+        LineCap::Flat => Cap::Butt,
+        LineCap::Round => Cap::Round,
+        LineCap::Square => Cap::Square,
+    };
+    s.join(join).cap(cap).dash(&dashes, 0.);
     let mut outside: Vec<Command> = vec![];
     swash::zeno::apply(&path[..], Style::Stroke(s), None, &mut outside);
     let mut o: Vec<Vec<(f32, f32)>> = vec![];
@@ -179,6 +220,26 @@ pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, p: D
 mod tests {
     use super::*;
 
+    #[test]
+    fn ends_and_corners_of_a_line() {
+        let corner = [(vec![(0., 0.), (100., 0.), (100., 100.)], false)];
+        let out = |cap, join, dash| {
+            let v = stroke_outline(&corner, 20., &Stroke { thickness: 20., color: 0, alpha: 1., dash, cap, join });
+            let of = |f: fn(&(f32, f32)) -> f32| v.iter().flatten().map(f).fold(f32::MIN, f32::max);
+            // How far it goes to the left, below, and towards the corner; and how many pieces.
+            (of(|p| -p.0), of(|p| p.1), of(|p| p.0 - p.1), v.len())
+        };
+        let near = |a: f32, b: f32| (a - b).abs() < 0.6;
+        let (a, b, c, _) = out(LineCap::Flat, LineJoin::Miter, Dash::Solid);
+        assert!(near(a, 0.) && near(b, 100.) && near(c, 120.), "{a} {b} {c}");
+        let (a, b, c, _) = out(LineCap::Round, LineJoin::Round, Dash::Solid);
+        assert!(near(a, 10.) && near(b, 110.) && near(c, 100. + 10. * 2f32.sqrt()), "{a} {b} {c}");
+        let (a, _, c, _) = out(LineCap::Square, LineJoin::Bevel, Dash::Solid);
+        assert!(near(a, 10.) && near(c, 110.), "{a} {c}");
+        // As many round dots as square ones, and apart.
+        let flat = out(LineCap::Flat, LineJoin::Miter, Dash::Points).3;
+        assert!(flat >= 5 && out(LineCap::Round, LineJoin::Round, Dash::Points).3.abs_diff(flat) <= 1);
+    }
     #[test]
     fn the_sides_of_a_rectangular_gradient_fill_its_box() {
         let area = |v: &[(f32, f32); 4]| (0..4).map(|i| v[i].0 * v[(i + 1) % 4].1 - v[(i + 1) % 4].0 * v[i].1).sum::<f32>().abs() / 2.;
