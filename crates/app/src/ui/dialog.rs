@@ -28,7 +28,7 @@ mod lists;
 pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
 pub(super) use letters::{SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
-mod mailings;
+pub(super) mod mailings;
 pub(super) mod names;
 mod new_table;
 pub(super) mod books;
@@ -131,6 +131,8 @@ pub(super) enum Open {
 /// What a dialog draws, row by row.
 pub(super) enum Control {
     Label(String),
+    /// The name of a group of controls, with a line to the right end.
+    Heading(&'static str),
     /// Grey text that takes the rest of the row.
     Muted(String),
     /// Text to read, in as many lines as it needs, already in the language of the interface.
@@ -391,6 +393,20 @@ impl Dialog {
     pub fn set(&mut self, id: u8, s: &str) {
         self.fields.insert(id, TextField::new(s));
     }
+    // For the forms that keep their own fields (`writer_layout::dialog`).
+    pub fn show(&mut self, what: Box<dyn Content>, focus: u8, note: Option<String>) {
+        (self.what, self.focus, self.note) = (what, focus, note);
+    }
+    pub fn place_of(&self, id: u8) -> Option<Rect> {
+        self.bboxes.get(&id).copied()
+    }
+    pub fn list_from(&mut self, id: u8, from: usize) {
+        self.from.insert(id, from);
+    }
+    /// Painting keeps it within what there is.
+    pub fn scroll_by(&mut self, dy: f32) {
+        self.scroll += dy;
+    }
 }
 
 /// The sample of a table, on paper.
@@ -509,6 +525,9 @@ impl App {
         }
     }
     pub(super) fn dialog_action(&mut self, a: Act) {
+        if self.dialog.is_none() && (self.form_act(a) || self.writer_act(a)) {
+            return;
+        }
         match a {
             Act::DataMenu => return self.data_menu(),
             Act::List => return self.drop_down_list(),
@@ -752,6 +771,7 @@ impl App {
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
             Control::Paper(s) => s.height,
+            Control::Heading(_) => 20.,
             Control::Muted(s) => 20. + s.matches('\n').count() as f32 * MUTED_LINE,
             Control::Text(s) => 4. + (1 + s.matches('\n').count()) as f32 * LINE,
             Control::Tabs { .. } => 30.,
@@ -766,7 +786,12 @@ impl App {
     }
     pub(super) fn paint_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.dialog.take() else { return };
-        let mut rows = d.what.rows(&d);
+        let rows = d.what.rows(&d);
+        self.dialog_box(o, &mut d, rows, aw, ah, t);
+        self.dialog = Some(d);
+    }
+    /// The dialog with those rows, in the middle of the window.
+    pub(super) fn dialog_box(&mut self, o: &mut Vec<Command>, d: &mut Dialog, mut rows: Vec<Vec<Control>>, aw: f32, ah: f32, t: &Theme) {
         let w = self.fit_rows(&mut rows, d.what.width(), aw - 8.);
         let body: f32 = rows.iter().map(Self::row_height).sum();
         let around = 46. + if d.note.is_some() { 24. } else { 0. } + 50.;
@@ -774,20 +799,16 @@ impl App {
         // Fixed top: it does not jump when the page changes.
         let (x, y) = (((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.));
         self.areas.push(([0., 0., aw, ah], Action::Dialog(Act::Nothing)));
-        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.12 });
-        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
-        o.push(Command::Rect { x, y, w, h, color: t.bar });
-        o.extend(render::frame(x, y, w, h, 1., t.line));
-        self.label(o, &d.what.title(), x + 16., y + 22., 16., t.text, false);
+        self.dialog_panel(o, [x, y, w, h], [aw, ah], 16., &d.what.title(), t);
         let at = d.bboxes.get(&d.focus).copied();
         d.order.clear();
         d.bboxes.clear();
         let room = h - around;
         if room < body - 0.5 {
-            self.dialog_part(o, &mut d, rows, [x, y + 46., w, room], body, at, t);
+            self.dialog_part(o, d, rows, [x, y + 46., w, room], body, at, t);
         } else {
             d.scroll = 0.;
-            self.dialog_rows(o, &mut d, rows, x + 16., y + 46., [x, w], t);
+            self.dialog_rows(o, d, rows, x + 16., y + 46., [x, w], t);
         }
         if let Some(n) = &d.note {
             self.clipped(o, &crate::lang::message(n), x + 16., y + 46. + room + 10., w - 32., SIZE, self.wrong_color());
@@ -823,7 +844,41 @@ impl App {
             self.areas.push((c, Action::Dialog(*a)));
             bx -= 8.;
         }
-        self.dialog = Some(d);
+    }
+    /// The box of a dialog with its title, over a window that is dimmed.
+    pub(super) fn dialog_panel(&mut self, o: &mut Vec<Command>, [x, y, w, h]: Rect, [aw, ah]: [f32; 2], pad: f32, title: &str, t: &Theme) {
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.12 });
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w, h, color: t.bar });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+        self.clipped(o, title, x + pad, y + 22., w - 2. * pad, 16., t.text);
+    }
+    /// The buttons at the bottom right of a box, the main one first. Returns where they start.
+    pub(super) fn foot_buttons(&mut self, o: &mut Vec<Command>, right: f32, y: f32, v: &[(&str, Action)], t: &Theme) -> f32 {
+        let mut x = right;
+        for (i, (s, a)) in v.iter().enumerate().rev() {
+            x -= self.width(s, SIZE, false) + 28.;
+            self.dialog_button(o, s, x, y, i == 0, *a, t);
+            x -= 8.;
+        }
+        x
+    }
+    /// The options of a drop-down that `a` opens, below it.
+    pub(super) fn open_below(&mut self, a: Action, v: Vec<bar::Choice>, now: usize) {
+        let Some(c) = self.areas.iter().find(|z| z.1 == a).map(|z| z.0) else { return };
+        self.open_menu(c[0], c[1] + c[3] + 1., v);
+        if let Some(m) = &mut self.menu {
+            m.which = Some(now);
+        }
+    }
+    /// A button with its edge drawn, inside a box. Returns its width.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn framed_button(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, h: f32, a: Action, t: &Theme) -> f32 {
+        let w = self.width(s, SIZE, false) + 20.;
+        let over = inside([x, y, w, h], self.mouse.0, self.mouse.1);
+        o.push(Command::Rect { x, y, w, h, color: if over { t.over } else { t.field } });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+        self.button(o, s, x, y, h, a, t)
     }
     /// Of the areas added since `from`, what is out of `c` cannot be pressed.
     pub(super) fn keep_in_sight(&mut self, from: usize, c: Rect) {
@@ -871,6 +926,7 @@ impl App {
     fn advance(&mut self, c: &Control) -> f32 {
         match c {
             Control::Label(s) => self.width(s, SIZE, false) + 8.,
+            Control::Heading(s) => self.width(s, 13., false) + 8.,
             Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_) => 0.,
             Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } | Control::Key { width, .. } | Control::Dropdown { width, .. } | Control::List { width, .. } => width + 8.,
             Control::Paper(s) => s.width + 8.,
@@ -1019,6 +1075,11 @@ impl App {
         let ch = Self::control_height(&c);
         match c {
             Control::Label(s) => self.label(o, &measures::label(&s), xx, yy + ch / 2., SIZE, t.text, false) + 8.,
+            Control::Heading(s) => {
+                let tw = self.label(o, s, xx, yy + 10., 13., t.muted, false);
+                o.push(Command::Rect { x: xx + tw + 8., y: yy + 10., w: (x + w - 16. - xx - tw - 8.).max(0.), h: 1. / self.e, color: t.line });
+                tw + 8.
+            }
             Control::Muted(s) => {
                 for (i, l) in s.split('\n').enumerate() {
                     self.clipped(o, l, xx, yy + 10. + i as f32 * MUTED_LINE, (x + w - xx - 15.).max(10.), 13., t.muted);
@@ -1336,6 +1397,6 @@ impl App {
 }
 
 /// Tip of a drop-down.
-fn arrow(o: &mut Vec<Command>, x: f32, y: f32, color: u32) {
+pub(super) fn arrow(o: &mut Vec<Command>, x: f32, y: f32, color: u32) {
     o.push(Command::Polygon { points: vec![(x - 4., y - 2.), (x + 4., y - 2.), (x, y + 3.)], color });
 }

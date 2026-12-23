@@ -250,3 +250,45 @@ fn measures_in_any_unit() {
     }
     assert_eq!((s.width, s.header_dist), (before.width, before.header_dist));
 }
+
+/// The form is painted and used like the other dialogs: drop-downs, Tab in the order that is seen,
+/// and the sides of the page follow the paper that is chosen, and the other way round.
+#[test]
+fn the_page_dialog_by_hand() {
+    use super::super::dialog::Act;
+    let mut b = bench();
+    b.app.writer_layout_cmd(Am::PageFormat);
+    b.paint();
+    let state = |b: &Bench| {
+        let d = b.app.writer_layout.dialog.as_ref().unwrap();
+        (d.selected(0), d.selected(3), d.text(1), d.text(2), d.focus)
+    };
+    assert_eq!(state(&b), (0, 0, "21".into(), "29,7".into(), 0));
+    // A5 from its list, which opens with the space bar; then lying down.
+    b.key(Key::Char(' '), false);
+    assert!(b.app.menu.is_some());
+    b.paint();
+    b.action(Action::Dialog(Act::Choose(0, 2)));
+    assert_eq!(state(&b), (2, 0, "14,8".into(), "21".into(), 0));
+    b.key(Key::Tab, false);
+    b.key(Key::Right, false);
+    assert_eq!(state(&b), (2, 1, "21".into(), "14,8".into(), 3));
+    // A width that is of no paper, typed after a click in its field.
+    let c = b.app.areas.iter().find(|z| z.1 == Action::TextField(FieldId::Dialog(1))).unwrap().0;
+    b.click(c[0] + 20., c[1] + 10.);
+    b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+    for s in "10".chars() {
+        b.app.key(Key::Char(s), Mods::default(), Some(&s.to_string()));
+    }
+    let papers = ooxml::paper::PAPERS.len();
+    assert_eq!(state(&b), (papers, 0, "10".into(), "14,8".into(), 1));
+    accept(&mut b);
+    let s = vw(&mut b).section().cloned().unwrap();
+    assert!((s.width - 10. * CM).abs() < 0.1 && (s.height - 419.55).abs() < 0.1, "{} x {}", s.width, s.height);
+    // Every field has its place, once.
+    b.app.writer_layout_cmd(Am::PageFormat);
+    let mut seen: Vec<usize> = (0..15).map(|_| { let f = state(&b).4; b.key(Key::Tab, false); f }).collect();
+    assert_eq!(state(&b).4, 0);
+    seen.sort();
+    assert_eq!(seen, (0..15).collect::<Vec<_>>());
+}

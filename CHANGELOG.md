@@ -13,6 +13,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
   PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
+### Changed
+- **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
+  that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
+  seek, equations...) are now like the rest, and fit in narrow windows.
 
 ## [0.5.1-alpha] - 2026-12-23
 
