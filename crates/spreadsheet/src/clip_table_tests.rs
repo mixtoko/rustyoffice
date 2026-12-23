@@ -105,10 +105,10 @@ fn tables_from_other_programs() {
     let b = p.rows[0][1].as_ref().unwrap();
     assert!(b.look.italic && b.look.color == Some(0xFF0000) && b.number == Some(0.5));
     // Google Sheets: data-sheets-value, styles inline, rgb().
-    let gs = r##"<google-sheets-html-origin><table><tbody><tr><td style="font-weight:bold;color:rgb(0,0,255);" data-sheets-value="{&quot;1&quot;:3,&quot;3&quot;:3.14159}">3,14</td><th>Cab</th></tr></tbody></table>"##;
+    let gs = r##"<google-sheets-html-origin><table><tbody><tr><td style="font-weight:bold;color:rgb(0,0,255);" data-sheets-value="{&quot;1&quot;:3,&quot;3&quot;:3.14259}">3,14</td><th>Cab</th></tr></tbody></table>"##;
     let p = read_html(gs).unwrap();
     let a = p.rows[0][0].as_ref().unwrap();
-    assert_eq!((a.number, a.look.color, a.look.bold), (Some(3.14159), Some(0x0000FF), true));
+    assert_eq!((a.number, a.look.color, a.look.bold), (Some(3.14259), Some(0x0000FF), true));
     assert!(p.rows[0][1].as_ref().unwrap().look.bold, "headers are bold");
     // A web page: nested tags, <br>, a table inside a cell, spans.
     let web = "<p>intro</p><table><thead><tr><th colspan=2>Dos</th><th rowspan=2>Alto</th></tr></thead><tr><td>x <i>y</i></td><td>l1<br>l2</td></tr>\

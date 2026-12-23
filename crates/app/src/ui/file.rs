@@ -144,7 +144,7 @@ impl App {
             return None;
         }
         let p = self.tabs.get(self.current)?;
-        if crate::formats::read_only(&p.path) {
+        if self.not_written(p) {
             return self.save_as();
         }
         if !p.is_modified() && !self.damaged() {
@@ -162,6 +162,57 @@ impl App {
         }
         if self.ask_csv() {
             return None;
+        }
+        self.write_to(path)
+    }
+    /// The file of a tab is only read. Not an RTF that was written from here: the document is not a translation of it.
+    fn not_written(&self, p: &Tab) -> bool {
+        crate::formats::read_only(&p.path) && !self.shared.files.own_rtf.contains(&p.id)
+    }
+    /// Whether a new document that is saved to `path`, a text, a page or a CSV, becomes that file, as in any other
+    /// format. One that already has its file only leaves a copy there.
+    fn becomes(&self, path: &Path) -> bool {
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        self.tabs.get(self.current).filter(|p| p.path.as_os_str().is_empty() && p.password.is_none() && !self.shared.files.copying).is_some_and(|p| match &p.view {
+            View::Word(v) => v.slides.is_none() && matches!(ext.as_str(), "txt" | "md" | "html" | "htm" | "rtf"),
+            // Only the sheet that is seen goes in it: with more, it is not the workbook.
+            View::Sheet(v) => v.workbook.sheets.len() == 1 && matches!(ext.as_str(), "csv" | "tsv" | "tab"),
+            _ => false,
+        })
+    }
+    /// Before a new document becomes a file that does not keep all of it: says what. `true`: asked, nothing to do yet.
+    fn asks_plain(&mut self, path: &Path) -> bool {
+        if !self.becomes(path) || !self.load_editing() {
+            return false;
+        }
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let Some(p) = self.tabs.get_mut(self.current) else { return false };
+        let lost: Vec<String> = match (&mut p.view, &p.editor) {
+            (View::Sheet(v), Some(e)) => e.csv_losses(&v.workbook).into_iter().map(String::from).collect(),
+            (View::Word(v), _) => match document::plain::Format::from_extension(&ext) {
+                Some(f) => v.document().map(|d| document::plain::from_document(d, f, None, "").1).unwrap_or_default(),
+                // If it cannot be done, writing it says why.
+                None => v.bytes().and_then(|b| crate::rtf::from_docx(&b)).map(|c| c.warnings).unwrap_or_default(),
+            },
+            _ => vec![],
+        };
+        if lost.is_empty() {
+            return false;
+        }
+        self.shared.files.plain = Some((p.id, path.to_path_buf()));
+        self.prompt = Some(Prompt {
+            de: Some(p.id),
+            text: trf!("«{}» no guardará todo lo que tiene el documento", path.file_name().unwrap_or_default().to_string_lossy()),
+            detail: lost.iter().map(|t| crate::lang::message(t)).collect::<Vec<_>>().join("\n"),
+            buttons: vec![("Guardar como…", Action::SaveAs), ("Guardar de todos modos", Action::Shared(super::shared::Cmd::File(super::shared::files::Op::SavePlain))), ("Cancelar", Action::Cancelled)],
+        });
+        true
+    }
+    pub(super) fn save_plain(&mut self) -> Option<WindowCommand> {
+        let (id, path) = self.shared.files.plain.take()?;
+        let p = self.tabs.get_mut(self.current).filter(|p| p.id == id)?;
+        if let (View::Sheet(v), Some(e)) = (&p.view, &p.editor) {
+            p.csv_told.extend(e.csv_losses(&v.workbook));
         }
         self.write_to(path)
     }
@@ -208,6 +259,10 @@ impl App {
     }
     /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
     fn damaged(&mut self) -> bool {
+        let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Sheet(_)) && !p.is_loading && !p.modify.locked && excel(&p.path) && p.warnings.iter().any(|a| a == ::spreadsheet::DAMAGED)) {
+            return true;
+        }
         let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         // One that asks for a password to be changed is not written over without it.
         if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && !p.modify.locked && docx(&p.path)) || !self.load_editing() {
@@ -349,6 +404,9 @@ impl App {
             self.following = After::Nothing;
             return None;
         }
+        if self.asks_plain(&path) {
+            return None;
+        }
         self.write_to(path)
     }
     /// Save As for the command line: the open document to `path`, in the format of its extension.
@@ -381,6 +439,7 @@ impl App {
         }
         let output = self.data.output.clone();
         let copying = self.shared.files.copying;
+        let becomes = self.becomes(&path);
         let (key, chosen) = self.take_pending_password();
         let mut lighter = self.shared.files.lighter.take();
         let lightening = lighter.is_some();
@@ -412,9 +471,14 @@ impl App {
                     if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
-                        let b = super::import::export(&v.workbook, v.idx, &output);
+                        let mut b = super::import::export(&v.workbook, v.idx, &output);
+                        if becomes {
+                            // A copy has what is seen. This is all there will be: a number goes with all its decimals.
+                            e.set_csv(b, tabs);
+                            b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
+                        }
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
-                        return Ok(false);
+                        return Ok(becomes);
                     }
                     let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
                     let other = lighter.is_none() && crate::formats::target_kind(&path, own).is_some();
@@ -437,13 +501,13 @@ impl App {
                         if crate::formats::with_macros(&p.path).is_some() && !lost.iter().any(|w| w == odf::macros::NOTICE) {
                             lost.push(odf::macros::NOTICE.into());
                         }
-                        return Ok(false);
+                        return Ok(becomes || p.path == path);
                     }
                     let own = crate::formats::plain(&p.path);
                     let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
                     if let Some(b) = (!same).then(|| v.export(&ext, &p.title)).flatten() {
                         ooxml::save_atomic(&path, &b?).map_err(|e| e.to_string())?;
-                        return Ok(false);
+                        return Ok(becomes);
                     }
                     // What comes from other formats, or goes to them, is looked at in `for_saving`.
                     if crate::formats::translated(&p.path) || crate::formats::target_kind(&path, &p.path).is_some() { v.held_bytes()? } else { v.bytes()? }
@@ -498,6 +562,10 @@ impl App {
                 p.warnings.retain(|a| a != document::edit::DAMAGED);
                 p.mark_saved();
                 let id = p.id;
+                self.shared.files.own_rtf.retain(|i| *i != id);
+                if ext == "rtf" {
+                    self.shared.files.own_rtf.push(id);
+                }
                 self.forget_copy(id);
                 self.summary = None;
                 if crate::embedded::is_child(&path) {

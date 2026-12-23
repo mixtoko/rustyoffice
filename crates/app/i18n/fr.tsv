@@ -4676,6 +4676,8 @@ Celdas enteras	Cellules entières
 En las fórmulas	Dans les formules
 Celdas enteras o en las fórmulas	Cellules entières ou dans les formules
 relleno::Patrón	Motif
+no hay celdas ni una tabla en el portapapeles	il n'y a ni cellules ni tableau dans le presse-papiers
+Pegar como hoja incrustada	Coller comme feuille incorporée
 Ver las filas de este valor	Afficher les lignes de cette valeur
 Fondo de los datos	Fond de la zone de données
 Mostrar en la leyenda	Afficher dans la légende
@@ -4696,3 +4698,5 @@ La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribi
 La de cada hoja	Celle de chaque feuille
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice a ce fichier ouvert ({}) : en attendant, il n’est pas enregistré automatiquement
 No se ha guardado: elige otra vez la contraseña	Non enregistré : choisissez à nouveau le mot de passe
+«{}» no guardará todo lo que tiene el documento	« {} » ne conservera pas tout le contenu du document
+Imprimir los comentarios al final	Imprimer les commentaires à la fin

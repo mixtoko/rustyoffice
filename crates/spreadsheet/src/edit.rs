@@ -734,10 +734,14 @@ impl Editor {
         if let Some(e) = crate::error_index(s) {
             return Ok((Content::from_value(Value::Error(e as u8)), None));
         }
+        if let Some((v, code)) = input::fraction(s) {
+            return Ok((Content::from_value(Value::Num(v)), fmt.is_general().then_some(code.into())));
+        }
         // In a percentage cell, «5» is 5 %.
         if let Some((v, k)) = input::number(s, crate::eval::today(l.f1904), l.f1904) {
             use input::Class::*;
             let code = match k {
+                Number if s.contains(['e', 'E']) => "0.00E+00",
                 Number => "",
                 Percent(0) => "0%",
                 Percent(_) => "0.00%",
@@ -753,6 +757,9 @@ impl Editor {
                 Date => "dd/mm/yyyy",
                 DayMonth => "d-mmm",
                 MonthYear => "mmm-yy",
+                // More than a day is not started again: «25:00».
+                Hour(false) if v >= 1. => "[h]:mm",
+                Hour(true) if v >= 1. => "[h]:mm:ss",
                 Hour(false) => "h:mm",
                 Hour(true) => "h:mm:ss",
                 DateTime => "dd/mm/yyyy h:mm",
@@ -761,6 +768,20 @@ impl Editor {
             return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code.into())));
         }
         txt(t)
+    }
+    /// What is typed with a sign first may be a formula without its `=`: `+A1*2`, `-(3+4)`. A
+    /// number, a date, a telephone with its spaces or a word after a dash are not.
+    pub fn is_signed_formula(l: &Workbook, i: usize, (f, c): (u32, u32), t: &str) -> bool {
+        let t = t.trim();
+        if !t.starts_with(['+', '-']) || l.csv || l.styles.format(l.sheets[i].style(f, c)).is_text() || input::number(t, crate::eval::today(l.f1904), l.f1904).is_some() || input::fraction(t).is_some() {
+            return false;
+        }
+        let Ok(x) = functions::from_local_with(t, &|n| l.defined(n)) else { return false };
+        let v = functions::tokens(&x);
+        v.iter().enumerate().all(|(k, x)| match x {
+            functions::Token::Ident(n) => n.ends_with('!') || functions::ref_a1(n).is_some() || matches!(n.as_ref(), "TRUE" | "FALSE") || l.defined(n) || v.get(k + 1) == Some(&functions::Token::Op("(".into())),
+            _ => true,
+        })
     }
     /// Writes texts as if the user typed them.
     pub fn write(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, String)>) -> R<()> {
@@ -924,7 +945,14 @@ impl Editor {
         if what.sheet == i && h.tables.iter().any(|t| !crate::areas::inside(t.range, o) && (crate::areas::intersect(t.range, o).is_some_and(|x| x.f0 == t.range.f0) || crate::areas::inside(t.range, dest))) {
             return Err("Rompería una tabla: esta operación no se puede hacer aquí".into());
         }
-        let name = l.sheets[what.sheet].name.clone();
+        let away = what.sheet != i;
+        let from = &l.sheets[what.sheet];
+        if away && from.tables.iter().any(|t| crate::areas::intersect(t.range, o).is_some_and(|x| x.f0 == t.range.f0)) {
+            return Err("Rompería una tabla: esta operación no se puede hacer aquí".into());
+        }
+        let name = from.name.clone();
+        let op = |own| if away { crate::structure::Op::Send { de: o, df, dc, to: h.name.clone(), own } } else { crate::structure::Op::Move { de: o, df, dc, areas: !self.is_csv() } };
+        let (mine, op) = (op(true), op(false));
         let mut all: Vec<(usize, Vec<_>)> = vec![];
         for (j, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
@@ -932,10 +960,7 @@ impl Editor {
                 if j == what.sheet && o.contains(f, c) || j == i && dest.contains(f, c) {
                     continue;
                 }
-                let Some(n) = h.formula(f, c).and_then(|t| crate::structure::move_refs(&t, j == what.sheet, &name, o, df, dc)) else { continue };
-                if what.sheet != i {
-                    return Err("Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja".into());
-                }
+                let Some(n) = h.formula(f, c).and_then(|t| crate::structure::fix(&t, j == what.sheet, &name, &op)) else { continue };
                 let x = Content::rewritten(n);
                 match all.last_mut().filter(|t| t.0 == j) {
                     Some(t) => t.1.push((f, c, Some(x), None)),
@@ -945,10 +970,7 @@ impl Editor {
         }
         for x in &mut v {
             if let Some(t) = x.2.as_ref().and_then(|x| x.formula.clone()) {
-                if what.sheet != i && crate::structure::move_refs(&t, true, &name, Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }, 0, 0).is_some() {
-                    return Err("Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas".into());
-                }
-                let n = crate::structure::move_refs(&t, true, &name, o, df, dc).unwrap_or(t);
+                let n = crate::structure::fix(&t, true, &name, &mine).unwrap_or(t);
                 let array = x.2.as_ref().map_or(Fills::One, |x| x.array);
                 x.2 = Some(Content { formula: Some(n), array, ..Content::empty() });
             }
@@ -956,25 +978,32 @@ impl Editor {
         let origin: Vec<_> = l.sheets[what.sheet].in_range(o).filter(|(f, c)| !(what.sheet == i && dest.contains(*f, c.col as u32))).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
         all.push((what.sheet, origin));
         all.push((i, v));
-        let op = crate::structure::Op::Move { de: o, df, dc, areas: what.sheet == i && !self.is_csv() };
-        if what.sheet == i {
+        if !away {
             self.moved_cells(l, i, &op, all, dest, dest)?;
             return Ok(dest);
         }
-        if self.is_used(l, what.sheet, &op)? {
-            return Err("Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja".into());
-        }
-        if !brings.is_empty() {
-            self.whole(l, (i, dest), |s, l| {
-                s.change_unrecorded(l, all)?;
-                Arc::make_mut(&mut l.sheets[what.sheet]).merged.retain(|m| !crate::areas::inside(*m, o));
-                s.k[what.sheet].merged = true;
-                s.merge_pasted(l, i, dest, brings)
-            })?;
+        let used = self.is_used(l, what.sheet, &op)?;
+        let extras = (!what.notes.is_empty(), !what.rules.is_empty());
+        if !used && brings.is_empty() && extras == (false, false) {
+            let photos = self.change_unrecorded(l, all)?;
+            self.record_cells(photos, (i, dest));
             return Ok(dest);
         }
-        let photos = self.change_unrecorded(l, all)?;
-        self.record_cells(photos, (i, dest));
+        self.whole(l, (i, dest), |s, l| {
+            s.change_unrecorded(l, all)?;
+            if !brings.is_empty() {
+                Arc::make_mut(&mut l.sheets[what.sheet]).merged.retain(|m| !crate::areas::inside(*m, o));
+                s.k[what.sheet].merged = true;
+                s.merge_pasted(l, i, dest, brings)?;
+            }
+            // Notes and rules go too, before what they name is fixed.
+            s.bring(l, i, dest, what, false, extras)?;
+            s.unrecorded(|s| {
+                what.notes.iter().try_for_each(|(f, c, _)| s.set_comment(l, what.sheet, (o.f0 + f, o.c0 + c), None))?;
+                if extras.1 { s.validate(l, what.sheet, o, None) } else { Ok(()) }
+            })?;
+            if used { s.carry(l, what.sheet, &op, dest) } else { Ok(()) }
+        })?;
         Ok(dest)
     }
     /// Merged cells that arrive with what is pasted: they replace the ones there were.
@@ -1476,7 +1505,7 @@ impl Editor {
             return Ok((b, t));
         }
         self.dump(l)?;
-        self.open_on(l.active)?;
+        self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
@@ -1511,6 +1540,10 @@ impl Editor {
     /// The CSV that is on disk, for a workbook that was one (a recovered copy).
     pub fn set_csv(&mut self, b: Vec<u8>, tabs: bool) {
         self.from_csv = Some(csv::Origin::new(b, tabs));
+        // The sheet that goes in it, wherever it is moved to.
+        if !self.parts.contains(&self.fresh_part) {
+            self.fresh_part = self.parts.first().cloned().unwrap_or_default();
+        }
     }
     pub fn was_csv(&self) -> bool {
         self.from_csv.is_some()
@@ -1525,7 +1558,10 @@ impl Editor {
             v.push("las fórmulas se guardan como valores");
         }
         let dressed = |e: &crate::styles::Style| e.font != 0 || e.fill.is_some() || e.border != 0;
-        if self.package.names().count() > self.plain_parts || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
+        // Any workbook has these; more than them is a chart, a picture, a comment...
+        let common = |n: &str| ["[content_types].xml", "_rels/", "docprops/", "xl/workbook.xml", "xl/_rels/", "xl/worksheets/sheet", "xl/styles.xml", "xl/theme/", "xl/sharedstrings.xml", "xl/calcchain.xml"].iter().any(|p| n.starts_with(p));
+        let more = if self.plain_parts > 0 { self.package.names().count() > self.plain_parts } else { self.package.names().any(|n| !common(n)) };
+        if more || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
             v.push("los formatos y los gráficos no se guardan");
         }
         if l.sheets.iter().any(|h| !h.merged.is_empty() || !h.validations.is_empty() || !h.conditional.is_empty()) {

@@ -10,6 +10,7 @@ pub mod logos;
 pub mod controls;
 mod controls_edit;
 mod controls_move;
+mod embedded_edit;
 pub mod catalog;
 mod help;
 pub mod wizard;
@@ -654,6 +655,8 @@ pub struct Print {
     pub headings: bool,
     /// Pages go to the right first, and then down.
     pub across: bool,
+    /// The comments of the cells, in pages of their own after those of the sheet.
+    pub comments: bool,
     pub centered: (bool, bool),
     /// Header and footer text, with Excel's codes.
     pub header: String,
@@ -697,7 +700,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -742,6 +745,9 @@ pub struct Workbook {
     /// Other workbooks that the formulas read.
     pub books: Arc<books::Books>,
 }
+
+/// The warning of a workbook that an earlier version left with something that others do not read.
+pub const DAMAGED: &str = "este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo";
 
 #[derive(Clone, Debug)]
 pub struct CellText {

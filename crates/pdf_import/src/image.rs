@@ -291,11 +291,10 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
             None => match d.get(b"Mask").map(|x| f.resolve(x)).as_deref() {
                 Some(Obj::Array(a)) => {
                     // Colour-key masking, on the samples before decoding.
-                    let ranges: Vec<i64> = a.iter().filter_map(|x| x.as_i64()).collect();
-                    let index = matches!(space, Space::Indexed { .. });
+                    // Of those of 16 bits only the high half is kept.
+                    let ranges: Vec<i64> = a.iter().filter_map(|x| x.as_i64()).map(|v| if bpc == 16 { v >> 8 } else { v }).collect();
                     unpack(&data, w, h, comps, bpc, true).filter(|_| ranges.len() >= 2 * comps).map(|raw| {
-                        let scale = |v: u8| if bpc < 8 && !index { v as i64 } else { v as i64 };
-                        raw.chunks_exact(comps).map(|p| if p.iter().enumerate().all(|(k, v)| (ranges[2 * k]..=ranges[2 * k + 1]).contains(&scale(*v))) { 0 } else { 255 }).collect()
+                        raw.chunks_exact(comps).map(|p| if p.iter().enumerate().all(|(k, v)| (ranges[2 * k]..=ranges[2 * k + 1]).contains(&(*v as i64))) { 0 } else { 255 }).collect()
                     })
                 }
                 _ => None,

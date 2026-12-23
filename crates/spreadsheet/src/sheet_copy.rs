@@ -10,11 +10,11 @@ use std::collections::HashMap;
 
 /// Parts that belong to a single one, by the kind of the relationship.
 const OWN: &[&str] = &[
-    "drawing", "vmlDrawing", "comments", "chart", "chartEx", "chartStyle", "chartColorStyle", "themeOverride", "chartUserShapes", "package", "printerSettings",
+    "drawing", "vmlDrawing", "comments", "chart", "chartEx", "chartStyle", "chartColorStyle", "themeOverride", "chartUserShapes", "package", "oleObject", "printerSettings",
     "diagramData", "diagramLayout", "diagramQuickStyle", "diagramColors", "diagramDrawing",
 ];
 /// Relationships of the sheet that its copy keeps.
-pub(crate) const OF_SHEET: &[&str] = &["drawing", "vmlDrawing", "comments", "image", "printerSettings"];
+pub(crate) const OF_SHEET: &[&str] = &["drawing", "vmlDrawing", "comments", "image", "package", "oleObject", "printerSettings"];
 /// A chart hangs from a drawing, and its data from the chart: no more is needed.
 const DEPTH: usize = 6;
 
