@@ -16,6 +16,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
+  file, and a new sheet could get those of the old one. Undoing brings everything back.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
