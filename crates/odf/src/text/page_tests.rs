@@ -200,3 +200,24 @@ fn names_of_page_styles() {
     q.set("word/document.xml", x.into_bytes());
     assert_eq!(names(&crate::text::from_docx(&q.write().unwrap()).unwrap().bytes)[2], "style:name=\"Resto_20_3\" style:display-name=\"Resto 3\"");
 }
+
+#[test]
+fn overlines_round_trip() {
+    use document::edit::{CharFormat, TextPos};
+    use document::Underline;
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "abcd", &[]).unwrap();
+    let lines = [(Underline::Simple, None), (Underline::Double, Some(0xFF0000)), (Underline::Wave, None), (Underline::Dashed, Some(0x0000FF))];
+    let at = |i: usize| TextPos { p: s.0.p, i: i as u32 };
+    for (i, l) in lines.iter().enumerate() {
+        e.format_value((at(i), at(i + 1)), &[CharFormat::Overline(Some(*l))]).unwrap();
+    }
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let x = part(&o.bytes, "content.xml");
+    assert!(x.contains("style:text-overline-style=\"solid\" style:text-overline-type=\"double\"") && x.contains("style:text-overline-color=\"#FF0000\""), "{x}");
+    let d = open(&to_docx(&o.bytes).unwrap().bytes);
+    let mut v = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|c| c.prop.overline)));
+    assert_eq!(v, lines.map(Some));
+}

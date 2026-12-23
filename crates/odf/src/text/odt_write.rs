@@ -254,17 +254,29 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Pages first: their headers use the automatic styles of styles.xml.
     let mut pages = String::new();
     let mut master_pages = String::new();
-    for s in &d.sections {
-        e.master_page_of(&s.page, &mut pages, &mut master_pages);
+    // Columns of only a part of the page go in a section, and not in the page.
+    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
+    let page_of = |i: usize| {
+        let mut p = d.sections[i].page.clone();
+        if part_of_page(i) {
+            (p.columns, p.col_separator, p.col_widths) = (1, false, vec![]);
+        }
+        if p.columns <= 1 {
+            p.column_gap = Page::default().column_gap;
+        }
+        p
+    };
+    for i in 0..d.sections.len() {
+        e.master_page_of(&page_of(i), &mut pages, &mut master_pages);
     }
     let mut body = String::with_capacity(1 << 16);
     let mut open: Vec<ooxml::named_section::NamedSection> = vec![];
     for (i, s) in d.sections.iter().enumerate() {
         if i == 0 || !s.continuous {
-            let m = e.master_page_of(&s.page, &mut pages, &mut master_pages);
+            let m = e.master_page_of(&page_of(i), &mut pages, &mut master_pages);
             e.master_page = Some((m, s.page.page_num_start));
         }
-        let columns = s.continuous && s.page.columns > 1;
+        let columns = part_of_page(i);
         // With columns it is a section of its own: a named one that crosses it is cut in two.
         let whole = super::named_sections::whole(&s.blocks).filter(|_| columns);
         let after = super::named_sections::left_open(&open, &s.blocks);
@@ -1134,14 +1146,15 @@ impl OdtWriter<'_> {
     }
 
     /// A mail merge field. LibreOffice needs a database and a table, even if made up.
-    fn merge_field(&self, f: &Field, o: &mut String) {
+    fn merge_field(&self, f: &Field, shown: &str, o: &mut String) {
         let m = self.d.merge_source.clone().unwrap_or_default();
-        let (base, table) = super::user_fields::source_names(&m);
-        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(&table));
+        let (base, table) = super::user_fields::source_names(self.d);
+        let kind = self.d.merge_database.as_ref().filter(|_| self.d.merge_source.is_none()).map_or("table", |b| &b[2]);
+        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"{}\"", xml_escape(&base), xml_escape(&table), xml_escape(kind));
         match f {
             Field::Merge(n) => {
                 let source = if m.url.is_empty() { String::new() } else { format!("<form:connection-resource xlink:href=\"{}\"/>", xml_escape(&m.url)) };
-                let _ = write!(o, "<text:database-display {at} text:column-name=\"{0}\">{source}«{0}»</text:database-display>", xml_escape(n));
+                let _ = write!(o, "<text:database-display {at} text:column-name=\"{}\">{source}{}</text:database-display>", xml_escape(n), xml_escape(shown));
             }
             _ => {
                 let _ = write!(o, "<text:database-next {at} text:condition=\"ooow:TRUE\"/>");
@@ -1221,12 +1234,12 @@ impl OdtWriter<'_> {
                     }
                     None => text(o, t, &mut spacing),
                 },
-                Ins::Field { field: field @ (Field::Merge(_) | Field::Next), pc, .. } => {
+                Ins::Field { field: field @ (Field::Merge(_) | Field::Next), text, pc } => {
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
-                    self.merge_field(field, o);
+                    self.merge_field(field, text, o);
                     if s.is_some() {
                         o.push_str("</text:span>");
                     }

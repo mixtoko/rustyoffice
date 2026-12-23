@@ -56,7 +56,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     // The package gives names in lower case.
-    let macros = q.names().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
+    let macros = q.names().any(crate::macros::is_macro);
     let template = q.exists("mimetype") && q.part("mimetype").is_ok_and(|m| m.trim_ascii().ends_with(b"-template"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
@@ -89,7 +89,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
-        l.doc.warn("Las macros no se ejecutan ni se conservan al guardar.");
+        l.doc.warn(crate::macros::NOTICE);
     }
     Ok(l.doc)
 }
@@ -188,6 +188,8 @@ struct Reader<'a> {
     loose: Vec<Ins>,
     sections: Vec<Section>,
     page: Page,
+    /// The columns of the section of the text being read, and how many they are.
+    columns: Option<(&'a E, u32)>,
     size_cache: HashMap<String, f32>,
     cells: usize,
     /// Tables inside cells: their widths in percent are not of the page.
@@ -291,6 +293,7 @@ impl<'a> Reader<'a> {
             loose: vec![],
             sections: vec![],
             page: Page::default(),
+            columns: None,
             size_cache: HashMap::new(),
             cells: 0,
             in_cell: 0,
@@ -549,10 +552,14 @@ impl<'a> Reader<'a> {
         c.size = a("fo:font-size").and_then(|s| size(s, base));
         c.bold = a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600));
         c.italic = a("fo:font-style").map(|s| s == "italic" || s == "oblique");
-        c.underline = super::looks::odf_underline(t);
+        c.underline = super::looks::odf_line(t, "underline");
+        c.overline = super::looks::odf_line(t, "overline");
         super::looks::from_odf(t, &mut c);
         if let Some(u) = a("style:text-underline-color").filter(|_| c.underline.is_some_and(|u| u != Sub::No)) {
             c.underline_color = hex(u);
+        }
+        if let Some(u) = a("style:text-overline-color").filter(|_| c.overline.is_some_and(|u| u != Sub::No)) {
+            c.overline_color = hex(u);
         }
         if let Some(s) = a("style:text-line-through-style") {
             c.strike = Some(if s == "none" { 0 } else if a("style:text-line-through-type") == Some("double") { 2 } else { 1 });
@@ -950,8 +957,25 @@ impl<'a> Reader<'a> {
             let props = est.and_then(|e| e.child(if family == "table" { "style:table-properties" } else { "style:paragraph-properties" }));
             p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0 || self.page_zero);
             self.page = p.clone();
+            let p = self.in_columns(p);
             self.cut(p, false);
         }
+    }
+    /// A page with the columns of the section of the text that is being read.
+    fn in_columns(&self, mut p: Page) -> Page {
+        if let Some((x, n)) = self.columns {
+            p.columns = n;
+            p.col_widths = super::typography::odt_columns(x, p.text_width());
+            p.column_gap = x.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);
+            p.col_separator = has_separator(x);
+        }
+        p
+    }
+    /// The columns begin or end, on the same page.
+    fn cut_columns(&mut self) {
+        let mut p = self.in_columns(self.page.clone());
+        (p.page_num_start, p.side) = (None, None);
+        self.cut(p, true);
     }
 
     fn in_body(&mut self, c: &'a E) {
@@ -966,17 +990,12 @@ impl<'a> Reader<'a> {
                     .attr("text:style-name")
                     .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
                     .and_then(|s| s.path(&["style:section-properties", "style:columns"]))
-                    .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16), x.attr("fo:column-gap").and_then(length)));
-                let multi = cols.is_some_and(|c| c.1 > 1);
-                if multi {
-                    let mut p = self.page.clone();
-                    (p.page_num_start, p.side) = (None, None);
-                    let (x, n, g) = cols.unwrap();
-                    p.columns = n;
-                    p.col_widths = super::typography::odt_columns(x, p.text_width());
-                    p.column_gap = g.unwrap_or(p.column_gap);
-                    p.col_separator = has_separator(x);
-                    self.cut(p, true);
+                    .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16)))
+                    .filter(|c| c.1 > 1);
+                let outside = self.columns;
+                if cols.is_some() {
+                    self.columns = cols;
+                    self.cut_columns();
                 }
                 let named = super::named_sections::from_odt(c, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
@@ -990,10 +1009,9 @@ impl<'a> Reader<'a> {
                     self.set(vec![Block::P(Paragraph { ins, ..Default::default() })]);
                 }
                 self.set(name.into_iter().map(Block::Close).collect());
-                if multi {
-                    let mut p = self.page.clone();
-                    (p.page_num_start, p.side) = (None, None);
-                    self.cut(p, true);
+                if cols.is_some() {
+                    self.columns = outside;
+                    self.cut_columns();
                 }
             }
             "text:list" => {
@@ -1499,8 +1517,12 @@ impl<'a> Reader<'a> {
                         let sheet = if csv { "" } else { x.attr("text:table-name").unwrap_or("") };
                         self.doc.merge_source = Some(MergeSource { url: u.to_string(), sheet: sheet.to_string() });
                     }
-                    // Shown as in Word, and not as LibreOffice does (<Name>).
-                    let text = format!("«{n}»");
+                    if self.doc.merge_database.is_none() {
+                        let get = |k: &str| x.attr(k).unwrap_or_default().to_string();
+                        self.doc.merge_database = Some([get("text:database-name"), get("text:table-name"), x.attr("text:table-type").unwrap_or("table").to_string()]).filter(|b| !b[0].is_empty());
+                    }
+                    // Its value, if it has one. The name is shown as in Word, and not as LibreOffice does (<Name>).
+                    let text = Some(x.text()).filter(|t| !t.trim().is_empty() && *t != format!("<{n}>")).unwrap_or_else(|| format!("«{n}»"));
                     o.push(Ins::Field { field: Field::Merge(n), text, pc: ctx.pc.clone() });
                 }
                 None => self.inline(x, ctx, o, spacing),

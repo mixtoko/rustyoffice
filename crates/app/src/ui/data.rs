@@ -49,6 +49,10 @@ pub(super) enum DataAction {
     /// Fixed width: a column starts, or no longer does, at that letter of the line.
     CsvCut(u16),
     CsvOutput,
+    /// Reading it in another way, from the band over the sheet; the second one, knowing what is lost.
+    CsvChange,
+    CsvReread,
+    CsvBandClosed,
     // Tools.
     GoalSeek,
     Statistics,
@@ -110,6 +114,9 @@ impl App {
             DataAction::ImportCsv => return self.request_csv(),
             DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
             DataAction::CsvOutput => self.output_options(),
+            DataAction::CsvChange => self.change_csv(),
+            DataAction::CsvReread => self.reread_csv(),
+            DataAction::CsvBandClosed => self.close_csv_band(),
             DataAction::GoalSeek => self.open_goal_seek(),
             DataAction::Statistics => self.statistics(),
             DataAction::Tool(t) => self.data_tool(t),
@@ -120,7 +127,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {

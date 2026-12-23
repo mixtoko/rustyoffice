@@ -230,6 +230,7 @@ impl L<'_, '_> {
             self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
+            self.doc.merge_database = s.attr("ro:database").map(|b| [b.to_string(), s.attr("ro:table").unwrap_or_default().to_string(), s.attr("ro:table-type").unwrap_or("table").to_string()]);
             if s.child("w:docVars").is_some() {
                 self.doc.variables = self.of_kind("settings").and_then(|p| self.q.xml(&p).ok()).map(|n| ooxml::custom::variables(&n)).unwrap_or_default();
             }
@@ -457,6 +458,10 @@ impl L<'_, '_> {
                 "w:u" => {
                     c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
                     c.underline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")))
+                }
+                "ro:overline" => {
+                    c.overline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")));
+                    c.overline_color = x.attr("w:color").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
                 }
                 "w:vertAlign" => {
                     c.vertical = Some(match x.attr("w:val") {

@@ -306,7 +306,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	Els diagrames SmartArt 
 El documento está anidado demasiado hondo.	El document està imbricat massa a fons.
 El documento es demasiado grande.	El document és massa gran.
 No es un documento de texto ODF.	No és un document de text ODF.
-Las macros no se ejecutan ni se conservan al guardar.	Les macros no s'executen ni es conserven en guardar.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Les macros no s'executen, i només es conserven en desar en el mateix format d'OpenDocument.
+Las macros no se han podido conservar.	No s'han pogut conservar les macros.
 Los índices se ven como texto: no se actualizan.	Els índexs es veuen com a text: no s'actualitzen.
 Las formas de dibujo no se ven.	Les formes de dibuix no es veuen.
 Los objetos incrustados se ven como imagen fija.	Els objectes incrustats es veuen com a imatge fixa.
@@ -1066,6 +1067,9 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	la selecció només agafa una part d'una secció amb nom: selecciona-la sencera
+las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
+la tabla es demasiado grande	la taula és massa gran
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
 Un campo calculado solo puede ir en los valores	Un camp calculat només pot anar als valors
 Escribe el nombre del campo	Escriu el nom del camp

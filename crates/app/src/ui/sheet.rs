@@ -690,6 +690,7 @@ impl App {
                 let v = self.sheet_view()?;
                 v.reveal_object(i);
                 v.selected = Some(i);
+                self.tell_repeated_slices(i);
             }
             Action::RemoveObject => {
                 let i = self.sheet_view()?.selected?;

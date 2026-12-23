@@ -606,7 +606,7 @@ fn relate(q: &mut ooxml::Package, from: &str, a: &str, kind: &str) -> R<String> 
         q.set(&r, format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>").into_bytes());
     }
     edit(q, &r, |x| {
-        let used: BTreeSet<String> = x.root.elems().filter_map(|e| e.attr("Id")).collect();
+        let used = ooxml::parts::used_ids(&x.root);
         let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
         let pre = x.root.prefix().to_string();
         let mut e = x.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });

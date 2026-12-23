@@ -390,7 +390,11 @@ impl DocxWriter<'_> {
     }
 
     fn settings(&self) -> String {
-        let mut o = format!("{X}<w:settings {NAMESPACES}>");
+        let database = match (&self.d.merge_database, &self.d.merge_source) {
+            (Some([base, table, kind]), None) => format!(" ro:database=\"{}\" ro:table=\"{}\" ro:table-type=\"{}\"", xml_escape(base), xml_escape(table), xml_escape(kind)),
+            _ => String::new(),
+        };
+        let mut o = format!("{X}<w:settings {NAMESPACES}{database}>");
         if page_color(self.d).is_some() {
             o.push_str("<w:displayBackgroundShape/>");
         }
@@ -1463,6 +1467,10 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
             Some(k) => write!(o, "<w:u w:val=\"{v}\" w:color=\"{}\"/>", xml_escape(k)),
             None => write!(o, "<w:u w:val=\"{v}\"/>"),
         };
+    }
+    if let Some(u) = c.overline {
+        let color = c.overline_color.as_deref().filter(|k| *k != "auto").map(|k| format!(" w:color=\"{}\"", xml_escape(k))).unwrap_or_default();
+        let _ = write!(o, "<ro:overline xmlns:ro=\"{}\" w:val=\"{}\"{color}/>", ooxml::chart::ODF_URI, super::looks::underline_word(u));
     }
     if let Some(b) = &c.border {
         o.push_str(&border("bdr", b.as_ref()));

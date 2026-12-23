@@ -306,7 +306,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	Les diagrammes SmartArt
 El documento está anidado demasiado hondo.	Le document est trop profondément imbriqué.
 El documento es demasiado grande.	Le document est trop volumineux.
 No es un documento de texto ODF.	Ce n'est pas un document texte ODF.
-Las macros no se ejecutan ni se conservan al guardar.	Les macros ne s'exécutent pas et ne sont pas conservées à l'enregistrement.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Les macros ne s'exécutent pas et ne sont conservées qu'en enregistrant dans le même format OpenDocument.
+Las macros no se han podido conservar.	Les macros n'ont pas pu être conservées.
 Los índices se ven como texto: no se actualizan.	Les index s'affichent comme du texte : ils ne sont pas mis à jour.
 Las formas de dibujo no se ven.	Les formes de dessin ne s'affichent pas.
 Los objetos incrustados se ven como imagen fija.	Les objets incorporés s'affichent sous forme d'images fixes.
@@ -1066,6 +1067,9 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icônes choisies une à une dans une mise en forme conditionnelle sont enregistrées en ODS comme celles de leur jeu.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Les plages autorisées d'une feuille protégée ne sont pas enregistrées en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ce qui est permis dans une feuille protégée n'est enregistré en ODS qu'en partie : ni le tri, ni la mise en forme, ni les plages autorisées.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	la sélection ne prend qu'une partie d'une section nommée : sélectionnez-la en entier
+las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
+la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
 Un campo calculado solo puede ir en los valores	Un champ calculé ne peut aller que dans les valeurs
 Escribe el nombre del campo	Saisissez le nom du champ

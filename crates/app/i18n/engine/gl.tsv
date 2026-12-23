@@ -299,7 +299,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	Os diagramas SmartArt g
 El documento está anidado demasiado hondo.	O documento está aniñado fondo de máis.
 El documento es demasiado grande.	O documento é grande de máis.
 No es un documento de texto ODF.	Non é un documento de texto ODF.
-Las macros no se ejecutan ni se conservan al guardar.	As macros non se executan nin se conservan ao gardar.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	As macros non se executan, e só se conservan ao gardar no mesmo formato de OpenDocument.
+Las macros no se han podido conservar.	Non se puideron conservar as macros.
 Los índices se ven como texto: no se actualizan.	Os índices vense como texto: non se actualizan.
 Las formas de dibujo no se ven.	As formas de debuxo non se ven.
 Los objetos incrustados se ven como imagen fija.	Os obxectos incorporados vense como imaxe fixa.
@@ -1046,6 +1047,9 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse en ODS como as do seu xogo.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos con permiso dunha folla protexida non se gardan en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode facer nunha folla protexida gárdase en ODS só en parte: ordenar, dar formato e os intervalos con permiso non.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	a selección colle só unha parte dunha sección con nome: selecciónaa enteira
+las columnas no van dentro de una tabla: selecciona también texto de fuera	as columnas non van dentro dunha táboa: selecciona tamén texto de fóra
+la tabla es demasiado grande	a táboa é demasiado grande
 las formas dibujadas en las páginas de notas se pierden	as formas debuxadas nas páxinas de notas pérdense
 Un campo calculado solo puede ir en los valores	Un campo calculado só pode ir nos valores
 Escribe el nombre del campo	Escribe o nome do campo

@@ -1,7 +1,7 @@
 //! Adding and changing parts of a package.
-use crate::tree::{Tree, Child};
+use crate::tree::{Child, Elem, Tree};
 use crate::{Error, Package};
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 pub fn edit<T>(q: &mut Package, part: &str, f: impl FnOnce(&mut Tree) -> Result<T, Error>) -> Result<T, Error> {
     let mut a = Tree::read(&q.part(part)?)?;
@@ -12,6 +12,18 @@ pub fn edit<T>(q: &mut Package, part: &str, f: impl FnOnce(&mut Tree) -> Result<
 pub fn rels_path(part: &str) -> String {
     let (d, n) = part.rsplit_once('/').unwrap_or(("", part));
     if d.is_empty() { format!("_rels/{n}.rels") } else { format!("{d}/_rels/{n}.rels") }
+}
+/// The identifiers of a list of relationships, also of the ones that a damaged file has where
+/// they should not be.
+pub fn used_ids(rels: &Elem) -> HashSet<String> {
+    let mut used = HashSet::new();
+    rels.walk(&mut |e| used.extend(e.attr("Id")));
+    used
+}
+/// The next one that is free.
+pub fn free_id(rels: &Elem) -> String {
+    let used = used_ids(rels);
+    (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default()
 }
 /// Says what a part holds.
 pub fn add_type(q: &mut Package, part: &str, content: &str) -> Result<(), Error> {
@@ -38,8 +50,7 @@ pub fn add_relationship(q: &mut Package, from: &str, part: &str, kind: &str) -> 
         q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
     }
     edit(q, &r, |a| {
-        let used: BTreeSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
-        let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
+        let id = free_id(&a.root);
         let pre = a.root.prefix().to_string();
         let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
         e.set_attr("Id", &id);

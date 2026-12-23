@@ -416,6 +416,9 @@ impl Tree {
                 };
                 if let Some(e) = closed {
                     match stack.last_mut() {
+                        // The lists of a package inside of themselves, as damaged files have: they
+                        // are one, for whoever looks in them and for whoever adds to them.
+                        Some(p) if p.name == e.name && (p.is("Relationships") || p.is("Types")) => p.children.extend(e.children),
                         Some(p) => {
                             // Most have only one, and a vector starts with room for four.
                             if p.children.is_empty() {
@@ -554,6 +557,16 @@ fn utf16(b: &[u8], f: fn([u8; 2]) -> u16) -> String {
 mod tests {
     use super::*;
     const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:a xmlns:w=\"u\" r:id='a\"b'><w:b  w:v=\"1 &gt; 0\"/> x&amp;y <!-- c --><![CDATA[<z>]]><w:c><d/></w:c></w:a>";
+    #[test]
+    fn lists_of_a_package_inside_of_themselves() {
+        let one = |s: &str| String::from_utf8(Tree::read(s.as_bytes()).unwrap().write()).unwrap();
+        assert_eq!(one("<Types><Types x='1'><Types><Default/></Types><Override/></Types><Default/></Types>"), "<Types><Default/><Override/><Default/></Types>");
+        assert_eq!(one("<r:Relationships><r:Relationships/><r:Relationship/></r:Relationships>"), "<r:Relationships><r:Relationship/></r:Relationships>");
+        // Anything else is as it was.
+        for s in ["<p><p><r/></p></p>", "<Types><Default><Types/></Default></Types>"] {
+            assert_eq!(one(s), s);
+        }
+    }
     #[test]
     fn lossless() {
         let a = Tree::read(X.as_bytes()).unwrap();

@@ -722,7 +722,31 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
     v.extend(sections().into_iter().chain(frames()).filter_map(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
+    v.extend(macros());
     v
+}
+
+/// A text and a sheet with macros, called by the document, by a sheet and by a shape.
+fn macros() -> Vec<Vec<u8>> {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:dom=\"http://www.w3.org/2001/xml-events\" office:version=\"1.3\"";
+    let on = |e: &str| format!("<office:event-listeners><script:event-listener script:language=\"ooo:script\" script:event-name=\"dom:{e}\" xlink:href=\"vnd.sun.star.script:Standard.M.Main?language=Basic&amp;location=document\" xlink:type=\"simple\"/></office:event-listeners>");
+    let shape = format!("<draw:rect draw:name=\"R\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"3cm\" svg:height=\"2cm\"><svg:title>t</svg:title>{}</draw:rect>", on("click"));
+    let sheet = format!("<office:spreadsheet><table:table table:name=\"A &amp; B\">{}<table:shapes>{shape}</table:shapes><table:table-row><table:table-cell office:value-type=\"string\"><text:p>x</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>", on("select"));
+    let module = "<!DOCTYPE script:module PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"module.dtd\"><script:module xmlns:script=\"http://openoffice.org/2000/script\" script:name=\"M\" script:language=\"StarBasic\">Sub Main&#10;End Sub</script:module>";
+    [("text", format!("<office:text><text:p>x{shape}</text:p></office:text>")), ("spreadsheet", sheet)]
+        .map(|(kind, body)| {
+            let kind = format!("application/vnd.oasis.opendocument.{kind}");
+            let entry = |p: &str, t: &str| format!("<manifest:file-entry manifest:full-path=\"{p}\" manifest:media-type=\"{t}\"/>");
+            let list = [entry("/", &kind), entry("content.xml", "text/xml"), entry("Basic/Standard/M.xml", "text/xml"), entry("Scripts/python/a.py", "")].concat();
+            z(&[
+                ("mimetype", kind),
+                ("content.xml", format!("{X}<office:document-content {ns}><office:scripts>{}</office:scripts><office:body>{body}</office:body></office:document-content>", on("load"))),
+                ("Basic/Standard/M.xml", format!("{X}{module}")),
+                ("Scripts/python/a.py", "print()".into()),
+                ("META-INF/manifest.xml", format!("{X}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">{list}</manifest:manifest>")),
+            ])
+        })
+        .into()
 }
 
 /// Frames of Word (of several paragraphs, as wide as their text, of the bottom of the page), user
@@ -1240,5 +1264,10 @@ mod tests {
         assert_eq!(o.len(), 2);
         assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));
         assert!(has(&pivot_chart().unwrap(), "pivotSource"));
+        let [text, sheet] = &macros()[..] else { panic!("two files with macros") };
+        let text = odf::macros::carry(std::io::Cursor::new(text), &odf::text::from_docx(&odf::text::to_docx(text).unwrap().bytes).unwrap().bytes).unwrap().bytes;
+        let sheet = odf::macros::carry(std::io::Cursor::new(sheet), &odf::sheets::from_xlsx(&odf::sheets::to_xlsx(sheet).unwrap().bytes).unwrap().bytes).unwrap().bytes;
+        assert!(has(&text, "dom:load") && has(&text, "dom:click") && has(&text, "Sub Main"));
+        assert!(has(&sheet, "dom:load") && has(&sheet, "dom:select") && has(&sheet, "print()"));
     }
 }

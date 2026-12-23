@@ -4063,6 +4063,16 @@ tecla::Espacio	Spatie
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
+Apellidos	Achternaam
+Código postal	Postcode
+Elegir archivo…	Bestand kiezen…
+Insertar un campo…	Veld invoegen…
+País	Land
+Provincia	Provincie
+Copiar la dirección del enlace	Linkadres kopiëren
+Insertar leyenda…	Bijschrift invoegen…
+Color de fondo de la celda…	Achtergrondkleur van de cel…
+Sombreado: otro color…	Arcering: andere kleur…
 Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Sleep het op zijn plaats en klik ernaast om het te gebruiken
 Barra de desplazamiento	Schuifbalk
 Botón de opción	Keuzerondje
@@ -4086,6 +4096,25 @@ Opción	Optie
 Usar los controles con el teclado	Besturingselementen met het toetsenbord gebruiken
 vacía: ninguna	leeg: geen
 Insertar control	Besturingselement invoegen
+Más…	Meer…
+Codificación: {}	Codering: {}
+Fechas: {}	Datums: {}
+Hay fechas que parecen {} y se han quedado como texto	Sommige datums lijken {} en zijn tekst gebleven
+Lo que has cambiado en la hoja se pierde.	Wat je in het blad hebt gewijzigd, gaat verloren.
+Puede haber acentos mal leídos	Sommige accenten zijn mogelijk verkeerd gelezen
+Separador: {}	Scheidingsteken: {}
+Todo está en una columna: puede que el separador sea otro	Alles staat in één kolom: het scheidingsteken is misschien een ander
+Volver a leer	Opnieuw lezen
+¿Volver a leer «{}»?	‘{}’ opnieuw lezen?
+Hay conceptos repetidos, cada uno en su porción.	Er zijn herhaalde categorieën, elk met een eigen punt.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Er zijn herhaalde categorieën, elk met een eigen punt: maak eerst een draaitabel om ze op te tellen (Gegevens)
+Súmalos antes con una tabla dinámica.	Tel ze eerst op met een draaitabel.
+{}: escribe un número entre 1 y {}	{}: typ een getal tussen 1 en {}
+No se puede volver a leer el archivo: {}	Het bestand kan niet opnieuw worden gelezen: {}
+Insertar tabla a medida…	Tabel op maat invoegen…
+Copiado como imagen	Gekopieerd als afbeelding
+Este objeto no se puede copiar	Dit object kan niet worden gekopieerd
+Este objeto solo se puede copiar como imagen: no se ha cortado	Dit object kan alleen als afbeelding worden gekopieerd: het is niet geknipt
 1 imagen	1 afbeelding
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Iedereen kan de kopie lezen. Een pdf beveilig je met een eigen wachtwoord op het tabblad Beveiliging, bij het exporteren.
 Cualquiera podrá leerlos.	Iedereen kan ze lezen.
@@ -4093,3 +4122,6 @@ Campo calculado…	Berekend veld…
 Campo calculado	Berekend veld
 Cambiar la fórmula…	Formule wijzigen…
 Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Het wordt berekend met de sommen van de andere velden in elke cel van de tabel. Een naam met spaties mag tussen enkele aanhalingstekens staan.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} bestaat al en is een ander soort bestand: het wordt niet overschreven. Eerst komt het document en daarna het resultaat.
+Suprarrayado	Bovenstrepen
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word kent geen bovenstreping en laat die niet zien. In ODT toont LibreOffice die ook.
