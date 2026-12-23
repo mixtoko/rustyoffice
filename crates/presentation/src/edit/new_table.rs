@@ -71,7 +71,8 @@ impl Editor {
                 })
                 .collect();
             format!(
-                "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"Tabla {n}\"/><{p}:cNvGraphicFramePr><{a}:graphicFrameLocks noGrp=\"1\"/></{p}:cNvGraphicFramePr><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><{a}:tbl><{a}:tblPr firstRow=\"1\" bandRow=\"1\"><{a}:tableStyleId>{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}</{a}:tableStyleId></{a}:tblPr><{a}:tblGrid>{grid}</{a}:tblGrid>{rows}</{a}:tbl></{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
+                "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"{} {n}\"/><{p}:cNvGraphicFramePr><{a}:graphicFrameLocks noGrp=\"1\"/></{p}:cNvGraphicFramePr><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><{a}:tbl><{a}:tblPr firstRow=\"1\" bandRow=\"1\"><{a}:tableStyleId>{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}</{a}:tableStyleId></{a}:tblPr><{a}:tblGrid>{grid}</{a}:tblGrid>{rows}</{a}:tbl></{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
+                crate::own_name("Tabla"),
                 emu(c[0]),
                 emu(c[1]),
                 emu(c[2]),

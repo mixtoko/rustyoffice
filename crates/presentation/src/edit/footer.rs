@@ -101,6 +101,7 @@ impl Editor {
                     let mut n = next_cnv(&x.0.root);
                     let mut new_items = vec![];
                     let ph = |kind: &str, name: &str, n: u32, body: String| {
+                        let name = crate::own_name(name);
                         let idx = idx.iter().find(|x| x.0 == kind).and_then(|x| x.1.clone()).map_or(String::new(), |k| format!(" idx=\"{k}\""));
                         let size = if kind == "ftr" { "quarter" } else { "half" };
                         format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/><{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")

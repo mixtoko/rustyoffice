@@ -626,11 +626,11 @@ impl App {
                         Herr::Line => e.insert_line(i, a, b, ["none", "none"], [None, None])?,
                         Herr::Arrow => e.insert_line(i, a, b, ["none", "triangle"], joins)?,
                         Herr::Connector => e.insertar_conector(i, a, b, ["none", "triangle"], joins, connector)?,
-                        Herr::Rect => e.insert_geometry(i, "Rectángulo", "rect", bbox)?,
-                        Herr::Ellipse => e.insert_geometry(i, "Elipse", "ellipse", bbox)?,
+                        Herr::Rect => e.insert_geometry(i, crate::lang::tr("Rectángulo"), "rect", bbox)?,
+                        Herr::Ellipse => e.insert_geometry(i, crate::lang::tr("Elipse"), "ellipse", bbox)?,
                         Herr::Shape => {
                             let (n, g) = forma_lib.unwrap_or(draw_shapes::DEFAULT);
-                            e.insert_geometry(i, n, g, bbox)?
+                            e.insert_geometry(i, crate::lang::tr(n), g, bbox)?
                         }
                         Herr::Text => e.insert_text_box(i, bbox)?,
                         _ => return Ok(()),

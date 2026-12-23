@@ -4,15 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-- **Saving while typing in RustyImpress and RustyDraw** leaves the cursor where it was: what was typed next went to the end of the box.
-- **Connectors of other programs keep their sides** when a shape moves, and those of the shapes that did not move are left alone: moving
-  one box of an organisation chart routed all of them again.
-- In the slides panel and the sorter: undo keeps the slides that were chosen, Ctrl+A chooses them all, Shift with the arrows picks
-  several and Ctrl+Shift with the arrows moves them. Clicking on the slide in view leaves its text and shapes, so Delete does not take
-  one. Undo shows the slide it changes.
-- Ctrl+D while typing in a shape duplicates the shape, not the whole slide.
-- What is left beside the page, or sticks out of it, is seen while editing.
-- In a drawing to scale, the object format dialog (F4) shows and takes the real position and size.
+- What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
+- New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
+  Spanish.
 
 ## [0.5.0-alpha] - 2026-12-23
 

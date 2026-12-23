@@ -35,7 +35,8 @@ FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
 OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
          'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs',
-         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs', 'crates/presentation/src/designs.rs']
+         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs', 'crates/presentation/src/designs.rs',
+         'crates/ooxml/src/own_names.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
