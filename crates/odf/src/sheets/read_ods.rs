@@ -2017,7 +2017,10 @@ impl Ods {
             return;
         }
         let href = |k: &str| m.child(k).and_then(|i| i.attr("href")).map(|s| s.trim_start_matches("./").to_string());
-        let picture = href("image").filter(|p| !p.contains("://"));
+        // A drawing of LibreOffice's own format comes with a copy that others can read.
+        let own = |p: &str| p.to_ascii_lowercase().ends_with(".svm");
+        let image = m.all_items("image").filter_map(|i| i.attr("href")).find(|p| !own(p)).map(|p| p.trim_start_matches("./").to_string());
+        let picture = image.or_else(|| href("image")).filter(|p| !p.contains("://"));
         let content = if let Some(o) = m.child("object") {
             if self.charts.len() >= crate::chart::MAX_CHARTS {
                 self.warning("Hay demasiados gráficos: faltan algunos.");
@@ -2111,7 +2114,7 @@ impl Ods {
     /// Notes a picture of the package to be copied; returns its path in the XLSX.
     fn media_target(&mut self, path: String) -> String {
         let ext: String = path.rsplit(['.', '/']).next().unwrap_or("").to_ascii_lowercase();
-        let ext = if path.contains('.') && (1..=4).contains(&ext.len()) { ext } else { "png".into() };
+        let ext = if path.contains('.') && (1..=4).contains(&ext.len()) && ext.bytes().all(|b| b.is_ascii_alphanumeric()) { ext } else { "png".into() };
         let target = format!("xl/media/imagen{}.{ext}", self.media.len() + 1);
         self.media.push((path, target.clone()));
         target
@@ -2537,6 +2540,13 @@ impl Ods {
             kinds.push_str(&format!("<Override PartName=\"/{path}\" ContentType=\"{kind}\"/>"));
             root.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{rel}\" Target=\"{path}\"/>", root.matches('/').count() + 2));
             set(&mut z, path, x.as_bytes(), true)?;
+        }
+        // Each part needs a type, or Excel calls the workbook damaged.
+        let others: std::collections::BTreeSet<&str> = self.read_images.iter().filter_map(|i| Some(i.0.rsplit_once('.')?.1)).collect();
+        for e in others {
+            if !kinds.contains(&format!("Extension=\"{e}\"")) {
+                kinds.push_str(&format!("<Default Extension=\"{e}\" ContentType=\"image/{e}\"/>"));
+            }
         }
         kinds.push_str("</Types>");
         let workbook = format!(
