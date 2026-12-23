@@ -15,7 +15,7 @@ fn at(p: &Paragraph, a: u32, b: u32) -> Selection {
 fn is_figure(d: &Drawing) -> bool {
     match d {
         Drawing::Image { .. } | Drawing::Chart(_) | Drawing::Group(_) | Drawing::Stub(_) => true,
-        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => is_figure(d),
+        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => is_figure(d),
         Drawing::Art(a) => a.inside.iter().any(|x| is_figure(x)),
         Drawing::Label(l) => !l.watermark,
         _ => false,

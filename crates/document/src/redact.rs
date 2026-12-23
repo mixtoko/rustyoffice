@@ -243,7 +243,7 @@ fn chains_in(d: &Drawing, o: &mut HashSet<u32>) {
             chains_in_blocks(blocks, o);
         }
         Drawing::Group(v) => v.iter().for_each(|x| chains_in(&x.1, o)),
-        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => chains_in(d, o),
+        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => chains_in(d, o),
         Drawing::Art(a) => a.inside.iter().for_each(|d| chains_in(d, o)),
         Drawing::Image { .. } | Drawing::Figure { inside: None, .. } | Drawing::Chart(_) | Drawing::Label(_) | Drawing::Stub(_) | Drawing::Line { .. } => {}
     }
@@ -263,7 +263,7 @@ fn each_drawing(v: &mut [Block], f: &mut dyn FnMut(&mut Drawing)) {
         match d {
             Drawing::Rect { blocks, .. } => each_drawing(blocks, f),
             Drawing::Group(v) => v.iter_mut().for_each(|x| inside(&mut x.1, f)),
-            Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => inside(d, f),
+            Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => inside(d, f),
             Drawing::Art(a) => a.inside.iter_mut().for_each(|d| inside(d, f)),
             _ => {}
         }
@@ -450,7 +450,7 @@ impl Walk {
             Drawing::Image { data, .. } => clean_image(data),
             Drawing::Rect { blocks, .. } => self.blocks(blocks, false, depth + 1),
             Drawing::Group(v) => v.iter_mut().for_each(|x| self.drawing(&mut x.1, depth + 1)),
-            Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => self.drawing(d, depth + 1),
+            Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => self.drawing(d, depth + 1),
             Drawing::Art(a) => {
                 if let Some(art::Fill::Picture(b, _)) = &mut a.fill {
                     clean_image(b);

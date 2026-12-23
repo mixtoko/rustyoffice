@@ -815,6 +815,21 @@ fn a_table_from_margin_to_margin_does_not_leave_the_page() {
     assert!(table("left").0[1] > 1000.);
 }
 
+/// LibreOffice writes only in `styles.xml` the format of a date that a header also has, and of a
+/// formula of a table.
+#[test]
+fn formats_written_only_with_the_headers() {
+    let body = "<text:p>Hoy <text:date style:data-style-name=\"N9\">x</text:date></text:p><table:table table:name=\"T\"><table:table-column/><table:table-row><table:table-cell table:style-name=\"c\" office:value-type=\"float\" office:value=\"3\" table:formula=\"ooow:1+2\"><text:p>3,00</text:p></table:table-cell></table:table-row></table:table>";
+    let autos = "<style:style style:name=\"c\" style:family=\"table-cell\" style:data-style-name=\"N2\"/>";
+    let formats = "<office:automatic-styles><number:date-style style:name=\"N9\"><number:day number:style=\"long\"/><number:text>.</number:text><number:month number:style=\"long\"/></number:date-style><number:number-style style:name=\"N2\"><number:number number:decimal-places=\"2\" number:min-decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style>";
+    let mut q = ooxml::Package::from_bytes(odt("", autos, body, "")).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    assert!(s.contains("<office:automatic-styles>"), "{s}");
+    q.set("styles.xml", s.replacen("<office:automatic-styles>", formats, 1).into_bytes());
+    let doc = part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/document.xml");
+    assert!(doc.contains("dd.MM") && doc.contains("0.00"), "{doc}");
+}
+
 #[test]
 fn what_is_in_a_line_keeps_its_height_over_it() {
     // A line 2 pt tall with its top 20 pt over the letters, one that hangs from them, one in the middle

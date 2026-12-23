@@ -433,8 +433,9 @@ impl App {
                 return r;
             }
         }
-        let generic = l.backdrop == Some(Action::Dialog(dialog::Act::Nothing)) && self.dialog.is_some();
-        let (controls, focus_id) = self.dialog.as_ref().filter(|_| generic).map(|d| d.access_controls()).unwrap_or_default();
+        let shown = self.dialog.as_ref().or_else(|| self.shown_form());
+        let generic = l.backdrop == Some(Action::Dialog(dialog::Act::Nothing)) && shown.is_some();
+        let (controls, focus_id) = shown.filter(|_| generic).map(|d| d.access_controls()).unwrap_or_default();
         let mut used_texts = HashSet::new();
         let mut items: Vec<(Rect, NodeId)> = vec![];
         let mut focus = None;
@@ -533,7 +534,7 @@ impl App {
         items.light_sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
         let mut n = Node::new(Role::Dialog);
         n.set_modal();
-        let name = if generic { self.dialog.as_ref().map(|d| crate::lang::tr(&d.access_title()).to_string()) } else { None };
+        let name = if generic { self.dialog.as_ref().or_else(|| self.shown_form()).map(|d| crate::lang::tr(&d.access_title()).to_string()) } else { None };
         if let Some(s) = name.or_else(|| title.map(|t| plain(&notes.texts[t].s))) {
             n.set_label(s);
         }

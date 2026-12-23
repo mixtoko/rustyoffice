@@ -1777,7 +1777,7 @@ pub(super) const FORMAT_CHANGES: &str = "Los cambios de formato registrados se g
 /// The format of a date.
 fn picture(instr: &str) -> Option<String> {
     let w = ooxml::word_fields::words(instr);
-    w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).cloned()
+    w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).map(|p| ooxml::word_fields::date_picture(p))
 }
 fn field_kind(instr: &str) -> Option<Field> {
     if let Some(f) = instr.trim_start().strip_prefix('=') {

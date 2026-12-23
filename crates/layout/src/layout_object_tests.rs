@@ -74,3 +74,34 @@ fn page_borders_watermark_and_column_line() {
     // One line in the middle of the two columns.
     assert!(p.commands.iter().any(|o| matches!(o, Command::Line { x0, x1, color: 0, .. } if (*x0 - 150.).abs() < 0.01 && x0 == x1)));
 }
+
+#[test]
+fn a_picture_is_mirrored_and_turned_with_its_frame() {
+    use render::{Command, Paint};
+    let picture = || Drawing::Image { data: Arc::new(vec![1, 2, 3]), clip: [0.1, 0., 0., 0.], look: Default::default() };
+    let draw = |d: Drawing| {
+        let mut a = para("", 1);
+        object(&mut a, None, d);
+        let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks: vec![Block::Paragraph(a)], ..Default::default() }], default_tab: 36., ..Default::default() };
+        layout(&d, &mut render::Fonts::default()).remove(0).commands
+    };
+    let matrix = |v: &[Command]| {
+        v.iter().find_map(|c| if let Command::Figure(f) = c { if let Some(Paint::Image { m, clip, .. }) = &f.fill { Some((*m, *clip)) } else { None } } else { None }).unwrap()
+    };
+    let near = |a: [f32; 6], b: [f32; 6]| assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.01), "{a:?} {b:?}");
+    // As it is, it is still the simplest command.
+    let v = draw(picture());
+    let (x, y) = v.iter().find_map(|c| if let Command::Image { x, y, .. } = c { Some((*x, *y)) } else { None }).unwrap();
+    let (m, clip) = matrix(&draw(Drawing::Placed(Box::new(picture()), 0., (true, false))));
+    near(m, [-40., 0., 0., 30., x + 40., y]);
+    assert_eq!(clip, [0.1, 0., 0., 0.]);
+    near(matrix(&draw(Drawing::Placed(Box::new(picture()), 0., (false, true)))).0, [40., 0., 0., -30., x, y + 30.]);
+    // A quarter, over its centre: its left side is above.
+    near(matrix(&draw(Drawing::Placed(Box::new(picture()), 90., (false, false)))).0, [0., 40., -30., 0., x + 35., y - 5.]);
+    // Its frame goes with it.
+    let frame = Drawing::Figure { geometry: "rect".into(), background: None, border: Some((1., 0xFF0000)), inside: Some(Box::new(picture())) };
+    let v = draw(Drawing::Placed(Box::new(frame), 90., (false, false)));
+    let line = v.iter().find_map(|c| if let Command::Figure(f) = c { f.stroke.map(|_| f.contours[0].0.clone()) } else { None }).unwrap();
+    let (a, b) = line.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
+    assert!((b - a - 40.).abs() < 0.01, "{a} {b}");
+}

@@ -126,14 +126,12 @@ impl App {
             p.read_back = Some((p.field.text.clone(), e));
         }
         let (field, fresh, e) = (p.field.clone(), p.id.is_none(), p.read_back.as_ref().map(|l| l.1.clone()).unwrap_or_else(|| Equation::fresh(vec![], false)));
-        let (x, y) = (((aw - WIDTH) / 2.).max(2.), ((ah - HEIGHT) / 3.).max(2.));
+        let width = WIDTH.min(aw - 8.);
+        let (x, y) = (((aw - width) / 2.).max(2.), ((ah - HEIGHT) / 3.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::EquationPiece(BACKGROUND)));
-        o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: HEIGHT, color: 0, alpha: 0.18 });
-        o.push(Command::Rect { x, y, w: WIDTH, h: HEIGHT, color: t.bar });
-        o.extend(render::frame(x, y, WIDTH, HEIGHT, 1., t.line));
-        self.areas.push(([x, y, WIDTH, HEIGHT], Action::TextField(FieldId::Equation)));
-        self.label(o, if fresh { "Insertar ecuación" } else { "Cambiar ecuación" }, x + 12., y + 18., SIZE, t.text, false);
-        let c = [x + 12., y + 34., WIDTH - 24., 28.];
+        self.dialog_panel(o, [x, y, width, HEIGHT], [aw, ah], 12., if fresh { "Insertar ecuación" } else { "Cambiar ecuación" }, t);
+        self.areas.push(([x, y, width, HEIGHT], Action::TextField(FieldId::Equation)));
+        let c = [x + 12., y + 40., width - 24., 28.];
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
         let face = self.fonts.find("DejaVu Sans Mono", false, false);
@@ -141,9 +139,9 @@ impl App {
         self.drawn_fields.push((FieldId::Equation, es));
         self.areas.push((c, Action::TextField(FieldId::Equation)));
         // Palette: two rows of buttons, each showing what it writes.
-        let (bw, bh) = ((WIDTH - 24.) / 9., 38.);
+        let (bw, bh) = ((width - 24.) / 9., 38.);
         for (i, (sample, _)) in PIECES.iter().enumerate() {
-            let (bx, by) = (x + 12. + (i % 9) as f32 * bw, y + 72. + (i / 9) as f32 * (bh + 4.));
+            let (bx, by) = (x + 12. + (i % 9) as f32 * bw, y + 76. + (i / 9) as f32 * (bh + 4.));
             let b = [bx + 2., by, bw - 4., bh];
             let over = inside(b, self.mouse.0, self.mouse.1);
             o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: if over { t.over } else { t.field } });
@@ -158,11 +156,15 @@ impl App {
             self.areas.push((b, Action::EquationPiece(i as u8)));
         }
         // Preview.
-        let v = [x + 12., y + 160., WIDTH - 24., HEIGHT - 210.];
+        let v = [x + 12., y + 164., width - 24., HEIGHT - 214.];
         o.push(Command::Rect { x: v[0], y: v[1], w: v[2], h: v[3], color: 0xFFFFFF });
         o.extend(render::frame(v[0], v[1], v[2], v[3], 1., t.line));
         if e.root.is_empty() {
-            self.label(o, "Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i", v[0] + 10., v[1] + v[3] / 2., 13., crate::LIGHT.muted, false);
+            let s = crate::lang::tr("Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i");
+            let lines = self.lines(s, v[2] - 20., 13., 3);
+            for (i, l) in lines.iter().enumerate() {
+                self.raw_label(o, l, v[0] + 10., v[1] + v[3] / 2. + (i as f32 - (lines.len() - 1) as f32 / 2.) * 18., 13., crate::LIGHT.muted, false);
+            }
         } else {
             let size = 22.;
             let d = layout(&e, size, 0, &mut self.fonts);
@@ -173,8 +175,10 @@ impl App {
             self.draw_equation(o, &e, v[0] + (v[2] - aw2) / 2., base, w, h, size, 0);
         }
         let yb = y + HEIGHT - 40.;
-        let w = self.button(o, "Aceptar", x + 8., yb, 30., Action::CloseEquation(true), t);
-        self.button(o, "Cancelar", x + 14. + w, yb, 30., Action::CloseEquation(false), t);
-        self.label(o, "Sintaxis de LibreOffice Math", x + WIDTH - 200., yb + 15., 12., t.muted, false);
+        let from = self.foot_buttons(o, x + width - 12., yb, &[("Aceptar", Action::CloseEquation(true)), ("Cancelar", Action::CloseEquation(false))], t);
+        let room = from - x - 16.;
+        if self.width("Sintaxis de LibreOffice Math", 12., false) < room {
+            self.label(o, "Sintaxis de LibreOffice Math", x + 12., yb + 15., 12., t.muted, false);
+        }
     }
 }

@@ -966,7 +966,10 @@ impl OdtWriter<'_> {
             let _ = write!(pages, "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"0pt\" style:dynamic-spacing=\"true\"/></style:header-style>", pt((m[0] - top).max(0.)));
         }
         if footer {
-            let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"0pt\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt((m[2] - bottom).max(0.)));
+            // It stands on its distance to the edge and grows into the gap, as LibreOffice writes them:
+            // without a gap its text goes up to the top.
+            let height = (m[2] - bottom).max(0.);
+            let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"{}\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt(height), pt((height - 2.85).max(0.)));
         }
         pages.push_str("</style:page-layout>");
         let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());

@@ -165,6 +165,16 @@ pub(super) fn opens_menu(a: Action) -> bool {
 }
 
 impl App {
+    /// From `--script`: `o:Formato > Párrafo…`.
+    pub fn menus_order(&mut self, s: &str) -> Option<WindowCommand> {
+        match find(self.menus_kind(), s) {
+            Some((_, a, _)) => self.make(a),
+            None => {
+                eprintln!("no order is at {s}");
+                None
+            }
+        }
+    }
     pub(super) fn menus_kind(&self) -> Kind {
         match self.view() {
             Some(View::Sheet(_)) => Kind::Calc,

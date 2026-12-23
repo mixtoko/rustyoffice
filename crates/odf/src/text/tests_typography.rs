@@ -61,6 +61,8 @@ fn libreoffice_features_reach_word() {
     let doc = part(&x, "word/document.xml");
     assert!(doc.contains("w:dropCap=\"drop\"") && doc.contains("<w:lnNumType w:countBy=\"1\" w:distance=\"283\" w:restart=\"newPage\"/>"), "{doc}");
     assert!(part(&x, "word/settings.xml").contains("<w:autoHyphenation/>"));
+    let numbered = |said: &str| part(&to_docx(&odt(&styles.replace(" text:number-lines=\"true\"", said), autos, body, master_pages)).unwrap().bytes, "word/document.xml").contains("<w:lnNumType ");
+    assert!(numbered("") && !numbered(" text:number-lines=\"false\""));
     let d = open(&x);
     let p = paragraphs(&d);
     assert_eq!(p[0].text(), "Hola");

@@ -658,6 +658,8 @@ pub enum Drawing {
     Turned(Box<Drawing>, i8),
     /// A box that is made taller if its text does not fit.
     Grows(Box<Drawing>),
+    /// A picture turned these degrees, clockwise, and mirrored from side to side or upside down.
+    Placed(Box<Drawing>, f32, (bool, bool)),
 }
 /// The bytes of a picture, told from others without writing them all: what is read is compared at
 /// each key as it is shown here.
@@ -685,6 +687,7 @@ impl std::fmt::Debug for Drawing {
             Drawing::Washout(d) => write!(f, "Washout({d:?})"),
             Drawing::Turned(d, n) => write!(f, "Turned({d:?}, {n})"),
             Drawing::Grows(d) => write!(f, "Grows({d:?})"),
+            Drawing::Placed(d, turn, flip) => write!(f, "Placed({d:?}, {turn:?}, {flip:?})"),
         }
     }
 }
@@ -996,7 +999,7 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
             Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
             Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
             Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, f)),
-            Drawing::Turned(d, _) | Drawing::Grows(d) => drawing(d, f),
+            Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => drawing(d, f),
             _ => {}
         }
     }

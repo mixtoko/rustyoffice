@@ -1,4 +1,5 @@
 //! A small form: text and number fields, boxes to tick and lists to go through.
+use super::super::dialog::{self as shared, Control};
 use super::*;
 use document::edit::ShapeKind;
 
@@ -46,15 +47,6 @@ impl Listing {
     }
 }
 const LIST_ROWS: usize = 9;
-const LIST_ROW_H: f32 = 22.;
-const LIST_H: f32 = DIALOG_ROW_H + LIST_ROWS as f32 * LIST_ROW_H + 8.;
-fn height_of(v: &Value) -> f32 {
-    match v {
-        Value::Lines(_) => DIALOG_ROW_H * 3.,
-        Value::List(_) => LIST_H,
-        _ => DIALOG_ROW_H,
-    }
-}
 /// What the dialog is for.
 pub(super) enum Target {
     NewStyle,
@@ -132,13 +124,50 @@ pub(super) struct Dialog {
     pub para: Target,
     pub error: Option<String>,
     pub tab: u64,
-    /// How far down the fields are, in a window too low for them, and the one last brought into view.
-    pub from: f32,
-    pub seen: usize,
+    /// How the fields go: one below another if it says nothing. Those side by side come together.
+    pub lines: Vec<Line>,
+    /// With a drawing of the page at its side.
+    pub sketch: bool,
+    /// The paper and the orientation there were, for a page.
+    pub chosen: (usize, usize),
+    /// The fields for a number or a length: narrow.
+    short: Vec<bool>,
+    /// How it was painted: a dialog like the others.
+    shown: Option<Box<shared::Dialog>>,
+}
+/// A line of the form: the name of a group or some fields.
+#[derive(Clone, Copy)]
+pub(super) enum Line {
+    Group(&'static str),
+    Of(&'static [usize]),
+}
+/// Title, width and the label of the button that accepts.
+pub(in crate::ui) struct Frame(pub String, pub f32, pub &'static str);
+impl shared::Content for Frame {
+    fn title(&self) -> String {
+        self.0.clone()
+    }
+    fn width(&self) -> f32 {
+        self.1
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some(self.2)
+    }
+    fn rows(&self, _: &shared::Dialog) -> Vec<Vec<Control>> {
+        vec![]
+    }
+    fn accept(&mut self, _: &mut App, _: &mut shared::Dialog) -> Result<(), String> {
+        Ok(())
+    }
 }
 
-const WIDTH: f32 = 460.;
-const DIALOG_ROW_H: f32 = 30.;
+/// The list of field `i` is the control `LIST_ID + i`: the field is the box to look in it.
+const LIST_ID: u8 = 128;
+const LABELS: f32 = 170.;
+const WIDE: f32 = 250.;
+const SHORT: f32 = 90.;
+/// Side by side.
+const NARROW: f32 = 110.;
 /// Colours to choose from, with their names.
 pub(super) const COLORS: [(&str, Option<u32>); 10] = [
     ("Sin color", None),
@@ -165,7 +194,13 @@ pub(super) fn chosen_color(v: &Value, before: Option<u32>) -> Option<u32> {
 
 impl Dialog {
     pub fn new(title: &str, para: Target, fields: Vec<(&str, Value)>, tab: u64) -> Dialog {
-        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, from: 0., seen: usize::MAX };
+        let short = fields.iter().map(|(s, v)| match v {
+            Value::Length(..) => true,
+            Value::Text(c) => s.contains("(pt)") || s.contains("%)") || !c.text.is_empty() && number(&c.text).is_some(),
+            _ => false,
+        });
+        let short = short.collect();
+        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), short, shown: None };
         if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.first_mut() {
             c.all();
         }
@@ -203,8 +238,9 @@ impl Dialog {
     /// The wheel moves the list, if there is one, or else the fields.
     pub fn scroll(&mut self, n: i64) {
         if !self.fields.iter().any(|c| matches!(c.1, Value::List(_))) {
-            // Drawing it keeps it within bounds.
-            self.from += n as f32 * 20.;
+            if let Some(s) = &mut self.shown {
+                s.scroll_by(n as f32 * 20.);
+            }
         }
         for (_, v) in &mut self.fields {
             if let Value::List(l) = v {
@@ -221,6 +257,75 @@ impl Dialog {
             }
             Some(Value::Lines(c)) => c.insert(&s.replace('\r', "").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect::<String>()),
             _ => {}
+        }
+    }
+    /// The controls, for a window that wide.
+    fn rows(&self, aw: f32) -> Vec<Vec<Control>> {
+        let label = |i: usize, w: f32| Control::Column(w, vec![vec![Control::Label(self.fields[i].0.clone())]]);
+        // What it takes, side by side and with the drawing.
+        let wide = aw >= 640.;
+        let mut v = vec![];
+        let one = |v: &mut Vec<Vec<Control>>, some: &[usize]| {
+            let mut row = vec![];
+            for (k, &i) in some.iter().enumerate() {
+                let id = i as u8;
+                let Some((tag, value)) = self.fields.get(i) else { continue };
+                let width = if some.len() > 1 { NARROW } else if self.short.get(i) == Some(&true) { SHORT } else { WIDE };
+                if !matches!(value, Value::Check(_)) {
+                    if k > 0 {
+                        row.push(Control::Column(14., vec![]));
+                    }
+                    // Each column of labels takes the width of its longest one.
+                    row.push(label(i, if k == 0 { LABELS } else { 140. }));
+                }
+                match value {
+                    Value::Text(_) | Value::Length(..) => row.push(Control::TextField { id, width }),
+                    Value::Lines(_) => row.push(Control::Lines { id, width: WIDE, rows: 4 }),
+                    Value::Check(on) => row.push(Control::Checkbox { id, text: tag.clone(), on: *on }),
+                    Value::Choose(k, options) => row.push(Control::Dropdown { id, width, options: options.clone(), selected: *k }),
+                    Value::Color(color) => row.push(Control::Color { id, color: *color }),
+                    Value::List(l) => {
+                        row.push(Control::TextField { id, width: WIDE });
+                        v.push(std::mem::take(&mut row));
+                        row.push(Control::List { id: LIST_ID + id, width: 428., rows: LIST_ROWS, options: l.found().into_iter().map(|x| x.1.clone()).collect(), selected: l.sel });
+                    }
+                }
+            }
+            v.push(row);
+        };
+        if self.lines.is_empty() {
+            (0..self.fields.len()).for_each(|i| one(&mut v, &[i]));
+        }
+        for l in &self.lines {
+            match l {
+                Line::Group(s) => v.push(vec![Control::Heading(s)]),
+                Line::Of(some) if wide => one(&mut v, some),
+                Line::Of(some) => some.iter().for_each(|i| one(&mut v, &[*i])),
+            }
+        }
+        match self.page_sketch().filter(|_| aw >= 760.) {
+            Some(s) => vec![vec![Control::Column(556., v), Control::Paper(Box::new(s))]],
+            None => v,
+        }
+    }
+    /// The field that Tab goes to: in the order they are painted.
+    fn next(&self, back: bool) -> usize {
+        let n = self.fields.len().max(1);
+        let order: Vec<usize> = self.lines.iter().flat_map(|l| if let Line::Of(v) = l { *v } else { &[] }).copied().collect();
+        let to = |at: usize, n: usize| (at + if back { n - 1 } else { 1 }) % n;
+        match order.iter().position(|i| *i == self.focus) {
+            Some(at) => order[to(at, order.len())],
+            None => to(self.focus, n),
+        }
+    }
+    /// The next option of a list to choose from that begins with what is typed.
+    fn option_typed(&mut self, s: &str) {
+        let s = s.to_lowercase();
+        if let Some((_, Value::Choose(k, v))) = self.fields.get_mut(self.focus) {
+            let n = v.len();
+            if let Some(i) = (1..=n).map(|i| (*k + i) % n).find(|i| crate::lang::tr(&v[*i]).to_lowercase().starts_with(&s)) {
+                *k = i;
+            }
         }
     }
     fn change(&mut self, i: usize, d: i8) {
@@ -271,11 +376,10 @@ impl App {
             Am::Accept => self.accept_layout_dialog(),
             _ => {}
         }
-        self.refresh_reference_dialog();
+        self.form_changed();
     }
     pub(in crate::ui) fn layout_dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let d = self.writer_layout.dialog.as_mut()?;
-        let n = d.fields.len().max(1);
         match k {
             Key::Esc => self.writer_layout.dialog = None,
             Key::Enter if m.shift && matches!(d.fields.get(d.focus), Some((_, Value::Lines(_)))) => {
@@ -285,7 +389,7 @@ impl App {
             }
             Key::Enter => self.accept_layout_dialog(),
             Key::Tab => {
-                d.focus = (d.focus + if m.shift { n - 1 } else { 1 }) % n;
+                d.focus = d.next(m.shift);
                 if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.get_mut(d.focus) {
                     c.all();
                 }
@@ -293,6 +397,19 @@ impl App {
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
                 let i = d.focus;
+                // Up and down in the rows that are seen.
+                let shown = if matches!(d.fields.get(i), Some((_, Value::Lines(_)))) { d.shown.take() } else { None };
+                if let (Some((_, Value::Lines(c))), Some(s)) = (d.fields.get(i), shown) {
+                    let c = c.clone();
+                    let (s, moved) = self.lines_key_in(s, i as u8, &c, k, m);
+                    let d = self.writer_layout.dialog.as_mut()?;
+                    d.shown = s;
+                    if let (Some((_, Value::Lines(c))), Some(f)) = (d.fields.get_mut(i), moved) {
+                        *c = f;
+                        return None;
+                    }
+                }
+                let d = self.writer_layout.dialog.as_mut()?;
                 match d.fields.get_mut(i).map(|c| &mut c.1) {
                     Some(Value::Color(_)) if matches!(k, Key::Down | Key::Char(' ')) => self.pick_in_form(i as u8),
                     Some(Value::Color(_)) if matches!(k, Key::Left | Key::Right) => d.change(i, if k == Key::Left { -1 } else { 1 }),
@@ -312,168 +429,97 @@ impl App {
                             }
                         }
                     },
-                    Some(Value::Choose(..)) if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down) => d.change(i, if matches!(k, Key::Left | Key::Up) { -1 } else { 1 }),
+                    Some(Value::Choose(..)) if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down) => self.dialog_cmd(Am::Change(i as u8, if matches!(k, Key::Left | Key::Up) { -1 } else { 1 })),
+                    Some(Value::Choose(..)) if k == Key::Char(' ') => drop(self.form_act(shared::Act::DropDown(i as u8))),
+                    Some(Value::Choose(..)) if !m.ctrl && !m.alt => {
+                        if let Some(t) = text {
+                            d.option_typed(t);
+                        }
+                    }
                     Some(Value::Check(_)) if k == Key::Char(' ') => d.change(i, 1),
                     _ => {}
                 }
             }
         }
-        self.refresh_reference_dialog();
+        self.form_changed();
         None
     }
     pub(in crate::ui) fn paint_layout_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.writer_layout.dialog.take() else { return };
-        let fields_height: f32 = d.fields.iter().map(|c| height_of(&c.1)).sum();
-        let others = 52. + if d.error.is_some() { 24. } else { 0. } + 46.;
-        // In a low window the fields move and the buttons stay.
-        let room = fields_height.min((ah - others - 4.).max(DIALOG_ROW_H));
-        let height = others + room;
-        if d.seen != d.focus {
-            let top: f32 = d.fields.iter().take(d.focus).map(|c| height_of(&c.1)).sum();
-            let h = d.fields.get(d.focus).map_or(0., |c| height_of(&c.1));
-            d.from = d.from.max(top + h - room).min(top);
-            d.seen = d.focus;
-        }
-        d.from = d.from.clamp(0., fields_height - room);
-        // The labels take what the longest one needs in this language.
-        let tag_width = d.fields.iter().map(|c| self.width(&measures::label(&c.0), SIZE, false)).fold(170., f32::max).min((aw - WIDTH + 160.).max(170.));
-        let width = WIDTH + tag_width - 170.;
-        let (x, y) = (((aw - width) / 2.).max(2.), ((ah - height) / 3.).max(2.));
-        // Nothing else can be touched while it is open.
-        self.areas.push(([0., 0., aw, ah], Action::WriterLayout(Am::Nothing)));
-        o.push(Command::Overlay { x: x + 2., y: y + 3., w: width, h: height, color: 0, alpha: 0.18 });
-        o.push(Command::Rect { x, y, w: width, h: height, color: t.bar });
-        o.extend(render::frame(x, y, width, height, 1., t.line));
-        self.label(o, &d.title, x + 14., y + 20., SIZE + 1., t.text, false);
-        let part = [x, y + 44., width, room];
-        let first = self.areas.len();
-        o.push(Command::Clip { x: part[0], y: part[1], w: part[2], h: part[3] });
-        let mut yy = y + 44. - d.from;
-        let cx = x + tag_width + 20.;
-        let cw = WIDTH - 190. - 14.;
-        let face = self.fonts.find("Carlito", false, false);
-        for (i, (tag, v)) in d.fields.iter().enumerate() {
-            let h = height_of(v);
-            self.clipped(o, &measures::label(tag), x + 14., yy + 14., tag_width + 1., SIZE, t.text);
-            let focus = i == d.focus;
-            let c = [cx, yy + 2., cw, h - 6.];
+        let mut shown = d.shown.take().unwrap_or_else(|| Box::new(shared::Dialog::new(d.tab, Box::new(Frame(String::new(), 0., "")), vec![], 0)));
+        let rows = d.rows(aw);
+        shown.show(Box::new(Frame(d.title.clone(), if d.sketch { 700. } else { 460. }, "Aceptar")), d.focus as u8, d.error.clone());
+        for (i, (_, v)) in d.fields.iter().enumerate() {
             match v {
+                Value::Text(c) | Value::Lines(c) | Value::Length(c, ..) => drop(shown.fields.insert(i as u8, c.clone())),
                 Value::List(l) => {
-                    let c = [cx, yy + 2., cw, DIALOG_ROW_H - 6.];
-                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
-                    if focus {
-                        let _ = self.paint_field(o, &l.filter, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, SIZE, t.text, t);
-                    } else {
-                        self.raw_clipped(o, &l.filter.text, c[0] + 6., c[1] + 14., c[2] - 12., SIZE, t.text);
-                    }
-                    self.areas.push((c, Action::WriterLayout(Am::Focus(i as u8))));
-                    let q = [x + 14., yy + DIALOG_ROW_H, width - 28., LIST_ROWS as f32 * LIST_ROW_H];
-                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.field });
-                    let found = l.found();
-                    for (r, (k, (_, s))) in found.iter().enumerate().skip(l.from).take(LIST_ROWS).enumerate() {
-                        let b = [q[0], q[1] + r as f32 * LIST_ROW_H, q[2], LIST_ROW_H];
-                        if k == l.sel {
-                            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent });
-                        } else if inside(b, self.mouse.0, self.mouse.1) {
-                            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.over });
-                        }
-                        self.raw_clipped(o, s, b[0] + 8., b[1] + LIST_ROW_H / 2., b[2] - 22., SIZE, if k == l.sel { 0xFFFFFF } else { t.text });
-                        self.areas.push((b, Action::WriterLayout(Am::Row(i as u8, k as u32))));
-                    }
-                    if found.len() > LIST_ROWS {
-                        let part = q[3] * LIST_ROWS as f32 / found.len() as f32;
-                        let h = part.max(16.);
-                        let y = q[1] + (q[3] - h) * l.from as f32 / (found.len() - LIST_ROWS) as f32;
-                        o.push(Command::Rect { x: q[0] + q[2] - 7., y, w: 5., h, color: t.muted });
-                    }
-                    o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
+                    shown.fields.insert(i as u8, l.filter.clone());
+                    shown.list_from(LIST_ID + i as u8, l.from);
                 }
-                Value::Text(k) | Value::Lines(k) | Value::Length(k, ..) => {
-                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
-                    if focus {
-                        let _ = self.paint_field(o, k, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, SIZE, t.text, t);
-                    } else {
-                        // Without the cursor: only the focused one has it.
-                        for (j, l) in k.text.split('\n').take((c[3] / 20.).max(1.) as usize).enumerate() {
-                            self.clipped(o, l, c[0] + 6., c[1] + 14. + j as f32 * 20., c[2] - 12., SIZE, t.text);
-                        }
-                    }
-                    self.areas.push((c, Action::WriterLayout(Am::Focus(i as u8))));
-                }
-                Value::Color(k) => {
-                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
-                    let q = [c[0] + 5., c[1] + 5., 30., c[3] - 10.];
-                    if let Some(k) = k {
-                        o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: *k });
-                    }
-                    o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
-                    let s = COLORS.iter().find(|x| x.1 == *k).map_or_else(|| picker::color_text(k.unwrap_or(0)), |x| crate::lang::tr(x.0).to_string());
-                    self.raw_clipped(o, &s, c[0] + 44., c[1] + c[3] / 2., c[2] - 70., SIZE, t.text);
-                    self.areas.push((c, Action::WriterLayout(Am::Pick(i as u8))));
-                    self.form_arrow(o, i, c, t);
-                }
-                Value::Check(b) => {
-                    let q = [c[0], c[1] + (c[3] - 16.) / 2., 16., 16.];
-                    self.paint_check(o, q, *b, t);
-                    if focus {
-                        o.extend(render::frame(q[0] - 2., q[1] - 2., 20., 20., 1., t.accent));
-                    }
-                    self.areas.push(([c[0], c[1], 40., c[3]], Action::WriterLayout(Am::Focus(i as u8))));
-                }
-                Value::Choose(k, list) => {
-                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
-                    let s = list.get(*k).cloned().unwrap_or_default();
-                    // The first is «none»; the rest, styles of the document.
-                    let s = if matches!(d.fields[i].0.as_str(), "Basado en" | "Estilo siguiente") && *k > 0 { s } else { crate::lang::tr(&s).to_string() };
-                    self.raw_clipped(o, &s, c[0] + 24., c[1] + c[3] / 2., c[2] - 48., SIZE, t.text);
-                    for (side, dx, next) in [(0, 0., -1i8), (1, c[2] - 22., 1)] {
-                        let b = [c[0] + dx, c[1], 22., c[3]];
-                        if inside(b, self.mouse.0, self.mouse.1) {
-                            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.over });
-                        }
-                        self.label(o, if side == 0 { "‹" } else { "›" }, b[0] + 11., b[1] + b[3] / 2., SIZE + 2., t.muted, true);
-                        self.areas.push((b, Action::WriterLayout(Am::Change(i as u8, next))));
-                    }
-                    self.areas.push(([c[0] + 22., c[1], c[2] - 44., c[3]], Action::WriterLayout(Am::Focus(i as u8))));
-                }
+                _ => {}
             }
-            yy += h;
         }
-        o.push(Command::EndClip);
-        // What is out of sight cannot be pressed.
-        for z in &mut self.areas[first..] {
-            let end = (z.0[1] + z.0[3]).min(part[1] + part[3]);
-            z.0[1] = z.0[1].max(part[1]);
-            z.0[3] = end - z.0[1];
-        }
-        let shown = self.areas.split_off(first);
-        self.areas.extend(shown.into_iter().filter(|z| z.0[3] > 2.));
-        if fields_height > room {
-            let h = (room * room / fields_height).max(16.);
-            o.push(Command::Rect { x: x + width - 7., y: part[1] + (room - h) * d.from / (fields_height - room), w: 5., h, color: t.muted });
-        }
-        yy = part[1] + room;
-        if let Some(e) = &d.error {
-            self.clipped(o, &crate::lang::message(e), x + 14., yy + 12., width - 28., SIZE, 0xC42B1C);
-            yy += 24.;
-        }
-        let w = self.width("Cancelar", SIZE, false) + 20.;
-        self.button(o, "Cancelar", x + width - w - 14., yy + 10., 28., Action::WriterLayout(Am::Cancel), t);
-        let w2 = self.width("Aceptar", SIZE, false) + 20.;
-        self.button(o, "Aceptar", x + width - w - w2 - 20., yy + 10., 28., Action::WriterLayout(Am::Accept), t);
+        self.dialog_box(o, &mut shown, rows, aw, ah, t);
+        d.shown = Some(shown);
         self.writer_layout.dialog = Some(d);
     }
-    /// The arrow that opens the list of a field.
-    fn form_arrow(&mut self, o: &mut Vec<Command>, i: usize, c: Rect, t: &Theme) {
-        let b = [c[0] + c[2] - 23., c[1] + 1., 22., c[3] - 2.];
-        o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: if inside(b, self.mouse.0, self.mouse.1) { t.over } else { t.field } });
-        let (x, y) = (b[0] + 11., b[1] + b[3] / 2.);
-        o.push(Command::Polygon { points: vec![(x - 4., y - 2.), (x + 4., y - 2.), (x, y + 3.)], color: t.muted });
-        self.areas.push((b, Action::WriterLayout(Am::Pick(i as u8))));
+    /// The form, as a screen reader is told about it.
+    pub(in crate::ui) fn shown_form(&self) -> Option<&shared::Dialog> {
+        self.writer_layout.dialog.as_ref().map_or_else(|| self.shown_writer_dialog(), |d| d.shown.as_deref())
+    }
+    /// What is typed in field `i` of the form.
+    pub(in crate::ui) fn form_field(&mut self, i: u8) -> Option<&mut TextField> {
+        if self.writer_layout.dialog.is_none() {
+            return self.writer_field(i);
+        }
+        match &mut self.writer_layout.dialog.as_mut()?.fields.get_mut(i as usize)?.1 {
+            Value::Text(c) | Value::Lines(c) | Value::Length(c, ..) => Some(c),
+            Value::List(l) => Some(&mut l.filter),
+            _ => None,
+        }
+    }
+    pub(in crate::ui) fn focus_form(&mut self, i: u8) {
+        if let Some(d) = &mut self.writer_layout.dialog {
+            d.focus = i as usize;
+        }
+        self.writer_focus(i);
+    }
+    /// What the controls of the form do. Says whether there is one.
+    pub(in crate::ui) fn form_act(&mut self, a: shared::Act) -> bool {
+        use shared::Act;
+        let Some(d) = &mut self.writer_layout.dialog else { return false };
+        match a {
+            Act::Accept => self.dialog_cmd(Am::Accept),
+            Act::Cancel => self.dialog_cmd(Am::Cancel),
+            Act::Toggle(i) => self.dialog_cmd(Am::Focus(i)),
+            Act::Palette(i) => self.dialog_cmd(Am::Pick(i)),
+            Act::DropDown(i) => {
+                d.focus = i as usize;
+                let at = d.shown.as_ref().and_then(|s| s.place_of(i));
+                if let (Some((_, Value::Choose(k, v))), Some(c)) = (d.fields.get(i as usize), at) {
+                    let (k, v) = (*k, v.iter().enumerate().map(|(k, s)| op(s.clone(), "", Action::Dialog(Act::Choose(i, k as u16)))).collect());
+                    self.open_menu(c[0], c[1] + c[3] + 1., v);
+                    if let Some(m) = &mut self.menu {
+                        m.which = Some(k);
+                    }
+                }
+            }
+            Act::Choose(i, k) if i >= LIST_ID => self.dialog_cmd(Am::Row(i - LIST_ID, k as u32)),
+            Act::Choose(i, k) => {
+                d.focus = i as usize;
+                if let Some((_, Value::Choose(now, v))) = d.fields.get_mut(i as usize) {
+                    *now = (k as usize).min(v.len().saturating_sub(1));
+                }
+                self.form_changed();
+            }
+            _ => {}
+        }
+        true
+    }
+    /// What depends on something else in the form follows it.
+    fn form_changed(&mut self) {
+        self.refresh_reference_dialog();
+        self.refresh_page_dialog();
     }
     fn pick_in_form(&mut self, i: u8) {
         let Some(d) = &mut self.writer_layout.dialog else { return };
@@ -482,7 +528,7 @@ impl App {
             Some((_, Value::Color(c))) => (picker::Kind::Color(true), c.map(picker::color_text).unwrap_or_default()),
             _ => return,
         };
-        let Some(at) = self.areas.iter().find(|z| matches!(z.1, Action::WriterLayout(Am::Focus(k) | Am::Pick(k)) if k == i)).map(|z| z.0) else { return };
+        let Some(at) = d.shown.as_ref().and_then(|s| s.place_of(i)) else { return };
         self.open_picker(kind, picker::Target::Form(i), at, &text);
     }
     /// Does what the dialog is for; if something is wrong it stays open with the reason.

@@ -6,7 +6,7 @@ use crate::word_view::ObjectView;
 use document::edit::{Editor, Selection};
 
 mod ruler;
-mod dialog;
+pub(super) mod dialog;
 pub(super) mod styles;
 mod navigator;
 mod objects;

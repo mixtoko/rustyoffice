@@ -789,6 +789,7 @@ impl<'a> Engine<'a> {
                 r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
             }
             Drawing::Grows(d) => r = self.object(d, w, h),
+            Drawing::Placed(d, turn, flip) => r = self.object(d, w, h).placed(*turn, *flip, w, h),
             Drawing::Turned(d, turn) => r = self.object(d, h, w).turned(*turn, h, w),
             Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
             Drawing::Line { thickness, color, rise } => {
