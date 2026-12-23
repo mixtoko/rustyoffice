@@ -180,7 +180,7 @@ impl Editor {
                     let (w, h) = (if width { model.w } else { g.w }, if height { model.h } else { g.h });
                     let c = [g.x + (g.w - w) / 2., g.y + (g.h - h) / 2., w, h];
                     set_xfrm(&mut x.0, s, c, &pa);
-                    frame::scale_table(s, c);
+                    frame::scale_table(s, c, &[]);
                 }
                 *Self::shape_mut(&mut x.0, *id)? = f;
             }

@@ -237,6 +237,11 @@ impl L<'_, '_> {
         self.doc.merge_source = Some(MergeSource { url: r.target, sheet });
     }
     fn prepare(&mut self) {
+        if let Some(t) = self.q.font_table(&self.rels) {
+            let (fonts, told) = super::fonts::from_docx(&t);
+            self.doc.fonts = fonts;
+            told.iter().for_each(|s| self.doc.warn(s));
+        }
         self.theme_path = self.of_kind("theme");
         if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
@@ -920,7 +925,13 @@ impl L<'_, '_> {
                                 *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
                             }
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
-                            o.push(Ins::Field { field: c, text: texts(&v), pc });
+                            // Its change goes around it: inside there is only its last result.
+                            let change = v.iter().position(|i| matches!(i, Ins::ChangeStart { .. })).filter(|_| matches!(v.last(), Some(Ins::ChangeEnd(_))) && v.iter().filter(|i| matches!(i, Ins::ChangeStart { .. })).count() == 1);
+                            let text = texts(&v);
+                            let end = v.pop().filter(|_| change.is_some());
+                            o.extend(change.map(|k| v.swap_remove(k)));
+                            o.push(Ins::Field { field: c, text, pc });
+                            o.extend(end);
                         }
                         None => o.extend(v),
                     }

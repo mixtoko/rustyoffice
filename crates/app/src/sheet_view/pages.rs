@@ -81,7 +81,9 @@ impl SheetPages {
         (view.paper, view.edited) = (true, edited);
         // Thin line of three quarters of a point.
         view.e = 96. / 72.;
-        let mut artist = Artist { view, fonts: Fonts::default() };
+        let mut fonts = Fonts::default();
+        view.wider = view.on_print(&mut fonts);
+        let mut artist = Artist { view, fonts };
         let (mut plan, mut first) = (vec![], vec![]);
         let selection = only.is_some();
         for i in sheets {
@@ -321,10 +323,10 @@ impl Artist {
         let Some(h) = self.view.sheet() else { return };
         let titles = self.view.workbook.print_area(sheet).1;
         let title_cols = self.view.workbook.repeated_columns(sheet);
-        let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, &mut self.fonts) else { return };
+        let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, self.view.wider, &mut self.fonts) else { return };
         let z = k * 0.75;
         // A page with nothing but backgrounds is not printed, as in LibreOffice.
-        let solid = if h.print.gridlines || h.print.headings { None } else { Some(self.view.content_range(&h, &mut self.fonts, true)) };
+        let solid = if h.print.gridlines || h.print.headings { None } else { Some(self.view.content_range(&h, &mut self.fonts, true, self.view.wider)) };
         for (_, rows, cols) in &areas {
             let (outer, inner) = if h.print.across { (rows, cols) } else { (cols, rows) };
             for a in outer {
@@ -340,7 +342,7 @@ impl Artist {
                     }
                     // Pages that would be blank are not used.
                     if shows_something(&self.view.workbook, &h, range, &self.view.lookups) || {
-                        let background = solid.is_some() && !has_solid(&self.view.workbook, &h, range);
+                        let background = solid.is_some() && !has_solid(&self.view.workbook, &h, range, self.view.wider);
                         let titles = if background { (None, None) } else { titles };
                         let p = self.view.on_paper(&h, range, titles, z, &mut self.fonts);
                         p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
@@ -354,7 +356,7 @@ impl Artist {
 }
 
 /// Whether a stretch has something more than backgrounds: a value, a border or an object.
-fn has_solid(l: &Workbook, h: &Sheet, r: Range) -> bool {
+fn has_solid(l: &Workbook, h: &Sheet, r: Range, wider: f64) -> bool {
     let inside = |f0: u32, c0: u32, f1: u32, c1: u32| f0 <= r.f1 && f1 >= r.f0 && c0 <= r.c1 && c1 >= r.c0;
     let boxed = |[x, y, w, a]: [f64; 4]| inside(h.height.index(y.max(0.), MAX_ROWS), h.width.index(x.max(0.), MAX_COLS), h.height.index((y + a).max(0.), MAX_ROWS), h.width.index((x + w).max(0.), MAX_COLS));
     h.in_range(r).any(|(_, c)| {
@@ -362,7 +364,7 @@ fn has_solid(l: &Workbook, h: &Sheet, r: Range) -> bool {
         c.kind != Kind::Blank || [&b.left, &b.right, &b.up, &b.bottom].iter().any(|s| s.is_some())
     }) || h.controls.iter().any(|c| c.printed && boxed(spreadsheet::controls::place(h, c)))
         || h.objects.iter().any(|o| {
-            let ((x0, x1), (y0, y1)) = (ends(o.anchor, h, false), ends(o.anchor, h, true));
+            let ((x0, x1), (y0, y1)) = (ends(o.anchor, h, false, wider), ends(o.anchor, h, true, 1.));
             boxed([x0, y0, x1 - x0, y1 - y0])
         })
 }

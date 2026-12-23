@@ -76,28 +76,74 @@ fn is_deleted(p: &Paragraph) -> bool {
     p.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted)
 }
 /// Who deleted a whole table or index.
-fn gone(b: &Block) -> Option<&Mark> {
+fn gone(b: &Block) -> Option<Mark> {
     match b {
         Block::T(t) => {
             let all = t.float.is_none() && t.rows.iter().all(|r| r.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted));
-            t.rows.first().filter(|_| all)?.mark.as_deref()
+            t.rows.first().filter(|_| all)?.mark.as_deref().cloned()
         }
         Block::Index(x) => {
-            let all = x.title.iter().chain(&x.blocks).all(|b| matches!(b, Block::P(p) if is_deleted(p) && !stays(&p.ins)));
-            match x.blocks.first().filter(|_| all)? {
-                Block::P(p) => p.mark.as_deref(),
-                _ => None,
-            }
+            // Word does not have the mark of the last end of the index: there is nothing to join.
+            let all = |v: &[Block]| v.iter().enumerate().all(|(k, b)| matches!(b, Block::P(p) if (is_deleted(p) || k + 1 == v.len() && p.ins.iter().any(deletes)) && !stays(&p.ins)));
+            let one = x.title.iter().chain(&x.blocks).find_map(|b| if let Block::P(p) = b { p.ins.iter().find(|i| deletes(i)) } else { None })?;
+            change(one).filter(|_| all(&x.title) && all(&x.blocks))
         }
         _ => None,
     }
 }
+/// If an insertion can go from the end of paragraph `k` to the next one: there may be tables between
+/// them, if they were inserted whole with it.
+pub fn insertion_goes_on(bs: &[Block], k: usize) -> bool {
+    let of = |b: &Block| if let Block::P(p) = b { p.mark.as_deref().cloned() } else { None };
+    let (k, own) = (k + 1, bs.get(k).and_then(of));
+    let inserted = |b: &&Block| {
+        let Block::T(t) = b else { return false };
+        let Some(m) = t.rows.first().and_then(|r| r.mark.as_deref()).filter(|m| m.kind == ChangeKind::Insertion && own.as_ref() == Some(m)) else { return false };
+        let mut only = t.float.is_none() && t.rows.iter().all(|r| r.mark.as_deref() == Some(m));
+        look(std::slice::from_ref(*b), &mut |p| only &= p.mark.as_deref().is_none_or(|x| x == m) && p.before.is_none() && p.ins.iter().all(|i| change(i).is_none_or(|x| x == *m)));
+        only
+    };
+    let n = bs.get(k..).map_or(0, |b| b.iter().take_while(inserted).count());
+    matches!(bs.get(k + n), Some(Block::P(_)))
+}
+fn look(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
+    for x in b {
+        match x {
+            Block::P(p) => f(p),
+            Block::T(t) => t.rows.iter().flat_map(|r| &r.cells).for_each(|c| look(&c.blocks, f)),
+            Block::Index(x) => {
+                look(&x.title, f);
+                look(&x.blocks, f);
+            }
+            Block::Open(_) | Block::Close(_) => {}
+        }
+    }
+}
+fn deletes(i: &Ins) -> bool {
+    matches!(i, Ins::ChangeStart { kind: ChangeKind::Deleted, .. })
+}
 /// If something of it is not deleted.
 fn stays(ins: &[Ins]) -> bool {
+    outside(ins, ChangeKind::Deleted)
+}
+/// Who inserted or deleted a whole row: LibreOffice does not say it apart from its text.
+pub fn of_row(r: &Row) -> Option<Box<Mark>> {
+    let (mut first, mut all) = (None, true);
+    r.cells.iter().for_each(|c| look(&c.blocks, &mut |p| {
+        if first.is_none() {
+            first = p.ins.iter().find_map(change);
+        }
+    }));
+    let m = first?;
+    r.cells.iter().for_each(|c| look(&c.blocks, &mut |p| all &= !outside(&p.ins, m.kind)));
+    all.then(|| Box::new(m))
+}
+/// If something of it is not in a change of that kind.
+fn outside(ins: &[Ins], of: ChangeKind) -> bool {
     let mut open = vec![];
     ins.iter().any(|i| {
         match i {
-            Ins::ChangeStart { kind, .. } => open.push(*kind == ChangeKind::Deleted),
+            Ins::ChangeStart { kind, .. } => open.push(*kind == of),
             Ins::ChangeEnd(_) => {
                 open.pop();
             }
@@ -183,7 +229,7 @@ pub fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
         let gone = gone(&bs[k]);
         let end = if gone.is_some() || matches!(&bs[k], Block::P(p) if is_deleted(p)) { last_one(bs, k, &mut left) } else { None };
         let next = |from: usize| (from..=end?).find(|n| matches!(bs[*n], Block::P(_)));
-        let mut a = match (&bs[k], gone, next(k)) {
+        let mut a = match (&bs[k], &gone, next(k)) {
             (Block::P(p), ..) => p.clone(),
             // A deleted table with no deleted paragraph before it.
             (_, Some(m), Some(n)) => {
@@ -264,7 +310,7 @@ fn is_mark(i: &Ins) -> bool {
     matches!(i, Ins::ChangeStart { .. } | Ins::ChangeEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd)
 }
 /// Without the marks of each piece: the deletion they are in says it once.
-fn unmarked(b: &[Block]) -> Vec<Block> {
+pub fn unmarked(b: &[Block]) -> Vec<Block> {
     let mut v = b.to_vec();
     each(&mut v, &mut |r| r.mark = None, &mut |p| {
         p.ins.retain(|i| !is_mark(i));
@@ -289,7 +335,6 @@ pub fn strike(b: &mut [Block], m: &Mark, id: &mut usize) {
 /// Each deletion with only what can go apart from the text: half a link, bookmark or comment, and
 /// the fields to fill in, go after it. `None` if there are no deletions.
 pub fn told_apart(ins: &[Ins]) -> Option<Vec<Ins>> {
-    let deletes = |i: &Ins| matches!(i, Ins::ChangeStart { kind: ChangeKind::Deleted, .. });
     if !ins.iter().any(deletes) {
         return None;
     }

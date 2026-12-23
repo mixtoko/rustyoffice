@@ -469,6 +469,14 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
 /// Writes a file in the format of `output`: a PDF goes through the print engine, the rest through
 /// Save As. Returns what that format could not take.
 pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> Result<Vec<String>, String> {
+    converted(file, output, pdf, false)
+}
+/// A PDF with the columns of a workbook as wide as on screen. LibreOffice prints them so, and Excel
+/// somewhat wider: this is to compare the pages of both programs.
+pub fn pdf_as_on_screen(file: &std::path::Path, output: &std::path::Path) -> Result<Vec<String>, String> {
+    converted(file, output, true, true)
+}
+fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_screen: bool) -> Result<Vec<String>, String> {
     settings::keep_in_memory();
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
     let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
@@ -503,6 +511,9 @@ pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> R
         }
         if app.has_redaction_marks() {
             eprintln!("{}", lang::tr("Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa"));
+        }
+        if on_screen {
+            app.measured_columns();
         }
         app.export(output.clone());
         requested = true;

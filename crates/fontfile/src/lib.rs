@@ -114,6 +114,19 @@ impl Program {
     }
 }
 
+/// Whether the owner of a font lets it go inside documents (`fsType` of its `OS/2` table): not if it
+/// is restricted, nor if only its bitmaps may. One that says nothing may.
+pub fn may_be_carried(b: &[u8]) -> bool {
+    let short = |i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?));
+    let kind = || {
+        let e = (0..short(4)? as usize).map(|i| 12 + 16 * i).take_while(|i| i + 16 <= b.len()).find(|i| b[*i..].starts_with(b"OS/2"))?;
+        let at = (short(e + 8)? as usize) << 16 | short(e + 10)? as usize;
+        short(at.checked_add(8)?)
+    };
+    // The least restrictive of those it says counts.
+    kind().is_none_or(|k| k & 0xE != 2 && k & 0x200 == 0)
+}
+
 /// A font of a document written again with what is used of it here: outlines, characters,
 /// advances and ligatures. `None` if it is of no use or `work` ran out.
 pub fn rebuild(data: Vec<u8>, family: &str, bold: bool, italic: bool, work: &mut usize) -> Option<Vec<u8>> {

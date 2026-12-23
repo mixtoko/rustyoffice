@@ -111,11 +111,12 @@ pub fn usual_twips() -> (u32, u32) {
 pub fn usual_size() -> (f32, f32) {
     if is_letter() { (612., 792.) } else { (595.3, 841.9) }
 }
-/// Width and height in points of the paper of a `pageSetup`, as it is held. That of the country if it is not known.
+/// Width and height in points of the paper of a `pageSetup`, as it is held. One that does not say it is
+/// Letter, whatever the country: that is why Excel leaves it out. That of the country if it is not known.
 pub fn of_sheet<S: AsRef<str>>(attr: impl Fn(&str) -> Option<S>) -> (f32, f32) {
     let own = attr("paperWidth").and_then(|v| length(v.as_ref())).zip(attr("paperHeight").and_then(|v| length(v.as_ref())));
     let listed = || {
-        let n = attr("paperSize")?.as_ref().trim().parse::<usize>().ok()?;
+        let n = attr("paperSize").map_or(Some(1), |n| n.as_ref().trim().parse::<usize>().ok())?;
         let (a, b) = OFFICE.get(n.checked_sub(1)?).filter(|p| p.0 > 0.)?;
         // To tenths: 595.3 x 841.9.
         Some(((a * MM * 10.).round() / 10., (b * MM * 10.).round() / 10.))
@@ -176,11 +177,14 @@ mod tests {
             assert!((a / MM - w).abs() < 0.1 && (b / MM - h).abs() < 0.1, "{w} x {h}: {a} {b}");
         }
         // Nonsense is A4, and so is a number that says nothing.
-        for (k, x) in [("paperSize", "48"), ("paperSize", "0"), ("paperSize", "256"), ("paperSize", "-1"), ("paperWidth", "10cm")] {
-            assert_eq!(read(&[(k, Some(x.into()))], false), (595.3, 841.9));
+        for x in ["48", "0", "256", "-1"] {
+            assert_eq!(read(&[("paperSize", Some(x.into()))], false), (595.3, 841.9));
         }
+        // Without a number it is Letter.
+        assert_eq!((read(&[], false), read(&[], true)), ((612., 792.), (792., 612.)));
+        assert_eq!(read(&[("paperWidth", Some("10cm".into()))], false), (612., 792.));
         for x in ["", "m", "ñ", "nanmm", "infmm", "-5cm", "1e30in", "0mm", "€€"] {
-            assert_eq!(read(&[("paperWidth", Some(x.into())), ("paperHeight", Some("10cm".into()))], true), (841.9, 595.3), "{x}");
+            assert_eq!(read(&[("paperWidth", Some(x.into())), ("paperHeight", Some("10cm".into())), ("paperSize", Some("9".into()))], true), (841.9, 595.3), "{x}");
         }
     }
 }

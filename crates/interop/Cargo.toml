@@ -17,4 +17,5 @@ spreadsheet.workspace=true
 testdir.workspace=true
 [dev-dependencies]
 app={path="../app"}
+binary.workspace=true
 odf.workspace=true

@@ -1170,3 +1170,12 @@ Hay demasiados objetos sobre las celdas: faltan algunos.	Há demasiados objetos 
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há demasiados objetos sobre as células: ao voltar a abrir o ODS faltarão alguns.
 Hay texto eliminado que no se ha podido leer.	Há texto eliminado que não foi possível ler.
 Una sección con columnas se queda en una sola columna.	Uma secção com colunas fica com uma só coluna.
+hay partes del archivo que no se conocen y se pierden	há partes do ficheiro que não são reconhecidas e perdem-se
+la protección del documento se pierde	a proteção do documento perde-se
+las formas agrupadas quedan sueltas	as formas agrupadas ficam soltas
+las propiedades propias y las variables del documento se pierden	as propriedades personalizadas e as variáveis do documento perdem-se
+las viñetas con imagen quedan con otro signo	as marcas com imagem ficam com outro sinal
+los cambios de formato registrados se dan por aceptados	as alterações de formatação registadas dão-se por aceites
+los párrafos dentro de un marco quedan en su sitio del texto	os parágrafos dentro de uma moldura ficam no seu lugar do texto
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Um tipo de letra contido no documento está danificado ou é demasiado grande: não é guardado com ele.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Um tipo de letra contido no documento não permite incorporação: não é guardado com ele.

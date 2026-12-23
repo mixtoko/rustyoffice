@@ -17,6 +17,8 @@ pub struct Span {
     /// Advances of the text at size 1, by the font of the file, and that of a space.
     pub ems: f64,
     space: f64,
+    /// How far over the baseline of the line it is, if it is a superscript, or under it.
+    pub rise: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -93,21 +95,22 @@ impl Line {
         self.first_word = self.joints.iter().find(|j| j.gap > limit).map_or(self.width, |j| j.before);
         self.apart = Some(usual * self.size);
     }
-    fn push(&mut self, text: &str, r: &Run) {
+    fn push(&mut self, text: &str, r: &Run, rise: f64) {
         // Spaces cut from the start.
         let ems = r.ems - (r.text.chars().count() - text.chars().count()) as f64 * r.space;
         match self.spans.last_mut() {
-            Some(s) if Rc::ptr_eq(&s.font, &r.font) && (s.size - r.size).abs() < 0.01 * r.size && s.paint == r.paint && s.variant == r.variant && s.strong == r.strong => {
+            Some(s) if Rc::ptr_eq(&s.font, &r.font) && (s.size - r.size).abs() < 0.01 * r.size && s.paint == r.paint && s.variant == r.variant && s.strong == r.strong && s.rise == rise => {
                 s.text.push_str(text);
                 s.ems += ems;
             }
-            _ => self.spans.push(Span { text: text.to_string(), font: r.font.clone(), size: r.size, paint: r.paint, variant: r.variant, strong: r.strong, ems, space: r.space }),
+            _ => self.spans.push(Span { text: text.to_string(), font: r.font.clone(), size: r.size, paint: r.paint, variant: r.variant, strong: r.strong, ems, space: r.space, rise }),
         }
     }
 }
 
-/// Where `r` would go in `l`: the gap before it, if it is on the same baseline.
-fn gap(l: &Line, r: &Run) -> Option<f64> {
+/// Where `r` would go in `l`: the gap before it, and how far under its baseline, if it is on the same
+/// one or almost.
+fn gap(l: &Line, r: &Run) -> Option<(f64, f64)> {
     if (l.angle - r.angle).abs() > 0.01 {
         return None;
     }
@@ -123,7 +126,9 @@ fn gap(l: &Line, r: &Run) -> Option<f64> {
         return None;
     }
     let g = along - l.width;
-    (g > -0.3 * size && g < 3. * size).then_some(g)
+    // Next to letters of another size, something further than a space is another text.
+    let most = if same_size { 3. } else { 0.5 };
+    (g > -0.3 * size && g < most * size).then_some((g, across))
 }
 
 /// Height above the baseline at size 1, in the font it will be drawn with.
@@ -213,10 +218,21 @@ fn joined(runs: Vec<Run>) -> Vec<(Line, Vec<Run>)> {
             continue;
         }
         let n = out.len();
-        let found = (n.saturating_sub(4)..n).rev().find_map(|i| gap(&out[i], &r).map(|g| (i, g)));
+        let found = (n.saturating_sub(4)..n).rev().find_map(|i| gap(&out[i], &r).map(|g| (i, g.0, g.1)));
         match found {
-            Some((i, g)) => {
+            Some((i, g, under)) => {
                 let l = &mut out[i];
+                // The largest letters say where the baseline is; the others are over or under it.
+                let mut rise = 0.;
+                if r.size < 0.8 * l.size {
+                    rise = if under.abs() > 0.05 * l.size { -under } else { 0. };
+                    l.ascent = l.ascent.max(ascent(&r) * r.size + rise);
+                } else if l.size < 0.8 * r.size && under.abs() > 0.05 * r.size {
+                    l.x -= under * l.angle.sin();
+                    l.y += under * l.angle.cos();
+                    l.spans.iter_mut().for_each(|s| s.rise += under);
+                    l.ascent += under;
+                }
                 let starts = r.text.starts_with(' ');
                 let spaced = g > 0.15 * r.size.min(l.size) && !starts && l.last_char() != Some(' ');
                 let few = |t: &str| t.chars().nth(2).is_none();
@@ -237,10 +253,10 @@ fn joined(runs: Vec<Run>) -> Vec<(Line, Vec<Run>)> {
                         l.first_done = r.text.contains(' ');
                     }
                 }
-                l.push(&r.text, &r);
+                l.push(&r.text, &r, rise);
                 l.width = (g + l.width + r.width).max(l.width);
                 if l.size < r.size {
-                    l.ascent = ascent(&r) * r.size;
+                    l.ascent = l.ascent.max(ascent(&r) * r.size);
                     l.size = r.size;
                 }
                 of[i].push(r);
@@ -249,7 +265,7 @@ fn joined(runs: Vec<Run>) -> Vec<(Line, Vec<Run>)> {
                 let text = r.text.trim_start();
                 let lead = r.width * (1. - text.chars().count() as f64 / r.text.chars().count().max(1) as f64);
                 let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: ascent(&r) * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' '), joints: vec![], apart: None };
-                l.push(text, &r);
+                l.push(text, &r, 0.);
                 out.push(l);
                 of.push(vec![r]);
             }
@@ -451,5 +467,16 @@ mod tests {
         let ls = lines(vec![run(10., 20., "Title", 12., &f), run(10.3, 20., "Title", 12., &f), run(40., 16., "2", 7., &f)]);
         assert_eq!(ls.len(), 1);
         assert_eq!(ls[0].spans.len(), 2);
+        assert_eq!((ls[0].spans[0].rise, ls[0].spans[1].rise, ls[0].y), (0., 4., 20.));
+        // The mark of a note before its text: the line is where the text is.
+        let ls = lines(vec![run(10., 17., "(1)", 6., &f), run(19.5, 20., "V", 10., &f), run(24.5, 20., "alue", 10., &f)]);
+        assert_eq!(ls.iter().map(|l| (l.y, l.spans.iter().map(|s| (s.text.as_str(), s.rise)).collect::<Vec<_>>())).collect::<Vec<_>>(), [(20., vec![("(1)", 3.), ("Value", 0.)])]);
+    }
+    /// A title and what is at its side, on the same baseline, are not one text.
+    #[test]
+    fn small_letters_next_to_a_title() {
+        let f = Rc::new(Font::fallback());
+        let n = |x: f64| lines(vec![run(10., 20., "TITLE", 20., &f), run(x, 20., "Second 2", 8., &f)]).len();
+        assert_eq!((n(64.), n(74.)), (1, 2));
     }
 }

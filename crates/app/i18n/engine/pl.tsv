@@ -1150,3 +1150,12 @@ Hay demasiados objetos sobre las celdas: faltan algunos.	Nad komórkami jest za 
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Nad komórkami jest za dużo obiektów: po ponownym otwarciu pliku ODS niektórych zabraknie.
 Hay texto eliminado que no se ha podido leer.	Nie udało się odczytać części usuniętego tekstu.
 Una sección con columnas se queda en una sola columna.	Sekcja z kolumnami pozostaje z jedną kolumną.
+hay partes del archivo que no se conocen y se pierden	części pliku nie są rozpoznawane i zostaną utracone
+la protección del documento se pierde	ochrona dokumentu zostanie utracona
+las formas agrupadas quedan sueltas	zgrupowane kształty zostaną rozgrupowane
+las propiedades propias y las variables del documento se pierden	właściwości niestandardowe i zmienne dokumentu zostaną utracone
+las viñetas con imagen quedan con otro signo	punktory graficzne otrzymają inny znak
+los cambios de formato registrados se dan por aceptados	śledzone zmiany formatowania zostaną uznane za zaakceptowane
+los párrafos dentro de un marco quedan en su sitio del texto	akapity w ramce pozostaną na swoim miejscu w tekście
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Czcionka zawarta w dokumencie jest uszkodzona lub zbyt duża: nie zostanie z nim zapisana.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Czcionka zawarta w dokumencie nie zezwala na osadzanie: nie zostanie z nim zapisana.

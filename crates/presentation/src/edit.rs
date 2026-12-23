@@ -72,6 +72,8 @@ pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
 mod links;
+mod text_clip;
+pub use text_clip::TextClip;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
@@ -249,6 +251,8 @@ pub struct Editor {
     comments_read: std::collections::HashMap<String, Arc<Vec<Comment>>>,
     /// Letters the fonts of a PDF lack (`stand_in`).
     stand_in: stand_in::StandIns,
+    /// Height of each row of the tables as last drawn, by slide and frame.
+    drawn_rows: std::collections::HashMap<(u32, u32), Vec<f32>>,
 }
 
 fn key(n: &str) -> String {
@@ -434,6 +438,7 @@ impl Editor {
             show_file: None,
             comments_read: Default::default(),
             stand_in: Default::default(),
+            drawn_rows: Default::default(),
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
@@ -608,6 +613,7 @@ impl Editor {
         self.reader.scope = self.xml(i)?.0.scope.clone();
         self.draw_size(i);
         let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, None);
+        self.keep_rows(i, &v);
         Ok((p, v))
     }
     /// The same with the shapes inside groups too, each with the group it is in.
@@ -629,6 +635,7 @@ impl Editor {
         self.reader.scope = self.xml(i)?.0.scope.clone();
         self.draw_size(i);
         let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, Some(id));
+        self.keep_rows(i, &v);
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.commands.get(fv.commands.0..fv.commands.1).map(|s| s.to_vec()).unwrap_or_default();
         fv.commands = (0, o.len());
@@ -988,14 +995,16 @@ impl Editor {
     }
     /// The same, also for what is protected.
     fn put_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
+        let sid = self.d(i).map_or(0, |d| d.sid);
+        let rows: Vec<Vec<f32>> = bboxes.iter().map(|b| self.drawn_rows.get(&(sid, b.0)).cloned().unwrap_or_default()).collect();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
-            for (id, c) in bboxes {
+            for ((id, c), rows) in bboxes.iter().zip(&rows) {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
                 for s in sites_mut(&mut f) {
                     set_xfrm(&mut x.0, s, *c, &pa);
-                    frame::scale_table(s, *c);
+                    frame::scale_table(s, *c, rows);
                 }
                 *Self::shape_mut(&mut x.0, *id)? = f;
             }
@@ -1307,13 +1316,18 @@ impl Editor {
     }
     /// Changes the text of a shape. Returns the body (which may be new) and whatever `op` gives.
     pub fn text<T>(&mut self, i: usize, shape: u32, body: u32, typed: bool, op: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> R<(u32, T)> {
+        self.text_with(i, shape, body, typed, |a, _, t, p| op(a, t, p))
+    }
+    /// The same with the relationships of the slide, the second of what `op` gets.
+    fn text_with<T>(&mut self, i: usize, shape: u32, body: u32, typed: bool, op: impl FnOnce(&mut Tree, &mut Tree, &mut Elem, &str) -> T) -> R<(u32, T)> {
         self.load(i)?;
         let opened = (typed && body != 0).then_some((i, body));
         self.make(opened, |e| {
             let before = e.body_of_pdf(i, shape, body);
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
-            let r = with_body(&mut x.0, c, op).ok_or("el texto ya no está")?;
+            let rels = &mut x.1;
+            let r = with_body(&mut x.0, c, |a, t, p| op(a, rels, t, p)).ok_or("el texto ya no está")?;
             if let Ok(f) = Self::shape_mut(&mut x.0, shape) {
                 if label::is_connector(f) {
                     label::place(f);

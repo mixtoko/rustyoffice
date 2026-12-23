@@ -311,6 +311,7 @@ impl Xlsx {
         if !off(&t, "showDrill") {
             o.push_str(" loext:show-drill-down-buttons=\"true\"");
         }
+        o += &super::super::tables_kept::pivot_look(&t);
         for k in ["ignore-empty-rows", "identify-categories", "drill-down-on-double-click"] {
             if let Some(v) = own.and_then(|o| o.attr(k)) {
                 let _ = write!(o, " table:{k}=\"{}\"", escaped(v));

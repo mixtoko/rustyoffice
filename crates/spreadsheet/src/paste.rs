@@ -261,8 +261,9 @@ impl Editor {
                     v.push((f, c, None, style));
                     continue;
                 }
+                let de = what.source(ko);
                 if p.link {
-                    let t = format!("{from}!${}${}", crate::letters(o.c0 + ko.1), o.f0 + ko.0 + 1);
+                    let t = format!("{from}!${}${}", crate::letters(de.1), de.0 + 1);
                     v.push((f, c, Some(Content { formula: Some(t), ..Content::empty() }), style));
                     continue;
                 }
@@ -271,8 +272,11 @@ impl Editor {
                     new.array = crate::edit::Fills::Fixed(cols, rows);
                 }
                 if let Some(t) = new.formula.take() {
-                    let de = (o.f0 + ko.0, o.c0 + ko.1);
                     new.formula = Some(if p.transpose {
+                        // What is not together is turned as if it were.
+                        let together = (o.f0 + ko.0, o.c0 + ko.1);
+                        let t = if de == together { t } else { functions::shift(&t, together.0 as i64 - de.0 as i64, together.1 as i64 - de.1 as i64) };
+                        let de = together;
                         // The transposed block starts where this repetition starts.
                         transpose_formula(&t, o, (f - k.0, c - k.1), de, (f, c))
                     } else {
