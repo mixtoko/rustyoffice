@@ -282,8 +282,9 @@ fn a_style_that_says_no_fill_has_one() {
 /// LibreOffice writes their angles in degrees without saying so: they were read as a tenth.
 #[test]
 fn slices_and_arcs_go_as_far_as_they_say() {
-    let one = |kind: &str| format!(r#"<draw:ellipse draw:name="{kind}" draw:kind="{kind}" draw:start-angle="30" draw:end-angle="120" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"/>"#);
-    let c = to_pptx(&odg("", "", "", &["section", "cut", "arc"].map(one).concat())).unwrap();
+    let one = |kind: &str| format!(r#"<draw:ellipse draw:name="{kind}" draw:kind="{kind}" draw:start-angle="30" draw:end-angle="120" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/>"#);
+    let wide = one("section").replace("name=\"section\"", "name=\"wide\"").replace("width=\"2cm\"", "width=\"4cm\"");
+    let c = to_pptx(&odg("", "", "", &(["section", "cut", "arc"].map(one).concat() + &wide))).unwrap();
     let x = part(&c.bytes, "ppt/slides/slide1.xml");
     let shape = |n: &str| x.split("<p:sp>").find(|s| s.contains(&format!("name=\"{n}\""))).unwrap();
     for (n, preset) in [("section", "pie"), ("cut", "chord"), ("arc", "arc")] {
@@ -291,4 +292,6 @@ fn slices_and_arcs_go_as_far_as_they_say() {
         assert!(s.contains(&format!("prst=\"{preset}\"")) && s.contains("val 14400000") && s.contains("val 19800000"), "{s}");
     }
     assert!(shape("arc").contains("<a:noFill/>"));
+    // Twice as wide as it is tall: 30 degrees of its circle are seen as 16.
+    assert!(shape("wide").contains(&format!("val {}", ((360. - 0.5f64.atan2(3f64.sqrt()).to_degrees()) * 60_000.).round())), "{}", shape("wide"));
 }

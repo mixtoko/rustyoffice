@@ -1529,12 +1529,18 @@ impl SheetView {
         let mut n = 0u64;
         let mut sums = [(0u64, 0f64, None); 2];
         let mut dates: std::collections::HashMap<u16, bool> = Default::default();
+        // Most cells look like the one before: with a million, asking for each one would be seen.
+        let mut last = None;
         // What is in two ranges counts once.
         let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
         for (_, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
             n += (c.kind != Kind::Blank) as u64;
             if let Some(v) = self.workbook.number(c) {
-                let day = *dates.entry(c.style).or_insert_with(|| self.workbook.date_format(c.style).is_some());
+                let day = match last {
+                    Some((x, day)) if x == c.style => day,
+                    _ => *dates.entry(c.style).or_insert_with(|| self.workbook.date_format(c.style).is_some()),
+                };
+                last = Some((c.style, day));
                 let (k, s, style) = &mut sums[day as usize];
                 *k += 1;
                 *s += v;

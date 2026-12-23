@@ -1102,7 +1102,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 with_text(&mut f, e);
                 let kind = e.attr("draw:kind").unwrap_or("full");
                 let (a0, a1) = (e.attr("draw:start-angle").map(arc_degrees).unwrap_or(0.), e.attr("draw:end-angle").map(arc_degrees).unwrap_or(360.));
-                let ooxml = |g: f64| (((360. - g) % 360. + 360.) % 360. * 60_000.) as i64;
+                // Here an angle is that of the circle before it is squashed; there, the one that is seen.
+                let (w, h) = (f.bbox.w.max(1) as f64, f.bbox.h.max(1) as f64);
+                let seen = |g: f64| (h * g.to_radians().sin()).atan2(w * g.to_radians().cos()).to_degrees();
+                let ooxml = |g: f64| ((-seen(g)).rem_euclid(360.) * 60_000.).round() as i64 % 21_600_000;
                 if kind == "arc" {
                     // It is only a line; here it would be filled as a slice.
                     f.fill = Some(Fill::Nothing);
