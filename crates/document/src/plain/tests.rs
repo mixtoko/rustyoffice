@@ -150,3 +150,13 @@ fn garbage_does_not_hang() {
     }
     assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
 }
+
+/// What is made from a file is read, or it is said that it is too much.
+#[test]
+fn more_tables_than_are_read() {
+    let table = "| a | b |\n|:-:|--:|\n| 1 | 2 |\n\n";
+    assert!(to_docx(table.repeat(100_000).as_bytes(), Format::Markdown).is_err());
+    let (b, _) = to_docx(table.repeat(200).as_bytes(), Format::Markdown).unwrap();
+    let d = crate::Document::from_package(&mut ooxml::Package::from_bytes(b).unwrap()).unwrap();
+    assert!(!d.sections.is_empty());
+}

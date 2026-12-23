@@ -1,12 +1,13 @@
 //! Writes the presentation read from a .ppt as PPTX: one master with its layout for each
 //! legacy master, slides with explicit shapes (not inheriting from placeholders) and notes.
 use super::extras;
+use super::links::{self, Click};
 use super::table::Table;
 use super::{rgb, Cf, Doc, Styles, Shape, Pf, Fill, Text};
 use crate::art;
 use crate::doc::image::blip_;
 use crate::write::{xml_escape, Zip};
-use crate::reading::u32_;
+use crate::reading::{u16_, u32_};
 use crate::{Converted, ConvResult};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -24,16 +25,22 @@ struct Writer<'d, 'a> {
     d: &'d Doc<'a>,
     /// Image from the store already written: its name in `media`, or `None` if it cannot be shown.
     media: HashMap<u32, Option<String>>,
+    /// The same for those that a shape keeps, by where they are in the file: a footer is on every slide.
+    own: HashMap<(usize, usize), Option<String>>,
+    /// How many are written.
+    pictures: usize,
     z: Zip,
     warnings: Vec<String>,
     fields: usize,
+    /// The clicks of this slide already written: many letters may share a long address.
+    clicks: HashMap<Click, String>,
     /// Language of the text that does not say its own.
     usual: Cow<'static, str>,
 }
 
 pub fn pptx(d: &Doc) -> ConvResult {
     let usual: Cow<'static, str> = d.language.map_or_else(|| ooxml::text_language().to_string().into(), Cow::Borrowed);
-    let mut e = Writer { d, media: HashMap::new(), z: Zip::new(), warnings: d.warnings.clone(), fields: 0, usual };
+    let mut e = Writer { d, media: HashMap::new(), own: HashMap::new(), pictures: 0, z: Zip::new(), warnings: d.warnings.clone(), fields: 0, clicks: HashMap::new(), usual };
     let mut kinds = String::from(HEADER);
     kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="wmf" ContentType="image/x-wmf"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
     let kind = |t: &mut String, p: &str, c: &str| {
@@ -48,6 +55,7 @@ pub fn pptx(d: &Doc) -> ConvResult {
         let n = k + 1;
         kind(&mut kinds, &format!("slideMasters/slideMaster{n}.xml"), "presentationml.slideMaster");
         kind(&mut kinds, &format!("slideLayouts/slideLayout{n}.xml"), "presentationml.slideLayout");
+        e.clicks.clear();
         let mut r: Rels = vec![("slideLayout", format!("../slideLayouts/slideLayout{n}.xml")), ("theme", "../theme/theme1.xml".into())];
         let mut o = format!("{HEADER}<p:sldMaster {NS}><p:cSld>");
         e.background(&mut o, &mut r, Some(&p.background), &p.outline);
@@ -65,10 +73,12 @@ pub fn pptx(d: &Doc) -> ConvResult {
         let _ = write!(master_ids, "<p:sldMasterId id=\"{}\" r:id=\"rId{}\"/>", 2147483648u64 + 2 * k as u64, prels.len());
     }
     let mut ids = String::new();
+    let mut who = links::Authors::default();
     for (k, s) in d.slides.iter().enumerate() {
         let n = k + 1;
         kind(&mut kinds, &format!("slides/slide{n}.xml"), "presentationml.slide");
         let p = &d.masters[s.master];
+        e.clicks.clear();
         let mut r: Rels = vec![("slideLayout", format!("../slideLayouts/slideLayout{}.xml", s.master + 1))];
         let mut o = format!("{HEADER}<p:sld {NS}{}{}><p:cSld>", if s.hidden { " show=\"0\"" } else { "" }, if s.show_master { "" } else { " showMasterSp=\"0\"" });
         e.background(&mut o, &mut r, s.background.as_ref(), &s.outline);
@@ -91,12 +101,22 @@ pub fn pptx(d: &Doc) -> ConvResult {
             e.z.set(&format!("ppt/notesSlides/notesSlide{n}.xml"), x.as_bytes())?;
             put_rels(&mut e.z, &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"), &vec![("slide", format!("../slides/slide{n}.xml"))])?;
         }
+        if !s.comments.is_empty() {
+            kind(&mut kinds, &format!("comments/comment{n}.xml"), "presentationml.comments");
+            r.push(("comments", format!("../comments/comment{n}.xml")));
+            e.z.set(&format!("ppt/comments/comment{n}.xml"), links::comments_xml(HEADER, &s.comments, &mut who).as_bytes())?;
+        }
         e.z.set(&format!("ppt/slides/slide{n}.xml"), o.as_bytes())?;
         put_rels(&mut e.z, &format!("ppt/slides/_rels/slide{n}.xml.rels"), &r)?;
         prels.push(("slide", format!("slides/slide{n}.xml")));
         let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"rId{}\"/>", 256 + k, prels.len());
     }
     prels.push(("theme", "theme/theme1.xml".into()));
+    if !who.list.is_empty() {
+        kind(&mut kinds, "commentAuthors.xml", "presentationml.commentAuthors");
+        prels.push(("commentAuthors", "commentAuthors.xml".into()));
+        e.z.set("ppt/commentAuthors.xml", links::authors_xml(HEADER, &who).as_bytes())?;
+    }
     let list = if ids.is_empty() { String::new() } else { format!("<p:sldIdLst>{ids}</p:sldIdLst>") };
     let x = format!("{HEADER}<p:presentation {NS}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{list}<p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/></p:presentation>", d.width, d.height);
     e.z.set("ppt/presentation.xml", x.as_bytes())?;
@@ -113,7 +133,7 @@ fn put_rels(z: &mut Zip, n: &str, r: &Rels) -> Result<(), String> {
     for (k, (t, d)) in r.iter().enumerate() {
         let _ = write!(o, "<Relationship Id=\"rId{}\" Type=\"{REL}{t}\" Target=\"", k + 1);
         xml_escape(&mut o, d);
-        o.push_str("\"/>");
+        o.push_str(if *t == "hyperlink" { "\" TargetMode=\"External\"/>" } else { "\"/>" });
     }
     o.push_str("</Relationships>");
     z.set(n, o.as_bytes())
@@ -191,7 +211,7 @@ impl Writer<'_, '_> {
             return m.clone();
         }
         let d = self.d;
-        let r = d.blips.get((pib as usize).wrapping_sub(1)).ok_or("una imagen no se encontró").and_then(|&(pos, fbse)| {
+        let n = self.save(d.blips.get((pib as usize).wrapping_sub(1)).ok_or("una imagen no se encontró").and_then(|&(pos, fbse)| {
             let p = pos as usize;
             if pos != u32::MAX && p + 8 <= d.photos.len() {
                 let end = p.saturating_add(8 + u32_(d.photos, p + 4) as usize).min(d.photos.len());
@@ -199,35 +219,58 @@ impl Writer<'_, '_> {
             } else {
                 blip_(fbse.get(36 + *fbse.get(33).unwrap_or(&0) as usize..).unwrap_or(&[]))
             }
+        }));
+        self.media.insert(pib, n.clone());
+        n
+    }
+    /// What a click does, or nothing if it is not kept.
+    fn click(&mut self, r: &mut Rels, c: Option<Click>) -> String {
+        let Some(c) = c else { return String::new() };
+        if let Some(x) = self.clicks.get(&c) {
+            return x.clone();
+        }
+        let d = self.d;
+        let made = links::xml(c, &d.links, &d.places, &mut |kind, target| {
+            r.push((kind, target));
+            r.len()
         });
-        let n = match r {
+        let x = made.unwrap_or_else(|()| {
+            warning(&mut self.warnings, "algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)");
+            String::new()
+        });
+        self.clicks.insert(c, x.clone());
+        x
+    }
+    fn save(&mut self, r: Result<(Vec<u8>, &'static str), &'static str>) -> Option<String> {
+        match r {
             Ok((b, ext)) => {
-                let n = format!("imagen{}.{ext}", self.media.len() + 1);
+                self.pictures += 1;
+                let n = format!("imagen{}.{ext}", self.pictures);
                 self.z.set(&format!("ppt/media/{n}"), &b).ok().map(|_| n)
             }
             Err(a) => {
                 warning(&mut self.warnings, a);
                 None
             }
-        };
-        self.media.insert(pib, n.clone());
-        n
+        }
     }
 
     fn blip(&mut self, o: &mut String, r: &mut Rels, pib: u32, et: &str) -> bool {
         let Some(n) = self.middle(pib) else { return false };
+        Self::blip_of(o, r, &n, et);
+        true
+    }
+    fn blip_of(o: &mut String, r: &mut Rels, n: &str, et: &str) {
         r.push(("image", format!("../media/{n}")));
         let _ = write!(o, "<{et}><a:blip r:embed=\"rId{}\"/><a:stretch><a:fillRect/></a:stretch></{et}>", r.len());
-        true
     }
 
     fn background(&mut self, o: &mut String, r: &mut Rels, f: Option<&Fill>, scheme: &[u32; 8]) {
         let mut x = String::new();
         match f {
             Some(Fill::Color(c)) => fill_color(&mut x, rgb(*c, scheme).or(Some(scheme[0]))),
-            Some(Fill::Image(p)) => {
-                self.blip(&mut x, r, *p, "a:blipFill");
-            }
+            Some(f @ (Fill::Image(..) | Fill::Own(..))) => _ = self.picture_fill(&mut x, r, f, None),
+            Some(Fill::Pattern(p)) => pattern(&mut x, p, scheme),
             Some(Fill::Gradient(p)) => x = art::fill(p, &|v| rgb(v, scheme), scheme[0]),
             _ => {}
         }
@@ -242,6 +285,9 @@ impl Writer<'_, '_> {
         if let Some(t) = &f.table {
             return self.table(o, r, f, t, styles, scheme, n);
         }
+        // What a click does goes inside what it is called.
+        let click = self.click(r, f.click);
+        let end = if click.is_empty() { "/>".into() } else { format!(">{click}</p:cNvPr>") };
         let mut xfrm = String::from("<a:xfrm");
         if f.rotation != 0 {
             let _ = write!(xfrm, " rot=\"{}\"", f.rotation);
@@ -257,21 +303,30 @@ impl Writer<'_, '_> {
             let mut b = String::new();
             if self.blip(&mut b, r, pib, "p:blipFill") {
                 // What is cropped goes between the picture and how it fills the frame.
-                let b = b.replacen("<a:stretch>", &format!("{}<a:stretch>", art::crop(&f.art)), 1);
-                let _ = write!(o, "<p:pic><p:nvPicPr><p:cNvPr id=\"{n}\" name=\"Imagen {n}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>{b}<p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
+                let mut b = b.replacen("<a:stretch>", &format!("{}<a:stretch>", art::crop(&f.art)), 1);
+                let level = |id| f.art.get(id).map(|v| v as i32 as i64);
+                let mut look = art::light(level(0x108), level(0x109));
+                if f.art.flag(0x13F, 4) == Some(true) {
+                    look.insert_str(0, "<a:grayscl/>");
+                } else if f.art.flag(0x13F, 2) == Some(true) {
+                    look.insert_str(0, "<a:biLevel thresh=\"50000\"/>");
+                }
+                in_blip(&mut b, &look);
+                let _ = write!(o, "<p:pic><p:nvPicPr><p:cNvPr id=\"{n}\"{}{end}<p:cNvPicPr/><p:nvPr/></p:nvPicPr>{b}<p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>", called(f, "Imagen", n));
                 self.line(o, f, scheme);
+                o.push_str(&art::shadow(&f.art, &|v| rgb(v, scheme)));
                 o.push_str("</p:spPr></p:pic>");
             }
             return;
         }
         let geom = art::geometry(f.kind, &f.art);
-        let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\" name=\"Forma {n}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}{geom}");
+        let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\"{}{end}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}{geom}", called(f, "Forma", n));
         self.fill(o, r, f, scheme);
         self.line(o, f, scheme);
         o.push_str(&art::shadow(&f.art, &|v| rgb(v, scheme)));
         o.push_str("</p:spPr>");
         if f.text.as_ref().is_some_and(|t| !t.chars.is_empty()) {
-            self.body(o, f, styles, scheme, "p:txBody");
+            self.body(o, r, f, styles, scheme, "p:txBody");
         }
         o.push_str("</p:sp>");
     }
@@ -281,25 +336,53 @@ impl Writer<'_, '_> {
             Fill::Nothing => o.push_str("<a:noFill/>"),
             Fill::Color(c) => see_through(o, rgb(*c, scheme).or(Some(scheme[4])), f.art.fixed(0x182)),
             Fill::Gradient(p) => o.push_str(&art::fill(p, &|v| rgb(v, scheme), scheme[4])),
-            Fill::Image(p) => {
-                if !self.blip(o, r, *p, "a:blipFill") {
+            Fill::Pattern(p) => pattern(o, p, scheme),
+            Fill::Image(..) | Fill::Own(..) => {
+                if !self.picture_fill(o, r, &f.fill, f.art.fixed(0x182)) {
                     o.push_str("<a:noFill/>");
-                } else if f.art.get(0x180) == Some(2) {
-                    // A texture is repeated from the corner at its own size.
-                    let end = o.rfind("<a:stretch>").unwrap_or(o.len());
-                    o.replace_range(end.., "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/></a:blipFill>");
                 }
             }
         }
     }
+    fn picture_fill(&mut self, o: &mut String, r: &mut Rels, f: &Fill, alpha: Option<f64>) -> bool {
+        let mut x = String::new();
+        let tile = match f {
+            Fill::Image(p, tile) if self.blip(&mut x, r, *p, "a:blipFill") => *tile,
+            Fill::Own(b, tile) => {
+                let place = (b.as_ptr() as usize, b.len());
+                let n = match self.own.get(&place) {
+                    Some(n) => n.clone(),
+                    None => {
+                        let n = self.save(blip_(b));
+                        self.own.insert(place, n.clone());
+                        n
+                    }
+                };
+                let Some(n) = n else { return false };
+                Self::blip_of(&mut x, r, &n, "a:blipFill");
+                *tile
+            }
+            _ => return false,
+        };
+        if tile {
+            // A texture is repeated from the corner at its own size.
+            let end = x.rfind("<a:stretch>").unwrap_or(x.len());
+            x.replace_range(end.., "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/></a:blipFill>");
+        }
+        if let Some(a) = alpha.filter(|a| *a < 0.999) {
+            in_blip(&mut x, &format!("<a:alphaModFix amt=\"{}\"/>", (a.max(0.) * 100_000.) as u32));
+        }
+        o.push_str(&x);
+        true
+    }
 
     /// The text of a shape or of a cell, with its margins and place.
-    fn body(&mut self, o: &mut String, f: &Shape, styles: &Styles, scheme: &[u32; 8], tag: &str) {
+    fn body(&mut self, o: &mut String, r: &mut Rels, f: &Shape, styles: &Styles, scheme: &[u32; 8], tag: &str) {
         let (anchor, center) = anchor(f);
         let m = f.margins;
-        let _ = write!(o, "<{tag}><a:bodyPr wrap=\"{}\" lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\" anchor=\"{anchor}\"{} rtlCol=\"0\"><a:noAutofit/></a:bodyPr><a:lstStyle/>", if f.no_wrap { "none" } else { "square" }, m[0], m[1], m[2], m[3], if center { " anchorCtr=\"1\"" } else { "" });
+        let _ = write!(o, "<{tag}><a:bodyPr wrap=\"{}\" lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\" anchor=\"{anchor}\"{}{} rtlCol=\"0\"><a:noAutofit/></a:bodyPr><a:lstStyle/>", if f.no_wrap { "none" } else { "square" }, m[0], m[1], m[2], m[3], if center { " anchorCtr=\"1\"" } else { "" }, if tag == "p:txBody" { vertical(f) } else { "" });
         match &f.text {
-            Some(t) => self.text(o, t, styles, scheme),
+            Some(t) => self.text(o, r, t, styles, scheme),
             None => o.push_str("<a:p/>"),
         }
         let _ = write!(o, "</{tag}>");
@@ -334,18 +417,18 @@ impl Writer<'_, '_> {
                 }
                 o.push('>');
                 let s = &c.shape;
-                self.body(o, s, styles, scheme, "a:txBody");
+                self.body(o, r, s, styles, scheme, "a:txBody");
                 let (anchor, center) = anchor(s);
                 let m = s.margins;
-                let _ = write!(o, "<a:tcPr marL=\"{}\" marR=\"{}\" marT=\"{}\" marB=\"{}\" anchor=\"{anchor}\"{}>", m[0], m[2], m[1], m[3], if center { " anchorCtr=\"1\"" } else { "" });
-                for (tag, b) in ["lnL", "lnR", "lnT", "lnB"].iter().zip(c.borders) {
+                let _ = write!(o, "<a:tcPr marL=\"{}\" marR=\"{}\" marT=\"{}\" marB=\"{}\"{} anchor=\"{anchor}\"{}>", m[0], m[2], m[1], m[3], vertical(s), if center { " anchorCtr=\"1\"" } else { "" });
+                for (tag, b) in ["lnL", "lnR", "lnT", "lnB"].iter().zip(c.borders.into_iter().zip(c.dashes)) {
                     match b {
-                        Some((c, w)) => {
+                        (Some((c, w)), dash) => {
                             let _ = write!(o, "<a:{tag} w=\"{}\">", w.clamp(0, 20_116_800));
                             fill_color(o, rgb(c, scheme).or(Some(scheme[1])));
-                            let _ = write!(o, "</a:{tag}>");
+                            let _ = write!(o, "{}</a:{tag}>", art::dash(dash));
                         }
-                        None => { let _ = write!(o, "<a:{tag}><a:noFill/></a:{tag}>"); }
+                        (None, _) => { let _ = write!(o, "<a:{tag}><a:noFill/></a:{tag}>"); }
                     }
                 }
                 self.fill(o, r, s, scheme);
@@ -368,7 +451,7 @@ impl Writer<'_, '_> {
         }
     }
 
-    fn text(&mut self, o: &mut String, t: &Text, styles: &Styles, scheme: &[u32; 8]) {
+    fn text(&mut self, o: &mut String, r: &mut Rels, t: &Text, styles: &Styles, scheme: &[u32; 8]) {
         let d = self.d;
         let font = |i: Option<u16>| i.and_then(|i| d.fonts.get(i as usize)).filter(|f| !f.is_empty());
         let n = t.chars.len();
@@ -376,6 +459,8 @@ impl Writer<'_, '_> {
         let (mut ip, mut fp) = (0usize, t.pf.first().map_or(u32::MAX, |p| p.0));
         let (mut ic, mut fc) = (0usize, t.cf.first().map_or(u32::MAX, |c| c.0));
         let (mut il, mut fl) = (0usize, t.languages.first().map_or(u32::MAX, |l| l.0));
+        // Its links, with the one that comes next.
+        let mut at = 0;
         let mut i = 0;
         while i <= n {
             // A paragraph: from `i` to the next mark (or to the end).
@@ -452,7 +537,14 @@ impl Writer<'_, '_> {
                 }
                 // The last span goes on to the end.
                 let same = if il + 1 < t.languages.len() { fl as usize } else { usize::MAX };
-                let until = (fc as usize).min(same).min(end).max(k + 1);
+                while t.links.get(at).is_some_and(|l| l.1 as usize <= k) {
+                    at += 1;
+                }
+                let link = t.links.get(at);
+                let inside = link.is_some_and(|l| l.0 as usize <= k);
+                let change = link.map_or(usize::MAX, |l| if inside { l.1 } else { l.0 } as usize);
+                let until = (fc as usize).min(same).min(change).min(end).max(k + 1);
+                let click = self.click(r, link.filter(|_| inside).map(|l| l.2));
                 lang = t.languages.get(il).and_then(|l| l.1).unwrap_or(&self.usual).to_string();
                 let mut rpr = format!("<a:rPr lang=\"{lang}\"");
                 if let Some(s) = cf.size.filter(|s| (1..=4000).contains(s)) {
@@ -476,6 +568,7 @@ impl Writer<'_, '_> {
                     xml_escape(&mut rpr, f);
                     rpr.push_str("\"/>");
                 }
+                rpr.push_str(&click);
                 rpr.push_str("</a:rPr>");
                 // Inside the span: line breaks and fields go separately.
                 let mut s = String::new();
@@ -534,6 +627,39 @@ const NUMBERS: [&str; 41] = [
     "hindiAlpha1Period",
 ];
 
+/// What a picture looks like goes inside its `a:blip`.
+fn in_blip(x: &mut String, look: &str) {
+    if let Some(k) = x.find("/>").filter(|_| !look.is_empty()) {
+        x.replace_range(k..k + 2, &format!(">{look}</a:blip>"));
+    }
+}
+/// The one of this format is a picture of eight by eight; only its two colours are kept.
+fn pattern(o: &mut String, p: &art::Props, scheme: &[u32; 8]) {
+    let c = |id, d| p.get(id).and_then(|v| rgb(v, scheme)).unwrap_or(d);
+    let _ = write!(o, "<a:pattFill prst=\"pct50\"><a:fgClr><a:srgbClr val=\"{:06X}\"/></a:fgClr><a:bgClr><a:srgbClr val=\"{:06X}\"/></a:bgClr></a:pattFill>", c(0x181, scheme[4]), c(0x183, 0xFFFFFF));
+}
+/// Which way its text goes.
+fn vertical(f: &Shape) -> &'static str {
+    match f.art.get(0x88) {
+        Some(1 | 3) => " vert=\"vert\"",
+        Some(2) => " vert=\"vert270\"",
+        Some(5) => " vert=\"wordArtVert\"",
+        _ => "",
+    }
+}
+/// The name, the description and whether it is hidden, as attributes.
+fn called(f: &Shape, kind: &str, n: usize) -> String {
+    let text = |id| {
+        let v: Vec<u16> = f.art.data(id).chunks_exact(2).map(|c| u16_(c, 0)).take_while(|c| *c != 0).take(4000).collect();
+        let mut o = String::new();
+        xml_escape(&mut o, &String::from_utf16_lossy(&v));
+        o
+    };
+    let (name, about) = (text(0x380), text(0x381));
+    let name = if name.is_empty() { format!("{kind} {n}") } else { name };
+    let about = if about.is_empty() { about } else { format!(" descr=\"{about}\"") };
+    format!(" name=\"{name}\"{about}{}", if f.art.flag(0x3BF, 2) == Some(true) { " hidden=\"1\"" } else { "" })
+}
 /// Vertical place of the text, and whether it is also centred as a block.
 fn anchor(f: &Shape) -> (&'static str, bool) {
     match f.anchor {
@@ -590,4 +716,45 @@ fn transition(s: &[u8]) -> String {
     }
     let _ = write!(o, "><p:{name}{extra}/></p:transition>");
     o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn with(props: &[(u16, u32, &'static [u8])]) -> Shape<'static> {
+        let mut f = Shape::default();
+        props.iter().for_each(|p| f.art.set(p.0, p.1, p.2));
+        f
+    }
+    #[test]
+    fn a_shape_keeps_its_name_and_whether_it_is_seen() {
+        let f = with(&[(0x380, 6, b"A\0&\0\0\0"), (0x381, 4, b"B\0\0\0"), (0x3BF, 0x2_0002, &[])]);
+        assert_eq!(called(&f, "Forma", 3), " name=\"A&amp;\" descr=\"B\" hidden=\"1\"");
+        assert_eq!(called(&with(&[(0x3BF, 0x2_0000, &[])]), "Forma", 3), " name=\"Forma 3\"");
+        assert_eq!((vertical(&with(&[(0x88, 2, &[])])), vertical(&f)), (" vert=\"vert270\"", ""));
+    }
+    #[test]
+    fn patterns_and_the_look_of_pictures() {
+        let mut o = String::new();
+        pattern(&mut o, &with(&[(0x181, 0x0000FF, &[]), (0x183, 0x00FF00, &[])]).art, &[0; 8]);
+        assert!(o.contains("<a:fgClr><a:srgbClr val=\"FF0000\"/></a:fgClr><a:bgClr><a:srgbClr val=\"00FF00\"/>"), "{o}");
+        let mut b = String::from("<p:blipFill><a:blip r:embed=\"rId1\"/><a:stretch/></p:blipFill>");
+        in_blip(&mut b, "<a:grayscl/>");
+        assert_eq!(b, "<p:blipFill><a:blip r:embed=\"rId1\"><a:grayscl/></a:blip><a:stretch/></p:blipFill>");
+    }
+    /// The picture of a footer is on every slide, and it is stored only once.
+    #[test]
+    fn a_picture_of_its_own_is_stored_once() {
+        let mut b = vec![0x00, 0x6E, 0x1E, 0xF0, 20, 0, 0, 0];
+        b.extend([7; 20]);
+        let d = Doc { width: 1, height: 1, fonts: vec![], blips: vec![], photos: &[], masters: vec![], slides: vec![], links: HashMap::new(), places: HashMap::new(), warnings: vec![], language: None };
+        let mut e = Writer { d: &d, media: HashMap::new(), own: HashMap::new(), pictures: 0, z: Zip::new(), warnings: vec![], fields: 0, clicks: HashMap::new(), usual: "en-US".into() };
+        for _ in 0..3 {
+            let (mut o, mut r) = (String::new(), vec![]);
+            assert!(e.picture_fill(&mut o, &mut r, &Fill::Own(&b, true), Some(0.5)));
+            assert_eq!(r, [("image", "../media/imagen1.png".to_string())]);
+            assert!(o.contains("<a:alphaModFix amt=\"50000\"/></a:blip><a:tile "), "{o}");
+        }
+        assert_eq!(e.pictures, 1);
+    }
 }

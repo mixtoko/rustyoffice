@@ -1034,7 +1034,11 @@ algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungit
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	efektu batzuk galtzen dira (islak, erliebeak, barruko itzalak edo bi tonuko irudiak)
 las líneas diagonales de las celdas se pierden	gelaxken lerro diagonalak galtzen dira
 hay imágenes que no se muestran: entre todas ocupan demasiado	irudi batzuk ez dira erakusten: denen artean gehiegi hartzen dute
+las animaciones no se leen	animazioak ez dira irakurtzen
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	esteken ekintza batzuk galtzen dira (sagua gainetik pasatzean, makroak, programak edo aurkezpen pertsonalizatuak)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Gelaxken ereduak eta gradienteak kolore lau gisa gordetzen dira ODSn.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak beren multzokoak bezala gordetzen dira ODSn.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Babestutako orri bateko baimendutako barrutiak ez dira ODSn gordetzen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Babestutako orri batean egin daitekeena zati batean soilik gordetzen da ODSn: ordenatzea, formatua ematea eta baimendutako barrutiak ez.
 la tabla es demasiado grande	taula handiegia da
+las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira

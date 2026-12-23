@@ -69,7 +69,7 @@ pub(super) fn languages(d: &[u8]) -> Vec<(u32, Option<&'static str>)> {
     v
 }
 
-fn tag<'a>(list: &'a [u8], name: &str) -> Option<&'a [u8]> {
+pub(super) fn tag<'a>(list: &'a [u8], name: &str) -> Option<&'a [u8]> {
     children(list).filter(|r| r.1 == 0x138A).find_map(|r| {
         let is = child(r.2, 0x0FBA).is_some_and(|n| crate::reading::utf16(&n[..n.len().min(64)]) == name);
         if is { child(r.2, 0x138B) } else { None }
@@ -202,7 +202,7 @@ impl Text {
 const MAX_FOOTER: (usize, usize) = (2000, 300);
 
 fn is_short(s: &Shape) -> bool {
-    let (chars, more) = s.text.as_ref().map_or((0, 0), |t| (t.chars.len(), t.pf.len() + t.cf.len() + t.fields.len() + t.numbers.len() + t.languages.len()));
+    let (chars, more) = s.text.as_ref().map_or((0, 0), |t| (t.chars.len(), t.pf.len() + t.cf.len() + t.fields.len() + t.links.len() + t.numbers.len() + t.languages.len()));
     s.table.is_none() && chars <= MAX_FOOTER.0 && more + s.art.count() <= MAX_FOOTER.1
 }
 

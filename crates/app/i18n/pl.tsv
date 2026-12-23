@@ -1719,7 +1719,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Tego formatu ni
 Guardar sin contraseña	Zapisz bez hasła
 «{}» se guardará sin contraseña	„{}” zostanie zapisany bez hasła
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Dokumentu z hasłem nie można zapisać jako szablonu: szablony nie są szyfrowane. Najpierw usuń hasło.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Tego formatu nie można zaszyfrować: każdy będzie mógł odczytać te pliki.
 Hacer los PDF sin contraseña	Utwórz pliki PDF bez hasła
 Los PDF combinados quedarán sin contraseña	Scalone pliki PDF nie będą miały hasła
 Conector curvo	Łącznik zakrzywiony
@@ -4083,3 +4082,6 @@ Insertar tabla a medida…	Wstaw tabelę o dowolnym rozmiarze…
 Copiado como imagen	Skopiowano jako obraz
 Este objeto no se puede copiar	Tego obiektu nie można skopiować
 Este objeto solo se puede copiar como imagen: no se ha cortado	Ten obiekt można skopiować tylko jako obraz: nie został wycięty
+1 imagen	1 obraz
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Każdy będzie mógł przeczytać kopię. Plik PDF zabezpiecza się własnym hasłem na karcie Bezpieczeństwo podczas eksportu.
+Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.

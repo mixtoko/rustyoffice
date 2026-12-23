@@ -555,7 +555,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Esse formato n�
 Guardar sin contraseña	Salvar sem senha
 «{}» se guardará sin contraseña	“{}” será salvo sem senha
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Um documento com senha não pode ser salvo como modelo: os modelos não são criptografados. Remova primeiro a senha.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Esse formato não pode ser criptografado: qualquer pessoa poderá lê-los.
 Hacer los PDF sin contraseña	Criar os PDFs sem senha
 Los PDF combinados quedarán sin contraseña	Os PDFs combinados ficarão sem senha
 Cara sonriente	Rosto feliz
@@ -1224,3 +1223,6 @@ Lo que has cambiado en la hoja se pierde.	O que você alterou na planilha será 
 No se puede volver a leer el archivo: {}	Não é possível ler o arquivo novamente: {}
 Insertar tabla a medida…	Inserir tabela sob medida…
 {}: escribe un número entre 1 y {}	{}: digite um número entre 1 e {}
+1 imagen	1 imagem
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualquer pessoa poderá ler a cópia. Um PDF é protegido com sua própria senha na guia Segurança, ao exportá-lo.
+Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.
