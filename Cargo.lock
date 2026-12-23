@@ -2873,6 +2873,7 @@ name = "spreadsheet"
 version = "0.5.2"
 dependencies = [
  "flate2",
+ "memchr",
  "ooxml",
  "search",
  "testdir",

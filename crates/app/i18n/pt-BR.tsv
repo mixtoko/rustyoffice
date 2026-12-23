@@ -1464,6 +1464,9 @@ Raya y punto inclinados	Traço e ponto inclinados
 Celdas enteras	Células inteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Células inteiras ou nas fórmulas
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	O que foi copiado não cabe na planilha: só uma parte foi colada
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	A lista tem {} valores e os primeiros {} são exibidos: os outros podem ser digitados na célula
+La de cada hoja	A de cada planilha
 Ver las filas de este valor	Ver as linhas deste valor
 Fondo de los datos	Fundo dos dados
 Mostrar en la leyenda	Mostrar na legenda
@@ -1474,3 +1477,5 @@ LibreOffice tiene abierto este archivo ({})	O LibreOffice está com este arquivo
 Imprimir los comentarios al final	Imprimir os comentários no final
 RustyOffice tiene abierto este archivo ({})	O RustyOffice está com este arquivo aberto ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O RustyOffice está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
+Guardar como imagen…	Salvar como imagem…
+Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Há formatações condicionais ou validações em pedaços demais: elas não foram com as células.

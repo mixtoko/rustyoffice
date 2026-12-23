@@ -139,7 +139,7 @@ impl Editor {
                 }
             });
         }
-        Ok(Clip(v, to.into()))
+        Ok(Clip(v, to.into(), c.2))
     }
     /// Copies relationships from a part to another one; the name of each there and here.
     fn give(&mut self, from: &str, to: &str, ids: &[String], same_name: bool) -> R<Vec<(String, String)>> {

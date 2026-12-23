@@ -242,7 +242,7 @@ impl Content for FillSeries {
         420.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let rot = |s: &str| Control::Label(s.into());
+        let rot = |s: &str| Control::Column(130., vec![vec![Control::Label(s.into())]]);
         let dropdown = |id, v: Vec<String>, e| Control::Dropdown { id, width: 180., options: v, selected: e };
         let mut f = vec![
             vec![rot("Dirección    "), dropdown(10, WAYS.iter().map(|x| x.0.to_string()).collect(), self.way)],

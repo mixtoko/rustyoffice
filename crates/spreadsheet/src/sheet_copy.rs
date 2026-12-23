@@ -14,7 +14,7 @@ const OWN: &[&str] = &[
     "diagramData", "diagramLayout", "diagramQuickStyle", "diagramColors", "diagramDrawing",
 ];
 /// Relationships of the sheet that its copy keeps.
-const OF_SHEET: &[&str] = &["drawing", "vmlDrawing", "comments", "image", "package", "oleObject", "printerSettings"];
+pub(crate) const OF_SHEET: &[&str] = &["drawing", "vmlDrawing", "comments", "image", "package", "oleObject", "printerSettings"];
 /// A chart hangs from a drawing, and its data from the chart: no more is needed.
 const DEPTH: usize = 6;
 
@@ -166,6 +166,28 @@ mod tests {
         e.undo(&mut l, false);
         e.undo(&mut l, false);
         assert_eq!((l.sheets.len(), l.sheets[0].objects.len()), (1, 2));
+    }
+    /// A drawing that the file names and does not have, or that it says is something else.
+    #[test]
+    fn a_drawing_that_is_not_there() {
+        for rels in [None, Some("drawing\" Target=\"../drawings/drawing9.xml"), Some("other\" Target=\"../../docProps/app.xml")] {
+            let (l, mut e) = workbook();
+            let part = "xl/worksheets/sheet1.xml";
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+            let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+            q.set(part, s.replace("</worksheet>", &format!("<drawing xmlns:r=\"{r}\" r:id=\"rId1\"/></worksheet>")).into_bytes());
+            q.set("docProps/app.xml", b"<a/>".to_vec());
+            if let Some(t) = rels {
+                q.set("xl/worksheets/_rels/sheet1.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{r}/{t}\"/></Relationships>").into_bytes());
+            }
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            assert_eq!(e.copy_sheet(&mut l, 0).unwrap(), (1, true));
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let copy = String::from_utf8(q.part("xl/worksheets/sheet2.xml").unwrap()).unwrap();
+            assert!(!copy.contains("<drawing"), "{copy}");
+        }
     }
     #[test]
     fn a_copy_of_a_copy() {

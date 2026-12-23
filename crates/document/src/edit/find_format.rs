@@ -77,6 +77,7 @@ impl Editor {
             isolate(&mut self.tree, x, f, *a as u32);
             isolate(&mut self.tree, x, f, *b as u32);
         }
+        let records = if self.doc.track_changes { self.not_own(x) } else { HashSet::new() };
         let mut done = HashSet::new();
         let mut k = 0;
         for (begin, g) in runs(f) {
@@ -90,28 +91,51 @@ impl Editor {
             let Some(c) = path(x, g.id) else { continue };
             let Some(r) = x.at_path_mut(&c[..c.len() - 1]).filter(|r| done.insert(r.id)) else { continue };
             self.rpr(r, &[]);
+            let id = r.id;
             if let Some(k) = r.child_mut("rPr") {
+                let old = records.contains(&id).then(|| k.clone());
                 self.character(k, &look.letters);
+                if let Some(old) = old {
+                    self.note_format(k, old);
+                }
             }
         }
     }
     /// The paragraph style wins: out with whatever was covering it.
     pub(super) fn put_style(&mut self, x: &mut Elem, style: &str) {
+        let tracks = self.doc.track_changes;
+        let records = if tracks { self.not_own(x) } else { HashSet::new() };
+        let old = if tracks && !self.is_new(x) { Some(x.child("pPr").cloned().unwrap_or_else(|| self.e("pPr", &[]))) } else { None };
         if x.child("pPr").is_none() {
             let q = self.e("pPr", &[]);
             x.children.insert(0, Child::E(q));
         }
         let k = self.e("pStyle", &[("val", style)]);
         if let Some(q) = x.child_mut("pPr") {
-            for n in ["pStyle", "numPr", "spacing", "ind", "jc", "outlineLvl", "rPr"] {
+            for n in ["pStyle", "numPr", "spacing", "ind", "jc", "outlineLvl"] {
                 q.remove(n);
             }
+            // The mark can be a change, that is not format.
+            if let Some(r) = q.child_mut("rPr") {
+                r.children.retain(|h| matches!(h, Child::E(m) if changes::is_rev(m)));
+                if r.children.is_empty() {
+                    q.remove("rPr");
+                }
+            }
             insert(q, k, PPR_ORDER);
+            if let Some(old) = old {
+                self.note_format(q, old);
+            }
         }
         for r in x.elems_mut().filter(|r| r.is("r")) {
+            let id = r.id;
             if let Some(k) = r.child_mut("rPr") {
+                let old = records.contains(&id).then(|| k.clone());
                 for n in ["rFonts", "sz", "szCs", "color", "b", "bCs"] {
                     k.remove(n);
+                }
+                if let Some(old) = old {
+                    self.note_format(k, old);
                 }
             }
         }

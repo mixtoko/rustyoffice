@@ -312,6 +312,9 @@ pub fn sort(v: &mut [CfRule]) {
 }
 
 impl CfRule {
+    pub(crate) fn is_known(&self) -> bool {
+        self.class.is_some()
+    }
     /// The data has changed: what was summarized is no longer valid.
     pub(crate) fn forget(&mut self) {
         self.summary = Default::default();

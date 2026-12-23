@@ -216,11 +216,11 @@ impl Editor {
         for y in v.iter_mut() {
             y.walk_mut(&mut |z| {
                 z.remove("sectPr");
-                without_marks(z);
                 notes |= is_note(z);
                 numbered |= matches!(z.local(), "docPr" | "sdtPr");
             });
         }
+        self.own_anchors(v, self.in_body(at));
         if numbered {
             self.numbers_of_its_own(v);
         }

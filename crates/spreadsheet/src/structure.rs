@@ -1,6 +1,7 @@
 //! Changes that move cells or sheets: everything that names them has to be fixed.
 use crate::areas::{inside, intersect, subtract};
-use crate::parse::{read_ref, sheet_name};
+use crate::parse::{read_ref, sheet_name, Corner};
+use crate::plain::{push_cell, push_columns, push_ref};
 use crate::edit::{err, Editor, Axis2};
 use crate::functions::{quote_sheet, shift, tokens, Token};
 use crate::recalc::Pos;
@@ -163,8 +164,80 @@ pub(crate) fn move_range(r: Range, op: &Op) -> Option<Range> {
     }
 }
 
+/// Where the rows from `a` to `b`, without this one, end up: what goes on after a gap is another
+/// stretch, since new rows have nothing of the ones around them.
+pub(crate) fn stretches(op: &Op, a: u32, b: u32) -> Vec<(u32, u32)> {
+    let mut v = vec![];
+    let mut put = |a: u32, b: u32| {
+        let (a, b) = (a.min(MAX_ROWS), b.min(MAX_ROWS));
+        if a < b {
+            v.push((a, b));
+        }
+    };
+    match op {
+        Op::Shift { axis: Axis2::Rows, en, n } if *n > 0 => {
+            let n = *n as u32;
+            put(a, b.min(*en));
+            put(a.max(*en).saturating_add(n), b.max(*en).saturating_add(n));
+        }
+        Op::Shift { axis: Axis2::Rows, en, n } => {
+            let k = n.unsigned_abs() as u32;
+            let to = |x: u32| if x < *en { x } else { x.saturating_sub(k).max(*en) };
+            put(to(a), to(b));
+        }
+        Op::Rows(p) => {
+            let mut from = a;
+            let mut k = p.partition_point(|x| *x <= a);
+            while from < b {
+                let until = p.get(k).copied().unwrap_or(b).min(b);
+                put(from.saturating_add(k as u32), until.saturating_add(k as u32));
+                k += p[k..].partition_point(|x| *x <= until);
+                from = until;
+            }
+        }
+        Op::Gone(p) => put(without_rows(p, a), without_rows(p, b)),
+        _ => put(a, b),
+    }
+    v
+}
+
 /// Fixes a formula. `custom` says whether it is on the sheet that changes. `None` if nothing changes.
 pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String> {
+    if !f.contains('!') && (!custom || matches!(op, Op::Rename(_))) {
+        return None;
+    }
+    if !matches!(op, Op::Rename(_) | Op::Remove { .. } | Op::Send { .. }) {
+        let mut changes = false;
+        let quick = crate::plain::rewrite(f, true, |o, x| {
+            if !x.of(sheet, custom) {
+                return o.push_str(x.text);
+            }
+            let (a, r) = (&x.a, x.range());
+            match move_range(r, op) {
+                Some(q) if q == r => return o.push_str(x.text),
+                Some(q) => match &x.b {
+                    Some(b) if x.columns => push_columns(o, a, b, q.c0, q.c1),
+                    Some(b) => push_range(o, a, b, q),
+                    None => push_ref(o, a, q.f0, q.c0),
+                },
+                None => o.push_str("#REF!"),
+            }
+            changes = true;
+        });
+        if let Some(o) = quick {
+            return changes.then_some(o);
+        }
+    }
+    fix_tokens(f, custom, sheet, op)
+}
+/// Which corner carried each mark is respected.
+fn push_range(o: &mut String, a: &Corner, b: &Corner, q: Range) {
+    push_ref(o, a, if a.2 <= b.2 { q.f0 } else { q.f1 }, if a.0 <= b.0 { q.c0 } else { q.c1 });
+    o.push(':');
+    push_ref(o, b, if a.2 <= b.2 { q.f1 } else { q.f0 }, if a.0 <= b.0 { q.c1 } else { q.c0 });
+}
+/// The same for any formula.
+pub(crate) fn fix_tokens(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String> {
     let v = tokens(f);
     let mut o = String::with_capacity(f.len() + 8);
     let mut changes = false;
@@ -379,24 +452,96 @@ pub(crate) fn request_calc(q: &mut Package, workbook: &str) -> Result<(), Error>
     })
 }
 
-/// Formulas whose result depends on where the cells are: anywhere, or inside a range of the sheet
-/// `i` that is `cut` by what is inserted or removed, as the column that VLOOKUP counts.
-fn looks_at_places(l: &Workbook, i: usize, cut: &dyn Fn(&Range) -> bool) -> Vec<Pos> {
-    const COUNT_INSIDE: [&str; 22] = [
-        "LOOKUP", "INDEX", "MATCH", "TAKE(", "DROP(", "CHOOSE", "DSUM", "DGET", "DCOUNT", "DAVERAGE", "DMAX", "DMIN", "DPRODUCT", "DSTDEV", "DVAR", "TRANSPOSE", "MMULT", "FILTER", "UNIQUE", "SORT",
-        "STACK", "WRAP",
-    ];
-    let mut reader = crate::recalc::Reader::default();
+type Names = std::collections::HashSet<String>;
+/// Whether a formula may use some of those names, in lower case. Looked up word by word: there may be
+/// thousands of names and of formulas.
+fn uses(t: &str, names: &Names) -> bool {
+    !names.is_empty() && t.to_lowercase().split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '.' | '\\' | '?'))).any(|w| names.contains(w))
+}
+/// The defined names that `is` says, and those that use them.
+fn names_that(l: &Workbook, is: &dyn Fn(&str) -> bool) -> Names {
+    let mut names: Names = l.names.iter().filter(|n| is(&n.formula)).map(|n| n.name.to_lowercase()).collect();
+    // One name of another, of another… is as far as anybody goes.
+    for _ in 0..8 {
+        let more: Vec<String> = l.names.iter().filter(|n| uses(&n.formula, &names)).map(|n| n.name.to_lowercase()).filter(|n| !names.contains(n)).collect();
+        if more.is_empty() {
+            break;
+        }
+        names.extend(more);
+    }
+    names
+}
+/// Whether some reference to the sheet is one of those, or names several sheets: they stay as they
+/// are written and what is there moves. `None` if there is a range that only its result says.
+fn some_ref(t: &str, own: bool, sheet: &str, is: &dyn Fn(Range) -> bool) -> Option<bool> {
+    let v = tokens(t);
+    let (mut i, mut here, mut unsure) = (0, own, false);
+    while i < v.len() {
+        if crate::sheet_span::span(&v, i).is_some() {
+            return Some(true);
+        }
+        match &v[i] {
+            Token::Ident(t) if t.ends_with('!') => {
+                here = sheet_name(t).to_lowercase() == sheet.to_lowercase();
+                i += 1;
+                continue;
+            }
+            Token::Op(":") => unsure = true,
+            _ => {}
+        }
+        match read_ref(&v, i).filter(|_| v.get(i + 1) != Some(&Token::Op("("))) {
+            Some((a, b, n)) => {
+                if here && is(crate::parse::bbox(&a, &b)) {
+                    return Some(true);
+                }
+                i += n;
+            }
+            None => i += 1,
+        }
+        here = own;
+    }
+    (!unsure).then_some(false)
+}
+/// Formulas whose result depends on where the cells are, or that will read more cells than they did, or
+/// fewer, after `op` on sheet `i`.
+pub(crate) fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
+    const WORDS: [&str; 8] = ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"];
+    let looks = |t: &str| {
+        let b = t.as_bytes();
+        (0..b.len()).any(|i| matches!(b[i] | 32, b'r' | b'c' | b'o' | b'i' | b'a') && WORDS.iter().any(|w| b.get(i..i + w.len()).is_some_and(|x| x.eq_ignore_ascii_case(w.as_bytes()))))
+    };
+    let name = &*l.sheets[i].name;
+    let other_size = |r: Range| move_range(r, op).is_none_or(|q| (q.f1 - q.f0, q.c1 - q.c0) != (r.f1 - r.f0, r.c1 - r.c0));
+    // Only what goes breaks a reference to one cell.
+    let grows = matches!(op, Op::Shift { n, .. } if *n > 0) || matches!(op, Op::Rows(_));
+    let resized = |t: &str, own: bool| {
+        if grows && !t.contains(':') || !own && !t.contains('!') {
+            return false;
+        }
+        let (mut found, mut pairs) = (false, 0);
+        let plain = crate::plain::rewrite(t, true, |_, x| {
+            pairs += x.b.is_some() as usize;
+            found |= x.of(name, own) && other_size(x.range());
+        }).is_some();
+        // With a `:` that is not of two cells, `A1:INDEX(…)`, what is between them is not known.
+        if plain && t.matches(':').count() == pairs {
+            return found;
+        }
+        found || some_ref(t, own, name, &other_size).unwrap_or_else(|| fix(t, own, name, op).is_some())
+    };
+    // A whole table may be named without brackets.
+    let tables: Names = l.sheets[i].tables.iter().filter(|t| other_size(t.range)).map(|t| t.name.to_lowercase()).collect();
+    let of_table = |t: &str| !tables.is_empty() && (t.contains('[') || uses(t, &tables));
+    let names = names_that(l, &|t| resized(t, false) || of_table(t));
+    let depends = |t: &str, own: bool| resized(t, own) || of_table(t) || uses(t, &names);
     let mut v = vec![];
     for (j, h) in l.sheets.iter().enumerate() {
-        for (f, c, _) in &h.formulas {
-            let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();
-            if ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"].iter().any(|x| t.contains(x))
-                || COUNT_INSIDE.iter().any(|x| t.contains(x)) && reader.ranges(l, (j, *f, *c as u32), i).iter().any(cut)
-            {
-                v.push((j, *f, *c as u32));
-            }
-        }
+        // All the cells of a shared one have the same functions.
+        let bases: std::collections::HashSet<u32> = h.bases.iter().filter(|b| looks(&b.1 .2)).map(|b| *b.0).collect();
+        v.extend(h.formulas.iter().filter(|x| match &x.2 {
+            crate::Formula::Own(t) => looks(t) || depends(t, j == i),
+            crate::Formula::Shared(k) => bases.contains(k) || h.formula(x.0, x.1 as u32).is_some_and(|t| depends(&t, j == i)),
+        }).map(|x| (j, x.0, x.1 as u32)));
     }
     v
 }
@@ -599,7 +744,6 @@ fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet
     let moves = custom && op.moves();
     // Where each column goes: the same for all the rows.
     let columns = moves && !matches!(op, Op::Shift { axis: Axis2::Rows, .. } | Op::Rows(_) | Op::Gone(_));
-    let formula = format!("<{pre}f");
     let mut f_ant: Option<u32> = None;
     let mut at = 0;
     while let Some(row) = open(s, at)? {
@@ -621,42 +765,54 @@ fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet
             o.push_str(row.attrs);
         }
         o.push('>');
-        let mut col = 0;
-        while let Some(c) = if row.blank { None } else { next(s, at)? } {
-            at = c.end;
-            if c.local() != "c" {
-                o.push_str(c.all(s));
+        if !row.blank && pre.is_empty() {
+            let begin = o.len();
+            if let Some(end) = fix_plain_row(&mut o, s, at, h, (f, g), columns, custom, sheet, op) {
+                at = end;
+                o.push_str("</row>");
                 continue;
             }
-            let x = c.attr("r").and_then(cell_ref).map_or(col, |r| r.1);
+            o.truncate(begin);
+        }
+        let mut col = 0;
+        while let Some(c) = if row.blank { None } else { open(s, at)? } {
+            let past = |i: usize| if c.blank { Ok(i) } else { end_of_parent(s, i) };
+            if c.name.rsplit(':').next() != Some("c") {
+                at = past(c.end)?;
+                o.push_str(&s[c.begin..at]);
+                continue;
+            }
+            let own = attributes(c.attrs).find(|a| a.0 == "r").map(|a| a.1);
+            let x = own.and_then(cell_ref).map_or(col, |r| r.1);
             col = x + 1;
             let position = if columns { move_range(Range { f0: f, c0: x, f1: f, c1: x }, op).map(|r| r.c0) } else { Some(x) };
-            let Some(y) = position else { continue };
-            o.push('<');
-            o.push_str(pre);
-            o.push('c');
+            let Some(y) = position else {
+                at = past(c.end)?;
+                continue;
+            };
+            at = c.begin;
             if moves {
-                push_attrs(&mut o, c.attrs, &["r"]);
-                o.push_str(" r=\"");
-                push_cell(&mut o, g, y);
-                o.push('"');
-            } else {
-                o.push_str(c.attrs);
+                // Its name changes, and the rest is as it was.
+                match own {
+                    Some(r) => {
+                        let r = r.as_ptr() as usize - s.as_ptr() as usize..r.as_ptr() as usize - s.as_ptr() as usize + r.len();
+                        o.push_str(&s[at..r.start]);
+                        push_cell(&mut o, g, y);
+                        at = r.end;
+                    }
+                    None => {
+                        at = c.begin + 1 + c.name.len();
+                        let _ = write!(o, "<{} r=\"", c.name);
+                        push_cell(&mut o, g, y);
+                        o.push('"');
+                    }
+                }
             }
-            o.push('>');
-            let begin = o.len();
-            if c.inside.contains(&*formula) {
-                fix_f(&mut o, &c, pre, h, (f, x), custom, sheet, op)?;
+            if !c.blank {
+                fix_inside(&mut o, s, &mut at, c.end, |o, e| fix_f(o, s, e, pre, h, (f, x), custom, sheet, op))?;
             } else {
-                o.push_str(c.inside);
-            }
-            if o.len() == begin {
-                o.pop();
-                o.push_str("/>");
-            } else {
-                o.push_str("</");
-                o.push_str(pre);
-                o.push_str("c>");
+                o.push_str(&s[at..c.end]);
+                at = c.end;
             }
         }
         if !row.blank {
@@ -665,6 +821,66 @@ fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet
         let _ = write!(o, "</{pre}row>");
     }
     Ok(o)
+}
+/// Writes the cells of a row, from `at`, with their new places, and returns where the row ends. Only a
+/// row as programs write them; `None` for any other.
+#[allow(clippy::too_many_arguments)]
+fn fix_plain_row(o: &mut String, s: &str, mut at: usize, h: &crate::Sheet, (f, g): (u32, u32), columns: bool, custom: bool, sheet: &str, op: &Op) -> Option<usize> {
+    let b = s.as_bytes();
+    let moves = custom && op.moves();
+    // From where on it has not been written yet, unless it belongs to a cell that goes.
+    let mut done = Some(at);
+    let mut x = 0;
+    loop {
+        let i = at + memchr::memchr(b'<', &b[at..])?;
+        at = i + 2;
+        match b[i + 1..] {
+            [b'c', b' ', b'r', b'=', b'"', ..] => {
+                let r = i + 6;
+                let z = r + b[r..].iter().take(12).position(|c| *c == b'"')?;
+                x = plain_place(&b[r..z], f)?;
+                if let Some(d) = done {
+                    o.push_str(&s[d..i]);
+                }
+                at = z;
+                done = Some(i);
+                if !moves {
+                    continue;
+                }
+                let to = if columns { move_range(Range::single(f, x), op).map(|r| r.c0) } else { Some(x) };
+                done = to.map(|y| {
+                    o.push_str("<c r=\"");
+                    push_cell(o, g, y);
+                    z
+                });
+            }
+            [b'f', b' ' | b'>' | b'/', ..] => {
+                let e = next(s, i).ok()??;
+                if let Some(d) = done {
+                    o.push_str(&s[d..i]);
+                    fix_f(o, s, &e, "", h, (f, x), custom, sheet, op);
+                    done = Some(e.end);
+                }
+                at = e.end;
+            }
+            [b'v', b' ' | b'>' | b'/', ..] | [b'i', b's', b'>', ..] | [b't', b' ' | b'>' | b'/', ..] => {}
+            [b'/', b'c' | b'v', b'>', ..] | [b'/', b'i', b's', b'>', ..] | [b'/', b't', b'>', ..] => {}
+            [b'/', b'r', b'o', b'w', b'>', ..] => {
+                if let Some(d) = done {
+                    o.push_str(&s[d..i]);
+                }
+                return Some(i + 6);
+            }
+            _ => return None,
+        }
+    }
+}
+/// The column of `A1` if it is a cell of row `f`, written as programs do.
+fn plain_place(t: &[u8], f: u32) -> Option<u32> {
+    let n = t.iter().take(4).take_while(|c| c.is_ascii_uppercase()).count();
+    let c = t[..n].iter().fold(0, |c, l| c * 26 + (l - b'A') as u32 + 1);
+    let r = t[n..].iter().try_fold(0u32, |r, d| d.is_ascii_digit().then(|| r.wrapping_mul(10).wrapping_add((d - b'0') as u32)))?;
+    (n > 0 && n <= 3 && c <= MAX_COLS && t.len() - n <= 7 && r == f + 1).then(|| c - 1)
 }
 /// The attributes but these.
 fn push_attrs(o: &mut String, a: &str, without: &[&str]) {
@@ -678,69 +894,56 @@ fn push_attrs(o: &mut String, a: &str, without: &[&str]) {
         o.push(q);
     }
 }
-/// The name of a cell, as A1.
-fn push_cell(o: &mut String, f: u32, c: u32) {
-    if c < 26 {
-        o.push((b'A' + c as u8) as char);
-    } else {
-        o.push_str(&letters(c));
-    }
-    push_number(o, f + 1);
-}
-fn push_number(o: &mut String, mut n: u32) {
-    let mut b = [0u8; 10];
-    let mut i = b.len();
-    loop {
-        i -= 1;
-        b[i] = b'0' + (n % 10) as u8;
-        n /= 10;
-        if n == 0 {
-            break;
+/// Copies a cell from `at` until it closes, with its formula, if it has one, written by `formula`.
+/// What it has inside starts at `i`.
+fn fix_inside(o: &mut String, s: &str, at: &mut usize, mut i: usize, mut formula: impl FnMut(&mut String, &Chunk)) -> Result<(), Error> {
+    while let Some(e) = open(s, i)? {
+        if e.name.rsplit(':').next() != Some("f") {
+            i = if e.blank { e.end } else { end_of_parent(s, e.end)? };
+            continue;
         }
+        let Some(e) = next(s, e.begin)? else { break };
+        o.push_str(&s[*at..e.begin]);
+        formula(o, &e);
+        (i, *at) = (e.end, e.end);
     }
-    b[i..].iter().for_each(|d| o.push(*d as char));
+    let end = end_of_parent(s, i)?;
+    o.push_str(&s[*at..end]);
+    *at = end;
+    Ok(())
 }
 #[allow(clippy::too_many_arguments)]
-fn fix_f(o: &mut String, c: &Chunk, pre: &str, h: &crate::Sheet, p: (u32, u32), custom: bool, sheet: &str, op: &Op) -> Result<(), Error> {
-    let mut at = 0;
-    while let Some(e) = next(c.inside, at)? {
-        at = e.end;
-        if e.local() != "f" {
-            o.push_str(e.all(c.inside));
-            continue;
+fn fix_f(o: &mut String, s: &str, e: &Chunk, pre: &str, h: &crate::Sheet, p: (u32, u32), custom: bool, sheet: &str, op: &Op) {
+    // Shared ones are written out whole: once moved they are no longer equal to each other.
+    let kind = e.attr("t");
+    let shared = kind == Some("shared");
+    let Some(t) = h.formula(p.0, p.1) else {
+        if custom && op.moves() && kind == Some("dataTable") {
+            let moved = |k: &str| e.attr(k).and_then(Range::read).and_then(|r| move_range(r, op)).map(|r| r.a1());
+            let v: Vec<(&str, Option<String>)> = ["ref", "r1", "r2"].into_iter().filter_map(|k| Some((k, Some(moved(k)?)))).collect();
+            let _ = write!(o, "<{pre}f{}/>", with_attrs(e.attrs, &v));
+            return;
         }
-        // Shared ones are written out whole: once moved they are no longer equal to each other.
-        let shared = e.attr("t") == Some("shared");
-        let Some(t) = h.formula(p.0, p.1) else {
-            if custom && op.moves() && e.attr("t") == Some("dataTable") {
-                let moved = |k: &str| e.attr(k).and_then(Range::read).and_then(|r| move_range(r, op)).map(|r| r.a1());
-                let v: Vec<(&str, Option<String>)> = ["ref", "r1", "r2"].into_iter().filter_map(|k| Some((k, Some(moved(k)?)))).collect();
-                let _ = write!(o, "<{pre}f{}/>", with_attrs(e.attrs, &v));
-                continue;
-            }
-            o.push_str(e.all(c.inside));
-            continue;
-        };
-        let fresh = fix(&t, custom, sheet, op).unwrap_or(t);
-        o.push('<');
-        o.push_str(pre);
-        o.push('f');
-        let area = if custom && op.moves() && !shared { e.attr("ref").and_then(Range::read).and_then(|r| move_range(r, op)) } else { None };
-        match area {
-            _ if shared => push_attrs(o, e.attrs, &["t", "si", "ref"]),
-            Some(r) => {
-                push_attrs(o, e.attrs, &["ref"]);
-                let _ = write!(o, " ref=\"{}\"", r.a1());
-            }
-            None => o.push_str(e.attrs),
+        return o.push_str(e.all(s));
+    };
+    let fresh = fix(&t, custom, sheet, op).unwrap_or(t);
+    o.push('<');
+    o.push_str(pre);
+    o.push('f');
+    let area = if custom && op.moves() && !shared { e.attr("ref").and_then(Range::read).and_then(|r| move_range(r, op)) } else { None };
+    match area {
+        _ if shared => push_attrs(o, e.attrs, &["t", "si", "ref"]),
+        Some(r) => {
+            push_attrs(o, e.attrs, &["ref"]);
+            let _ = write!(o, " ref=\"{}\"", r.a1());
         }
-        o.push('>');
-        o.push_str(&escape(&fresh));
-        o.push_str("</");
-        o.push_str(pre);
-        o.push_str("f>");
+        None => o.push_str(e.attrs),
     }
-    Ok(())
+    o.push('>');
+    o.push_str(&escape(&fresh));
+    o.push_str("</");
+    o.push_str(pre);
+    o.push_str("f>");
 }
 
 /// Parts of the package that hang from a sheet, by relationship type.
@@ -757,11 +960,36 @@ impl Editor {
         }
         self.operate(l, i, op)?;
         self.write_cut()?;
-        self.reread(l)
+        let r = self.reread(l);
+        r
+    }
+    /// Formulas that the file has without a result were computed when it was opened. As their cells are
+    /// not read again, the results have to be in the file: it is compared with the workbook when saved.
+    fn write_results(&mut self, l: &Workbook) -> R<bool> {
+        let mut any = false;
+        for (i, h) in l.sheets.iter().enumerate().filter(|x| !x.1.formulas.is_empty() && !x.1.truncated) {
+            let b = self.package.shared(&self.parts[i]).map_err(err)?;
+            if memchr::memmem::find(&b[..b.len().min(4096)], b":worksheet").is_some() {
+                // Its names have a prefix, as hardly any program writes: it is read whole.
+                self.unknown.insert(self.parts[i].clone());
+                continue;
+            }
+            let bare = memchr::memmem::find_iter(&b, "</f></c>").count() + memchr::memmem::find_iter(&b, "/></c>").filter(|k| b[..*k].iter().rposition(|c| *c == b'<').is_some_and(|k| b[k + 1..].starts_with(b"f"))).count();
+            if bare > h.no_value.len() {
+                any = true;
+                for (f, c, _) in &h.formulas {
+                    *self.k[i].cells.entry((*f, *c as u32)).or_default() |= crate::dump::VALUE;
+                }
+            }
+        }
+        Ok(any)
     }
     /// Applies the operation to the whole workbook.
     fn operate(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
         self.dump(l)?;
+        if op.moves() && self.write_results(l)? {
+            self.dump(l)?;
+        }
         if op.moves() {
             self.free_objects(l, i, |_| true)?;
         }
@@ -769,6 +997,7 @@ impl Editor {
         let q = &mut self.package;
         // The name may come with other capitalization or with letters like `&#241;`: when in doubt, look.
         let mentions = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escape(&name)) || s.contains(&*name);
+        let mut touched = vec![];
         for (j, part) in self.parts.iter().enumerate() {
             let custom = j == i;
             if custom && matches!(op, Op::Remove { .. }) {
@@ -778,7 +1007,7 @@ impl Editor {
             if !custom && !mentions(&s) {
                 continue;
             }
-            let touches_rows = op.moves() && custom || mentions(&s);
+            let touches_rows = op.moves() && custom || mentions(&s) && crate::in_place::any_changes(&l.sheets[j], custom, &name, op);
             let (n, r) = around(
                 &s,
                 |a, pre| {
@@ -800,6 +1029,16 @@ impl Editor {
             .map_err(err)?;
             r?;
             q.set(part, n.into_bytes());
+            if touches_rows {
+                touched.push((j, crate::in_place::can(l, j, custom, op, &s)));
+            }
+        }
+        for (j, known) in touched {
+            if known {
+                crate::in_place::operate(l, j, j == i, &name, op);
+            } else {
+                self.unknown.insert(self.parts[j].clone());
+            }
         }
         self.operate_parts(i, &name, op)
     }
@@ -877,9 +1116,11 @@ impl Editor {
         let name = l.sheets[i].name.clone();
         self.carry_marks(i, &name, op, true)?;
         self.operate_parts(i, &name, op)?;
+        // The height of the rows follows what has come and gone.
+        let at = if let Op::Send { to, .. } = op { l.sheets.iter().position(|h| h.name == *to).unwrap_or(i) } else { i };
+        self.unknown.extend([i, at].map(|k| self.parts[k].clone()));
         self.reread(l)?;
         let g = crate::recalc::Graph::new(l);
-        let at = if let Op::Send { to, .. } = op { l.sheets.iter().position(|h| h.name == *to).unwrap_or(i) } else { i };
         let mut start: Vec<Pos> = l.sheets[at].in_range(dest).map(|(f, c)| (at, f, c.col as u32)).collect();
         // What the formulas that lost a cell show now.
         start.extend(l.sheets.iter().enumerate().flat_map(|(j, h)| h.no_value.iter().map(move |p| (j, p.0, p.1))));
@@ -991,7 +1232,10 @@ impl Editor {
     pub(crate) fn reread(&mut self, l: &mut Workbook) -> R<()> {
         self.package.refresh();
         let warnings = std::mem::take(&mut l.warnings);
-        let mut n = Workbook::from_package(&mut self.package, &mut |_| {}).map_err(err)?;
+        let kept = self.kept(l);
+        let mut n = Workbook::read_again(&mut self.package, &mut |_| {}, kept).map_err(err)?;
+        #[cfg(test)]
+        crate::in_place::check(&n, &Workbook::from_package(&mut self.package, &mut |_| {}).unwrap(), false);
         n.warnings = warnings;
         n.active = l.active;
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
@@ -1052,12 +1296,12 @@ impl Editor {
             let mut start: Vec<Pos> = s.fold_arrays(l, i, &cut);
             let mut what: BTreeSet<Pos> = start.iter().copied().collect();
             start.extend(h.in_range(focus).filter(|x| is_gone(x.0)).map(|(f, c)| (i, f, c.col as u32)));
-            for p in looks_at_places(l, i, &cut) {
+            let op = Op::Gone(gone.clone());
+            for p in looks_at_places(l, i, &op) {
                 start.push(p);
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
-            let op = Op::Gone(gone.clone());
             s.perform(l, i, &op)?;
             let what: Vec<Pos> = what
                 .into_iter()
@@ -1135,7 +1379,7 @@ impl Editor {
             if n < 0 {
                 start.extend(h.in_range(focus).map(|(f, c)| (i, f, c.col as u32)));
             }
-            for p in looks_at_places(l, i, &short) {
+            for p in looks_at_places(l, i, &op) {
                 start.push(p);
                 what.insert(p);
             }
@@ -1181,10 +1425,10 @@ impl Editor {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);
+        let op = Op::Rows(pos);
         // Formulas that look at positions get a new result, and so does whatever uses them.
         let mut start: Vec<Pos> = folded;
-        start.extend(looks_at_places(l, i, &cut));
-        let op = Op::Rows(pos);
+        start.extend(looks_at_places(l, i, &op));
         let mut what: BTreeSet<Pos> = start.iter().copied().collect();
         if !start.is_empty() {
             let g = self.take_graph(l);
@@ -1327,10 +1571,10 @@ impl Editor {
             let name = l.sheets[i].name.clone();
             let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
             // Formulas that used the sheet: they will give #¡REF!.
-            let what: Vec<Pos> = l.sheets.iter().enumerate().filter(|x| x.0 != i).flat_map(|(j, h)| {
-                let name = &name;
-                h.formulas.iter().filter(move |x| h.formula(x.0, x.1 as u32).is_some_and(|t| fix(&t, false, name, gone).is_some())).map(move |x| (j, x.0, x.1 as u32))
-            }).collect();
+            let lost = |t: &str| fix(t, false, &name, gone).is_some();
+            let names = names_that(l, &lost);
+            let lost = &|t: &str| lost(t) || uses(t, &names);
+            let what: Vec<Pos> = l.sheets.iter().enumerate().filter(|x| x.0 != i).flat_map(|(j, h)| h.formulas.iter().filter(move |x| h.formula(x.0, x.1 as u32).is_some_and(|t| lost(&t))).map(move |x| (j, x.0, x.1 as u32))).collect();
             let g = crate::recalc::Graph::new(l);
             let mut every: BTreeSet<Pos> = g.affected(l, &what).into_iter().collect();
             every.extend(what);
@@ -1460,14 +1704,14 @@ mod tests {
         let l = crate::reader::tests::workbook(&format!("<sheetData>{s}</sheetData>"), &[], "");
         let moved = |axis, en, n| fix_rows(&s, "", &l, 0, true, "Uno", &Op::Shift { axis, en, n }).unwrap();
         let down = moved(Axis2::Rows, 2, 1);
-        assert!(down.starts_with("<row r=\"1\"><c s=\"1\" r=\"A1\"><v>1</v></c><c r=\"AB1\"><f>SUM(A1:A4)</f><v>1</v></c></row><row r=\"2\">"), "{down}");
-        for x in ["<row x=\"a > b\" r=\"4\"><c r=\"B4\"><f>A4&amp;&quot;x&quot;</f><v>3</v></c></row>", "<row r=\"5\"><c t=\"inlineStr\" r=\"A5\"><is><t>f &lt; g</t></is></c><c r=\"B5\"><v>4</v></c></row>", "ref=\"A6:B6\">C6*2</f>", "<row ht=\"20\" customHeight=\"1\" r=\"7\"></row>"] {
+        assert!(down.starts_with("<row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c><c r=\"AB1\"><f>SUM(A1:A4)</f><v>1</v></c></row><row r=\"2\">"), "{down}");
+        for x in ["<row x=\"a > b\" r=\"4\"><c r=\"B4\"><f>A4&amp;&quot;x&quot;</f><v>3</v></c></row>", "<row r=\"5\"><c r=\"A5\" t=\"inlineStr\"><is><t>f &lt; g</t></is></c><c r=\"B5\"><v>4</v></c></row>", "ref=\"A6:B6\">C6*2</f>", "<row ht=\"20\" customHeight=\"1\" r=\"7\"></row>"] {
             assert!(down.contains(x), "{x}\n{down}");
         }
         let gone = moved(Axis2::Rows, 1, -2);
-        assert!(!gone.contains("A2&amp;") && gone.matches("<row").count() == 4 && gone.contains("<row r=\"2\"><c t=\"inlineStr\" r=\"A2\">"), "{gone}");
+        assert!(!gone.contains("A2&amp;") && gone.matches("<row").count() == 4 && gone.contains("<row r=\"2\"><c r=\"A2\" t=\"inlineStr\">"), "{gone}");
         let right = moved(Axis2::Columns, 1, 1);
-        assert!(right.contains("r=\"AC1\"") && right.contains("<c s=\"1\" r=\"D2\"/>") && right.contains("<c r=\"C2\"><f>A2&amp;&quot;x&quot;</f>"), "{right}");
+        assert!(right.contains("r=\"AC1\"") && right.contains("<c r=\"D2\" s=\"1\"/>") && right.contains("<c r=\"C2\"><f>A2&amp;&quot;x&quot;</f>"), "{right}");
     }
     #[test]
     fn a_big_sheet_is_moved_the_same_in_parts() {

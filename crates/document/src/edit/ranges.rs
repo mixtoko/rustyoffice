@@ -66,6 +66,40 @@ impl Editor {
         }
         o
     }
+    /// Whether all the letters selected are like that. Without any, `None`.
+    pub fn every_letter(&self, s: Selection, f: impl Fn(&PropC) -> bool) -> Option<bool> {
+        let mut any = None;
+        for s in self.ranges_of(s).unwrap_or_else(|| vec![s]) {
+            let (a, b) = self.reach(s);
+            for p in self.spans((a, b)) {
+                let (from, to) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { u32::MAX });
+                let mut i = 0;
+                for t in self.paragraph(p).iter().flat_map(|p| &p.chunks) {
+                    let n = i + t.content.len() as u32;
+                    if n > from && i < to && matches!(t.content, RunContent::Text(_)) {
+                        if !f(&t.prop) {
+                            return Some(false);
+                        }
+                        any = Some(true);
+                    }
+                    i = n;
+                }
+            }
+        }
+        any
+    }
+    /// Whether all the paragraphs selected are like that, without looking at the empty ones unless
+    /// all are.
+    pub fn every_paragraph(&self, s: Selection, f: impl Fn(&Paragraph) -> bool) -> bool {
+        let v = self.selected_paragraphs(s);
+        let empty = |p: &Paragraph| p.chunks.is_empty();
+        let all_empty = v.iter().filter_map(|p| self.paragraph(*p)).all(empty);
+        v.iter().filter_map(|p| self.paragraph(*p)).all(|p| f(p) || empty(p) && !all_empty)
+    }
+    /// Whether several places are selected at once.
+    pub fn has_ranges(&self) -> bool {
+        self.ranges.main.is_some()
+    }
     pub(super) fn selected_paragraphs(&self, s: Selection) -> Vec<u32> {
         match self.ranges_of(s) {
             None => self.spans(self.normalized(s)),
@@ -130,7 +164,7 @@ impl Editor {
                 }
             }
         }
-        (!o.is_empty()).then_some(Clip(o, from))
+        (!o.is_empty()).then_some(Clip(o, from, true))
     }
     pub fn excerpt_ranges(&self, v: &[Selection]) -> Excerpt {
         let mut v = self.in_order(v.iter().copied()).into_iter().map(|s| self.excerpt(s));
