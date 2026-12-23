@@ -62,7 +62,7 @@ fn links_go_with_what_is_pasted() {
     assert_eq!(step(&mut l, &mut e, 1, paste("A1", 1, false)), ["A2 /a?b=1&c=2", "B3 #'Hoja 1'!A1", "C2:C3 /c"]);
     // As many times as it is pasted.
     let one = Editor::copy(&l, 0, r("A2"), String::new(), false);
-    assert_eq!(step(&mut l, &mut e, 0, |l, e| { e.paste(l, 0, r("E1:E2"), &one, false).unwrap(); }), with_own(&["E1 /a?b=1&c=2", "E2 /a?b=1&c=2"]));
+    assert_eq!(step(&mut l, &mut e, 0, |l, e| { e.paste(l, 0, r("E1:E2"), &one, false).unwrap(); }), with_own(&["E1:E2 /a?b=1&c=2"]));
     assert_eq!(step(&mut l, &mut e, 0, paste("E1", 0, true)), OWN, "only values");
     // One without a link over another that has it; and a part of one of several cells.
     let plain = Editor::copy(&l, 0, r("A1"), String::new(), false);
@@ -169,4 +169,55 @@ fn a_protected_sheet_asks_for_the_permission_and_the_cell() {
         let (mut l, mut e) = with(if given { &[Permission::Objects] } else { &[] }, false);
         assert_eq!(e.set_comment(&mut l, 0, (0, 0), Some("n".into())).is_ok(), given);
     }
+}
+
+/// A link of many rows is a single one where it arrives, and the ones of a file that has thousands
+/// over the same cells do not multiply.
+#[test]
+fn links_of_many_cells_stay_whole() {
+    const N: u32 = 3000;
+    let list = Range { f0: 0, c0: 0, f1: N - 1, c1: 3 };
+    let with = |n: usize| {
+        let (mut l, mut e) = new();
+        e.write(&mut l, 0, (0..N).flat_map(|f| [(f, 0, (f % 2).to_string()), (f, 3, "x".into())]).collect()).unwrap();
+        let v = (0..n).map(|k| (crate::Link { range: Range { f0: 1 + k as u32 % 3, ..list }, target: format!("https://example.org/{k}") }, String::new())).collect();
+        e.put_links(&mut l, 0, &[list], v).unwrap();
+        (l, e)
+    };
+    let odd: Vec<u32> = (1..N).step_by(2).collect();
+    let (mut l, mut e) = with(1);
+    assert_eq!(step(&mut l, &mut e, 1, |l, e| e.copy_rows(l, 0, list, &odd, (1, 0, 0)).unwrap()), ["A2:D1501 /0"]);
+    // Only two of the columns, that are not together.
+    e.write(&mut l, 0, vec![(0, 0, "n".into()), (0, 1, "o".into()), (0, 2, "p".into()), (0, 3, "q".into())]).unwrap();
+    e.write(&mut l, 1, vec![(0, 0, "q".into()), (0, 1, "n".into())]).unwrap();
+    assert_eq!(step(&mut l, &mut e, 1, |l, e| e.copy_rows(l, 0, list, &odd, (1, 0, 0)).unwrap()), ["A2:B1501 /0"]);
+    // What a filter lets see, and one cell in many.
+    let k = crate::filter::Condition { op: crate::filter::Comparison::Equals, value: "1".into() };
+    e.filter_by(&mut l, 0, 0, Some(crate::filter::Criterion::Conditions { list: vec![k], y: false }), Some(list)).unwrap();
+    let c = Editor::copy(&l, 0, list, String::new(), false);
+    assert_eq!(step(&mut l, &mut e, 1, |l, e| { e.paste(l, 1, r("A1"), &c, false).unwrap(); }), ["A2:D1501 /0"]);
+    let c = Editor::copy(&l, 0, r("B2"), String::new(), false);
+    assert_eq!(step(&mut l, &mut e, 1, |l, e| { e.paste(l, 1, r("B1:C90000"), &c, false).unwrap(); }), ["B1:C90000 /0"]);
+
+    let t = testdir::CpuTimer::start();
+    let (mut l, mut e) = with(4000);
+    e.copy_rows(&mut l, 0, list, &odd, (1, 0, 0)).unwrap();
+    assert_eq!(l.sheets[1].links.len(), 4000);
+    // Without the empty ones, each cell with a link makes its hole in all of them: too many.
+    e.add_sheet(&mut l, 1).unwrap();
+    let v = (0..N / 2).map(|f| (crate::Link { range: Range::single(f * 2, 0), target: WEB.into() }, String::new())).collect();
+    e.put_links(&mut l, 2, &[], v).unwrap();
+    let c = Editor::copy(&l, 2, list, String::new(), false);
+    let steps = e.done.len();
+    assert!(e.paste_special(&mut l, 0, r("A1"), &c, Special { skip_blanks: true, ..Default::default() }).unwrap_err().contains("demasiados"));
+    assert_eq!((l.sheets[0].links.len(), e.done.len()), (4000, steps));
+    // In one it is well.
+    let (mut l, mut e) = with(1);
+    e.add_sheet(&mut l, 1).unwrap();
+    e.put_links(&mut l, 2, &[], (0..N / 2).map(|f| (crate::Link { range: Range::single(f * 2, 0), target: WEB.into() }, String::new())).collect()).unwrap();
+    e.paste_special(&mut l, 0, r("A1"), &c, Special { skip_blanks: true, ..Default::default() }).unwrap();
+    for f in 1..N {
+        assert_eq!((l.sheets[0].link(f, 0), l.sheets[0].link(f, 1)), (Some(if f % 2 == 0 { WEB } else { "https://example.org/0" }), Some("https://example.org/0")), "{f}");
+    }
+    assert!(t.elapsed().as_secs_f32() < 20., "{:?}", t.elapsed());
 }

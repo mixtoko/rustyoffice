@@ -907,11 +907,11 @@ impl Editor {
             let runs: Vec<_> = spans.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
             let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|(p, t)| Some((*view.get(&p.0)?, p.1 - r.c0, t.clone()))).collect();
-            let links = spans.iter().flat_map(|&(a, b, k)| {
-                let part = crate::links::copied(h, Range { f0: a, f1: b, ..r });
-                part.into_iter().map(move |x| crate::Link { range: Range { f0: x.range.f0 + k, f1: x.range.f1 + k, ..x.range }, ..x })
+            let links = crate::links::copied_rows(h, r, &|a, b| {
+                let some = spans.get(spans.partition_point(|s| s.1 < a)..spans.partition_point(|s| s.0 <= b))?;
+                let (x, y) = (some.first()?, some.last()?);
+                Some((x.2 + a.max(x.0) - x.0, y.2 + b.min(y.1) - y.0))
             });
-            let links = links.collect();
             return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], links, notes, rules: vec![], carries, apart };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();

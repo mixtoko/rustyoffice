@@ -30,17 +30,57 @@ pub fn is_valid_target(d: &str) -> Result<String, String> {
     }
 }
 
+/// Cells that links are taken out of, to look among them at once.
+struct Holes {
+    /// By their first row, and the last row that each one and those before it reach.
+    cells: Vec<Range>,
+    reach: Vec<u32>,
+}
+impl Holes {
+    fn new(cells: &[Range]) -> Holes {
+        let mut cells = cells.to_vec();
+        cells.sort_unstable_by_key(|g| (g.f0, g.c0));
+        let mut last = 0;
+        let reach = cells.iter().map(|g| {
+            last = g.f1.max(last);
+            last
+        }).collect();
+        Holes { cells, reach }
+    }
+    /// What is left of a range, if something is taken from it.
+    fn left(&self, r: Range) -> Option<Vec<Range>> {
+        let near = self.cells.get(self.reach.partition_point(|f| *f < r.f0)..self.cells.partition_point(|g| g.f0 <= r.f1))?;
+        let mut hits = near.iter().filter(|g| intersect(**g, r).is_some()).peekable();
+        hits.peek()?;
+        // What is over a hole is over the ones that follow too.
+        let (mut done, mut rest) = (vec![], vec![r]);
+        for g in hits {
+            let (over, below): (Vec<Range>, Vec<Range>) = rest.into_iter().partition(|p| p.f1 < g.f0);
+            done.extend(over);
+            rest = below.into_iter().flat_map(|p| subtract(p, *g)).collect();
+        }
+        done.extend(rest);
+        Some(done)
+    }
+}
+const TOO_MANY: &str = "Son demasiados enlaces de una vez: pega solo las fórmulas o los valores";
+
 impl Editor {
     /// Takes the links out of `cells` and puts others, each with the text it shows if it says one.
     /// The links that cover more than those cells keep the rest.
     pub(crate) fn put_links(&mut self, l: &mut Workbook, i: usize, cells: &[Range], new: Vec<(Link, String)>) -> R<()> {
-        let left = |r: Range| {
-            if !cells.iter().any(|g| intersect(*g, r).is_some()) {
-                return None;
+        let holes = Holes::new(cells);
+        let left = |r: Range| holes.left(r);
+        let (mut touched, mut pieces) = (false, 0);
+        for v in l.sheets[i].links.iter().filter_map(|x| left(x.range)) {
+            touched = true;
+            pieces += v.len();
+            // A file may have thousands over the same cells.
+            if pieces > l.sheets[i].links.len() + MOST {
+                return Err(TOO_MANY.into());
             }
-            Some(cells.iter().fold(vec![r], |v, g| v.into_iter().flat_map(|r| subtract(r, *g)).collect::<Vec<_>>()))
-        };
-        if new.is_empty() && !l.sheets[i].links.iter().any(|x| left(x.range).is_some()) {
+        }
+        if new.is_empty() && !touched {
             return Ok(());
         }
         let part = self.parts[i].clone();
@@ -194,11 +234,35 @@ const MOST: usize = 65_530;
 
 /// The links of `r`, counted from its corner.
 pub(crate) fn copied(h: &Sheet, r: Range) -> Vec<Link> {
+    copied_rows(h, r, &|a, b| Some((a - r.f0, b - r.f0)))
+}
+/// The same when only some of the rows are copied, one after another: `rows` says where those
+/// between two arrive, if any does.
+pub(crate) fn copied_rows(h: &Sheet, r: Range, rows: &dyn Fn(u32, u32) -> Option<(u32, u32)>) -> Vec<Link> {
     let own = |x: &Link| {
         let p = intersect(x.range, r)?;
-        Some(Link { range: Range { f0: p.f0 - r.f0, f1: p.f1 - r.f0, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone() })
+        let (f0, f1) = rows(p.f0, p.f1)?;
+        Some(Link { range: Range { f0, f1, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone() })
     };
     h.links.iter().filter_map(own).collect()
+}
+/// The links of `v` in a copy of some of its columns, in the order of `cols`, counted from the first.
+pub(crate) fn of_columns(v: Vec<Link>, cols: &[u32]) -> R<Vec<Link>> {
+    let mut o: Vec<Link> = vec![];
+    for x in v {
+        let mut last = None;
+        for (m, _) in (0..).zip(cols).filter(|c| (x.range.c0..=x.range.c1).contains(c.1)) {
+            if o.len() >= MOST {
+                return Err(TOO_MANY.into());
+            }
+            match o.last_mut().filter(|_| last.is_some_and(|n: u32| n + 1 == m)) {
+                Some(y) => y.range.c1 = m,
+                None => o.push(Link { range: Range { c0: m, c1: m, ..x.range }, target: x.target.clone() }),
+            }
+            last = Some(m);
+        }
+    }
+    Ok(o)
 }
 /// The same link seen from another sheet: a cell without its sheet is of the one it was in.
 fn from_away(t: &str, sheet: &str) -> String {
@@ -222,16 +286,23 @@ impl Editor {
         }
         let (rows, cols) = Self::one_target(l, dest, what, transpose)?;
         let name = l.sheets.get(what.sheet).filter(|_| what.sheet != i).map(|h| h.name.clone());
-        let times = ((dest.f1 - dest.f0) / rows + 1) as usize * ((dest.c1 - dest.c0) / cols + 1) as usize;
-        if times.saturating_mul(what.links.len()) > MOST {
-            return Err("Son demasiados enlaces de una vez: pega solo las fórmulas o los valores".into());
-        }
         let mut v = vec![];
         for x in &what.links {
-            let g = if transpose { Range { f0: x.range.c0, f1: x.range.c1, c0: x.range.f0, c1: x.range.f1 } } else { x.range };
+            let mut g = if transpose { Range { f0: x.range.c0, f1: x.range.c1, c0: x.range.f0, c1: x.range.f1 } } else { x.range };
             let target = name.as_ref().map_or_else(|| x.target.clone(), |n| from_away(&x.target, n));
-            for f in (dest.f0..=dest.f1).step_by(rows as usize) {
-                for c in (dest.c0..=dest.c1).step_by(cols as usize) {
+            // One that goes from side to side of what is repeated is a single one in all of them.
+            let (mut down, mut right) = (rows, cols);
+            if g.f0 == 0 && g.f1 >= rows - 1 {
+                (g.f1, down) = (dest.f1 - dest.f0, dest.f1 - dest.f0 + 1);
+            }
+            if g.c0 == 0 && g.c1 >= cols - 1 {
+                (g.c1, right) = (dest.c1 - dest.c0, dest.c1 - dest.c0 + 1);
+            }
+            for f in (dest.f0..=dest.f1).step_by(down as usize) {
+                for c in (dest.c0..=dest.c1).step_by(right as usize) {
+                    if v.len() >= MOST {
+                        return Err(TOO_MANY.into());
+                    }
                     let r = Range { f0: g.f0 + f, f1: g.f1.saturating_add(f), c0: g.c0 + c, c1: g.c1.saturating_add(c) };
                     v.extend(intersect(r, dest).map(|range| (Link { range, target: target.clone() }, String::new())));
                 }

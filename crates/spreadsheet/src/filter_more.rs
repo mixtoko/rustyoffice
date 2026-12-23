@@ -6,7 +6,7 @@ use crate::filter::{Comparison, Condition, Criterion, Filter};
 use ooxml::theme::Color;
 use crate::edit::Clipboard;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// Most colours offered for a column.
 pub const MAX_COLORS: usize = 24;
@@ -226,15 +226,14 @@ impl Editor {
                 v.push((f0 + k as u32, c0 + m as u32, Some(x), Some(h.style(*f, *c))));
             }
         }
-        // The links of what is copied, cell by cell.
-        let place: HashMap<u32, u32> = std::iter::once(&data.f0).chain(rows).copied().zip(f0..).collect();
-        let mut links = vec![];
-        for x in h.links.iter().filter_map(|x| Some(crate::Link { range: crate::areas::intersect(x.range, data)?, ..x.clone() })) {
-            for (m, _) in cols.iter().enumerate().filter(|c| (x.range.c0..=x.range.c1).contains(c.1)) {
-                let to = (x.range.f0..=x.range.f1).filter_map(|f| place.get(&f));
-                links.extend(to.map(|f| crate::Link { range: Range::single(f - f0, m as u32), target: x.target.clone() }));
-            }
-        }
+        // The links of what is copied. The rows are in order, and arrive one after another.
+        let kept: Vec<u32> = std::iter::once(&data.f0).chain(rows).copied().collect();
+        let arrive = |a: u32, b: u32| {
+            let (a, end) = (kept.partition_point(|f| *f < a) as u32, kept.partition_point(|f| *f <= b) as u32);
+            (a < end).then(|| (a, end - 1))
+        };
+        let own: Vec<u32> = cols.iter().map(|c| c - data.c0).collect();
+        let links = crate::links::of_columns(crate::links::copied_rows(h, data, &arrive), &own)?;
         if !self.links_change(l, j, dest, !links.is_empty()) {
             return self.change(l, j, v, dest);
         }
