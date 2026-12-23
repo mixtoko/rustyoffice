@@ -13,6 +13,9 @@ use swash::shape::{Direction, ShapeContext};
 use swash::text::{Codepoint, Script};
 use swash::{CacheKey, FontRef};
 
+mod described;
+pub use described::WithTable;
+
 enum Data {
     Fixed(&'static [u8]),
     Map(memmap2::Mmap),
@@ -53,7 +56,13 @@ pub struct Face {
     pub x_height: f32,
     /// For a font carried by a document: what draws the characters it lacks.
     stand_in: Option<StandIn>,
+    /// It takes the place of one that is not here and whose measures nobody knows.
+    unknown: bool,
 }
+/// The height PowerPoint gives to a line of most fonts, for a size of 1.
+const USUAL_LINE: f32 = 1.212;
+/// How the names of fonts begin whose own lines are taller than that.
+const TALL: [&str; 11] = ["noto", "open sans", "segoe", "arial black", "meiryo", "malgun gothic", "microsoft yahei", "microsoft jhenghei", "nirmala", "leelawadee", "poppins"];
 impl std::fmt::Debug for Face {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "Cara({})", self.family)
@@ -85,6 +94,7 @@ impl Face {
             line_gap: m.leading / em,
             x_height: if m.x_height > 0. { m.x_height / em } else { 0.5 },
             stand_in: None,
+            unknown: false,
             data,
         })
     }
@@ -92,6 +102,14 @@ impl Face {
     pub fn bold_italic(&self) -> (bool, bool) {
         let at = self.font().attributes();
         (self.fake_bold || self.weight.map_or(at.weight().0 >= 600, |w| w >= 600.), self.fake_italic || at.style() != swash::Style::Normal)
+    }
+    /// How much a line of a slide takes over and under its base. Unless it goes as it is, one that takes
+    /// the place of another does not bring lines taller than those of nearly all fonts, that the text
+    /// was not made for.
+    pub fn line(&self, as_it_is: bool) -> (f32, f32) {
+        let (up, down) = (self.ascent + self.line_gap, self.descent);
+        let k = if self.unknown && !as_it_is { (USUAL_LINE / (up + down)).min(1.) } else { 1. };
+        (up * k, down * k)
     }
     pub fn font(&self) -> FontRef<'_> {
         FontRef { data: self.data.bytes(), offset: self.offset, key: self.cache }
@@ -332,6 +350,7 @@ pub struct Fonts {
     num_shapes: usize,
     /// The fonts carried by documents that `shapes` keeps in memory.
     own: Vec<Arc<Face>>,
+    of_document: Option<described::OfDocument>,
     /// Requested fonts that are missing, with the one used in their place.
     pub substituted: BTreeSet<(String, String)>,
     pub(crate) charts: crate::charts::Cache,
@@ -353,6 +372,7 @@ impl Default for Fonts {
             fast: Default::default(),
             num_shapes: 0,
             own: vec![],
+            of_document: None,
             substituted: BTreeSet::new(),
             charts: Default::default(),
             fontwork: Default::default(),
@@ -442,6 +462,20 @@ fn open(p: &str) -> Option<Data> {
     unsafe { memmap2::Mmap::map(&f) }.ok().map(Data::Map)
 }
 
+/// Arial, Times and Courier have metric-compatible equivalents. `n` in lower case.
+fn same_widths(n: &str, family: &str) -> bool {
+    matches!(n, "arial" | "times new roman" | "courier new") && family.starts_with("Liberation")
+}
+/// Reasonable equivalents for modern Office fonts that do not exist here. `n` in lower case.
+fn similar(n: &str) -> Option<&'static str> {
+    match n {
+        "aptos" | "aptos narrow" | "aptos display" | "segoe ui" | "candara" | "corbel" => Some("carlito"),
+        "garamond" | "book antiqua" | "palatino linotype" | "georgia" | "constantia" => Some("caladea"),
+        "helvetica neue" | "helvetica neue light" | "helvetica" | "verdana" | "tahoma" => Some("liberation sans"),
+        _ => None,
+    }
+}
+
 impl Fonts {
     fn bundled(n: &str, b: bool, i: bool) -> Option<(&'static [u8], &'static str)> {
         Some(match n {
@@ -485,7 +519,7 @@ impl Fonts {
         if let Some((_, f)) = self.recent.iter().flatten().find(|(k, _)| k.0 == name && k.1 == bold && k.2 == italic) {
             return f.clone();
         }
-        let f = self.find_by_name(name, bold, italic);
+        let f = self.described(name, bold, italic).unwrap_or_else(|| self.find_by_name(name, bold, italic));
         self.recent[self.oldest] = Some(((name.to_string(), bold, italic), f.clone()));
         self.oldest = (self.oldest + 1) % self.recent.len();
         f
@@ -502,13 +536,7 @@ impl Fonts {
             Face::fresh(Data::Fixed(d), 0, family.into(), bold, italic).map(Arc::new)
         };
         let face = fixed_layout(n).or_else(|| {
-            // Reasonable equivalents for modern Office fonts that do not exist here.
-            let similar = match n {
-                "aptos" | "aptos narrow" | "aptos display" | "segoe ui" | "candara" | "corbel" => Some("carlito"),
-                "garamond" | "book antiqua" | "palatino linotype" | "georgia" | "constantia" => Some("caladea"),
-                "helvetica neue" | "helvetica neue light" | "helvetica" | "verdana" | "tahoma" => Some("liberation sans"),
-                _ => None,
-            };
+            let similar = similar(n);
             let r = self.system(name, bold, italic);
             let c = match (r, similar) {
                 (Some((c, true)), _) => return Some(c),
@@ -516,10 +544,16 @@ impl Fonts {
                 (Some((c, _)), None) => Some(c),
                 _ => None,
             }?;
-            // Arial, Times and Courier have metric-compatible equivalents.
-            let same = matches!(n, "arial" | "times new roman" | "courier new") && c.family.starts_with("Liberation");
+            let same = same_widths(n, &c.family);
             if !same {
                 self.substituted.insert((name.to_string(), c.family.clone()));
+            }
+            // Those that are tall themselves, and the ones of scripts that need the height.
+            let tall = TALL.iter().any(|t| n.starts_with(t))
+                || c.family.strip_prefix("Noto ").is_some_and(|f| !matches!(f, "Sans" | "Serif" | "Sans Mono") && !f.contains("CJK"));
+            let mut c = c;
+            if let Some(f) = Arc::get_mut(&mut c).filter(|_| !same && !tall && similar.is_none()) {
+                f.unknown = true;
             }
             Some(c)
         });
@@ -543,9 +577,9 @@ impl Fonts {
         }
         // The document has its font: nothing is reported as missing.
         let before = self.substituted.clone();
-        let mut f = self.find(&s.family, s.bold, s.italic);
+        let mut f = self.find_by_name(&s.family, s.bold, s.italic);
         if let Some(g) = s.generic.filter(|_| self.substituted.iter().any(|x| x.0 == font_name(&s.family))) {
-            f = self.find(g, s.bold, s.italic);
+            f = self.find_by_name(g, s.bold, s.italic);
         }
         self.substituted = before;
         self.near.insert(s.clone(), f.clone());
@@ -1051,6 +1085,24 @@ mod tests {
         let mut f = Fonts::default();
         f.find("Fuente Que No Existe", false, true);
         assert_eq!(f.substituted.len(), 1);
+    }
+    /// Its lines are not those of the font that happens to be here, taller than nearly all.
+    #[test]
+    fn lines_of_a_missing_font() {
+        let mut f = Fonts::default();
+        let known = f.find("Carlito", false, false);
+        let own = |c: &Face| (c.ascent + c.line_gap, c.descent);
+        assert_eq!(known.line(false), own(&known));
+        let total = |c: &Face| c.line(false).0 + c.line(false).1;
+        assert!(total(&known) > USUAL_LINE, "it is itself: as tall as it is");
+        assert!(total(&f.find("Nothing Like It", false, false)) <= USUAL_LINE + 0.001);
+        // In the place of another, less, and with its base in the same proportion.
+        let c = Face { unknown: true, ..Face::fresh(Data::Fixed(Fonts::bundled("carlito", false, false).unwrap().0), 0, "Carlito".into(), false, false).unwrap() };
+        assert!((total(&c) - USUAL_LINE).abs() < 0.001 && (c.line(false).0 / c.line(false).1 - own(&c).0 / own(&c).1).abs() < 0.001);
+        assert_eq!(c.line(true), own(&c));
+        // Nor are lower ones made taller.
+        let low = Face { ascent: 0.7, descent: 0.2, line_gap: 0., ..c };
+        assert_eq!(low.line(false), (0.7, 0.2));
     }
     #[test]
     fn recent_fonts_are_the_same() {

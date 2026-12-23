@@ -132,7 +132,11 @@ def main():
            "Mozilla Public License can be downloaded as source code from the address given. The standard",
            "library of Rust, under MIT or Apache-2.0 (https://github.com/rust-lang/rust), is in it too.",
            "", "The Carlito and Caladea fonts are under the SIL Open Font License 1.1 (see LICENSE-Carlito.txt and",
-           "LICENSE-Caladea.txt).", "", *index]
+           "LICENSE-Caladea.txt).", "",
+           "The built-in styles of pivot tables were taken from presetTableStyles.xml as it comes with Apache POI",
+           "(https://github.com/apache/poi), under Apache-2.0, and written in another way. Apache POI, copyright",
+           "The Apache Software Foundation, includes software developed at The Apache Software Foundation",
+           "(https://www.apache.org/).", "", *index]
     for (licence, t), names in sorted(texts.items(), key=lambda x: (x[0][0], sorted(x[1]))):
         out += ["", "=" * 80, f"{licence}: {', '.join(sorted(names))}", "=" * 80, "", t]
     FILE.write_text("\n".join(out) + "\n", encoding="utf-8")

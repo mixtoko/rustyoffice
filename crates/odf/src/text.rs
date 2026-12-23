@@ -2,10 +2,12 @@
 //!
 //! Both formats are read into a neutral model (`model`) and written from it.
 mod charts;
+mod deletions;
 mod docx_write;
 mod docx_read;
 pub(crate) mod dom;
 mod floating_tables;
+mod fonts;
 mod formulas;
 mod frames;
 mod forms;
@@ -68,6 +70,9 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
     let bytes = docx_write::write(&doc)?;
     Ok(Converted { bytes, warnings: doc.warnings })
 }
+
+/// Said of a file with something in it that was not read: saving it would lose that.
+pub const UNREAD: &str = "Hay texto eliminado que no se ha podido leer.";
 
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {

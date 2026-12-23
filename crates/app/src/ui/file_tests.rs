@@ -213,11 +213,11 @@ fn a_new_document_becomes_the_text_file_it_is_saved_as() {
         c.app.open(p.clone());
         c.wait();
         assert!(matches!(c.app.view(), Some(View::Word(_) | View::Sheet(_))), "{name}");
-        // An RTF that was opened is still not written over.
+        // An RTF that was opened is written over too, when nothing in it is lost.
         if name == "a.rtf" {
             edited(&mut c);
-            assert!(matches!(c.app.make(Action::Save), Some(WindowCommand::SaveAs { .. })));
-            assert_eq!(std::fs::read(&p).unwrap(), after);
+            assert!(c.app.make(Action::Save).is_none() && c.app.prompt.is_none());
+            assert!(!c.app.tabs[0].is_modified() && std::fs::read(&p).unwrap().len() > after.len());
         }
     }
 }

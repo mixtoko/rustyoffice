@@ -467,6 +467,26 @@ fn filter_hidden_rows_are_untouched() {
     e.fill_in(&mut l, 0, r("B2"), r("B2:B5")).unwrap();
     assert_eq!(column(&l, "B", 5), ["n", "3", "2", "3", "3"]);
 }
+/// A total goes on reading as many rows above as it did, also when some that are not seen stay.
+#[test]
+fn formulas_of_rows_that_were_not_together() {
+    let (mut l, mut e) = empty();
+    let v = [("A1", "tipo"), ("B1", "n"), ("A2", "azul"), ("A3", "azul"), ("A4", "azul"), ("A5", "rojo"), ("B2", "1"), ("B3", "2"), ("B4", "3"), ("B5", "4"), ("A6", "rojo"), ("B6", "=SUM(B2:B5)")];
+    put(&mut e, &mut l, &v);
+    e.filter_values(&mut l, 0, Some(r("A1:B5"))).unwrap();
+    e.filter_column(&mut l, 0, 0, Some(vec!["rojo".into()])).unwrap();
+    let c = Editor::copy(&l, 0, r("A1:B6"), String::new(), false);
+    e.paste(&mut l, 0, r("A11"), &c, false).unwrap();
+    assert_eq!((column(&l, "A", 13)[10..].to_vec(), f(&l, 0, "B13")), (vec!["tipo".into(), "rojo".into(), "rojo".into()], "SUM(B9:B12)".into()));
+    // A link goes to the row that was seen.
+    e.paste_special(&mut l, 0, r("D11"), &c, crate::paste::Special { link: true, ..Default::default() }).unwrap();
+    assert!(f(&l, 0, "E12").ends_with("!$B$5"), "{}", f(&l, 0, "E12"));
+    // The same with several ranges at once.
+    e.filter_column(&mut l, 0, 0, None).unwrap();
+    let c = Editor::copy_many(&l, 0, &[r("A1:B1"), r("A6:B6")], String::new()).unwrap();
+    e.paste(&mut l, 0, r("H20"), &c, false).unwrap();
+    assert_eq!(f(&l, 0, "I21"), "SUM(I17:I20)");
+}
 #[test]
 fn sheet_named_with_entities_or_lowercase() {
     let mut l0 = empty();

@@ -44,9 +44,10 @@ impl Slide<'_, '_> {
             self.m.letters = self.m.letters.saturating_sub(1 + q.pieces.iter().map(|p| if let Piece::Word { text, .. } = p { text.len() } else { 1 }).sum::<usize>());
             ps.push(q);
         }
+        let as_it_is = self.m.font_lines;
         let mut columns: Vec<Column> = vec![];
         for (k, p) in ps.iter().enumerate() {
-            let size = |l: Option<&Char>| l.map_or((21.6, 18.), |l| ((l.face.ascent + l.face.descent + l.face.line_gap) * l.size, l.size));
+            let size = |l: Option<&Char>| l.map_or((21.6, 18.), |l| ((l.face.line(as_it_is).0 + l.face.line(as_it_is).1) * l.size, l.size));
             let first = size(p.letters.first().or(p.is_blank.as_ref()));
             let new = |before: f32| Column { wide: first.0, before, para: k, ..Default::default() };
             columns.push(new(if k == 0 { 0. } else { p.before + ps[k - 1].after }));
@@ -127,7 +128,7 @@ impl Slide<'_, '_> {
                 if let Some(c) = e.background {
                     o.cmds.push(Command::Rect { x: px, y: top, w: wide, h: l.high, color: c });
                 }
-                let base = top + (e.face.ascent + e.face.line_gap) * e.size;
+                let base = top + e.face.line(as_it_is).0 * e.size;
                 if l.text != " " {
                     o.cmds.push(Command::Text { x: px, y: base - e.rise, size: e.size, color: e.color, shape: shape.clone(), rotation: 0. });
                 }

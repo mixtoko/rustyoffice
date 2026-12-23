@@ -218,7 +218,9 @@ pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
     w.fonts.get(d.default_rp.font.as_deref().unwrap_or("Times New Roman"));
     w.authors.get("Unknown");
     let normal = |s: &&Style| s.kind == StyleKind::Paragraph && matches!(s.id.as_str(), "Normal" | "Standard");
-    let zero = d.styles.iter().find(normal).map(|s| s.id.as_str());
+    // In an RTF read before, only the name says it.
+    let named = |s: &&Style| s.kind == StyleKind::Paragraph && s.name.eq_ignore_ascii_case("normal");
+    let zero = d.styles.iter().find(normal).or_else(|| d.styles.iter().find(named)).map(|s| s.id.as_str());
     let (mut n, mut c) = (1, CHARACTER_STYLES);
     for s in d.styles.iter().take(MAX_STYLES) {
         let k = if zero == Some(&s.id) { &mut 0 } else if s.kind == StyleKind::Paragraph { &mut n } else { &mut c };

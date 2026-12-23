@@ -88,6 +88,9 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
+        if p.warnings.iter().any(|a| a == odf::text::UNREAD) {
+            return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
+        }
         let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
         let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();

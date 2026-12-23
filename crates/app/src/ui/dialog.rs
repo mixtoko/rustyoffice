@@ -310,6 +310,8 @@ pub(super) struct Dialog {
     pub only_on_top: bool,
     /// What is being typed to find an option of a list, and since when.
     typed: Option<(String, std::time::Instant)>,
+    /// The fields that were typed in, but for passwords.
+    written: Vec<u8>,
 }
 
 const HEIGHT: f32 = 28.;
@@ -333,7 +335,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None, by_key: false };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None, by_key: false, written: vec![] };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -398,6 +400,29 @@ impl Dialog {
     }
     pub fn set(&mut self, id: u8, s: &str) {
         self.fields.insert(id, TextField::new(s));
+    }
+    /// Text that was typed in this field: it goes with the recovery copy (`unaccepted`).
+    pub fn is_typed(&mut self, id: u8) {
+        if !self.written.contains(&id) && self.access_controls().0.iter().all(|c| c.id != id || c.kind == Ctl::Text) {
+            self.written.push(id);
+        }
+    }
+    /// What is typed in this one and in those it was opened over, for a tab.
+    pub fn unaccepted<'a>(&'a self, tab: u64, v: &mut Vec<&'a str>) {
+        if let Some(d) = &self.previous {
+            d.unaccepted(tab, v);
+        }
+        if self.tab == tab {
+            let lines = |id| self.order.iter().any(|x| x.0 == id && x.1 == Kind::Lines);
+            v.extend(self.written.iter().filter_map(|id| Some(self.fields.get(id)?.text.as_str()).filter(|s| super::unaccepted::counts(s, lines(*id)))));
+        }
+    }
+    /// The text of the field in focus, to see whether a key changes it.
+    fn focused_text(&self) -> Option<(u8, String)> {
+        self.dialog_text_focus().map(|i| (i, self.fields.get(&i).map_or(String::new(), |c| c.text.clone())))
+    }
+    fn dialog_text_focus(&self) -> Option<u8> {
+        self.order.iter().any(|x| x.0 == self.focus && x.1.is_text()).then_some(self.focus)
     }
     // For the forms that keep their own fields (`writer_layout::dialog`).
     pub fn show(&mut self, what: Box<dyn Content>, focus: u8, note: Option<String>) {
@@ -662,6 +687,23 @@ impl App {
         self.dialog = Some(d);
     }
     pub(super) fn dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        self.noting_typed(|a| a.dialog_key_in(k, m, text))
+    }
+    pub(super) fn paste_dialog(&mut self, s: &str) {
+        self.noting_typed(|a| a.paste_dialog_in(s));
+    }
+    /// Notes that the field in focus was typed in, if it was.
+    fn noting_typed<T>(&mut self, f: impl FnOnce(&mut App) -> T) -> T {
+        let was = self.dialog.as_ref().and_then(|d| d.focused_text().filter(|x| !d.written.contains(&x.0)));
+        let r = f(self);
+        if let (Some((id, was)), Some(d)) = (was, &mut self.dialog) {
+            if d.focus == id && d.fields.get(&id).is_some_and(|c| c.text != was) {
+                d.is_typed(id);
+            }
+        }
+        r
+    }
+    fn dialog_key_in(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.dialog.as_ref().is_some_and(|d| d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines)) && self.lines_key(k, m) {
             return None;
         }
@@ -733,10 +775,9 @@ impl App {
     /// Pastes into the field that has focus.
     /// The dialog's text field being typed in, if any (for PRIMARY).
     pub(super) fn dialog_text_focus(&self) -> Option<u8> {
-        let d = self.dialog.as_ref()?;
-        d.order.iter().any(|x| x.0 == d.focus && x.1.is_text()).then_some(d.focus)
+        self.dialog.as_ref()?.dialog_text_focus()
     }
-    pub(super) fn paste_dialog(&mut self, s: &str) {
+    fn paste_dialog_in(&mut self, s: &str) {
         let Some(d) = self.dialog.as_mut() else { return };
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Tabs) {
             d.to_grid();

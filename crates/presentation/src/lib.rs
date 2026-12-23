@@ -364,6 +364,8 @@ pub struct Cache {
     own_fonts: embedded::Table,
     /// The glows and soft edges already made.
     effects: effects::Made,
+    /// It comes from ODF, where lines are as tall as the font shown.
+    font_lines: bool,
     /// Some slide drawn says how many there are.
     counted: bool,
     /// Some slide says the name of the file or its author.
@@ -390,6 +392,7 @@ pub(crate) struct Engine<'a> {
     pub text_scale: (f32, f32),
     /// The text being set looks for the size at which it fits.
     pub finds_size: bool,
+    pub font_lines: bool,
     warnings: BTreeSet<String>,
     default: Option<Node>,
     tables: Option<Arc<Node>>,
@@ -417,7 +420,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), finds_size: false, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), finds_size: false, font_lines: c.font_lines, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
@@ -568,6 +571,23 @@ fn inherited<'n>(p: &'n Node, t: &str, idx: Option<&str>, master: bool) -> Optio
     by_idx.or_else(|| v.iter().find(|x| x.1 .0 == t)).or_else(|| v.iter().find(|x| family(x.1 .0) == family(t) && (master || family(t) != "body"))).map(|x| x.0)
 }
 
+/// The box a turned shape takes on the slide.
+fn around(g: &TextPos) -> [f32; 4] {
+    let (s, c) = g.rotation.to_radians().sin_cos();
+    let (w, h) = ((g.w * c).abs() + (g.h * s).abs(), (g.w * s).abs() + (g.h * c).abs());
+    [g.x + (g.w - w) / 2., g.y + (g.h - h) / 2., w, h]
+}
+/// Something painted as the slide is, for a shape that will be turned after being drawn.
+fn unturned(p: Paint, g: &TextPos) -> Paint {
+    if g.rotation == 0. || matches!(p, Paint::Solid(..)) {
+        return p;
+    }
+    let (cx, cy, (s, c)) = (g.x + g.w / 2., g.y + g.h / 2., (-g.rotation).to_radians().sin_cos());
+    let mut f = Figure { contours: vec![], fill: Some(p.clone()), stroke: None };
+    f.transform(&|p| (cx + (p.0 - cx) * c - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * c));
+    f.fill.unwrap_or(p)
+}
+
 impl Slide<'_, '_> {
     fn format(&self, list: &str, i: usize) -> Option<&Node> {
         self.styles.as_ref()?.node.find("fmtScheme")?.child(list)?.children.get(i)
@@ -578,14 +598,7 @@ impl Slide<'_, '_> {
     }
     /// The background as it is seen through a shape: it neither turns nor is mirrored with it.
     fn page_paint(&self, g: &TextPos) -> Option<Paint> {
-        let p = self.page_fill.clone().unwrap_or(Paint::Solid(self.background, 1.));
-        if g.rotation == 0. || matches!(p, Paint::Solid(..)) {
-            return Some(p);
-        }
-        let (cx, cy, (s, c)) = (g.x + g.w / 2., g.y + g.h / 2., (-g.rotation).to_radians().sin_cos());
-        let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
-        f.transform(&|p| (cx + (p.0 - cx) * c - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * c));
-        f.fill
+        Some(unturned(self.page_fill.clone().unwrap_or(Paint::Solid(self.background, 1.)), g))
     }
     fn single_fill(&mut self, f: &Node, ph: Option<Color>, [x, y, w, h]: [f32; 4], rels: &Relationships) -> Option<Option<Paint>> {
         Some(match &*f.name {
@@ -722,6 +735,7 @@ impl Slide<'_, '_> {
         // Whether these are the shapes being edited: the slide's, or those of the group entered.
         let level = self.m.scope.len();
         let own = bookmarks && if self.m.every { depth == 0 || n.is("grpSp") } else { depth == level && (level == 0 || self.m.scope[level - 1] == n.id) };
+        let texts = (o.checkpoints.len(), o.pars.len());
         for s in &n.children {
             if self.m.shapes == 0 {
                 self.m.warnings.insert("hay demasiadas formas: no se ven todas".into());
@@ -752,6 +766,10 @@ impl Slide<'_, '_> {
                     f.paragraphs = o.para_marks.get(m0..).map(|m| m.to_vec()).unwrap_or_default();
                     f.within = (depth > 0 && self.m.every).then_some(n.id);
                 }
+            } else if self.last.as_ref().is_some_and(|l| l.1.is_some()) {
+                // Its group shows this text: without what the ones before it have.
+                o.checkpoints.drain(texts.0.min(h0)..h0);
+                o.pars.drain(texts.1.min(p0)..p0);
             }
             o.para_marks.truncate(m0);
         }
@@ -777,7 +795,9 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
+        // A table is as tall as its rows, whatever its frame says.
+        let h = cells.iter().map(|c| c.bbox[1] + c.bbox[3] - g.y).reduce(f32::max).unwrap_or(g.h);
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -871,6 +891,7 @@ impl Slide<'_, '_> {
         let style = |k: &str| s.path(&["style", k]).map(|r| (r.num::<usize>("idx").unwrap_or(0), r));
         // Fill: image, own, that of the page, inherited or from the style.
         let with_page = is_true(s.attr("useBgFill")) && s.child("blipFill").is_none() && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
+        let (mut still, mut in_group) = (false, false);
         let mut fill = match s.child("blipFill") {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
@@ -883,10 +904,16 @@ impl Slide<'_, '_> {
             },
             None => {
                 let mut r = None;
+                // A gradient turns with its shape unless it says otherwise.
+                let level = |n: &Node| n.is("gradFill") && n.attr("rotWithShape").is_some_and(|v| !is_true(Some(v)));
+                let bbox_of = |n: Option<&Node>| if n.is_some_and(level) { around(&g) } else { bbox };
                 for (i, p) in sp.iter().enumerate() {
                     let own = if i == 0 { rels.clone() } else if i == 1 && h1.is_some() { layout.as_ref().map_or(rels.clone(), |d| d.rels.clone()) } else { master.as_ref().map_or(rels.clone(), |d| d.rels.clone()) };
-                    r = self.fill(p, None, bbox, &own);
+                    let way = p.children.iter().find(|n| n.name.ends_with("Fill"));
+                    r = self.fill(p, None, bbox_of(way), &own);
                     if r.is_some() {
+                        still = way.is_some_and(level);
+                        in_group = way.is_some_and(|n| n.is("grpFill"));
                         break;
                     }
                 }
@@ -896,7 +923,8 @@ impl Slide<'_, '_> {
                     (None, Some((i, n))) if i > 0 => {
                         let c = self.theme.color_dml(n);
                         let f = self.format("fillStyleLst", i - 1).cloned();
-                        f.and_then(|f| self.single_fill(&f, c, bbox, rels)).flatten().or(c.map(|c| Paint::Solid(c, 1.)))
+                        still = f.as_ref().is_some_and(level);
+                        f.and_then(|f| self.single_fill(&f, c, bbox_of(Some(&f)), rels)).flatten().or(c.map(|c| Paint::Solid(c, 1.)))
                     }
                     _ => None,
                 }
@@ -925,7 +953,7 @@ impl Slide<'_, '_> {
         let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
         let shadow = self.shadow(&sp, s, g.rotation);
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
-            q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
+            q.draw(&v, fill.is_some(), stroke, g.rotation, &mut self.m.effects, &mut d.cmds);
             effects.soften(0, &mut self.m.effects, &mut d.cmds);
         }
         let body = d.cmds.len();
@@ -947,6 +975,15 @@ impl Slide<'_, '_> {
                 fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref(), |n| self.theme.color_dml(n)),
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
+        }
+        let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Rectangular { .. }));
+        if let Some(p) = fill.take_if(|_| gradient && !with_page && !in_group) {
+            // It is mirrored with its shape, turned or not.
+            let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
+            if g.fh || g.fv {
+                f.transform(&|p| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 }));
+            }
+            fill = f.fill.map(|p| if still { unturned(p, &g) } else { p });
         }
         let tiled = self.tiled(&sp, fill.as_ref(), [g.x, g.y, g.w, g.h]);
         // Over a pattern or a picture there are no shades to paint.
@@ -1364,7 +1401,8 @@ impl Reader {
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok()).map(Arc::new);
-        let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
+        let font_lines = x.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some("urn:rustyoffice:lines")));
+        let cache = Cache { font_lines, default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
         Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), page: None, first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], every: false, total: 0 }
     }
     /// The colours of a slide, as it names them.

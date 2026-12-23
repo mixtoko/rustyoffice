@@ -382,7 +382,8 @@ impl Pending {
     pub fn layout(self, d: &Document, f: &mut Fonts, stop: &AtomicBool) -> Option<Rest> {
         if let Some(h) = self.from.filter(|_| !d.notes_by_page() || self.marks.as_ref().is_some_and(|m| m.len() == d.notes.len())) {
             let n = h.page_list;
-            let mut m = pages::Engine::new(d, f, None);
+            let mut f = f.of_document(d.fonts.as_ref());
+            let mut m = pages::Engine::new(d, &mut f, None);
             (m.marks, m.stop) = (self.marks, Some(stop));
             if let Some((pages, points, shows_total)) = m.rest(h, self.count, self.shows_total) {
                 return Some(Rest { from: Some(n), pages, points: Checkpoints { points, shows_total, ..Default::default() } });
@@ -414,7 +415,8 @@ pub fn layout_first(d: &Document, f: &mut Fonts, n: usize, pages: &mut [Page]) -
     if d.notes_by_page() || n >= count {
         return None;
     }
-    let (v, points, shows_total) = pages::Engine::new(d, f, None).first(n, count)?;
+    let mut f = f.of_document(d.fonts.as_ref());
+    let (v, points, shows_total) = pages::Engine::new(d, &mut f, None).first(n, count)?;
     let valid = v.len();
     if valid == 0 || points.is_empty() {
         return None;
@@ -426,13 +428,14 @@ pub fn layout_first(d: &Document, f: &mut Fonts, n: usize, pages: &mut [Page]) -
 /// may move a line, and with it a note, to another page.
 const ROUNDS: usize = 4;
 fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(Vec<Page>), stop: Option<&AtomicBool>) -> (Vec<Page>, Checkpoints) {
+    let mut f = f.of_document(d.fonts.as_ref());
     // The first guess is that each page has one.
     let first = |_: &document::Note| document::number(d.note_rules[0].start, &d.note_rules[0].format);
     let mut marks: Option<Vec<String>> = d.notes_by_page().then(|| d.notes.iter().map(first).collect());
     let mut total = None;
     let mut round = 0;
     loop {
-        let mut m = pages::Engine::new(d, f, total);
+        let mut m = pages::Engine::new(d, &mut f, total);
         m.marks = marks.clone();
         m.stop = stop;
         if editable {
@@ -497,7 +500,8 @@ pub fn relayout_upto(d: &Document, f: &mut Fonts, at: (usize, usize), blocks: is
     if pages::linked::reaches_out(d, sec, block.saturating_sub((blocks > 0) as usize), block + 1) {
         return Relaid::No;
     }
-    let mut m = pages::Engine::new(d, f, None);
+    let mut f = f.of_document(d.fonts.as_ref());
+    let mut m = pages::Engine::new(d, &mut f, None);
     m.marks = h.marks.clone();
     let r = m.relayout(sec, block, more, p, h);
     h.apart &= blocks == 0;
@@ -507,7 +511,8 @@ pub fn relayout_upto(d: &Document, f: &mut Fonts, at: (usize, usize), blocks: is
 /// The pages from `from` (at most `n`) laid out at once from the closest milestone, as an
 /// approximation while the whole document is laid out again in another thread.
 pub fn preview(d: &Document, f: &mut Fonts, from: usize, n: usize, h: &Checkpoints) -> Option<(usize, Vec<Page>)> {
-    let mut m = pages::Engine::new(d, f, None);
+    let mut f = f.of_document(d.fonts.as_ref());
+    let mut m = pages::Engine::new(d, &mut f, None);
     (m.marks, m.total) = (h.marks.clone(), h.count.max(1));
     m.preview(from, n, &h.points)
 }
@@ -526,6 +531,8 @@ mod tests_typography;
 mod tests_tools;
 #[cfg(test)]
 mod tests_fidelity;
+#[cfg(test)]
+mod tests_fonts;
 #[cfg(test)]
 mod tests_notes;
 #[cfg(test)]

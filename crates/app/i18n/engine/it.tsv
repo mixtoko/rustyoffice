@@ -1169,3 +1169,14 @@ El texto que rodea el número de las notas es demasiado largo o tiene cifras jun
 Hay demasiados objetos sobre las celdas: faltan algunos.	Ci sono troppi oggetti sopra le celle: ne mancano alcuni.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Ci sono troppi oggetti sopra le celle: riaprendo l'ODS ne mancheranno alcuni.
 Son demasiadas condiciones	Troppe condizioni
+Hay texto eliminado que no se ha podido leer.	C'è del testo eliminato che non è stato possibile leggere.
+Una sección con columnas se queda en una sola columna.	Una sezione con colonne resta con una sola colonna.
+hay partes del archivo que no se conocen y se pierden	alcune parti del file non sono riconosciute e vanno perse
+la protección del documento se pierde	la protezione del documento va persa
+las formas agrupadas quedan sueltas	le forme raggruppate vengono separate
+las propiedades propias y las variables del documento se pierden	le proprietà personalizzate e le variabili del documento vanno perse
+las viñetas con imagen quedan con otro signo	i punti elenco con immagine ricevono un altro simbolo
+los cambios de formato registrados se dan por aceptados	le modifiche di formattazione registrate sono considerate accettate
+los párrafos dentro de un marco quedan en su sitio del texto	i paragrafi in una cornice restano al loro posto nel testo
+Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Un carattere contenuto nel documento è danneggiato o troppo grande: non viene salvato con esso.
+Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Un carattere contenuto nel documento non può essere incorporato: non viene salvato con esso.

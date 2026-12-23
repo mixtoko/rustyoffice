@@ -640,7 +640,7 @@ impl Ods {
             }
             o.push_str("</dataFields>");
         }
-        o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/>");
+        o += &super::super::tables_kept::pivot_style(n);
         if !tops.is_empty() {
             let _ = write!(o, "<filters count=\"{}\">{}</filters>", tops.len(), tops.concat());
         }

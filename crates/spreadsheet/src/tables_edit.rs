@@ -793,14 +793,18 @@ impl Editor {
     /// The look of the table's style as formats of its cells, those of `r`. With `mark`, each new
     /// format says the one the cell had.
     pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table, r: Range, mark: bool) -> R<()> {
-        let theme = l.styles.theme.clone();
         if t.style.as_deref().and_then(crate::table_styles::index).is_none() {
             return Ok(());
         }
+        let theme = l.styles.theme.clone();
+        self.bake_look(l, i, r, mark, &|f, c| crate::table_styles::look(t, &theme, f, c))
+    }
+    /// The same with the look of each cell said by a function.
+    pub(crate) fn bake_look(&mut self, l: &mut Workbook, i: usize, r: Range, mark: bool, look: &dyn Fn(u32, u32) -> Option<crate::table_styles::Look>) -> R<()> {
         let mut memo = crate::edit::Memo::new();
         self.unrecorded(|s| {
             s.style_with(l, i, r, &mut |s, l, base, f, c| {
-                let Some(x) = crate::table_styles::look(t, &theme, f, c) else { return Ok(base) };
+                let Some(x) = look(f, c) else { return Ok(base) };
                 let st = l.styles.style(base);
                 let font = l.styles.fonts.get(st.font as usize);
                 let border = l.styles.border(st);

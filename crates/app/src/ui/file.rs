@@ -149,12 +149,12 @@ impl App {
         if p.path.as_os_str().is_empty() {
             return self.save_as();
         }
-        // A legacy .doc/.xls or an .rtf is not overwritten: offer the modern format.
+        // A legacy .doc or .xls is not overwritten: offer the modern format.
         if self.ask_pdf() {
             return None;
         }
         let p = self.tabs.get(self.current)?;
-        if self.not_written(p) {
+        if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
         if !p.is_modified() && !self.damaged() {
@@ -175,10 +175,6 @@ impl App {
         }
         self.write_to(path)
     }
-    /// The file of a tab is only read. Not an RTF that was written from here: the document is not a translation of it.
-    fn not_written(&self, p: &Tab) -> bool {
-        crate::formats::read_only(&p.path) && !self.shared.files.own_rtf.contains(&p.id)
-    }
     /// Whether a new document that is saved to `path`, a text, a page or a CSV, becomes that file, as in any other
     /// format. One that already has its file only leaves a copy there.
     fn becomes(&self, path: &Path) -> bool {
@@ -197,23 +193,26 @@ impl App {
         let (own, to) = (ext(&p.path), ext(path));
         self.becomes(path)
             || match &p.view {
-                View::Word(_) => to == "rtf" && p.path == path || document::plain::Format::from_extension(&to).is_some_and(|f| crate::formats::plain(&p.path) == Some(f)),
+                View::Word(_) => to == "rtf" && crate::formats::own_rtf(&p.path) || document::plain::Format::from_extension(&to).is_some_and(|f| crate::formats::plain(&p.path) == Some(f)),
                 View::Sheet(_) => to == "csv" && own == "csv" || [&to, &own].iter().all(|e| matches!(e.as_str(), "tsv" | "tab")),
                 _ => false,
             }
     }
     /// What the current document would lose in `path`. An RTF is left done for `write_to`.
-    fn losses(&mut self, path: &Path) -> Vec<String> {
+    pub(super) fn losses(&mut self, path: &Path) -> Vec<String> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let Some(p) = self.tabs.get_mut(self.current) else { return vec![] };
+        // What was in it and is not seen: until it is written from here.
+        let unread = ext == "rtf" && crate::formats::own_rtf(&p.path) && !self.shared.files.own_rtf.contains(&p.id);
         match (&mut p.view, &p.editor) {
             (View::Sheet(v), Some(e)) => e.csv_losses(&v.workbook).into_iter().map(String::from).collect(),
             (View::Word(v), _) => match document::plain::Format::from_extension(&ext) {
                 Some(f) => v.document().map(|d| document::plain::from_document(d, f, None, "").1).unwrap_or_default(),
                 None => {
                     // If it cannot be done, writing it says why.
-                    let c = v.bytes().and_then(|b| crate::rtf::from_docx(&b)).ok();
-                    let lost = c.as_ref().map(|c| c.warnings.clone()).unwrap_or_default();
+                    let c = v.bytes().and_then(|b| in_rtf(b, &p.props)).ok();
+                    let mut lost = if unread { crate::formats::rtf_losses(&p.path, p.stamp) } else { vec![] };
+                    lost.extend(c.iter().flat_map(|c| &c.warnings).cloned());
                     self.shared.files.rtf = c.map(|c| (p.id, c));
                     lost
                 }
@@ -407,7 +406,7 @@ impl App {
         }
         let (custom, valid) = own_formats(p);
         let mut path = path;
-        let legacy = crate::formats::read_only(Path::new(&format!("x.{custom}")));
+        let legacy = custom == "rtf" || crate::formats::read_only(Path::new(&format!("x.{custom}")));
         if ext.is_empty() || crate::formats::legacy(&path) || ext != custom && !valid.contains(&ext.as_str()) {
             let e = if custom.is_empty() || legacy { valid[0].to_string() } else { custom.clone() };
             // The extension of another kind of document goes; anything else is part of the name.
@@ -532,14 +531,14 @@ impl App {
                     if ext == "rtf" {
                         let r = match ready.filter(|r| r.0 == p.id) {
                             Some(r) => r.1,
-                            None => crate::rtf::from_docx(&v.bytes()?)?,
+                            None => in_rtf(v.bytes()?, &p.props)?,
                         };
                         ooxml::save_atomic(&path, &r.bytes).map_err(|e| e.to_string())?;
                         lost = r.warnings;
                         if crate::formats::with_macros(&p.path).is_some() && !lost.iter().any(|w| w == odf::macros::NOTICE) {
                             lost.push(odf::macros::NOTICE.into());
                         }
-                        return Ok(becomes || p.path == path);
+                        return Ok(becomes || crate::formats::own_rtf(&p.path));
                     }
                     let own = crate::formats::plain(&p.path);
                     let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
@@ -605,6 +604,9 @@ impl App {
                 p.told.saved(&path);
                 p.path = path.clone();
                 p.title = name;
+                if let View::Sheet(v) = &mut p.view {
+                    v.saved_as(crate::formats::measures_columns(&path));
+                }
                 super::impress::names::tell(p);
                 App::tell_word(p, &mut self.fonts);
                 p.warnings.retain(|a| a != document::edit::DAMAGED);
@@ -670,6 +672,13 @@ impl App {
     }
     /// Closes the tab, asking first if it has changes.
     pub(super) fn request_close(&mut self, i: usize) {
+        self.dropped = None;
+        if !self.ask_typed(Some(i), After::Close) {
+            self.close_unprinted(i);
+        }
+    }
+    /// Closes a tab once what was being written in a dialog over it does not matter.
+    pub(super) fn close_unprinted(&mut self, i: usize) {
         // A half-typed cell that is not valid stays in view so it can be fixed.
         if self.tabs.get(i).is_some_and(|p| p.cell.is_some()) {
             self.choose(i);
@@ -694,7 +703,7 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified())
+        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified() || self.unaccepted(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
@@ -833,6 +842,14 @@ impl Tab {
             }
         }
     }
+}
+/// A text as RTF, with the properties it was given here.
+fn in_rtf(docx: Vec<u8>, props: &Option<Box<(ooxml::properties::Properties, bool)>>) -> odf::ConvResult {
+    let docx = match props.as_ref().filter(|p| p.1) {
+        Some(p) => ooxml::properties::set_in_ooxml(docx, &p.0)?,
+        None => docx,
+    };
+    crate::rtf::from_docx(&docx)
 }
 /// The extension a document has, and those it can be saved with besides.
 fn own_formats(p: &Tab) -> (String, &'static [&'static str]) {

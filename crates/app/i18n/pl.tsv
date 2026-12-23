@@ -4649,3 +4649,9 @@ Quitar todas las condiciones	Usuń wszystkie warunki
 Sigue también lo elegido en los botones de: {}.	Nadal obowiązuje wybór w przyciskach: {}.
 {} filas cumplen las condiciones	Liczba wierszy spełniających warunki: {}
 «Y además» va antes que «o bien»: «A y además B, o bien C» muestra lo que cumple A y B, y lo que cumple C.	„Oraz” ma pierwszeństwo przed „lub”: „A oraz B, lub C” pokazuje to, co spełnia A i B, oraz to, co spełnia C.
+ya no se puede comprobar si el archivo original tenía algo más	nie można już sprawdzić, czy oryginalny plik zawierał coś jeszcze
+Lo que estabas escribiendo	To, co było właśnie pisane
+No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Nie zostało zatwierdzone, więc nie ma tego w dokumencie. Skopiuj to stąd, jeśli jest potrzebne.
+Estás escribiendo algo en «{}» y no lo has aceptado	W „{}” jest pisany tekst, który nie został zatwierdzony
+Si cierras ahora, se pierde.	Zamknięcie teraz spowoduje jego utratę.
+Cerrar de todos modos	Zamknij mimo to

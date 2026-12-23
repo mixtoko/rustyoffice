@@ -21,6 +21,7 @@ mod gallery;
 mod measures;
 mod preferences;
 mod recover;
+mod unaccepted;
 mod imposition;
 mod poster;
 mod sheets;
@@ -617,6 +618,8 @@ pub struct App {
     pub window: u64,
     /// Tabs whose changes the user said not to save while leaving, and at which version.
     given_up: Vec<(u64, Option<u64>)>,
+    /// The tab whose dialog may go with what is written in it.
+    dropped: Option<u64>,
     pub dark: bool,
     areas: Vec<(Rect, Action)>,
     content: Rect,
@@ -679,6 +682,8 @@ pub struct App {
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
     values_only: bool,
+    /// The last letters copied in a slide, with their format.
+    copied_text: Option<Box<presentation::edit::TextClip>>,
     /// Number of the last search, and the one still running in another thread.
     search_seq: u64,
     searching: Option<Arc<AtomicBool>>,
@@ -797,6 +802,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             })
             .map_err(e)?;
             l.set_folder(path);
+            l.measured = crate::formats::measures_columns(path);
             let mut warnings = conv;
             if l.books.list.iter().any(|b| b.is_file) {
                 warnings.push("lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)".into());
@@ -881,6 +887,7 @@ impl App {
             program: Default::default(),
             window: 1,
             given_up: vec![],
+            dropped: None,
             dark,
             areas: vec![],
             content: [0.; 4],
@@ -927,6 +934,7 @@ impl App {
             menu_pos: (0., 0.),
             menu_levels: vec![],
             values_only: false,
+            copied_text: None,
             search_seq: 0,
             searching: None,
             target: None,
@@ -1063,6 +1071,8 @@ impl App {
         ooxml::stand_in::renumbered(p.id, id);
         let before = p.id;
         p.previous = p.stamp;
+        // What the file has now may be something else.
+        p.told = Told::default();
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
@@ -2823,7 +2833,7 @@ impl App {
             match self.view() {
                 Some(View::Sheet(_)) => self.paste_sheet(s, values),
                 Some(View::Word(_)) => self.paste_word(s, values),
-                Some(View::Slides(_)) => self.paste_slides(s),
+                Some(View::Slides(_)) => self.paste_slides(s, values),
                 _ => {}
             }
         }
@@ -3207,12 +3217,14 @@ mod tests {
         pub app: App,
         pub rx: Receiver<Event>,
         px: Vec<u32>,
+        /// Where the files it opens are.
+        dirs: Vec<testdir::TempDir>,
     }
     impl Bench {
         pub fn new() -> Bench {
             let (tx, rx) = channel();
             let tx = Mutex::new(tx);
-            Bench { app: App::fresh(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600] }
+            Bench { app: App::fresh(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600], dirs: vec![] }
         }
         /// Another window of the same program: they share the tab numbers and the recovery copies.
         pub fn beside(&self) -> Bench {
@@ -3226,13 +3238,15 @@ mod tests {
             b.app.publish();
             b
         }
+        /// The file is there until the end: on Windows one that is gone cannot be edited.
         pub fn open(&mut self, name: &str, data: &[u8]) {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let p = testdir::shared_file(&format!("ui-{}-{name}", N.fetch_add(1, Relaxed)));
+            let d = testdir::TempDir::new("ui");
+            let p = d.join(format!("ui-{}-{name}", N.fetch_add(1, Relaxed)));
             std::fs::write(&p, data).unwrap();
-            self.app.open(p.clone());
+            self.app.open(p);
             self.wait();
-            std::fs::remove_file(p).unwrap();
+            self.dirs.push(d);
         }
         pub fn wait(&mut self) {
             while self.app.is_loading() {

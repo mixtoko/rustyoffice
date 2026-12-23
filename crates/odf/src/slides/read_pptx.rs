@@ -66,6 +66,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.scale = super::extras::read_scale(&pres.node);
+    l.p.font_lines = super::extras::read_lines(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
@@ -233,6 +234,14 @@ fn inherited<'n>(tree: &'n Node, class: Class, idx: Option<u32>, kind: &str, mas
         }
     }
     v.into_iter().find(|s| placeholder_of(s).is_some_and(|m| m.2 == kind || family(m.2) == "title" && family(kind) == "title"))
+}
+
+/// A gradient that does not turn with its shape, though it is mirrored with it, as one that does.
+fn still(n: &Node, f: &mut Fill, b: &Rect) {
+    let stays = n.child("gradFill").and_then(|g| g.attr("rotWithShape")).is_some_and(|v| matches!(v, "0" | "false"));
+    if let (true, Fill::Gradient(g)) = (stays, f) {
+        *g = g.on_page(&Rect { rot: 0., ..*b }).in_shape(b);
+    }
 }
 
 impl<'z, 'b> Reader<'z, 'b> {
@@ -780,7 +789,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let of = [&c.slide, &c.layout, &c.master].into_iter().flatten().find(|p| p.node.path(&["cSld", "bg"]).is_some()).cloned();
                 let mut r = of.and_then(|p| self.background(&p, c)).unwrap_or(Fill::Solid(Color::from_rgb(c.theme.colors[1])));
                 if let Fill::Gradient(g) = &mut r {
-                    *g = g.section(&Rect { x: 0, y: 0, w: self.p.width, h: self.p.height, rot: 0., fh: false, fv: false }, &f.bbox);
+                    *g = g.section(&Rect { x: 0, y: 0, w: self.p.width, h: self.p.height, rot: 0., fh: false, fv: false }, &f.bbox).in_shape(&f.bbox);
                 }
                 Some(r)
             }
@@ -788,7 +797,8 @@ impl<'z, 'b> Reader<'z, 'b> {
             None => {
                 let mut r = None;
                 for (p, rels) in &sppr {
-                    if let Some(x) = self.fill(p, c, rels, None) {
+                    if let Some(mut x) = self.fill(p, c, rels, None) {
+                        still(p, &mut x, &f.bbox);
                         r = Some(x);
                         break;
                     }
@@ -797,14 +807,19 @@ impl<'z, 'b> Reader<'z, 'b> {
             }
         };
         if let (true, Some(Fill::Gradient(g))) = (of_group, &mut f.fill) {
-            *g = g.section(&self.group_box, &f.bbox);
+            *g = g.section(&self.group_box, &f.bbox).in_shape(&f.bbox);
         }
         self.area = None;
         if f.fill.is_none() && !s.is("pic") {
             if let Some(r) = style("fillRef") {
                 let ph = c.theme.color_alpha(r, None).map(|x| x.0);
                 let i = r.num::<usize>("idx").unwrap_or(0);
-                f.fill = if i == 0 { Some(Fill::Nothing) } else { self.from_theme(c, "fillStyleLst", i - 1).and_then(|n| self.fill(&wrap(n), c, &HashMap::new(), ph)) };
+                f.fill = if i == 0 { Some(Fill::Nothing) } else { self.from_theme(c, "fillStyleLst", i - 1).and_then(|n| {
+                    let n = wrap(n);
+                    let mut x = self.fill(&n, c, &HashMap::new(), ph)?;
+                    still(&n, &mut x, &f.bbox);
+                    Some(x)
+                }) };
             }
         }
         let lns: Vec<&Node> = sppr.iter().filter_map(|p| p.0.child("ln")).collect();
@@ -1048,7 +1063,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                             self.lost_action();
                         }
                         if l.link.is_some() {
-                            l.color = l.color.or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
+                            // That of the theme, unless the link says that the one of the text goes.
+                            let own = r.child("rPr").is_some_and(ooxml::link::own_colour);
+                            l.color = l.color.filter(|_| own).or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
                             l.underline = l.underline.or(Some(Under::SIMPLE));
                         }
                         l.overlay(&base);
