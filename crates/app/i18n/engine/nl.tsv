@@ -356,6 +356,7 @@ no existe esa columna	die kolom bestaat niet
 una tabla necesita al menos una columna	een tabel heeft minstens één kolom nodig
 Imagen no compatible	Afbeelding niet ondersteund
 elige antes un conector	selecteer eerst een verbinding
+los extremos del conector están a la misma altura	de uiteinden van de verbindingslijn liggen op dezelfde hoogte
 elige antes una forma con relleno	selecteer eerst een vorm met vulling
 ese tamaño de página no vale	dat paginaformaat is ongeldig
 ya hay otra página con ese nombre	er is al een andere pagina met die naam
@@ -1132,6 +1133,7 @@ hay demasiadas excepciones	er zijn te veel uitzonderingen
 la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn
 Algunos objetos incrustados se guardan solo con su imagen.	Sommige ingesloten objecten worden alleen als afbeelding opgeslagen.
 No caben más objetos	Er is geen ruimte voor meer objecten
+Elige un valor de la tabla dinámica	Kies een waarde van de draaitabel
 todavía no hay notas a las que poner esos signos	er zijn nog geen noten voor die tekens
 los signos de las notas son hasta diez, sin letras ni cifras	de tekens van de noten zijn er hoogstens tien, zonder letters of cijfers
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	een veld, een opmerking of een bladwijzer loopt van de een naar de ander: ze kunnen niet worden gesorteerd

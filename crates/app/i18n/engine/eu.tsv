@@ -356,6 +356,7 @@ no existe esa columna	zutabe hori ez da existitzen
 una tabla necesita al menos una columna	taula batek gutxienez zutabe bat behar du
 Imagen no compatible	Irudi bateraezina
 elige antes un conector	hautatu lehenik konektore bat
+los extremos del conector están a la misma altura	konektorearen muturrak altuera berean daude
 elige antes una forma con relleno	hautatu lehenik betegarria duen forma bat
 ese tamaño de página no vale	orri-tamaina horrek ez du balio
 ya hay otra página con ese nombre	badago lehendik izen hori duen beste orri bat
@@ -1132,6 +1133,7 @@ hay demasiadas excepciones	salbuespen gehiegi daude
 la excepción debe ser una sola palabra, sin espacios	salbuespena hitz bakarra izan behar da, tarterik gabe
 Algunos objetos incrustados se guardan solo con su imagen.	Kapsulatutako objektu batzuk irudi gisa bakarrik gordetzen dira.
 No caben más objetos	Ez dago objektu gehiagorentzako lekurik
+Elige un valor de la tabla dinámica	Hautatu taula dinamikoko balio bat
 todavía no hay notas a las que poner esos signos	oraindik ez dago oharrik zeinu horiek jartzeko
 los signos de las notas son hasta diez, sin letras ni cifras	oharren zeinuak hamar dira gehienez, letrarik eta zifrarik gabe
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	eremu, iruzkin edo laster-marka bat batetik bestera doa: ezin dira ordenatu

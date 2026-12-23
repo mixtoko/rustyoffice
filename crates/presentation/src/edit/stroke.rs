@@ -739,7 +739,7 @@ impl Editor {
 mod tests;
 #[path = "connector.rs"]
 pub(super) mod connector;
-pub use connector::ConnectorKind;
+pub use connector::{ConnectorKind, Leg};
 #[path = "fill.rs"]
 mod fill;
 pub use fill::{FillStyle, HATCHES};

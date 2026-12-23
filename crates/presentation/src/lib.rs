@@ -66,6 +66,8 @@ pub struct Presentation {
     pub warnings: Vec<String>,
     /// How each slide comes in during the slideshow.
     pub transitions: Vec<transition::Transition>,
+    /// Milliseconds after which each one goes on by itself, if it does.
+    pub advances: Vec<Option<u32>>,
 }
 
 /// Top-level shape of a slide, as it was drawn. Only when editing.
@@ -1098,7 +1100,9 @@ impl Slide<'_, '_> {
         let p = self.m.q.xml(&part).ok()?;
         let mut g = ooxml::chart::read(&p, &self.theme);
         // On a slide, with no background stated, what is underneath shows.
-        g.transparent |= p.child("spPr").is_none_or(|s| s.child("solidFill").is_none());
+        if p.child("spPr").is_none_or(|s| s.child("solidFill").is_none()) {
+            g.area.fill = ooxml::chart::AxisLine::None;
+        }
         g.font.color.get_or_insert(self.theme.colors[0]);
         if self.m.charts.len() >= MAX_CHARTS {
             self.m.charts.clear();
@@ -1391,7 +1395,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     m.layers = l.layers.clone();
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
+    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let mut repeats = ooxml::Repeats::default();
     for (i, (d, (width, height))) in ids.iter().enumerate() {
@@ -1406,12 +1410,14 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
             r.notes.push(Notes::from(""));
             r.comments.push(Default::default());
             r.transitions.push(Default::default());
+            r.advances.push(None);
             continue;
         };
         r.hidden_items.push(matches!(p.node.attr("show"), Some("0" | "false")));
         r.notes.push(notes(&mut m, &p));
         r.comments.push(if p.rels.values().any(|r| r.kind == "comments") { Arc::new(edit::comments::read(m.q, &p.rels, &rels)) } else { Default::default() });
         r.transitions.push(transition::read(&p.node));
+        r.advances.push(transition::advance(&p.node));
         single(&mut m, &p, l.first + i as i64, &mut page_idx);
         r.pages.push(page_idx);
         // Something to see as soon as possible.

@@ -366,6 +366,7 @@ no existe esa columna	that column does not exist
 una tabla necesita al menos una columna	a table needs at least one column
 Imagen no compatible	Unsupported picture
 elige antes un conector	select a connector first
+los extremos del conector están a la misma altura	the ends of the connector are at the same height
 elige antes una forma con relleno	select a shape with a fill first
 ese tamaño de página no vale	that page size is not valid
 ya hay otra página con ese nombre	there is already another page with that name
@@ -1153,6 +1154,7 @@ hay demasiadas excepciones	there are too many exceptions
 la excepción debe ser una sola palabra, sin espacios	the exception must be a single word, without spaces
 Algunos objetos incrustados se guardan solo con su imagen.	Some embedded objects are saved only as their picture.
 No caben más objetos	There is no room for more objects
+Elige un valor de la tabla dinámica	Choose a value of the pivot table
 todavía no hay notas a las que poner esos signos	there are no notes yet to put those signs on
 los signos de las notas son hasta diez, sin letras ni cifras	the signs of the notes are up to ten, without letters or digits
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	a field, a comment or a bookmark goes from one to another: they cannot be sorted

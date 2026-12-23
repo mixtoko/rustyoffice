@@ -181,7 +181,19 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         let shown = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes")?.attr("draw:style-name")).and_then(|n| o.auto_c.get(&("drawing-page", n))).and_then(|e| e.child("style:drawing-page-properties"));
         let text = m.attr("style:name").and_then(|n| o.common.get(&("presentation", format!("{n}-notes").as_str())).copied()).and_then(|e| e.child("style:text-properties"));
         let font = text.and_then(|t| t.attr("fo:font-family")).map(|f| f.trim_matches(['\'', '"']).to_string()).filter(|f| !f.is_empty());
-        p.notes_master = Some(super::notes_master::from_odf(n, (side("fo:page-width"), side("fo:page-height")), shown, text, font));
+        let said = |k: &str| pres_el.child("draw:page").and_then(|p| p.child("presentation:notes")?.attr(k));
+        let decl = |k: &str, quote: &str| said(quote).and_then(|n| pres_el.all_items(k).find(|d| d.attr("presentation:name") == Some(n))).map(|d| d.text());
+        let declared = super::notes_master::Declared {
+            header: decl("presentation:header-decl", "presentation:use-header-name"),
+            footer: decl("presentation:footer-decl", "presentation:use-footer-name"),
+            date: match said("presentation:use-date-time-name").and_then(|n| Some((n, dates.get(n)?))) {
+                Some((_, Some(s))) => Some(super::notes_master::Date::Fixed(s.clone())),
+                Some((n, None)) => Some(super::notes_master::Date::Auto(formats.get(n).copied().unwrap_or(super::dates::DATE))),
+                // Before it was declared, ours was today's.
+                None => o.ours.then_some(super::notes_master::Date::Auto(super::dates::DATE)),
+            },
+        };
+        p.notes_master = Some(super::notes_master::from_odf(n, (side("fo:page-width"), side("fo:page-height")), shown, text, font, declared));
     }
     for (i, pg) in pres_el.all_items("draw:page").enumerate() {
         if i >= 5000 {

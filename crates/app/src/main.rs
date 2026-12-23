@@ -5,6 +5,7 @@ mod lang;
 mod activation;
 mod a11y;
 mod settings;
+mod screens;
 mod support;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod dnd;

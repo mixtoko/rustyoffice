@@ -2281,6 +2281,10 @@ Opciones de la transición…	Transition Options…
 Dibujar…	Draw…
 Otra	Another
 Repetición, texto y sonido…	Repeat, Text and Sound…
+Después de la animación	After animation
+No cambia	No change
+Atenuar con un color	Dim with color
+Ocultar con el siguiente clic	Hide on next click
 Trayectoria	Motion Path
 10 veces	10 times
 2 veces	2 times
@@ -4453,6 +4457,7 @@ Solo el título	Title Only
 Este objeto está en un formato antiguo: {}	This object is in an old format: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	If you change and save it, the document will keep it as {}.
 A pantalla completa	Full screen
+Transiciones y tiempos de las diapositivas	Slide transitions and timings
 Al abrirlo	On opening
 De dos en dos	Two by two
 De dos en dos, con la primera sola	Two by two, the first one alone
@@ -4492,6 +4497,25 @@ Redondos	Round
 Sin punta	No Arrowhead
 Pasar de diapositiva también con un clic	Also change slides with a click
 Puntero del ratón	Mouse pointer
+Desvío del tramo central del conector (cm)	Offset of the connector’s middle segment (cm)
+Separación entre el conector y las formas (cm)	Spacing between the connector and the shapes (cm)
+Arriba en el centro	Top centre
+Centro a la izquierda	Middle left
+Centro a la derecha	Middle right
+Abajo en el centro	Bottom centre
+Punto de base	Base point
+Alrededor de	Around
+Aumento del ancho (cm)	Width increase (cm)
+Aumento del alto (cm)	Height increase (cm)
+Cambiar el color de una copia a otra	Change the colour from one copy to the next
+Del color	From colour
+al color	to colour
+Notas y documentos	Notes and handouts
+Se ven al imprimir las notas y los documentos para el público.	Shown when the notes and the handouts for the audience are printed.
+Pantalla de la presentación	Presentation screen
+Consola del presentador en la otra pantalla	Presenter console on the other screen
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	The presentation is read-only: here you choose what belongs to this computer.
+{} (no conectada)	{} (not connected)
 Se ve al moverlo	Shown while it moves
 Se ve siempre	Always shown
 No se ve	Not shown
@@ -4655,6 +4679,9 @@ Celdas enteras o en las fórmulas	Entire cells or in formulas
 relleno::Patrón	Pattern
 no hay celdas ni una tabla en el portapapeles	there are no cells or table on the clipboard
 Pegar como hoja incrustada	Paste as Embedded Sheet
+Ver las filas de este valor	Show the Rows of This Value
+Fondo de los datos	Plot Area Fill
+Mostrar en la leyenda	Show in the Legend
 Palabras parecidas (Alt+P)	Similar words (Alt+P)
 El orden nuevo no queda en el registro de cambios.	The new order is not recorded as a change.
 Encabezado y pie	Header and footer

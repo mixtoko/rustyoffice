@@ -252,7 +252,7 @@ fn a_clicked_clip_is_always_opened() {
 #[test]
 fn the_same_sound_many_times_at_once_is_once() {
     let mut m = Media::default();
-    let a = Animation { id: 7, effect: Effect::Media(Call::Play), output: false, start: Start::AfterPrevious, phase: 0, ini_ms: 0, dur_ms: 1, para: None, node: 0 };
+    let a = Animation { id: 7, effect: Effect::Media(Call::Play), output: false, start: Start::AfterPrevious, phase: 0, ini_ms: 0, dur_ms: 1, para: None, after: None, node: 0 };
     m.ask(0, &vec![a; 500]);
     assert_eq!((m.due.len(), m.excess), (1, false));
 }

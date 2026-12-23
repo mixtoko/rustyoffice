@@ -3,7 +3,7 @@ mod archive;
 pub mod curves;
 mod options;
 mod view;
-pub use view::{Arrangement, Panel, View, Zoom};
+pub use view::{Arrangement, Entry, PageShow, Panel, View, Zoom};
 pub mod redact;
 mod fonts;
 pub mod tags;
@@ -583,8 +583,9 @@ impl State<'_> {
         let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {0}/CA {0}>>", n(*v))).collect();
         let sh: String = shadows.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = drawings.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
+        let show = self.op.show.get(num).map(crate::PageShow::text).unwrap_or_default();
         self.w.set(self.pages[num].0, &format!(
-            "<</Type/Page/Parent {root} 0 R/MediaBox[0 0 {} {}]/Contents {content} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{links}]{tags}>>",
+            "<</Type/Page{show}/Parent {root} 0 R/MediaBox[0 0 {} {}]/Contents {content} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{links}]{tags}>>",
             n(p.width), n(h)
         ));
     }

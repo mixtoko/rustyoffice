@@ -172,13 +172,16 @@ struct R<'a> {
     plot: Option<&'a Node>,
     points_left: usize,
     vertical: bool,
+    /// How many series are written, and those of them that the legend leaves out.
+    written: usize,
+    unlisted: Vec<usize>,
 }
 
 /// The chart part of an ODF chart; `None` if it is not one, or of a kind that is not known.
 pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
     let area = ch.child("plot-area")?;
-    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, vertical: false };
+    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, vertical: false, written: 0, unlisted: vec![] };
     for group in ["styles", "automatic-styles"] {
         for s in doc.child(group).iter().flat_map(|x| &x.children) {
             let Some(n) = s.attr("style:name") else { continue };
@@ -261,6 +264,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             "top-end" => "tr",
             _ => "r",
         };
+        let gone: String = r.unlisted.iter().map(|i| format!("<c:legendEntry><c:idx val=\"{i}\"/><c:delete val=\"1\"/></c:legendEntry>")).collect();
         // Without saying anything about its outline, a legend has a thin one.
         let g = r.props(l, "graphic-properties");
         let mut looks = shape(g, None);
@@ -268,7 +272,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             let line = "<a:ln><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln>";
             looks = if looks.is_empty() { format!("<c:spPr>{line}</c:spPr>") } else { looks.replace("</c:spPr>", &format!("{line}</c:spPr>")) };
         }
-        let _ = write!(x, "<c:legend><c:legendPos val=\"{pos}\"/><c:overlay val=\"0\"/>{looks}{}</c:legend>", r.font(l, "txPr", None));
+        let _ = write!(x, "<c:legend><c:legendPos val=\"{pos}\"/>{gone}<c:overlay val=\"0\"/>{looks}{}</c:legend>", r.font(l, "txPr", None));
     }
     let hidden = r.plot.and_then(|p| p.attr("include-hidden-cells")) != Some("false");
     let blanks = r.plot.and_then(|p| p.attr("treat-empty-cells")).and_then(|v| to_right(BLANKS, v)).unwrap_or("gap");
@@ -596,6 +600,10 @@ impl<'a> R<'a> {
 
     fn series(&mut self, x: &mut String, s: &Series, kind: Kind, grouping: &str, categories: Option<&str>, common: Option<&str>) {
         let n = s.n;
+        if n.attr("hide-legend") == Some("true") && !kind.is_round() {
+            self.unlisted.push(self.written);
+        }
+        self.written += 1;
         let _ = write!(x, "<c:ser><c:idx val=\"{0}\"/><c:order val=\"{0}\"/>", s.i);
         if let Some(l) = n.attr("label-cell-address") {
             *x += &self.strings("tx", l);

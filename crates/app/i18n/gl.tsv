@@ -2229,6 +2229,10 @@ Opciones de la transición…	Opcións da transición…
 Dibujar…	Debuxar…
 Otra	Outra
 Repetición, texto y sonido…	Repetición, texto e son…
+Después de la animación	Despois da animación
+No cambia	Non cambia
+Atenuar con un color	Atenuar cunha cor
+Ocultar con el siguiente clic	Agochar co seguinte clic
 Trayectoria	Traxectoria
 10 veces	10 veces
 2 veces	2 veces
@@ -4388,6 +4392,7 @@ Solo el título	Só o título
 Este objeto está en un formato antiguo: {}	Este obxecto está nun formato antigo: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Se o cambias e o gardas, o documento quedará con el en {}.
 A pantalla completa	A pantalla completa
+Transiciones y tiempos de las diapositivas	Transicións e tempos das diapositivas
 Al abrirlo	Ao abrilo
 De dos en dos	De dúas en dúas
 De dos en dos, con la primera sola	De dúas en dúas, coa primeira soa
@@ -4427,6 +4432,25 @@ Redondos	Redondos
 Sin punta	Sen punta
 Pasar de diapositiva también con un clic	Cambiar de diapositiva tamén cun clic
 Puntero del ratón	Punteiro do rato
+Desvío del tramo central del conector (cm)	Desvío do tramo central do conector (cm)
+Separación entre el conector y las formas (cm)	Separación entre o conector e as formas (cm)
+Arriba en el centro	Arriba no centro
+Centro a la izquierda	No centro á esquerda
+Centro a la derecha	No centro á dereita
+Abajo en el centro	Abaixo no centro
+Punto de base	Punto de base
+Alrededor de	Arredor de
+Aumento del ancho (cm)	Aumento da largura (cm)
+Aumento del alto (cm)	Aumento da altura (cm)
+Cambiar el color de una copia a otra	Cambiar a cor dunha copia a outra
+Del color	Da cor
+al color	á cor
+Notas y documentos	Notas e folletos
+Se ven al imprimir las notas y los documentos para el público.	Vense ao imprimir as notas e os folletos para o público.
+Pantalla de la presentación	Pantalla da presentación
+Consola del presentador en la otra pantalla	Consola do presentador na outra pantalla
+La presentación es de solo lectura: aquí se elige lo que es de este equipo.	A presentación é de só lectura: aquí escóllese o que é deste equipo.
+{} (no conectada)	{} (non conectada)
 Se ve al moverlo	Vese ao movelo
 Se ve siempre	Vese sempre
 No se ve	Non se ve
@@ -4590,6 +4614,9 @@ Celdas enteras o en las fórmulas	Celas enteiras ou nas fórmulas
 relleno::Patrón	Patrón
 no hay celdas ni una tabla en el portapapeles	non hai celas nin unha táboa no portapapeis
 Pegar como hoja incrustada	Pegar como folla incrustada
+Ver las filas de este valor	Ver as filas deste valor
+Fondo de los datos	Fondo dos datos
+Mostrar en la leyenda	Amosar na lenda
 Palabras parecidas (Alt+P)	Palabras semellantes (Alt+P)
 El orden nuevo no queda en el registro de cambios.	A nova orde non queda no rexistro de cambios.
 Encabezado y pie	Cabeceira e pé

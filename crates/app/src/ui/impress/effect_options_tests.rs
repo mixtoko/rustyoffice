@@ -88,3 +88,26 @@ fn a_path_is_drawn_with_the_mouse() {
     b.app.key(Key::Esc, Mods { ctrl: false, shift: false, alt: false }, None);
     assert!(b.app.slides().unwrap().extra.path.is_none());
 }
+
+#[test]
+fn what_comes_after_an_effect_is_chosen() {
+    let (mut b, id) = with_shape();
+    b.app.slides().unwrap().editor.as_mut().unwrap().set_effect(0, &[id], Some((Effect::Fade, false))).unwrap();
+    let mut choose = |acts: &[Act]| {
+        b.app.make(Action::Impress(Op::Extra(OpX::AnimationPane)));
+        b.app.dialog_action(Act::Button(26));
+        for a in acts {
+            b.app.dialog_action(a.clone());
+            b.paint();
+        }
+        b.app.dialog_action(Act::Accept);
+        b.app.close_dialog();
+        list(&mut b)[0].options.after
+    };
+    assert_eq!(choose(&[Act::Choose(AFTER, 1)]), Some(After { dim: Some(DIMMED), next: true }));
+    assert_eq!(choose(&[Act::Color(DIM, Some(0x102030))]), Some(After { dim: Some(0x102030), next: true }));
+    assert_eq!(choose(&[]), Some(After { dim: Some(0x102030), next: true }));
+    assert_eq!(choose(&[Act::Choose(AFTER, 2)]), Some(After { dim: None, next: false }));
+    assert_eq!(choose(&[Act::Choose(AFTER, 3)]), Some(After { dim: None, next: true }));
+    assert_eq!(choose(&[Act::Choose(AFTER, 0)]), None);
+}

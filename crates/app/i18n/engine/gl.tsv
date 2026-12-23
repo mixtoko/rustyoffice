@@ -356,6 +356,7 @@ no existe esa columna	non existe esa columna
 una tabla necesita al menos una columna	unha táboa precisa polo menos unha columna
 Imagen no compatible	Imaxe non compatible
 elige antes un conector	escolla antes un conector
+los extremos del conector están a la misma altura	os extremos do conector están á mesma altura
 elige antes una forma con relleno	escolla antes unha forma con recheo
 ese tamaño de página no vale	ese tamaño de páxina non vale
 ya hay otra página con ese nombre	xa hai outra páxina con ese nome
@@ -1132,6 +1133,7 @@ hay demasiadas excepciones	hai demasiadas excepcións
 la excepción debe ser una sola palabra, sin espacios	a excepción debe ser unha soa palabra, sen espazos
 Algunos objetos incrustados se guardan solo con su imagen.	Algúns obxectos incrustados gárdanse só coa súa imaxe.
 No caben más objetos	Non caben máis obxectos
+Elige un valor de la tabla dinámica	Escolle un valor da táboa dinámica
 todavía no hay notas a las que poner esos signos	aínda non hai notas ás que poñer eses signos
 los signos de las notas son hasta diez, sin letras ni cifras	os signos das notas son dez como máximo, sen letras nin cifras
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un campo, un comentario ou un marcador vai dun a outro: non se poden ordenar

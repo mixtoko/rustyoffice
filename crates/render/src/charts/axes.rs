@@ -297,6 +297,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     }
     let p = Plot { r, horizontal };
     let (along, up) = (p.along(), p.up());
+    look(d, &g.wall, [r.x, r.y, r.w, r.h], (None, None));
 
     // Grid and texts of the values.
     let rule = |d: &mut D, k: f32, values: bool, color: Color| {
