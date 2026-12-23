@@ -992,7 +992,8 @@ impl DocReader<'_> {
     fn vml_shape(&mut self, s: &Node, embedded: bool) -> Option<Drawing> {
         let no = |k: &str| matches!(s.attr(k), Some("f" | "false"));
         let col = |k: &str, d| s.attr(k).and_then(|c| ooxml::theme::hex(c.split(' ').next()?)).unwrap_or(d);
-        if let Some(i) = s.child("imagedata") {
+        let line = s.child("signatureline").and_then(|l| ooxml::signature_line::SignatureLine::from_vml(|k| l.attr(k).map(String::from)));
+        if let Some(i) = s.child("imagedata").filter(|i| line.is_none() || i.rel("id").and_then(|i| self.rels.get(i)).is_some()) {
             if let Some(id) = i.rel("id") {
                 let mut d = self.image(id);
                 if let Drawing::Image { clip, .. } = &mut d {
@@ -1008,6 +1009,10 @@ impl DocReader<'_> {
                 }
                 return Some(crate::watermark::washed_vml(s, i, d));
             }
+        }
+        // LibreOffice may leave it without its picture.
+        if let Some(l) = line {
+            return Some(Drawing::Image { data: Arc::new(l.picture()), clip: [0.; 4], look: Default::default() });
         }
         if let Some(t) = s.find("txbxContent") {
             let fields = std::mem::take(&mut self.fields);

@@ -1,7 +1,9 @@
 //! The form controls of a sheet (check boxes, buttons, lists…). Their box and what they say are in
 //! the VML drawing the sheet shares with its notes; from Excel 2010 on, what they do is also in a
 //! part of each one (`ctrlProp`), which is the one that counts.
+use crate::shared_parts::SharedParts;
 use crate::xml::Node;
+use crate::signature_line::SignatureLine;
 use crate::{Error, Package, Relationships};
 
 /// Controls of a sheet that are read, and letters of each one.
@@ -9,6 +11,8 @@ pub const MAX: usize = 2_000;
 const MAX_TEXT: usize = 2_000;
 /// Letters of a formula or a name that say something.
 const MAX_FORMULA: usize = 1_000;
+/// What the pictures of the lines to sign on of a sheet may take, all together.
+const MAX_PICTURES: usize = 64 << 20;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -25,6 +29,14 @@ pub enum Kind {
     /// A document inside of the sheet (see [`crate::sheet_objects`]): its program is the text, and
     /// the file it is linked to, the link.
     Object,
+    /// A line to sign on: `signature` says for whom.
+    Signature,
+}
+impl Kind {
+    /// Of those that are only a picture over the cells, which are not a control of a form.
+    pub fn is_picture(self) -> bool {
+        matches!(self, Kind::Object | Kind::Signature)
+    }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum State {
@@ -79,6 +91,7 @@ pub struct Control {
     pub part: Option<String>,
     /// What is seen of an object.
     pub picture: Option<std::sync::Arc<Vec<u8>>>,
+    pub signature: Option<Box<SignatureLine>>,
 }
 fn kind(s: &str) -> Option<Kind> {
     Some(match s {
@@ -108,13 +121,13 @@ pub fn word(k: Kind) -> &'static str {
         Kind::Spin => "Spin",
         Kind::Scroll => "Scroll",
         Kind::Edit => "Edit",
-        Kind::Object => "Pict",
+        Kind::Object | Kind::Signature => "Pict",
     }
 }
 
 impl Default for Control {
     fn default() -> Control {
-        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, picked: vec![], printed: true, group: 0, order: 0, id: String::new(), part: None, picture: None }
+        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, picked: vec![], printed: true, group: 0, order: 0, id: String::new(), part: None, picture: None, signature: None }
     }
 }
 impl Control {
@@ -231,9 +244,11 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
     }
     let n = Node::read(&b)?;
     let mut v = vec![];
+    let mut pictures = None;
     for e in n.all_items("shape") {
         let Some(d) = e.child("ClientData") else { continue };
-        let Some(kind) = d.attr("ObjectType").and_then(kind) else { continue };
+        let line = e.child("signatureline").and_then(|s| SignatureLine::from_vml(|k| s.attr(k).map(String::from))).map(Box::new);
+        let Some(kind) = d.attr("ObjectType").and_then(kind).or(line.as_ref().map(|_| Kind::Signature)) else { continue };
         if v.len() >= MAX || e.attr("style").is_some_and(|s| s.replace(' ', "").contains("visibility:hidden")) {
             continue;
         }
@@ -246,6 +261,11 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             continue;
         }
         anchor.copy_from_slice(&a);
+        let mut picture = None;
+        if line.is_some() {
+            let (rels, seen) = pictures.get_or_insert_with(|| (q.relationships(part), SharedParts::new(MAX_PICTURES)));
+            picture = e.child("imagedata").and_then(|i| rels.get(i.attr("relid")?)).filter(|r| !r.external).and_then(|r| seen.get(q, &r.target));
+        }
         let mut says = String::new();
         if let Some(t) = e.child("textbox") {
             words(t, &mut says);
@@ -269,7 +289,8 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             order: 0,
             id: e.attr("id").filter(|i| i.len() <= MAX_FORMULA).unwrap_or_default().to_string(),
             part: None,
-            picture: None,
+            picture,
+            signature: line,
         });
     }
     let mut parts: std::collections::HashMap<String, &str> = Default::default();

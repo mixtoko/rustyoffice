@@ -1826,8 +1826,10 @@ impl OdtWriter<'_> {
         let extra = if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() };
         // Without `Graphics` behind it LibreOffice takes it for a drawing: it has no caption, no crop
         // and no text around it as a picture has.
-        self.picture_style = true;
-        let st = self.pool().set("graphic", "fr", Some("Graphics"), "", &format!("<style:graphic-properties {props}{extra}/>"));
+        // A line to sign on has to be one, or it is only a picture there.
+        let parent = im.signature.is_none().then_some("Graphics");
+        self.picture_style |= parent.is_some();
+        let st = self.pool().set("graphic", "fr", parent, "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);
@@ -1835,6 +1837,9 @@ impl OdtWriter<'_> {
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
         if !im.description.is_empty() {
             let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
+        }
+        if let Some(l) = &im.signature {
+            o.push_str(&l.odf());
         }
         o.push_str("</draw:frame>");
     }

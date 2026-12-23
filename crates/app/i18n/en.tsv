@@ -4743,3 +4743,43 @@ Color de letra, primero	Font color, first
 Color de letra, al final	Font color, last
 Solo se ofrecen los 24 primeros colores	Only the first 24 colors are offered
 Todas las celdas de ahí se ven del mismo color	All the cells there show the same color
+Espacio de firma…	Signature Line…
+Editar el espacio de firma…	Edit the Signature Line…
+Espacio de firma	Signature Line
+Instrucciones para quien firma	Instructions for the signer
+Mostrar la fecha de la firma	Show the date of the signature
+Quien firma puede escribir un comentario	The signer can write a comment
+El capítulo tiene que estar en la carpeta del documento maestro	The chapter has to be in the folder of the master document
+El nombre de ese archivo no se puede escribir en un documento maestro	The name of that file cannot be written in a master document
+Ese archivo no es un documento de texto	That file is not a text document
+No se encuentra ese archivo	That file cannot be found
+Un documento maestro no puede ser un capítulo	A master document cannot be a chapter
+el nombre tiene que acabar en .odm	the name has to end in .odm
+no hay carpeta	there is no folder
+saldrían {} capítulos, y como mucho puede haber {}	there would be {} chapters, and there can be at most {}
+Capítulos del documento maestro…	Chapters of the Master Document…
+Crear un documento maestro…	Create a Master Document…
+Acepta antes los cambios	Accept the changes first
+Al quitar uno, su archivo se queda donde está.	When one is removed, its file stays where it is.
+Añadir…	Add…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Each chapter is saved in its own file, next to the master document.
+Capítulos del documento maestro	Chapters of the Master Document
+Creando el documento maestro…	Creating the master document…
+Crear un documento maestro	Create a Master Document
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Master document created without chapters: there are no headings to cut at
+Documento maestro creado, con 1 capítulo	Master document created, with 1 chapter
+Documento maestro creado, con {} capítulos	Master document created, with {} chapters
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	The file has changed: close this dialog and open it again
+El capítulo no está en la carpeta del documento maestro	The chapter is not in the folder of the master document
+Este documento se queda como está.	This document stays as it is.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Save your changes in another document first: the master is read again when its chapters change
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	The chapters are in the folder of the master document, or in those inside it.
+No se ha creado el documento maestro: {}	The master document has not been created: {}
+No se puede leer el documento maestro: {}	The master document cannot be read: {}
+Texto del documento maestro	Text of the master document
+Texto: {}	Text: {}
+Título 1 y Título 2	Heading 1 and Heading 2
+Título 1, Título 2 y Título 3	Heading 1, Heading 2 and Heading 3
+Un capítulo por cada	One chapter for each
+no se ha podido crear el documento maestro	the master document could not be created
+Documento maestro ODF	ODF Master Document

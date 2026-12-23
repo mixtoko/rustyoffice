@@ -245,7 +245,7 @@ impl Editor {
                 if some.contains(n) { return Err(CANNOT.into()) } else { continue }
             };
             found += 1;
-            if c.kind == Kind::Object {
+            if c.kind.is_picture() {
                 if let Some(d) = e.child_mut("ClientData") {
                     put(d, "Anchor", &c.anchor.map(|x| x.to_string()).join(", "), news.pop());
                 }
@@ -369,7 +369,7 @@ impl Editor {
             let drawing = s.control_drawing(l, i).ok_or(CANNOT)?;
             let mut a = Tree::read(&well_formed(s.package.part(&drawing).map_err(err)?)).map_err(|_| CANNOT)?;
             let mut shown = vec![];
-            if c.kind == Kind::Object {
+            if c.kind.is_picture() {
                 let rels = s.package.relationships(&drawing);
                 let shape = a.root.elems().find(|e| e.is("shape") && e.attr("id").as_deref() == Some(&c.id));
                 let id = shape.and_then(|e| e.child("imagedata")?.attr("relid"));
@@ -393,7 +393,7 @@ impl Editor {
                 })
                 .map_err(err)?;
             }
-            if c.kind == Kind::Object {
+            if c.kind.is_picture() {
                 s.unlist_object(i, &c, &drawing, shown)?;
             } else if let Some(p) = &c.part {
                 let own = |e: &Elem| e.is("control") && e.attr("shapeId").map(|s| shape_id(&s)).as_deref() == Some(&c.id);
