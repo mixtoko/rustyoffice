@@ -78,6 +78,8 @@ fn iso(n: i64) -> String {
 }
 /// The same with its time.
 pub(crate) fn iso_time(n: f64) -> String {
+    // A number of the cells, that may be of no day.
+    let n = n.clamp(0., LAST as f64 + 0.999_99);
     let s = ((n - n.floor()) * 86_400.).round().min(86_399.) as u32;
     let t = iso(n.floor() as i64);
     format!("{}T{:02}:{:02}:{:02}", &t[..10], s / 3600, s / 60 % 60, s % 60)

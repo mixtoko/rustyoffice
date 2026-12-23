@@ -1029,12 +1029,16 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
     }
 }
 
-/// Whether a sheet names a table before its list of them, such as in the text of a cell: nobody
-/// reads it there, and it stays when the table goes.
+/// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
+/// cell: nobody reads it there, and it stays when the table goes.
 fn stray_table(xlsx: &[u8]) -> bool {
     let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
     testdir::package::parts(xlsx).is_ok_and(|v| {
-        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j)))
+        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
+            // Nothing among the cells refers to another part.
+            let cells = place(b, b"<sheetData").zip(place(b, b"</sheetData>")).and_then(|(i, j)| b.get(i..j)).unwrap_or_default();
+            place(cells, b"r:id=").is_some() || place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j))
+        })
     })
 }
 /// Saves an edited workbook, and checks it if the one that was opened was `good`.
