@@ -91,6 +91,11 @@ struct DocReader<'a> {
     comments: HashMap<String, usize>,
     /// Those that span what is being read.
     open: Vec<String>,
+    /// Those of them that have something inside.
+    covering: std::collections::HashSet<String>,
+    /// Those that end in the paragraph being read, and those of a point that wait for its text.
+    closed: Vec<String>,
+    waiting: Vec<String>,
     images: Images,
     warnings: BTreeSet<String>,
     linked_boxes: bool,
@@ -248,6 +253,7 @@ impl DocReader<'_> {
     }
     fn paragraph(&mut self, n: &Node, est: &[&Node]) -> Paragraph {
         let before = std::mem::take(&mut self.fonts);
+        let points = (std::mem::take(&mut self.closed), std::mem::take(&mut self.waiting));
         let empty = Node::default();
         let pp = n.child("pPr").unwrap_or(&empty);
         let id = pp.child("pStyle").and_then(|s| s.attr("val"));
@@ -317,6 +323,13 @@ impl DocReader<'_> {
                 FieldKind::Other => {}
             }
         }
+        for i in std::mem::replace(&mut self.waiting, points.1) {
+            match chunks.iter().position(|t| matches!(&t.content, RunContent::Text(s) if !s.trim().is_empty())) {
+                Some(k) => comment_word(&mut chunks, k, false, &i),
+                None => add_comment(&mut end, &i),
+            }
+        }
+        self.closed = points.0;
         let fonts = std::mem::replace(&mut self.fonts, before);
         // Only needed for editing.
         let fonts = if n.id == 0 { vec![] } else { fonts };
@@ -341,6 +354,8 @@ impl DocReader<'_> {
                 "commentRangeEnd" => {
                     let k = x.attr("id").and_then(|i| self.comments.get(i)).map(|i| i.to_string());
                     self.open.retain(|i| Some(i) != k.as_ref());
+                    // One that ends where it begins is on no text: LibreOffice writes them so in ODT.
+                    self.closed.extend(k.filter(|k| self.covering.remove(k)));
                 }
                 "hyperlink" => {
                     let d: Option<Arc<str>> = x
@@ -419,11 +434,31 @@ impl DocReader<'_> {
         c.link = link.cloned().or_else(|| self.fields.iter().rev().find_map(|k| k.link.clone()));
         let c = Arc::new(c);
         self.pieces(n, &c, v);
+        if !self.open.is_empty() && v.last().is_some_and(|t| t.prop.comment == c.comment) {
+            for i in &self.open {
+                if !self.covering.contains(i) {
+                    self.covering.insert(i.clone());
+                }
+            }
+        }
     }
 
     fn pieces(&mut self, n: &Node, c: &Arc<PropC>, v: &mut Vec<Run>) {
         for x in &n.children {
             match &*x.name {
+                "commentReference" => {
+                    // On no text, as LibreOffice makes them if nothing is selected: it is shown on the word
+                    // before it or, if there is none, on the first one of the paragraph.
+                    let Some(i) = x.attr("id").and_then(|i| self.comments.get(i)).map(|i| i.to_string()) else { continue };
+                    if self.open.contains(&i) || self.closed.contains(&i) {
+                        continue;
+                    }
+                    let seen = |t: &Run| matches!(&t.content, RunContent::Text(s) if !s.trim().is_empty()) && t.prop.change.as_ref().is_none_or(|c| c.kind != RevisionKind::Deleted);
+                    match v.iter().rposition(seen) {
+                        Some(k) => comment_word(v, k, true, &i),
+                        None => self.waiting.push(i),
+                    }
+                }
                 "fldChar" => match x.attr("fldCharType") {
                     Some("begin") if self.fields.len() < 100 => {
                         self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
@@ -1399,6 +1434,27 @@ fn set(v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent) {
     v.push(Run { prop: p.clone(), content: c });
 }
 
+fn add_comment(p: &mut PropC, i: &str) {
+    p.comment = Some(p.comment.as_ref().map_or_else(|| i.to_string(), |c| format!("{c} {i}")).into());
+}
+/// Puts a comment on the last or the first word of a run of text, which is split for it.
+fn comment_word(v: &mut Vec<Run>, k: usize, last: bool, i: &str) {
+    let RunContent::Text(s) = &v[k].content else { return };
+    let (a, b) = if last {
+        let end = s.trim_end().len();
+        (s[..end].rfind(char::is_whitespace).map_or(0, |a| a + s[a..].chars().next().map_or(1, char::len_utf8)), end)
+    } else {
+        let a = s.len() - s.trim_start().len();
+        (a, s[a..].find(char::is_whitespace).map_or(s.len(), |b| a + b))
+    };
+    let mut prop = (*v[k].prop).clone();
+    add_comment(&mut prop, i);
+    let (plain, commented) = (v[k].prop.clone(), Arc::new(prop));
+    let parts = [(&plain, &s[..a]), (&commented, &s[a..b]), (&plain, &s[b..])];
+    let parts: Vec<Run> = parts.into_iter().filter(|t| !t.1.is_empty()).map(|(p, t)| Run { prop: p.clone(), content: RunContent::Text(t.into()) }).collect();
+    v.splice(k..=k, parts);
+}
+
 fn revision(x: &Node, kind: RevisionKind) -> Revision {
     let t = |k: &str| -> Arc<str> { x.attr(k).unwrap_or("").chars().take(200).collect::<String>().into() };
     Revision { kind, author: t("author"), date: t("date") }
@@ -1552,6 +1608,9 @@ impl Document {
             revision: None,
             has_changes: false,
             open: vec![],
+            closed: vec![],
+            waiting: vec![],
+            covering: Default::default(),
             images: std::mem::take(images),
             warnings,
             linked_boxes: false,
@@ -1737,6 +1796,37 @@ mod tests {
             let d = doc(&pic(&blip), &[("image", "a.svg", "<svg><rect width='9' height='9'/></svg>")]);
             assert!(para(&d, 0).chunks.iter().any(|c| matches!(&c.content, RunContent::Object(o) if matches!(o.drawing, Drawing::Image { .. }))), "{blip}");
         }
+    }
+    /// A comment on no text is shown on the word before it, on the first one or on the empty paragraph.
+    #[test]
+    fn comments_on_no_text() {
+        // Word writes only the reference; LibreOffice, in ODT, a range with nothing inside.
+        for range in [false, true] {
+            let r = |i: u32| {
+                let range = if range { format!("<w:commentRangeStart w:id='{i}'/><w:commentRangeEnd w:id='{i}'/>") } else { String::new() };
+                format!("{range}<w:r><w:commentReference w:id='{i}'/></w:r>")
+            };
+            let c = format!("<w:p><w:r><w:t>uno dos </w:t></w:r><w:ins w:id='9' w:author='Ana'>{}</w:ins>{}<w:r><w:t>tres</w:t></w:r></w:p><w:p>{}<w:r><w:t>cuatro cinco</w:t></w:r></w:p><w:p>{}</w:p>", r(1), r(2), r(3), r(4));
+            let list: String = (1..=4).map(|i| format!("<w:comment w:id='{i}' w:author='Ana'><w:p><w:r><w:t>Ojo</w:t></w:r></w:p></w:comment>")).collect();
+            let d = doc(&c, &[("comments", "c.xml", &format!("<w:comments>{list}</w:comments>"))]);
+            let v = |i: usize| para(&d, i).chunks.iter().map(|t| (if let RunContent::Text(s) = &t.content { s.as_str() } else { "" }, t.prop.comment.as_deref())).collect::<Vec<_>>();
+            assert_eq!(v(0), [("uno ", None), ("dos", Some("0 1")), (" tres", None)]);
+            assert_eq!(v(1), [("cuatro", Some("2")), (" cinco", None)]);
+            assert_eq!((v(2), para(&d, 2).end.comment.as_deref()), (vec![], Some("3")));
+        }
+    }
+    /// And so it is in a cell, in a footnote and in a header.
+    #[test]
+    fn comments_on_no_text_away_from_the_body() {
+        let p = |i: u32, t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r><w:r><w:commentReference w:id='{i}'/></w:r></w:p>");
+        let body = format!("<w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl><w:p><w:r><w:footnoteReference w:id='5'/></w:r></w:p><w:sectPr><w:headerReference w:type='default' r:id='header'/></w:sectPr>", p(1, "la celda"));
+        let list: String = (1..=3).map(|i| format!("<w:comment w:id='{i}' w:author='Ana'><w:p><w:r><w:t>Ojo</w:t></w:r></w:p></w:comment>")).collect();
+        let parts = [("comments", "c.xml", format!("<w:comments>{list}</w:comments>")), ("footnotes", "f.xml", format!("<w:footnotes><w:footnote w:id='5'>{}</w:footnote></w:footnotes>", p(2, "la nota"))), ("header", "h.xml", format!("<w:hdr>{}</w:hdr>", p(3, "el encabezado")))];
+        let d = doc(&body, &parts.each_ref().map(|x| (x.0, x.1, x.2.as_str())));
+        let mut v = vec![];
+        crate::all_paragraphs(&d, &mut |p| v.extend(p.chunks.iter().filter_map(|t| match &t.content { RunContent::Text(s) => Some((s.clone(), t.prop.comment.as_ref()?.to_string())), _ => None })));
+        v.sort_by(|a, b| a.1.cmp(&b.1));
+        assert_eq!(v, [("celda", "0"), ("nota", "1"), ("encabezado", "2")].map(|x| (x.0.to_string(), x.1.to_string())));
     }
     #[test]
     fn comments_with_author() {
