@@ -50,6 +50,8 @@ mod tests_sections;
 #[cfg(test)]
 mod tests_tools;
 #[cfg(test)]
+mod tests_breaks;
+#[cfg(test)]
 mod tests_format;
 #[cfg(test)]
 mod references_tests;

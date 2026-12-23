@@ -215,6 +215,8 @@ struct Reader<'a> {
     auto_c: Option<&'a E>,
     /// Open insertions: the file's identifier and our own.
     open: Vec<(String, usize)>,
+    /// How many times each deletion has been read.
+    times: HashMap<&'a str, u32>,
     /// Open index marks that span text: identifier, where the text starts and the keys.
     index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
     /// Data styles already read, as Excel's codes. Headers have their own under the same names.
@@ -322,6 +324,7 @@ impl<'a> Reader<'a> {
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
+            times: HashMap::new(),
             index_marks: vec![],
             codes: HashMap::new(),
             pointed: super::references::Pointed::read(content),
@@ -1414,7 +1417,12 @@ impl<'a> Reader<'a> {
                 }
             }
         }
-        let mut p = Paragraph { style, pp, pc, list, ins, before };
+        // An insertion that goes on in the next paragraph has also this end.
+        let mark = self.open.last().and_then(|o| self.changes.get(&o.0)?.child("text:insertion")).map(|d| {
+            let (author, date) = who(d);
+            Box::new(Mark { kind: ChangeKind::Insertion, author, date })
+        });
+        let mut p = Paragraph { style, pp, pc, list, ins, before, mark };
         super::typography::odt_word_letters(&mut p);
         p
     }
@@ -1601,19 +1609,26 @@ impl<'a> Reader<'a> {
                     if kind != ChangeKind::Deleted {
                         return;
                     }
+                    // Each one is in one place, or in the header of a few pages: a small file
+                    // could ask for a long text many times.
+                    let times = self.times.entry(x.attr("text:change-id").unwrap_or("")).or_default();
+                    *times += 1;
+                    if *times > 16 {
+                        return;
+                    }
+                    let end = Mark { kind, author: author.clone(), date: date.clone() };
                     o.push(Ins::ChangeStart { id, kind, author, date });
-                    // The deleted text, concatenated: deleted paragraphs are joined with a space.
                     let mut first = true;
                     for p in d.elems().filter(|p| p.is("text:p") || p.is("text:h")) {
                         if !first {
-                            text(o, " ".into(), ctx);
+                            o.push(Ins::DeletedBreak(Box::new(end.clone())));
                         }
                         first = false;
                         let mut e2 = true;
                         self.inline(p, ctx, o, &mut e2);
                     }
                     o.push(Ins::ChangeEnd(id));
-                } else if kind == ChangeKind::Insertion {
+                } else if kind == ChangeKind::Insertion && self.open.len() < 256 {
                     self.open.push((x.attr("text:change-id").unwrap_or("").to_string(), id));
                     o.push(Ins::ChangeStart { id, kind, author, date });
                 }

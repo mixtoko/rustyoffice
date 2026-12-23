@@ -559,6 +559,8 @@ pub enum Ins {
     CommentEnd(usize),
     ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
     ChangeEnd(usize),
+    /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between.
+    DeletedBreak(Box<Mark>),
     /// Text whose format has been changed with tracking, until `FormatEnd`. They do not nest.
     FormatStart(Box<FormatChange>),
     FormatEnd,
@@ -583,6 +585,14 @@ pub struct ParagraphChange {
     pub pp: PropP,
 }
 
+/// Who inserted or deleted the end of a paragraph.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    pub kind: ChangeKind,
+    pub author: String,
+    pub date: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Paragraph {
     pub style: Option<String>,
@@ -592,8 +602,32 @@ pub struct Paragraph {
     pub list: Option<ListRef>,
     pub ins: Vec<Ins>,
     pub before: Option<Box<ParagraphChange>>,
+    /// Tracked change of its end.
+    pub mark: Option<Box<Mark>>,
 }
 impl Paragraph {
+    /// The paragraphs it is once its deleted breaks are put back. `None` if it has none.
+    pub fn at_deleted_breaks(&self) -> Option<Vec<Paragraph>> {
+        if !self.ins.iter().any(|i| matches!(i, Ins::DeletedBreak(_))) {
+            return None;
+        }
+        let empty = Paragraph { ins: vec![], mark: None, ..self.clone() };
+        let mut v = vec![empty.clone()];
+        for i in &self.ins {
+            let now = v.last_mut().unwrap();
+            if let Ins::DeletedBreak(m) = i {
+                now.mark = Some(m.clone());
+                let mut next = empty.clone();
+                (next.pp.page_break_before, next.pp.drop_cap) = (None, None);
+                next.list.iter_mut().for_each(|l| l.restart = None);
+                v.push(next);
+            } else {
+                now.ins.push(i.clone());
+            }
+        }
+        v.last_mut().unwrap().mark = self.mark.clone();
+        Some(v)
+    }
     pub fn text(&self) -> String {
         let mut o = String::new();
         for i in &self.ins {
@@ -1094,7 +1128,12 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
         match x {
             Block::P(p) => {
                 for (_, ins, _) in p.chunks() {
-                    v.push(Paragraph { ins: ins.to_vec(), ..Default::default() }.text());
+                    // Those with a deleted break between them are several, joined or not.
+                    let p = Paragraph { ins: ins.to_vec(), ..Default::default() };
+                    match p.at_deleted_breaks() {
+                        Some(ps) => v.extend(ps.iter().map(Paragraph::text)),
+                        None => v.push(p.text()),
+                    }
                 }
             }
             // The contents of a cell merged with the one above are not visible.
