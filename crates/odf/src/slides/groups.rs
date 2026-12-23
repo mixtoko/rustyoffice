@@ -43,7 +43,7 @@ fn each(v: &mut [Shape], center: (f64, f64), g: &Rect) {
 
 /// OOXML flips a shape and then turns it. LibreOffice mirrors the shape already turned, so with
 /// one flip the turn goes the other way.
-pub(super) fn mirrored_turn(rot: f64, mirrored: bool) -> f64 {
+pub(crate) fn mirrored_turn(rot: f64, mirrored: bool) -> f64 {
     if mirrored && rot != 0. {
         (-rot).rem_euclid(360.)
     } else {

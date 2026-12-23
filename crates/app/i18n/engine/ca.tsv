@@ -1044,6 +1044,12 @@ usa una función que no se conoce aquí	fa servir una funció que aquí no es co
 Una tabla dinámica admite 256 valores como mucho	Una taula dinàmica admet 256 valors com a màxim
 tiene más de 256 valores	té més de 256 valors
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alguna imatge de les capçaleres no s’ha desat: entre totes ocupen massa.
+El espacio entre las celdas de una tabla no se guarda en ODT.	L'espai entre les cel·les d'una taula no es desa en ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les taules amb text al voltant es desen al seu lloc del text, sense text al voltant.
+Los cambios de formato registrados se guardan ya aceptados.	Els canvis de format registrats es desen ja acceptats.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Els camps que el format no té es desen com el text que mostren.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Les fórmules que no estan soles en una cel·la es desen en ODT com el seu resultat.
+El espacio entre las celdas de una tabla no se guarda en RTF.	L'espai entre les cel·les d'una taula no es desa en RTF.
 algunas transiciones se cambian por un fundido	algunes transicions es canvien per un esvaïment
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efectes es perden (reflexos, relleus, ombres interiors o imatges en dos tons)
 las líneas diagonales de las celdas se pierden	les línies diagonals de les cel·les es perden
@@ -1054,3 +1060,10 @@ No se puede poner ese control	No es pot posar aquest control
 Un CSV no guarda controles: guárdalo como Excel u ODS	Un CSV no desa controls: desa'l com a Excel o ODS
 ese control ya no está	aquest control ja no hi és
 La hoja tiene controles que RustyOffice no sabe mover	El full té controls que RustyOffice no sap moure
+las animaciones no se leen	les animacions no es llegeixen
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunes accions dels enllaços es perden (en passar-hi el ratolí, macros, programes o presentacions personalitzades)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les trames i els degradats de les cel·les es desen en ODS com un color llis.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
+las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden

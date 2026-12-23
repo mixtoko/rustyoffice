@@ -921,7 +921,8 @@ impl App {
         let Some(vh) = self.sheet_view() else { return };
         if let Some((i, _)) = vh.object_at(sx, y) {
             vh.selected = Some(i);
-            let mut v = self.object_options(i);
+            v.push(rule());
+            v.extend(self.object_options(i));
             if self.on_shape() {
                 v.push(op("Editar la forma…", "", Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::EditShape))));
             }

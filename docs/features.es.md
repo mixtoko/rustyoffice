@@ -83,7 +83,7 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 
 ## RustyImpress
 
-- Diapositivas con formas, tablas, gráficos, SmartArt (en ODP se guarda como grupo de formas), degradados e imágenes. Los gráficos se insertan y editan con el mismo diálogo que en RustyWriter y RustyCalc, con sus datos en un libro dentro del PPTX.
+- Diapositivas con formas (todas las prefijadas de PowerPoint), tablas, gráficos, SmartArt (en ODP se guarda como grupo de formas), degradados e imágenes. Los gráficos se insertan y editan con el mismo diálogo que en RustyWriter y RustyCalc, con sus datos en un libro dentro del PPTX.
 - Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar); con Ctrl y Mayús se eligen varias para arrastrarlas, duplicarlas, borrarlas u ocultarlas juntas, y las ocultas salen en gris y se saltan en el pase.
 - Ver > Patrón edita los patrones y sus diseños en el lienzo, con deshacer. Diseño > Fondo (color, imagen o ninguno, para una diapositiva o todas) Diseño > Diseños de diapositiva (ocho de serie, tus plantillas o el de otra presentación, para todas las diapositivas o las elegidas) y Diseño > Colores y fuentes (conjuntos, o cada uno de los doce colores y las dos fuentes del tema).
 - Varios patrones: añadir, duplicar, renombrar y borrar patrones y diseños (botón derecho en el panel de patrones).

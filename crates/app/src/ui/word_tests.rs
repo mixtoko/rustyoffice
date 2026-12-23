@@ -141,6 +141,52 @@ fn tables_image_and_replace() {
     assert!(t.starts_with("luego\n") && t.ends_with("pie luego"), "{t:?}");
 }
 
+/// After replacing everything or looking for a word, what is typed goes where it is seen.
+#[test]
+fn a_search_leaves_a_cursor() {
+    let mut b = Bench::doc();
+    b.typed("one two one\nlast one");
+    b.key_with(Key::Char('h'), true, false);
+    b.typed("one\tfour");
+    b.action(Action::Replace(true));
+    b.key(Key::Esc, false);
+    b.typed("X");
+    let t = b.text();
+    assert!(t.starts_with("four two four\n") && t.contains('X'), "{t:?}");
+    b.key_with(Key::Char('f'), true, false);
+    b.typed("two");
+    b.key(Key::Enter, false);
+    b.key(Key::Esc, false);
+    b.typed("Y");
+    assert!(b.text().starts_with("four Y four\n"), "{:?}", b.text());
+}
+
+/// The arrows and the page keys go from page to page, not through the footers and the notes.
+#[test]
+fn arrows_stay_in_their_text() {
+    for page_key in [false, true] {
+        let mut b = Bench::doc();
+        b.typed("one\ntwo");
+        b.action(Action::Writer(writer::Extra::Note(false)));
+        b.typed("note");
+        b.key(Key::Esc, false);
+        b.action(Action::PageBreak);
+        b.typed("three");
+        b.action(Action::OpenHeaderFooter(true));
+        b.app.dialog_action(dialog::Act::Accept);
+        assert!(b.app.dialog.is_none());
+        b.key_with(Key::Home, true, false);
+        for _ in 0..2 {
+            b.key_with(if page_key { Key::PageDown } else { Key::Down }, false, false);
+        }
+        b.typed("X");
+        assert!(b.text().contains("Xthree"), "{:?}", b.text());
+        b.key_with(Key::Up, false, false);
+        let v = b.vw();
+        assert!(v.editor().unwrap().in_body(v.current_selection().unwrap().1.p));
+    }
+}
+
 #[test]
 fn edit_an_open_one_and_save_it() {
     let data = document::edit::Editor::blank().bytes().unwrap();

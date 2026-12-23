@@ -185,3 +185,11 @@ fn small_amounts_group_as_the_large_ones() {
     assert_eq!(shows("+581,87 €;a\n1250,50 €;b\n"), "5818,70 €");
     assert_eq!(shows("581,87 €;a\n1250,50 €;b\n1.250,50 €;c\n"), "5818,70 €");
 }
+
+/// A copy as CSV keeps the spaces of the texts too.
+#[test]
+fn a_copy_keeps_the_spaces_of_texts() {
+    let (l, _) = open(b" a ;1,50 \r\n");
+    let o = crate::csv::Output { sep: b';', ..Default::default() };
+    assert_eq!(String::from_utf8(crate::csv::export_with(&l, 0, &o)).unwrap(), "\u{feff}\" a \";1,50\r\n");
+}

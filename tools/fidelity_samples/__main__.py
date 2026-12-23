@@ -20,6 +20,8 @@ import everyday_odf  # noqa: E402
 import fidelity  # noqa: E402
 import impress  # noqa: E402
 import opendocument  # noqa: E402
+import rare  # noqa: E402
+import rare_sheets  # noqa: E402
 import slides  # noqa: E402
 import writer  # noqa: E402
 
@@ -33,7 +35,7 @@ def main():
         sys.exit(__doc__)
     d = os.path.abspath(a[0])
     os.makedirs(d, exist_ok=True)
-    for m in (writer, calc, impress, slides, opendocument, everyday, everyday_odf, daily):
+    for m in (writer, calc, impress, slides, opendocument, everyday, everyday_odf, daily, rare, rare_sheets):
         m.write(d)
     if "--variants" in sys.argv:
         profile = os.path.join(d, "profile")
