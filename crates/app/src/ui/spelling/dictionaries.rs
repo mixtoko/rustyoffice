@@ -79,7 +79,7 @@ fn size(b: u64) -> String {
     if mb < 0.1 {
         format!("{} KB", (b / 1024).max(1))
     } else {
-        format!("{mb:.1} MB").replace('.', ",")
+        crate::regional::decimal(format!("{mb:.1} MB"))
     }
 }
 

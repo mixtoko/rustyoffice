@@ -235,7 +235,7 @@ impl App {
     fn open_clear(&mut self, i: usize) {
         let ranges = self.ranges();
         let items = vec![
-            Item::Check(1, "Textos", true),
+            Item::Check(1, "contenido::Textos", true),
             Item::Check(2, "Números", true),
             Item::Check(3, "Fechas y horas", true),
             Item::Check(4, "Fórmulas", false),

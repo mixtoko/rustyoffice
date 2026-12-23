@@ -14,7 +14,7 @@ const PLACES: [(&str, NotePlace); 3] = [("Al pie de la página", NotePlace::Foot
 const USUAL_LINE: NoteLine = NoteLine { width: 0.32, thickness: 0.5, color: 0, side: -1 };
 const SIDES: [&str; 3] = ["Izquierda", "Centro", "Derecha"];
 fn shown(v: f32) -> String {
-    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+    crate::regional::decimal(format!("{}", (v * 100.).round() / 100.))
 }
 
 fn shapes() -> impl Iterator<Item = &'static (&'static str, &'static str)> {

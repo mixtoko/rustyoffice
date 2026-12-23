@@ -654,15 +654,16 @@ impl Content for CfRule {
         }
         if self.kind < 8 {
             let x = &self.format;
+            let letter = |s, a| crate::ui::locale_ui::format_letter(s, a).to_string();
             f.push(vec![rot("Formato"), list(30, 330., STYLES.iter().map(|e| e.0).collect(), self.style)]);
             f.push(vec![
                 rot("Relleno"),
                 Control::Color { id: 31, color: x.fill },
                 rot("Texto"),
                 Control::Color { id: 32, color: x.color },
-                Control::Checkbox { id: 33, text: "N".into(), on: x.bold },
-                Control::Checkbox { id: 34, text: "K".into(), on: x.italic },
-                Control::Checkbox { id: 35, text: "S".into(), on: x.underline },
+                Control::Checkbox { id: 33, text: letter("N", Action::Bold), on: x.bold },
+                Control::Checkbox { id: 34, text: letter("K", Action::Italic), on: x.italic },
+                Control::Checkbox { id: 35, text: letter("S", Action::Underline), on: x.underline },
             ]);
             f.push(vec![Control::Preview(Box::new(Preview {
                 width: 260.,

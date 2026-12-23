@@ -453,7 +453,7 @@ impl App {
             (CODE, local(&code0)),
             (INDENT, est.indent.to_string()),
             (ROTATION, rotation.to_string()),
-            (SIZE, format!("{}", fu.size).replace('.', ",")),
+            (SIZE, crate::regional::decimal(format!("{}", fu.size))),
             (FONT, fu.name.clone()),
             (LEADING, v.leading.to_string()),
         ];

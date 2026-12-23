@@ -236,7 +236,7 @@ impl App {
             ("Con borde", Value::Check(l.is_some() || s.borders.iter().all(Option::is_none))),
             ("Estilo", choose(style, &styles)),
             ("Color", pick_color(Some(l.map_or(0, |l| l.color)))),
-            ("Grosor (pt)", text(format!("{}", l.map_or(0.75, |l| l.thickness)).replace('.', ","))),
+            ("Grosor (pt)", text(crate::regional::decimal(format!("{}", l.map_or(0.75, |l| l.thickness))))),
             ("Distancia al texto (pt)", text(format!("{}", l.map_or(12., |l| l.space).round()))),
         ];
         let tab = self.layout_tab();

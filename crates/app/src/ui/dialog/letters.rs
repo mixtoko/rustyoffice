@@ -54,7 +54,7 @@ fn stretch(s: &str) -> Option<u16> {
     number(s.trim_end_matches('%')).map(|v| v.round()).filter(|v| (1. ..=600.).contains(v)).map(|v| v as u16)
 }
 fn points(v: f32) -> String {
-    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+    crate::regional::decimal(format!("{}", (v * 100.).round() / 100.))
 }
 
 impl App {

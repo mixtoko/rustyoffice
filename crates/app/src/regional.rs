@@ -17,6 +17,8 @@ pub const LISTS: &str = "listas";
 pub fn apply() {
     let a = crate::settings::current();
     regional::set_global(decide(&a));
+    let chosen = std::env::var("RUSTYOFFICE_LOCALE").is_ok_and(|v| Regional::from_code(&v).is_some()) || saved(&a).is_some();
+    ooxml::paper::set_machine(if chosen || cfg!(test) { None } else { paper_locale() }.as_deref());
     if let Some(v) = a.lines(LISTS) {
         ::spreadsheet::fill::set_own(&v);
     }
@@ -65,6 +67,16 @@ pub fn default_value() -> Regional {
 fn from_system() -> Option<String> {
     let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty() && v != "C" && v != "POSIX");
     var("LC_ALL").or_else(|| var("LC_NUMERIC")).or_else(|| var("LANG"))
+}
+/// The locale of the system that says its paper.
+#[cfg(not(any(windows, target_os = "macos")))]
+fn paper_locale() -> Option<String> {
+    let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty() && v != "C" && v != "POSIX");
+    var("LC_ALL").or_else(|| var("LC_PAPER")).or_else(|| var("LANG"))
+}
+#[cfg(any(windows, target_os = "macos"))]
+fn paper_locale() -> Option<String> {
+    sys_locale::get_locale()
 }
 #[cfg(any(windows, target_os = "macos"))]
 fn from_system() -> Option<String> {
