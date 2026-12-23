@@ -17,6 +17,8 @@ fn splits_words_like_libreoffice() {
     assert_eq!(chunks("Hola, mundo: ¿qué tal?"), ["Hola", "mundo", "qué", "tal"]);
     // Acronyms, digits and single letters are not checked.
     assert_eq!(chunks("La ONU y la OTAN en 2024: A4, mp3, 3er, x"), ["La", "la", "en"]);
+    // Neither are the ordinals.
+    assert_eq!(chunks("el nº 5 y la Mª"), ["el", "la"]);
     // Addresses and e-mails are left out whole.
     assert_eq!(chunks("ve a https://ejemplo.com/xyzzy o www.qwe.es, o a pepe@qwe.com ya"), ["ve", "ya"]);
     // Apostrophes and hyphens inside the word; quotes and stray hyphens outside.
