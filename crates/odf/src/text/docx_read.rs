@@ -1570,6 +1570,10 @@ impl L<'_, '_> {
                 }
                 row.header = p.child("w:tblHeader").is_some_and(active);
                 row.cant_split = p.child("w:cantSplit").is_some_and(active);
+                row.mark = [("w:del", ChangeKind::Deleted), ("w:ins", ChangeKind::Insertion)].into_iter().find_map(|(n, kind)| {
+                    let m = p.child(n)?;
+                    Some(Box::new(Mark { kind, author: m.attr("w:author").unwrap_or("").into(), date: m.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
+                });
                 before = val(p, "w:gridBefore").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(63);
             }
             if before > 0 {

@@ -2,6 +2,7 @@
 //!
 //! Both formats are read into a neutral model (`model`) and written from it.
 mod charts;
+mod deletions;
 mod docx_write;
 mod docx_read;
 pub(crate) mod dom;
