@@ -22,6 +22,8 @@ const MAX_CELLS: usize = 10_000;
 const MAX_RANGES: usize = 4_000;
 /// Places looked at in one search.
 const MAX_STEPS: usize = 2_000_000;
+/// Sheets and cells looked at to tell where the errors come from.
+const MAX_LOOKED: usize = 20_000_000;
 
 impl Workbook {
     /// The ranges read by the formula of a cell, without repeating them; some thousands at most.
@@ -83,16 +85,16 @@ impl Workbook {
     pub fn faulty_precedent(&self, i: usize, f: u32, c: u32) -> Option<Pos> {
         self.faulty(i, f, c, &mut 0).flatten()
     }
-    /// The same, counting the places looked at. `None`: they are too many to know.
+    /// The same, counting the sheets and cells looked at. `None`: they are too many to know.
     fn faulty(&self, i: usize, f: u32, c: u32, steps: &mut usize) -> Option<Option<Pos>> {
         for r in self.reads(i, f, c) {
             for j in r.sheets.0..=r.sheets.1 {
                 *steps += 1;
-                if *steps > MAX_STEPS {
+                if *steps > MAX_LOOKED {
                     return None;
                 }
                 let h = &self.sheets[j];
-                if let Some((g, x)) = h.in_range(r.range).take(MAX_CELLS).find(|(g, x)| x.kind == Kind::Error && (j, *g, x.col as u32) != (i, f, c)) {
+                if let Some((g, x)) = h.in_range(r.range).take(MAX_CELLS).inspect(|_| *steps += 1).find(|(g, x)| x.kind == Kind::Error && (j, *g, x.col as u32) != (i, f, c)) {
                     return Some(Some((j, g, x.col as u32)));
                 }
             }
