@@ -632,7 +632,7 @@ mod tests {
         b.app.new_drawing();
         b.paint();
         let (w, h) = (1180usize, 800usize);
-        let mut at = |b: &mut Bench, p: (f32, f32)| {
+        let at = |b: &mut Bench, p: (f32, f32)| {
             let mut px = vec![0u32; w * h];
             b.app.paint(&mut px, w, h, 1.);
             let (x, y) = b.app.slides().unwrap().to_screen(None, p);
