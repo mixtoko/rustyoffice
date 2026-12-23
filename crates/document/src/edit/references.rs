@@ -627,6 +627,36 @@ mod undo_tests {
         assert!(e.tree.write() == xml && e.done.len() == 1);
     }
 
+    /// Typing where a comment goes over several paragraphs reads only the one that changes.
+    #[test]
+    fn typing_inside_a_long_comment_reads_one_paragraph() {
+        let mut e = Editor::blank();
+        let at = e.start();
+        let mut s = e.write((at, at), "antes uno dos", &[]).unwrap();
+        for t in ["tres cuatro", "cinco seis", "", "fuera"] {
+            s = e.split((s.1, s.1)).unwrap();
+            s = e.write(s, t, &[]).unwrap();
+        }
+        let ids: Vec<u32> = e.ids.clone();
+        let p = |k: usize, i: u32| TextPos { p: ids[k], i };
+        e.set_comment((p(0, 6), p(2, 5)), "ojo").unwrap();
+        e.set_comment((p(1, 0), p(1, 4)), "dentro").unwrap();
+        let with = |e: &Editor, k: usize| commented(e.paragraph(ids[k]).unwrap()).iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        // Before it, inside and after it in the first and the last; in the middle; and out of it.
+        for (k, i) in [(0, 2), (0, 9), (0, 0), (1, 2), (1, 8), (2, 1), (2, 8), (4, 1)] {
+            let was = with(&e, k);
+            e.write((p(k, i), p(k, i)), "x", &[]).unwrap();
+            assert!(e.reread_alone, "{k} {i}");
+            assert_eq!(with(&e, k), was);
+        }
+        assert_eq!([with(&e, 0).len(), with(&e, 1).len(), with(&e, 2).len(), with(&e, 4).len()], [1, 2, 1, 0]);
+        // The one that is left without text, and Enter, are read with all the rest.
+        e.write((p(2, 0), p(2, e.len(ids[2]))), "", &[]).unwrap();
+        let s = e.split((p(1, 3), p(1, 3))).unwrap();
+        e.write(s, "nueva", &[]).unwrap();
+        while e.undo(false).is_some() {}
+    }
+
     /// With each letter, the styles are not read again until they change, nor the comments of
     /// other paragraphs.
     #[test]
@@ -644,7 +674,7 @@ mod undo_tests {
         assert!(kept(&e) == before);
         let (with, without) = (e.tree.root.clone(), e.place(s.1.p).unwrap().2);
         let comments = |e: &mut Editor, x: &Elem| {
-            let p = e.parts_apart(x).unwrap();
+            let p = e.parts_apart(x, false).unwrap();
             p.iter().find(|x| x.0.ends_with("comments.xml")).map(|x| x.1.children.len())
         };
         assert_eq!((comments(&mut e, &without), comments(&mut e, &with)), (Some(0), None));

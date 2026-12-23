@@ -11,6 +11,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   letter of another alphabet, and nothing selected. It happened in every version until now.
 - **RustyWriter: updating an index that is in a content control with other paragraphs before it** could take away the text just before the
   index. Only the last of them may be its title. And F9 no longer takes away the title of an alphabetical index.
+- **RustyCalc: a row copied whole and pasted over another came out repeated to the end of the row** if the sheet used 1, 2, 4, 8… columns.
+  It happened in every version until now. It goes once, and nothing is left of what the row had, also when it was longer.
 - **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
   where they were, next to other data.
 - **The recovery copy could be late, and the program woke up every two seconds for as long as the window was open**, if the time to make it
@@ -66,6 +68,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyCalc
 - **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
   the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
+- **Formatting whole rows or the whole sheet made a thousand empty cells for each row** when the rows or the columns already had a format,
+  and giving a height to all the rows of a sheet with something near its last row wrote a million of them. Only what is needed is written.
+- **Saving a big sheet many times while working took more and more memory**: what is kept to undo has a limit that counts the copies of the
+  sheet too. And formatting whole columns many times no longer makes each change and each saving slower.
+- Empty cells of a column or a row with a format are pasted with it, as they are seen.
 - **Sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in another place**
   that leaves the data as they were.
 - **Insert > Fontwork**, as in the other applications. The WordArt of a workbook is seen bent and with the paint of its letters, instead of

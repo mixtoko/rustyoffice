@@ -1710,10 +1710,10 @@ fn paragraphs_with_more_than_text_are_read_alone() {
         assert!(type_in(&table(&x), false), "in a table: {x}");
     }
     assert!(type_in(&p("uno dos"), true), "a comment");
-    // One that goes on in the next paragraph, and one that comes from the one before.
+    // A field that goes on in the next paragraph depends on it. A comment does not.
     let two = |a: &str, b: &str| format!("<w:p>{}{a}{}</w:p><w:p>{}{b}{}</w:p>", r("uno "), r("dos"), r("tres "), r("cuatro"));
     assert!(!type_in(&two(&(fc("begin") + "<w:r><w:instrText> REF a </w:instrText></w:r>" + &fc("separate")), &fc("end")), false));
-    assert!(!type_in(&two(start, end), false));
+    assert!(type_in(&two(start, end), false));
 }
 
 /// Paragraphs and tables with notes are read alone too (the debug build compares it with reading

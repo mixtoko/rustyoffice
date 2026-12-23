@@ -193,17 +193,19 @@ impl Editor {
             }
         } else {
             let default = h.width.default.max(8.) as f32;
+            let mut new = vec![];
             for c in a..=b {
                 let w = h.width.size(c) as f32;
                 if show && w == 0. {
-                    let w = h.previous_widths.remove(&c).unwrap_or(default);
-                    h.width.set(c, c, w);
-                    k.cols.push((c, c, Some(w), None));
+                    new.push((c, h.previous_widths.remove(&c).unwrap_or(default)));
                 } else if !show && w > 0. {
                     h.previous_widths.insert(c, w);
-                    h.width.set(c, c, 0.);
-                    k.cols.push((c, c, Some(0.), None));
+                    new.push((c, 0.));
                 }
+            }
+            for (a, b, w) in runs_of(new.into_iter()) {
+                h.width.set(a, b, w);
+                k.column((a, b, Some(w), None));
             }
         }
     }
@@ -408,6 +410,7 @@ pub(crate) fn row_attrs(e: &Outline, f: u32) -> [(&'static str, Option<String>);
 mod tests {
     use super::*;
     use crate::pivot::tests::workbook;
+    use crate::stylize::Restyle;
 
     #[test]
     fn levels_by_runs() {
@@ -424,6 +427,154 @@ mod tests {
         assert!(n.empty());
     }
 
+    /// Hiding, showing and formatting all the columns again and again leaves what doing it once does.
+    #[test]
+    fn columns_do_not_pile_up() {
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        e.width(&mut l, 0, 3, 5, 200.).unwrap();
+        let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+        let two = Range { c0: 1, c1: 2, ..all };
+        for i in 0..200 {
+            e.show(&mut l, 0, false, 0, MAX_COLS - 1, false);
+            e.show(&mut l, 0, false, 0, MAX_COLS - 1, true);
+            e.style(&mut l, 0, all, &|_, _| vec![Restyle::Bold(i % 2 == 0)]).unwrap();
+            e.style(&mut l, 0, two, &|_, _| vec![Restyle::Italic(true)]).unwrap();
+            e.width(&mut l, 0, 7, 7, 100. + i as f32).unwrap();
+        }
+        assert!(e.k[0].cols.len() < 140, "{}", e.k[0].cols.len());
+        assert!(l.sheets[0].col_styles.len() < 6, "{:?}", l.sheets[0].col_styles);
+        let b = e.bytes(&l).unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let part = q.names().find(|n| n.contains("worksheets/sheet")).unwrap().to_string();
+        let x = String::from_utf8(q.part(&part).unwrap()).unwrap();
+        assert!(x.matches("<col ").count() < 12, "{x}");
+        let r = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        for c in 0..12 {
+            assert_eq!(r.sheets[0].width.size(c), l.sheets[0].width.size(c), "{c}");
+            let look = |l: &Workbook| { let f = l.styles.font(l.styles.style(l.sheets[0].style(5, c))); (f.bold, f.italic) };
+            assert_eq!(look(&r), look(&l), "{c}");
+        }
+    }
+    /// Rows formatted over columns that have a format, and the whole sheet over rows that have one,
+    /// make no cells but where columns with different formats need them.
+    #[test]
+    fn whole_rows_and_sheets_make_no_cells() {
+        let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+        let rows = |f0, f1| Range { f0, f1, ..all };
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        let had = l.sheets[0].num_cells();
+        e.style(&mut l, 0, all, &|_, _| vec![Restyle::Italic(true)]).unwrap();
+        e.style(&mut l, 0, rows(10, 210), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        e.style(&mut l, 0, rows(20, 30), &|_, _| vec![Restyle::Strike(true)]).unwrap();
+        e.style(&mut l, 0, all, &|_, _| vec![Restyle::Underline(true)]).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), had);
+        // Bold, italic, struck out and underlined.
+        let look = |l: &Workbook, f: u32, c: u32| {
+            let x = l.styles.font(l.styles.style(l.sheets[0].style(f, c)));
+            (x.bold, x.italic, x.strike, x.underline)
+        };
+        let seen = |l: &Workbook| [(0, 0), (0, 9), (5, 9), (10, 0), (15, 16_000), (25, 3), (300, 3)].map(|(f, c)| look(l, f, c));
+        let (t, f) = (true, false);
+        assert_eq!(seen(&l), [(f, t, f, t), (f, t, f, t), (f, t, f, t), (t, t, f, t), (t, t, f, t), (t, t, t, t), (f, t, f, t)]);
+        // Two columns without the format of the rest: only they have cells in the rows.
+        e.style(&mut l, 0, Range { c0: 2, c1: 3, ..all }, &|_, _| vec![Restyle::Italic(false)]).unwrap();
+        let had = l.sheets[0].num_cells();
+        e.style(&mut l, 0, rows(400, 409), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        assert!(l.sheets[0].num_cells() - had <= 40, "{}", l.sheets[0].num_cells() - had);
+        assert_eq!([1, 2, 3, 4, 16_000].map(|c| look(&l, 405, c).1), [t, f, f, t, t]);
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let r = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(seen(&r), seen(&l));
+        assert_eq!([1, 2, 3, 4, 16_000].map(|c| look(&r, 405, c)), [1, 2, 3, 4, 16_000].map(|c| look(&l, 405, c)));
+        while e.undo(&mut l, false).is_some() {}
+        assert_eq!((l.sheets[0].num_cells(), look(&l, 15, 3)), (0, (f, f, f, f)));
+    }
+    /// Each saving writes the parts again, and the steps that can be undone keep those there were:
+    /// their size counts.
+    #[test]
+    fn the_parts_kept_to_undo_have_a_limit() {
+        let lines: Vec<String> = (0..2000).map(|i| format!("{i};texto {i}")).collect();
+        let (mut l, mut e) = workbook(&lines.iter().map(String::as_str).collect::<Vec<_>>());
+        e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: 1999, c1: 1 }, &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let kept = |e: &Editor| {
+            let v: std::collections::HashMap<_, usize> = e.done.iter().filter_map(|s| crate::edit::last_whole(&s.what)).flat_map(|s| s.parts_kept()).collect();
+            v.values().sum::<usize>()
+        };
+        for i in 0..30 {
+            e.write(&mut l, 0, vec![(5, 5, format!("{i}"))]).unwrap();
+            e.bytes(&l).unwrap();
+            e.width(&mut l, 0, 0, 0, 50. + i as f32).unwrap();
+        }
+        let (all, said) = (kept(&e), e.done.iter().map(|s| s.weight).sum::<usize>());
+        assert!(all > 2_000_000 && said >= all * 9 / 10, "{all} {said}");
+        e.forget_old_steps(1_000_000);
+        assert!(kept(&e) < 1_300_000 && e.done.len() > 3, "{} {}", kept(&e), e.done.len());
+        while e.undo(&mut l, false).is_some() {}
+        assert!(e.bytes(&l).is_ok());
+    }
+    /// What has no cell is pasted as it is seen, with the format of its column, and makes a cell only
+    /// where it changes something.
+    #[test]
+    fn empty_places_are_pasted_as_they_are_seen() {
+        let col = |c0, c1| Range { f0: 0, c0, f1: MAX_ROWS - 1, c1 };
+        let (mut l, mut e) = workbook(&["a;1", "b;2", "c;3"]);
+        e.style(&mut l, 0, col(3, 9000), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let had = l.sheets[0].num_cells();
+        let bold = |l: &Workbook, f, c| l.styles.font(l.styles.style(l.sheets[0].style(f, c))).bold;
+        let all = Editor::copy(&l, 0, col(0, 9999), String::new(), false);
+        e.paste(&mut l, 0, Range::single(0, 0), &all, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), had);
+        // From columns with a format to others without it, and the other way round.
+        let some = Editor::copy(&l, 0, Range { f0: 0, c0: 2, f1: 1, c1: 3 }, String::new(), false);
+        e.paste(&mut l, 0, Range::single(10, 9500), &some, false).unwrap();
+        assert_eq!([9500, 9501].map(|c| bold(&l, 10, c)), [false, true]);
+        e.paste_special(&mut l, 0, Range::single(10, 20), &some, crate::paste::Special::default()).unwrap();
+        assert_eq!([20, 21, 22].map(|c| bold(&l, 10, c)), [false, true, true]);
+        // Values leave the formats there are, and empty what there was.
+        e.write(&mut l, 0, vec![(10, 40, "x".into())]).unwrap();
+        e.paste(&mut l, 0, Range::single(10, 40), &some, true).unwrap();
+        assert!(bold(&l, 10, 40) && l.visible(&l.sheets[0], 10, 40).is_empty());
+    }
+    /// The height of all the rows is that of the sheet, and only the ones with something say it, also
+    /// if the last one has.
+    #[test]
+    fn the_height_of_all_the_rows_is_one() {
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        let last = MAX_ROWS - 1;
+        e.write(&mut l, 0, vec![(last, 0, "fin".into())]).unwrap();
+        e.heights_of(&mut l, 0, &[(4, 5)], crate::cells::Size::Pixels(80.)).unwrap();
+        e.heights_of(&mut l, 0, &[(0, last)], crate::cells::Size::Pixels(40.)).unwrap();
+        assert!(e.k[0].rows.len() < 10 && l.sheets[0].fixed_heights.len() < 10, "{}", e.k[0].rows.len());
+        let b = e.bytes(&l).unwrap();
+        assert!(b.len() < 50_000);
+        let r = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        for f in [0, 1, 3, 4, 5, 6, 500_000, last - 1, last] {
+            assert_eq!([l.sheets[0].height.size(f), r.sheets[0].height.size(f)], [40., 40.], "{f}");
+        }
+        e.heights_of(&mut l, 0, &[(0, last)], crate::cells::Size::Optimal).unwrap();
+        assert!(l.sheets[0].fixed_heights.is_empty());
+        e.undo(&mut l, false);
+        e.undo(&mut l, false);
+        assert_eq!([3, 4, last].map(|f| l.sheets[0].height.size(f) == 80.), [false, true, false]);
+    }
+    /// A row copied whole goes once in another row, however many columns the sheet uses.
+    #[test]
+    fn a_whole_row_is_pasted_once() {
+        let row = |f| Range { f0: f, c0: 0, f1: f, c1: MAX_COLS - 1 };
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        let what = Editor::copy(&l, 0, row(0), "a\t1".into(), false);
+        e.paste(&mut l, 0, row(4), &what, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), 6);
+        // Over a longer one, nothing of it is left.
+        e.write(&mut l, 0, vec![(7, 5, "queda".into())]).unwrap();
+        e.paste(&mut l, 0, Range { f1: 8, ..row(7) }, &what, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), 10);
+        assert!(l.sheets[0].cell(7, 5).is_none() && l.sheets[0].cell(8, 1).is_some());
+        // One cell does fill the columns that are chosen.
+        let one = Editor::copy(&l, 0, Range { f0: 0, c0: 0, f1: 0, c1: 0 }, "a".into(), false);
+        e.paste(&mut l, 0, Range { f0: 20, c0: 0, f1: 20, c1: 7 }, &one, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), 18);
+    }
     #[test]
     fn group_fold_and_save() {
         let (mut l, mut e) = workbook(&["a;1", "b;2", "c;3", "d;4", "e;5", "f;6", "g;7"]);
