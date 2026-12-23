@@ -16,8 +16,6 @@ pub(in super::super) const SORT_KEY: u8 = 100;
 const COLORS: u8 = 120;
 const COPY: u8 = 24;
 pub(super) const TO: u8 = 25;
-/// Colours to choose from, at most.
-const MOST: usize = 12;
 
 /// Column (0 = none) and descending, for each key.
 pub(in super::super) type Keys = [(usize, bool); KEYS];
@@ -108,13 +106,15 @@ pub(super) struct Sort {
     colors: [Option<(usize, usize)>; KEYS],
     /// The colours there are, by column or by row.
     shown: HashMap<u32, Shown>,
+    /// Whether there may be some, that is known at once.
+    may: HashMap<u32, [bool; 2]>,
     copy: bool,
 }
 impl Sort {
     pub fn new(sheet: usize, range: Range, header: bool, names: [Vec<String>; 2], rows: [Vec<String>; 2], col: usize) -> Self {
         let mut keys = [(0, false); KEYS];
         keys[0].0 = col + 1;
-        Sort { sheet, range, header, names, keys, options: Default::default(), rows, colors: [None; KEYS], shown: Default::default(), copy: false }
+        Sort { sheet, range, header, names, keys, options: Default::default(), rows, colors: [None; KEYS], shown: Default::default(), may: Default::default(), copy: false }
     }
     /// The column or the row of a key.
     fn at(&self, k: usize) -> Option<u32> {
@@ -124,24 +124,27 @@ impl Sort {
     fn shown(&self, k: usize) -> Option<&Shown> {
         self.shown.get(&self.at(k)?)
     }
-    /// Looks for the colours of the keys that do not have them yet.
+    /// Looks for the colours of the keys that sort by them, and whether the others may have some.
     pub fn look(&mut self, l: &::spreadsheet::Workbook) {
         let Some(h) = l.sheets.get(self.sheet) else { return };
         for k in 0..KEYS {
             let Some(at) = self.at(k) else { continue };
             let (r, first) = (self.range, self.header as u32);
             let r = if self.options.columns { Range { f0: at, f1: at, c0: r.c0 + first, c1: r.c1.min(h.used.1.max(1) - 1) } } else { Range { c0: at, c1: at, f0: r.f0 + first, ..r } };
-            self.shown.entry(at).or_insert_with(|| {
-                l.colors_in(h, r).map(|mut v| {
-                    v.truncate(MOST);
-                    v
-                })
-            });
+            self.may.entry(at).or_insert_with(|| l.may_have_colors(h, r));
+            if let Some((i, n)) = self.colors[k] {
+                let v = &self.shown.entry(at).or_insert_with(|| l.colors_in(h, r))[i];
+                // The first one that is a colour.
+                self.colors[k] = (!v.is_empty()).then(|| (i, if n < v.len() { n } else { v.iter().position(|c| c.is_some()).unwrap_or(0) }));
+            }
         }
     }
     /// What the second list of a key offers after the two directions: background or letters, and if last.
     fn ways(&self, k: usize) -> Vec<(usize, bool)> {
-        let has = |i: usize| self.shown(k).is_some_and(|s| !s[i].is_empty());
+        let has = |i: usize| self.at(k).is_some_and(|at| match self.shown.get(&at) {
+            Some(s) => !s[i].is_empty(),
+            None => self.may.get(&at).is_some_and(|m| m[i]),
+        });
         [0, 1].into_iter().filter(|i| has(*i)).flat_map(|i| [(i, false), (i, true)]).collect()
     }
     fn sort_keys(&self) -> Vec<SortKey> {
@@ -182,6 +185,9 @@ impl Content for Sort {
             f.push(row);
             if let Some(((i, n), s)) = self.colors[k].zip(self.shown(k)) {
                 f.push(vec![Control::Label("Color".into()), Control::Swatches { id: COLORS + k as u8, colors: s[i].clone(), selected: n }]);
+                if s[i].len() >= ::spreadsheet::filter_more::MAX_COLORS {
+                    f.push(vec![Control::Muted("Hay más colores: solo se ofrecen los 24 primeros".into())]);
+                }
             }
         }
         f.extend(option_rows(&self.options));
@@ -198,6 +204,7 @@ impl Content for Sort {
                 self.header = !self.header;
                 // That row had its colours too.
                 self.shown.clear();
+                self.may.clear();
                 self.colors = [None; KEYS];
             }
             Act::Toggle(COPY) => {
@@ -217,9 +224,7 @@ impl Content for Sort {
                     Some((i, last)) => {
                         self.keys[k].1 = last;
                         if self.colors[k].is_none_or(|x| x.0 != i) {
-                            // The first one that is a colour.
-                            let first = self.shown(k).and_then(|s| s[i].iter().position(|c| c.is_some())).unwrap_or(0);
-                            self.colors[k] = Some((i, first));
+                            self.colors[k] = Some((i, usize::MAX));
                         }
                     }
                     None => (self.keys[k].1, self.colors[k]) = (n == 1, None),
@@ -236,11 +241,16 @@ impl Content for Sort {
                     self.keys[0].0 = 1;
                     self.colors = [None; KEYS];
                     self.shown.clear();
+                    self.may.clear();
                 }
             }
         }
+        let asked = self.colors.map(|c| c.is_some());
         if let Some(v) = app.sheet_view() {
             self.look(&v.workbook);
+        }
+        if (0..KEYS).any(|k| asked[k] && self.colors[k].is_none()) {
+            d.note = Some("Todas las celdas de ahí se ven del mismo color".into());
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {

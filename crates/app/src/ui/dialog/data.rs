@@ -650,4 +650,28 @@ mod tests {
         act(&mut b, Act::Accept);
         assert_eq!(col(&mut b, 0), "n3142");
     }
+
+    /// A conditional format may give colours: they are looked for when they are asked for.
+    #[test]
+    fn colours_are_looked_for_when_asked() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("1\n2\n3\n");
+        use ::spreadsheet::rules::{Definition, NewRule, RuleSource};
+        let more = Definition { kind: "cellIs".into(), operator: "greaterThan".into(), formulas: vec!["100".into()], ..Default::default() };
+        let rule = NewRule { ranges: vec![Range::read("A1:A3").unwrap()], source: RuleSource::New(more, None) };
+        b.app.edit(|e, v| e.conditional(&mut v.workbook, 0, vec![rule.clone()])).unwrap();
+        b.paint();
+        let act = |b: &mut crate::ui::tests::Bench, a: Act| {
+            b.app.dialog_action(a);
+            b.paint();
+        };
+        let ways = |b: &crate::ui::tests::Bench| b.app.dialog.as_ref().unwrap().access_controls().0.iter().find(|c| c.id == SORT_KEY + 1).map(|c| (c.value, c.options));
+        act(&mut b, Act::Open(Open::Sort));
+        assert_eq!(ways(&b), Some((0, 6)), "both kinds are offered");
+        act(&mut b, Act::Choose(SORT_KEY + 1, 2));
+        // There were none: it says so, and goes back to the values.
+        assert_eq!(ways(&b), Some((0, 2)));
+        assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+    }
 }

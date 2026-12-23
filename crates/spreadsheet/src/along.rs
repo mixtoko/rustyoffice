@@ -5,12 +5,15 @@ use crate::edit::{err, Editor, R};
 use crate::structure::dangling;
 use crate::{cell_ref, letters, Link, Range, Workbook};
 use ooxml::tree::{Child, Elem, Tree};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Where a cell goes: `None` if it is no longer there.
 type To<'a> = &'a dyn Fn(u32, u32) -> Option<(u32, u32)>;
-/// A link of more cells than this stays as it is.
-const MAX_CELLS: u64 = 10_000;
+/// Cells looked at, and links that may come out of them, for all the links of an operation. Those
+/// that do not fit stay as they are.
+const MOST_CELLS: u64 = 1_000_000;
+const MOST_LINKS: usize = 65_530;
 
 /// The boxes of the notes of a VML drawing.
 pub(crate) fn move_boxes(a: &mut Tree, to: To) {
@@ -42,19 +45,64 @@ pub(crate) fn move_boxes(a: &mut Tree, to: To) {
         }
     });
 }
-/// What a link covers afterwards, if it is not the same.
-fn spread(r: Range, area: Range, to: To) -> Option<Vec<Range>> {
-    let part = intersect(r, area).filter(|p| (p.f1 - p.f0 + 1) as u64 * (p.c1 - p.c0 + 1) as u64 <= MAX_CELLS)?;
-    let mut v = subtract(r, part);
-    let mut same = true;
-    for f in part.f0..=part.f1 {
-        for c in part.c0..=part.c1 {
-            let n = to(f, c);
-            same &= n == Some((f, c));
-            v.extend(n.map(|(f, c)| Range::single(f, c)));
+/// Cells in as few ranges as the runs of their columns give.
+fn gathered(mut cells: Vec<(u32, u32)>) -> Vec<Range> {
+    cells.sort_unstable_by_key(|p| (p.1, p.0));
+    let mut runs: Vec<Range> = vec![];
+    for (f, c) in cells {
+        match runs.last_mut() {
+            Some(r) if r.c0 == c && r.f1 + 1 == f => r.f1 = f,
+            _ => runs.push(Range::single(f, c)),
         }
     }
-    (!same).then_some(v)
+    // The same rows in the next column.
+    runs.sort_unstable_by_key(|r| (r.f0, r.f1, r.c0));
+    let mut v: Vec<Range> = vec![];
+    for r in runs {
+        match v.last_mut() {
+            Some(x) if (x.f0, x.f1, x.c1 + 1) == (r.f0, r.f1, r.c0) => x.c1 = r.c1,
+            _ => v.push(r),
+        }
+    }
+    v
+}
+/// What each of these links covers afterwards, by its range: only those that change.
+fn spread(links: &[Link], area: Range, to: To) -> HashMap<(u32, u32, u32, u32), Vec<Range>> {
+    let mut times: HashMap<(u32, u32, u32, u32), (Range, usize)> = HashMap::new();
+    let mut order = vec![];
+    for r in links.iter().map(|x| x.range) {
+        times.entry(key(r)).or_insert_with(|| {
+            order.push(key(r));
+            (r, 0)
+        }).1 += 1;
+    }
+    let (mut cells, mut room) = (MOST_CELLS, MOST_LINKS.saturating_sub(links.len()));
+    let mut o = HashMap::new();
+    for k in order {
+        let (r, n) = times[&k];
+        let Some(part) = intersect(r, area) else { continue };
+        let size = (part.f1 - part.f0 + 1) as u64 * (part.c1 - part.c0 + 1) as u64;
+        if size > cells {
+            continue;
+        }
+        cells -= size;
+        let moved = gathered((part.f0..=part.f1).flat_map(|f| (part.c0..=part.c1).map(move |c| (f, c))).filter_map(|(f, c)| to(f, c)).collect());
+        // Other cells of the same link, in another order.
+        if moved == [part] {
+            continue;
+        }
+        let mut v = subtract(r, part);
+        v.extend(moved);
+        let more = v.len().saturating_sub(1).saturating_mul(n);
+        if more <= room {
+            room -= more;
+            o.insert(k, v);
+        }
+    }
+    o
+}
+fn key(r: Range) -> (u32, u32, u32, u32) {
+    (r.f0, r.c0, r.f1, r.c1)
 }
 
 impl Editor {
@@ -88,7 +136,8 @@ impl Editor {
             move_boxes(&mut a, to);
             q.set(&p, a.write());
         }
-        if l.sheets[i].links.iter().any(|x| spread(x.range, area, to).is_some()) {
+        let links = spread(&l.sheets[i].links, area, to);
+        if !links.is_empty() {
             let s = crate::chunks::text(&q.part(&part).map_err(err)?).map_err(err)?;
             let (n, ()) = around(
                 &s,
@@ -97,8 +146,8 @@ impl Editor {
                     let mut v = vec![];
                     for x in &all.children {
                         let r = if let Child::E(e) = x { e.attr("ref").and_then(|r| Range::read(&r)) } else { None };
-                        match (x, r.and_then(|r| spread(r, area, to))) {
-                            (Child::E(e), Some(places)) => v.extend(places.into_iter().map(|g| {
+                        match (x, r.and_then(|r| links.get(&key(r)))) {
+                            (Child::E(e), Some(places)) => v.extend(places.iter().map(|g| {
                                 let mut x = a.copy(e);
                                 x.set_attr("ref", &g.a1());
                                 Child::E(x)
@@ -128,8 +177,8 @@ impl Editor {
         h.visible_notes = std::mem::take(&mut h.visible_notes).into_iter().filter_map(|p| to(p.0, p.1)).collect();
         h.links = std::mem::take(&mut h.links)
             .into_iter()
-            .flat_map(|x| match spread(x.range, area, to) {
-                Some(v) => v.into_iter().map(|range| Link { range, target: x.target.clone() }).collect(),
+            .flat_map(|x| match links.get(&key(x.range)) {
+                Some(v) => v.iter().map(|&range| Link { range, target: x.target.clone() }).collect(),
                 None => vec![x],
             })
             .collect();

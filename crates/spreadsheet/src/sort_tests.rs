@@ -262,3 +262,43 @@ fn a_big_list_takes_its_notes_along() {
     e.undo(&mut l, false).unwrap();
     assert_eq!(there(&l).0, [(1, 0, "first".to_string())]);
 }
+
+/// `n` rows with those links, as a file has them.
+fn linked(n: u32, refs: impl Iterator<Item = String>) -> (Workbook, Editor) {
+    let mut q = crate::blank::template("H");
+    let part = "xl/worksheets/sheet1.xml";
+    let x = String::from_utf8(q.part(part).unwrap().to_vec()).unwrap();
+    let rows: String = (1..=n).map(|f| format!("<row r=\"{f}\"><c r=\"A{f}\"><v>{}</v></c><c r=\"B{f}\"><v>{f}</v></c></row>", n - f)).collect();
+    let links: String = refs.map(|r| format!("<hyperlink ref=\"{r}\" location=\"H!A1\"/>")).collect();
+    let (a, b) = (x.find("<sheetData").unwrap(), x.find("<pageMargins").unwrap_or_else(|| x.find("</worksheet>").unwrap()));
+    q.set(part, format!("{}<sheetData>{rows}</sheetData><hyperlinks>{links}</hyperlinks>{}", &x[..a], &x[b..]).into_bytes());
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    (l, Editor::from_package(q).unwrap())
+}
+
+#[test]
+fn a_link_of_many_cells_is_not_left_in_pieces() {
+    let refs = |l: &Workbook| links(l).into_iter().map(|x| x.0).collect::<Vec<_>>();
+    // Of the whole list: the same cells in another order.
+    let (mut l, mut e) = linked(499, ["B1:B499".to_string(), "A1:B499".into()].into_iter());
+    e.sort_by(&mut l, 0, r("A1:B499"), &[(0, false)], false).unwrap();
+    assert_eq!((refs(&l), refs(&again(&l, &mut e).0)), (vec!["A1:B499".to_string(), "B1:B499".into()], vec!["A1:B499".to_string(), "B1:B499".into()]));
+    // Of a part, that goes to the other end together, and one that is half out of what is sorted.
+    let (mut l, mut e) = linked(100, ["A1:B10".to_string(), "B20:C29".into()].into_iter());
+    e.sort_by(&mut l, 0, r("A1:B100"), &[(0, false)], false).unwrap();
+    assert_eq!((refs(&l), refs(&again(&l, &mut e).0)), (vec!["A91:B100".to_string(), "B72:B81".into(), "C20:C29".into()], vec!["A91:B100".to_string(), "B72:B81".into(), "C20:C29".into()]));
+}
+
+/// A file with thousands of links over the same cells does not fill the memory.
+#[test]
+fn links_over_the_same_cells_do_not_multiply() {
+    // Every other row, so that each cell would be a link of its own.
+    let (mut l, mut e) = linked(1000, (0..3000).map(|k| format!("A{}:J{}", 1 + k % 7, 990 + k % 11)));
+    let values = (0..1000u32).map(|f| (f, 0, ((f * 501) % 1000).to_string())).collect();
+    e.write(&mut l, 0, values).unwrap();
+    let t = testdir::CpuTimer::start();
+    e.sort_by(&mut l, 0, r("A1:B1000"), &[(0, false)], false).unwrap();
+    assert!(t.elapsed().as_secs_f32() < 10., "{:?}", t.elapsed());
+    assert!((3000..=65_530).contains(&l.sheets[0].links.len()), "{}", l.sheets[0].links.len());
+    assert_eq!(links(&again(&l, &mut e).0), links(&l));
+}

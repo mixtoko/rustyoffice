@@ -8,16 +8,13 @@ use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use std::collections::HashSet;
 
 /// Most colours offered for a column.
-const MAX_COLORS: usize = 24;
+pub const MAX_COLORS: usize = 24;
 
 impl Workbook {
     /// The colour a cell shows, its own or the one of a conditional format: background or
     /// letters. `None` is no background, or the automatic colour.
     pub fn shown_color(&self, h: &Sheet, f: u32, c: u32, background: bool) -> Option<Color> {
-        let own = || {
-            let e = self.styles.style(h.style(f, c));
-            if background { e.fill } else { self.styles.font(e).color }
-        };
+        let own = || self.own_color(h, f, c, background);
         if h.conditional.is_empty() {
             return own();
         }
@@ -38,11 +35,26 @@ impl Workbook {
     }
     /// The same for the cells of a range.
     pub fn colors_in(&self, h: &Sheet, r: Range) -> [Vec<Option<Color>>; 2] {
+        self.colors_with(h, r, &|f, c, background| self.shown_color(h, f, c, background))
+    }
+    /// Whether there may be colours to choose from, without working out the conditional formats:
+    /// if some reaches there, they may give them.
+    pub fn may_have_colors(&self, h: &Sheet, r: Range) -> [bool; 2] {
+        if h.conditional.iter().any(|c| c.ranges.iter().any(|x| crate::areas::intersect(*x, r).is_some())) {
+            return [true; 2];
+        }
+        self.colors_with(h, r, &|f, c, background| self.own_color(h, f, c, background)).map(|v| !v.is_empty())
+    }
+    fn own_color(&self, h: &Sheet, f: u32, c: u32, background: bool) -> Option<Color> {
+        let e = self.styles.style(h.style(f, c));
+        if background { e.fill } else { self.styles.font(e).color }
+    }
+    fn colors_with(&self, h: &Sheet, r: Range, color: &dyn Fn(u32, u32, bool) -> Option<Color>) -> [Vec<Option<Color>>; 2] {
         let last = r.f1.min(h.used.0.saturating_sub(1));
         [true, false].map(|background| {
             let mut v: Vec<Option<Color>> = vec![];
             for (f, c) in (r.f0..=last).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))) {
-                let k = self.shown_color(h, f, c, background);
+                let k = color(f, c, background);
                 if v.last() != Some(&k) && !v.contains(&k) {
                     v.push(k);
                     if v.len() >= MAX_COLORS {

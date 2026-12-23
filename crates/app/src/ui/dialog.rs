@@ -81,8 +81,10 @@ pub(super) enum Act {
     /// RustyCalc tools of `calc_tools`.
     Calc(super::calc_tools::CalcAct),
 }
-/// From one square of `Control::Swatches` to the next.
-const SWATCH: f32 = 25.;
+/// From one square of `Control::Swatches` to the next: narrower if there are many.
+fn swatch(n: usize) -> f32 {
+    if n > 13 { 14. } else { 25. }
+}
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Open {
     Format,
@@ -998,7 +1000,7 @@ impl App {
             Control::Paper(s) => s.width + 8.,
             Control::Checkbox { text, .. } => text.split('\n').map(|l| self.width(l, SIZE, false)).fold(0., f32::max) + 36.,
             Control::Color { .. } => 72.,
-            Control::Swatches { colors, .. } => colors.len() as f32 * SWATCH + 4.,
+            Control::Swatches { colors, .. } => colors.len() as f32 * swatch(colors.len()) + 4.,
             Control::Button { text, .. } => self.width(text, SIZE, false) + 28.,
             Control::Tabs { options, .. } | Control::Folded { options, .. } => options.iter().map(|s| self.width(s, SIZE, false) + 22.).sum(),
             Control::Preview(m) => m.width + 8.,
@@ -1494,17 +1496,18 @@ impl App {
             }
             Control::Swatches { id, colors, selected } => {
                 let n = colors.len();
+                let step = swatch(n);
                 for (i, k) in colors.into_iter().enumerate() {
-                    let c = [xx + i as f32 * SWATCH, yy + 3., 20., 20.];
+                    let c = [xx + i as f32 * step, yy + 3., if step < 20. { step - 2. } else { 20. }, 20.];
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: k.unwrap_or(t.field) });
                     if k.is_none() {
-                        o.push(Command::Line { x0: c[0] + 3., y0: c[1] + 17., x1: c[0] + 17., y1: c[1] + 3., thickness: 1.2, color: 0xD03030, dash: render::Dash::Solid });
+                        o.push(Command::Line { x0: c[0] + 3., y0: c[1] + 17., x1: c[0] + c[2] - 3., y1: c[1] + 3., thickness: 1.2, color: 0xD03030, dash: render::Dash::Solid });
                     }
                     let (now, over) = (i == selected, inside(c, self.mouse.0, self.mouse.1));
                     o.extend(render::frame(c[0], c[1], c[2], c[3], if now { 2.5 } else { 1. }, if now || over { t.accent } else { t.muted }));
                     self.areas.push((c, Action::Dialog(Act::Choose(id, i as u16))));
                 }
-                let w = n as f32 * SWATCH;
+                let w = n as f32 * step;
                 if d.focus == id {
                     o.extend(render::frame(xx - 3., yy, w, 26., 1., t.accent));
                 }
