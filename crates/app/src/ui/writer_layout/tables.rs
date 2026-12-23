@@ -32,6 +32,9 @@ pub(super) fn new_widths(borders: &[f32], k: usize, dx: f32) -> Vec<f32> {
     w
 }
 
+/// What goes between the cells of a table made text, in the order it is looked for.
+const SEPARATORS: [(&str, &str); 3] = [("Tabulador", "\t"), ("Punto y coma", ";"), ("Coma", ",")];
+
 impl App {
     pub(in crate::ui) fn layout_table_options() -> Vec<bar::Choice> {
         vec![
@@ -47,19 +50,62 @@ impl App {
             op("Propiedades de celda ▸", "", Action::WriterLayout(Am::CellsMenu)),
             op("Color de fondo de la celda…", "", Action::WriterLayout(Am::ShadeMenu)),
             op("Ordenar filas…", "", Action::WriterLayout(Am::Sort)),
-            op("Convertir tabla en texto", "", Action::WriterLayout(Am::TableToText)),
+            op("Convertir tabla en texto…", "", Action::WriterLayout(Am::TableToText)),
         ])
         .chain(Self::table_tool_options())
         .chain([op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend))])
         .collect()
+    }
+    /// Asks what separates the cells: at first, what the chosen text has.
+    fn convert_dialog(&mut self, to_table: bool) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(View::Word(v)) = self.view() else { return };
+        let Some(s) = v.current_selection() else { return };
+        if !to_table && !v.with_editor(|e| e.in_table(s.1.p)).unwrap_or(false) {
+            return self.notify(crate::lang::tr("Pon el cursor en una celda de una tabla"));
+        }
+        let mut k = 0;
+        if to_table {
+            let line = v.with_editor(|e| [s.0.p, s.1.p].map(|p| e.logical(p)).concat()).unwrap_or_default();
+            k = SEPARATORS.iter().position(|x| line.contains(x.1)).unwrap_or(0);
+        }
+        let mut names: Vec<String> = SEPARATORS.iter().map(|x| x.0.to_string()).collect();
+        names.push(if to_table { "Otro" } else { "Un párrafo por celda" }.into());
+        if !to_table {
+            names.push("Otro".into());
+        }
+        let mut fields = vec![("Separación entre celdas", Value::Choose(k, names)), ("Otra separación", Value::Text(TextField::new("")))];
+        if to_table {
+            fields.push(("La primera fila son los títulos", Value::Check(false)));
+        }
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new(if to_table { "Convertir texto en tabla" } else { "Convertir tabla en texto" }, Target::Convert(to_table), fields, tab));
+    }
+    pub(super) fn accept_convert(&mut self, d: &Dialog, to_table: bool) -> Result<(), String> {
+        let own = d.text(1);
+        let sign = match SEPARATORS.get(d.selected(0)) {
+            // What is written wins: there is no need to choose «Other» too.
+            _ if !own.is_empty() => own,
+            Some(x) => x.1.into(),
+            None if !to_table && d.selected(0) == SEPARATORS.len() => "\n".into(),
+            None => return Err(crate::lang::tr("Escribe la separación").into()),
+        };
+        if to_table {
+            let header = d.is_checked(2);
+            self.edit_word(|e, s| e.text_to_table(s, &sign, header));
+        } else {
+            self.edit_word(|e, s| e.table_to_text(s.1, &sign));
+        }
+        Ok(())
     }
     pub(super) fn layout_table_cmd(&mut self, a: Am) {
         match a {
             Am::TableBefore(column) => self.edit_word(|e, s| e.table_before(s.1, column)),
             Am::Merge => self.edit_word(|e, s| e.merge_cells(s)),
             Am::Divide => self.edit_word(|e, s| e.split_cell(s.1)),
-            Am::TableToText => self.edit_word(|e, s| e.table_to_text(s.1)),
-            Am::TextToTable => self.edit_word(|e, s| e.text_to_table(s)),
+            Am::TableToText | Am::TextToTable => self.convert_dialog(a == Am::TextToTable),
             Am::CellsMenu => {
                 let row = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.table_row(s.p))).flatten());
                 let (header, whole) = row.unwrap_or_default();

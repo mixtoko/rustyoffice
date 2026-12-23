@@ -35,7 +35,7 @@ Put the cursor after the word.
 To change the numbers or where they go:
 * Repeat the headings of a table | table header on every page
 Put the cursor in the table.
-Tick {}.
+Type 1 in {}.
 * Wrap text around a picture | text wrapping, anchor, layout
 Right-click the picture and choose {}.
 Choose {} and drag the picture into place.

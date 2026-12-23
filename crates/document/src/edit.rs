@@ -61,7 +61,7 @@ mod page_layout;
 mod part_columns;
 mod page_setup;
 mod legends;
-pub use legends::sequence_name;
+pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
@@ -173,6 +173,8 @@ struct Step {
     after: Selection,
     /// What is typed next is merged with this step.
     opened: bool,
+    /// Where it was looked for in what it replaced, before and after.
+    within: Vec<find_format::Moved>,
 }
 /// Paragraphs copied with their format, and the part they come from: pictures and links are named
 /// in its relationships.
@@ -201,6 +203,8 @@ pub struct Editor {
     pub search: Search,
     /// Replaces only where the text has this format.
     pub format: search::Format,
+    /// Replaces only inside these stretches of each paragraph, which follow what changes in them.
+    within: Option<find_format::Within>,
     /// How what is replaced ends up looking.
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
@@ -934,6 +938,7 @@ impl Editor {
             search: Search::default(),
             format: Default::default(),
             new_format: Default::default(),
+            within: None,
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -1835,6 +1840,7 @@ impl Editor {
                 if self.in_progress.is_empty() {
                     return Ok(d);
                 }
+                let within = self.follow_within(vec![]);
                 let changes = std::mem::take(&mut self.in_progress);
                 self.undone.clear();
                 // Consecutive letters are undone together.
@@ -1846,7 +1852,7 @@ impl Editor {
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed });
+                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed, within });
                 self.next += 1;
                 if self.done.len() > MAX_STEPS {
                     self.base = self.done.remove(0).id;
@@ -1855,6 +1861,7 @@ impl Editor {
             }
             Err(e) => {
                 self.undo_in_progress();
+                self.forget_moved();
                 self.reread()?;
                 Err(e)
             }
@@ -1867,9 +1874,12 @@ impl Editor {
             other_ones.extend(self.apply(s));
         }
         let sel = if redo { p.after } else { p.before };
+        // Back to where it was, or to where it was left.
+        let moved = if redo { p.within.clone() } else { p.within.iter().rev().map(|(p, a, b)| (*p, b.clone(), a.clone())).collect() };
         let q = Step { changes: other_ones, opened: false, ..p };
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
+        self.follow_within(moved);
         self.exists(sel.1).then_some(sel).or_else(|| Some((self.start(), self.start())))
     }
     /// Container of a paragraph, its position in it and a copy.
@@ -2000,16 +2010,19 @@ impl Editor {
             }
         }
     }
-    /// Replaces a stretch with another text, with the format of its start.
-    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) {
+    /// Replaces a stretch with another text, with the format of its start. Returns how much of it
+    /// is gone: with the changes tracked, what is struck out is still there.
+    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) -> u32 {
         if a == b {
-            return self.insert_at(p, f, a, s);
+            self.insert_at(p, f, a, s);
+            return 0;
         }
         if self.doc.track_changes {
             let rpr = format_at(p, f, a + 1);
             let mut f = f.to_vec();
             let q = self.strike_at(p, &mut f, a, b);
-            return self.insert_tracked(p, &f, b - q, s, true, Some(rpr));
+            self.insert_tracked(p, &f, b - q, s, true, Some(rpr));
+            return q;
         }
         let x = runs(f).find(|(i, x)| a >= *i && a < i + x.len && x.text && x.id != 0);
         // Changing a whole field, or stepping out of it, is written separately.
@@ -2037,6 +2050,7 @@ impl Editor {
                 delete_in(p, f, a, b);
             }
         }
+        b - a
     }
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
@@ -2452,6 +2466,7 @@ impl Editor {
                 let t = e.logical(p);
                 // Each place with its own replacement: `$1` and `&` differ from one to the next.
                 let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
+                e.keep_within(p, &t, &mut v, pattern.no_text());
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -2473,16 +2488,21 @@ impl Editor {
                     continue;
                 }
                 // Back to front: the earlier positions remain valid.
+                let mut grown = vec![];
                 for (d, h, a) in v.iter().rev() {
-                    if a.is_empty() && e.doc.track_changes {
-                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32);
+                    let removed = if a.is_empty() && e.doc.track_changes {
+                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
                     } else if a.is_empty() {
-                        delete_in(&mut x, &f, *d as u32, *h as u32)
+                        delete_in(&mut x, &f, *d as u32, *h as u32);
+                        (h - d) as u32
                     } else {
                         e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
-                    }
+                    };
+                    // What is struck out is still there.
+                    grown.push((*h as u32, a.len() as i64 - removed as i64));
                     n += 1;
                 }
+                e.move_within(p, &grown);
                 if let Some(s) = only {
                     let len = v.first().map_or(0, |x| x.2.len());
                     let q = TextPos { i: s.i + len as u32, ..s };

@@ -35,7 +35,7 @@ Den Cursor hinter das Wort setzen.
 Um die Nummern oder den Platz zu ändern:
 * Tabellenüberschriften wiederholen | Kopfzeile der Tabelle auf jeder Seite
 Den Cursor in die Tabelle setzen.
-{} ankreuzen.
+1 bei {} eingeben.
 * Text um ein Bild fließen lassen | Umlauf, Textumbruch, Verankerung
 Mit der rechten Maustaste auf das Bild klicken und {} wählen.
 {} wählen und das Bild an seinen Platz ziehen.

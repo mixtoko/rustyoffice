@@ -2113,7 +2113,6 @@ Opciones de separación silábica	Opcje dzielenia wyrazów
 Zona de separación (cm)	Strefa dzielenia wyrazów (cm)
 Opciones de separación silábica…	Opcje dzielenia wyrazów…
 Actualizar fórmulas	Aktualizuj formuły
-Ancho (cm; vacío: automático)	Szerokość (cm; puste: automatycznie)
 Dividir tabla	Podziel tabelę
 Formato del número	Format liczb
 Fórmula…	Formuła…
@@ -2122,7 +2121,6 @@ Permitir que las filas se partan entre páginas	Zezwalaj na dzielenie wierszy mi
 Pon el cursor en una celda de una tabla	Umieść kursor w komórce tabeli
 Propiedades de la tabla	Właściwości tabeli
 Propiedades de la tabla…	Właściwości tabeli…
-Repetir la primera fila en cada página	Powtarzaj pierwszy wiersz na każdej stronie
 Sangría desde la izquierda (cm)	Wcięcie od lewej (cm)
 Unir con la tabla siguiente	Połącz z następną tabelą
 Sencilla	Prosta
@@ -4206,6 +4204,30 @@ Modo quiosco	Tryb kiosku
 Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
 escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Zmiany wprowadzone tutaj dotyczą całego tekstu z tym stylem.
+Convertir tabla en texto…	Przekształć tabelę w tekst…
+Convertir texto en tabla…	Przekształć tekst w tabelę…
+Buscar solo en lo elegido (Alt+X)	Szukaj tylko w zaznaczeniu (Alt+X)
+Elegir todos	Zaznacz wszystkie
+No distinguir los acentos (Alt+Q)	Ignoruj znaki diakrytyczne (Alt+Q)
+Ancho (cm o %; vacío: automático)	Szerokość (cm lub %; puste: automatycznie)
+El ancho va del 1 al 100 %	Szerokość może wynosić od 1 do 100 %
+Filas de título, que se repiten en cada página	Wiersze nagłówka, powtarzane na każdej stronie
+Junto al párrafo siguiente	Razem z następnym akapitem
+Las filas de título van de 0 a 100	Wierszy nagłówka może być od 0 do 100
+Toda la tabla en una página, si cabe	Cała tabela na jednej stronie, jeśli się mieści
+Escribe la separación	Wpisz separator
+La primera fila son los títulos	Pierwszy wiersz to nagłówek
+Otra separación	Inny separator
+Separación entre celdas	Separator między komórkami
+Un párrafo por celda	Jeden akapit na komórkę
+Repetir la primera fila en cada página	Powtarzaj pierwszy wiersz na każdej stronie
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Nagłówki poziomu 1 nie są numerowane: użyj „Numeracja nagłówków…”
+La etiqueta es una palabra o dos, sin número	Etykieta to jedno lub dwa słowa, bez numeru
+Otra etiqueta	Inna etykieta
+Entre el número y el texto	Między numerem a tekstem
+Número del capítulo delante, con	Numer rozdziału przed nim, z
+(sin él)	(brak)
 Abajo a la derecha	U dołu po prawej
 Abajo a la izquierda	U dołu po lewej
 Arriba a la derecha	U góry po prawej

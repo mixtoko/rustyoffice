@@ -2163,7 +2163,6 @@ Opciones de separación silábica	Opções de hifenização
 Zona de separación (cm)	Zona de hifenização (cm)
 Opciones de separación silábica…	Opções de hifenização…
 Actualizar fórmulas	Atualizar fórmulas
-Ancho (cm; vacío: automático)	Largura (cm; vazio: automática)
 Dividir tabla	Dividir tabela
 Formato del número	Formato do número
 Fórmula…	Fórmula…
@@ -2172,7 +2171,6 @@ Permitir que las filas se partan entre páginas	Permitir que as linhas se divida
 Pon el cursor en una celda de una tabla	Coloque o cursor numa célula de uma tabela
 Propiedades de la tabla	Propriedades da tabela
 Propiedades de la tabla…	Propriedades da tabela…
-Repetir la primera fila en cada página	Repetir a primeira linha em cada página
 Sangría desde la izquierda (cm)	Avanço à esquerda (cm)
 Unir con la tabla siguiente	Unir com a tabela seguinte
 Sencilla	Simples
@@ -4270,6 +4268,30 @@ Modo quiosco	Modo de quiosque
 Vuelve al principio sin uso (s)	Volta ao início sem utilização (s)
 escribe un tiempo entre 1 y {} segundos	escreva um tempo entre 1 e {} segundos
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo de quiosque não se muda de diapositivo com cliques nem teclas: só com os tempos e as ligações. Esc termina.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	O que se altera aqui muda em todo o texto com este estilo.
+Convertir tabla en texto…	Converter tabela em texto…
+Convertir texto en tabla…	Converter texto em tabela…
+Buscar solo en lo elegido (Alt+X)	Procurar só na seleção (Alt+X)
+Elegir todos	Selecionar todos
+No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
+Ancho (cm o %; vacío: automático)	Largura (cm ou %; vazio: automática)
+El ancho va del 1 al 100 %	A largura vai de 1 a 100 %
+Filas de título, que se repiten en cada página	Linhas de título, repetidas em cada página
+Junto al párrafo siguiente	Manter com o parágrafo seguinte
+Las filas de título van de 0 a 100	As linhas de título vão de 0 a 100
+Toda la tabla en una página, si cabe	Toda a tabela numa página, se couber
+Escribe la separación	Escreva o separador
+La primera fila son los títulos	A primeira linha é o título
+Otra separación	Outro separador
+Separación entre celdas	Separador entre células
+Un párrafo por celda	Um parágrafo por célula
+Repetir la primera fila en cada página	Repetir a primeira linha em cada página
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Os títulos de nível 1 não estão numerados: use «Numeração de títulos…»
+La etiqueta es una palabra o dos, sin número	A etiqueta é uma palavra ou duas, sem número
+Otra etiqueta	Outra etiqueta
+Entre el número y el texto	Entre o número e o texto
+Número del capítulo delante, con	Número do capítulo antes, com
+(sin él)	(nenhum)
 Abajo a la derecha	Em baixo à direita
 Abajo a la izquierda	Em baixo à esquerda
 Arriba a la derecha	Em cima à direita

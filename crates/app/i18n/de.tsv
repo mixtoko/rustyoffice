@@ -2163,7 +2163,6 @@ Opciones de separación silábica	Silbentrennungsoptionen
 Zona de separación (cm)	Silbentrennzone (cm)
 Opciones de separación silábica…	Silbentrennungsoptionen…
 Actualizar fórmulas	Formeln aktualisieren
-Ancho (cm; vacío: automático)	Breite (cm; leer: automatisch)
 Dividir tabla	Tabelle teilen
 Formato del número	Zahlenformat
 Fórmula…	Formel…
@@ -2172,7 +2171,6 @@ Permitir que las filas se partan entre páginas	Zeilenumbruch über Seiten erlau
 Pon el cursor en una celda de una tabla	Setzen Sie den Cursor in eine Tabellenzelle
 Propiedades de la tabla	Tabelleneigenschaften
 Propiedades de la tabla…	Tabelleneigenschaften…
-Repetir la primera fila en cada página	Erste Zeile auf jeder Seite wiederholen
 Sangría desde la izquierda (cm)	Einzug von links (cm)
 Unir con la tabla siguiente	Mit der nächsten Tabelle verbinden
 Sencilla	Einfach
@@ -4270,6 +4268,30 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Neustart bei Inaktivität (s)
 escribe un tiempo entre 1 y {} segundos	geben Sie eine Zeit zwischen 1 und {} Sekunden ein
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Im Kioskmodus wechseln Klicks und Tasten die Folie nicht: nur die Zeiten und die Links. Esc beendet.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Was hier geändert wird, ändert sich im gesamten Text mit dieser Vorlage.
+Convertir tabla en texto…	Tabelle in Text umwandeln…
+Convertir texto en tabla…	Text in Tabelle umwandeln…
+Buscar solo en lo elegido (Alt+X)	Nur in der Auswahl suchen (Alt+X)
+Elegir todos	Alle auswählen
+No distinguir los acentos (Alt+Q)	Akzente ignorieren (Alt+Q)
+Ancho (cm o %; vacío: automático)	Breite (cm oder %; leer: automatisch)
+El ancho va del 1 al 100 %	Die Breite reicht von 1 bis 100 %
+Filas de título, que se repiten en cada página	Kopfzeilen, auf jeder Seite wiederholt
+Junto al párrafo siguiente	Beim nächsten Absatz halten
+Las filas de título van de 0 a 100	Die Kopfzeilen reichen von 0 bis 100
+Toda la tabla en una página, si cabe	Ganze Tabelle auf einer Seite, wenn sie passt
+Escribe la separación	Geben Sie das Trennzeichen ein
+La primera fila son los títulos	Die erste Zeile ist die Kopfzeile
+Otra separación	Anderes Trennzeichen
+Separación entre celdas	Trennzeichen zwischen Zellen
+Un párrafo por celda	Ein Absatz pro Zelle
+Repetir la primera fila en cada página	Erste Zeile auf jeder Seite wiederholen
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Die Überschriften der Ebene 1 sind nicht nummeriert: siehe „Überschriftennummerierung…“
+La etiqueta es una palabra o dos, sin número	Die Beschriftung besteht aus ein oder zwei Wörtern, ohne Nummer
+Otra etiqueta	Andere Beschriftung
+Entre el número y el texto	Zwischen Nummer und Text
+Número del capítulo delante, con	Kapitelnummer davor, mit
+(sin él)	(ohne)
 Abajo a la derecha	Unten rechts
 Abajo a la izquierda	Unten links
 Arriba a la derecha	Oben rechts

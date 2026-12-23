@@ -1104,6 +1104,8 @@ Ya hay un campo que se llama así	There is already a field with that name
 tiene un campo calculado en el sitio de una columna	it has a calculated field in the place of a column
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	pictures with rounded corners or another shape look rectangular in other programs
 las imágenes recortadas con una forma libre quedan rectangulares	pictures cut with a freehand shape become rectangular
+falta lo que separa las celdas	what separates the cells is missing
+los títulos de nivel 1 no están numerados	the level 1 headings are not numbered
 no se pudieron leer los estilos	the styles could not be read
 esa cadena ya tiene demasiados cuadros	that chain already has too many boxes
 Al documento le falta su contenido (content.xml).	The document lacks its content (content.xml).

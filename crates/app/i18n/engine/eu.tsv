@@ -1083,6 +1083,8 @@ Ya hay un campo que se llama así	Badago izen hori duen eremu bat
 tiene un campo calculado en el sitio de una columna	eremu kalkulatu bat du zutabe baten lekuan
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	ertz biribilduak edo beste forma bat duten irudiak laukizuzen ikusten dira beste programetan
 las imágenes recortadas con una forma libre quedan rectangulares	forma libre batekin moztutako irudiak laukizuzen geratzen dira
+falta lo que separa las celdas	gelaxkak bereizten dituena falta da
+los títulos de nivel 1 no están numerados	1. mailako izenburuak ez daude zenbakituta
 no se pudieron leer los estilos	ezin izan dira estiloak irakurri
 esa cadena ya tiene demasiados cuadros	kate horrek kutxa gehiegi ditu dagoeneko
 Al documento le falta su contenido (content.xml).	Dokumentuari edukia falta zaio (content.xml).

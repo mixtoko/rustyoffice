@@ -35,7 +35,7 @@ Jarri kurtsorea hitzaren atzean.
 Zenbakiak edo lekua aldatzeko:
 * Taula baten izenburuak errepikatu | goiburuko errenkada orri bakoitzean
 Jarri kurtsorea taulan.
-Markatu {}.
+Idatzi 1 hemen: {}.
 * Irudi bat testuz inguratu | testua egokitu, ainguraketa, diseinua
 Egin klik irudian eskuineko botoiarekin eta aukeratu {}.
 Aukeratu {} eta arrastatu irudia bere lekura.

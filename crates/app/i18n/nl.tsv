@@ -2113,7 +2113,6 @@ Opciones de separación silábica	Opties voor woordafbreking
 Zona de separación (cm)	Afbreekzone (cm)
 Opciones de separación silábica…	Opties voor woordafbreking…
 Actualizar fórmulas	Formules bijwerken
-Ancho (cm; vacío: automático)	Breedte (cm; leeg: automatisch)
 Dividir tabla	Tabel splitsen
 Formato del número	Getalopmaak
 Fórmula…	Formule…
@@ -2122,7 +2121,6 @@ Permitir que las filas se partan entre páginas	Rijen over pagina's laten splits
 Pon el cursor en una celda de una tabla	Plaats de cursor in een cel van een tabel
 Propiedades de la tabla	Tabeleigenschappen
 Propiedades de la tabla…	Tabeleigenschappen…
-Repetir la primera fila en cada página	Eerste rij op elke pagina herhalen
 Sangría desde la izquierda (cm)	Inspringing van links (cm)
 Unir con la tabla siguiente	Samenvoegen met volgende tabel
 Sencilla	Eenvoudig
@@ -4206,6 +4204,30 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Begint opnieuw bij inactiviteit (s)
 escribe un tiempo entre 1 y {} segundos	typ een tijd tussen 1 en {} seconden
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In de kioskmodus wisselen klikken en toetsen niet van dia: alleen de tijden en de koppelingen. Esc beëindigt.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Wat hier wordt gewijzigd, verandert in alle tekst met deze stijl.
+Convertir tabla en texto…	Tabel naar tekst converteren…
+Convertir texto en tabla…	Tekst naar tabel converteren…
+Buscar solo en lo elegido (Alt+X)	Alleen in de selectie zoeken (Alt+X)
+Elegir todos	Alles selecteren
+No distinguir los acentos (Alt+Q)	Accenten negeren (Alt+Q)
+Ancho (cm o %; vacío: automático)	Breedte (cm of %; leeg: automatisch)
+El ancho va del 1 al 100 %	De breedte loopt van 1 tot 100 %
+Filas de título, que se repiten en cada página	Kopregels, herhaald op elke pagina
+Junto al párrafo siguiente	Bij de volgende alinea houden
+Las filas de título van de 0 a 100	De kopregels lopen van 0 tot 100
+Toda la tabla en una página, si cabe	Hele tabel op één pagina, als die past
+Escribe la separación	Voer het scheidingsteken in
+La primera fila son los títulos	De eerste rij is de kopregel
+Otra separación	Ander scheidingsteken
+Separación entre celdas	Scheidingsteken tussen cellen
+Un párrafo por celda	Eén alinea per cel
+Repetir la primera fila en cada página	Eerste rij op elke pagina herhalen
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	De koppen van niveau 1 zijn niet genummerd: gebruik ‘Koppen nummeren…’
+La etiqueta es una palabra o dos, sin número	Het label is een woord of twee, zonder nummer
+Otra etiqueta	Ander label
+Entre el número y el texto	Tussen nummer en tekst
+Número del capítulo delante, con	Hoofdstuknummer ervoor, met
+(sin él)	(geen)
 Abajo a la derecha	Rechtsonder
 Abajo a la izquierda	Linksonder
 Arriba a la derecha	Rechtsboven

@@ -1734,10 +1734,12 @@ fn field_kind(instr: &str) -> Option<Field> {
         "STYLEREF" => {
             let w = ooxml::word_fields::words(instr);
             let level = w.get(1)?.parse().ok().filter(|n| (1..=9).contains(n))?;
-            if w.iter().skip(2).any(|x| x.starts_with('\\') && x != "\\*") {
-                return None;
+            let switches: Vec<&str> = w.iter().skip(2).filter(|x| x.starts_with('\\') && *x != "\\*").map(|x| x.as_str()).collect();
+            match switches[..] {
+                [] => Field::Chapter(level),
+                ["\\s"] => Field::ChapterNumber(level),
+                _ => return None,
             }
-            Field::Chapter(level)
         }
         "INFO" => return instr.trim_start().get(4..).map(str::trim_start).filter(|r| !r.get(..4).is_some_and(|n| n.eq_ignore_ascii_case("INFO"))).and_then(field_kind),
         "SUBJECT" => Field::Subject,
@@ -1747,7 +1749,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "NUMWORDS" => Field::Words,
         "MERGEFIELD" => Field::Merge(ooxml::word_fields::words(instr).into_iter().nth(1).filter(|n| !n.starts_with('\\') && !n.is_empty())?),
         "NEXT" => Field::Next,
-        "SEQ" => Field::Sequence(sequence_name(instr.split_whitespace().nth(1)?)?),
+        "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
             let (main, sub) = ooxml::word_fields::parse_xe(instr)?;

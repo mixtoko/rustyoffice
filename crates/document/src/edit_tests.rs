@@ -870,10 +870,10 @@ fn find_with_options() {
     use crate::edit::{find_with, Search};
     let t = "Casa casas CASA, casa";
     assert_eq!(find_with(t, "casa", Search::default()).len(), 4);
-    assert_eq!(find_with(t, "casa", Search { caps: true, word: false, regex: false }).len(), 2);
-    assert_eq!(find_with(t, "casa", Search { caps: false, word: true, regex: false }), [(0, 4), (11, 15), (17, 21)]);
+    assert_eq!(find_with(t, "casa", Search { caps: true, word: false, regex: false, ..Default::default() }).len(), 2);
+    assert_eq!(find_with(t, "casa", Search { caps: false, word: true, regex: false, ..Default::default() }), [(0, 4), (11, 15), (17, 21)]);
     let mut e = editor_with(&format!("{}{}", p("Casa casas casa"), p("casa")));
-    e.search = Search { caps: true, word: true, regex: false };
+    e.search = Search { caps: true, word: true, regex: false, ..Default::default() };
     let (n, _) = e.replace("casa", "piso", None, (e.start(), e.start())).unwrap();
     assert_eq!(n, 2);
     assert_eq!(texts(&e), ["Casa casas piso", "piso"]);
@@ -881,7 +881,7 @@ fn find_with_options() {
     e.undo(false).unwrap();
     assert_eq!(texts(&e), ["Casa casas casa", "casa"]);
     // With a regular expression each place gets its own replacement.
-    e.search = Search { caps: false, word: false, regex: true };
+    e.search = Search { caps: false, word: false, regex: true, ..Default::default() };
     let (n, _) = e.replace("(c)(asa)", "$2-$1", None, (e.start(), e.start())).unwrap();
     assert_eq!(n, 4);
     assert_eq!(texts(&e), ["asa-C asa-cs asa-c", "asa-c"]);

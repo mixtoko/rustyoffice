@@ -7,7 +7,7 @@ use document::edit::{Editor, Selection};
 
 mod ruler;
 mod dialog;
-mod styles;
+pub(super) mod styles;
 mod navigator;
 mod objects;
 mod page;

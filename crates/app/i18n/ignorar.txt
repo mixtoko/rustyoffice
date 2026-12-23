@@ -241,6 +241,8 @@ Mayús+
 Retroceso
 menú
 índice
+i ii iii
+I II III
 tabla sin padre
 CDATA sin cerrar
 comentario sin cerrar

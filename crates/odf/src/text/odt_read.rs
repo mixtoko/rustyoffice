@@ -1677,7 +1677,16 @@ impl<'a> Reader<'a> {
             "text:sequence" => match x.attr("text:name").and_then(super::docx_read::sequence_name) {
                 Some(n) => {
                     o.extend(self.pointed.sequence_mark(x));
-                    field(o, Field::Sequence(n), x, ctx)
+                    let format = x.attr("style:num-format").filter(|f| !f.is_empty()).map_or("decimal", super::looks::word_number);
+                    let text = x.text();
+                    let chapter = self.pointed.chapter_of(&n).and_then(|(l, c)| Some((l, c, text.rsplit_once(c)?)));
+                    let pc = || ctx.pc.clone();
+                    if let Some((level, c, (above, _))) = chapter {
+                        o.push(Ins::Field { field: Field::ChapterNumber(level), text: above.into(), pc: pc() });
+                        o.push(Ins::Text { t: c.to_string().into(), style: None, pc: pc() });
+                    }
+                    let own = chapter.map_or(text.as_str(), |c| c.2 .1).to_string();
+                    o.push(Ins::Field { field: Field::Sequence(Sequence { name: n, format, restart: chapter.map(|c| c.0) }), text: own, pc: pc() });
                 }
                 None => self.inline(x, ctx, o, spacing),
             },
@@ -2044,6 +2053,19 @@ impl<'a> Reader<'a> {
             let missing = r.columns.iter().filter(|c| **c <= 0.).count() as f32;
             let rest = (r.width.unwrap_or(useful) - given).max(missing * 20.) / missing.max(1.);
             r.columns.iter_mut().filter(|c| **c <= 0.).for_each(|c| *c = rest);
+        }
+        // Word has them in the paragraphs of each row.
+        let said = |k: &str, v: &str| ts.and_then(|p| p.attr(k)) == Some(v);
+        let (whole, next) = (said("style:may-break-between-rows", "false"), said("fo:keep-with-next", "always"));
+        if whole || next {
+            let n = r.rows.len();
+            for (_, f) in r.rows.iter_mut().enumerate().filter(|(i, _)| if i + 1 == n { next } else { whole }) {
+                for b in f.cells.iter_mut().filter_map(|c| c.blocks.first_mut()) {
+                    if let Block::P(p) = b {
+                        p.pp.keep_next = Some(true);
+                    }
+                }
+            }
         }
         // Word has no break before a table: it goes in the first paragraph of the table.
         if break_before {

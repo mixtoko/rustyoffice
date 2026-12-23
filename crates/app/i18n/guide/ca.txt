@@ -35,7 +35,7 @@ Posa el cursor darrere de la paraula.
 Per canviar els números o el lloc:
 * Repetir els títols d'una taula | capçalera de taula a cada pàgina
 Posa el cursor a la taula.
-Marca {}.
+Escriu 1 a {}.
 * Envoltar una imatge amb text | ajust de línia, ancoratge, disseny
 Prem la imatge amb el botó dret i tria {}.
 Tria {} i arrossega la imatge al seu lloc.
