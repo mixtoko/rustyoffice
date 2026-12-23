@@ -124,11 +124,11 @@ fn put_captions(v: &mut crate::ui::impress::SlidesView, pages: &mut [Page], show
     }
 }
 /// The slides that are printed, with the hidden ones or without them, and with their caption.
-pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, caption: bool, f: &mut Fonts) -> Slides {
+pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, caption: bool, paper: bool, f: &mut Fonts) -> Slides {
     let shown = if hidden { (0..v.num()).collect() } else { v.shown() };
     let notes = shown.iter().map(|&i| v.rich_notes_of(i)).collect();
     let mut notes_page = v.notes_page();
-    let mut pages = v.pages_of(&shown, f);
+    let mut pages = v.pages_of(&shown, paper, f);
     // Where the notes of a PDF go.
     for (p, i) in pages.iter_mut().zip(&shown) {
         p.balloons.extend(v.comments_of(*i).iter().enumerate().map(|(k, c)| layout::Balloon { x: c.at.0, y: c.at.1, h: 14., comment: k, data: Arc::new(document::Comment { author: c.author.clone(), date: c.date.clone(), text: c.text.clone(), ..Default::default() }) }));
@@ -148,7 +148,7 @@ impl App {
     pub(super) fn reread_slides(&mut self) {
         let Some(d) = self.imp.dialog.as_mut() else { return };
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == d.tab).map(|p| &mut p.view) else { return };
-        let s = slides(v, d.hidden, d.caption, &mut self.fonts);
+        let s = slides(v, d.hidden, d.caption, d.mode == super::print::Mode::Print, &mut self.fonts);
         (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages) as super::imposition::Pages), Arc::new(s.notes), Arc::new(s.topics), s.current);
         (d.numbers, d.notes_page, d.shows) = (s.numbers, s.notes_page, s.shows);
         d.redo();

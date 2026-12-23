@@ -440,11 +440,13 @@ fn the_label_of_a_vertical_connector_is_level() {
     let level = |v: &[Command]| v.iter().filter(|c| matches!(c, Command::Text { rotation, .. } if *rotation == 0.)).count();
     let mut fonts = render::Fonts::default();
     let q = vd(&mut b).editor.as_mut().unwrap().draw_shape(0, f.id, &mut fonts).unwrap().0;
-    assert!(level(&q) >= 2 && !q.iter().any(|c| matches!(c, Command::Text { rotation, .. } if *rotation != 0.)));
-    // On the right of the line, at its beginning.
+    // In one line: LibreOffice does not wrap it, however narrow the connector is.
+    assert!(level(&q) == 1 && !q.iter().any(|c| matches!(c, Command::Text { rotation, .. } if *rotation != 0.)));
+    // Centred on the line, at its beginning, as LibreOffice has the label of a connector.
     let h = f.text.as_ref().unwrap().checkpoints.clone();
-    let top = 4. * 72. / 2.54;
-    assert!(h[0].x > 6. * 72. / 2.54 && h[0].x < 6. * 72. / 2.54 + 12. && h[0].y > top && h[0].y < top + 12., "{h:?}");
+    let (line, top) = (6. * 72. / 2.54, 4. * 72. / 2.54);
+    let end = h.last().unwrap();
+    assert!(((h[0].x + end.x + end.x_of(end.end)) / 2. - line).abs() < 1. && h[0].x < line - 10. && h[0].y > top && h[0].y < top + 12., "{h:?}");
     // The cursor stands and goes where the click says; the selection shows.
     let last = h.last().unwrap();
     let at = vd(&mut b).pos_at(f.id, last.x + last.x_of(last.end) - 0.5, last.y + last.h / 2.);

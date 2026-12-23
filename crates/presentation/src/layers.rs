@@ -20,8 +20,22 @@ pub struct LayerState {
     pub scale: ooxml::drawing_scale::Scale,
     /// Without the redaction marks: the page that is redacted.
     pub(crate) no_marks: bool,
+    /// For the printer: with the shapes that are only for it, and without those only for the screen.
+    pub(crate) paper: bool,
+}
+/// What a shape says of where it is seen, when it is not everywhere: `screen` or `printer`.
+pub(crate) fn display_of(shape: &Node) -> Option<&str> {
+    odf_ext(shape)?.attr("display")
 }
 impl LayerState {
+    /// Whether the shape itself is hidden, whatever its layer is.
+    pub(crate) fn hides(&self, shape: &Node) -> bool {
+        match display_of(shape) {
+            Some("printer") if self.paper => false,
+            Some("screen") if self.paper => true,
+            _ => shape.children.first().and_then(|n| n.child("cNvPr")).is_some_and(|c| crate::is_true(c.attr("hidden"))),
+        }
+    }
     /// Whether the shape is drawn, and whether it can be edited.
     pub(crate) fn of(&self, shape: &Node) -> (bool, bool) {
         if self.no_marks && crate::redact::is_mark(shape) {

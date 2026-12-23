@@ -450,14 +450,14 @@ impl SlidesView {
         self.finished.insert(show, p);
     }
     /// The pages for the PDF and for printing: those of the slides in `shown`. Those of a drawing
-    /// carry the layers that are printed, not those that are seen.
-    pub fn every(&mut self, f: &mut Fonts) -> Vec<Page> {
+    /// carry the layers that are printed, not those that are seen. `paper`: they go to a printer.
+    pub fn every(&mut self, paper: bool, f: &mut Fonts) -> Vec<Page> {
         let shown = self.shown();
-        self.pages_of(&shown, f)
+        self.pages_of(&shown, paper, f)
     }
-    pub(super) fn pages_of(&mut self, slides: &[usize], f: &mut Fonts) -> Vec<Page> {
+    pub(super) fn pages_of(&mut self, slides: &[usize], paper: bool, f: &mut Fonts) -> Vec<Page> {
         let drawing = self.is_drawing();
-        slides.iter().copied().filter_map(|i| self.editor.as_mut().filter(|_| drawing).and_then(|e| e.printed(i, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
+        slides.iter().copied().filter_map(|i| self.editor.as_mut().filter(|_| drawing || paper).and_then(|e| e.printed(i, paper, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
     }
     /// The slides that are printed: hidden ones are left out, as LibreOffice does, unless all
     /// of them are hidden.
