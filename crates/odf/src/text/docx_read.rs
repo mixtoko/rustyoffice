@@ -79,6 +79,9 @@ struct L<'b, 'p> {
     chapters: HashMap<String, Option<u8>>,
     text_width: f32,
     even_pages: bool,
+    gutter_top: bool,
+    /// The link of the text being read.
+    in_link: Option<String>,
     /// The alphabetical index being read: whether it has letter headings, and its blocks.
     index: Option<Index>,
     /// An index closed in the paragraph being read.
@@ -135,6 +138,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         chapters: HashMap::new(),
         text_width: 451.,
         even_pages: false,
+        gutter_top: false,
+        in_link: None,
         index: None,
         closed_index: None,
         paint,
@@ -179,6 +184,15 @@ fn has_data(x: &ooxml::xml::Node) -> bool {
     some
 }
 
+/// The end of a link, which is not there if it has nothing inside.
+fn end_link(o: &mut Vec<Ins>) {
+    if matches!(o.last(), Some(Ins::LinkStart(_))) {
+        o.pop();
+    } else {
+        o.push(Ins::LinkEnd);
+    }
+}
+
 impl L<'_, '_> {
     fn xml(&mut self, n: &str) -> Option<E> {
         let b = self.q.part(n).ok()?;
@@ -217,9 +231,12 @@ impl L<'_, '_> {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));
         }
+        // Without settings, as our new documents, it is the mode of the Word before 2013.
+        (self.indent_of_text, self.doc.no_shrink) = (true, true);
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.mirrored = s.child("w:mirrorMargins").is_some_and(active);
+            self.gutter_top = s.child("w:gutterAtTop").is_some_and(active);
             self.doc.recording = s.child("w:trackRevisions").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
@@ -584,6 +601,10 @@ impl L<'_, '_> {
             p.header_dist = v("w:header", 36.);
             p.footer_dist = v("w:footer", 36.);
             p.gutter = v("w:gutter", 0.).min(p.width / 2.);
+            // ODF has it only on the side.
+            if self.gutter_top {
+                p.margin[0] += std::mem::take(&mut p.gutter);
+            }
         }
         if let Some(c) = s.child("w:cols") {
             p.columns = c.attr("w:num").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
@@ -815,6 +836,11 @@ impl L<'_, '_> {
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
+                let of = |names: [&str; 2], kind| {
+                    let x = names.iter().find_map(|n| m.child(n))?;
+                    Some(Box::new(Mark { kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
+                };
+                r.mark = of(["w:del", "w:moveFrom"], ChangeKind::Deleted).or_else(|| of(["w:ins", "w:moveTo"], ChangeKind::Insertion));
                 if m.child("w:rPrChange").is_some() {
                     self.doc.warn(FORMAT_CHANGES);
                 }
@@ -856,9 +882,11 @@ impl L<'_, '_> {
                     if let Some(a) = x.attr("w:anchor").filter(|a| !a.is_empty() && !d.contains('#')) {
                         d = format!("{d}#{a}");
                     }
-                    o.push(Ins::LinkStart(d));
+                    o.push(Ins::LinkStart(d.clone()));
+                    let outside = self.in_link.replace(d);
                     self.inline(x, o);
-                    o.push(Ins::LinkEnd);
+                    self.in_link = outside;
+                    end_link(o);
                 }
                 "w:fldSimple" => {
                     let instr = x.attr("w:instr").unwrap_or("");
@@ -1130,7 +1158,17 @@ impl L<'_, '_> {
                 }
                 "w:drawing" => {
                     if let Some(i) = self.drawing(x) {
+                        // Its own link, instead of that of the text around it.
+                        let own = x.elems().find_map(|f| f.path(&["wp:docPr", "a:hlinkClick"])).and_then(|h| h.attr("r:id")).and_then(|r| self.rels.get(r)).map(|r| r.target.clone()).filter(|t| !t.is_empty());
+                        let around = own.as_ref().and(self.in_link.clone());
+                        if around.is_some() {
+                            end_link(o);
+                        }
+                        let linked = own.is_some();
+                        o.extend(own.map(Ins::LinkStart));
                         o.push(i);
+                        o.extend(linked.then_some(Ins::LinkEnd));
+                        o.extend(around.map(Ins::LinkStart));
                     }
                 }
                 "w:pict" | "w:object" => {

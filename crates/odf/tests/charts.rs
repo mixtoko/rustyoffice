@@ -1,6 +1,6 @@
 //! Charts of every kind, with every option, in the three kinds of file: they come back the same
 //! from ODF and from LibreOffice (which is skipped if it is not installed).
-use ooxml::chart::{data, preset, Blanks, Chart, ErrorBars, ErrorSize, Grouping, Kind, LabelPos, Marker, Pos, Series, Symbol, Trend, TrendKind};
+use ooxml::chart::{data, preset, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Grouping, Kind, LabelPos, Marker, Marks, Pos, Series, Symbol, Ticks, Trend, TrendKind};
 use render::Fonts;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -27,6 +27,21 @@ fn samples() -> Vec<(String, Chart)> {
         (g.y.minor_grid, g.x.grid) = (true, true);
         g.legend = Some(Pos::Right);
     });
+    add("axes in detail", preset::SCATTER, &|g| {
+        (g.y.step, g.y.minor_step, g.y.marks, g.y.minor_marks, g.y.line) = (Some(2.), Some(0.5), Marks::Out, Marks::In, AxisLine::Color(0x112233));
+        (g.x.cross, g.x.marks, g.x.ticks, g.y.cross) = (Some(1.), Marks::Cross, Ticks::Low, Some(2.));
+    });
+    add("axes at the end", preset::COLUMNS, &|g| (g.y.at_end, g.y.ticks, g.x.marks, g.groups[0].overlap) = (true, Ticks::High, Marks::Out, 30));
+    add("trend and error in detail", preset::SCATTER, &|g| {
+        let s = g.series_mut().next().unwrap();
+        s.trends = vec![Trend { name: Some("Mine".into()), backward: 0.5, forward: 1., intercept: Some(1.), color: Some(0x334455), ..Trend::new(TrendKind::Linear) }];
+        s.errors = vec![ErrorBars { horizontal: true, plus: true, minus: false, cap: true, size: ErrorSize::Fixed(0.25), color: Some(0x556677) }];
+    });
+    add("separator", preset::PIE, &|g| {
+        let s = g.series_mut().next().unwrap();
+        (s.labels.value, s.labels.category, s.labels.separator) = (true, true, Some(", ".into()));
+    });
+    add("hidden cells too", preset::COLUMNS, &|g| g.hidden_cells = true);
     add("logarithm and reversed", preset::COLUMNS, &|g| (g.y.log, g.x.reversed) = (Some(10.), true));
     add("hidden axis", preset::COLUMNS, &|g| (g.y.hidden, g.y.grid) = (true, false));
     add("labels", preset::COLUMNS, &|g| {
@@ -84,7 +99,7 @@ fn renumbered(g: &Chart) -> data::Table {
 
 /// What has to stay, one line for each thing.
 fn view(g: &Chart) -> Vec<String> {
-    let mut v = vec![format!("title {:?}", g.shown_title()), format!("legend {:?}", g.legend)];
+    let mut v = vec![format!("title {:?}", g.shown_title()), format!("legend {:?} hidden cells {}", g.legend, g.hidden_cells)];
     let round = |x: Option<f64>| x.map(|x| (x * 1e6).round() / 1e6);
     let axes = !g.groups.iter().any(|q| q.kind.is_round());
     if axes {
@@ -93,17 +108,27 @@ fn view(g: &Chart) -> Vec<String> {
             a.push(("y2", &g.y2));
         }
         for (n, a) in a {
+            if !a.hidden {
+                v.push(format!("{n}: texts {:?} end {} cross {:?} marks {:?} {:?} minor {:?}", a.ticks, a.at_end && n != "y2", a.cross.filter(|c| *c != 0.), a.marks, a.minor_marks, round(a.minor_step)));
+                // Without one, in ODF it is that grey.
+                if let AxisLine::Color(c) = Some(a.line).filter(|l| !matches!(l, AxisLine::Color(0xB3B3B3 | 0x8B8B8B))).unwrap_or_default() {
+                    v.push(format!("{n}: line {c:06X}"));
+                }
+            }
             v.push(format!("{n}: title {:?} min {:?} max {:?} step {:?} log {} reversed {} hidden {} grid {} {}", a.title, round(a.min), round(a.max), round(a.step), a.log.is_some(), a.reversed, a.hidden, a.grid, a.minor_grid));
         }
     }
     for q in &g.groups {
-        v.push(format!("group {:?} {:?} secondary {} angle {}", q.kind, q.grouping, q.secondary, if q.kind.is_round() { q.angle.round() } else { 0. }));
+        v.push(format!("group {:?} {:?} overlap {} secondary {} angle {}", q.kind, q.grouping, if matches!(q.kind, Kind::Bars { .. }) { q.overlap } else { 0 }, q.secondary, if q.kind.is_round() { q.angle.round() } else { 0. }));
         for s in &q.series {
             let xs = if q.kind.is_xy() { format!("{:?}", s.xs) } else { format!("{:?}", s.categories) };
             v.push(format!("  {} {:?} {xs} {:?}", s.name, s.values, if q.kind == Kind::Bubbles { &s.sizes[..] } else { &[] }));
             v.push(format!("  labels {} {} {} smooth {}", s.labels.value, s.labels.percent, s.labels.category, s.smooth));
-            v.extend(s.trends.iter().map(|t| format!("  trend {:?} {} {}", t.kind, t.equation, t.r2)));
-            v.extend(s.errors.iter().map(|e| format!("  error {:?} {} {}", e.size, e.plus, e.minus)));
+            if s.labels.value && s.labels.category {
+                v.push(format!("  separator {:?}", s.labels.separator));
+            }
+            v.extend(s.trends.iter().map(|t| format!("  trend {:?} {} {} {:?} {} {} {:?} {:?}", t.kind, t.equation, t.r2, t.name, t.backward, t.forward, t.intercept, t.color)));
+            v.extend(s.errors.iter().map(|e| format!("  error {:?} {} {} {}", e.size, e.horizontal, e.plus, e.minus)));
             v.push(format!("  marker {:?} apart {:?} {:?}", mark(q.markers, s), s.explosion, s.point_explosion));
         }
     }
@@ -283,7 +308,11 @@ fn libreoffice_and_back() {
                 let b = convert(&dir, filter, p);
                 let b = if k == 1 { (f.from_odf)(&b) } else { b };
                 // Writer writes the lows of a stock chart before the highs, each with its name.
-                let known = |chart: &str, a: &str, b: &str| (chart == "stock" || chart == "candles") && n == "docx" && k == 0 && a.trim()[..1].contains(['A', 'B']) && b.trim()[..1].contains(['A', 'B']);
+                let known = |chart: &str, a: &str, b: &str| (chart == "stock" || chart == "candles") && n == "docx" && k == 0 && a.trim()[..1].contains(['A', 'B']) && b.trim()[..1].contains(['A', 'B'])
+                    // It writes the automatic step of the small marks as a number.
+                    || a.contains(" minor None") && a.split(" minor ").next() == b.split(" minor ").next()
+                    // And the automatic colour of a trend line.
+                    || a.contains(" trend ") && a.strip_suffix("None").is_some_and(|a| b.starts_with(a));
                 compare(&format!("{n} to {}", [f.ext, f.odf][k]), &v, &(f.read)(b), &known, &mut bad);
             }
         }

@@ -338,7 +338,8 @@ impl WordView {
         let x = self.origin(page_idx).0 + at[0] * k;
         let height = self.area[3] as f64;
         if y < self.y + 8. {
-            self.scroll_to(true, y - 30.);
+            // From the first lines, all the top of the document: its header is there.
+            self.scroll_to(true, if y + h > height - 8. { y - 30. } else { 0. });
         } else if y + h > self.y + height - 8. {
             self.scroll_to(true, y + h - height + 30.);
         }
@@ -552,7 +553,8 @@ impl WordView {
                 CharFormat::Font(s) => c.font = s.as_str().into(),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
-                CharFormat::Clear | CharFormat::Language(_) => {}
+                CharFormat::Language(l) => c.lang = if l.is_empty() { document::lang::UNSPECIFIED } else { document::lang::number(l) },
+                CharFormat::Clear => {}
             }
         }
         Some(c)
@@ -578,7 +580,8 @@ impl WordView {
                     (Align::Justified, _) => 3,
                 },
                 rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
-                list: p.mark.as_ref().filter(|_| p.prop.num.is_some()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
+                // The headings of LibreOffice are in a list whose marker is nothing.
+                list: p.mark.as_ref().filter(|m| p.prop.num.is_some() && !m.text.trim().is_empty()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
                 paragraph: Some(p.prop.style.clone()),
                 ..Default::default()
             })

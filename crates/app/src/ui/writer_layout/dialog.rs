@@ -61,6 +61,7 @@ pub(super) enum Target {
     /// A text to mark in the whole document.
     Redact,
     AltText(u32),
+    ObjectLink(u32),
     Size(u32, f32),
     Clip(u32),
     Border(u32),

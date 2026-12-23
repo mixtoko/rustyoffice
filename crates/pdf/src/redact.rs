@@ -20,6 +20,7 @@ mod tests;
 pub use letters::{find, Found};
 pub use pictures::{said, Pictures};
 
+use ooxml::light_sort::LightSort as _;
 use document::redact::Secrets;
 use layout::Page;
 use letters::{box_of, Ink};
@@ -177,7 +178,7 @@ fn tidy(p: &Page, v: &[Area]) -> Vec<Area> {
     if o.len() > MAX_AREAS {
         return vec![all];
     }
-    o.sort_by(|a, b| a.iter().zip(b).map(|(a, b)| a.total_cmp(b)).find(|c| c.is_ne()).unwrap_or(std::cmp::Ordering::Equal));
+    o.light_sort_by(|a, b| a.iter().zip(b).map(|(a, b)| a.total_cmp(b)).find(|c| c.is_ne()).unwrap_or(std::cmp::Ordering::Equal));
     o.dedup();
     o
 }

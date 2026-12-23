@@ -13,7 +13,7 @@ mod letter_case;
 pub use letter_case::LetterCase;
 mod brush;
 mod lists;
-pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels};
+pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels, MarkLook};
 pub use brush::Brush;
 mod compare;
 mod comments;
@@ -2741,7 +2741,14 @@ impl Editor {
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml");
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/{name}{n}.xml"), x.into_bytes(), kind, &mime).map_err(err)?;
         self.load_part(&format!("{dir}/{name}{n}.xml"));
+        let first = self.doc.sections.get(self.section_of(sel.1.p)).is_some_and(|s| (if footer { &s.footers } else { &s.headers }).iter().all(Option::is_none));
         self.in_section(sel, |e, s| {
+            // LibreOffice writes a distance of zero if there is none: the new one would be at the
+            // very edge of the paper, where printers do not reach.
+            if let Some(m) = s.child_mut("pgMar").filter(|m| first && m.attr(kind).as_deref() == Some("0")) {
+                let margin = m.attr(if footer { "bottom" } else { "top" }).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).abs();
+                m.set_attr(&format!("{}:{kind}", e.pre), &(margin / 2).min(708).to_string());
+            }
             let which = format!("{kind}Reference");
             s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
             let x = e.xml(&format!("<w:{which} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{rel}\"/>"));

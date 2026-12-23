@@ -291,7 +291,7 @@ impl Painter {
             let k = op(t.alpha);
             // The thinnest strokes get lighter instead of thinner.
             let g2 = t.thickness.max(1.);
-            let v = crate::figure::stroke_outline(&g.contours, g2, t.dash);
+            let v = crate::figure::stroke_outline(&g.contours, g2, t);
             let c: Vec<&[(f32, f32)]> = v.iter().map(|c| &c[..]).collect();
             l.cover_flat(&c, true, t.color, k);
         }
