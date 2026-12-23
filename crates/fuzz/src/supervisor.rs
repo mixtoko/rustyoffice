@@ -121,7 +121,7 @@ struct Options {
     check_seeds: bool,
 }
 
-const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB] [--heavy-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile picture clipboard odf embedded pdf signatures, and typing if built with --features typing";
+const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB] [--heavy-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile picture clipboard odf embedded pdf redact signatures, and typing and convert if built with --features typing";
 
 fn options() -> Result<Options, String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -241,7 +241,7 @@ fn replay(o: &Options) -> ExitCode {
         let base = LIVE.load(Relaxed);
         let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| r.run(o.target, &b)));
         let took = t.elapsed();
-        let hidden = o.target.name() == "typing" && PANIC.lock().is_ok_and(|p| p.is_some());
+        let hidden = matches!(o.target.name(), "typing" | "convert") && PANIC.lock().is_ok_and(|p| p.is_some());
         match res {
             Ok(ok) if !hidden => println!("{}: {} in {took:.1?}, peak heap {} MB", p.display(), if ok { "read" } else { "rejected" }, (PEAK.load(Relaxed) - base) >> 20),
             _ => {
@@ -382,7 +382,7 @@ fn child(o: &Options) -> ExitCode {
             println!("fuzz: HEAVY target={name} seed={seed} iteration={it}: {} MB of heap for {} KB of input; input {}", used >> 20, input.len() >> 10, saved.display());
         }
         // The app lives through a panic in one of its threads: nobody sees it, but it is one.
-        let hidden = o.target.name() == "typing" && PANIC.lock().is_ok_and(|p| p.is_some());
+        let hidden = matches!(o.target.name(), "typing" | "convert") && PANIC.lock().is_ok_and(|p| p.is_some());
         match res {
             Ok(true) if !hidden => {
                 accepted += 1;

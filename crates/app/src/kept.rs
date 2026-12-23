@@ -16,8 +16,9 @@ struct Kept {
 static ALL: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
 /// Files remembered: more than the tabs anybody has.
 const MOST: usize = 64;
-/// A file that is read faster than this is just read again.
-const SLOW: Duration = Duration::from_millis(80);
+/// A file that is read faster than this is just read again. (In the fuzzer, whose files are small,
+/// none is.)
+const SLOW: Duration = Duration::from_millis(if cfg!(feature = "typing") { 0 } else { 80 });
 /// Bigger translations are not worth the memory.
 const LARGE: usize = 256 << 20;
 
