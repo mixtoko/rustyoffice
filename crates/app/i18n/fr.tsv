@@ -4817,3 +4817,11 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Elle ne p
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Seuls les documents OpenDocument gardent des versions : enregistrez d'abord celui-ci en .odt, .ods, .odp ou .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Seules les {} premières sont affichées ; les autres restent dans le fichier
 ¿Borrar la versión del {}?	Supprimer la version du {} ?
+La sección «{}» tiene contraseña	La section « {} » a un mot de passe
+Contraseña de la sección «{}»	Mot de passe de la section « {} »
+Con contraseña	Avec un mot de passe
+Esta contraseña es de un tipo que no se conoce: quítala con el programa que la puso	Ce mot de passe est d'un type inconnu : retirez-le avec le programme qui l'a mis
+Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	Il est demandé pour modifier la section ou retirer sa protection. Il ne chiffre pas le texte.
+En un DOCX solo la pide este programa.	Dans un DOCX, seul ce programme le demande.
+un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX n'a pas de place pour le mot de passe d'une section protégée : seul ce programme le demande
+la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	le mot de passe d'une feuille ou de la structure du classeur est d'un type qu'Excel ne comprend pas : la protection s'y retire sans lui

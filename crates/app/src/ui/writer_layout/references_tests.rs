@@ -209,7 +209,7 @@ fn named_sections_from_their_dialog() {
     set(&mut b, 0, "Resumen");
     tick(&mut b, 1);
     accept(&mut b);
-    assert_eq!(names(&mut b), [document::NamedSection { name: "Resumen".into(), hidden: false, protected: true }]);
+    assert_eq!(names(&mut b), [document::NamedSection { name: "Resumen".into(), hidden: false, protected: true, key: None }]);
     let before = vw(&mut b).with_editor(|e| e.start().p).unwrap();
     b.app.edit_word(|e, s| e.write((e.start(), e.start()), "x", &[]).or(Ok(s)));
     assert_eq!(vw(&mut b).with_editor(|e| e.paragraph(before).unwrap().text()).unwrap(), "Uno");
@@ -217,7 +217,7 @@ fn named_sections_from_their_dialog() {
     b.app.writer_layout_cmd(Am::NamedSections);
     b.paint();
     b.app.writer_layout_cmd(Am::Accept);
-    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 4));
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 5));
     set(&mut b, 0, " ");
     b.app.writer_layout_cmd(Am::Accept);
     assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
@@ -229,9 +229,57 @@ fn named_sections_from_their_dialog() {
     b.app.make(Action::Undo);
     b.app.writer_layout_cmd(Am::NamedSections);
     b.app.writer_layout_cmd(Am::Accept);
-    tick(&mut b, 3);
+    tick(&mut b, 4);
     accept(&mut b);
     assert!(names(&mut b).is_empty());
+}
+#[test]
+fn password_of_a_named_section() {
+    let mut b = bench("Uno");
+    let section = |b: &mut Bench| vw(b).with_editor(|e| e.named_sections()).unwrap().remove(0);
+    let title = |b: &Bench| b.app.dialog.as_ref();
+    b.app.writer_layout_cmd(Am::NamedSections);
+    b.paint();
+    set(&mut b, 0, "Resumen");
+    tick(&mut b, 3);
+    b.app.writer_layout_cmd(Am::Accept);
+    // Typed twice, and the same.
+    assert!(b.app.writer_layout.dialog.is_none() && title(&b).is_some());
+    let fill = |b: &mut Bench, v: &[(u8, &str)]| {
+        for (id, t) in v {
+            b.app.dialog.as_mut().unwrap().set(*id, t);
+        }
+        b.app.make(Action::Dialog(crate::ui::dialog::Act::Accept));
+    };
+    fill(&mut b, &[(1, "")]);
+    fill(&mut b, &[(1, "clavé"), (2, "clave")]);
+    assert!(title(&b).is_some() && vw(&mut b).with_editor(|e| e.named_sections()).unwrap().is_empty());
+    fill(&mut b, &[(1, "clavé"), (2, "clavé")]);
+    assert!(title(&b).is_none());
+    let s = section(&mut b);
+    assert!(s.protected && s.key.as_ref().unwrap().opens("clavé") == Some(true));
+    // Changing it asks for it.
+    let open = |b: &mut Bench, with: &str| {
+        b.app.writer_layout_cmd(Am::NamedSections);
+        b.paint();
+        b.app.writer_layout_cmd(Am::Accept);
+        assert!(b.app.writer_layout.dialog.is_none() && title(b).is_some());
+        fill(b, &[(1, "mala")]);
+        assert!(b.app.writer_layout.dialog.is_none() && title(b).is_some());
+        fill(b, &[(1, with)]);
+        assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 5) && title(b).is_none());
+    };
+    open(&mut b, "clavé");
+    set(&mut b, 0, "Otra");
+    accept(&mut b);
+    let t = section(&mut b);
+    assert!(t.name == "Otra" && t.key == s.key);
+    // Without protection there is no password.
+    open(&mut b, "clavé");
+    tick(&mut b, 1);
+    accept(&mut b);
+    let t = section(&mut b);
+    assert!(!t.protected && t.key.is_none());
 }
 #[test]
 fn turned_page_columns_notes_and_shapes() {

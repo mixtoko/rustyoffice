@@ -73,6 +73,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   click, each with its tolerance, by another colour or by nothing, seeing how it is left.
 - **Versions of a document** (File > Versions…) in OpenDocument files, as in LibreOffice: one is saved with a comment, opened as a new document
   or deleted. **Those a file brings are kept when it is saved**; until now they were lost.
+- **RustyWriter: protected sections with a password** (Insert > Named Sections…), as in LibreOffice: it is asked for before the section is
+  changed. Those of an ODT, that were lost, are asked for and kept. A DOCX has no place for it, and there only this suite asks for it.
+- Saving an ODS as XLSX says it when the password of a sheet or of the workbook is of a kind that Excel does not understand.
 
 ## [0.6.0-alpha] - 2026-12-23
 
