@@ -1716,6 +1716,9 @@ impl Editor {
         #[cfg(test)]
         (self.reread_alone = false);
         let had_number = p.paragraphs.first().and_then(|(_, n)| self.paragraph(n.id)).is_some_and(|p| p.prop.num.is_some());
+        // A comment of several paragraphs that is left without text is shown in another of them.
+        let with = |e: &Editor| p.paragraphs.first().filter(|x| !closed(&x.1) || e.doc.spans.contains_key(&x.1.id)).and_then(|x| Some(commented(e.paragraph(x.1.id)?).join(" ")));
+        let comments = with(self);
         let before = std::mem::replace(&mut self.change, Change::All);
         let n = self.tree.root.to_node();
         let x = self.parsed_parts();
@@ -1755,7 +1758,7 @@ impl Editor {
         }
         self.order = self.ids.iter().enumerate().map(|(i, p)| (*p, i)).collect();
         // Everything was read again, but only one block may need laying out.
-        if let (true, [(old, new)]) = (single, &p.paragraphs[..]) {
+        if let (true, [(old, new)]) = (single && comments == with(self), &p.paragraphs[..]) {
             if let Some((s, b)) = self.only_block(old, new, had_number) {
                 #[cfg(debug_assertions)]
                 assert!(
