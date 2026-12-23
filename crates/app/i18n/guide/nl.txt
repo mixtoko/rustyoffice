@@ -36,9 +36,16 @@ Om de nummers of de plaats te veranderen:
 * De koppen van een tabel herhalen | veldnamenrij op elke pagina
 Zet de cursor in de tabel.
 Typ 1 bij {}.
+* Tekst omzetten in een tabel | converteren, tabs, in cellen splitsen
+Selecteer de tekst.
+Geef bij {} aan wat de cellen scheidt.
 * Tekst om een afbeelding laten lopen | tekstterugloop, omloop, anker
 Klik met rechts op de afbeelding en kies {}.
 Kies {} en sleep de afbeelding naar haar plaats.
+* Een bijschrift bij een afbeelding zetten | figuren nummeren, lijst met afbeeldingen
+Klik op de afbeelding.
+Kies het label en typ de tekst: het nummer komt er vanzelf bij.
+Kies {} voor een lijst van allemaal.
 * Plakken zonder kleuren of lettertypen | directe opmaak wissen, tekst zonder opmaak
 Als het al geplakt is, selecteer het dan.
 * Gegevens zwart maken voor verzending | redigeren, anonimiseren
@@ -86,6 +93,9 @@ Ga naar de lijst.
 * De formules beveiligen | cellen vergrendelen, bladwachtwoord
 Selecteer de cellen die wel veranderd mogen worden.
 Vink bij {} de optie {} uit.
+* Meerdere objecten tegelijk verplaatsen | afbeeldingen, grafieken, groeperen, uitlijnen
+Sleep een kader om ze heen.
+Om ze altijd bij elkaar te houden:
 = impress
 * Notities voor de spreker schrijven | sprekersnotities, notitiepagina
 Typ onder de dia.
@@ -147,6 +157,11 @@ Sleep om te meten.
 * Nauwkeurig plaatsen | raster, hulplijnen, positie en grootte
 * Vormen samenvoegen of uitsnijden | verenigen, aftrekken, doorsnede
 Selecteer er twee en kies {} of {}.
+= writer impress
+* Een rekenblad invoegen | ingesloten object, OLE, Excel
+Vul het in en sla het op: het document toont wat je hebt getypt.
+Dubbelklik erop om het later te wijzigen.
+Om er een in te voegen die je al hebt:
 = writer calc impress draw
 * Als PDF opslaan | exporteren, PDF/A
 Kies de pagina's en druk op {}.

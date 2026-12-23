@@ -64,8 +64,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.
 - New shapes, pictures, charts, tables and sheets get their name in the language of the interface, and so do the messages and lists
-  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles. Errors in a formula are
-  explained in it too, and not always in English.
+  that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles.
+  Errors in a formula are explained in it too, and not always in English.
+- Four more topics in the user guide: a caption for a picture, text into a table, a spreadsheet inside a text or a slide, and moving
+  several objects of a sheet together. The dialogs with lists fit in narrower windows.
 ### Fixed
 - **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
   open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
