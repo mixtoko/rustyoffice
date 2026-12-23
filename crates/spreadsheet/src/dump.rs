@@ -151,16 +151,23 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
     let mut d = String::new();
     if let Some(t) = before {
         let mut col = 0;
+        // The first one of a cell that is twice, in a broken file, is the one that was read.
+        let mut written: Vec<u32> = vec![];
         for x in children(t.inside)? {
             if x.local() != "c" {
                 d.push_str(x.all(t.inside));
                 continue;
             }
             let c = x.attr("r").and_then(cell_ref).map_or(col, |r| r.1);
+            if c < col && written.contains(&c) {
+                continue;
+            }
             col = c + 1;
             while let Some((n, q)) = changes.next_if(|n| n.0 < c) {
+                written.push(n);
                 cell(&mut d, l, h, pre, (f, n), q, k.dynamic, None)?;
             }
+            written.push(c);
             match changes.next_if(|n| n.0 == c) {
                 Some((_, q)) => cell(&mut d, l, h, pre, (f, c), q, k.dynamic, Some(&x))?,
                 // Without its reference it would be in the column after the cell before, which may change.

@@ -314,3 +314,23 @@ fn cells_without_the_format_of_their_column() {
     let again = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
     assert_eq!(styles(&again), [1, 0, 1]);
 }
+
+/// A file that repeats a cell is read whole each time, and the copy of a sheet takes a name that can be
+/// given even if its own cannot.
+#[test]
+fn broken_files_too() {
+    let twice = "<c r=\"B2\"><v>8</v></c>".repeat(9);
+    let (mut l, mut e) = with(&format!("<row r=\"1\"><c r=\"A1\"><f>SUM(B1:B3)</f><v>8</v></c></row><row r=\"2\">{twice}</row><row r=\"4\"><c r=\"B4\"><v>1</v></c></row>"), "");
+    let part = e.workbook_part.clone();
+    let s = String::from_utf8(e.package.part(&part).unwrap()).unwrap().replace("name=\"H\"", "name=\"'[a]:*?/\\\"");
+    e.package.set(&part, s.into_bytes());
+    e.insert(&mut l, 0, Axis2::Rows, 1, 2).unwrap();
+    e.insert(&mut l, 0, Axis2::Columns, 0, 1).unwrap();
+    e.insert(&mut l, 0, Axis2::Rows, 1, -1).unwrap();
+    e.copy_sheet(&mut l, 0).unwrap();
+    assert_eq!(l.sheets[1].name, "a (2)");
+    // Once empty, none of them is left.
+    e.write(&mut l, 0, vec![(2, 2, String::new())]).unwrap();
+    e.bytes(&l).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 0, 1), "0");
+}

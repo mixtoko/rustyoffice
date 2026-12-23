@@ -74,6 +74,10 @@ pub(crate) fn can(l: &Workbook, i: usize, own: bool, op: &Op, s: &str) -> bool {
     if h.truncated || own && op.moves() && !h.data_tables.is_empty() {
         return false;
     }
+    // A cell twice, or out of its place, is only in a broken file.
+    if !h.rows.is_sorted_by(|a, b| a.num < b.num) || (0..h.rows.len()).any(|r| !h.row_range(r).is_sorted_by(|a, b| a.col < b.col)) {
+        return false;
+    }
     let mut last = None;
     for (_, _, t) in &h.formulas {
         if let Formula::Shared(k) = t {
