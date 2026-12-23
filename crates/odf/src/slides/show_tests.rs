@@ -26,6 +26,33 @@ fn show_settings_survive_odp_both_ways() {
     assert_eq!(g.show_settings(), s2);
 }
 
+/// LibreOffice says of every presentation whether the pointer stays; by default it does not.
+#[test]
+fn the_pointer_of_libreoffice_hides_only_when_it_is_still() {
+    use super::super::draw_tests::{part, saved_by};
+    let odp = |p| {
+        let mut e = Editor::blank();
+        e.set_show_settings(&ShowSettings { pointer: p, ..Default::default() }).unwrap();
+        from_pptx(&e.bytes().unwrap()).unwrap().bytes
+    };
+    let moving = odp(Pointer::Moving);
+    let ours = "<presentation:settings presentation:mouse-visible=\"false\"/>";
+    let read = |b: &[u8]| Editor::new(to_pptx(b).unwrap().bytes).unwrap().show_settings().pointer;
+    let yes = ours.replace("false", "true");
+    let lo = "LibreOffice/26.8.3.1$Linux_X86_64 LibreOffice_project/680$Build-1";
+    assert_eq!(read(&saved_by(&moving, lo, ours, ours)), Pointer::Moving);
+    assert_eq!(read(&saved_by(&moving, lo, ours, &yes)), Pointer::Always);
+    // Ours said that it is seen before there was a choice.
+    assert_eq!(read(&saved_by(&moving, "RustyOffice/0.4.4", ours, &yes)), Pointer::Moving);
+    for p in [Pointer::Moving, Pointer::Always, Pointer::Never] {
+        let b = odp(p);
+        assert!(part(&b, "content.xml").contains(&format!("presentation:mouse-visible=\"{}\"", p == Pointer::Always)));
+        assert_eq!(read(&b), p);
+        // Also when LibreOffice kept what it does not know.
+        assert_eq!(read(&saved_by(&b, lo, "", "")), p);
+    }
+}
+
 #[test]
 fn new_transitions_survive_odp() {
     use presentation::transition::{Direction, Kind, Transition};

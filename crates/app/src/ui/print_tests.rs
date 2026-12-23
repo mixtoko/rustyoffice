@@ -292,9 +292,11 @@ fn slides_with_comments_and_a_first_view() {
     let Some(WindowCommand::SaveAs { id, .. }) = key(&mut b, Key::Enter, false, None) else { panic!("asks for the file") };
     let out = d.join("a.pdf");
     let asked = crate::outside::ASKED.load(Relaxed);
+    // Another tab is making its own at the same time.
+    b.app.imp.show_it.push(u64::MAX);
     b.app.handle_event(Event::Save(id, Some(out.clone())));
     until(&mut b, |a| a.tabs[0].conversion.is_none());
-    assert!(crate::outside::ASKED.load(Relaxed) > asked && b.app.imp.show_it.is_none());
+    assert!(crate::outside::ASKED.load(Relaxed) > asked && b.app.imp.show_it == [u64::MAX]);
     let t = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
     assert!(t.contains(&hex("Ana: Falta la fuente")) && t.contains("/V25<<") && t.contains("/Fit]"));
     // What the view was is remembered; the page and the watermark are of each document.

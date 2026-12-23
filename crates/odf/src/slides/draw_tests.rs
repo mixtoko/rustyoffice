@@ -25,6 +25,29 @@ pub(super) fn part(b: &[u8], n: &str) -> String {
     z.by_name(n).unwrap().read_to_string(&mut s).unwrap();
     s
 }
+/// The same file as if `generator` had saved it, with `from` in its content changed to `to`.
+pub(super) fn saved_by(b: &[u8], generator: &str, from: &str, to: &str) -> Vec<u8> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let o = zip::write::SimpleFileOptions::default();
+    for k in 0..z.len() {
+        let mut f = z.by_index(k).unwrap();
+        let (n, mut v) = (f.name().to_string(), vec![]);
+        f.read_to_end(&mut v).unwrap();
+        if n == "content.xml" {
+            let s = String::from_utf8(v).unwrap();
+            assert!(s.contains(from), "{from}: {s}");
+            v = s.replace(from, to).into_bytes();
+        }
+        if n != "meta.xml" {
+            w.start_file(n, o).unwrap();
+            w.write_all(&v).unwrap();
+        }
+    }
+    w.start_file("meta.xml", o).unwrap();
+    write!(w, r#"{HEADER}<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"><office:meta><meta:generator>{generator}</meta:generator></office:meta></office:document-meta>"#).unwrap();
+    w.finish().unwrap().into_inner()
+}
 /// ODG to PPTX and back to ODG.
 pub(super) fn round_trip(b: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let pptx = to_pptx(b).unwrap().bytes;
@@ -122,16 +145,25 @@ fn how_a_dimension_line_is_written_survives() {
     let auto = |n: &str, more: &str| format!(r##"<style:style style:name="{n}" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" {more}/></style:style>"##);
     let line = |n: &str, y: u8| format!(r#"<draw:measure draw:name="{n}" draw:style-name="{n}" svg:x1="2cm" svg:y1="{y}cm" svg:x2="8cm" svg:y2="{y}cm"><text:p/></draw:measure>"#);
     let styles = auto("a", r#"draw:unit="cm" draw:show-unit="true" draw:decimal-places="2""#) + &auto("b", r#"draw:unit="mm" draw:show-unit="false" draw:decimal-places="0" draw:measure-vertical-align="center" draw:line-distance="-1cm""#) + &auto("c", "");
-    let (pptx, back) = round_trip(&odg("", "", &styles, &(line("a", 3) + &line("b", 6) + &line("c", 9))));
+    let b = odg("", "", &styles, &(line("a", 3) + &line("b", 6) + &line("c", 9)));
+    let (pptx, back) = round_trip(&b);
     let slide = part(&pptx, "ppt/slides/slide1.xml");
     assert!(slide.contains("prst=\"line\"") && !slide.contains("bentConnector"), "straight, not an elbow: {slide}");
-    for m in ["measure=\"1\"", "measure=\"0 mm 0 1 -28.346\"", "measure=\"2 - 0 0 22.677\""] {
+    for m in ["measure=\"2 - 1 0 22.677\"", "measure=\"0 mm 0 1 -28.346\"", "measure=\"2 - 0 0 22.677\""] {
         assert!(slide.contains(m), "{m}: {slide}");
     }
     let c = part(&back, "content.xml");
-    for s in ["draw:line-distance=\"0cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\""] {
+    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\""] {
         assert!(c.contains(s), "{s}: {c}");
     }
+    assert!(!c.contains("draw:line-distance=\"0cm\""), "{c}");
+    // Of one that does not say how far it is, who saved it decides: ours drew it over the points.
+    let first = |g: &str| {
+        let slide = part(&to_pptx(&saved_by(&b, g, "", "")).unwrap().bytes, "ppt/slides/slide1.xml");
+        slide.split("measure=\"").nth(1).unwrap().split('"').next().unwrap().to_string()
+    };
+    assert_eq!(first("LibreOffice/26.8.3.1$Linux_X86_64 LibreOffice_project/680$Build-1"), "2 - 1 0 22.677");
+    assert_eq!((first("RustyOffice/0.4.4"), first("RustyOffice")), ("1".into(), "1".into()));
 }
 
 #[test]

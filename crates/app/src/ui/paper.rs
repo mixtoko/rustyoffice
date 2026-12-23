@@ -130,7 +130,8 @@ impl App {
         (p.conversion, p.note, p.pdf) = (Some(c.clone()), None, true);
         p.printing = matches!(t.target, Target::Printer(..));
         let (id, file, redacted) = (p.id, p.title.clone(), t.redacted.clone());
-        self.imp.show_it = t.show_it.then_some(id);
+        self.imp.show_it.retain(|i| *i != id);
+        self.imp.show_it.extend(t.show_it.then_some(id));
         let thread = move || {
             let prints = matches!(t.target, Target::Visor);
             let to_lp = matches!(t.target, Target::Printer(..));
@@ -200,10 +201,10 @@ impl App {
             }
         }
         // It is said where it is all the same, also when there is nothing to open it with.
-        if let (Ok((f, _)), true) = (&r, !prints && self.imp.show_it == Some(id)) {
+        if let (Ok((f, _)), true) = (&r, !prints && self.imp.show_it.contains(&id)) {
             let _ = crate::outside::open(f.as_os_str());
         }
-        self.imp.show_it = self.imp.show_it.filter(|i| *i != id);
+        self.imp.show_it.retain(|i| *i != id);
         let signed = self.signing.exported(id);
         let redacted = self.redaction_done(id);
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return None };

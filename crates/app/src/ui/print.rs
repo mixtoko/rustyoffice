@@ -259,8 +259,8 @@ pub(super) struct State {
     pub waiting: Option<super::printing::Waiting>,
     /// The copy of a form that was just saved, to open it.
     pub form_copy: Option<PathBuf>,
-    /// The tab whose PDF is opened once it is made.
-    pub show_it: Option<u64>,
+    /// The tabs whose PDF is opened once it is made.
+    pub show_it: Vec<u64>,
     next: u64,
     remembered: Option<Kept>,
     /// The last printer used.

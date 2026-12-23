@@ -107,8 +107,8 @@ pub fn pptx_show_pr(s: &Show, n: usize) -> String {
     format!("<p:showPr{}{} showNarration=\"1\">{}{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" }, s.kiosk.map_or("<p:present/>".into(), |ms| format!("<p:kiosk restart=\"{ms}\"/>")))
 }
 
-/// From `office:presentation`, whose pages are named `names` in order.
-pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
+/// From `office:presentation`, whose pages are named `names` in order. `ours`: saved by RustyOffice.
+pub fn from_odp(pres: &El, names: &[Option<&str>], ours: bool) -> Show {
     let mut s = Show::default();
     let Some(c) = pres.child("presentation:settings") else { return s };
     let page = |n: &str| names.iter().position(|x| *x == Some(n));
@@ -117,7 +117,10 @@ pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
     s.pause = c.attr("presentation:pause").and_then(super::read_odp::duration_ms).map_or(0, |ms| ms.div_ceil(1000).min(MAX_PAUSE));
     s.manual = c.attr("presentation:force-manual") == Some("true");
     s.no_click = c.attr("presentation:transition-on-click") == Some("disabled");
-    s.pointer = if c.attr("presentation:mouse-visible") == Some("false") { Some("never") } else { c.attr("ro:pointer").and_then(pointer) };
+    // LibreOffice says `false`, as it does by default, of one that hides when it is still. Ours
+    // said `true` of that same one before there was a choice.
+    let always = c.attr("presentation:mouse-visible") == Some("true") && !ours;
+    s.pointer = c.attr("ro:pointer").and_then(pointer).or(always.then_some("always"));
     s.start = c.attr("presentation:start-page").and_then(page).filter(|k| *k > 0);
     for x in c.all_items("presentation:show").take(MAX_SHOWS) {
         let slides = x.attr("presentation:pages").unwrap_or("").split(',').filter_map(|n| page(n.trim())).take(MAX_SLIDES).collect();
@@ -129,9 +132,9 @@ pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
 
 /// `presentation:settings`, with each page named by `name`.
 pub fn to_odp(s: &Show, name: &dyn Fn(usize) -> Option<String>) -> String {
-    let mut a = format!(" presentation:mouse-visible=\"{}\"", s.pointer != Some("never"));
-    if s.pointer == Some("always") {
-        a += " ro:pointer=\"always\"";
+    let mut a = format!(" presentation:mouse-visible=\"{}\"", s.pointer == Some("always"));
+    if let Some(p) = s.pointer {
+        let _ = write!(a, " ro:pointer=\"{p}\"");
     }
     if s.no_click {
         a += " presentation:transition-on-click=\"disabled\"";
