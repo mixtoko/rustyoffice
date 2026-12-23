@@ -6,6 +6,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
+- **Typing in the header of a long document no longer jumps to another page.**
 
 ## [0.5.0-alpha] - 2026-12-23
 
