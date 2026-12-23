@@ -16,6 +16,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
+- A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
+- Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
+- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
 - A slide show with thousands of effects at once no longer hangs.
 - Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
 - **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
