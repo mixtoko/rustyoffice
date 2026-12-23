@@ -1,7 +1,7 @@
 //! What a document keeps under a name (user fields, properties of its own) and the text that
 //! depends on a condition, between Word and OpenDocument.
 use super::dom::{xml_escape, E, H};
-use super::model::{Doc, Field, Ins, MergeSource};
+use super::model::{Doc, Field, Ins};
 use ooxml::condition::{self, Condition, Mark};
 use ooxml::custom::{self, Kind, Property, Variable};
 use ooxml::xml::Node;

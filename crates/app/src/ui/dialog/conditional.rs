@@ -146,7 +146,10 @@ fn describe(d: &Definition) -> String {
         "duplicateValues" => "Valores duplicados".into(),
         "uniqueValues" => "Valores únicos".into(),
         "top10" => format!("{} {}{}", crate::lang::tr(if d.bottom { "Inferiores" } else { "Superiores" }), d.range, if d.pct { " %" } else { "" }),
-        "aboveAverage" => trf!("{}{} de la media", crate::lang::tr(if d.same { "Igual o " } else { "" }), crate::lang::tr(if d.over { "por encima" } else { "por debajo" })),
+        "aboveAverage" => {
+            let t = trf!("{}{} de la media", crate::lang::tr(if d.same { "Igual o " } else { "" }), crate::lang::tr(if d.over { "por encima" } else { "por debajo" }));
+            if d.deviations > 0 { format!("{t} ({} {} σ)", if d.over { '+' } else { '−' }, d.deviations) } else { t }
+        }
         "containsBlanks" | "notContainsBlanks" | "containsErrors" | "notContainsErrors" => trf!("Celdas {}", query(&EMPTY, &d.kind)),
         "expression" => trf!("Fórmula: {}", f(0)),
         "colorScale" => trf!("Escala de {} colores", d.colors.len().max(2)),

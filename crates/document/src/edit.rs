@@ -1526,6 +1526,10 @@ impl Editor {
     pub fn in_story(&self, p: u32) -> bool {
         self.groups.get(&p).is_some_and(|g| *g > self.doc.notes.len() as u32)
     }
+    /// Whether two paragraphs are of the same text: the body, or one note, header or footer.
+    pub fn same_text(&self, a: u32, b: u32) -> bool {
+        self.groups.get(&a) == self.groups.get(&b)
+    }
     pub fn logical(&self, id: u32) -> String {
         self.paragraph(id).map(Paragraph::logical).unwrap_or_default()
     }
@@ -2355,7 +2359,10 @@ impl Editor {
                 e.set_paragraph(pp, i, x);
             }
             if only.is_none() {
-                end = (e.start(), e.start());
+                // The cursor stays where it was; in a paragraph that is shorter now, at its end.
+                let (q, t) = (end.1, e.logical(end.1.p));
+                let i = (0..=(q.i as usize).min(t.len())).rev().find(|i| t.is_char_boundary(*i)).unwrap_or(0);
+                end = (TextPos { i: i as u32, ..q }, TextPos { i: i as u32, ..q });
             }
             Ok(end)
         })?;

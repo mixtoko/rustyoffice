@@ -244,3 +244,79 @@ fn text_made_to_fit_keeps_its_scale() {
     let s = shape("", RECT, "", "<a:r><a:t>a</a:t></a:r>").replace("<a:bodyPr/>", "<a:bodyPr><a:normAutofit fontScale=\"70000\" lnSpcReduction=\"20000\"/></a:bodyPr>");
     kept(&s, &["ro:font-scale=\"70\" ro:line-reduction=\"20\""], &["<a:normAutofit fontScale=\"70000\" lnSpcReduction=\"20000\"/>"]);
 }
+
+#[test]
+fn a_gradient_from_the_centre_keeps_its_shape() {
+    let f = |path: &str| format!(r#"{RECT}<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst><a:path path="{path}"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path></a:gradFill>"#);
+    kept(&shape("", &f("rect"), "", ""), &["draw:style=\"rectangular\""], &["<a:path path=\"rect\">"]);
+    kept(&shape("", &f("circle"), "", ""), &["draw:style=\"radial\""], &["<a:path path=\"circle\">"]);
+}
+
+/// The start colour of an axial gradient is the one in the middle, and its border is outside.
+#[test]
+fn an_axial_gradient_starts_in_the_middle() {
+    let o = super::from_pptx(&deck(&shape("", &format!(r#"{RECT}<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="AA0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000AA"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill>"#), "", ""))).unwrap().bytes;
+    let o = relayout(&o, &|_, x| match (x.find("<loext:gradient-stop"), x.find("</draw:gradient>")) {
+        (Some(a), Some(b)) if a < b => (x[..a].to_string() + &x[b..]).replace("draw:style=\"linear\" draw:start", "draw:style=\"axial\" draw:start").replace("draw:border=\"0%\"", "draw:border=\"20%\""),
+        _ => x,
+    });
+    let p = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
+    let stops: Vec<&str> = p.split("<a:gs pos=\"").skip(1).map(|t| &t[..t.find("\"/>").unwrap()]).collect();
+    assert_eq!(stops, ["10000\"><a:srgbClr val=\"0000AA", "50000\"><a:srgbClr val=\"AA0000", "50000\"><a:srgbClr val=\"AA0000", "90000\"><a:srgbClr val=\"0000AA"]);
+}
+
+#[test]
+fn a_caption_keeps_what_it_points_at() {
+    let o = super::from_pptx(&deck(&shape("", RECT, "", ""))).unwrap().bytes;
+    let caption = r#"<draw:caption svg:x="5cm" svg:y="5cm" svg:width="4cm" svg:height="2cm" draw:caption-point-x="-2cm" draw:caption-point-y="1cm"><text:p>Here</text:p></draw:caption></draw:page>"#;
+    let o = relayout(&o, &|n, x| if n == "content.xml" { x.replacen("</draw:page>", caption, 1) } else { x });
+    let p = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(p.contains(r#"<a:prstGeom prst="borderCallout1"><a:avLst><a:gd name="adj1" fmla="val 50000"/><a:gd name="adj2" fmla="val 0"/><a:gd name="adj3" fmla="val 50000"/><a:gd name="adj4" fmla="val -50000"/>"#), "{p}");
+}
+
+/// What a link does that no other format has is said, and playing a video is not lost.
+#[test]
+fn actions_that_are_lost_are_said() {
+    let lost = |cnv: &str| {
+        let s = shape("", RECT, "", "").replace("name=\"S\"/>", &format!("name=\"S\">{cnv}</p:cNvPr>"));
+        super::from_pptx(&deck(&s)).unwrap().warnings.iter().any(|w| w.contains("acciones de los enlaces"))
+    };
+    assert!(lost(r#"<a:hlinkClick r:id="" action="ppaction://macro?name=Go"/>"#));
+    assert!(lost(r#"<a:hlinkHover r:id="" action="ppaction://hlinkshowjump?jump=nextslide"/>"#));
+    assert!(!lost(r#"<a:hlinkClick r:id="" action="ppaction://hlinkshowjump?jump=nextslide"/>"#));
+    assert!(!lost(r#"<a:hlinkClick r:id="" action="ppaction://media"/>"#));
+}
+
+/// The notes keep their text; what is drawn around it is said to be lost.
+#[test]
+fn shapes_on_the_notes_are_said() {
+    let o = super::from_pptx(&deck(&shape("", RECT, "", ""))).unwrap().bytes;
+    let lost = |more: &str| {
+        let o = relayout(&o, &|n, x| if n == "content.xml" { x.replacen("</presentation:notes>", &format!("{more}</presentation:notes>"), 1) } else { x });
+        super::to_pptx(&o).unwrap().warnings.iter().any(|w| w.contains("páginas de notas"))
+    };
+    assert_eq!((lost(""), lost("<draw:custom-shape/>")), (false, true));
+}
+
+#[test]
+fn what_the_presentation_says_of_itself_comes_back() {
+    const CORE: &str = r#"<cp:coreProperties xmlns:cp="c" xmlns:dc="d" xmlns:dcterms="t"><dc:title>T &amp; t</dc:title><dc:subject>S</dc:subject><dc:creator>A</dc:creator><cp:keywords>one, two</cp:keywords><dc:description>D</dc:description><cp:lastModifiedBy>B</cp:lastModifiedBy><cp:category>C</cp:category><dcterms:created>2026-01-02T03:04:05Z</dcterms:created></cp:coreProperties>"#;
+    let b = relayout(&deck(""), &|n, x| if n == "docProps/core.xml" { CORE.into() } else { x });
+    let o = super::from_pptx(&b).unwrap().bytes;
+    assert!(part(&o, "meta.xml").contains("<meta:keyword>two</meta:keyword>"));
+    let c = part(&super::to_pptx(&o).unwrap().bytes, "docProps/core.xml");
+    for x in ["<dc:title>T &amp; t<", "<dc:creator>A<", "<dc:subject>S<", ">one, two<", ">D<", ">B<", ">C<", "2026-01-02T03:04:05Z<"] {
+        assert!(c.contains(x), "{x} did not come back: {c}");
+    }
+}
+
+/// PowerPoint names in the build list the shapes with text that are animated whole.
+#[test]
+fn animated_text_is_in_the_build_list() {
+    let mut e = presentation::edit::Editor::new(deck(&letters("<a:rPr/>"))).unwrap();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1.last().unwrap().id;
+    e.set_effect(0, &[id], Some((presentation::animation::Effect::Fade, false))).unwrap();
+    let p = part(&super::to_pptx(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes, "ppt/slides/slide1.xml");
+    let id = p.split("spid=\"").nth(1).unwrap().split('"').next().unwrap();
+    assert!(p.contains(&format!("<p:bldLst><p:bldP spid=\"{id}\" grpId=\"0\" animBg=\"1\"/></p:bldLst>")), "{p}");
+}

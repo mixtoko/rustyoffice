@@ -33,7 +33,7 @@ const MAX_POINTS: usize = 60_000;
 
 /// Records contours as it goes, with curves already flattened into straight lines.
 #[derive(Default)]
-struct Pen {
+pub(crate) struct Pen {
     v: Vec<(Vec<Point>, bool)>,
     n: usize,
     /// Curves are kept as they are (`GeomPath::curves`) instead of flattened.
@@ -41,16 +41,16 @@ struct Pen {
     curves: Vec<(usize, usize)>,
 }
 impl Pen {
-    fn new(exact: bool) -> Pen {
+    pub(crate) fn new(exact: bool) -> Pen {
         Pen { exact, ..Default::default() }
     }
     fn pos(&self) -> Point {
         self.v.last().and_then(|c| c.0.last()).copied().unwrap_or((0., 0.))
     }
-    fn move_to(&mut self, x: f32, y: f32) {
+    pub(crate) fn move_to(&mut self, x: f32, y: f32) {
         self.v.push((vec![(x, y)], false));
     }
-    fn line(&mut self, x: f32, y: f32) {
+    pub(crate) fn line(&mut self, x: f32, y: f32) {
         self.n += 1;
         if self.n > MAX_POINTS || !x.is_finite() || !y.is_finite() {
             return;
@@ -65,7 +65,7 @@ impl Pen {
             None => self.move_to(x, y),
         }
     }
-    fn cubic(&mut self, a: Point, b: Point, c: Point) {
+    pub(crate) fn cubic(&mut self, a: Point, b: Point, c: Point) {
         if self.exact {
             if self.n + 3 > MAX_POINTS || ![a, b, c].iter().all(|p| p.0.is_finite() && p.1.is_finite()) {
                 return;
@@ -91,10 +91,15 @@ impl Pen {
         }
     }
     /// Arc from the current position. Angles in radians, clockwise.
-    fn arc(&mut self, rx: f32, ry: f32, from: f32, rotation: f32) {
+    pub(crate) fn arc(&mut self, rx: f32, ry: f32, from: f32, rotation: f32) {
+        self.arc_scaled((rx, ry), (1., 1.), from, rotation);
+    }
+    /// One of a path with its own size, that is stretched afterwards: the angles are those before.
+    pub(crate) fn arc_scaled(&mut self, (rx, ry): Point, by: Point, from: f32, rotation: f32) {
         // Office angles are the visible ones, not those of the ellipse parameter.
         let real = |a: f32| if rx == 0. || ry == 0. { a } else { let v = (a.sin() * rx).atan2(a.cos() * ry); v + ((a - v) / TAU).round() * TAU };
         let (a, b) = (real(from), real(from + rotation));
+        let (rx, ry) = (rx * by.0, ry * by.1);
         let (x, y) = self.pos();
         let (cx, cy) = (x - rx * a.cos(), y - ry * a.sin());
         if self.exact {
@@ -115,7 +120,12 @@ impl Pen {
             self.line(cx + rx * t.cos(), cy + ry * t.sin());
         }
     }
-    fn close(&mut self) {
+    pub(crate) fn quad(&mut self, a: Point, b: Point) {
+        let o = self.pos();
+        let t = |x: Point, y: Point| (x.0 + (y.0 - x.0) * 2. / 3., x.1 + (y.1 - x.1) * 2. / 3.);
+        self.cubic(t(o, a), t(b, a), b);
+    }
+    pub(crate) fn close(&mut self) {
         if let Some(c) = self.v.last_mut() {
             c.1 = true;
         }
@@ -149,7 +159,7 @@ impl Pen {
         }
         self.close();
     }
-    fn end(self, fill: bool, line: bool) -> GeomPath {
+    pub(crate) fn end(self, fill: bool, line: bool) -> GeomPath {
         GeomPath { contours: self.v, fill, line, curves: self.curves, shade: 0. }
     }
     /// A face of the shape, over its fill. Not when its points are edited: they are those of the outline.
@@ -158,10 +168,10 @@ impl Pen {
     }
 }
 /// The shades Office gives to the faces of its shapes (`lighten`, `lightenLess`, `darkenLess` and `darken`).
-const LIGHTER: f32 = 0.4;
-const LESS_LIGHT: f32 = 0.2;
-const LESS_DARK: f32 = -0.2;
-const DARKER: f32 = -0.4;
+pub(crate) const LIGHTER: f32 = 0.4;
+pub(crate) const LESS_LIGHT: f32 = 0.2;
+pub(crate) const LESS_DARK: f32 = -0.2;
+pub(crate) const DARKER: f32 = -0.4;
 
 fn regular(p: &mut Pen, w: f32, h: f32, n: usize, depth: Option<f32>) {
     let k = if depth.is_some() { n * 2 } else { n };
@@ -489,9 +499,9 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             p.poly(&[(m, cy - d - g), (w - m, cy - d - g), (w - m, cy - d), (m, cy - d)]);
             p.poly(&[(m, cy + d), (w - m, cy + d), (w - m, cy + d + g), (m, cy + d + g)]);
         }
-        "wedgeRectCallout" | "wedgeRoundRectCallout" | "wedgeEllipseCallout" | "cloudCallout" => {
+        "wedgeRectCallout" | "wedgeRoundRectCallout" | "wedgeEllipseCallout" => {
             let (px, py) = (cx + w * a("adj1", -20833.), cy + h * a("adj2", 62500.));
-            if matches!(name, "wedgeEllipseCallout" | "cloudCallout") {
+            if name == "wedgeEllipseCallout" {
                 let t = ((py - cy) * cx).atan2((px - cx) * cy);
                 let d = 11f32.to_radians();
                 let e = |t: f32| (cx + cx * t.cos(), cy + cy * t.sin());
@@ -821,14 +831,14 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             p.cubic((cx, 0.), (w, cy), (w, h));
             return Some(vec![p.end(false, true)]);
         }
-        "curvedConnector3" | "curvedConnector4" | "curvedConnector5" => {
+        "curvedConnector3" => {
             let x = w * a1(50000.);
             p.move_to(0., 0.);
             p.cubic((x * 0.5, 0.), (x, h / 4.), (x, cy));
             p.cubic((x, h * 0.75), ((x + w) / 2., h), (w, h));
             return Some(vec![p.end(false, true)]);
         }
-        _ => return None,
+        _ => return crate::presets::paths(name, aj, w, h, exact),
     }
     Some(vec![p.end(true, true)])
 }
@@ -872,6 +882,34 @@ pub fn sized_guides(g: &Node, w: f32, h: f32) -> HashMap<String, f64> {
 pub fn guide_value(v: &HashMap<String, f64>, t: &str) -> f64 {
     t.parse::<f64>().ok().or_else(|| v.get(t).copied()).filter(|x| x.is_finite()).unwrap_or(0.)
 }
+/// The result of one of the operations of the guides.
+pub(crate) fn formula(op: &str, x: f64, y: f64, z: f64) -> f64 {
+    let rad = |a: f64| (a / 60_000.).to_radians();
+    let r = match op {
+        "*/" => if z == 0. { 0. } else { x * y / z },
+        "+-" => x + y - z,
+        "+/" => if z == 0. { 0. } else { (x + y) / z },
+        "?:" => if x > 0. { y } else { z },
+        "abs" => x.abs(),
+        "at2" => y.atan2(x).to_degrees() * 60_000.,
+        "cat2" => x * z.atan2(y).cos(),
+        "sat2" => x * z.atan2(y).sin(),
+        "cos" => x * rad(y).cos(),
+        "sin" => x * rad(y).sin(),
+        "tan" => x * rad(y).tan(),
+        "max" => x.max(y),
+        "min" => x.min(y),
+        "mod" => (x * x + y * y + z * z).sqrt(),
+        "pin" => y.max(x).min(z),
+        "sqrt" => x.max(0.).sqrt(),
+        _ => x,
+    };
+    if r.is_finite() { r } else { 0. }
+}
+/// An angle of a guide in radians, a whole turn at most.
+pub(crate) fn turn(a: f64) -> f32 {
+    (a / 60_000.).to_radians().clamp(-std::f64::consts::TAU, std::f64::consts::TAU) as f32
+}
 /// Every guide of a geometry, its adjust values replaced by those `aj` gives.
 pub(crate) fn guides(g: &Node, w: f32, h: f32, aj: &dyn Fn(&str) -> Option<f64>) -> HashMap<String, f64> {
     let mut v: HashMap<String, f64> = HashMap::new();
@@ -902,27 +940,7 @@ pub(crate) fn guides(g: &Node, w: f32, h: f32, aj: &dyn Fn(&str) -> Option<f64>)
             let op = t.next().unwrap_or("");
             let a: Vec<f64> = t.map(|x| val(&v, x)).collect();
             let (x, y, z) = (a.first().copied().unwrap_or(0.), a.get(1).copied().unwrap_or(0.), a.get(2).copied().unwrap_or(0.));
-            let rad = |a: f64| (a / 60_000.).to_radians();
-            let r = match op {
-                "*/" => if z == 0. { 0. } else { x * y / z },
-                "+-" => x + y - z,
-                "+/" => if z == 0. { 0. } else { (x + y) / z },
-                "?:" => if x > 0. { y } else { z },
-                "abs" => x.abs(),
-                "at2" => y.atan2(x).to_degrees() * 60_000.,
-                "cat2" => x * z.atan2(y).cos(),
-                "sat2" => x * z.atan2(y).sin(),
-                "cos" => x * rad(y).cos(),
-                "sin" => x * rad(y).sin(),
-                "tan" => x * rad(y).tan(),
-                "max" => x.max(y),
-                "min" => x.min(y),
-                "mod" => (x * x + y * y + z * z).sqrt(),
-                "pin" => y.max(x).min(z),
-                "sqrt" => x.max(0.).sqrt(),
-                _ => x,
-            };
-            v.insert(n.into(), if r.is_finite() { r } else { 0. });
+            v.insert(n.into(), formula(op, x, y, z));
         }
     }
     v
@@ -942,15 +960,10 @@ pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>, w: f32, h: f32, exact: b
                 ("moveTo", [a]) => p.move_to(a.0, a.1),
                 ("lnTo", [a]) => p.line(a.0, a.1),
                 ("cubicBezTo", [a, b, c]) => p.cubic(*a, *b, *c),
-                ("quadBezTo", [a, b]) => {
-                    let o = p.pos();
-                    let t = |x: Point, y: Point| (x.0 + (y.0 - x.0) * 2. / 3., x.1 + (y.1 - x.1) * 2. / 3.);
-                    p.cubic(t(o, *a), t(*b, *a), *b);
-                }
+                ("quadBezTo", [a, b]) => p.quad(*a, *b),
                 ("arcTo", _) => {
                     let n = |k: &str| val(v, m.attr(k).unwrap_or("0"));
-                    let r = |k: &str| (n(k) / 60_000.).to_radians() as f32;
-                    p.arc((n("wR") * ex) as f32, (n("hR") * ey) as f32, r("stAng"), r("swAng").clamp(-TAU, TAU));
+                    p.arc_scaled((n("wR") as f32, n("hR") as f32), (ex as f32, ey as f32), turn(n("stAng")), turn(n("swAng")));
                 }
                 ("close", _) => p.close(),
                 _ => {}

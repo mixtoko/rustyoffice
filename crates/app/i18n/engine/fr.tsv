@@ -1055,6 +1055,10 @@ algunas transiciones se cambian por un fundido	certaines transitions sont rempla
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	certains effets sont perdus (reflets, biseaux, ombres internes ou images en deux tons)
 las líneas diagonales de las celdas se pierden	les lignes diagonales des cellules sont perdues
 hay imágenes que no se muestran: entre todas ocupan demasiado	certaines images ne sont pas affichées : ensemble, elles sont trop volumineuses
+las animaciones no se leen	les animations ne sont pas lues
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	certaines actions des liens sont perdues (au survol de la souris, macros, programmes ou diaporamas personnalisés)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les motifs et les dégradés des cellules sont enregistrés en ODS comme une couleur unie.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icônes choisies une à une dans une mise en forme conditionnelle sont enregistrées en ODS comme celles de leur jeu.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Les plages autorisées d'une feuille protégée ne sont pas enregistrées en ODS.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ce qui est permis dans une feuille protégée n'est enregistré en ODS qu'en partie : ni le tri, ni la mise en forme, ni les plages autorisées.
+las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues

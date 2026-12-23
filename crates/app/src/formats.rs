@@ -543,7 +543,7 @@ mod macro_tests {
             assert!(lost.is_empty(), "{ext}: {lost:?}");
             testdir::package::check(ext, &b);
             // The properties are written after them.
-            let b = crate::props::set_in_odf(b, &Default::default()).unwrap();
+            let b = ooxml::properties::set_in_odf(b, &Default::default()).unwrap();
             assert!(ooxml::archive(&b).unwrap().by_name("Basic/Standard/Module1.xml").is_ok());
             let mut q = Package::from_bytes(b.clone()).unwrap();
             assert_eq!(q.part("Basic/Standard/Module1.xml").unwrap(), MODULE);

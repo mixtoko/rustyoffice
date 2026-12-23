@@ -68,10 +68,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.guides = super::guides::from_pptx(&pres.node);
     l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
-    if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
-        l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
-        l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
-    }
+    let (core, own) = (l.z.read("docProps/core.xml"), l.z.read(ooxml::custom::PART));
+    l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), own.as_deref());
     let (ids, sizes): (Vec<String>, Vec<_>) = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| Some((pres.rels.get(s.rel("id")?)?.target.clone(), super::page_sizes::from_pptx(s)))).take(5000).unzip();
     l.slide_parts = ids.clone();
     l.table_styles = l.of_kind(&pres, "tableStyles");
@@ -312,7 +310,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
                     ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
                 };
-                Fill::Gradient(Gradient { stops, angle, radial, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
+                Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
                 let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;
@@ -564,6 +562,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(n) = self.of_kind(&s, "notesSlide") {
             let cn = Layers { slide: Some(n.clone()), layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
             if let Some(a) = n.node.path(&["cSld", "spTree"]) {
+                if a.children.iter().any(|s| ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"].iter().any(|k| s.is(k)) && placeholder_of(s).is_none()) {
+                    self.p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
+                }
                 for sp in a.all_items("sp").filter(|sp| placeholder_of(sp).is_some_and(|m| m.2 == "body")) {
                     if let Some(tx) = sp.child("txBody") {
                         let b = self.body(tx, &cn, None, false, None, &[]);
@@ -656,6 +657,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.look = super::look::from_pptx(s, nv, &c.theme);
         if super::look::loses(s) {
             self.p.warnings.insert("algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)".into());
+        }
+        if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
+            self.lost_action();
         }
         f.click = cnv.and_then(|n| n.child("hlinkClick")).and_then(|h| self.link(&part.rels, h));
         self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
@@ -975,7 +979,11 @@ impl<'z, 'b> Reader<'z, 'b> {
             for r in &p.children {
                 match &*r.name {
                     "r" => {
-                        let mut l = self.letter(r.child("rPr"), c, r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| self.link(&c.slide.as_ref()?.rels, h)));
+                        let click = r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| self.link(&c.slide.as_ref()?.rels, h));
+                        let mut l = self.letter(r.child("rPr"), c, click);
+                        if r.child("rPr").is_some_and(|x| x.child("hlinkMouseOver").is_some()) {
+                            self.lost_action();
+                        }
                         if l.link.is_some() {
                             l.color = l.color.or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
                             l.underline = l.underline.or(Some(Under::SIMPLE));
@@ -1021,8 +1029,16 @@ impl<'z, 'b> Reader<'z, 'b> {
         cu
     }
 
-    fn link(&self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
-        super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part))
+    fn link(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
+        let link = super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part));
+        // That of a video plays it.
+        if link.is_none() && !matches!(h.attr("action"), Some("ppaction://media" | "ppaction://noaction")) {
+            self.lost_action();
+        }
+        link
+    }
+    fn lost_action(&mut self) {
+        self.p.warnings.insert("algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)".into());
     }
 
     fn ppr(&mut self, p: &Node, c: &Layers) -> Paragraph {

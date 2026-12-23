@@ -84,15 +84,23 @@ fn odt(d: &Doc) -> String {
     }
     o
 }
-/// The data of a workbook, which are those of a text document.
-#[derive(Default)]
+/// The data of a workbook or a presentation, which are those of a text document.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Data(Doc);
 const CORE_TYPE: &str = "application/vnd.openxmlformats-package.core-properties+xml";
 const CORE_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
 impl Data {
     pub fn of_package(q: &mut ooxml::Package) -> Data {
-        let mut d = Doc { properties: ooxml::custom::read(q), ..Default::default() };
-        if let Some(c) = q.part("docProps/core.xml").ok().and_then(|b| super::dom::read(&b).ok()) {
+        let own = ooxml::custom::read(q);
+        Data::of_core(q.part("docProps/core.xml").ok().as_deref(), own)
+    }
+    /// From `docProps/core.xml` and `docProps/custom.xml`.
+    pub fn of_parts(core: Option<&[u8]>, own: Option<&[u8]>) -> Data {
+        Data::of_core(core, own.and_then(|b| ooxml::xml::Node::read(b).ok()).map(|n| ooxml::custom::from_node(&n)).unwrap_or_default())
+    }
+    fn of_core(core: Option<&[u8]>, properties: Vec<ooxml::custom::Property>) -> Data {
+        let mut d = Doc { properties, ..Default::default() };
+        if let Some(c) = core.and_then(|b| super::dom::read(b).ok()) {
             read_core(&c, &mut d);
         }
         Data(d)
