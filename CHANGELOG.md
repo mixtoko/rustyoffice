@@ -28,6 +28,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Formulas whose range grows or shrinks with the rows or columns that are inserted or removed, or that lose a cell, show their new
   result even if what came or went was blank: `INDEX`, or a sum with a cell that no longer exists, kept the old one.
 - A cell without a format in a column or a row that has one stays without it, and such a sheet can be saved after sorting it.
+- Broken files that repeat a cell, or with an array that has no result, can be saved after changing them, and a sheet whose name has
+  characters that are not allowed can be copied: RustyCalc hung.
+- Printing the whole workbook says that each sheet has its own scale instead of showing that of the first one.
+- `SUMPRODUCT`, `INDEX`, `VLOOKUP`, `COUNTIF` and the like over several sheets (`Jan:Dec!A1:A9`) are an error, as in LibreOffice.
 
 ### In every app
 - **Embedded objects** are kept in ODT, ODP and ODG too, and from one format to another. Opening a document does not wait for the
@@ -64,6 +68,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
   results (the `…` button of the bar).
 - Standard filter: "is empty" and "is not empty".
+- What does not fit in the sheet when a web page is pasted, and the values of a validation list past the first 500, are said.
 
 ## [0.5.1-alpha] - 2026-12-23
 
