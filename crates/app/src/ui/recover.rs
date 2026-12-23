@@ -814,7 +814,7 @@ mod tests {
     fn a_new_workbook_recovered_keeps_its_name() {
         let d = folder("nombre");
         let mut former = Store::with_pid(d.clone(), dead(), 1);
-        for (id, title) in [(1, "Libro 1"), (2, "Libro 1")] {
+        for (id, title) in [(1, "Libro 3"), (2, "Libro 3")] {
             let b = crate::formats::blank(odf::Kind::Sheet).unwrap();
             former.save(id, Info { path: PathBuf::new(), title: title.into(), ext: "xlsx".into(), date: crate::recovery::now(), stamp: None, protected: None }, b);
         }
@@ -826,7 +826,7 @@ mod tests {
         b.action(Action::Common(Op::RecoverAll));
         let mut v: Vec<_> = b.app.tabs.iter().map(|p| p.title.clone()).collect();
         v.sort();
-        assert_eq!(v, ["Libro 1", "Libro 2"]);
+        assert_eq!(v, ["Libro 1", "Libro 3"]);
         std::fs::remove_dir_all(&d).ok();
     }
     /// A file that LibreOffice has open, or had: it does not save itself, and says so once.
