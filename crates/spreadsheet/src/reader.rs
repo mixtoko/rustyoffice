@@ -586,6 +586,7 @@ impl ReadState<'_> {
                             }
                             b"pageSetup" => {
                                 h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
+                                h.print.comments = n.attr("cellComments") == Some("atEnd");
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
