@@ -654,7 +654,7 @@ impl ReadState<'_> {
                                         continue;
                                     }
                                     free = b + 1;
-                                    let hidden = c.attr("hidden") == Some("1");
+                                    let hidden = c.attr("hidden").is_some_and(|x| x == "1" || x == "true");
                                     let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * 7.).round());
                                     if hidden && w > 0. {
                                         h.previous_widths.extend((a - 1..b).take(1000).map(|c| (c, w.clamp(8., 1790.))));
@@ -1339,6 +1339,13 @@ pub(crate) mod tests {
     fn iso() {
         assert_eq!(iso_date("2023-03-15T12:00:00", false), Some(45000.5));
         assert_eq!(iso_date("1900-01-01", false), Some(1.));
+    }
+    #[test]
+    fn a_column_hidden_by_libreoffice_stays_hidden() {
+        for (word, gone) in [("1", true), ("true", true), ("0", false), ("false", false)] {
+            let l = workbook(&format!("<cols><col min='4' max='4' width='9.14' hidden='{word}'/></cols><sheetData><row r='1'><c r='D1'><v>7</v></c></row></sheetData>"), &[], "");
+            assert_eq!(l.sheets[0].width.size(3) == 0., gone, "{word}");
+        }
     }
     #[test]
     fn excel_escapes() {

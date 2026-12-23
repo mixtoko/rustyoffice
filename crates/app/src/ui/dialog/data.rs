@@ -9,10 +9,10 @@ const KINDS: [&str; 4] = ["Lineal", "Geométrica", "Fecha", "Autorrelleno"];
 const WAYS: [(&str, Side); 4] = [("Hacia abajo", Side::Down), ("Hacia la derecha", Side::Right), ("Hacia arriba", Side::Up), ("Hacia la izquierda", Side::Left)];
 const UNITS: [(&str, Unit); 4] = [("Día", Unit::Day), ("Día laborable", Unit::Workday), ("Mes", Unit::Month), ("Año", Unit::Year)];
 /// At most this many sort keys and duplicate columns in the dialogs.
-const KEYS: usize = 8;
+pub(super) const KEYS: usize = 8;
 const MAX_COLUMNS: usize = 16;
 
-mod sort_dialog;
+pub(super) mod sort_dialog;
 
 /// The contiguous block of data around a cell, bounded by the used area.
 pub(super) fn region(h: &Sheet, f: u32, c: u32) -> Range {
@@ -320,9 +320,6 @@ impl Content for FillSeries {
 
 // ---------- Sort ----------
 
-/// The first of the controls of the keys: column and direction of each one.
-const SORT_KEY: u8 = 100;
-
 struct Sort {
     sheet: usize,
     range: Range,
@@ -347,35 +344,14 @@ impl Content for Sort {
         cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
         let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
         let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
-        // Three, and one more each time the last one is used.
-        let shown = (self.keys.iter().rposition(|k| k.0 > 0).map_or(0, |k| k + 2)).clamp(3, KEYS);
-        for (k, (c, desc)) in self.keys.iter().enumerate().take(shown) {
-            let rot = ["Ordenar por  ", "Luego por      ", "Y luego por   "][k.min(2)];
-            let mut options = cols.clone();
-            if k == 0 {
-                options.remove(0);
-            }
-            let selected = if k == 0 { c.saturating_sub(1) } else { *c };
-            f.push(vec![
-                Control::Label(rot.into()),
-                Control::Dropdown { id: SORT_KEY + k as u8 * 2, width: 180., options, selected },
-                Control::Dropdown { id: SORT_KEY + 1 + k as u8 * 2, width: 130., options: vec!["Ascendente".into(), "Descendente".into()], selected: *desc as usize },
-            ]);
-        }
+        f.extend(sort_dialog::key_rows(&cols, &self.keys));
         f.extend(sort_dialog::option_rows(&self.options));
         f
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
             Act::Toggle(9) => self.header = !self.header,
-            Act::Choose(id, i) if (SORT_KEY..SORT_KEY + 2 * KEYS as u8).contains(&id) => {
-                let k = ((id - SORT_KEY) / 2) as usize;
-                if (id - SORT_KEY) % 2 == 0 {
-                    self.keys[k].0 = if k == 0 { i as usize + 1 } else { i as usize };
-                } else {
-                    self.keys[k].1 = i == 1;
-                }
-            }
+            a if sort_dialog::touch_key(&mut self.keys, &a) => {}
             a => {
                 if sort_dialog::touch(&mut self.options, a) {
                     self.keys = [(0, false); KEYS];
@@ -633,6 +609,7 @@ impl Content for ShowSheets {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::sort_dialog::SORT_KEY;
 
     #[test]
     fn the_separator_that_the_texts_have() {

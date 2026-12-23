@@ -665,6 +665,76 @@ fn the_page_has_its_background() {
     assert!(x.contains("<a:blip ") && s.contains(&(16, 26)), "{s:?}");
 }
 
+/// The signs around the number of the notes and the line above them, from one format to the other.
+#[test]
+fn signs_and_line_of_the_notes() {
+    let mut e = Editor::blank();
+    let at = (e.start(), e.start());
+    e.insert_note(at, false).unwrap();
+    e.insert_note(at, true).unwrap();
+    e.set_note_signs(at, false, &["[".into(), "]&".into()]).unwrap();
+    e.set_note_line(at, Some(document::NoteLine { width: 0.4, thickness: 2., color: 0x2060C0, side: 1 })).unwrap();
+    let mut docx = e.bytes().unwrap();
+    for _ in 0..2 {
+        let odt = from_docx(&docx).unwrap().bytes;
+        let s = part(&odt, "styles.xml");
+        assert!(s.contains("style:num-prefix=\"[\" style:num-suffix=\"]&amp; \"") && s.contains("note-class=\"endnote\" style:num-suffix=\" \""), "{s}");
+        assert!(s.contains("style:line-style=\"solid\" style:adjustment=\"right\" style:rel-width=\"40%\" style:color=\"#2060C0\"") && s.contains("footnote-sep style:width=\"2pt\""), "{s}");
+        // They are not in the text too.
+        let c = part(&odt, "content.xml");
+        assert!(!c.contains("]&amp;"), "{c}");
+        docx = to_docx(&odt).unwrap().bytes;
+        let d = open(&docx);
+        let l = d.note_line.unwrap();
+        assert!((l.width - 0.4).abs() < 0.01 && l.thickness == 2. && l.color == 0x2060C0 && l.side == 1, "{l:?}");
+        let mut t = vec![];
+        for n in &d.notes {
+            document::paragraphs(&n.blocks, &mut |p| t.push(p.text()));
+        }
+        t.sort();
+        assert_eq!(t, ["[1]& ", "i "]);
+    }
+    e.set_note_line(at, Some(document::NoteLine::NONE)).unwrap();
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    assert!(part(&odt, "styles.xml").contains("style:line-style=\"none\""));
+    assert_eq!(open(&to_docx(&odt).unwrap().bytes).note_line, Some(document::NoteLine::NONE));
+}
+
+/// The line between paragraphs of the same box, its shadow and the gap of each side.
+#[test]
+fn box_of_paragraphs() {
+    use document::edit::ParaChange;
+    use document::{BorderStyle, Side};
+    let line = |space: f32| Some(Side { thickness: 1., color: 0x102030, style: BorderStyle::Simple, space });
+    let mut e = Editor::blank();
+    let at = (e.start(), e.start());
+    let c = ParaChange { borders: Some([line(1.), line(20.), line(9.), line(4.)]), border_between: Some(line(6.)), border_shadow: Some(true), ..Default::default() };
+    e.paragraph_format(at, &c, None).unwrap();
+    let want = e.doc.sections[0].clone();
+    let look = |d: &Document| {
+        let mut v = None;
+        document::paragraphs(&d.sections[0].blocks, &mut |p| v = Some((p.prop.borders, p.prop.border_between, p.prop.border_shadow)));
+        v.unwrap()
+    };
+    assert!(want.blocks.len() == 1 && look(&e.doc) == (c.borders.unwrap(), line(6.), true));
+    let mut docx = e.bytes().unwrap();
+    for _ in 0..2 {
+        assert_eq!(look(&open(&docx)), look(&e.doc));
+        let odt = from_docx(&docx).unwrap().bytes;
+        let x = part(&odt, "content.xml") + &part(&odt, "styles.xml");
+        assert!(x.contains("style:shadow=\"#808080 3pt 3pt\"") && x.contains("style:join-border=\"false\""), "{x}");
+        docx = to_docx(&odt).unwrap().bytes;
+    }
+    // Away again, one by one.
+    e.paragraph_format(at, &ParaChange { border_shadow: Some(false), ..Default::default() }, None).unwrap();
+    assert_eq!(look(&e.doc), (c.borders.unwrap(), line(6.), false));
+    e.paragraph_format(at, &ParaChange { border_between: Some(None), ..Default::default() }, None).unwrap();
+    assert_eq!(look(&open(&e.bytes().unwrap())), (c.borders.unwrap(), None, false));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(look(&e.doc), (c.borders.unwrap(), line(6.), true));
+}
+
 /// A frame at the bottom of the page text, in a footer, is at the bottom of the footer; and a tab in the
 /// centre that is beyond the margin takes its text to the margin.
 #[test]
@@ -693,7 +763,14 @@ fn loose_lines_are_those_the_file_says() {
     assert_eq!(of(kept.clone()), Some(true));
     // And both ways survive a trip.
     assert_eq!(of(from_docx(&to_docx(&kept).unwrap().bytes).unwrap().bytes), Some(true));
-    assert_eq!(of(from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes), Some(false));
+    let loose = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+    assert_eq!(of(loose.clone()), Some(false));
+    // Ours up to 0.5.0 did not say that there were none.
+    let mut q = ooxml::Package::from_bytes(loose).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    assert!(s.contains(r#" fo:widows="0" fo:orphans="0""#), "{s}");
+    q.set("styles.xml", s.replace(r#" fo:widows="0" fo:orphans="0""#, "").into_bytes());
+    assert_eq!(of(q.write().unwrap()), Some(true));
 }
 
 /// Two tables in a row are not joined in Word, and are again in a row on the way back.
@@ -736,4 +813,66 @@ fn a_table_from_margin_to_margin_does_not_leave_the_page() {
     let (grid, text) = table("margins");
     assert!((grid[0] - text / 4.).abs() < 1. && (grid[1] - text * 3. / 4.).abs() < 1., "{grid:?} {text}");
     assert!(table("left").0[1] > 1000.);
+}
+
+/// LibreOffice writes only in `styles.xml` the format of a date that a header also has, and of a
+/// formula of a table.
+#[test]
+fn formats_written_only_with_the_headers() {
+    let body = "<text:p>Hoy <text:date style:data-style-name=\"N9\">x</text:date></text:p><table:table table:name=\"T\"><table:table-column/><table:table-row><table:table-cell table:style-name=\"c\" office:value-type=\"float\" office:value=\"3\" table:formula=\"ooow:1+2\"><text:p>3,00</text:p></table:table-cell></table:table-row></table:table>";
+    let autos = "<style:style style:name=\"c\" style:family=\"table-cell\" style:data-style-name=\"N2\"/>";
+    let formats = "<office:automatic-styles><number:date-style style:name=\"N9\"><number:day number:style=\"long\"/><number:text>.</number:text><number:month number:style=\"long\"/></number:date-style><number:number-style style:name=\"N2\"><number:number number:decimal-places=\"2\" number:min-decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style>";
+    let mut q = ooxml::Package::from_bytes(odt("", autos, body, "")).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    assert!(s.contains("<office:automatic-styles>"), "{s}");
+    q.set("styles.xml", s.replacen("<office:automatic-styles>", formats, 1).into_bytes());
+    let doc = part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/document.xml");
+    assert!(doc.contains("dd.MM") && doc.contains("0.00"), "{doc}");
+}
+
+#[test]
+fn what_is_in_a_line_keeps_its_height_over_it() {
+    // A line 2 pt tall with its top 20 pt over the letters, one that hangs from them, one in the middle
+    // of them, and two that stand on them.
+    let style = |n: &str, p: &str| format!(r#"<style:style style:name="{n}" style:family="graphic"><style:graphic-properties {p}/></style:style>"#);
+    let autos = style("up", r#"style:vertical-pos="from-top""#) + &style("mid", r#"style:vertical-pos="middle" style:vertical-rel="baseline""#) + &style("on", r#"style:vertical-pos="top" style:vertical-rel="baseline""#);
+    let frame = |s: &str, y: &str, h: &str| format!(r#"<text:p>a<draw:frame draw:style-name="{s}" text:anchor-type="as-char"{y} svg:width="50pt" svg:height="{h}"><draw:text-box><text:p>b</text:p></draw:text-box></draw:frame></text:p>"#);
+    let body = frame("up", r#" svg:y="-20pt""#, "2pt") + &frame("up", r#" svg:y="0pt""#, "30pt") + &frame("mid", "", "30pt") + &frame("on", "", "30pt") + &frame("up", "", "30pt") + &frame("up", r#" svg:y="1e30pt""#, "30pt");
+    let positions = |d: &[u8]| {
+        let x = String::from_utf8(ooxml::Package::from_bytes(d.to_vec()).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+        x.split("<w:position w:val=\"").skip(1).map(|p| p[..p.find('"').unwrap()].parse::<i32>().unwrap()).collect::<Vec<_>>()
+    };
+    let docx = to_docx(&odt("", &autos, &body, "")).unwrap().bytes;
+    let v = positions(&docx);
+    assert_eq!(v[..3], [36, -60, -30]);
+    assert!(v.len() <= 4 && v.iter().all(|p| p.abs() <= 3200), "{v:?}");
+    // And back.
+    assert_eq!(positions(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes), v);
+}
+
+/// What is next to the number of a note is only a sign if it has no letters, and nothing of it is lost.
+#[test]
+fn text_next_to_the_number_of_a_note_is_not_a_sign() {
+    let mut e = Editor::blank();
+    let at = (e.start(), e.start());
+    for _ in 0..3 {
+        e.insert_note(at, false).unwrap();
+    }
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/footnotes.xml").unwrap().to_vec()).unwrap();
+    let mut parts = x.split("<w:footnoteRef/>");
+    let mut x = parts.next().unwrap().to_string();
+    for (p, t) in parts.zip([")", " Ibíd.", " "]) {
+        x += &format!("<w:footnoteRef/><w:t xml:space=\"preserve\">{t}</w:t>{p}");
+    }
+    q.set("word/footnotes.xml", x.into_bytes());
+    let mut docx = q.write().unwrap();
+    for _ in 0..2 {
+        let odt = from_docx(&docx).unwrap().bytes;
+        assert!(part(&odt, "styles.xml").contains("note-class=\"footnote\" style:num-suffix=\") \""));
+        let c = part(&odt, "content.xml");
+        assert_eq!((c.matches("Ibíd.").count(), c.matches(')').count()), (1, 0), "{c}");
+        docx = to_docx(&odt).unwrap().bytes;
+        assert_eq!(part(&docx, "word/footnotes.xml").matches("Ibíd.").count(), 1);
+    }
 }

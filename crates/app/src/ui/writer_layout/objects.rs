@@ -486,7 +486,7 @@ impl App {
             }
             Am::Border => {
                 let (g, c) = i.border.map_or((0.75, None), |b| (b.0, Some(b.1)));
-                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&format!("{g}").replace('.', ","))))], tab);
+                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&crate::regional::decimal(format!("{g}")))))], tab);
                 self.open_layout_dialog(d);
             }
             Am::Fill => {
@@ -494,7 +494,7 @@ impl App {
                 self.open_layout_dialog(d);
             }
             Am::AltText => {
-                let d = Dialog::new("Texto alternativo", Target::AltText(id), vec![("Descripción", Value::Text(TextField::new(&i.alt_text)))], tab);
+                let d = Dialog::new("Texto alternativo", Target::AltText(id), vec![("Descripción", Value::Text(TextField::new(&i.alt_text))), ("Nombre", Value::Text(TextField::new(&i.name)))], tab);
                 self.open_layout_dialog(d);
             }
             Am::ObjectLink => {
@@ -559,7 +559,8 @@ impl App {
             }
             Target::AltText(id) => {
                 let t = d.text(0);
-                self.edit_word(|e, s| e.set_alt_text(s, id, &t));
+                let name = (d.fields.len() > 1).then(|| d.text(1));
+                self.edit_word(|e, s| e.describe_object(s, id, name.as_deref(), &t));
             }
             Target::ObjectLink(id) => {
                 let t = d.text(0);

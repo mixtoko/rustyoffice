@@ -152,3 +152,65 @@ fn frames_have_a_place_of_their_own() {
     let t = p[0].texts.iter().find(|t| &*t.shape.text == "7").unwrap();
     assert!((t.x + t.w - 280.).abs() < 1.5 && t.y < 10., "{} {}", t.x, t.y);
 }
+
+/// Wider letters take more room, everywhere the same: where they are drawn and where the cursor goes.
+#[test]
+fn stretched_letters_are_measured_as_drawn() {
+    let words = "unas letras de ancho distinto ".repeat(12);
+    let lay_as = |stretch: u16| {
+        let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., fx: LetterFx { stretch, ..Default::default() }, ..Default::default() });
+        lay(&doc(vec![Block::Paragraph(Paragraph { end: prop.clone(), chunks: vec![Run { prop, content: RunContent::Text(words.clone()) }], ..Default::default() })]))
+    };
+    let first = |p: &[Page]| p[0].texts[0].shape.width;
+    let lines = |p: &[Page]| {
+        let mut v: Vec<i32> = p.iter().flat_map(|p| p.texts.iter().map(|t| t.y as i32)).collect();
+        v.dedup();
+        v.len()
+    };
+    let (normal, wide, narrow) = (lay_as(100), lay_as(200), lay_as(50));
+    assert!((first(&wide) / first(&normal) - 2.).abs() < 0.01 && (first(&narrow) / first(&normal) - 0.5).abs() < 0.01);
+    assert!(lines(&narrow) < lines(&normal) && lines(&normal) * 3 / 2 < lines(&wide), "{} {} {}", lines(&narrow), lines(&normal), lines(&wide));
+    for p in [&normal, &wide, &narrow] {
+        let right = p[0].width - 20. + 0.5;
+        for t in p.iter().flat_map(|p| &p.texts) {
+            let last = t.shape.glyphs.last().map_or(0., |g| g.x + g.advance);
+            assert!(t.shape.text.trim().is_empty() || t.x + last * t.size <= right + 40., "{}", t.shape.text);
+            assert!((last - t.shape.width).abs() < 0.01);
+        }
+    }
+    // The limits of the format, in time.
+    let clock = testdir::CpuTimer::start();
+    for s in [1, 600] {
+        assert!(!lay_as(s).is_empty());
+    }
+    assert!(clock.elapsed().as_secs() < 5);
+}
+
+/// Paragraphs with the same borders share a box, with a line between them if the document says so;
+/// its shadow only goes round the whole box.
+#[test]
+fn line_between_paragraphs_and_shadow_of_the_box() {
+    use render::Command;
+    let line = |space: f32| Some(Side { thickness: 1., color: 7, style: BorderStyle::Simple, space });
+    let lay_as = |between: Option<Side>, shadow: bool| {
+        let v = (0..3).map(|_| {
+            let mut p = par_in("texto", 0);
+            p.prop.borders = [line(4.), line(20.), line(9.), line(4.)];
+            (p.prop.border_between, p.prop.border_shadow) = (between, shadow);
+            Block::Paragraph(p)
+        });
+        lay(&doc(v.collect()))
+    };
+    let across = |p: &[Page]| p[0].commands.iter().filter_map(|c| if let Command::Line { x0, x1, y0, y1, .. } = c { (y0 == y1).then_some((*x0, *x1, *y0)) } else { None }).collect::<Vec<_>>();
+    let shade = |p: &[Page]| p[0].commands.iter().filter(|c| matches!(c, Command::Rect { color: 0x808080, .. })).count();
+    let plain = lay_as(None, false);
+    let v = across(&plain);
+    assert_eq!((v.len(), shade(&plain)), (2, 0));
+    // Each side as far from the text as it says.
+    assert_eq!((v[0].0, v[0].1), (16., 300.));
+    let p = lay_as(line(3.), true);
+    let w = across(&p);
+    // The three pieces of the right side and the one below.
+    assert_eq!((w.len(), shade(&p)), (4, 4));
+    assert!((w[3].2 - w[0].2) - (v[1].2 - v[0].2) - 2. * (3. + 3. + 1.) < 0.1, "{v:?} {w:?}");
+}

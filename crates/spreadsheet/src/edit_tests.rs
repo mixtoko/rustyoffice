@@ -386,7 +386,8 @@ fn a_paper_of_its_own_is_kept() {
     put(&mut e, &mut l, &[("A1", "x")]);
     let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
     let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
-    q.set("xl/worksheets/sheet1.xml", x.replace("</worksheet>", "<pageSetup paperSize=\"9\" paperWidth=\"100mm\" paperHeight=\"15cm\"/></worksheet>").into_bytes());
+    // Beside the number that a new sheet has.
+    q.set("xl/worksheets/sheet1.xml", x.replace("<pageSetup ", "<pageSetup paperWidth=\"100mm\" paperHeight=\"15cm\" ").into_bytes());
     let (mut l, mut e) = open(&q.write().unwrap());
     let size = |b: &[u8]| open(b).0.sheets[0].print.paper;
     let near = |a: (f32, f32), b: (f32, f32)| assert!((a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1, "{a:?} {b:?}");

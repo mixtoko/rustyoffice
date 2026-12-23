@@ -12,6 +12,8 @@ pub enum Restyle {
     Bold(bool),
     Italic(bool),
     Underline(bool),
+    /// Underlined, with two lines and with those of accounting.
+    Underlined { double: bool, accounting: bool },
     Strike(bool),
     Size(f32),
     Font(String),
@@ -50,6 +52,15 @@ pub enum BorderSide {
     DiagDown,
     DiagUp,
 }
+/// Name of the underline in the XML, unless it is the usual one.
+pub(crate) fn underline_name(double: bool, accounting: bool) -> Option<&'static str> {
+    match (double, accounting) {
+        (false, false) => None,
+        (true, false) => Some("double"),
+        (false, true) => Some("singleAccounting"),
+        (true, true) => Some("doubleAccounting"),
+    }
+}
 /// Name of the line style in the XML.
 pub(crate) fn border_style_name(t: Stroke) -> &'static str {
     match t {
@@ -59,6 +70,13 @@ pub(crate) fn border_style_name(t: Stroke) -> &'static str {
         Stroke::Double => "double",
         Stroke::Points => "dotted",
         Stroke::Dashed => "dashed",
+        Stroke::Hair => "hair",
+        Stroke::DashDot => "dashDot",
+        Stroke::DashDotDot => "dashDotDot",
+        Stroke::MediumDashed => "mediumDashed",
+        Stroke::MediumDashDot => "mediumDashDot",
+        Stroke::MediumDashDotDot => "mediumDashDotDot",
+        Stroke::SlantDashDot => "slantDashDot",
     }
 }
 
@@ -276,7 +294,7 @@ impl Sheets {
         match what {
             Clear => return Ok(0),
             NamedStyle(k) => return self.named_xf(*k).map(|i| i as u16),
-            Bold(_) | Italic(_) | Underline(_) | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) => {
+            Bold(_) | Italic(_) | Underline(_) | Underlined { .. } | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
                 let mut mark = |n: &str, on: bool, v: Option<(&str, String)>| {
                     f.remove(n);
@@ -292,6 +310,7 @@ impl Sheets {
                     Bold(b) => mark("b", *b, None),
                     Italic(b) => mark("i", *b, None),
                     Underline(b) => mark("u", *b, None),
+                    Underlined { double, accounting } => mark("u", true, underline_name(*double, *accounting).map(|n| ("val", n.into()))),
                     Strike(b) => mark("strike", *b, None),
                     Size(t) => mark("sz", true, Some(("val", t.clamp(1., 409.).to_string()))),
                     Font(n) => {

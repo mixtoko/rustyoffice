@@ -74,3 +74,86 @@ fn page_borders_watermark_and_column_line() {
     // One line in the middle of the two columns.
     assert!(p.commands.iter().any(|o| matches!(o, Command::Line { x0, x1, color: 0, .. } if (*x0 - 150.).abs() < 0.01 && x0 == x1)));
 }
+
+#[test]
+fn a_point_is_on_a_turned_object_where_it_is_seen() {
+    let o = |turn: f32| crate::PageObject { bbox: [100., 100., 40., 20.], source: Default::default(), floating: false, turn };
+    // The corner of its box, and over its centre.
+    for (turn, corner, above) in [(0., true, false), (180., true, false), (90., false, true), (-90., false, true), (45., true, false), (-45., false, false)] {
+        assert_eq!((o(turn).holds(101., 101.), o(turn).holds(120., 92.), o(turn).holds(120., 110.)), (corner, above, true), "{turn}");
+    }
+    assert!(o(45.).holds(132., 122.) && !o(45.).holds(108., 122.) && !o(f32::NAN).holds(120., 110.));
+}
+/// Two lines around an object of 40 × 30, in the line or floating: where they are, and the object.
+fn between_lines(turn: f32, anchor: Option<Anchor>) -> (f32, f32, [f32; 4], f32) {
+    let picture = Drawing::Image { data: Arc::new(vec![1, 2, 3]), clip: [0.; 4], look: Default::default() };
+    let mut a = para("", 2);
+    object(&mut a, anchor, Drawing::Placed(Box::new(picture), turn, (false, false)));
+    push(&mut a, "after");
+    let blocks = [para("up", 1), a, para("down", 3)].map(Block::Paragraph).to_vec();
+    let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks, ..Default::default() }], default_tab: 36., ..Default::default() };
+    let p = layout(&d, &mut render::Fonts::default()).remove(0);
+    let at = |t: &str| p.texts.iter().find(|x| &*x.shape.text == t).unwrap();
+    (at("up").y + at("up").h, at("down").y, p.objects[0].bbox, at("after").x)
+}
+fn push(p: &mut Paragraph, t: &str) {
+    p.chunks.push(Run { prop: p.end.clone(), content: RunContent::Text(t.into()) });
+}
+#[test]
+fn a_turned_picture_keeps_its_place_in_the_line() {
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 0.02, "{a} {b}");
+    let (up, down, still, after) = between_lines(0., None);
+    assert_eq!(still[..2], [20., up]);
+    near(after, 60.);
+    for (turn, w, h) in [(45f32, 49.497, 49.497), (-45., 49.497, 49.497), (90., 30., 40.), (30., 49.641, 45.981), (180., 40., 30.), (1e30, 0., 0.)] {
+        let (u, d, b, x) = between_lines(turn, None);
+        assert_eq!(b[2..], [40., 30.], "the box is the one before turning");
+        if w == 0. {
+            assert!(d.is_finite() && d - down < 30.);
+            continue;
+        }
+        near(u, up);
+        near(d - down, h - 30.);
+        near(x, 20. + w);
+        // Over the same centre, that of the place it takes.
+        near(b[0] + 20., 20. + w / 2.);
+        near(b[1] + 15., up + h / 2.);
+    }
+    // One that floats stays, and the text leaves its turned box free.
+    let an = Anchor { h: (RelativeTo::Text, Place::Offset(10.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let (.., b, x) = between_lines(0., Some(an.clone()));
+    let (.., c, y) = between_lines(45., Some(an));
+    assert_eq!(b, c);
+    near(x, 70.);
+    near(y - x, 4.749);
+}
+#[test]
+fn a_picture_is_mirrored_and_turned_with_its_frame() {
+    use render::{Command, Paint};
+    let picture = || Drawing::Image { data: Arc::new(vec![1, 2, 3]), clip: [0.1, 0., 0., 0.], look: Default::default() };
+    let draw = |d: Drawing| {
+        let mut a = para("", 1);
+        object(&mut a, None, d);
+        let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks: vec![Block::Paragraph(a)], ..Default::default() }], default_tab: 36., ..Default::default() };
+        layout(&d, &mut render::Fonts::default()).remove(0).commands
+    };
+    let matrix = |v: &[Command]| {
+        v.iter().find_map(|c| if let Command::Figure(f) = c { if let Some(Paint::Image { m, clip, .. }) = &f.fill { Some((*m, *clip)) } else { None } } else { None }).unwrap()
+    };
+    let near = |a: [f32; 6], b: [f32; 6]| assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.01), "{a:?} {b:?}");
+    // As it is, it is still the simplest command.
+    let v = draw(picture());
+    let (x, y) = v.iter().find_map(|c| if let Command::Image { x, y, .. } = c { Some((*x, *y)) } else { None }).unwrap();
+    let (m, clip) = matrix(&draw(Drawing::Placed(Box::new(picture()), 0., (true, false))));
+    near(m, [-40., 0., 0., 30., x + 40., y]);
+    assert_eq!(clip, [0.1, 0., 0., 0.]);
+    near(matrix(&draw(Drawing::Placed(Box::new(picture()), 0., (false, true)))).0, [40., 0., 0., -30., x, y + 30.]);
+    // A quarter: its left side is above, and it starts where the line does.
+    near(matrix(&draw(Drawing::Placed(Box::new(picture()), 90., (false, false)))).0, [0., 40., -30., 0., x + 30., y]);
+    // Its frame goes with it.
+    let frame = Drawing::Figure { geometry: "rect".into(), background: None, border: Some((1., 0xFF0000)), inside: Some(Box::new(picture())) };
+    let v = draw(Drawing::Placed(Box::new(frame), 90., (false, false)));
+    let line = v.iter().find_map(|c| if let Command::Figure(f) = c { f.stroke.map(|_| f.contours[0].0.clone()) } else { None }).unwrap();
+    let (a, b) = line.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
+    assert!((b - a - 40.).abs() < 0.01, "{a} {b}");
+}

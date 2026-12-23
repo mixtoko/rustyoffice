@@ -50,6 +50,7 @@ mod embedded;
 mod sheet;
 mod rich_text;
 mod csv_band;
+mod object_clip;
 mod shape_clip;
 mod sheet_group;
 mod slicers;
@@ -162,6 +163,8 @@ pub enum Event {
     Activate(String),
     /// The installed fonts have been read, for the list of fonts.
     Fonts,
+    /// The picture of an embedded object has been painted.
+    Painted,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// Time for the recovery copy (or autosave).
@@ -290,10 +293,11 @@ pub enum View {
 // A tab let go (closed, or its window) stops what is still being read for it.
 impl Drop for Tab {
     fn drop(&mut self) {
-        self.closed.store(true, Relaxed);
+        self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(c) = &self.conversion {
             c.store(true, Relaxed);
         }
+        crate::embedded::closed(self.id);
     }
 }
 
@@ -750,7 +754,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     };
     match class {
         Class::Sheet => {
-            let (mut q, conv) = crate::formats::package(path)?;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut l = Workbook::from_package(&mut q, &mut |l| {
                 if !closed.load(Relaxed) {
                     sender(Event::Workbook(id, l.clone()))
@@ -783,7 +787,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
         }
         Class::Word => {
             use crate::word_view::opening;
-            let (mut q, conv) = crate::formats::package(path)?;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut d = document::Document::from_package(&mut q).map_err(e)?;
             d.field_data.path = Some(path.to_string_lossy().into());
             let mut f = Fonts::default();
@@ -808,7 +812,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             if let Some(p) = crate::pdf_open::first_page(path).and_then(|mut q| presentation::read(&mut q, &mut f, &mut |_| {}).ok()) {
                 sender(Event::Slides(id, p));
             }
-            let (mut q, conv) = crate::formats::package(path)?;
+            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
@@ -1017,7 +1021,9 @@ impl App {
         if p.password.is_none() {
             p.props = None;
         }
+        p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         p.closed = Arc::new(AtomicBool::new(false));
+        ooxml::stand_in::renumbered(p.id, id);
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
@@ -1098,6 +1104,9 @@ impl App {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 if std::mem::take(&mut self.tabs[i].reloading) {
                     self.tabs[i].editor = None;
+                    if let View::Sheet(v) = &mut self.tabs[i].view {
+                        v.only.iter_mut().for_each(|o| o.moves = None);
+                    }
                 }
                 match &mut self.tabs[i].view {
                     View::Sheet(v) => v.update(l),
@@ -1222,6 +1231,7 @@ impl App {
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
+            Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
             Event::WriterLayout(id) => self.layout_ready(id),
@@ -1232,6 +1242,12 @@ impl App {
     // ---------- Drawing ----------
 
     pub fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        // A show waits for the objects of its slide; so does whatever is exported.
+        self.painter.later = self.show.is_none() && crate::embedded::later();
+        self.paint_window(px, w, h, e);
+        self.painter.later = false;
+    }
+    fn paint_window(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         self.forget_caret();
         self.e = e;
         self.hook_spelling();
@@ -1510,9 +1526,12 @@ impl App {
         };
         let title = if self.password_button().is_some() { "Protegido con contraseña".into() } else { title };
         self.label(o, &title, cx, cy - 20., 22., t.text, true);
-        for (i, l) in detail.lines().take(5).enumerate() {
-            self.label(o, l, cx, cy + 10. + i as f32 * 20., 15., t.muted, true);
+        let room = (self.content[2] - 24.).max(80.);
+        let detail: Vec<String> = crate::lang::tr(&detail).lines().take(5).flat_map(|l| self.lines(l, room, 15., 4)).collect();
+        for (i, l) in detail.iter().enumerate() {
+            self.raw_label(o, l, cx, cy + 10. + i as f32 * 20., 15., t.muted, true);
         }
+        let below = cy + 34. + detail.len().saturating_sub(1) as f32 * 20.;
         if show {
             v = vec![("Ver con LibreOffice", Action::Libreoffice)];
         }
@@ -1520,8 +1539,8 @@ impl App {
         let widths: Vec<f32> = v.iter().map(|b| self.width(b.0, SIZE, false) + 20.).collect();
         let mut x = cx - (widths.iter().sum::<f32>() + 8. * (v.len().max(1) - 1) as f32) / 2.;
         for ((s, a), w) in v.iter().zip(widths) {
-            o.extend(render::frame(x, cy + 34., w, 30., 1., t.line));
-            self.button(o, s, x, cy + 34., 30., *a, t);
+            o.extend(render::frame(x, below, w, 30., 1., t.line));
+            self.button(o, s, x, below, 30., *a, t);
             x += w + 8.;
         }
     }
@@ -1717,11 +1736,15 @@ impl App {
         let options = self.option_buttons(o, x + w - right_side - 4., y + 6., t);
         let face = self.fonts.find("Carlito", false, false);
         let any = !query.text.is_empty() || !self.shared.format.empty();
+        // The buttons that replace may need more than what is right of the first field.
+        let replacing = self.width("Reemplazar", SIZE, false) + self.width("Todo", SIZE, false) + self.raw_width("A¶", 13., false) + 76.;
+        let bx_replace = x + w - right_side.max(replacing);
         for (i, (k, track, which)) in [(Some(query), "Buscar", FieldId::Search), (changes.clone(), "Reemplazar por", FieldId::ReplaceField)].into_iter().enumerate() {
             let Some(k) = k else { continue };
             let whole = w - right_side - 12.;
             // In a narrow window the second one also takes the room under the options.
             let wide = if i == 1 && whole - options < 130. { whole } else { whole - options };
+            let wide = if i == 1 { wide.min(bx_replace - x - 12.) } else { wide };
             let c = [x + 6., y + 6. + i as f32 * 34., wide.max(20.), 26.];
             let focus = self.focus == Some(which);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
@@ -1769,19 +1792,50 @@ impl App {
             bx2 += 27.;
         }
         if changes.is_some() {
-            let a = self.button(o, "Reemplazar", bx + 4., y + 39., 28., Action::Replace(false), t);
-            let b = self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
-            self.new_format_button(o, bx + 12. + a + b, y + 39., t);
+            let a = self.button(o, "Reemplazar", bx_replace + 4., y + 39., 28., Action::Replace(false), t);
+            let b = self.button(o, "Todo", bx_replace + 8. + a, y + 39., 28., Action::Replace(true), t);
+            self.new_format_button(o, bx_replace + 12. + a + b, y + 39., t);
         }
         self.paint_results(o, x, y + h + 4., w, t);
     }
 
+    /// Where to cut a word that is wider than `w`: after a bar if there is one near the end.
+    fn cut(&mut self, q: &str, size: f32, w: f32) -> Option<usize> {
+        // Beyond these it is cut without measuring the rest.
+        let mut n = q.char_indices().nth(400).map_or(q.len(), |c| c.0);
+        let mut wide = self.raw_width(&q[..n], size, false);
+        if wide <= w {
+            return (n < q.len()).then_some(n);
+        }
+        while wide > w {
+            let to = ((n as f32 * w / wide) as usize).min(n - 1);
+            n = (0..=to).rev().find(|i| q.is_char_boundary(*i)).unwrap_or(0);
+            if n == 0 {
+                return q.char_indices().nth(1).map(|c| c.0);
+            }
+            wide = self.raw_width(&q[..n], size, false);
+        }
+        let bar = q[..n].rfind(['/', '\\']).map(|i| i + 1).filter(|i| *i > n / 2);
+        Some(bar.unwrap_or(n))
+    }
     /// Text in lines no wider than a given width.
     fn lines(&mut self, s: &str, w: f32, size: f32, max: usize) -> Vec<String> {
         let mut v = vec![];
         for p in s.split('\n') {
             let mut l = String::new();
-            for q in p.split(' ') {
+            for mut q in p.split(' ') {
+                // A word wider than the line, as a path can be, is cut.
+                while let Some(n) = self.cut(q, size, w) {
+                    if !l.is_empty() {
+                        v.push(std::mem::take(&mut l));
+                    }
+                    v.push(q[..n].to_string());
+                    q = &q[n..];
+                    if v.len() >= max {
+                        v.push("…".into());
+                        return v;
+                    }
+                }
                 let con = if l.is_empty() { q.to_string() } else { format!("{l} {q}") };
                 if !l.is_empty() && self.raw_width(&con, size, false) > w {
                     v.push(std::mem::replace(&mut l, q.to_string()));
@@ -1832,10 +1886,30 @@ impl App {
 
     // ---------- Input ----------
 
-    fn find_again(&mut self) {
+    /// The results of a search in another thread that has not ended are not waited for.
+    fn stop_searching(&mut self) {
         self.search_seq += 1;
         if let Some(b) = self.searching.take() {
             b.store(true, Relaxed);
+        }
+    }
+    /// If the cells that were selected to search in them may be others now, the search is closed:
+    /// in the rest of the sheet it would change what nobody chose.
+    fn selection_moved(&mut self) -> bool {
+        let Some(p) = self.tabs.get_mut(self.current) else { return false };
+        let moves = p.editor.as_ref().map_or(0, ::spreadsheet::edit::Editor::moves);
+        let View::Sheet(v) = &mut p.view else { return false };
+        let moved = v.only.as_ref().is_some_and(|o| o.moves != Some(moves));
+        if moved {
+            v.only = None;
+            self.close_search();
+        }
+        moved
+    }
+    fn find_again(&mut self) {
+        self.stop_searching();
+        if self.selection_moved() {
+            return;
         }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
         self.cycle_options();
@@ -1846,13 +1920,13 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            let sheets = v.searched();
-            if !master.empty() && many_cells(v, &sheets) {
+            let scope = v.scope();
+            if !master.empty() && many_cells(v, &scope.sheets) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
-                    let r = crate::sheet_view::found(&l, &sheets, &master, &p);
+                    let r = crate::sheet_view::found(&l, &scope, &master, &p);
                     if !p.load(Relaxed) {
                         em(Event::Found(n, r));
                     }
@@ -1872,16 +1946,20 @@ impl App {
     }
     /// After a change, the results are brought up to date without moving the view.
     fn find_again_here(&mut self) {
+        self.stop_searching();
+        if self.selection_moved() {
+            return;
+        }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
         self.cycle_options();
         let master = self.master_of(&s);
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
-                let sheets = v.searched();
-                if many_cells(v, &sheets) {
+                let scope = v.scope();
+                if many_cells(v, &scope.sheets) {
                     self.close_search();
                 } else {
-                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &sheets, &p, &Default::default())).unwrap_or_default();
+                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default())).unwrap_or_default();
                     v.which = v.which.min(v.matches.len().saturating_sub(1));
                 }
             }
@@ -1898,7 +1976,10 @@ impl App {
         self.find_again();
         for p in &mut self.tabs {
             match &mut p.view {
-                View::Sheet(v) => v.matches.clear(),
+                View::Sheet(v) => {
+                    v.matches.clear();
+                    v.only = None;
+                }
                 View::Word(v) => {
                     v.matches.clear();
                     v.search_selection(false);
@@ -2151,7 +2232,8 @@ impl App {
             FieldId::Common => self.common_field(),
             FieldId::Writer(i) => self.writer_field(i),
             FieldId::Notes => self.slides()?.notes_field.as_mut(),
-            FieldId::Dialog(i) => self.dialog.as_mut().map(|d| d.fields.entry(i).or_default()),
+            FieldId::Dialog(i) if self.dialog.is_some() => self.dialog.as_mut().map(|d| d.fields.entry(i).or_default()),
+            FieldId::Dialog(i) => self.form_field(i),
             FieldId::Picker => self.picker.open.as_mut().map(|p| &mut p.field),
             FieldId::Rect => self.data.bbox.as_mut(),
         }
@@ -2350,9 +2432,11 @@ impl App {
             if let FieldId::Print(k) = c {
                 self.print_focus(k);
             }
-            self.writer_focus(c);
-            if let (FieldId::Dialog(i), Some(d)) = (c, &mut self.dialog) {
-                d.focus = i;
+            if let FieldId::Dialog(i) = c {
+                match &mut self.dialog {
+                    Some(d) => d.focus = i,
+                    None => self.focus_form(i),
+                }
             }
             self.record(c, x, y, m.shift);
             if times >= 2 {
@@ -2604,7 +2688,7 @@ impl App {
         if self.imp.dialog.is_some() {
             return self.print_wheel(dy);
         }
-        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
+        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer_wheel(dy) || self.common_wheel(dy) {
             return;
         }
         if self.shared_wheel(dy) {

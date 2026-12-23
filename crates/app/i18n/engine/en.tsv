@@ -1154,3 +1154,8 @@ la excepción debe ser una sola palabra, sin espacios	the exception must be a si
 el nombre es demasiado largo o tiene algo que ese disco no admite	the name is too long or has something that disk does not accept
 ese disco es de solo lectura	that disk is read-only
 la carpeta ya no está en su sitio	the folder is no longer there
+todavía no hay notas a las que poner esos signos	there are no notes yet to put those signs on
+los signos de las notas son hasta diez, sin letras ni cifras	the signs of the notes are up to ten, without letters or digits
+un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	a field, a comment or a bookmark goes from one to another: they cannot be sorted
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Some embedded objects are saved as they are, without changing their format: other programs may not open them.
+Las macros de los objetos incrustados no se guardan.	The macros of the embedded objects are not saved.

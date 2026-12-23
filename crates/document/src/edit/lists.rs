@@ -15,11 +15,12 @@ pub struct ListLevel {
     pub look: MarkLook,
 }
 /// How the number or the bullet looks, when it is not like the text, and what goes after it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MarkLook {
     pub bold: Option<bool>,
     pub italic: Option<bool>,
     pub color: Option<u32>,
+    pub font: Option<String>,
     /// From where it starts: to the right of there (0), centred on it (1) or to its left (2).
     pub align: u8,
     /// A tab (0), a space (1) or nothing (2).
@@ -110,10 +111,13 @@ fn read_level(l: &Elem, i: usize) -> ListLevel {
     let twips = |n: &[&str]| l.child("pPr").and_then(|p| p.child("ind")).and_then(|d| n.iter().find_map(|n| d.attr(n))).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.) / 20.;
     let format = val(l, "numFmt").unwrap_or_else(|| "decimal".into());
     let text = val(l, "lvlText").unwrap_or_default();
+    let symbols = format == "bullet" && text.chars().any(|c| (0xF000..=0xF0FF).contains(&(c as u32)));
     let text = if format == "bullet" { text.chars().map(symbol).collect() } else { text };
     let r = l.child("rPr");
     let on = |n: &str| r.and_then(|r| r.child(n)).map(|x| !matches!(x.attr("val").as_deref(), Some("0" | "false" | "off")));
     let look = MarkLook {
+        // Not those of symbols, which the bullet has already been read with.
+        font: r.and_then(|r| r.child("rFonts")).and_then(|f| f.attr("ascii").or_else(|| f.attr("hAnsi"))).filter(|f| !symbols && !f.trim().is_empty()),
         bold: on("b"),
         italic: on("i"),
         color: r.and_then(|r| val(r, "color")).and_then(|c| u32::from_str_radix(&c, 16).ok()).filter(|c| *c <= 0xFFFFFF),
@@ -187,7 +191,7 @@ impl Editor {
                         set(&mut e, "numFmt", &l.format);
                         set(&mut e, "lvlText", &l.text);
                         // The font of the old bullet would draw something else.
-                        if let Some(r) = e.child_mut("rPr") {
+                        if let Some(r) = e.child_mut("rPr").filter(|_| before.is_none_or(|b| read_level(b, i).look.font.is_none())) {
                             r.remove("rFonts");
                         }
                         e.remove("lvlPicBulletId");
@@ -221,7 +225,7 @@ impl Editor {
                             insert(p, d, PPR_ORDER);
                         }
                     }
-                    if (was.bold, was.italic, was.color) != (l.look.bold, l.look.italic, l.look.color) {
+                    if (was.bold, was.italic, was.color, &was.font) != (l.look.bold, l.look.italic, l.look.color, &l.look.font) {
                         let mut r = match e.child("rPr") {
                             Some(r) => r.clone(),
                             None => a.new(&format!("{pre}:rPr")),
@@ -241,6 +245,16 @@ impl Editor {
                             if let Some(v) = now {
                                 let mut k = a.new(&format!("{pre}:{n}"));
                                 k.set_attr(&format!("{pre}:val"), &v);
+                                insert(&mut r, k, R_ORDER);
+                            }
+                        }
+                        if was.font != l.look.font {
+                            r.remove("rFonts");
+                            if let Some(name) = &l.look.font {
+                                let mut k = a.new(&format!("{pre}:rFonts"));
+                                for n in ["ascii", "hAnsi", "cs"] {
+                                    k.set_attr(&format!("{pre}:{n}"), name);
+                                }
                                 insert(&mut r, k, R_ORDER);
                             }
                         }

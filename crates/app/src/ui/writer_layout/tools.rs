@@ -4,7 +4,7 @@ use super::dialog::{Dialog, Target, Value};
 use super::*;
 use crate::ui::dialog::{Content, Control, Dialog as Window};
 use crate::word_view::more::{thousands, Statistics};
-use document::edit::{CharFormat, Depth, ParaFormat, SortParagraphs, TablePart, Wrapper};
+use document::edit::{CharFormat, Depth, ParaFormat, TablePart, Wrapper};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Tool {
@@ -179,15 +179,7 @@ impl App {
             }
             Tool::FitColumns => self.fit_columns(),
             Tool::Move(up) => self.edit_word(|e, s| e.move_paragraphs(s, up)),
-            Tool::SortText => {
-                let fields = vec![
-                    ("Orden", Value::Choose(0, vec!["Ascendente".into(), "Descendente".into()])),
-                    ("Por los números del principio", Value::Check(false)),
-                    ("Distinguir mayúsculas", Value::Check(false)),
-                ];
-                let d = Dialog::new("Ordenar párrafos", Target::SortText, fields, self.layout_tab());
-                self.open_layout_dialog(d);
-            }
+            Tool::SortText => self.open_sort_text(false),
             Tool::Spacing(more) => self.edit_word(|e, s| e.more_spacing(s, more)),
             Tool::Line => self.edit_word(|e, s| e.insert_line(s)),
             Tool::LanguageMenu => self.language_menu(),
@@ -291,10 +283,6 @@ impl App {
                 let n = count(1, 500)?;
                 let (column, after) = (d.selected(0) == 1, d.selected(2) == 1);
                 self.edit_word(|e, s| e.insert_many(s.1, column, after, n));
-            }
-            Target::SortText => {
-                let how = SortParagraphs { descending: d.selected(0) == 1, numeric: d.is_checked(1), match_case: d.is_checked(2) };
-                self.edit_word(|e, s| e.sort_paragraphs(s, how));
             }
             _ => {
                 let all = self.vw_layout().map_or(1, |v| v.pages.len());

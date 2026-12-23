@@ -47,6 +47,8 @@ pub(crate) struct Fib {
     /// text boxes (in the body and in the headers).
     pub ccp: [u32; 7],
     fclcb: Vec<(u32, u32)>,
+    /// `nFib`: 0xC1 is Word 97, and 0x112 Word 2007 and later.
+    pub version: u16,
 }
 
 impl Fib {
@@ -70,7 +72,10 @@ impl Fib {
         let pos = lw + 4 * u16_(w, lw - 2) as usize;
         let n = u16_(w, pos) as usize;
         let fclcb = (0..n).map(|k| (u32_(w, pos + 2 + 8 * k), u32_(w, pos + 6 + 8 * k))).collect();
-        Ok(Fib { table1: flags & 0x0200 != 0, ccp, fclcb })
+        // FibRgCswNew: the version that wrote it, if it is after Word 97.
+        let new = pos + 2 + 8 * n;
+        let version = if u16_(w, new) > 0 { u16_(w, new + 2) } else { nfib };
+        Ok(Fib { table1: flags & 0x0200 != 0, ccp, fclcb, version })
     }
 }
 
@@ -571,7 +576,7 @@ mod tests {
             t.extend_from_slice(&plc);
             let mut fclcb = vec![(0, 0); 34];
             fclcb[33] = (0, t.len() as u32);
-            let fib = Fib { table1: true, ccp: [0; 7], fclcb };
+            let fib = Fib { table1: true, ccp: [0; 7], fclcb, version: 0xC1 };
             let w = vec![b'a'; 4096];
             Doc::read(&w, &t, &[], fib).map(|d| d.text.len())
         };

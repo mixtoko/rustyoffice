@@ -12,6 +12,7 @@ Nuevo texto	Novo texto
 Presentaciones	Presentacións
 Procesador de textos	Procesador de textos
 Textos	Textos
+contenido::Textos	Textos
 Abrir…	Abrir…
 Aquí saldrán los documentos que abras	Aquí aparecerán os documentos que abra
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Ese ficheiro xa non está no seu sitio: retíreo da lista con ×
@@ -4384,6 +4385,8 @@ Título y objetos	Título e contido
 Encabezado de sección	Cabeceira de sección
 Dos objetos	Dous contidos
 Solo el título	Só o título
+Este objeto está en un formato antiguo: {}	Este obxecto está nun formato antigo: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Se o cambias e o gardas, o documento quedará con el en {}.
 A pantalla completa	A pantalla completa
 Al abrirlo	Ao abrilo
 De dos en dos	De dúas en dúas
@@ -4547,6 +4550,43 @@ Comillas y excepciones	Comiñas e excepcións
 Las del idioma ({} {})	As do idioma ({} {})
 Palabras con DOs MAyúsculas	Palabras con DÚas MAiúsculas
 Seguido de	Seguido de
+Anchura (%)	Largura (%)
+Relieve	Relevo
+Realzado	En relevo
+Grabado	Gravado
+La anchura de las letras va del 1 al 600 %	A largura das letras vai de 1 a 600 %
+Línea de las notas al pie…	Liña das notas ao pé…
+Línea de las notas al pie	Liña das notas ao pé
+Largo (% del texto)	Longo (% do texto)
+El largo de la línea va del 1 al 100 %	O longo da liña vai de 1 a 100 %
+El grosor de la línea va de 0,25 a 12 pt	O grosor da liña vai de 0,25 a 12 pt
+Signo delante del número	Signo diante do número
+Signo detrás del número	Signo detrás do número
+Los signos se escriben en cada nota: pon antes una	Os signos escríbense en cada nota: pon antes unha
+Línea entre párrafos iguales	Liña entre parágrafos iguais
+Separación del texto (pt)	Separación do texto (pt)
+Parte {}	Parte {}
+Todo el párrafo	Todo o parágrafo
+Separación entre las partes	Separador entre as partes
+El primer párrafo es el encabezado	O primeiro parágrafo é a cabeceira
+Barra vertical	Barra vertical
+     Línea de las notas al pie…	     Liña das notas ao pé…
+está vacía	está baleira
+no está vacía	non está baleira
+Cifras enteras como mínimo	Cifras enteiras como mínimo
+Contable	Contable
+Contable doble	Contable dobre
+Ft	Ft
+Los que ya usa el libro	Os que xa usa o libro
+Muy fino	Moi fino
+Raya y dos puntos	Raia e dous puntos
+Rayas gruesas	Raias grosas
+Raya y punto gruesos	Raia e punto grosos
+Raya y dos puntos gruesos	Raia e dous puntos grosos
+Raya y punto inclinados	Raia e punto inclinados
+Celdas enteras	Celas enteiras
+En las fórmulas	Nas fórmulas
+Celdas enteras o en las fórmulas	Celas enteiras ou nas fórmulas
 relleno::Patrón	Patrón
 El archivo está vacío.	O ficheiro está baleiro.
 Archivo de solo lectura: para guardar cambios usa Guardar como	Ficheiro de só lectura: para gardar cambios usa Gardar como
@@ -4555,3 +4595,8 @@ LibreOffice tiene abierto este archivo ({})	LibreOffice ten aberto este ficheiro
 No se ha guardado «{}»	Non se gardou «{}»
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se o gardades os dous, pérdese o que se fixese nun deles.
 Guardar lo vuelve a crear donde estaba.	Ao gardar créase de novo onde estaba.
+Palabras parecidas (Alt+P)	Palabras semellantes (Alt+P)
+El orden nuevo no queda en el registro de cambios.	A nova orde non queda no rexistro de cambios.
+Encabezado y pie	Cabeceira e pé
+Encuadernación	Encadernación
+Márgenes	Marxes

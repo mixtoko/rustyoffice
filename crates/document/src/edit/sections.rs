@@ -238,6 +238,12 @@ impl Editor {
             insert(x, y, &["pos", "numFmt", "numStart", "numRestart", "footnote", "endnote"]);
         }
     }
+    /// Where that one goes in the settings, in their order.
+    pub(super) fn after_even_and_odd(&self, k: usize, name: &str) -> usize {
+        let r = &self.others[k].tree.root;
+        let from = AFTER_EVEN_AND_ODD.iter().position(|t| *t == name).map_or(0, |i| i + 1);
+        r.children.iter().position(|h| matches!(h, Child::E(y) if AFTER_EVEN_AND_ODD[from..].contains(&y.local()))).unwrap_or(r.children.len())
+    }
     /// It goes in the settings and in every section: each program looks in one of them.
     pub fn set_note_numbering(&mut self, sel: Selection, endnotes: bool, n: &NoteNumbering) -> R<Selection> {
         let k = self.setup_settings_part()?;
@@ -254,10 +260,7 @@ impl Editor {
             match old {
                 Some(i) => e.subst(id, i, 1, vec![Child::E(x)]),
                 None => {
-                    let r = &e.others[k].tree.root;
-                    // Everything from this one on, in the order of the settings.
-                    let from = AFTER_EVEN_AND_ODD.iter().position(|t| *t == name).map_or(0, |i| i + 1);
-                    let i = r.children.iter().position(|h| matches!(h, Child::E(y) if AFTER_EVEN_AND_ODD[from..].contains(&y.local()))).unwrap_or(r.children.len());
+                    let i = e.after_even_and_odd(k, name);
                     e.subst(id, i, 0, vec![Child::E(x)]);
                 }
             }

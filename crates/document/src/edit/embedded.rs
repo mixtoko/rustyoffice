@@ -160,6 +160,14 @@ impl Editor {
         self.q.refresh();
         self.q.part(&part).ok().filter(|b| b.len() <= embedded::MAX_BYTES)
     }
+    /// The picture it shows.
+    pub fn embedded_picture(&mut self, id: u32) -> Option<Vec<u8>> {
+        let part = self.part_at(id);
+        let rels = self.q.relationships(&part);
+        let e = self.root(id).find(id).filter(|e| is_object(e))?;
+        let r = rels.get(&shape(e)?.child("imagedata")?.attr("r:id")?).filter(|r| !r.external)?;
+        self.q.part(&r.target).ok()
+    }
     /// The objects there are, in the order of the document.
     pub fn embedded_objects(&self) -> Vec<u32> {
         let mut v = vec![];

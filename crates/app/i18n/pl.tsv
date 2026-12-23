@@ -12,6 +12,7 @@ Nuevo texto	Nowy tekst
 Presentaciones	Prezentacje
 Procesador de textos	Edytor tekstu
 Textos	Teksty
+contenido::Textos	Teksty
 Abrir…	Otwórz…
 Aquí saldrán los documentos que abras	Tutaj pojawią się otwierane dokumenty
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Tego pliku nie ma już w tym miejscu: usuń go z listy przyciskiem ×
@@ -4384,6 +4385,8 @@ Título y objetos	Tytuł i zawartość
 Encabezado de sección	Nagłówek sekcji
 Dos objetos	Dwie zawartości
 Solo el título	Tylko tytuł
+Este objeto está en un formato antiguo: {}	Ten obiekt jest w starym formacie: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Jeśli go zmienisz i zapiszesz, dokument zachowa go jako {}.
 A pantalla completa	Na pełnym ekranie
 Al abrirlo	Po otwarciu
 De dos en dos	Po dwie
@@ -4547,6 +4550,43 @@ Comillas y excepciones	Cudzysłowy i wyjątki
 Las del idioma ({} {})	Właściwe dla języka ({} {})
 Palabras con DOs MAyúsculas	Słowa z DWiema WIelkimi literami
 Seguido de	Po nim
+Anchura (%)	Szerokość (%)
+Relieve	Relief
+Realzado	Uwypuklony
+Grabado	Wgłębiony
+La anchura de las letras va del 1 al 600 %	Szerokość liter wynosi od 1 do 600%
+Línea de las notas al pie…	Linia przypisów dolnych…
+Línea de las notas al pie	Linia przypisów dolnych
+Largo (% del texto)	Długość (% tekstu)
+El largo de la línea va del 1 al 100 %	Długość linii wynosi od 1 do 100%
+El grosor de la línea va de 0,25 a 12 pt	Grubość linii wynosi od 0,25 do 12 pt
+Signo delante del número	Znak przed numerem
+Signo detrás del número	Znak po numerze
+Los signos se escriben en cada nota: pon antes una	Znaki są zapisywane w każdym przypisie: najpierw dodaj przypis
+Línea entre párrafos iguales	Linia między takimi samymi akapitami
+Separación del texto (pt)	Odstęp od tekstu (pt)
+Parte {}	Część {}
+Todo el párrafo	Cały akapit
+Separación entre las partes	Separator między częściami
+El primer párrafo es el encabezado	Pierwszy akapit jest nagłówkiem
+Barra vertical	Pionowa kreska
+     Línea de las notas al pie…	     Linia przypisów dolnych…
+está vacía	jest pusta
+no está vacía	nie jest pusta
+Cifras enteras como mínimo	Minimalna liczba cyfr całkowitych
+Contable	Księgowe
+Contable doble	Księgowe podwójne
+Ft	Ft
+Los que ya usa el libro	Już używane w skoroszycie
+Muy fino	Bardzo cienka
+Raya y dos puntos	Kreska i dwie kropki
+Rayas gruesas	Grube kreski
+Raya y punto gruesos	Gruba kreska i kropka
+Raya y dos puntos gruesos	Gruba kreska i dwie kropki
+Raya y punto inclinados	Pochyła kreska i kropka
+Celdas enteras	Całe komórki
+En las fórmulas	W formułach
+Celdas enteras o en las fórmulas	Całe komórki lub w formułach
 relleno::Patrón	Deseń
 El archivo está vacío.	Plik jest pusty.
 Archivo de solo lectura: para guardar cambios usa Guardar como	Plik tylko do odczytu: aby zapisać zmiany, użyj Zapisz jako
@@ -4555,3 +4595,8 @@ LibreOffice tiene abierto este archivo ({})	LibreOffice ma otwarty ten plik ({})
 No se ha guardado «{}»	Nie zapisano „{}”
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Jeśli zapiszą go oba programy, praca z jednego z nich przepadnie.
 Guardar lo vuelve a crear donde estaba.	Zapisanie utworzy go ponownie tam, gdzie był.
+Palabras parecidas (Alt+P)	Podobne słowa (Alt+P)
+El orden nuevo no queda en el registro de cambios.	Nowa kolejność nie jest rejestrowana jako zmiana.
+Encabezado y pie	Nagłówek i stopka
+Encuadernación	Oprawa
+Márgenes	Marginesy

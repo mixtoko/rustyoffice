@@ -467,7 +467,7 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
         let _ = write!(styles, "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"SourceCode-{l}\"><w:name w:val=\"Source Code {l}\"/><w:basedOn w:val=\"SourceCode\"/></w:style>");
     }
     styles.push_str("</w:styles>");
-    let mut rels = format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/numbering\" Target=\"numbering.xml\"/>");
+    let mut rels = format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/numbering\" Target=\"numbering.xml\"/><Relationship Id=\"rId3\" Type=\"{REL}/settings\" Target=\"settings.xml\"/>");
     for (i, l) in d.links.iter().enumerate() {
         let _ = write!(rels, "<Relationship Id=\"rIdL{i}\" Type=\"{REL}/hyperlink\" Target=\"{}\" TargetMode=\"External\"/>", escape(l));
     }
@@ -486,14 +486,17 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     }
     num.push_str("</w:numbering>");
     let body = if d.body.is_empty() || d.body.ends_with("</w:tbl>") { "<w:p/>" } else { "" };
+    let paper = ooxml::paper::usual_twips();
     let document = format!(
-        "{X}<w:document xmlns:w=\"{WML}\" xmlns:r=\"{REL}\"><w:body>{}{body}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
-        d.body
+        "{X}<w:document xmlns:w=\"{WML}\" xmlns:r=\"{REL}\"><w:body>{}{body}<w:sectPr><w:pgSz w:w=\"{}\" w:h=\"{}\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
+        d.body,
+        paper.0,
+        paper.1,
     );
     let mut q = Package::new(&[]);
-    let types = format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{T}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{T}.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{T}.numbering+xml\"/></Types>");
+    let types = format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{T}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{T}.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"{T}.settings+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{T}.numbering+xml\"/></Types>");
     let root = format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"word/document.xml\"/></Relationships>");
-    for (n, x) in [("[Content_Types].xml", types), ("_rels/.rels", root), ("word/_rels/document.xml.rels", rels), ("word/document.xml", document), ("word/styles.xml", styles), ("word/numbering.xml", num)] {
+    for (n, x) in [("[Content_Types].xml", types), ("_rels/.rels", root), ("word/_rels/document.xml.rels", rels), ("word/document.xml", document), ("word/styles.xml", styles), ("word/numbering.xml", num), ("word/settings.xml", crate::blank::settings())] {
         if !is_readable(x.as_bytes()) {
             return Err(TOO_LARGE.into());
         }
@@ -619,7 +622,7 @@ impl Reader<'_> {
                 }
             };
             let heading = matches!(kind, Kind::Heading(_));
-            self.lost.format |= c.overline.is_some() || c.caps || c.small_caps || c.background.is_some() || c.hidden || c.color != own && c.link.is_none() && !raw;
+            self.lost.format |= c.overline.is_some() || c.caps || c.small_caps || c.fx != Default::default() || c.background.is_some() || c.hidden || c.color != own && c.link.is_none() && !raw;
             push(
                 &mut v,
                 Run {

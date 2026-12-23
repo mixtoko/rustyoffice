@@ -964,6 +964,9 @@ pub fn embedded() -> Vec<Vec<u8>> {
         let _ = e.insert_embedded(0, b.clone(), &f, png.clone(), (120., 60.));
     }
     v.extend(e.bytes());
+    // The same in ODF: a text, a presentation and a drawing.
+    let odf: Vec<_> = v.iter().flat_map(|b| [odf::text::from_docx(b), odf::slides::from_pptx(b), odf::slides::from_pptx_drawing(b)]).flatten().map(|c| c.bytes).collect();
+    v.extend(odf);
     v.extend(ole);
     v
 }

@@ -253,8 +253,7 @@ impl App {
             self.label(o, "Solo se enseñan los 10.000 primeros", x + 10., y + 11., 13., t.muted, false);
             y += 22.;
         }
-        let w = self.button(o, "Aceptar", x + 8., y + 5., 28., Action::FilterAccept, t);
-        self.button(o, "Cancelar", x + 14. + w, y + 5., 28., Action::FilterClose, t);
+        self.foot_buttons(o, x + WIDTH - 10., y + 4., &[("Aceptar", Action::FilterAccept), ("Cancelar", Action::FilterClose)], t);
     }
 }
 /// The panel keeps the same size even if the list is short.

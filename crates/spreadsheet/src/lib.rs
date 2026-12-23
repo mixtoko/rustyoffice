@@ -691,7 +691,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -1003,17 +1003,26 @@ impl Workbook {
     }
     /// Cells whose text as shown matches; stops as soon as `stop` is true.
     pub fn find_pattern(&self, h: &Sheet, p: &search::Pattern, stop: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
+        self.find_within(h, p, None, false, stop)
+    }
+    /// The same, only in some ranges and looking at what the formulas say instead of their results.
+    pub fn find_within(&self, h: &Sheet, p: &search::Pattern, only: Option<&[Range]>, formulas: bool, stop: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
         if p.empty() {
             return vec![];
         }
-        let all = Range { f0: 0, c0: 0, f1: MAX_ROWS, c1: MAX_COLS };
+        let mut all = Range { f0: 0, c0: 0, f1: MAX_ROWS, c1: MAX_COLS };
+        if let Some(v) = only {
+            let Some(r) = v.iter().copied().reduce(|a, b| Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) }) else { return vec![] };
+            all = r;
+        }
+        let inside = |f: u32, c: u32| only.is_none_or(|v| v.iter().any(|r| (r.f0..=r.f1).contains(&f) && (r.c0..=r.c1).contains(&c)));
         // Cells share a few styles: each one is looked at once.
         let mut looks = std::collections::HashMap::new();
         h.in_range(all)
             .take_while(|_| !stop.load(std::sync::atomic::Ordering::Relaxed))
-            .filter(|(_, c)| c.kind != Kind::Blank)
+            .filter(|(f, c)| c.kind != Kind::Blank && inside(*f, c.col as u32))
             .filter(|(_, c)| p.format().empty() || *looks.entry(c.style).or_insert_with(|| self.styles.has_format(c.style, p.format())))
-            .filter(|(_, c)| p.no_text() || p.any(&self.text(h, c).formatted.text))
+            .filter(|(f, c)| p.no_text() || if formulas && c.formula { p.any(&self.edit_text(h, *f, c.col as u32)) } else { p.any(&self.text(h, c).formatted.text) })
             .map(|(f, c)| (f, c.col as u32))
             .take(search::MAX_MATCHES)
             .collect()

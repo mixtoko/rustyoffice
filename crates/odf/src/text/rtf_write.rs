@@ -484,7 +484,14 @@ impl<'a> RtfWriter<'a> {
             if let Some(Some(b)) = v {
                 o.push_str(["\\brdrt", "\\brdrb", "\\brdrl", "\\brdrr"][k]);
                 self.border(&mut o, b);
+                if p.box_shadow == Some(true) {
+                    o.push_str("\\brdrsh");
+                }
             }
+        }
+        if let Some(Some(b)) = &p.between {
+            o.push_str("\\brdrbtw");
+            self.border(&mut o, b);
         }
         if let Some(c) = p.background.as_deref() {
             let k = self.color(c);
@@ -904,6 +911,11 @@ impl<'a> RtfWriter<'a> {
                         continue;
                     }
                     let mark = PropC { vertical: Some(Vert::Super), ..pc.clone() };
+                    let signs = self.d.note_numbers[usize::from(*final_)].signs.each_ref().map(|s| {
+                        let mut o = String::new();
+                        escape(s, &mut o);
+                        o
+                    });
                     let text = self.story(|w| {
                         w.in_note = true;
                         // With a hanging indent, the text goes where it says.
@@ -911,13 +923,15 @@ impl<'a> RtfWriter<'a> {
                             Some(Block::P(p)) => p.pp.first_line.or_else(|| w.full(p.style.as_deref().unwrap_or("")).pp.first_line).unwrap_or(0.) < 0.,
                             _ => false,
                         };
-                        w.prefix = if hanging { "{\\super\\chftn}\\tab " } else { "{\\super\\chftn}{ }" }.into();
+                        w.prefix = format!("{{\\super {}\\chftn {}}}{}", signs[0], signs[1], if hanging { "\\tab " } else { "{ }" });
                         w.blocks(body, End::Nothing);
                         w.in_note = false;
                     });
                     self.run(base, None, &mark, "\\chftn ");
                     let _ = write!(self.o, "{{\\footnote{} {text}}}", if *final_ { "\\ftnalt" } else { "" });
                 }
+                // Its picture comes next, and is what goes.
+                Ins::Object(_) => {}
                 Ins::Image(im) => self.image(im),
                 // Those that could be painted came as pictures.
                 Ins::Chart(_) => self.warn("Algún gráfico no se pudo guardar en RTF."),

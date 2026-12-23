@@ -116,3 +116,63 @@ fn preferences_change_settings() {
     let Some(View::Sheet(v)) = b.app.view() else { panic!() };
     assert_eq!(v.workbook.editable(&v.sheet().unwrap(), 1, 0), "=SUMA(A1;1,5)");
 }
+
+/// Where paper is Letter, what is new is in Letter: in the file, in ODF and in what is printed.
+#[test]
+fn new_ones_on_the_paper_of_the_country() {
+    let letter = (612., 792.);
+    for (r, size) in [(Regional::EnUs, letter), (Regional::EnCa, letter), (Regional::EsMx, letter), (Regional::EnGb, (595.3, 841.9)), (Regional::EsEs, (595.3, 841.9))] {
+        set_for_thread(Some(r));
+        let near = |(w, h): (f32, f32)| (w - size.0).abs() < 0.2 && (h - size.1).abs() < 0.2;
+        // Through ODT and back.
+        let doc = crate::formats::blank(odf::Kind::Text).unwrap();
+        let again = odf::text::to_docx(&odf::text::from_docx(&doc).unwrap().bytes).unwrap().bytes;
+        for d in [doc, again] {
+            let d = document::Document::from_package(&mut ooxml::Package::from_bytes(d).unwrap()).unwrap();
+            assert!(near((d.sections[0].width, d.sections[0].height)), "{r:?}: {} {}", d.sections[0].width, d.sections[0].height);
+        }
+        let book = crate::formats::blank(odf::Kind::Sheet).unwrap();
+        let again = odf::sheets::to_xlsx(&odf::sheets::from_xlsx(&book).unwrap().bytes).unwrap().bytes;
+        // A country with another paper keeps the one it was made with.
+        set_for_thread(Some(if size == letter { Regional::EsEs } else { Regional::EnUs }));
+        for b in [book, again] {
+            let l = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+            assert!(near(l.sheets[0].print.paper), "{r:?}");
+        }
+    }
+    set_for_thread(None);
+}
+/// Decimals with the sign of the locale, and typed with either.
+#[test]
+fn lengths_and_numbers_of_the_dialogs() {
+    use crate::settings::Units;
+    let _en = InEnglish::set();
+    assert_eq!((Units::of(Regional::EnUs), Units::of(Regional::EnCa), Units::of(Regional::EsMx), Units::of(Regional::DeDe)), (Units::Inches, Units::Cm, Units::Cm, Units::Cm));
+    assert_eq!((measures::show_in(36., Units::Inches), measures::show_in(36., Units::Cm)), ("0.5".into(), "1.27".into()));
+    // Both signs, whatever the locale.
+    for s in ["0.5", "0,5", "0.5 in", "0,5\""] {
+        assert_eq!(measures::read_in(s, Units::Inches), Some(36.), "{s}");
+    }
+    set_for_thread(Some(Regional::DeDe));
+    assert_eq!((measures::show_in(36., Units::Inches), measures::read_in("0.5", Units::Inches)), ("0,5".into(), Some(36.)));
+}
+/// The units follow the regional settings until others are chosen.
+#[test]
+fn units_follow_the_regional_settings() {
+    use crate::settings::Units;
+    let mut b = Bench::new();
+    b.app.make(Action::Common(Op::Preferences));
+    b.paint();
+    let units = |b: &Bench| match &b.app.common.dialog {
+        Some(super::common::Dialog::Preferences(p)) => p.units,
+        _ => panic!(),
+    };
+    let us = 1 + Regional::ALL.iter().position(|r| *r == Regional::EnUs).unwrap() as u8;
+    assert_eq!(units(&b), Units::Cm);
+    b.app.make(Action::Common(Op::Regional(us)));
+    assert_eq!(units(&b), Units::Inches);
+    b.app.make(Action::Common(Op::PrefUnits(1)));
+    b.app.make(Action::Common(Op::Regional(0)));
+    assert_eq!(units(&b), Units::Mm);
+    b.key(Key::Esc, false);
+}

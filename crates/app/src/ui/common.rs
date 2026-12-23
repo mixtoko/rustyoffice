@@ -169,7 +169,7 @@ impl App {
             return;
         }
         // Modal: what lies underneath cannot be clicked.
-        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.3 });
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.12 });
         self.areas.push(([0., 0., aw, ah], Action::Common(Op::Background)));
         match &self.common.dialog {
             Some(Dialog::Preferences(_)) => self.paint_preferences(o, aw, ah, t),
@@ -207,9 +207,7 @@ impl App {
         o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
-        let c = self.fonts.find("Carlito", true, false);
-        let shape = self.fonts.shape_text(&c, crate::lang::tr(title));
-        o.push(Command::Text { x: x + 20., y: y + 30., size: 17., color: t.text, shape, rotation: 0. });
+        self.label(o, title, x + 20., y + 24., 16., t.text, false);
         (x, y)
     }
     /// Button with a border; the main one is filled. Returns its width.
@@ -232,7 +230,7 @@ impl App {
         o.push(Command::Rect { x, y, w, h: 26., color: if over { t.over } else { t.field } });
         o.extend(render::frame(x, y, w, 26., 1., t.line));
         self.clipped(o, s, x + 8., y + 13., w - 30., SIZE, t.text);
-        self.label(o, "▾", x + w - 18., y + 13., SIZE, t.muted, false);
+        super::dialog::arrow(o, x + w - 12., y + 13., t.muted);
         self.areas.push((c, a));
     }
     /// Radio option with its text. Returns the width it takes.
@@ -271,6 +269,7 @@ impl App {
         let kind = if ext == "csv" { Some(Kind::Calc) } else if drawing { Some(Kind::Impress) } else { Kind::from_ext(&ext) };
         let fonts = &mut self.fonts;
         // An odd file must not bring the application down.
+        crate::embedded::shown_copy(self.program.next_number(), &b);
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<(View, Option<::spreadsheet::edit::Editor>), String> {
             match kind {
                 Some(Kind::Writer) => {

@@ -83,6 +83,11 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
             s.binary(&format!("ppt/embeddings/{}", crate::chart::book_name(n)), b)?;
         }
     }
+    for (i, o) in p.objects.iter().enumerate() {
+        let n = format!("ppt/embeddings/{}", o.part(i));
+        s.binary(&n, &o.data)?;
+        s.kinds.push((format!("/{n}"), o.content_type().into()));
+    }
     let mut master_ids = String::new();
     let mut layout_id = 2_147_483_648u64 + n_master as u64 * 20;
     for (i, master_def) in p.masters.iter().enumerate() {
@@ -218,6 +223,7 @@ pub fn image_kind(e: &str) -> &'static str {
         "wmf" => "image/x-wmf",
         "emf" => "image/x-emf",
         "webp" => "image/webp",
+        "svm" => "image/x-svm",
         _ => super::media::mime(e).unwrap_or("application/octet-stream"),
     }
 }
@@ -562,6 +568,14 @@ fn ph(c: Class, idx: Option<u32>) -> String {
     format!("<p:ph{t}{i}/>")
 }
 
+/// The part of a picture that is not seen.
+fn src_rect(clip: &[f64; 4]) -> String {
+    if clip.iter().all(|v| *v == 0.) {
+        return String::new();
+    }
+    let v = clip.map(|v| (v * 100_000.).round() as i64);
+    format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3])
+}
 fn xfrm(x: &mut Xml, c: &Rect, tag: &str) {
     let rot = ((c.rot % 360. + 360.) % 360. * 60_000.).round() as i64;
     let mut a = String::new();
@@ -789,14 +803,32 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     };
     let held = super::look::pptx_locks(&f.look);
     match &f.kind {
+        Kind::Image { middle, clip } if f.object.is_some() => {
+            let Some((i, o)) = &f.object else { return };
+            let r = ctx.image(*middle);
+            let data = ctx.rels.set(o.relationship(), &format!("../embeddings/{}", o.part(*i)), false);
+            let b = Rect { rot: 0., fh: false, fv: false, ..f.bbox };
+            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
+            xfrm(x, &b, "p:xfrm");
+            let _ = write!(x.0, "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/presentationml/2006/ole\"><p:oleObj name=\"\" r:id=\"{data}\" imgW=\"{}\" imgH=\"{}\" progId=\"{}\"><p:embed/><p:pic><p:nvPicPr><p:cNvPr id=\"0\" name=\"\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"{r}\">{}</a:blip>{}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>", b.w.max(0), b.h.max(0), super::dom::xml_escape(&o.prog), f.look.seen.xml(), src_rect(clip));
+            // The frame cannot be turned nor have a line: its picture can.
+            xfrm(x, &f.bbox, "a:xfrm");
+            x.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
+            if let Some(r) = &f.fill {
+                ctx.area = Some([f.bbox.w, f.bbox.h]);
+                fill(x, r, ctx);
+            }
+            if let Some(l) = &f.line {
+                line(x, l, "a:ln");
+            }
+            x.raw(&super::look::pptx_effects(&f.look));
+            x.raw("</p:spPr></p:pic></p:oleObj></a:graphicData></a:graphic></p:graphicFrame>");
+        }
         Kind::Image { middle, clip } => {
             let r = ctx.image(*middle);
             let _ = write!(x.0, "<p:pic><p:nvPicPr>{cnv}<p:cNvPicPr><a:picLocks noChangeAspect=\"{}\"{held}/></p:cNvPicPr>{nvpr}</p:nvPicPr><p:blipFill>", (f.look.ratio != Some(false)) as u8);
             let _ = write!(x.0, "<a:blip r:embed=\"{r}\">{}</a:blip>", f.look.seen.xml());
-            if clip.iter().any(|v| *v != 0.) {
-                let v = |i: usize| (clip[i] * 100_000.).round() as i64;
-                let _ = write!(x.0, "<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v(0), v(1), v(2), v(3));
-            }
+            x.raw(&src_rect(clip));
             x.raw("<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>");
             position(x);
             x.raw(&super::look::pptx_outline(&f.look));

@@ -81,7 +81,14 @@ impl RunFont {
         match what {
             Restyle::Bold(b) => (self.font.bold, _) = (*b, self.set("b", on(*b))),
             Restyle::Italic(b) => (self.font.italic, _) = (*b, self.set("i", on(*b))),
-            Restyle::Underline(b) => (self.font.underline, _) = (*b, self.set("u", on(*b))),
+            Restyle::Underline(b) => {
+                (self.font.underline, self.font.double, self.font.accounting) = (*b, false, false);
+                self.set("u", on(*b));
+            }
+            Restyle::Underlined { double, accounting } => {
+                (self.font.underline, self.font.double, self.font.accounting) = (true, *double, *accounting);
+                self.set("u", crate::stylize::underline_name(*double, *accounting).map_or(on(true), val));
+            }
             Restyle::Strike(b) => (self.font.strike, _) = (*b, self.set("strike", on(*b))),
             Restyle::Size(t) => {
                 self.font.size = t.clamp(1., 409.);
@@ -118,7 +125,8 @@ impl RunFont {
         add(f.size != from.size, Restyle::Size(f.size));
         add(f.bold != from.bold, Restyle::Bold(f.bold));
         add(f.italic != from.italic, Restyle::Italic(f.italic));
-        add(f.underline != from.underline, Restyle::Underline(f.underline));
+        let same = (f.underline, f.double, f.accounting) == (from.underline, from.double, from.accounting);
+        add(!same, if f.underline && (f.double || f.accounting) { Restyle::Underlined { double: f.double, accounting: f.accounting } } else { Restyle::Underline(f.underline) });
         add(f.strike != from.strike, Restyle::Strike(f.strike));
         add(f.color != from.color, Restyle::Color(f.color));
         add(f.position != from.position, Restyle::Position(f.position));

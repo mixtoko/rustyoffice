@@ -102,7 +102,7 @@ impl SlidesView {
             let show = self.show(i);
             if !self.thumbnails.contains_key(&show) {
                 if let Some(p) = self.page(i, f) {
-                    self.thumbnails.insert(show, Map::from_page(&p, wp, hp, 0xFFFFFF, painter));
+                    self.keep_thumbnail(show, &p, (wp, hp), painter);
                 }
             }
             // Round it from the pixels of the picture: placed by itself, it is covered here and there.
@@ -487,7 +487,7 @@ impl App {
         }
         use B::*;
         let p = Action::Impress;
-        let size = if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() };
+        let size = if e.size > 0. { crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)) } else { String::new() };
         let b = vec![
             I(Icon::Undo, false, Action::Undo),
             I(Icon::Redo, false, Action::Redo),
