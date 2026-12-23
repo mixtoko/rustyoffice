@@ -851,8 +851,12 @@ impl DocxWriter<'_> {
                             seq = xml_escape(&super::references::word_instruction(field).unwrap_or_default());
                             seq.as_str()
                         }
-                        Field::Sequence(n) => {
-                            seq = format!(" SEQ {n} \\* ARABIC ");
+                        Field::Sequence(s) => {
+                            seq = s.word();
+                            seq.as_str()
+                        }
+                        Field::ChapterNumber(n) => {
+                            seq = format!(" STYLEREF {n} \\s ");
                             seq.as_str()
                         }
                         Field::Merge(n) => {

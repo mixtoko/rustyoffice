@@ -35,7 +35,7 @@ Placez le curseur après le mot.
 Pour changer les numéros ou l'emplacement :
 * Répéter les titres d'un tableau | ligne d'en-tête sur chaque page
 Placez le curseur dans le tableau.
-Cochez {}.
+Tapez 1 dans {}.
 * Entourer une image de texte | habillage, ancrage, adaptation du texte
 Faites un clic droit sur l'image et choisissez {}.
 Choisissez {} et faites glisser l'image à sa place.

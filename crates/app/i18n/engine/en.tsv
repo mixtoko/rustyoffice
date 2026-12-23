@@ -1104,6 +1104,8 @@ Ya hay un campo que se llama así	There is already a field with that name
 tiene un campo calculado en el sitio de una columna	it has a calculated field in the place of a column
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	pictures with rounded corners or another shape look rectangular in other programs
 las imágenes recortadas con una forma libre quedan rectangulares	pictures cut with a freehand shape become rectangular
+falta lo que separa las celdas	what separates the cells is missing
+los títulos de nivel 1 no están numerados	the level 1 headings are not numbered
 no se pudieron leer los estilos	the styles could not be read
 esa cadena ya tiene demasiados cuadros	that chain already has too many boxes
 Al documento le falta su contenido (content.xml).	The document lacks its content (content.xml).
@@ -1114,7 +1116,6 @@ diapositiva sin formas	slide without shapes
 Son demasiados datos: elige como mucho 200 columnas	Too much data: choose at most 200 columns
 Son demasiados resultados: caben 20.000	Too many results: 20,000 fit
 falta cerrar unas comillas	a quotation mark is not closed
-{} tiene {} argumentos	{} has {} arguments
 tiene elementos calculados	it has calculated items
 tiene filtros por etiqueta o por valor	it has filters by label or by value
 No existe ese escenario	That scenario does not exist
@@ -1129,6 +1130,15 @@ fila incompleta	incomplete row
 celda incompleta	incomplete cell
 hoja incompleta	incomplete sheet
 Escribe la fórmula, como =Ventas*0,21	Type the formula, such as =Sales*0.21
+falta content.xml	content.xml is missing
+falta /Size	/Size is missing
+tiene DOCTYPE	it has a DOCTYPE
+comentario sin cerrar	unclosed comment
+CDATA sin cerrar	unclosed CDATA
+etiqueta sin cerrar	unclosed tag
+tabla sin padre	table without a parent
+{} tiene pocos argumentos	{} has too few arguments
+{} tiene demasiados argumentos	{} has too many arguments
 esa imagen no se puede leer	that picture cannot be read
 el objeto es demasiado grande	the object is too large
 el objeto ya no está en el documento	the object is no longer in the document

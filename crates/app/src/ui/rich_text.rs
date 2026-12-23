@@ -534,8 +534,8 @@ mod tests {
         b.app.key(Key::Char('1'), Mods { ctrl: true, ..Default::default() }, Some("1"));
         b.paint();
         assert!(b.app.dialog.is_some());
-        b.app.make(Action::Dialog(dialog::Act::Toggle(11)));
-        b.app.make(Action::Dialog(dialog::Act::Choose(15, 1)));
+        b.app.make(Action::Dialog(dialog::Act::Toggle(71)));
+        b.app.make(Action::Dialog(dialog::Act::Choose(75, 1)));
         b.key(Key::Enter, false);
         assert!(b.app.dialog.is_none() && b.app.is_editing());
         b.key(Key::Enter, false);

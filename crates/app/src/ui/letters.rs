@@ -96,7 +96,7 @@ impl Letters {
     }
 }
 
-fn of_document(c: &document::PropC) -> Letters {
+pub(super) fn of_document(c: &document::PropC) -> Letters {
     Letters {
         font: c.font.to_string(),
         size: c.size,
@@ -115,7 +115,7 @@ fn of_document(c: &document::PropC) -> Letters {
         hidden: Some(c.hidden),
     }
 }
-fn for_document(c: &Change) -> CharFormat {
+pub(super) fn for_document(c: &Change) -> CharFormat {
     match c.clone() {
         Change::Font(f) => CharFormat::Font(f),
         Change::Size(t) => CharFormat::Size(t),
