@@ -12,6 +12,7 @@ pub mod edit;
 pub mod compare;
 mod numbering;
 pub mod blank;
+pub mod eml;
 pub mod export;
 pub mod epub;
 pub mod plain;
@@ -599,12 +600,20 @@ pub struct Object {
     /// Alternative text, for readers that cannot see it.
     pub alt: String,
 }
+/// The place of a text box among those whose text goes on from one to the next. The first one has
+/// all the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoxLink {
+    pub id: u32,
+    /// 0 is the first one.
+    pub seq: u32,
+}
 #[derive(Clone)]
 pub enum Drawing {
     /// Its bytes, the part hidden on each side, and its brightness and colours.
     Image { data: Arc<Vec<u8>>, clip: [f32; 4], look: ooxml::picture::Look },
     Chart(Box<Chart>),
-    Rect { blocks: Vec<Block>, background: Option<Color>, border: Option<(f32, Color)>, margin: [f32; 4], vertical: Vertical, ellipse: bool },
+    Rect { blocks: Vec<Block>, background: Option<Color>, border: Option<(f32, Color)>, margin: [f32; 4], vertical: Vertical, ellipse: bool, linked: Option<BoxLink> },
     Line { thickness: f32, color: Color, rise: bool },
     /// Pieces with their position (x, y, width, height) inside the group.
     Group(Vec<([f32; 4], Drawing)>),
@@ -638,7 +647,7 @@ impl std::fmt::Debug for Drawing {
         match self {
             Drawing::Image { data, clip, look } => write!(f, "Image({:?}, {clip:?}, {look:?})", Bytes(data)),
             Drawing::Chart(c) => write!(f, "Chart({c:?})"),
-            Drawing::Rect { blocks, background, border, margin, vertical, ellipse } => write!(f, "Rect({blocks:?}, {background:?}, {border:?}, {margin:?}, {vertical:?}, {ellipse})"),
+            Drawing::Rect { blocks, background, border, margin, vertical, ellipse, linked } => write!(f, "Rect({blocks:?}, {background:?}, {border:?}, {margin:?}, {vertical:?}, {ellipse}, {linked:?})"),
             Drawing::Line { thickness, color, rise } => write!(f, "Line({thickness:?}, {color:?}, {rise})"),
             Drawing::Group(v) => write!(f, "Group({v:?})"),
             Drawing::Art(a) => write!(f, "Art({a:?})"),
@@ -792,6 +801,8 @@ pub struct Document {
     pub shows_headings: bool,
     /// Definitions of the lists, to write them as such in other formats.
     pub lists: Arc<Numbering>,
+    /// The text of some box goes on in another one.
+    pub linked_boxes: bool,
 }
 impl Document {
     /// Text of some comments to show it on hover.

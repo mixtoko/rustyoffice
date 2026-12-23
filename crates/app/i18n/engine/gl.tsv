@@ -1056,6 +1056,19 @@ las columnas no van dentro de una tabla: selecciona también texto de fuera	as c
 la tabla es demasiado grande	a táboa é demasiado grande
 las formas dibujadas en las páginas de notas se pierden	as formas debuxadas nas páxinas de notas pérdense
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Os estilos de táboa propios do libro non se gardan en ODS: a táboa volve sen estilo.
+el cuadro donde sigue el texto tiene que estar vacío	o cadro onde segue o texto ten que estar baleiro
+el documento ya tiene demasiados cuadros enlazados	o documento xa ten demasiados cadros ligados
+elige otro cuadro, no el mismo	escolle outro cadro, non o mesmo
+ese cuadro ya está enlazado con otros	ese cadro xa está ligado con outros
+ese cuadro ya sigue en otro: quita antes su enlace	ese cadro xa segue noutro: quita antes a súa ligazón
+este cuadro no sigue en otro	este cadro non segue noutro
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	os dous cadros teñen que estar no mesmo texto: os dous no documento, ou os dous na mesma cabeceira ou pé
+no se encuentra el cuadro	non se atopa o cadro
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	só se ligan os cadros de texto e as formas con texto que non estean nun grupo
+son demasiados cuadros enlazados para cambiarlos a la vez	son demasiados cadros ligados para cambialos á vez
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	As ligazóns entre formas que non son cadros de texto non se gardan en ODT.
+hay demasiados campos	hai demasiados campos
+los datos no tienen ningún campo «{}»	os datos non teñen ningún campo «{}»
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	a posición está protexida: quítase en Posición, tamaño e efectos (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	o tamaño está protexido: quítase en Posición, tamaño e efectos (F4)
 Un campo calculado solo puede ir en los valores	Un campo calculado só pode ir nos valores

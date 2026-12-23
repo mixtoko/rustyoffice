@@ -1076,6 +1076,19 @@ las columnas no van dentro de una tabla: selecciona también texto de fuera	le c
 la tabla es demasiado grande	la tabella è troppo grande
 las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Gli stili di tabella propri della cartella non vengono salvati in ODS: la tabella torna senza stile.
+el cuadro donde sigue el texto tiene que estar vacío	la casella dove continua il testo deve essere vuota
+el documento ya tiene demasiados cuadros enlazados	il documento ha già troppe caselle collegate
+elige otro cuadro, no el mismo	scegli un'altra casella, non la stessa
+ese cuadro ya está enlazado con otros	quella casella è già collegata ad altre
+ese cuadro ya sigue en otro: quita antes su enlace	quella casella continua già in un'altra: rimuovi prima il collegamento
+este cuadro no sigue en otro	questa casella non continua in un'altra
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	le due caselle devono essere nello stesso testo: entrambe nel documento, o nella stessa intestazione o piè di pagina
+no se encuentra el cuadro	la casella non si trova
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	si collegano solo le caselle di testo e le forme con testo che non sono in un gruppo
+son demasiados cuadros enlazados para cambiarlos a la vez	ci sono troppe caselle collegate per modificarle tutte insieme
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	I collegamenti tra forme che non sono caselle di testo non vengono salvati in ODT.
+hay demasiados campos	ci sono troppi campi
+los datos no tienen ningún campo «{}»	i dati non hanno nessun campo «{}»
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posizione è protetta: si toglie in Posizione, dimensione ed effetti (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la dimensione è protetta: si toglie in Posizione, dimensione ed effetti (F4)
 Un campo calculado solo puede ir en los valores	Un campo calcolato può stare solo nei valori

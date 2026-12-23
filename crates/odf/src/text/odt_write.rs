@@ -141,6 +141,7 @@ struct OdtWriter<'a> {
     next_change: u32,
     media: HashMap<usize, String>,
     next_frame: u32,
+    linked: Option<super::linked::Names>,
     /// Notes with cross-references to their number.
     pointed_notes: HashMap<String, bool>,
     /// MathML of each formula object, in order.
@@ -230,6 +231,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_change: 1,
         media: HashMap::new(),
         next_frame: 1,
+        linked: None,
         pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
@@ -1666,7 +1668,12 @@ impl OdtWriter<'_> {
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(c.anchor.as_ref(), n);
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\"{} draw:z-index=\"{z}\"><draw:text-box{}>", pt(c.width), if c.grows { String::new() } else { format!(" svg:height=\"{}\"", pt(c.height)) }, if c.grows { format!(" fo:min-height=\"{}\"", pt(c.height)) } else { String::new() });
+        let d = self.d;
+        let link = c.link.and_then(|l| self.linked.get_or_insert_with(|| super::linked::Names::of(d)).next(l));
+        let grows = c.grows && link.is_none();
+        let (name, next) = link.unwrap_or_else(|| (format!("Cuadro{n}"), None));
+        let next = next.map_or(String::new(), |n| format!(" draw:chain-next-name=\"{n}\""));
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{name}\"{attrs} svg:width=\"{}\"{} draw:z-index=\"{z}\"><draw:text-box{next}{}>", pt(c.width), if grows { String::new() } else { format!(" svg:height=\"{}\"", pt(c.height)) }, if grows { format!(" fo:min-height=\"{}\"", pt(c.height)) } else { String::new() });
         let saved = (self.master_page.take(), self.brk.take());
         let mut b = String::new();
         self.blocks(&c.blocks, &mut b);

@@ -10,6 +10,7 @@ use std::sync::Arc;
 mod drop_cap;
 mod frames;
 mod line_numbers;
+pub(crate) mod linked;
 
 /// Indivisible piece of a content stack.
 #[derive(Clone, Debug, Default)]
@@ -205,6 +206,8 @@ pub(crate) struct Engine<'a> {
     closing: Option<(Vec<Heading>, Arc<Vec<Heading>>)>,
     /// Levels of the bidirectional algorithm of the paragraph whose atoms are being made.
     pub(crate) bidi: Option<crate::bidi_line::ParaBidi>,
+    /// The text boxes whose text goes on in others, once one is met.
+    chains: Option<Box<linked::Chains<'a>>>,
 }
 
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
@@ -281,6 +284,7 @@ impl<'a> Engine<'a> {
             note_now: None,
             closing: None,
             bidi: None,
+            chains: None,
         }
     }
 
@@ -478,14 +482,14 @@ impl<'a> Engine<'a> {
 
     /// Lines of `p` until they pass `room` in height.
     fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, room: f32, v: &mut Vec<Piece>) {
-        let (before, after) = spaces(p, ant, next, self.doc.add_spacing);
+        let space = spaces(p, ant, next, self.doc.add_spacing);
         // With a limit, the text is taken in growing pieces: only what reaches it is shaped.
         let mut budget = if room.is_finite() { 16 << 10 } else { usize::MAX };
         let mut ls: Vec<Line> = vec![];
         loop {
             let (mut at, complete) = self.atoms_upto(p, budget);
             let mut i = 0;
-            let mut height = before;
+            let mut height = space.0;
             ls.clear();
             loop {
                 let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, 0., w, w) };
@@ -503,40 +507,43 @@ impl<'a> Engine<'a> {
             budget = budget.saturating_mul(4);
         }
         let n = ls.len();
-        let (su, sd) = visible_borders(p, ant, next);
-        let room = border_room(p, su, sd);
-        let (before, after) = (before + room.0, after + room.1);
+        let e = Edges::of(space, p, ant, next);
         for (k, l) in ls.into_iter().enumerate() {
-            let (a, d) = (if k == 0 { before } else { 0. }, if k + 1 == n { after } else { 0. });
-            let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: k + 1 < n && (p.prop.keep_lines || p.prop.widow_control && k == 0), ..Default::default() };
-            decorations(p, &mut z.d.cmds, 0., a, w, l.height, k == 0 && su, k + 1 == n && sd);
-            z.d.put(l.d, 0., a);
-            for o in &l.floats {
-                let Some(an) = &o.anchor else { continue };
-                let drawing = self.object(&o.drawing, o.width, o.height);
-                if an.fitting == Wrap::Nothing {
-                    let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
-                    let (x, y) = locate(o, an, &m);
-                    if an.behind {
-                        let rest = std::mem::take(&mut z.d);
-                        z.d.put(drawing, x, y);
-                        z.d.put(rest, 0., 0.);
-                    } else {
-                        z.d.put(drawing, x, y);
-                    }
-                } else {
-                    // In a cell, the object takes its own space.
-                    let x = match an.h.1 {
-                        Place::Aligned(k) => (w - o.width) * k,
-                        Place::Offset(x) => x.clamp(0., (w - o.width).max(0.)),
-                    };
-                    let mut q = Piece { height: o.height + 4., floating: true, ..Default::default() };
-                    q.d.put(drawing, x, 2.);
-                    v.push(q);
-                }
-            }
-            v.push(z);
+            self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, v);
         }
+    }
+    /// A line of `p` in a stack of width `w`, with the floating objects that hang from it: whether
+    /// it is the first and the last one.
+    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, v: &mut Vec<Piece>) {
+        let (a, d) = (if first { e.before } else { 0. }, if last { e.after } else { 0. });
+        let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
+        decorations(p, &mut z.d.cmds, 0., a, w, l.height, first && e.borders.0, last && e.borders.1);
+        z.d.put(l.d, 0., a);
+        for o in &l.floats {
+            let Some(an) = &o.anchor else { continue };
+            let drawing = self.object(&o.drawing, o.width, o.height);
+            if an.fitting == Wrap::Nothing {
+                let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
+                let (x, y) = locate(o, an, &m);
+                if an.behind {
+                    let rest = std::mem::take(&mut z.d);
+                    z.d.put(drawing, x, y);
+                    z.d.put(rest, 0., 0.);
+                } else {
+                    z.d.put(drawing, x, y);
+                }
+            } else {
+                // In a cell, the object takes its own space.
+                let x = match an.h.1 {
+                    Place::Aligned(k) => (w - o.width) * k,
+                    Place::Offset(x) => x.clamp(0., (w - o.width).max(0.)),
+                };
+                let mut q = Piece { height: o.height + 4., floating: true, ..Default::default() };
+                q.d.put(drawing, x, 2.);
+                v.push(q);
+            }
+        }
+        v.push(z);
     }
 
     fn empty_line(&mut self, p: &Paragraph, w: f32) -> Line {
@@ -562,7 +569,11 @@ impl<'a> Engine<'a> {
     /// The object with the height of its text, if it is a box that grows with it.
     pub(crate) fn grown(&mut self, o: &Arc<Object>) -> Arc<Object> {
         let Drawing::Grows(d) = &o.drawing else { return o.clone() };
-        let Drawing::Rect { blocks, margin, .. } = &**d else { return o.clone() };
+        let Drawing::Rect { blocks, margin, linked, .. } = &**d else { return o.clone() };
+        // What does not fit goes to the next one.
+        if self.goes_on(*linked) {
+            return o.clone();
+        }
         // One inside another does not measure: each level would double the work.
         if std::mem::replace(&mut self.in_grown, true) {
             return o.clone();
@@ -637,7 +648,7 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
-            Drawing::Rect { blocks, background, border, margin, vertical, ellipse } => {
+            Drawing::Rect { blocks, background, border, margin, vertical, ellipse, linked } => {
                 if *ellipse {
                     let p = |k: f32| {
                         (0..48)
@@ -661,7 +672,8 @@ impl<'a> Engine<'a> {
                         r.cmds.extend(render::frame(0., 0., w, h, *g, *c));
                     }
                 }
-                let ps = self.stack_up(blocks, (w - margin[1] - margin[3]).max(4.));
+                let part = linked.and_then(|l| self.linked_part(l, blocks));
+                let ps = part.unwrap_or_else(|| self.stack_up(blocks, (w - margin[1] - margin[3]).max(4.)));
                 let height: f32 = ps.iter().map(|p| p.height).sum();
                 let free = (h - margin[0] - margin[2] - height).max(0.);
                 let mut y = margin[0]
@@ -1548,6 +1560,7 @@ impl<'a> Engine<'a> {
     /// Joins the layers of a page and adds header, footer and notes.
     fn close(&mut self, mut p: PageState, provisional: bool) -> Page {
         self.in_body = false;
+        self.forget_areas();
         let s = &self.doc.sections[p.sec];
         self.page_num = number(p.num, &s.page_num_format);
         self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
@@ -1737,6 +1750,19 @@ trait Pipe: Sized {
 }
 impl<T> Pipe for Vec<T> {}
 
+/// What a paragraph of a stack has above its first line and under the last one.
+struct Edges {
+    before: f32,
+    after: f32,
+    borders: (bool, bool),
+}
+impl Edges {
+    fn of((before, after): (f32, f32), p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> Edges {
+        let borders = visible_borders(p, ant, next);
+        let room = border_room(p, borders.0, borders.1);
+        Edges { before: before + room.0, after: after + room.1, borders }
+    }
+}
 /// Space before and after `p`. Between two paragraphs only the larger of the two counts, as in
 /// Word and LibreOffice, unless the document asks to add them (`add`).
 fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, add: bool) -> (f32, f32) {

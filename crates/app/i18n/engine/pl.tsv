@@ -1056,6 +1056,19 @@ las columnas no van dentro de una tabla: selecciona también texto de fuera	kolu
 la tabla es demasiado grande	tabela jest za duża
 las formas dibujadas en las páginas de notas se pierden	kształty narysowane na stronach notatek zostają utracone
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Własne style tabel skoroszytu nie są zapisywane w ODS: tabela wraca bez stylu.
+el cuadro donde sigue el texto tiene que estar vacío	pole, w którym tekst jest kontynuowany, musi być puste
+el documento ya tiene demasiados cuadros enlazados	dokument ma już zbyt wiele połączonych pól
+elige otro cuadro, no el mismo	wybierz inne pole, nie to samo
+ese cuadro ya está enlazado con otros	to pole jest już połączone z innymi
+ese cuadro ya sigue en otro: quita antes su enlace	to pole jest już kontynuowane w innym: najpierw usuń połączenie
+este cuadro no sigue en otro	to pole nie jest kontynuowane w innym
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	oba pola muszą być w tym samym tekście: oba w dokumencie albo oba w tym samym nagłówku lub stopce
+no se encuentra el cuadro	nie znaleziono pola
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	można łączyć tylko pola tekstowe i kształty z tekstem, które nie są w grupie
+son demasiados cuadros enlazados para cambiarlos a la vez	jest zbyt wiele połączonych pól, aby zmienić je naraz
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Połączenia między kształtami, które nie są polami tekstowymi, nie są zapisywane w ODT.
+hay demasiados campos	jest zbyt wiele pól
+los datos no tienen ningún campo «{}»	dane nie mają pola „{}”
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	pozycja jest chroniona: wyłącza się to w Pozycja, rozmiar i efekty (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	rozmiar jest chroniony: wyłącza się to w Pozycja, rozmiar i efekty (F4)
 Un campo calculado solo puede ir en los valores	Pole obliczeniowe może być tylko w wartościach

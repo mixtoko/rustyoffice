@@ -34,6 +34,10 @@ fn is_list_header(e: &E) -> bool {
 }
 
 pub fn read(b: &[u8]) -> Result<Doc, String> {
+    read_changed(b, &mut |_| {})
+}
+/// Reads a document after changing its content.
+pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, String> {
     let plain = {
         let begin = &b[..b.len().min(512)];
         let s = String::from_utf8_lossy(begin);
@@ -73,7 +77,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         let (s, m) = other_ones.join().unwrap_or_default();
         (c, s, m)
     });
-    let content = content?;
+    let mut content = content?;
+    change(&mut content);
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
     l.bytes = Some(b);
@@ -143,6 +148,9 @@ struct Ctx {
 }
 
 struct Reader<'a> {
+    /// The boxes whose text goes on in others, once there is a box.
+    chains: Option<super::linked::Chains>,
+    styles: &'a E,
     /// Old fields still open, and whether each one is of a form.
     open_marks: Vec<bool>,
     absolute_tabs: bool,
@@ -265,6 +273,8 @@ fn right_to_left(x: &E) -> bool {
 impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
+            chains: None,
+            styles,
             absolute_tabs: false,
             indents: None,
             in_lists: HashSet::new(),
@@ -1807,6 +1817,8 @@ impl<'a> Reader<'a> {
         let anchor = self.anchor_of(f);
         let description = f.child("svg:desc").or(f.child("svg:title")).map(|d| d.text()).unwrap_or_default();
         if let Some(t) = tb {
+            let roots = [self.content, self.styles];
+            let link = self.chains.get_or_insert_with(|| super::linked::Chains::read(&roots)).of(f.attr("draw:name"));
             let en = self.in_styles;
             // Frames waiting for a paragraph of the text do not go inside this one.
             let outside = std::mem::take(&mut self.loose);
@@ -1815,7 +1827,7 @@ impl<'a> Reader<'a> {
             self.in_styles = en;
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: t.attr("fo:min-height").is_some() })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: t.attr("fo:min-height").is_some(), link })));
         }
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);

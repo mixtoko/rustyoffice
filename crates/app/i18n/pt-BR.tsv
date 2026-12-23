@@ -1253,3 +1253,20 @@ Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} já existe e é outro tipo de arquivo: não é substituído. O documento vem primeiro e o resultado depois.
 Guía de uso	Guia de uso
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	O Word não tem linha por cima e não a mostrará. Em ODT, ela também aparece no LibreOffice.
+Enlazar con…	Vincular a…
+Quitar enlace	Remover vínculo
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Aí não há nenhuma caixa. Clique em uma vazia ou pressione Esc para cancelar.
+Borradores de correo…	Rascunhos de e-mail…
+Borradores de correo	Rascunhos de e-mail
+Borradores guardados en {}: {}. No se ha enviado nada	Rascunhos salvos em {}: {}. Nada foi enviado
+Ese campo no tiene direcciones de correo en los registros elegidos	Esse campo não tem endereços de e-mail nos registros escolhidos
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	O RustyOffice não envia nada: salva em uma pasta um rascunho (.eml) para cada registro. Abra-os com seu programa de e-mail, revise-os e envie-os a partir dele.
+Sin dirección válida: {} (registros {})	Sem endereço válido: {} (registros {})
+la carpeta ya tiene demasiados borradores de lo mismo	a pasta já tem rascunhos demais da mesma coisa
+Hacer los borradores sin contraseña	Criar os rascunhos sem senha
+Los borradores de correo quedarán sin contraseña	Os rascunhos de e-mail ficarão sem senha
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	um documento mestre não é alterado: use Salvar como para fazer outro documento
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	O documento mestre não é alterado: ao salvar é feito outro documento, com todos os capítulos dentro
+los capítulos son demasiado grandes	os capítulos são grandes demais
+solo se pide una sección de ese archivo	só se pede uma seção desse arquivo
+tiene contraseña	tem senha

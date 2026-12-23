@@ -437,6 +437,15 @@ pub struct TextBox {
     pub blocks: Vec<Block>,
     /// Its height is only the least one.
     pub grows: bool,
+    /// Its text goes on in another one, or comes from it.
+    pub link: Option<BoxLink>,
+}
+/// The place of a text box in a chain of them. The first one has all the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BoxLink {
+    pub chain: u32,
+    /// 0 is the first one.
+    pub seq: u32,
 }
 /// A drawing shape or a group of them, as in a presentation. In `shape`, `id` numbers the shapes
 /// that have text, which is in `texts` with the formatting of the document, and pictures point into

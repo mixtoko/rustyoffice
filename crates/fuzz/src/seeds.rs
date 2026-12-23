@@ -723,7 +723,41 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
     v.extend(sections().into_iter().chain(frames()).filter_map(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
     v.extend(macros());
+    v.push(master());
+    let boxes = linked_boxes().expect("the seed of the linked boxes");
+    v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
+    v.push(boxes);
     v
+}
+
+/// A master document, with chapters in the text, in a list and inside another section.
+fn master() -> Vec<u8> {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+    let s = |n: &str, more: &str| format!("<text:section text:name=\"{n}\" text:protected=\"true\"><text:section-source xlink:href=\"../{n}.odt\"{more}/><text:p>old {n}</text:p></text:section>");
+    let body = format!("<text:p>Title</text:p>{}<text:section text:name=\"in\"><text:p>x</text:p>{}</text:section><text:list><text:list-item><text:p>1</text:p>{}</text:list-item></text:list>{}", s("a", ""), s("b", ""), s("c", " text:section-name=\"X\""), s("d%20e", ""));
+    z(&[
+        ("mimetype", "application/vnd.oasis.opendocument.text-master".into()),
+        ("content.xml", format!("{X}<office:document-content {ns} office:version=\"1.3\"><office:body><office:text text:global=\"true\">{body}</office:text></office:body></office:document-content>")),
+    ])
+}
+/// Four text boxes, the text of the first one going on in the next two.
+fn linked_boxes() -> Option<Vec<u8>> {
+    use document::edit::{Editor, NewShape, ShapeKind, TextPos};
+    let mut e = Editor::blank();
+    let mut v = vec![];
+    for i in 0..4 {
+        let text = if i == 0 { "one two three four\nfive six seven\neight".into() } else { String::new() };
+        let f = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: None, text, width: 60., height: 20., x: None, y: 0. };
+        let at = e.start();
+        let s = e.insert_shape((at, at), &f).ok()?;
+        v.push(e.object_at(TextPos { p: s.0.p, i: s.0.i.checked_sub(1)? })?);
+        let at = e.start();
+        e.split((at, at)).ok()?;
+    }
+    let at = e.start();
+    e.link_boxes((at, at), v[0], v[1]).ok()?;
+    e.link_boxes((at, at), v[1], v[2]).ok()?;
+    e.bytes().ok()
 }
 
 /// A text and a sheet with macros, called by the document, by a sheet and by a shape.
@@ -875,7 +909,7 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/settings.xml", settings),
     ]);
     let sections = sections().expect("the seed of the named sections");
-    vec![sections, frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and

@@ -45,6 +45,7 @@ fn uti(ext: &str) -> Option<&'static str> {
         "dotm" => "org.openxmlformats.wordprocessingml.template.macroenabled",
         "odt" => "org.oasis-open.opendocument.text",
         "ott" => "org.oasis-open.opendocument.text-template",
+        "odm" => "org.oasis-open.opendocument.text-master",
         "doc" => "com.microsoft.word.doc",
         "dot" => "com.microsoft.word.dot",
         "rtf" => "public.rtf",

@@ -1056,6 +1056,19 @@ las columnas no van dentro de una tabla: selecciona también texto de fuera	zuta
 la tabla es demasiado grande	taula handiegia da
 las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Liburuaren taula-estilo propioak ez dira ODSn gordetzen: taula estilorik gabe itzultzen da.
+el cuadro donde sigue el texto tiene que estar vacío	testuak jarraitzen duen koadroak hutsik egon behar du
+el documento ya tiene demasiados cuadros enlazados	dokumentuak lotutako koadro gehiegi ditu dagoeneko
+elige otro cuadro, no el mismo	aukeratu beste koadro bat, ez bera
+ese cuadro ya está enlazado con otros	koadro hori beste batzuekin lotuta dago dagoeneko
+ese cuadro ya sigue en otro: quita antes su enlace	koadro horrek beste batean jarraitzen du dagoeneko: kendu lehenago lotura
+este cuadro no sigue en otro	koadro honek ez du beste batean jarraitzen
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	bi koadroek testu berean egon behar dute: biak dokumentuan, edo biak goiburu edo oin berean
+no se encuentra el cuadro	ez da koadroa aurkitu
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	testu-koadroak eta testudun formak bakarrik lotzen dira, talde batean ez daudenak
+son demasiados cuadros enlazados para cambiarlos a la vez	lotutako koadro gehiegi dira aldi berean aldatzeko
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Testu-koadroak ez diren formen arteko loturak ez dira ODTn gordetzen.
+hay demasiados campos	eremu gehiegi daude
+los datos no tienen ningún campo «{}»	datuek ez dute «{}» eremurik
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	posizioa babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	tamaina babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
 Un campo calculado solo puede ir en los valores	Eremu kalkulatu bat balioetan bakarrik joan daiteke
