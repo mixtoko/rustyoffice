@@ -4064,3 +4064,8 @@ tecla::Espacio	Spatie
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	het lettertype {} van de PDF heeft geen ‘{}’: die regel wordt geschreven met {}, dat erop lijkt
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Het origineel wordt niet gewijzigd. Een nieuwe PDF bevat uw correcties; een ODG-tekening kunt u bovendien later verder bewerken.
+Guardar como ODG…	Opslaan als ODG…
+{} corregido	{} gecorrigeerd
+¿Cómo quieres guardar este PDF?	Hoe wilt u deze PDF opslaan?

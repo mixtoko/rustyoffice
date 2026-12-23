@@ -4128,3 +4128,8 @@ tecla::Espacio	Space
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	the font {} of the PDF does not have “{}”: that line is written with {}, which looks like it
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	The original is not changed. A new PDF has what you corrected; an ODG drawing can also be edited later.
+Guardar como ODG…	Save as ODG…
+{} corregido	{} corrected
+¿Cómo quieres guardar este PDF?	How do you want to save this PDF?

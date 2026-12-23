@@ -113,6 +113,10 @@ impl App {
             return self.save_as();
         }
         // A legacy .doc/.xls or an .rtf is not overwritten: offer the modern format.
+        if self.ask_pdf() {
+            return None;
+        }
+        let p = self.tabs.get(self.current)?;
         if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
@@ -157,9 +161,12 @@ impl App {
         let path = p.path.clone();
         self.write_to(path)
     }
-    /// Asks where to save the sheet as a workbook, and goes on with what was being done.
+    /// Asks where to save the sheet as a workbook, or a PDF as another PDF or a drawing, and goes on with what was being done.
     pub(super) fn save_sheet_as(&mut self, ext: &str) -> Option<WindowCommand> {
         let following = self.following;
+        if ext == "pdf" {
+            return self.pdf_again(following);
+        }
         let mut r = self.save_as();
         self.following = following;
         if let Some(WindowCommand::SaveAs { name, .. }) = &mut r {
@@ -193,7 +200,7 @@ impl App {
         if !self.confirm_cell(0, 0) {
             return None;
         }
-        self.wants_pdf = false;
+        (self.wants_pdf, self.pdf_saves) = (false, None);
         let p = self.tabs.get(self.current)?;
         if !matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)) || p.is_loading {
             return None;
@@ -425,7 +432,7 @@ impl App {
         }
     }
     /// Carries on with what was being done before saving.
-    fn after(&mut self) -> Option<WindowCommand> {
+    pub(super) fn after(&mut self) -> Option<WindowCommand> {
         match std::mem::replace(&mut self.following, After::Nothing) {
             After::Nothing => None,
             After::Close => {
@@ -589,7 +596,7 @@ impl Tab {
             _ => self.editor.as_ref().is_some_and(|e| e.is_modified()),
         }
     }
-    fn mark_saved(&mut self) {
+    pub(super) fn mark_saved(&mut self) {
         if let Some(x) = &mut self.props {
             x.1 = false;
         }

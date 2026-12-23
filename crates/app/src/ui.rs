@@ -58,6 +58,7 @@ mod spelling;
 #[cfg(any(test, feature = "typing"))]
 pub mod typing;
 mod paper;
+mod pdf_save;
 mod modify;
 mod password;
 pub(crate) mod signing;
@@ -634,6 +635,8 @@ pub struct App {
     show_notes: bool,
     /// The open save dialog is for a PDF.
     wants_pdf: bool,
+    /// A PDF being written that counts as saving its tab (`pdf_save`).
+    pdf_saves: Option<pdf_save::Saving>,
     first_sheet_tab: usize,
     summary: Option<((u64, usize, (::spreadsheet::Range, u64)), Option<String>)>,
     /// Scale the interface is prepared for.
@@ -863,6 +866,7 @@ impl App {
             imp: Default::default(),
             show_notes: false,
             wants_pdf: false,
+            pdf_saves: None,
             first_sheet_tab: 0,
             summary: None,
             e: 1.,
@@ -1144,7 +1148,7 @@ impl App {
                     Some(r) => self.save_to(id, r),
                     None => {
                         self.following = After::Nothing;
-                        self.wants_pdf = false;
+                        (self.wants_pdf, self.pdf_saves) = (false, None);
                         self.forget_export();
                         None
                     }

@@ -533,3 +533,5 @@ hay imágenes que no se muestran: entre todas ocupan demasiado	algumas imagens n
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os gradientes das células são salvos em ODS como uma cor lisa.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Os ícones escolhidos um a um em um formato condicional são salvos em ODS como os do seu conjunto.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer em uma planilha protegida é salvo em ODS só em parte: ordenar, formatar e os intervalos com permissão não.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algumas letras do PDF aparecem, mas o arquivo não diz quais são: não podem ser pesquisadas nem corrigidas
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	faltam letras do PDF: o arquivo não traz o desenho delas nem diz quais são

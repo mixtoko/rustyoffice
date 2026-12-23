@@ -4064,3 +4064,8 @@ tecla::Espacio	Spacja
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
 Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	czcionka {} z pliku PDF nie zawiera „{}”: ten wiersz jest pisany podobną czcionką {}
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Oryginał się nie zmienia. Nowy PDF zawiera poprawki; rysunek ODG można ponadto dalej edytować.
+Guardar como ODG…	Zapisz jako ODG…
+{} corregido	{} poprawiony
+¿Cómo quieres guardar este PDF?	Jak chcesz zapisać ten plik PDF?

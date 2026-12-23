@@ -14,6 +14,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
 - Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
+- Correcting the text of a PDF with a letter that its embedded font lacks changes that line to a similar font, fitted to the same width, instead of mixing two fonts in a word. It is told in the status bar.
+- Letters of a PDF that are only drawings (Type 3 fonts) and do not say which they are no longer disappear. Opening a PDF tells whether it has letters that cannot be searched or corrected, or that are missing from the file.
+- PDFs name the bold and the italic of a family apart, and those saved before open with each word in its own font: a corrected one mixed bold and italic letters.
+- Saving a PDF that was corrected asks whether to export another PDF or to save an ODG drawing, and either counts as saved.
+- A damaged or malicious PDF of a few kilobytes can no longer take hundreds of megabytes by growing when it is decompressed.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Encrypted PDFs too, if their permissions let it: what is added is encrypted as the rest. Scripts of the PDF are not run.
 - RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window, and away with them when it is undone.
