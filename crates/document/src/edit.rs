@@ -1314,6 +1314,10 @@ impl Editor {
         let (mut v, changes) = self.read_alone(&[old], &[a, b], &notes)?;
         let (Some(Block::Paragraph(mut v0)), Some(Block::Paragraph(pa)), Some(Block::Paragraph(pb)), None) = (v.next(), v.next(), v.next(), v.next()) else { return None };
         let Block::Paragraph(current) = &self.doc.sections[s].blocks[k] else { return None };
+        // As in `reread_paragraph`: empty, it does not say that it is inside a form field.
+        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == old.id)) {
+            return None;
+        }
         // Lists count from what comes before: their marks need the whole document.
         if current.mark.is_some() || pa.mark.is_some() || pb.mark.is_some() || current.prop.num.is_some() || pb.prop.num.is_some() {
             return None;
@@ -1377,7 +1381,15 @@ impl Editor {
         }
         let linked = |e: &Elem| {
             let mut v = vec![];
-            e.walk(&mut |x| if x.id != e.id && depends(x) && !x.elems().any(depends) { v.push(format!("{:?}", x.to_node())) });
+            e.walk(&mut |x| {
+                // A note that is struck out has no number any more.
+                if crate::compare::resolve::deletes(x) && x.elems().any(depends) {
+                    v.push("del".into());
+                }
+                if x.id != e.id && depends(x) && !x.elems().any(depends) {
+                    v.push(format!("{:?}", x.to_node()));
+                }
+            });
             v
         };
         if linked(old) != linked(new) || new.child("pPr").is_some_and(|q| q.elems().any(|x| !x.is("sectPr") && depends(x))) || pp(old) != pp(new) && new.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {

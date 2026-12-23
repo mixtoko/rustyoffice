@@ -54,7 +54,7 @@ fn places(e: &Editor) -> Vec<TextPos> {
 }
 
 type Edit = (&'static str, fn(&mut Editor, Selection) -> R<Selection>);
-const EDITS: [Edit; 11] = [
+const EDITS: [Edit; 12] = [
     ("delete", |e, s| e.delete(s)),
     ("type", |e, s| e.write(s, "x", &[])),
     ("type twice", |e, s| {
@@ -65,6 +65,11 @@ const EDITS: [Edit; 11] = [
     ("paste a paragraph", |e, s| {
         let n = e.ids[0];
         let c = Clip(vec![e.root(n).find(n).unwrap().clone()], e.part_at(n), false);
+        e.paste(s, &c)
+    }),
+    ("paste it all", |e, s| {
+        let all = places(e);
+        let c = e.copy(e.spread((all[0], all[all.len() - 1]))).ok_or("nothing")?;
         e.paste(s, &c)
     }),
     ("enter", |e, s| e.split(s)),
@@ -78,7 +83,7 @@ const EDITS: [Edit; 11] = [
     ("centre", |e, s| e.paragraphs_with(s, &ParaFormat::Align(Align::Center))),
 ];
 
-fn bodies() -> [String; 6] {
+fn bodies() -> [String; 9] {
     let heading = "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>ab</w:t></w:r></w:p>";
     [
         format!("{heading}<w:p/>{}", p(&r("cd"))),
@@ -87,6 +92,10 @@ fn bodies() -> [String; 6] {
         format!("{}{TABLE}{}", p(&r("ab")), p(&r("cd"))),
         format!("{}{}{TABLE}{}", p(&r("ab")), p(&r("m")), p(&r("cd"))),
         format!("{TABLE}<w:p/>{TABLE}{}", p(&r("cd"))),
+        // An index, a section that ends and a list.
+        format!("{}<w:sdt><w:sdtPr/><w:sdtContent>{}{}</w:sdtContent></w:sdt>{}", p(&r("ab")), p(&r("s")), p(&r("t")), p(&r("cd"))),
+        format!("{}<w:p><w:pPr><w:sectPr><w:cols w:num=\"2\"/></w:sectPr></w:pPr>{}</w:p>{}", p(&r("a")), r("bc"), p(&r("de"))),
+        format!("{}{}{}", p(&r("a")), format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"1\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>{}</w:p>", r("bc")).repeat(2), p(&r("d"))),
     ]
 }
 #[test]
@@ -108,6 +117,7 @@ fn wrong_in(n: usize, body: &str) -> Vec<String> {
                     let s = e.spread((at(&e, *a), at(&e, *b)));
                     edit(&mut e, s).map(|s| (e, s))
                 };
+                println!("@ {n} {name} {}:{}-{}:{}", base.order[&a.p], a.i, base.order[&b.p], b.i);
                 let (Ok((plain, _)), Ok((mut e, s))) = (one(false), one(true)) else { continue };
                 let place = format!("{n} {name} {}:{}-{}:{}", base.order[&a.p], a.i, base.order[&b.p], b.i);
                 let marked = xml(&e);
@@ -128,6 +138,10 @@ fn wrong_in(n: usize, body: &str) -> Vec<String> {
                     if accept && !["bold", "clear", "bold and clear", "style", "centre"].contains(&name) {
                         [&mut is, &mut should].into_iter().flatten().for_each(|t| t.truncate(t.find('|').unwrap_or(t.len())));
                     }
+                    // A table pasted over a text that is only struck out stays under its line.
+                    if accept && name == "paste it all" {
+                        [&mut is, &mut should].into_iter().for_each(|v| v.retain(|t| !t.is_empty()));
+                    }
                     if is != should {
                         wrong.push(format!("{place} accept={accept}\n   {is:?}\n   {should:?}"));
                     }
@@ -147,10 +161,10 @@ fn some_edits_after_others_and_all_rejected() {
     let mut wrong = vec![];
     for round in 0..1200 {
         let bodies = bodies();
-        let mut e = editor_with(&bodies[round % 6]);
+        let mut e = editor_with(&bodies[round % bodies.len()]);
         let was = seen(&e);
         e.doc.track_changes = true;
-        let mut said = format!("{}", round % 6);
+        let mut said = format!("{}", round % bodies.len());
         for _ in 0..3 {
             let v = places(&e);
             let (a, b) = (some(v.len()), some(v.len()));
@@ -253,4 +267,16 @@ fn what_the_author_inserted_with_a_table_goes() {
     assert_eq!(count(&e, "<w:tbl>"), 1);
     e.delete((at(&e, 0, 1), s.1)).unwrap();
     assert_eq!((seen(&e), count(&e, "<w:del "), count(&e, "<w:ins ")), (was, 0, 0), "{}", xml(&e));
+}
+#[test]
+fn a_struck_note_has_no_number() {
+    let mut e = editor_with(&format!("{}{}", p(&r("ab")), p(&r("cd"))));
+    for k in 0..2 {
+        let s = at(&e, k, 1);
+        let s = e.insert_note((s, s), false).unwrap();
+        e.write(s, "nota", &[]).unwrap();
+    }
+    e.doc.track_changes = true;
+    e.delete((at(&e, 0, 0), at(&e, 0, e.len(e.ids[0])))).unwrap();
+    assert_eq!(e.doc.notes.iter().map(|n| n.mark.clone()).collect::<Vec<_>>(), ["1"]);
 }

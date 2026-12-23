@@ -260,12 +260,19 @@ impl Editor {
         let n = v.len();
         for (i, x) in v.iter_mut().enumerate() {
             clear_changes(x);
-            if x.is("p") {
+            self.mark_block(x, !open || i + 1 < n);
+        }
+    }
+    fn mark_block(&mut self, x: &mut Elem, mark: bool) {
+        match x.local() {
+            "p" => {
                 self.wrap_inserted(x);
-                if !open || i + 1 < n {
+                if mark {
                     self.mark_paragraph(x, "ins");
                 }
-            } else if x.is("tbl") {
+            }
+            "tbl" => {
+                self.mark_cells(x);
                 for r in x.elems_mut().filter(|r| r.is("tr")) {
                     self.row_properties(r);
                     let w = self.rev_mark("ins");
@@ -273,6 +280,25 @@ impl Editor {
                         q.children.push(Child::E(w));
                     }
                 }
+            }
+            // An index, or a control that holds paragraphs.
+            "sdt" => {
+                if let Some(c) = x.child_mut("sdtContent") {
+                    c.elems_mut().for_each(|y| self.mark_block(y, true));
+                }
+            }
+            "customXml" => x.elems_mut().for_each(|y| self.mark_block(y, true)),
+            _ => {}
+        }
+    }
+    /// The text of an inserted table is inserted too: for LibreOffice the row alone is not enough.
+    fn mark_cells(&mut self, x: &mut Elem) {
+        for e in x.elems_mut().filter(|e| !matches!(e.local(), "tblPr" | "trPr" | "tcPr" | "tblGrid" | "sdtPr")) {
+            if e.is("p") {
+                self.wrap_inserted(e);
+                self.mark_paragraph(e, "ins");
+            } else {
+                self.mark_cells(e);
             }
         }
     }

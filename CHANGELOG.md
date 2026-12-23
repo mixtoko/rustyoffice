@@ -38,6 +38,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **With the changes tracked, accepting them all leaves what the same edits leave untracked, and rejecting them all what there was**: a
   deleted table goes with its rows, the comments of what is struck out stay with it, and pasting, styles and Clear Formatting
   record how it was.
+- **ODT: centring a paragraph with other tracked changes brought its deleted text back in LibreOffice**, and a picture saved here was a
+  drawing there, without caption or crop.
 - Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,
   comments and headers taken out of a document stayed in it, out of sight, where whoever received it could find them. Undo still
