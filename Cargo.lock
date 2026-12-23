@@ -1504,6 +1504,7 @@ version = "0.5.0"
 dependencies = [
  "document",
  "image",
+ "ooxml",
  "render",
  "spellcheck",
  "testdir",

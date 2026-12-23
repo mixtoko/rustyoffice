@@ -926,19 +926,19 @@ pub(crate) fn parts(q: &mut Package, workbook: &str) -> Result<Vec<String>, Erro
 
 fn reorder(h: &mut Sheet) {
     let (mut rows, cells) = (std::mem::take(&mut h.rows), std::mem::take(&mut h.cells));
-    rows.sort_by_key(|x| x.num);
+    rows.light_sort_by_key(|x| x.num);
     let mut c: Vec<Cell> = vec![];
     for same in rows.chunk_by(|a, b| a.num == b.num) {
         c.clear();
         same.iter().for_each(|r| c.extend_from_slice(&cells[r.range()]));
-        c.sort_by_key(|x| x.col);
+        c.light_sort_by_key(|x| x.col);
         c.dedup_by_key(|x| x.col);
         h.rows.push(Row::new(same[0].num, h.cells.len() as u32, same[0].style()));
         h.cells.extend_from_slice(&c);
         h.end_row();
         h.share_row();
     }
-    h.formulas.sort_by_key(|x| (x.0, x.1));
+    h.formulas.light_sort_by_key(|x| (x.0, x.1));
 }
 
 use ooxml::shared_parts::SharedParts as Pictures;
