@@ -441,6 +441,19 @@ fn the_sides_without_a_line() {
     // 0.006 and 0.05 s now; 0.01 and 0.33 s before.
     assert!(long < short * 20. + 0.08, "{short} {long}");
 }
+/// The rows under a heading may all be deleted, and not shown.
+#[test]
+fn a_caption_above_a_table_with_deleted_rows() {
+    let mut caption = para("leyenda");
+    caption.prop.keep_next = true;
+    for (deleted, seen) in [([false, true, true], 1), ([true, false, false], 2), ([true; 3], 0)] {
+        let row = |i: usize| Row { cells: vec![cell(vec![Block::Paragraph(para("fila"))])], header: i == 0, deleted: deleted[i], ..Default::default() };
+        let mut d = doc(vec![Block::Paragraph(para("antes")), Block::Paragraph(caption.clone()), Block::Table(table((0..3).map(row).collect()))]);
+        d.show_changes = false;
+        assert_eq!(build(&d)[0].texts.iter().filter(|t| &*t.shape.text == "fila").count(), seen);
+    }
+}
+
 /// Headings and a caption above a long table do not measure all of it once for each one.
 #[test]
 fn what_is_above_a_long_table_does_not_measure_it_again() {
@@ -460,8 +473,7 @@ fn what_is_above_a_long_table_does_not_measure_it_again() {
     };
     time(false);
     let (plain, kept) = (time(false), time(true));
-    eprintln!("MEDIDA {plain} {kept}");
-    assert!(kept < plain * 1.7 + 0.1, "{plain} {kept}");
+    assert!(kept < plain * 1.5 + 0.1, "{plain} {kept}");
 }
 
 /// The caption above a table that stays together goes to the next page with it.

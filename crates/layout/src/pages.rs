@@ -151,6 +151,8 @@ const BOTH_SIDES: f32 = 72.;
 const MAX_PAGES: usize = 20_000;
 /// Objects of a cell or a box that its text goes round.
 const MAX_BESIDE: usize = 50;
+/// Rows of a table looked at to know what stays with the paragraph above it: more do not fit a page.
+const MAX_TOGETHER: usize = 300;
 const FIRST: usize = 3;
 
 pub(crate) struct Engine<'a> {
@@ -1202,17 +1204,17 @@ impl<'a> Engine<'a> {
                 Some(Block::Table(t)) => {
                     // Whatever moves to the next page together takes this along: the rows that stay
                     // with the next one, or the heading with some of the first one under it.
-                    let header = t.rows.iter().take_while(|f| f.header).count();
-                    let header = if header < t.rows.len() { header } else { 0 };
-                    let group = t.rows.first().is_some_and(crate::table::keeps);
+                    let shown = |f: &&Row| self.doc.show_changes || !f.deleted;
+                    let header = t.rows.iter().filter(shown).take_while(|f| f.header).count();
+                    let together = t.rows.iter().filter(shown).take_while(|f| crate::table::keeps(f)).count();
+                    // Only those are measured: the table may have thousands, and all of them are
+                    // measured again when it is placed.
+                    let rows: Vec<Row> = t.rows.iter().filter(shown).take((header.max(together) + 1).min(MAX_TOGETHER)).cloned().collect();
+                    let header = if header < rows.len() { header } else { 0 };
+                    let group = together > 0 && together < MAX_TOGETHER;
                     let above = if self.doc.add_spacing { t.space[0] } else { (t.space[0] - current.prop.after).max(0.) };
-                    let t = if header > 0 || group {
-                        self.measure_table(t, w)
-                    } else {
-                        let mut t = t.clone();
-                        t.rows.truncate(1);
-                        self.measure_table(&t, w)
-                    };
+                    let t = Table { rows, grid: t.grid.clone(), ..*t };
+                    let t = self.measure_table(&t, w);
                     let first = t.rows.first().map_or(0., |f| f.height.min(60.));
                     let group = if group { self.rows_together(&t, 0, &rest[k..]) } else { 0. };
                     let heading = if header > 0 { t.rows[..header].iter().map(|f| f.height).sum::<f32>() + t.rows[header].height.min(40.) } else { 0. };
@@ -1255,7 +1257,7 @@ impl<'a> Engine<'a> {
         let next = match rest.first() {
             Some(Block::Paragraph(q)) => {
                 let mut v = vec![];
-                self.stack_paragraph(q, None, None, self.col_width(), f32::INFINITY, &mut v);
+                self.stack_paragraph(q, None, None, self.col_width(), f32::INFINITY, &mut v, None);
                 v.iter().filter(|z| !z.floating).take(2).map(|z| z.height).sum()
             }
             _ => 0.,
