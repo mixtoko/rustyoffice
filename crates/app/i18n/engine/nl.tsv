@@ -1132,6 +1132,9 @@ los comentarios solo se ponen en el texto del documento	opmerkingen kunnen allee
 hay demasiadas excepciones	er zijn te veel uitzonderingen
 la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn
 Elige un valor de la tabla dinámica	Kies een waarde van de draaitabel
+el nombre es demasiado largo o tiene algo que ese disco no admite	de naam is te lang of bevat iets wat die schijf niet toestaat
+ese disco es de solo lectura	die schijf is alleen-lezen
+la carpeta ya no está en su sitio	de map is er niet meer
 todavía no hay notas a las que poner esos signos	er zijn nog geen noten voor die tekens
 los signos de las notas son hasta diez, sin letras ni cifras	de tekens van de noten zijn er hoogstens tien, zonder letters of cijfers
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	een veld, een opmerking of een bladwijzer loopt van de een naar de ander: ze kunnen niet worden gesorteerd

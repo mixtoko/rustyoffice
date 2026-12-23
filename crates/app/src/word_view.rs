@@ -6,6 +6,7 @@ mod cells;
 mod drop;
 mod marks;
 mod multi;
+pub mod opening;
 mod paper;
 mod ruler;
 pub mod spelling;
@@ -80,6 +81,10 @@ pub struct WordView {
     no_comments: bool,
     /// Other selections besides `sel`.
     multi: multi::Multi,
+    /// The cursor of a document just opened.
+    opening: Option<Box<opening::Opening>>,
+    /// Being read, or opened only to read.
+    pub locked: bool,
 }
 
 impl WordView {
@@ -211,7 +216,7 @@ impl WordView {
         self.collect_forms();
         let k = self.k();
         let mut i = self.page_at(self.y);
-        let cursor = self.cursor();
+        let cursor = self.cursor().or_else(|| self.waiting_cursor());
         let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
