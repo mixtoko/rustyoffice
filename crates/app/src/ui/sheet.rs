@@ -47,6 +47,12 @@ pub(super) fn format_label(i: usize) -> String {
 }
 
 impl App {
+    /// The columns of the workbook are printed as wide as they are seen.
+    pub fn measured_columns(&mut self) {
+        if let Some(v) = self.sheet_view() {
+            v.saved_as(true);
+        }
+    }
     pub(super) fn sheet_view(&mut self) -> Option<&mut SheetView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) if !v.workbook.sheets.is_empty() => Some(v),
