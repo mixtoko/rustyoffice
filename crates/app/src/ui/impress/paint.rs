@@ -299,7 +299,7 @@ impl SlidesView {
         self.warp_marks(o);
         self.together_marks(o, d, t);
     }
-    fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
+    pub(super) fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
         let k = self.position.k;
         let (a, b) = t.range();
@@ -314,8 +314,9 @@ impl SlidesView {
                 if lo > hi || lo == hi && rest == 0. {
                     continue;
                 }
-                let x0 = h.x + if lo <= h.begin { 0. } else { h.x_of(lo) };
-                let x1 = h.x + h.x_of(hi) + rest;
+                // From right to left, it starts on the right.
+                let (from, to) = (h.x_of(lo), h.x_of(hi));
+                let (x0, x1) = if to < from { (h.x + to - rest, h.x + from) } else { (h.x + from, h.x + to + rest) };
                 let p = self.to_screen(None, (x0, h.y));
                 o.push(Command::Overlay { x: p.0, y: p.1, w: (x1 - x0) * k, h: h.h * k, color: INK, alpha: 0.3 });
             }
@@ -383,9 +384,9 @@ pub(in crate::ui) fn rotate(p: (f32, f32), f: &ShapeView, degrees: f32) -> (f32,
 /// Where the cursor goes: x, top and height, in slide points.
 pub(in crate::ui) fn cursor_pos(tv: &presentation::TextView, pos: BodyPos) -> Option<(f32, f32, f32)> {
     let hs = || tv.checkpoints.iter().filter(|h| h.para == pos.p);
-    let h = hs().find(|h| h.begin <= pos.i && pos.i < h.end).or_else(|| hs().filter(|h| h.end <= pos.i).last()).or_else(|| hs().next())?;
-    let x = h.x + if pos.i <= h.begin { 0. } else { h.x_of(pos.i) };
-    Some((x, h.y, h.h))
+    // They are in the order they are seen: with right-to-left text the last one is not the end.
+    let h = hs().find(|h| h.begin <= pos.i && pos.i < h.end).or_else(|| hs().filter(|h| h.end <= pos.i).max_by_key(|h| h.end)).or_else(|| hs().next())?;
+    Some((h.x + h.x_of(pos.i), h.y, h.h))
 }
 /// Where the notes' text goes, the same typing in them or not.
 fn notes_box(n: Rect, face: &Arc<render::Face>, size: f32) -> Rect {
