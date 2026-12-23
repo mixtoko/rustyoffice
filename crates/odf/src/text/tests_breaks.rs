@@ -295,10 +295,23 @@ fn part(b: &[u8]) -> String {
     String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap().to_vec()).unwrap()
 }
 
+/// The columns of a section that was deleted cannot be put back: it is said.
+#[test]
+fn a_deleted_section_with_columns_is_told() {
+    let auto = "<style:style style:name=\"S\" style:family=\"section\"><style:section-properties><style:columns fo:column-count=\"2\"/></style:section-properties></style:style>";
+    let region = deleted(1, "Ana", "<text:p>two</text:p><text:section text:style-name=\"S\" text:name=\"S\"><text:p>in</text:p></text:section><text:p/>");
+    let b = odt("", auto, &format!("<text:tracked-changes>{region}</text:tracked-changes><text:p>{C1}four</text:p>"), "");
+    let r = to_docx(&b).unwrap();
+    assert!(r.warnings.iter().any(|w| w.contains("columnas")), "{:?}", r.warnings);
+    assert_eq!(seen(&b, false).0, ["two", "in", "four"]);
+}
+
 /// Deletions with lists, one inside another for a long way: they are read, and end.
 #[test]
 fn deletions_inside_deletions() {
     let n = 5000;
     let regions: String = (0..n).map(|i| deleted(i, "Ana", &format!("<text:list><text:list-item><text:p>x<text:change text:change-id=\"c{}\"/></text:p></text:list-item></text:list>", i + 1))).collect();
-    saved(&file(&regions, "<text:p><text:change text:change-id=\"c0\"/>end</text:p>"));
+    let b = file(&regions, "<text:p><text:change text:change-id=\"c0\"/>end</text:p>");
+    saved(&b);
+    assert_eq!(to_docx(&b).unwrap().warnings, [UNREAD]);
 }

@@ -1126,14 +1126,7 @@ impl<'a> Reader<'a> {
                 self.set(b);
             }
             "text:section" => {
-                let props = c
-                    .attr("text:style-name")
-                    .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
-                    .and_then(|s| s.child("style:section-properties"));
-                let cols = props
-                    .and_then(|s| s.child("style:columns"))
-                    .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16)))
-                    .filter(|c| c.1 > 1);
+                let (props, cols) = self.section_columns(c);
                 let outside = self.columns;
                 if cols.is_some() {
                     self.columns = cols;
@@ -1235,6 +1228,9 @@ impl<'a> Reader<'a> {
             }
             "table:table" => vec![Block::T(self.table(c))],
             "text:section" => {
+                if self.section_columns(c).1.is_some() {
+                    self.doc.warn("Una sección con columnas se queda en una sola columna.");
+                }
                 let named = super::named_sections::from_odt(c, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 let inside = self.blocks(c);
@@ -1275,6 +1271,19 @@ impl<'a> Reader<'a> {
             }
             _ => vec![],
         }
+    }
+
+    /// The properties of a section, and its columns if there are several.
+    fn section_columns(&self, c: &'a E) -> (Option<&'a E>, Option<(&'a E, u32)>) {
+        let props = c
+            .attr("text:style-name")
+            .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
+            .and_then(|s| s.child("style:section-properties"));
+        let cols = props
+            .and_then(|s| s.child("style:columns"))
+            .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16)))
+            .filter(|c| c.1 > 1);
+        (props, cols)
     }
 
     fn instance(&mut self, list: usize, continue_list: bool) -> u32 {
@@ -1744,6 +1753,8 @@ impl<'a> Reader<'a> {
                         self.deep += 1;
                         self.deleted_blocks(d, &end, o);
                         self.deep -= 1;
+                    } else {
+                        self.doc.warn(super::UNREAD);
                     }
                     o.push(Ins::ChangeEnd(id));
                 } else if kind == ChangeKind::Insertion && self.open.len() < 256 {

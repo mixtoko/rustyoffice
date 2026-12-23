@@ -70,6 +70,9 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
     Ok(Converted { bytes, warnings: doc.warnings })
 }
 
+/// Said of a file with something in it that was not read: saving it would lose that.
+pub const UNREAD: &str = "Hay texto eliminado que no se ha podido leer.";
+
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();

@@ -39,6 +39,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   record how it was.
 - **ODT: centring a paragraph with other tracked changes brought its deleted text back in LibreOffice**, and a picture saved here was a
   drawing there, without caption or crop.
+- **ODT: opening a file from LibreOffice lost, without a word, the tables, lists and sections deleted with tracked changes.** They are read,
+  and saved back as they were. A note, a comment, a bookmark and the formatting of deleted text are deleted with it and come back with it.
 - Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
 - **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
   one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.
