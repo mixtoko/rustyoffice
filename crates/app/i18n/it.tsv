@@ -2187,7 +2187,6 @@ Margen	Margine
 Solo antes (a la izquierda)	Solo prima (a sinistra)
 Solo después (a la derecha)	Solo dopo (a destra)
 Vertical: desde	Verticale: da
-Posición…	Posizione…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Al clic su {}
 Como un objeto	Come un oggetto
@@ -4294,6 +4293,46 @@ Otra etiqueta	Altra etichetta
 Entre el número y el texto	Tra il numero e il testo
 Número del capítulo delante, con	Numero del capitolo davanti, con
 (sin él)	(nessuno)
+A los dos lados	Su entrambi i lati
+Al final	Alla fine
+Al principio	All'inizio
+Barras de error	Barre di errore
+Con remate en los extremos	Con terminatori alle estremità
+Corta al otro eje	Interseca l'altro asse
+Corte en	Intercetta
+Cruzadas	Incrociati
+El intervalo secundario tiene que ser menor que el principal	L'intervallo secondario deve essere minore del principale
+En un valor	A un valore
+Error en X	Errore in X
+Incluir las filas y columnas ocultas	Includi righe e colonne nascoste
+Junto al eje	Accanto all'asse
+Marcas	Tacche
+Más opciones…	Altre opzioni…
+Prolongar atrás	Prolunga indietro
+Raya vertical	Barra verticale
+Secundarias	Secondarie
+Separador	Separatore
+Sin marcas	Nessuna tacca
+Sin textos	Nessuna etichetta
+Solo hacia menos	Solo in meno
+Solo hacia más	Solo in più
+Superposición (%)	Sovrapposizione (%)
+Volver	Indietro
+Con degradado	Con sfumatura
+Escala de	Scala a
+Icono {} si es	Icona {} se è
+Los porcentajes y los percentiles van de 0 a 100	Le percentuali e i percentili vanno da 0 a 100
+Solo la barra	Solo la barra
+a más de 1 desviación típica	di oltre 1 deviazione standard
+a más de 2 desviaciones típicas	di oltre 2 deviazioni standard
+a más de 3 desviaciones típicas	di oltre 3 deviazioni standard
+automático	automatico
+el mayor valor	il valore più alto
+el menor valor	il valore più basso
+en el centro	al centro
+fórmula	formula
+número	numero
+sin contar desviaciones	senza contare le deviazioni
 Abajo a la derecha	In basso a destra
 Abajo a la izquierda	In basso a sinistra
 Arriba a la derecha	In alto a destra
@@ -4401,6 +4440,8 @@ Llamada de nota final	Ancora nota di chiusura
 Caracteres de nota al pie	Caratteri nota a piè di pagina
 Caracteres de nota final	Caratteri nota di chiusura
 Texto preformateado	Testo preformattato
+Comentario siguiente	Commento successivo
+Comentario anterior	Commento precedente
 Diapositiva de título	Diapositiva titolo
 Título y objetos	Titolo e contenuto
 Encabezado de sección	Intestazione sezione
@@ -4484,6 +4525,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Come se fosse pe
 Un número, un texto o una fórmula que empiece por =	Un numero, un testo o una formula che inizi con =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Scrivi i valori separati da punto e virgola, o un intervallo come =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Date come 31/12/2025, o una formula come =OGGI()
+Escribe un número, o una fórmula que empiece por =	Scrivi un numero, o una formula che inizi con =
 Números, o una fórmula que empiece por =	Numeri, o una formula che inizi con =
 no hay escritorio gráfico: {}	non c’è un desktop grafico: {}
 no se puede crear la ventana: {}	impossibile creare la finestra: {}
@@ -4543,3 +4585,23 @@ Mover y cambiar de tamaño con las celdas	Sposta e ridimensiona con le celle
 No mover ni cambiar con las celdas	Non spostare né ridimensionare con le celle
 Posición y tamaño…	Posizione e dimensione…
 Seleccionar objetos	Seleziona oggetti
+Margen interior (cm)	Margine interno (cm)
+Margen exterior (cm)	Margine esterno (cm)
+Margen de encuadernación (cm)	Rilegatura (cm)
+Márgenes simétricos, para imprimir a dos caras	Margini speculari, per stampare fronte-retro
+Posición y separación…	Posizione e distanza…
+Posición y separación	Posizione e distanza
+Separación por arriba (cm)	Distanza sopra (cm)
+Separación por abajo (cm)	Distanza sotto (cm)
+Separación por la izquierda (cm)	Distanza a sinistra (cm)
+Separación por la derecha (cm)	Distanza a destra (cm)
+Dirección (vacía: sin enlace)	Indirizzo (vuoto: nessun collegamento)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Indirizzo non valido: scrivi un sito (https://…), un'e-mail o #segnalibro
+Enlace	Collegamento
+Abreviaturas: no empieza frase detrás	Abbreviazioni: dopo non inizia una frase
+Comillas dobles	Virgolette doppie
+Comillas simples	Virgolette semplici
+Comillas y excepciones	Virgolette ed eccezioni
+Las del idioma ({} {})	Quelle della lingua ({} {})
+Palabras con DOs MAyúsculas	Parole con DUe MAiuscole
+Seguido de	Seguito da

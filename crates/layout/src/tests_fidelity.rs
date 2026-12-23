@@ -211,6 +211,25 @@ fn table_rules_take_height() {
     }
 }
 
+/// The sides went on to the edge of the last rule, and on the screen they stuck out a pixel.
+#[test]
+fn the_sides_of_a_table_end_at_its_rules() {
+    let b = Some(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 0. });
+    let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
+    let rows = ["a", "b", "c"].map(|t| Row { cells: vec![cell(t), cell(t)], ..Default::default() }).to_vec();
+    let p = build(&doc(vec![Block::Table(Table { grid: vec![100.; 2], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })]));
+    let (mut rules, mut sides) = (vec![], vec![]);
+    for c in &p[0].commands {
+        if let Command::Line { x0, y0, x1, y1, .. } = c {
+            if x0 == x1 { sides.extend([*y0, *y1]) } else { rules.push(*y0) }
+        }
+    }
+    let ends = |v: &[f32]| [v.iter().copied().fold(f32::MAX, f32::min), v.iter().copied().fold(0., f32::max)];
+    assert!(rules.len() == 12 && sides.len() == 24);
+    let (r, s) = (ends(&rules), ends(&sides));
+    assert!((r[0] - s[0]).abs() < 0.001 && (r[1] - s[1]).abs() < 0.001, "{r:?} {s:?}");
+}
+
 /// Before Word 2013 the indent of a table is that of its text.
 #[test]
 fn old_documents_indent_the_text_of_their_tables() {

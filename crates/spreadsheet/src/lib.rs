@@ -767,6 +767,8 @@ pub(crate) fn logical(b: bool) -> &'static str {
     if b { c.true_word } else { c.fake }
 }
 
+pub mod chart_visible;
+
 impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
@@ -813,6 +815,8 @@ impl Workbook {
     pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
         let mut g = self.refreshed_chart(g, sheet);
         self.axes_as_cells(&mut g, sheet);
+        let gone = self.hidden_points(&g, sheet);
+        chart_visible::without(&mut g, &gone);
         g
     }
     /// The axes without a format of their own take that of their cells.

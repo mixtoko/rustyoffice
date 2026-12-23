@@ -15,6 +15,30 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   each chapter; the next one is written as the last. Those of Word and LibreOffice are now renumbered too, and keep it in ODT.
 - Text to table with semicolons, commas or any other separator, and a heading row; table to text with a separator, or with a
   paragraph for each cell.
+### RustyCalc
+- **Charts leave out hidden rows and columns**, also those a filter hides, as Excel and LibreOffice do. An option of the chart
+  includes them.
+- Conditional formatting: the limits of colour scales, data bars and icon sets can be chosen (lowest or highest value, number,
+  percentage, percentile or formula). Data bars also have the colour of the negatives, the place and colour of the axis, a plain
+  fill and an option to hide the value, and rules by the average can count standard deviations. Editing a rule loses none of it, nor the
+  borders and the direction of the bars that Excel makes. Percentages and percentiles given by a formula work.
+- Sort by up to eight columns.
+- Charts of .xls files that include hidden cells keep doing it.
+
+### Charts in every app
+- Axes: where their texts go, where they cross the other axis, tick marks, minor interval and colour of the line. An axis that
+  crosses in the middle is drawn there, with its texts beside it.
+- Overlap of the bars, separator of the labels; name, colour, backward extension and intercept of trend lines; side, colour and
+  caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
+- Changing the colour of the line of an axis keeps its width, dashes and arrows.
+- Charts with numbers close to the largest there is no longer close the program.
+- **Facing pages**: inside and outside margins that swap on even pages, and a gutter for the binding, in the page dialog and on the
+  rulers. Those of Word and LibreOffice files are now laid out and kept.
+- Pictures and shapes: a link of their own (right-click > Hyperlink…) and the space to the text on each of the four sides.
+- AutoCorrect: which quotes to use, abbreviations that do not end a sentence and words that keep their two capitals.
+- Character: the language of the text. Custom list: bold, italics, colour and alignment of the number, and a tab, a space or nothing
+  after it.
+
 ### OpenDocument with a designed page
 - **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.
 - Letterheads: the height of the header and the footer, also when only the first page has them; text goes beside the logos of a
@@ -45,6 +69,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
+- **LibreOffice shows what we save as it is here**: numbered lists that begin again in RTF; the letters of new boxes of text in PPTX, of
+  shapes in sheets and of new charts; turned shapes in XLSX and ODS; dates, times and vertical text in ODP; and the lines of
+  justified text in ODT. The `_x000D_` of Excel is not seen in ODS, and scenarios are not printed.
+- In RustyWriter: next and previous comment, in Edit > Comments; accepting or rejecting "this change" away from one goes to
+  the next, instead of deciding on it unseen; F9 no longer moves the page numbers of an index made by LibreOffice; a new footnote
+  looks like those the document has; the first header of a document of LibreOffice is not at the edge of the paper; going to the
+  beginning shows the top of the page; and in German, Italian and Polish the text after "Sehr geehrte Frau Müller," stays in lower case.
+- The headings of our ODT files are the "Heading 1" of LibreOffice, also when they come from Word in another language.
+- The sides of a table no longer stick out a pixel below its last line.
+- With several sheets grouped, the one in view stands out; the arrows of a list start at the choice there is.
 
 ### Speed and size
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth

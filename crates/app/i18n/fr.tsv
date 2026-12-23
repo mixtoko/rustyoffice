@@ -2187,7 +2187,6 @@ Margen	Marge
 Solo antes (a la izquierda)	Seulement avant (à gauche)
 Solo después (a la derecha)	Seulement après (à droite)
 Vertical: desde	Vertical : depuis
-Posición…	Position…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Au clic sur {}
 Como un objeto	Comme un seul objet
@@ -4294,6 +4293,46 @@ Otra etiqueta	Autre étiquette
 Entre el número y el texto	Entre le numéro et le texte
 Número del capítulo delante, con	Numéro du chapitre devant, avec
 (sin él)	(aucun)
+A los dos lados	Des deux côtés
+Al final	À la fin
+Al principio	Au début
+Barras de error	Barres d'erreur
+Con remate en los extremos	Avec des embouts
+Corta al otro eje	Coupe l'autre axe
+Corte en	Intersection
+Cruzadas	Croisées
+El intervalo secundario tiene que ser menor que el principal	L'intervalle secondaire doit être plus petit que le principal
+En un valor	À une valeur
+Error en X	Erreur en X
+Incluir las filas y columnas ocultas	Inclure les lignes et colonnes masquées
+Junto al eje	À côté de l'axe
+Marcas	Graduations
+Más opciones…	Plus d'options…
+Prolongar atrás	Prolonger en arrière
+Raya vertical	Barre verticale
+Secundarias	Secondaires
+Separador	Séparateur
+Sin marcas	Sans graduations
+Sin textos	Sans étiquettes
+Solo hacia menos	Vers le moins seulement
+Solo hacia más	Vers le plus seulement
+Superposición (%)	Chevauchement (%)
+Volver	Retour
+Con degradado	Dégradé
+Escala de	Échelle à
+Icono {} si es	Icône {} si c'est
+Los porcentajes y los percentiles van de 0 a 100	Les pourcentages et les centiles vont de 0 à 100
+Solo la barra	Barre seulement
+a más de 1 desviación típica	de plus de 1 écart type
+a más de 2 desviaciones típicas	de plus de 2 écarts types
+a más de 3 desviaciones típicas	de plus de 3 écarts types
+automático	automatique
+el mayor valor	la plus grande valeur
+el menor valor	la plus petite valeur
+en el centro	au centre
+fórmula	formule
+número	nombre
+sin contar desviaciones	sans tenir compte des écarts
 Abajo a la derecha	En bas à droite
 Abajo a la izquierda	En bas à gauche
 Arriba a la derecha	En haut à droite
@@ -4401,6 +4440,8 @@ Llamada de nota final	Ancre de note de fin
 Caracteres de nota al pie	Caractères de note de bas de page
 Caracteres de nota final	Caractères de note de fin
 Texto preformateado	Texte préformaté
+Comentario siguiente	Commentaire suivant
+Comentario anterior	Commentaire précédent
 Diapositiva de título	Diapositive de titre
 Título y objetos	Titre et contenu
 Encabezado de sección	Titre de section
@@ -4484,6 +4525,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Comme pour la pr
 Un número, un texto o una fórmula que empiece por =	Un nombre, un texte ou une formule commençant par =
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Saisissez les valeurs séparées par des points-virgules, ou une plage comme =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Des dates comme 31/12/2025, ou une formule comme =AUJOURDHUI()
+Escribe un número, o una fórmula que empiece por =	Saisissez un nombre, ou une formule commençant par =
 Números, o una fórmula que empiece por =	Des nombres, ou une formule commençant par =
 no hay escritorio gráfico: {}	il n’y a pas de bureau graphique : {}
 no se puede crear la ventana: {}	impossible de créer la fenêtre : {}
@@ -4543,3 +4585,23 @@ Mover y cambiar de tamaño con las celdas	Déplacer et dimensionner avec les cel
 No mover ni cambiar con las celdas	Ne pas déplacer ni dimensionner avec les cellules
 Posición y tamaño…	Position et taille…
 Seleccionar objetos	Sélectionner des objets
+Margen interior (cm)	Marge intérieure (cm)
+Margen exterior (cm)	Marge extérieure (cm)
+Margen de encuadernación (cm)	Reliure (cm)
+Márgenes simétricos, para imprimir a dos caras	Marges en vis-à-vis, pour imprimer recto verso
+Posición y separación…	Position et espacement…
+Posición y separación	Position et espacement
+Separación por arriba (cm)	Espace au-dessus (cm)
+Separación por abajo (cm)	Espace au-dessous (cm)
+Separación por la izquierda (cm)	Espace à gauche (cm)
+Separación por la derecha (cm)	Espace à droite (cm)
+Dirección (vacía: sin enlace)	Adresse (vide : aucun lien)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Cette adresse n'est pas valable : indiquez un site (https://…), un courriel ou #signet
+Enlace	Lien
+Abreviaturas: no empieza frase detrás	Abréviations : pas de nouvelle phrase après
+Comillas dobles	Guillemets doubles
+Comillas simples	Guillemets simples
+Comillas y excepciones	Guillemets et exceptions
+Las del idioma ({} {})	Ceux de la langue ({} {})
+Palabras con DOs MAyúsculas	Mots avec DEux MAjuscules
+Seguido de	Suivi de

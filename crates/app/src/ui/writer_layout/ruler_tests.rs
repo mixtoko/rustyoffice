@@ -166,3 +166,36 @@ fn follows_the_zoom_and_the_pages_side_by_side() {
     drag(&mut b, (left, top + 17.), (left + 72. * r.k, top + 17.));
     assert_eq!(paragraph(&mut b).0, [72., 0., 0.]);
 }
+
+/// On an even page the inner margin is on the right, and what is dragged leaves out the gutter.
+#[test]
+fn margins_of_facing_pages() {
+    let mut b = bench();
+    b.app.key(Key::Enter, Mods { ctrl: true, ..Default::default() }, None);
+    b.app.writer_layout_cmd(Am::PageFormat);
+    let d = b.app.writer_layout.dialog.as_mut().unwrap();
+    for (i, v) in [(6, "3"), (7, "2"), (13, "1")] {
+        if let dialog::Value::Length(c, ..) = &mut d.fields[i].1 {
+            *c = crate::ui::TextField::new(v);
+        }
+    }
+    d.fields[14].1 = dialog::Value::Check(true);
+    b.app.writer_layout_cmd(Am::Accept);
+    b.paint();
+    const CM: f32 = 72. / 2.54;
+    let near = |a: f32, b: f32| (a - b).abs() < 0.6;
+    let v = vw(&mut b);
+    assert!(near(v.pages[0].margin[3], 4. * CM) && near(v.pages[1].margin[3], 2. * CM) && near(v.pages[1].margin[1], 4. * CM), "{:?}", v.pages[1].margin);
+    let r = v.ruled_page().unwrap();
+    assert_eq!((r.page_idx, r.margin), (1, v.pages[1].margin));
+    // The right side of the second page: the inner margin, a centimetre wider.
+    let (right, top) = at(&mut b, r.width - r.margin[1]);
+    drag(&mut b, (right + 7., top + 6.), (right + 7. - CM * r.k, top + 6.));
+    let s = vw(&mut b).section().unwrap();
+    assert!(near(s.margin[3], 5. * CM) && near(s.gutter, CM) && near(s.margin[1], 2. * CM), "{:?} {}", s.margin, s.gutter);
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    b.paint();
+    let v = vw(&mut b);
+    assert!(!v.document().unwrap().mirrored && v.section().unwrap().gutter == 0.);
+}

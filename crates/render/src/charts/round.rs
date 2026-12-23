@@ -56,7 +56,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
                 p.push((cx, cy));
             }
             let b1 = p[0];
-            let c = s.point_colors.iter().find(|x| x.0 == i).map_or_else(|| g.palette(i), |x| x.1);
+            let c = s.point_color(i).unwrap_or_else(|| g.palette(i));
             d.o.push(Command::Polygon { points: p, color: c });
             let b2 = if ri > 0. { point(begin, ri) } else { (cx, cy) };
             d.line(b2.0, b2.1, b1.0, b1.1, 1., 0xFFFFFF);

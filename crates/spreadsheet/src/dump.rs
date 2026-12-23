@@ -53,19 +53,7 @@ pub(crate) use ooxml::tree::insert;
 
 /// Cell text: what XML does not allow goes as `_x0001_`.
 fn cell_text(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
-    let b = s.as_bytes();
-    for (i, c) in s.char_indices() {
-        let looks_like = c == '_' && b.get(i + 1) == Some(&b'x') && b.get(i + 6) == Some(&b'_') && s.get(i + 2..i + 6).is_some_and(|h| h.bytes().all(|b| b.is_ascii_hexdigit()));
-        if looks_like {
-            o.push_str("_x005F_");
-        } else if (c as u32) < 32 && c != '\n' && c != '\t' || matches!(c, '\u{FFFE}' | '\u{FFFF}') {
-            let _ = write!(o, "_x{:04X}_", c as u32);
-        } else {
-            o.push(c);
-        }
-    }
-    escape(&o)
+    escape(&ooxml::escape_x(s))
 }
 
 #[allow(clippy::too_many_arguments)]

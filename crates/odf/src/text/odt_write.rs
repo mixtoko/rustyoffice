@@ -433,8 +433,12 @@ fn encode(s: &str) -> String {
 impl OdtWriter<'_> {
     fn assign_names(&mut self) {
         let mut used = std::collections::HashSet::new();
+        let known = |s: &Style| KNOWN.iter().find(|c| c.1 == s.id || c.0 == s.id);
+        let by_id: std::collections::BTreeSet<&str> = self.d.styles.iter().filter_map(|s| Some(known(s)?.0)).collect();
         for s in &self.d.styles {
-            let n = match KNOWN.iter().find(|c| c.1 == s.id || c.0 == s.id) {
+            // Word gives the styles it comes with an identifier in its own language (`Ttulo1`): the name says which one it is.
+            let by_name = || KNOWN.iter().find(|c| c.2.eq_ignore_ascii_case(&s.name) && !by_id.contains(&c.0));
+            let n = match known(s).or_else(by_name) {
                 Some(c) => c.0.to_string(),
                 None if s.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') && !s.id.is_empty() => s.id.clone(),
                 None => encode(&s.name),
@@ -1141,7 +1145,10 @@ impl OdtWriter<'_> {
         let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
-                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}{marker}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
+                // With chapters numbered, LibreOffice numbers every heading, also a paragraph that only
+                // has a level. In the headings themselves the list is that of their style.
+                let bare = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) || p.list.is_none() && self.outline.is_some() && p.style.as_ref().is_none_or(|s| !self.in_lists.contains(s));
+                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}{marker}>", xml_escape(&name), if bare { " text:is-list-header=\"true\"" } else { "" });
             }
             None => {
                 let _ = write!(o, "<text:p text:style-name=\"{}\"{marker}>", xml_escape(&name));
@@ -1396,6 +1403,13 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                 }
+                // One of a whole picture or shape.
+                Ins::LinkStart(d) if matches!(ins.get(i..i + 2), Some([Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_), Ins::LinkEnd])) => {
+                    open.close(o, "</text:a>");
+                    open.add("</draw:a>");
+                    let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                }
+                Ins::LinkEnd if i >= 3 && matches!(ins[i - 2], Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_)) && matches!(ins[i - 3], Ins::LinkStart(_)) => open.close(o, "</draw:a>"),
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");

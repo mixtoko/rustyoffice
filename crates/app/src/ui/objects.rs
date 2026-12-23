@@ -1,5 +1,6 @@
 //! The objects over the cells with the mouse, the keyboard and the menus: choosing one or several,
 //! and moving, sizing, copying, ordering, aligning and grouping them.
+use ooxml::light_sort::LightSort as _;
 use super::clip_io::Picture;
 use super::data_tools::{Group, Tool};
 use super::dialog::form::{Form, Item as Field, Values};
@@ -338,7 +339,7 @@ impl App {
             Ask::Spread(across) => {
                 let axis = usize::from(!across);
                 let mut v = boxes;
-                v.sort_by(|a, b| (a.1[axis] + a.1[axis + 2] / 2.).total_cmp(&(b.1[axis] + b.1[axis + 2] / 2.)));
+                v.light_sort_by(|a, b| (a.1[axis] + a.1[axis + 2] / 2.).total_cmp(&(b.1[axis] + b.1[axis + 2] / 2.)));
                 let gap = (all[axis + 2] - v.iter().map(|b| b.1[axis + 2]).sum::<f64>()) / (v.len() - 1) as f64;
                 let mut at = all[axis];
                 for (_, b) in &mut v {

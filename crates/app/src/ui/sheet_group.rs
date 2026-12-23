@@ -113,11 +113,12 @@ impl App {
         }
         let s = trf!("{} hojas a la vez  ×", n);
         let w = self.width(&s, SIZE, false) + 20.;
-        let c = [right - w, y + 3., w, FOOTER_HEIGHT - 6.];
+        // Apart from the sum of the selection.
+        let c = [right - 8. - w, y + 3., w, FOOTER_HEIGHT - 6.];
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.accent });
         self.label(o, &s, c[0] + 10., y + FOOTER_HEIGHT / 2., SIZE, 0xFFFFFF, false);
         self.areas.push((c, order(CellsOp::Group(false))));
-        late + w + 10.
+        late + w + 18.
     }
 }
 
@@ -236,5 +237,30 @@ mod tests {
         b.key(Key::F9, false);
         b.paint();
         assert_eq!((a2(&mut b).as_str(), warned(&b)), ("30", 0));
+    }
+
+    #[test]
+    fn the_sheet_in_view_stands_out_in_a_group() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.app.make(Action::NewSheet);
+        b.app.make(order(CellsOp::Group(true)));
+        b.paint();
+        let accent = b.app.theme().accent;
+        let idx = b.app.sheet_view().unwrap().idx;
+        let filled = |i: usize| {
+            let c = b.app.areas.iter().find(|z| z.1 == Action::Sheet(i)).unwrap().0;
+            b.pixel(c[0] as usize + 3, c[1] as usize + 4) & 0xFFFFFF == accent
+        };
+        assert!(filled(idx) && !filled(1 - idx));
+    }
+    /// With a single sheet there is nowhere to move it: what is wanted is a copy.
+    #[test]
+    fn move_or_copy_the_only_sheet_copies_it() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.app.make(Action::Dialog(super::super::dialog::Act::Open(super::super::dialog::Open::MoveSheet(0))));
+        b.key(Key::Enter, false);
+        assert_eq!(b.app.sheet_view().unwrap().workbook.sheets.len(), 2);
     }
 }

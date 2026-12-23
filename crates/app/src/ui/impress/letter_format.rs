@@ -42,7 +42,7 @@ fn for_slides(c: &Change) -> Option<TextFormat> {
         Change::Caps(n) => TextFormat::Caps(n),
         Change::Spacing(p) => TextFormat::Spacing(p),
         // They do not exist here, and are not offered.
-        Change::Raise(_) | Change::Hidden(_) | Change::Overline(_) => return None,
+        Change::Raise(_) | Change::Hidden(_) | Change::Language(_) | Change::Overline(_) => return None,
     })
 }
 
@@ -66,6 +66,7 @@ impl SlidesView {
             spacing: g.spacing,
             raise: None,
             hidden: None,
+            lang: None,
         };
         self.text.iter().flat_map(|t| &t.pending).for_each(|f| apply(&mut l, f));
         Some(l)
