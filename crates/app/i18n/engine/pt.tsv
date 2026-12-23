@@ -1154,6 +1154,9 @@ la excepción debe ser una sola palabra, sin espacios	a exceção deve ser uma s
 Algunos objetos incrustados se guardan solo con su imagen.	Alguns objetos incorporados são guardados apenas como imagem.
 No caben más objetos	Não cabem mais objetos
 Elige un valor de la tabla dinámica	Escolha um valor da tabela dinâmica
+el nombre es demasiado largo o tiene algo que ese disco no admite	o nome é demasiado longo ou tem algo que esse disco não aceita
+ese disco es de solo lectura	esse disco é só de leitura
+la carpeta ya no está en su sitio	a pasta já não está no seu lugar
 todavía no hay notas a las que poner esos signos	ainda não há notas onde pôr esses sinais
 los signos de las notas son hasta diez, sin letras ni cifras	os sinais das notas são no máximo dez, sem letras nem algarismos
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	um campo, um comentário ou um marcador vai de um a outro: não podem ser ordenados

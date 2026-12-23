@@ -1154,6 +1154,9 @@ la excepción debe ser una sola palabra, sin espacios	l'excepció ha de ser una 
 Algunos objetos incrustados se guardan solo con su imagen.	Alguns objectes incrustats es desen només com a imatge.
 No caben más objetos	No hi caben més objectes
 Elige un valor de la tabla dinámica	Tria un valor de la taula dinàmica
+el nombre es demasiado largo o tiene algo que ese disco no admite	el nom és massa llarg o té alguna cosa que aquest disc no admet
+ese disco es de solo lectura	aquest disc és de només lectura
+la carpeta ya no está en su sitio	la carpeta ja no és al seu lloc
 todavía no hay notas a las que poner esos signos	encara no hi ha notes on posar aquests signes
 los signos de las notas son hasta diez, sin letras ni cifras	els signes de les notes són deu com a màxim, sense lletres ni xifres
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un camp, un comentari o un marcador va de l'un a l'altre: no es poden ordenar

@@ -1134,6 +1134,9 @@ la excepción debe ser una sola palabra, sin espacios	wyjątek musi być jednym 
 Algunos objetos incrustados se guardan solo con su imagen.	Niektóre osadzone obiekty są zapisywane tylko jako obraz.
 No caben más objetos	Nie ma miejsca na więcej obiektów
 Elige un valor de la tabla dinámica	Wybierz wartość z tabeli przestawnej
+el nombre es demasiado largo o tiene algo que ese disco no admite	nazwa jest za długa lub zawiera coś, czego ten dysk nie przyjmuje
+ese disco es de solo lectura	ten dysk jest tylko do odczytu
+la carpeta ya no está en su sitio	folderu nie ma już na swoim miejscu
 todavía no hay notas a las que poner esos signos	nie ma jeszcze przypisów, w których można umieścić te znaki
 los signos de las notas son hasta diez, sin letras ni cifras	znaków przypisów może być najwyżej dziesięć, bez liter i cyfr
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	pole, komentarz lub zakładka przechodzi z jednego do drugiego: nie można ich posortować

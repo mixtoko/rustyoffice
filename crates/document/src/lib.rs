@@ -868,6 +868,23 @@ pub struct Document {
     pub lists: Arc<Numbering>,
     /// The text of some box goes on in another one.
     pub linked_boxes: bool,
+    /// Where the cursor is when the document is opened.
+    pub opening: Opening,
+}
+/// What is known of the start of a document without an editor.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Opening {
+    /// The document does not say that it cannot be changed.
+    pub editable: bool,
+    /// Name of the style of the first paragraph, as `edit::StyleName` has it, and whether it is the document's own.
+    pub style: (String, bool),
+}
+/// The first paragraph of the text, also if it is in a table.
+pub fn first_paragraph(b: &mut [Block]) -> Option<&mut Paragraph> {
+    match b.first_mut()? {
+        Block::Paragraph(p) => Some(p),
+        Block::Table(t) => first_paragraph(&mut t.rows.first_mut()?.cells.first_mut()?.blocks),
+    }
 }
 impl Document {
     /// Text of some comments to show it on hover.

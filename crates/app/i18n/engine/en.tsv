@@ -1155,6 +1155,9 @@ la excepción debe ser una sola palabra, sin espacios	the exception must be a si
 Algunos objetos incrustados se guardan solo con su imagen.	Some embedded objects are saved only as their picture.
 No caben más objetos	There is no room for more objects
 Elige un valor de la tabla dinámica	Choose a value of the pivot table
+el nombre es demasiado largo o tiene algo que ese disco no admite	the name is too long or has something that disk does not accept
+ese disco es de solo lectura	that disk is read-only
+la carpeta ya no está en su sitio	the folder is no longer there
 todavía no hay notas a las que poner esos signos	there are no notes yet to put those signs on
 los signos de las notas son hasta diez, sin letras ni cifras	the signs of the notes are up to ten, without letters or digits
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	a field, a comment or a bookmark goes from one to another: they cannot be sorted

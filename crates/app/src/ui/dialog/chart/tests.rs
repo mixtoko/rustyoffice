@@ -1,4 +1,5 @@
 use super::*;
+use ooxml::chart::Look;
 use crate::ui::tests::Bench;
 #[test]
 fn written_data() {

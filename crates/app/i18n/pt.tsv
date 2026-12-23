@@ -4681,8 +4681,17 @@ Pegar como hoja incrustada	Colar como folha incorporada
 Ver las filas de este valor	Ver as linhas deste valor
 Fondo de los datos	Fundo dos dados
 Mostrar en la leyenda	Mostrar na legenda
+El archivo está vacío.	O ficheiro está vazio.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Ficheiro só de leitura: para guardar alterações use Guardar como
+Guardar de todos modos	Guardar mesmo assim
+LibreOffice tiene abierto este archivo ({})	O LibreOffice tem este ficheiro aberto ({})
+No se ha guardado «{}»	«{}» não foi guardado
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se ambos o guardarem, perde-se o trabalho feito num deles.
+Guardar lo vuelve a crear donde estaba.	Ao guardar, é criado de novo onde estava.
 Palabras parecidas (Alt+P)	Palavras semelhantes (Alt+P)
 El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registo de alterações.
 Encabezado y pie	Cabeçalho e rodapé
 Encuadernación	Encadernação
 Márgenes	Margens
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O LibreOffice tem este ficheiro aberto ({}): entretanto não é guardado automaticamente
+No se ha guardado: elige otra vez la contraseña	Não foi guardado: escolha novamente a palavra-passe

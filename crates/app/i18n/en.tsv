@@ -4682,8 +4682,17 @@ Pegar como hoja incrustada	Paste as Embedded Sheet
 Ver las filas de este valor	Show the Rows of This Value
 Fondo de los datos	Plot Area Fill
 Mostrar en la leyenda	Show in the Legend
+El archivo está vacío.	The file is empty.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Read-only file: to save changes use Save As
+Guardar de todos modos	Save Anyway
+LibreOffice tiene abierto este archivo ({})	LibreOffice has this file open ({})
+No se ha guardado «{}»	“{}” was not saved
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	If both save it, the work done in one of them is lost.
+Guardar lo vuelve a crear donde estaba.	Saving creates it again where it was.
 Palabras parecidas (Alt+P)	Similar words (Alt+P)
 El orden nuevo no queda en el registro de cambios.	The new order is not recorded as a change.
 Encabezado y pie	Header and footer
 Encuadernación	Binding
 Márgenes	Margins
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice has this file open ({}): meanwhile it is not saved automatically
+No se ha guardado: elige otra vez la contraseña	Not saved: choose the password again

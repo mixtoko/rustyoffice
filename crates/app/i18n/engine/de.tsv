@@ -1154,6 +1154,9 @@ la excepción debe ser una sola palabra, sin espacios	die Ausnahme muss ein einz
 Algunos objetos incrustados se guardan solo con su imagen.	Einige eingebettete Objekte werden nur als Bild gespeichert.
 No caben más objetos	Es ist kein Platz für weitere Objekte
 Elige un valor de la tabla dinámica	Wählen Sie einen Wert der Pivot-Tabelle
+el nombre es demasiado largo o tiene algo que ese disco no admite	der Name ist zu lang oder enthält etwas, das dieser Datenträger nicht zulässt
+ese disco es de solo lectura	dieser Datenträger ist schreibgeschützt
+la carpeta ya no está en su sitio	der Ordner ist nicht mehr vorhanden
 todavía no hay notas a las que poner esos signos	es gibt noch keine Fußnoten für diese Zeichen
 los signos de las notas son hasta diez, sin letras ni cifras	die Zeichen der Fuß- und Endnoten sind höchstens zehn, ohne Buchstaben und Ziffern
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	ein Feld, ein Kommentar oder eine Textmarke reicht von einem zum anderen: sie können nicht sortiert werden
