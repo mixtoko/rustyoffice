@@ -212,7 +212,7 @@ mod tests {
         e.add_sheet(&mut l, 0).unwrap();
         let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
         let s = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
-        q.set("xl/workbook.xml", s.replace("<sheets>", "<sheets><other/>").into_bytes());
+        q.set("xl/workbook.xml", s.replace("<sheets>", "<sheets><other/><sheet name=\"no\" sheetId=\"9\" r:id=\"nowhere\"/>").replacen("<sheet ", "<sheeet ", 2).into_bytes());
         let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         let mut e = Editor::from_package(q).unwrap();
         let first = l.sheets[0].name.clone();
