@@ -187,7 +187,7 @@ impl Editor {
         None
     }
     /// A drawing. An object with a document inside, as if it were a picture (see `embedded`).
-    fn drawing(&self, id: u32) -> Option<Cow<'_, Elem>> {
+    pub(super) fn drawing(&self, id: u32) -> Option<Cow<'_, Elem>> {
         let e = self.root(id).find(id)?;
         if e.is("drawing") { Some(Cow::Borrowed(e)) } else { embedded::as_drawing(e).map(Cow::Owned) }
     }

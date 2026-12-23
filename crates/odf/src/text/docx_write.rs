@@ -109,6 +109,8 @@ struct DocxWriter<'a> {
     endnotes: String,
     n_endnotes: u32,
     docpr: u32,
+    /// The areas of the picture that goes next in a drawing.
+    map: Option<Box<ooxml::image_map::ImageMap>>,
     marks: HashMap<String, u32>,
     next_bookmark: u32,
     change: Option<(ChangeKind, usize, String, String)>,
@@ -154,6 +156,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         endnotes: String::new(),
         n_endnotes: 0,
         docpr: 1,
+        map: None,
         marks: HashMap::new(),
         next_bookmark: 1,
         change: None,
@@ -1133,6 +1136,7 @@ impl DocxWriter<'_> {
         let n = self.docpr;
         let called = if im.name.is_empty() { ooxml::numbered("Imagen", n) } else { im.name.clone() };
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&called), xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
+        self.map = im.map.clone();
         self.drawing(cx, cy, im.anchor.as_ref(), &called, &im.description, &g)
     }
 
@@ -1222,7 +1226,10 @@ impl DocxWriter<'_> {
     fn drawing(&mut self, cx: i64, cy: i64, anchor: Option<&Anchor>, name: &str, description: &str, g: &str) -> String {
         let n = self.docpr;
         self.docpr += 1;
-        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"/>", xml_escape(name), xml_escape(description));
+        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{}", xml_escape(name), xml_escape(description), match self.map.take() {
+            Some(m) => format!(">{}</wp:docPr>", m.ext_list()),
+            None => "/>".into(),
+        });
         let Some(a) = anchor else {
             return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}<wp:cNvGraphicFramePr/>{g}</wp:inline></w:drawing>");
         };

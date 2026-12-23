@@ -1009,6 +1009,15 @@ impl<'a, 'b> Odp<'a, 'b> {
                         let middle = p.middle(&c);
                         f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x) });
                     }
+                    if e.child("draw:image-map").is_some() {
+                        let own = self.zip.borrow_mut().natural_size(&h).map(|(w, h)| (w as f64 / 12_700., h as f64 / 12_700.));
+                        if let Some((m, over)) = crate::image_map::of_slide(e, own) {
+                            f.map = Some(m);
+                            if over {
+                                p.warnings.insert("alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras".into());
+                            }
+                        }
+                    }
                     let clip = prop(&string, "style:graphic-properties", "fo:clip").and_then(|c| self.clip(c, &h)).unwrap_or([0.; 4]);
                     f.kind = Kind::Image { middle: m, clip };
                     // The picture is mirrored inside its frame, before turning it, as in OOXML.

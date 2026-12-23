@@ -956,7 +956,8 @@ impl DocReader<'_> {
         let around = a.child("effectExtent").filter(|_| counts).map_or([0.; 4], |e| ["t", "r", "b", "l"].map(|k| emu(e, k).clamp(0., 500.)));
         let pr = a.child("docPr");
         let alt = pr.and_then(|p| p.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| p.attr("title"))).map(alt_text).unwrap_or_default();
-        Some(Object { width: w, height: h, anchor, drawing, alt, around })
+        let map = pr.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
+        Some(Object { width: w, height: h, anchor, drawing, alt, around, map })
     }
 
     /// Old drawings (VML).
@@ -976,7 +977,7 @@ impl DocReader<'_> {
             return None;
         }
         if s.attr("hr").is_some() {
-            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new(), around: [0.; 4] });
+            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new(), around: [0.; 4], map: None });
         }
         let (w, h) = (style.length("width").unwrap_or(0.).max(0.), style.length("height").unwrap_or(0.).max(0.));
         let drawing = if s.is("group") { self.vml_group(s, w, h) } else { self.vml_shape(s, n.is("object"))? };
@@ -985,7 +986,7 @@ impl DocReader<'_> {
         }
         let anchor = vml_anchor(s, &style);
         let alt = s.attr("alt").map(alt_text).unwrap_or_default();
-        Some(Object { width: w, height: h, anchor, drawing, alt, around: [0.; 4] })
+        Some(Object { width: w, height: h, anchor, drawing, alt, around: [0.; 4], map: None })
     }
 
     /// Content of a VML shape, without its size.

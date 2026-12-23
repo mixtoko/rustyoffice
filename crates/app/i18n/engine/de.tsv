@@ -1193,3 +1193,6 @@ el documento no tiene texto	das Dokument hat keinen Text
 no hay más capítulos	es gibt keine weiteren Kapitel
 El documento maestro ha cambiado.	Das Masterdokument hat sich geändert.
 El documento no tiene texto.	Das Dokument hat keinen Text.
+alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	ein Bild hat zu viele Bereiche mit Link: Nur die ersten bleiben erhalten
+Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Ein Bild hat zu viele Bereiche mit Link: Nur die ersten bleiben erhalten.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Die Bereiche mit Link der Bilder werden in RTF nicht gespeichert.

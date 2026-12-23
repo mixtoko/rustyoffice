@@ -8,6 +8,7 @@ pub(super) use file_links::lines as file_link_lines;
 mod fontwork;
 mod find_format;
 pub(super) mod lighter;
+pub(super) mod image_map;
 mod mail;
 pub(super) mod master;
 mod qr;
@@ -40,6 +41,8 @@ pub(super) enum Cmd {
     Fontwork,
     /// Asks who has to sign: in a new line, or in the chosen one.
     Signature(bool),
+    /// Areas with a link of the chosen picture.
+    ImageMap,
     /// An object with a document inside.
     Object(super::embedded::Op),
     /// Save what could not be put back in its document.
@@ -85,6 +88,8 @@ pub(super) struct State {
     master_levels: u8,
     /// The chapter of a master that is going to be opened.
     chapter: Option<std::path::PathBuf>,
+    /// The picture of the dialog that is open, to drag over it.
+    pub(super) board: Option<std::rc::Rc<std::cell::RefCell<image_map::Board>>>,
     /// A QR code, ready to be put.
     qr: Option<Vec<u8>>,
     /// What is pasted goes as a sheet inside of the document.
@@ -108,6 +113,7 @@ impl App {
         match c {
             Cmd::ViewMenu => self.shared_view_menu(),
             Cmd::Zoom(o) => self.zoom_op(o),
+            Cmd::ImageMap => self.open_image_map(),
             Cmd::FullScreen => return self.toggle_full(),
             Cmd::File(o) => return self.files_op(o),
             Cmd::Recent(o) => self.recent_op(o),

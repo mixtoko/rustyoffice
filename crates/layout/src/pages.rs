@@ -223,9 +223,13 @@ pub(crate) struct Engine<'a> {
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
 type ColumnStart = (usize, Option<PageState>, f32, f32, f32, bool, usize);
 
-/// What an object draws, with the link of the whole of it.
+/// What an object draws, with the link of the whole of it and, over that, those of its areas: of
+/// several links at a place, the last one counts.
 fn linked(mut d: DrawList, o: &Object, link: &Option<Arc<str>>) -> DrawList {
-    d.links.extend(link.clone().map(|target| crate::PageLink { bbox: [0., 0., o.width, o.height], target }));
+    if let Some(target) = link.clone() {
+        d.links.insert(0, crate::PageLink { bbox: [0., 0., o.width, o.height], target });
+    }
+    d.links.extend(o.areas().into_iter().rev().map(|(bbox, to)| crate::PageLink { bbox, target: to.into() }));
     d
 }
 /// The blocks of a header or footer without their floating objects, and these with their paragraph
@@ -962,13 +966,12 @@ impl<'a> Engine<'a> {
             if y + o.height > s.height {
                 y = (s.height - o.height).max(0.);
             }
-            let d = self.object(&o.drawing, o.width, o.height);
+            let d = linked(self.object(&o.drawing, o.width, o.height), o, &a.prop.link);
             let g = self.page_idx();
             let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn: o.drawing.turn() });
-            g.in_front.links.extend(a.prop.link.clone().map(|target| crate::PageLink { bbox: [x, y, o.width, o.height], target }));
             if an.fitting != Wrap::Nothing {
                 g.exclusions.push(Excluded {
                     bbox: kept_free(o, an, x, y),

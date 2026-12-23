@@ -1173,3 +1173,6 @@ el documento no tiene texto	dokument nie ma tekstu
 no hay más capítulos	nie ma więcej rozdziałów
 El documento maestro ha cambiado.	Dokument główny się zmienił.
 El documento no tiene texto.	Dokument nie ma tekstu.
+alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	któryś obraz ma za dużo obszarów z łączem: zachowano tylko pierwsze
+Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Któryś obraz ma za dużo obszarów z łączem: zachowano tylko pierwsze.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Obszary z łączem w obrazach nie są zapisywane w RTF.

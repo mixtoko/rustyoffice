@@ -162,6 +162,7 @@ impl App {
             o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
             o.push(crate::ui::save_picture::entry());
             o.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
+            o.push(App::image_map_choice());
         }
         if v.is_clip(id) {
             o.push(op("Reproducción del audio o vídeo…", "", Action::Impress(Op::Extra(OpX::MediaOptions))));

@@ -611,3 +611,6 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Elige una opción	Escolha uma opção
 Elige una fecha	Escolha uma data
 las macros no se ejecutan; se conservan al guardar en este formato	as macros não são executadas; são mantidas ao salvar neste formato
+alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	alguma imagem tem zonas com link demais: só as primeiras são mantidas
+Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Alguma imagem tem zonas com link demais: só as primeiras são mantidas.
+Las zonas con enlace de las imágenes no se guardan en RTF.	As zonas com link das imagens não são salvas em RTF.

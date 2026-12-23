@@ -19,7 +19,7 @@ fn png() -> Arc<Vec<u8>> {
     Arc::new([&[0x89, b'P', b'N', b'G', 13, 10, 26, 10][..], &[0; 16]].concat())
 }
 fn image(alt: &str, data: Arc<Vec<u8>>) -> Run {
-    let o = Object { around: [0.; 4], width: 100., height: 50., anchor: None, drawing: Drawing::Image { data, clip: [0.; 4], look: Default::default() }, alt: alt.into() };
+    let o = Object { around: [0.; 4], map: None, width: 100., height: 50., anchor: None, drawing: Drawing::Image { data, clip: [0.; 4], look: Default::default() }, alt: alt.into() };
     Run { prop: Arc::default(), content: RunContent::Object(Arc::new(o)) }
 }
 fn book(d: &Document, cover: bool) -> (Vec<String>, HashMap<String, String>, Vec<u8>) {

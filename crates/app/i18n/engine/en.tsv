@@ -1194,3 +1194,6 @@ el documento no tiene texto	the document has no text
 no hay más capítulos	there are no more chapters
 El documento maestro ha cambiado.	The master document has changed.
 El documento no tiene texto.	The document has no text.
+alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	some picture has too many areas with a link: only the first ones are kept
+Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Some picture has too many areas with a link: only the first ones are kept.
+Las zonas con enlace de las imágenes no se guardan en RTF.	The areas with a link of the pictures are not saved in RTF.

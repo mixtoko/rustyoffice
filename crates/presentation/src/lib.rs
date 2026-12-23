@@ -1144,6 +1144,10 @@ impl Slide<'_, '_> {
             e.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
             track = e.cmds;
         }
+        // Over the link of the whole picture: the last one at a place counts.
+        if let Some(m) = s.is("pic").then(|| s.child("nvPicPr")?.child("cNvPr")).flatten().and_then(ooxml::image_map::ImageMap::read) {
+            d.links.extend(m.links(g.w, g.h, g.rotation, [g.fh, g.fv]).into_iter().rev().map(|([x, y, w, h], to)| PageLink { bbox: [g.x + x, g.y + y, w, h], target: to.into() }));
+        }
         if self.m.edit {
             self.last = Some((g, recorded, track));
         }
