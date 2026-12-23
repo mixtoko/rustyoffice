@@ -130,10 +130,19 @@ pub fn fit(p: (f32, f32), c: [f32; 4]) -> (f32, f32, f32) {
 
 /// Header, date, footer and number of the notes of slide `i` of those in `page`, on the paper of the country.
 pub fn notes_edges(page: &NotesPage, i: usize, f: &mut Fonts) -> Vec<Command> {
+    edges(page, page.numbers.get(i).copied().unwrap_or(i) as i64 + page.first, f)
+}
+/// The same with that number: a handout has several slides, and its own.
+fn edges(page: &NotesPage, number: i64, f: &mut Fonts) -> Vec<Command> {
+    use presentation::edit::{date_shown, FooterDate};
     let (w, h) = sheet();
     let (size, face) = (11., f.find(page.font.as_deref().unwrap_or("Carlito"), false, false));
-    let date = page.date.then(presentation::edit::today_date).unwrap_or_default();
-    let number = if page.number { (page.numbers.get(i).copied().unwrap_or(i) as i64 + page.first).to_string() } else { String::new() };
+    let date = match &page.date {
+        Some(FooterDate::Auto(k)) => date_shown(*k),
+        Some(FooterDate::Fixed(s)) => s.clone(),
+        None => String::new(),
+    };
+    let number = if page.number { number.to_string() } else { String::new() };
     let mut o = vec![];
     for (t, right, y) in [(&page.header, false, 34.), (&date, true, 34.), (&page.footer, false, h - 26.), (&number, true, h - 26.)] {
         if !t.is_empty() {
@@ -204,6 +213,9 @@ pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: 
             }
         }
         Content::Pages | Content::Outline => {}
+    }
+    if let Content::Booklet(_) = c {
+        p.commands.extend(edges(page, i as i64 + 1, f));
     }
     Some(p)
 }
@@ -500,6 +512,10 @@ mod tests {
         // Six per page: 7 give 2 pages, the second with a single slide.
         let c = Content::Booklet(6);
         assert_eq!((c.how_many(7), c.place(6)), (2, 1));
+        // With the header, and the number of the page and not that of a slide.
+        let p = output(&d, &notes, &NotesPage { first: 10, ..look.clone() }, &selected, c, 1, &mut f).unwrap();
+        let texts: Vec<String> = p.commands.iter().filter_map(|o| if let Command::Text { shape, .. } = o { Some(shape.text.to_string()) } else { None }).collect();
+        assert!(texts.contains(&"Course".to_string()) && texts.last().unwrap() == "2", "{texts:?}");
         // Nine: three columns.
         let q = output(&d, &notes, &look, &selected, Content::Booklet(9), 0, &mut f).unwrap();
         assert_eq!(q.commands.iter().filter(|o| matches!(o, Command::Rect { w, .. } if (*w - q.links[0].bbox[2] * 100. / 720.).abs() < 0.1)).count(), 7);

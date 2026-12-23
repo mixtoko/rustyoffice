@@ -1,6 +1,7 @@
 //! The notes master: how the pages with notes are printed.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::*;
+use presentation::edit::FooterDate;
 use presentation::NotesPage;
 
 const FONT: u8 = 10;
@@ -58,13 +59,13 @@ impl Content for NotesMaster {
             vec![Control::Label("Diapositiva".into()), Control::Dropdown { id: SLIDE, width: 220., options, selected: self.size }],
             vec![Control::Label("Encabezado".into()), Control::TextField { id: HEADER, width: 330. }],
             vec![Control::Label("Pie de página".into()), Control::TextField { id: FOOTER, width: 330. }],
-            vec![Control::Checkbox { id: DATE, text: "Fecha".into(), on: self.page.date }, Control::Checkbox { id: NUMBER, text: "Número de página".into(), on: self.page.number }],
+            vec![Control::Checkbox { id: DATE, text: "Fecha".into(), on: self.page.date.is_some() }, Control::Checkbox { id: NUMBER, text: "Número de página".into(), on: self.page.number }],
         ]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
             Act::Choose(SLIDE, k) if k as usize <= SIZES.len() => self.size = k as usize,
-            Act::Toggle(DATE) => self.page.date = !self.page.date,
+            Act::Toggle(DATE) => self.page.date = if self.page.date.is_some() { None } else { Some(FooterDate::Auto(1)) },
             Act::Toggle(NUMBER) => self.page.number = !self.page.number,
             _ => {}
         }
@@ -103,7 +104,7 @@ mod tests {
         b.app.key(Key::Enter, Mods::default(), None);
         assert!(b.app.dialog.is_none());
         let p = b.app.slides().unwrap().notes_page();
-        assert_eq!((p.header.as_str(), p.letters, p.number, p.date), ("Course", 20., true, false));
+        assert_eq!((p.header.as_str(), p.letters, p.number, &p.date), ("Course", 20., true, &None));
         assert!((p.slide[2] - p.size.0 * 0.45).abs() < 0.5 && p.body[1] > p.slide[1] + p.slide[3]);
         b.app.make(Action::Undo);
         assert_eq!(b.app.slides().unwrap().notes_page().header, "");

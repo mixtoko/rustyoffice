@@ -311,13 +311,14 @@ pub fn set_effect(a: &mut Tree, k: usize, effect: Effect, output: bool) -> R<()>
     })
 }
 
-/// What was chosen for the old effect stays with the new one: its options and its sound.
+/// What was chosen for the old effect stays with the new one: its options, and with its sound what
+/// becomes of the shape after it.
 fn keep_options(tree: &mut Tree, old: &Elem, new: &mut Elem) {
     let (was, now) = (options::read(old), options::read(new));
     // How smooth a path is by itself says nothing about the next effect, and the other way round.
     let path = |e: &Elem| e.child("cTn").and_then(|c| c.attr("presetClass")).as_deref() == Some("path");
     let ends = if path(old) == path(new) { was } else { now };
-    options::write(tree, new, &Options { smooth_start: ends.smooth_start, smooth_end: ends.smooth_end, ..was });
+    options::write(tree, new, &Options { smooth_start: ends.smooth_start, smooth_end: ends.smooth_end, after: None, ..was });
     let own = new.child("cTn").and_then(|c| c.attr("id")).unwrap_or_default();
     if let Some(mut s) = old.child("cTn").and_then(|c| c.child("subTnLst")).map(|s| tree.copy(s)) {
         let was = old.child("cTn").and_then(|c| c.attr("id"));
