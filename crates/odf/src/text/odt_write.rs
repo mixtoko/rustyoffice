@@ -502,7 +502,7 @@ impl OdtWriter<'_> {
     fn find_outline(&mut self) {
         let mut candidates = None;
         for s in &self.d.styles {
-            if let (Some(n), Some((l, k))) = (s.pp.outline, s.list.filter(|l| l.0 != NO_LIST)) {
+            if let (Some(n), Some((l, k))) = (s.pp.outline.filter(|n| *n > 0), s.list.filter(|l| l.0 != NO_LIST)) {
                 if k + 1 == n && candidates.is_none_or(|c| c == l) {
                     candidates = Some(l);
                 } else {
@@ -513,7 +513,7 @@ impl OdtWriter<'_> {
         // Not if other paragraphs are in it, or it is named in the text: the numbering of the
         // outline is only of the headings, and it goes on apart from the one of a list.
         let apart = |l: usize| {
-            let mut used = self.d.styles.iter().any(|s| s.pp.outline.is_none() && s.list.is_some_and(|x| x.0 == l));
+            let mut used = self.d.styles.iter().any(|s| s.pp.outline.is_none_or(|n| n == 0) && s.list.is_some_and(|x| x.0 == l));
             for s in &self.d.sections {
                 super::references::each_paragraph(&s.blocks, &mut |p| used |= p.list.as_ref().is_some_and(|x| x.list == l));
             }
@@ -814,7 +814,9 @@ impl OdtWriter<'_> {
             if let Some(p) = next.filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == StyleKind::Paragraph)) {
                 let _ = write!(o, " style:next-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
-            if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
+            if s.pp.outline == Some(0) {
+                o.push_str(" style:default-outline-level=\"\"");
+            } else if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
                 let _ = write!(o, " style:default-outline-level=\"{n}\"");
             }
             if s.list.is_some_and(|l| l.0 == NO_LIST) {

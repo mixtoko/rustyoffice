@@ -295,3 +295,26 @@ fn notes_and_comments_out_of_the_text() {
         assert_eq!(editor(&b).doc.comments[0].text, "arriba");
     }
 }
+
+/// Word bases the style of the title of an index on Heading 1, without its level: it is no
+/// heading, and an update must not put it in the index.
+#[test]
+fn the_title_of_an_index_is_not_a_heading() {
+    let mut q = document::blank::template();
+    let styles = String::from_utf8(q.part("word/styles.xml").unwrap().to_vec()).unwrap();
+    q.set("word/styles.xml", styles.replacen("</w:styles>", r#"<w:style w:type="paragraph" w:styleId="Tit"><w:name w:val="Big"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="TtuloTDC"><w:name w:val="TOC Heading"/><w:basedOn w:val="Tit"/><w:pPr><w:outlineLvl w:val="9"/></w:pPr></w:style></w:styles>"#, 1).into_bytes());
+    q.set("word/document.xml", br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="TtuloTDC"/></w:pPr><w:r><w:t>Contenido</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Tit"/></w:pPr><w:r><w:t>Uno</w:t></w:r></w:p></w:body></w:document>"#.to_vec());
+    let docx = q.write().unwrap();
+    let levels = |b: &[u8]| {
+        let mut v = vec![];
+        document::paragraphs(&Editor::new(b.to_vec()).unwrap().doc.sections[0].blocks, &mut |p| v.push(p.prop.outline));
+        v
+    };
+    assert_eq!(levels(&docx), [None, Some(0)]);
+    let odt = from_docx(&docx).unwrap().bytes;
+    let (c, s) = (part(&odt, "content.xml"), part(&odt, "styles.xml"));
+    assert!(c.matches("<text:h").count() == 1 && s.contains("style:default-outline-level=\"\""), "{c}");
+    let back = to_docx(&odt).unwrap().bytes;
+    assert_eq!(levels(&back), [None, Some(0)]);
+    assert!(part(&back, "word/styles.xml").contains("<w:outlineLvl w:val=\"9\"/>"));
+}

@@ -531,6 +531,8 @@ impl<'a> Reader<'a> {
             let level = e.attr("style:default-outline-level").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=10).contains(n));
             if let Some(n) = level {
                 pp.outline = Some(n.min(9));
+            } else if e.attr("style:default-outline-level") == Some("") {
+                pp.outline = Some(0);
             }
             let list = match (e.attr("style:list-style-name").filter(|s| !s.is_empty()), level, self.outline) {
                 (Some(l), _, _) => {

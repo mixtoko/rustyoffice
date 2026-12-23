@@ -227,7 +227,6 @@ fn frames_with_the_style_of_all_and_colored_rows() {
                 }
                 _ => None,
             })),
-            _ => {}
         }
     }
     assert_eq!(cells, [Some(0xDDDDFF), Some(0xFF0000), None, None]);
