@@ -16,7 +16,7 @@ mod pivots;
 mod repeats;
 
 const MAX_COLS: u32 = 16_384;
-const MAX_ROWS: u32 = 1_048_576;
+pub(super) const MAX_ROWS: u32 = 1_048_576;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
 const MAX_CELLS: u64 = 40_000_000;
 /// Of them, those that only a repeated row asks for: eleven whole columns filled down to the end.
