@@ -5,6 +5,7 @@ use crate::eval::Value;
 use crate::recalc::{complete_with, Snapshot, Graph, PendingGraph, Pos};
 use crate::dump::{self, Changes, CONTENT, STYLE, VALUE};
 use crate::{csv, input, functions, Cell, Error, Row, Formula, Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
+use crate::changes::Grown;
 use ooxml::Package;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -81,6 +82,8 @@ pub(crate) struct Step {
     /// Sheet and cells to show.
     focus: (usize, Range),
     weight: usize,
+    /// The recorded changes it added.
+    grown: Option<Grown>,
 }
 
 pub struct Editor {
@@ -141,6 +144,12 @@ pub struct Editor {
     /// Some conditional format or validation did not go with its cells, for being in too many
     /// pieces. Whoever tells it takes it away.
     pub rules_left: bool,
+    /// Who makes the changes that are recorded.
+    pub(crate) author: Arc<str>,
+    /// What is done is not recorded.
+    pub(crate) untracked: bool,
+    /// Changes there were before those that the step being made adds.
+    pub(crate) grown: Option<usize>,
 }
 
 /// The cells that no longer have what they had.
@@ -221,7 +230,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, rules_left: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -290,7 +299,8 @@ impl Editor {
             What::Heights(_, v) => v.len() * 8 + 100,
             What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
         };
-        self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
+        let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, tail: vec![] });
+        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown });
         self.undone.clear();
         self.id = self.next;
         self.next += 1;
@@ -309,7 +319,16 @@ impl Editor {
         State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone(), fresh: self.fresh }
     }
     fn set_state(&mut self, l: &mut Workbook, e: State) {
+        // Whether changes are recorded is not one of them.
+        let recording = l.is_recording();
         *l = e.workbook;
+        if recording != l.is_recording() {
+            let t = l.changes.take().unwrap_or_else(|| Arc::new(crate::changes::Track::new(l)));
+            let mut t = t;
+            Arc::make_mut(&mut t).recording = recording;
+            l.changes = (!t.is_idle()).then_some(t);
+        }
+        self.grown = None;
         self.parts = e.parts;
         self.package.changes = e.package;
         self.k = e.k;
@@ -338,7 +357,7 @@ impl Editor {
     fn whole_boxed(&mut self, l: &mut Workbook, focus: (usize, Range), f: Box<dyn FnOnce(&mut Editor, &mut Workbook) -> R<()> + '_>) -> R<()> {
         let before = self.state(l);
         self.late.moved();
-        match f(self, l) {
+        match f(self, l).and_then(|_| self.track_sheets(l)) {
             Ok(()) => {
                 self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
@@ -395,7 +414,7 @@ impl Editor {
         self.undone.clear();
         let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
         let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
-        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight } });
+        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None } });
         if !self.gathering {
             self.forget_old_steps();
         }
@@ -406,13 +425,16 @@ impl Editor {
         let Some(at) = self.done.iter().rposition(|p| p.before == before).filter(|at| at + 1 < self.done.len()) else { return };
         let steps = self.done.split_off(at);
         let (focus, weight) = (steps[0].focus, steps.iter().map(|p| p.weight).sum());
-        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight });
+        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None });
     }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
         let mut p = if redo { self.undone.pop()? } else { self.done.pop()? };
         let sheets: Vec<String> = l.sheets.iter().map(|h| h.name.clone()).collect();
         p.what = self.swap(l, p.what, redo);
+        if let Some(g) = &mut p.grown {
+            self.track_swap(l, g, redo);
+        }
         self.id = if redo { p.after } else { p.before };
         // A sheet that is made again is shown, as when it was made.
         let made = (redo && l.sheets.len() > sheets.len()).then(|| l.sheets.iter().position(|h| !sheets.contains(&h.name))).flatten();
@@ -427,7 +449,14 @@ impl Editor {
                 if !redo {
                     v.reverse();
                 }
-                let mut now: Vec<Step> = v.into_iter().map(|p| Step { what: self.swap(l, p.what, redo), ..p }).collect();
+                let mut now: Vec<Step> = Vec::with_capacity(v.len());
+                for mut p in v {
+                    p.what = self.swap(l, p.what, redo);
+                    if let Some(g) = &mut p.grown {
+                        self.track_swap(l, g, redo);
+                    }
+                    now.push(p);
+                }
                 if !redo {
                     now.reverse();
                 }
@@ -487,12 +516,12 @@ impl Editor {
     /// What followed from the last step is part of it.
     fn follows(&mut self, what: What, weight: usize) {
         let Some(last) = self.done.last_mut() else { return };
-        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight };
+        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None };
         last.weight += step.weight;
         if let What::Several(v) = &mut last.what {
             return v.push(step);
         }
-        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight };
+        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take() };
         last.what = What::Several(vec![first, step]);
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
@@ -561,6 +590,7 @@ impl Editor {
             self.allowed(l, *i, v.iter().map(|x| (x.0, x.1, x.2.is_some())))?;
         }
         self.arrays_allowed(l, &all)?;
+        let tracked = if l.changes.is_some() { self.track_before(l, &all)? } else { None };
         if self.graph.is_none() && l.sheets.iter().any(|h| !h.formulas.is_empty()) && all.iter().any(|t| t.1.iter().any(|x| x.2.is_some())) {
             self.graph = Some(Graph::new(l));
         }
@@ -668,6 +698,9 @@ impl Editor {
         self.recompute(l, &what, &mut photos);
         if !self.in_tables && l.sheets.iter().any(|h| !h.data_tables.is_empty()) {
             crate::data_table::refresh(self, l, &changed, &mut photos)?;
+        }
+        if let Some(t) = tracked {
+            self.track_after(l, t)?;
         }
         Ok(photos)
     }
@@ -1031,13 +1064,14 @@ impl Editor {
         }
         let used = self.is_used(l, what.sheet, &op)?;
         let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
-        if !used && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() {
+        if !used && brings.is_empty() && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && l.changes.is_none() {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
             return Ok(dest);
         }
         self.whole(l, (i, dest), |s, l| {
-            s.change_unrecorded(l, all)?;
+            s.track_op(l, what.sheet, &op)?;
+            s.untracked(|s| s.change_unrecorded(l, all))?;
             if !brings.is_empty() {
                 Arc::make_mut(&mut l.sheets[what.sheet]).merged.retain(|m| !crate::areas::inside(*m, o));
                 s.k[what.sheet].merged = true;

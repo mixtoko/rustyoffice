@@ -205,7 +205,7 @@ impl Editor {
     }
 
     /// Formulas that use these names get their result again, and so does whatever uses them.
-    fn recompute_names(&mut self, l: &mut Workbook, names: &[Option<&str>]) {
+    pub(crate) fn recompute_names(&mut self, l: &mut Workbook, names: &[Option<&str>]) {
         let searched: Vec<String> = names.iter().flatten().map(|n| n.to_lowercase()).collect();
         let mut users: Vec<Pos> = vec![];
         for (i, h) in l.sheets.iter().enumerate() {

@@ -161,9 +161,13 @@ impl Editor {
     /// Cells that are written because they, or what they name, moved; and what hangs from them.
     pub(crate) fn moved_cells(&mut self, l: &mut Workbook, i: usize, op: &Op, all: Vec<(usize, Vec<Change>)>, focus: Range, touched: Range) -> R<()> {
         let used = self.is_used(l, i, op)?;
+        if matches!(op, Op::Cells { .. }) {
+            self.not_recording(l)?;
+        }
         self.moving = true;
-        let r = if used {
+        let r = if used || l.changes.is_some() {
             self.whole(l, (i, focus), |s, l| {
+                s.track_op(l, i, op)?;
                 s.change_unrecorded(l, all)?;
                 s.carry(l, i, op, touched)
             })

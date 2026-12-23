@@ -179,7 +179,7 @@ impl Editor {
         let saved_ones = std::mem::take(&mut h.pivots);
         // From now on its cells tell what they are of.
         h.pivot_layouts.retain(|p| !intersects(&p.range, &all) && !old(p.range.f1, p.range.c1));
-        let r = self.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]);
+        let r = self.untracked(|s| s.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]));
         Arc::make_mut(&mut l.sheets[i]).pivots = saved_ones;
         r?;
         self.fit_pivot(l, i, all)?;
@@ -553,7 +553,7 @@ impl Editor {
             h.pivot_parts.remove(k);
             h.pivot_looks.remove(k);
             let v: Vec<(u32, u32, Option<Content>, Option<u16>)> = l.sheets[sheet].in_range(all).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
-            s.change_unrecorded(l, vec![(sheet, v)])?;
+            s.untracked(|s| s.change_unrecorded(l, vec![(sheet, v)]))?;
             let sheet_part = s.parts[sheet].clone();
             remove_part(&mut s.package, &sheet_part, &g.part).map_err(err)?;
             let rels = ooxml::parts::rels_path(&g.part);

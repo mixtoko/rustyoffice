@@ -77,6 +77,7 @@ pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
 mod metadata;
+pub mod changes;
 pub mod objects;
 pub mod objects_copy;
 pub mod objects_group;
@@ -759,6 +760,8 @@ pub struct Workbook {
     /// Its columns are as wide on paper as on screen, as those of OpenDocument, which measures them. Excel
     /// counts them in digits, and a digit is not as wide for a printer.
     pub measured: bool,
+    /// Changes that are waiting for somebody to accept them, if any.
+    pub changes: Option<Arc<changes::Track>>,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.

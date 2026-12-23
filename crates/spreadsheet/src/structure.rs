@@ -1292,6 +1292,7 @@ impl Editor {
         let mut waiting: HashMap<String, Changes> = self.parts.drain(..).zip(self.k.drain(..)).filter(|x| x.1.moved.is_some()).collect();
         n.warnings = warnings;
         n.active = l.active;
+        n.changes = l.changes.take();
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
         // The part of these does not have their cells: they can only be the ones there were.
@@ -1366,6 +1367,7 @@ impl Editor {
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
+            s.track_op(l, i, &op)?;
             s.perform(l, i, &op)?;
             let what: Vec<Pos> = what
                 .into_iter()
@@ -1448,7 +1450,10 @@ impl Editor {
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
-            let run = |s: &mut Editor, l: &mut Workbook| s.perform(l, i, &op);
+            let run = |s: &mut Editor, l: &mut Workbook| {
+                s.track_op(l, i, &op)?;
+                s.perform(l, i, &op)
+            };
             if !rows && h.tables.iter().any(|t| crate::tables_edit::cuts(t.range, en, n)) {
                 s.cutting_tables(l, i, en, n, run)?;
                 s.tidy_slicers(l)?;
@@ -1498,6 +1503,7 @@ impl Editor {
             let g = self.take_graph(l);
             what.extend(g.affected(l, &start));
         }
+        self.track_op(l, i, &op)?;
         self.perform(l, i, &op)?;
         let what: Vec<Pos> = what
             .into_iter()
@@ -1632,6 +1638,7 @@ impl Editor {
             return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
         }
         self.whole(l, (i.saturating_sub(1), Range::single(0, 0)), |s, l| {
+            s.track_sheet_gone(l, i)?;
             let name = l.sheets[i].name.clone();
             let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
             // Formulas that used the sheet: they will give #¡REF!.

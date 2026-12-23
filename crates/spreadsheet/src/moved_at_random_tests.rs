@@ -6,13 +6,13 @@ use crate::{Kind, Range, Sheet, Workbook};
 use ooxml::Package;
 use std::fmt::Write as _;
 
-struct Dice(u64);
+pub(crate) struct Dice(pub u64);
 impl Dice {
-    fn roll(&mut self, k: usize) -> usize {
+    pub(crate) fn roll(&mut self, k: usize) -> usize {
         self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
         (self.0 >> 33) as usize % k
     }
-    fn one<'a>(&mut self, v: &[&'a str]) -> &'a str {
+    pub(crate) fn one<'a>(&mut self, v: &[&'a str]) -> &'a str {
         v[self.roll(v.len())]
     }
 }
@@ -117,7 +117,7 @@ fn sheet(d: &mut Dice, shape: usize) -> String {
     }
     s + "</worksheet>"
 }
-fn book(d: &mut Dice, shape: usize) -> Vec<u8> {
+pub(crate) fn book(d: &mut Dice, shape: usize) -> Vec<u8> {
     let b = crate::blank::template("H").write().unwrap();
     let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let mut e = Editor::new(b, false).unwrap();
@@ -194,7 +194,7 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         v.sort_unstable();
         v
     };
-    let k = d.roll(20);
+    let k = d.roll(23);
     println!("== {k} in {i}, {f} {c} {n} {r:?}");
     // Some cannot be done, and then nothing changes.
     let _ = match k {
@@ -234,6 +234,14 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
             let mut v: Vec<_> = (0..l.sheets[i].conditional.len()).map(|k| crate::rules::NewRule { ranges: l.sheets[i].conditional[k].ranges.clone(), source: crate::rules::RuleSource::Equals(k as u32) }).collect();
             v.push(crate::rules::NewRule { ranges: vec![r], source: crate::rules::RuleSource::New(def, None) });
             e.conditional(l, i, v)
+        }
+        20 => {
+            let on = !l.is_recording();
+            e.record_changes(l, on)
+        }
+        21 | 22 => {
+            let ids: Vec<u32> = l.changes.iter().flat_map(|t| t.list()).map(|c| c.id).filter(|_| d.roll(2) == 0).collect();
+            e.decide(l, &ids, k == 21).map(|_| ())
         }
         _ => e.validate(l, i, r, Some(crate::validation::Validation { class: crate::validation::Class::Own, f1: format!("B{}>0", f + 1), ..Default::default() })),
     };

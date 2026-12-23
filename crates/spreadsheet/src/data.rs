@@ -183,7 +183,8 @@ impl Editor {
     }
     /// Puts in each row of `positions` the matching row `de`, within the columns of `r`.
     pub(crate) fn put_back(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
-        if self.order_cells(l, i, r, positions, de)? || self.order_rows(l, i, r, positions, de)? {
+        // Recorded, it is a change of each cell.
+        if !l.is_recording() && (self.order_cells(l, i, r, positions, de)? || self.order_rows(l, i, r, positions, de)?) {
             return Ok(());
         }
         self.put_cells(l, i, r, positions, de)
