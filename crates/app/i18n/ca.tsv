@@ -2185,7 +2185,6 @@ Margen	Marge
 Solo antes (a la izquierda)	Només abans (a l'esquerra)
 Solo después (a la derecha)	Només després (a la dreta)
 Vertical: desde	Vertical: des de
-Posición…	Posició…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	En fer clic a {}
 Como un objeto	Com un objecte
@@ -4583,3 +4582,23 @@ Mover y cambiar de tamaño con las celdas	Mou i canvia de mida amb les cel·les
 No mover ni cambiar con las celdas	No moguis ni canviïs amb les cel·les
 Posición y tamaño…	Posició i mida…
 Seleccionar objetos	Selecciona objectes
+Margen interior (cm)	Marge interior (cm)
+Margen exterior (cm)	Marge exterior (cm)
+Margen de encuadernación (cm)	Marge d'enquadernació (cm)
+Márgenes simétricos, para imprimir a dos caras	Marges simètriques, per imprimir a doble cara
+Posición y separación…	Posició i separació…
+Posición y separación	Posició i separació
+Separación por arriba (cm)	Separació per dalt (cm)
+Separación por abajo (cm)	Separació per baix (cm)
+Separación por la izquierda (cm)	Separació per l'esquerra (cm)
+Separación por la derecha (cm)	Separació per la dreta (cm)
+Dirección (vacía: sin enlace)	Adreça (buida: sense enllaç)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Aquesta adreça no val: posa una web (https://…), un correu o #marcador
+Enlace	Enllaç
+Abreviaturas: no empieza frase detrás	Abreviatures: després no comença cap frase
+Comillas dobles	Cometes dobles
+Comillas simples	Cometes simples
+Comillas y excepciones	Cometes i excepcions
+Las del idioma ({} {})	Les de l'idioma ({} {})
+Palabras con DOs MAyúsculas	Paraules amb DUes MAjúscules
+Seguido de	Seguit de

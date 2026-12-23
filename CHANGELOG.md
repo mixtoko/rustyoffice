@@ -32,6 +32,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
 - Changing the colour of the line of an axis keeps its width, dashes and arrows.
 - Charts with numbers close to the largest there is no longer close the program.
+- **Facing pages**: inside and outside margins that swap on even pages, and a gutter for the binding, in the page dialog and on the
+  rulers. Those of Word and LibreOffice files are now laid out and kept.
+- Pictures and shapes: a link of their own (right-click > Hyperlink…) and the space to the text on each of the four sides.
+- AutoCorrect: which quotes to use, abbreviations that do not end a sentence and words that keep their two capitals.
+- Character: the language of the text. Custom list: bold, italics, colour and alignment of the number, and a tab, a space or nothing
+  after it.
 
 ### OpenDocument with a designed page
 - **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.

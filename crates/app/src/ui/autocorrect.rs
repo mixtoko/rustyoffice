@@ -270,11 +270,11 @@ impl App {
     // ---------- Options dialog ----------
 
     pub(super) fn open_autocorrect_options(&mut self) {
-        let mut d = AutocorrectDialog { rules: self.spell.auto.rules.clone(), active: self.spell.autocorrect, page: 0, language: 0, tables: HashMap::new(), selected: 0, changed: Default::default() };
+        let mut d = AutocorrectDialog { rules: self.spell.auto.rules.clone(), active: self.spell.autocorrect, page: 0, language: 0, tables: HashMap::new(), selected: 0, changed: Default::default(), capitals: false, exception: 0 };
         let l = ac::language(&self.autocorrect_lang());
         d.language = LANGUAGES.iter().position(|x| x.0 == l).unwrap_or(0);
         d.load(self);
-        self.open_dialog(Box::new(d), vec![(FROM_FIELD, String::new()), (TO_FIELD, String::new())], TABS);
+        self.open_dialog(Box::new(d), vec![(FROM_FIELD, String::new()), (TO_FIELD, String::new()), (EXCEPTION, String::new())], TABS);
     }
 }
 
@@ -288,6 +288,13 @@ const SET: u8 = 33;
 const REMOVE: u8 = 34;
 const LIST: u8 = 35;
 const RESTORE: u8 = 36;
+const EXCEPTION: u8 = 37;
+const KIND: u8 = 38;
+const ADD: u8 = 39;
+const FORGET: u8 = 40;
+const EXCEPTIONS: u8 = 41;
+const DOUBLE: u8 = 42;
+const SINGLE: u8 = 43;
 
 struct AutocorrectDialog {
     rules: Options,
@@ -298,6 +305,9 @@ struct AutocorrectDialog {
     tables: HashMap<&'static str, Table>,
     selected: usize,
     changed: std::collections::HashSet<&'static str>,
+    /// Exceptions being looked at: words with two capitals, or abbreviations.
+    capitals: bool,
+    exception: usize,
 }
 impl AutocorrectDialog {
     fn key(&self) -> &'static str {
@@ -309,6 +319,23 @@ impl AutocorrectDialog {
             let t = (*app.auto_table(k)).clone();
             self.tables.insert(k, t);
         }
+    }
+    fn exceptions(&self) -> Vec<String> {
+        self.table().map(|t| if self.capitals { &t.capitals } else { &t.abbreviations }.iter().cloned().collect()).unwrap_or_default()
+    }
+    fn exception_rows(&self, f: &mut Vec<Vec<Control>>) {
+        let of_language = ac::quotes(self.key());
+        let list = |own: &[char], all: &[[char; 2]; 5]| -> Vec<String> { std::iter::once(trf!("Las del idioma ({} {})", own[0], own[1])).chain(all.iter().map(|q| format!("{} {}", q[0], q[1]))).collect() };
+        let at = |q: Option<[char; 2]>, all: &[[char; 2]; 5]| q.and_then(|q| all.iter().position(|x| *x == q)).map_or(0, |i| i + 1);
+        let (double, single) = self.table().map_or((None, None), |t| (t.double, t.single));
+        f.push(vec![Control::Label("Comillas dobles".into()), Control::Dropdown { id: DOUBLE, width: 160., options: list(&of_language[..2], &ac::DOUBLE_QUOTES), selected: at(double, &ac::DOUBLE_QUOTES) }]);
+        f.push(vec![Control::Label("Comillas simples".into()), Control::Dropdown { id: SINGLE, width: 160., options: list(&of_language[2..], &ac::SINGLE_QUOTES), selected: at(single, &ac::SINGLE_QUOTES) }]);
+        let kinds = ["Abreviaturas: no empieza frase detrás", "Palabras con DOs MAyúsculas"].map(|x| crate::lang::tr(x).to_string()).to_vec();
+        f.push(vec![Control::Dropdown { id: KIND, width: 300., options: kinds, selected: self.capitals as usize }]);
+        f.push(vec![Control::TextField { id: EXCEPTION, width: 180. }, Control::Button { id: ADD, text: "Añadir".into() }, Control::Button { id: FORGET, text: "Eliminar".into() }]);
+        let v = self.exceptions();
+        let n = v.len();
+        f.push(vec![Control::List { id: EXCEPTIONS, width: 480., rows: 6, options: v, selected: self.exception.min(n.saturating_sub(1)) }]);
     }
     fn table(&self) -> Option<&Table> {
         self.tables.get(self.key())
@@ -322,7 +349,7 @@ impl Content for AutocorrectDialog {
         520.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut f = vec![vec![Control::Tabs { id: TABS, options: vec!["Opciones", "Reemplazar"], selected: self.page }]];
+        let mut f = vec![vec![Control::Tabs { id: TABS, options: vec!["Opciones", "Reemplazar", "Comillas y excepciones"], selected: self.page }]];
         if self.page == 0 {
             f.push(vec![Control::Checkbox { id: ACTIVE, text: "Autocorrección al escribir".into(), on: self.active }]);
             for (i, (k, text)) in ac::KEYS.iter().enumerate() {
@@ -333,6 +360,10 @@ impl Content for AutocorrectDialog {
         }
         let names = LANGUAGES.iter().map(|x| x.1.to_string()).collect();
         f.push(vec![Control::Label("Idioma".into()), Control::Dropdown { id: LANGUAGE, width: 160., options: names, selected: self.language }]);
+        if self.page == 2 {
+            self.exception_rows(&mut f);
+            return f;
+        }
         f.push(vec![Control::Label("Reemplazar".into()), Control::TextField { id: FROM_FIELD, width: 120. }, Control::Label("por".into()), Control::TextField { id: TO_FIELD, width: 180. }]);
         let list: Vec<String> = self.table().map(|t| t.list().into_iter().map(|(a, b)| format!("{a}   →   {b}")).collect()).unwrap_or_default();
         let n = list.len();
@@ -342,7 +373,7 @@ impl Content for AutocorrectDialog {
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
-            Act::Choose(TABS, i) => self.page = i as usize % 2,
+            Act::Choose(TABS, i) => self.page = i as usize % 3,
             Act::Toggle(ACTIVE) => self.active = !self.active,
             Act::Toggle(i) if (CHECKBOXES..CHECKBOXES + ac::KEYS.len() as u8).contains(&i) => {
                 if let Some(b) = self.rules.field(ac::KEYS[(i - CHECKBOXES) as usize].0) {
@@ -351,7 +382,7 @@ impl Content for AutocorrectDialog {
             }
             Act::Choose(LANGUAGE, i) => {
                 self.language = i as usize % LANGUAGES.len();
-                self.selected = 0;
+                (self.selected, self.exception) = (0, 0);
                 self.load(app);
             }
             Act::Choose(LIST, i) => {
@@ -359,6 +390,50 @@ impl Content for AutocorrectDialog {
                 if let Some((a, b)) = self.table().and_then(|t| t.list().get(i as usize).map(|(a, b)| (a.to_string(), b.to_string()))) {
                     d.set(FROM_FIELD, &a);
                     d.set(TO_FIELD, &b);
+                }
+            }
+            Act::Choose(i @ (DOUBLE | SINGLE), q) => {
+                let k = self.key();
+                if let Some(t) = self.tables.get_mut(k) {
+                    let of = |all: &[[char; 2]; 5]| (q as usize).checked_sub(1).and_then(|q| all.get(q)).copied();
+                    if i == DOUBLE {
+                        t.double = of(&ac::DOUBLE_QUOTES);
+                    } else {
+                        t.single = of(&ac::SINGLE_QUOTES);
+                    }
+                    self.changed.insert(k);
+                }
+            }
+            Act::Choose(KIND, i) => (self.capitals, self.exception) = (i == 1, 0),
+            Act::Choose(EXCEPTIONS, i) => {
+                self.exception = i as usize;
+                if let Some(w) = self.exceptions().get(i as usize) {
+                    d.set(EXCEPTION, w);
+                }
+            }
+            Act::Button(ADD) => {
+                let (k, w) = (self.key(), d.text(EXCEPTION).to_string());
+                match self.tables.get_mut(k).map(|t| t.add_exception(self.capitals, &w)) {
+                    Some(Ok(w)) => {
+                        self.changed.insert(k);
+                        self.exception = self.exceptions().iter().position(|x| *x == w).unwrap_or(0);
+                        d.set(EXCEPTION, "");
+                    }
+                    Some(Err(e)) => d.note = Some(e),
+                    None => {}
+                }
+            }
+            Act::Button(FORGET) => {
+                // What is typed, or the one that is marked.
+                let v = self.exceptions();
+                let typed = d.text(EXCEPTION).trim().trim_end_matches('.').to_string();
+                let w = v.iter().find(|x| x.to_lowercase() == typed.to_lowercase()).or(v.get(self.exception).filter(|_| typed.is_empty()));
+                let k = self.key();
+                if let (Some(w), Some(t)) = (w, self.tables.get_mut(k)) {
+                    if t.remove_exception(self.capitals, w) {
+                        self.changed.insert(k);
+                        d.set(EXCEPTION, "");
+                    }
                 }
             }
             Act::Button(SET) => {
@@ -455,6 +530,28 @@ mod tests {
         b.app.make(Action::NewDocument);
         typed(&mut b, "hola qeu \"x\" ");
         assert_eq!(word_text(&mut b), "hola qeu \"x\" ");
+    }
+
+    #[test]
+    fn quotes_and_exceptions_of_ones_own() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        with_auto(&mut b);
+        b.app.open_autocorrect_options();
+        let es = LANGUAGES.iter().position(|x| x.0 == ac::language(&b.app.autocorrect_lang())).unwrap() as u16;
+        b.app.dialog_action(Act::Choose(TABS, 2));
+        b.app.dialog_action(Act::Choose(LANGUAGE, es));
+        b.app.dialog_action(Act::Choose(DOUBLE, 2));
+        for (kind, w) in [(0, "Admón."), (1, "MIes")] {
+            b.app.dialog_action(Act::Choose(KIND, kind));
+            b.app.dialog.as_mut().unwrap().set(EXCEPTION, w);
+            b.app.dialog_action(Act::Button(ADD));
+            b.paint();
+        }
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        typed(&mut b, "la admón. de \"MIes\" y ANtes. bien ");
+        assert_eq!(word_text(&mut b), "La admón. de «MIes» y Antes. Bien ");
     }
 
     #[test]

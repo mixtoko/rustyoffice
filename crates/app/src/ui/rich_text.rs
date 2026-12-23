@@ -73,7 +73,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) => return None,
     })
 }
 
@@ -298,6 +298,7 @@ impl App {
             spacing: 0.,
             raise: None,
             hidden: None,
+            lang: None,
         })
     }
     pub(super) fn change_cell_letters(&mut self, v: &[letters::Change]) {

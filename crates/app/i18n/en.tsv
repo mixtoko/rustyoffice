@@ -2185,7 +2185,6 @@ Margen	Margin
 Solo antes (a la izquierda)	Only before (on the left)
 Solo después (a la derecha)	Only after (on the right)
 Vertical: desde	Vertical: from
-Posición…	Position…
 Al hacer clic en {}	On click of {}
 Como un objeto	As one object
 Con la secuencia de clics	With the click sequence
@@ -4584,3 +4583,23 @@ Mover y cambiar de tamaño con las celdas	Move and size with cells
 No mover ni cambiar con las celdas	Don’t move or size with cells
 Posición y tamaño…	Position and size…
 Seleccionar objetos	Select objects
+Margen interior (cm)	Inside margin (cm)
+Margen exterior (cm)	Outside margin (cm)
+Margen de encuadernación (cm)	Gutter, for binding (cm)
+Márgenes simétricos, para imprimir a dos caras	Mirrored margins, for two-sided printing
+Posición y separación…	Position and Spacing…
+Posición y separación	Position and Spacing
+Separación por arriba (cm)	Space above (cm)
+Separación por abajo (cm)	Space below (cm)
+Separación por la izquierda (cm)	Space on the left (cm)
+Separación por la derecha (cm)	Space on the right (cm)
+Dirección (vacía: sin enlace)	Address (empty: no link)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	That address is not valid: type a web page (https://…), an email or #bookmark
+Enlace	Link
+Abreviaturas: no empieza frase detrás	Abbreviations: no new sentence after them
+Comillas dobles	Double quotes
+Comillas simples	Single quotes
+Comillas y excepciones	Quotes and Exceptions
+Las del idioma ({} {})	Those of the language ({} {})
+Palabras con DOs MAyúsculas	Words with TWo INitial capitals
+Seguido de	Followed by

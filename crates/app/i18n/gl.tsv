@@ -2135,7 +2135,6 @@ Margen	Marxe
 Solo antes (a la izquierda)	Só antes (á esquerda)
 Solo después (a la derecha)	Só despois (á dereita)
 Vertical: desde	Vertical: desde
-Posición…	Posición…
 Al hacer clic en {}	Ao premer en {}
 Como un objeto	Como un obxecto
 Con la secuencia de clics	Coa secuencia de clics
@@ -4519,3 +4518,23 @@ Mover y cambiar de tamaño con las celdas	Mover e cambiar de tamaño coas celas
 No mover ni cambiar con las celdas	Non mover nin cambiar coas celas
 Posición y tamaño…	Posición e tamaño…
 Seleccionar objetos	Seleccionar obxectos
+Margen interior (cm)	Marxe interior (cm)
+Margen exterior (cm)	Marxe exterior (cm)
+Margen de encuadernación (cm)	Marxe de encadernación (cm)
+Márgenes simétricos, para imprimir a dos caras	Marxes simétricas, para imprimir a dobre cara
+Posición y separación…	Posición e separación…
+Posición y separación	Posición e separación
+Separación por arriba (cm)	Separación por arriba (cm)
+Separación por abajo (cm)	Separación por abaixo (cm)
+Separación por la izquierda (cm)	Separación pola esquerda (cm)
+Separación por la derecha (cm)	Separación pola dereita (cm)
+Dirección (vacía: sin enlace)	Enderezo (baleiro: sen ligazón)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Ese enderezo non vale: pon unha web (https://…), un correo ou #marcador
+Enlace	Ligazón
+Abreviaturas: no empieza frase detrás	Abreviaturas: despois non comeza frase
+Comillas dobles	Comiñas dobres
+Comillas simples	Comiñas simples
+Comillas y excepciones	Comiñas e excepcións
+Las del idioma ({} {})	As do idioma ({} {})
+Palabras con DOs MAyúsculas	Palabras con DÚas MAiúsculas
+Seguido de	Seguido de

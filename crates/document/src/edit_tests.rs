@@ -1046,11 +1046,19 @@ fn lists_to_choose() {
     // Made to measure, on top of what there is.
     let (mut l, n) = e.list_levels(pos_at(&e, 1, 0).p).unwrap();
     assert_eq!((n, &l), (1, &number_library()[3]));
-    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30. };
+    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30., look: MarkLook { bold: Some(true), italic: None, color: Some(0xC00000), align: 2, follow: 1 } };
     e.set_list(one(&e, 1), &l).unwrap();
     assert_eq!(marks(&e), ["1.", "Art. IV -", "2.", "3."]);
     let q = e.paragraph(pos_at(&e, 1, 0).p).unwrap();
     assert_eq!((q.prop.left, q.prop.first_line), (90., -30.));
+    let look = |e: &Editor| {
+        let m = e.paragraph(pos_at(e, 1, 0).p).unwrap().mark.clone().unwrap();
+        (m.prop.bold, m.prop.color, m.align, m.tab, m.space)
+    };
+    assert_eq!(look(&e), (true, Some(0xC00000), Align::Right, false, true));
+    let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+    let at = pos_at(&f, 1, 0).p;
+    assert_eq!((look(&f), &f.list_levels(at).unwrap().0), (look(&e), &l));
     e.set_list(one(&e, 0), &bullet_library()[5]).unwrap();
     assert_eq!(marks(&e), ["✓", "–", "✓", "✓"]);
     // Saved and read again.
