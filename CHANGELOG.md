@@ -27,6 +27,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: sheets are moved by dragging their tabs, and copied with Ctrl. Ctrl+Enter with several cells selected fills all of them.
 - RustyCalc: with dates and amounts selected, the status bar gives the sum and the average of the amounts, not a date of 1963.
 - RustyCalc: `=IF(A1="","",EDATE(A1,1))` and the like are seen as a date, not as 46082.
+- **RustyWriter: ODT files keep what LibreOffice has and Word does not**, while nobody changes it: weights, slants, underlines and strikes of
+  other kinds, transparency, rotated or combined letters, shadows; the alignment of the last line, how lines are spaced and words broken,
+  borders of several lines; whole-word drop caps; the sign of decimal tabs; margins, shadow and name of tables, and the numbers and formats of
+  their cells; the place, wrap, border, transparency, protection, title and name of frames and pictures; and the layout of pages.
+- **RustyWriter: the background color of one page style of an ODT went to all the others when saving**, and if one had a header or a footer
+  all got one.
+- **RustyWriter: pictures of an ODT that are cropped, turned, flipped or with a border are saved as pictures.** LibreOffice took them for
+  drawings: they lost their name and caption, and the ones flipped upside down stood up again.
+- RustyWriter: an ODT with a single paragraph that breaks its words broke those of all the others when saved.
+- RustyWriter: pictures placed inside the right margin of the page in an ODT are seen there, and text goes before a cropped or turned picture
+  in the middle of the line, as with the rest.
 - RustyCalc: the apostrophe typed in a cell is no longer changed (`O'Neill`): lookups did not find it in data from elsewhere.
 - **ODG and ODP: slices, segments and arcs of a circle made in LibreOffice had a tenth of their angle**, so almost nothing of them was
   seen.

@@ -929,7 +929,7 @@ impl<'a> Engine<'a> {
                 } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES {
                     other = Some((c[0] + c[2] - cx, b));
                     b = c[0] - cx;
-                } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left >= right {
+                } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left + 0.1 >= right {
                     b = c[0] - cx;
                 } else {
                     a = c[0] + c[2] - cx;

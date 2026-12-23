@@ -74,8 +74,56 @@ fn pictures(f: &Shape, v: &mut Vec<(usize, bool)>) {
     }
 }
 
+/// A picture that is only cropped, turned, flipped or with a line around: what more its style has, and
+/// the degrees. As a drawing LibreOffice does not crop it or flip it upside down, nor gives it a caption.
+pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(Image, String, f64)> {
+    let s = &f.shape;
+    let Kind::Image { middle, clip } = &s.kind else { return None };
+    let k = &s.look;
+    if !matches!(s.fill, None | Some(Fill::Nothing)) || s.text.is_some() || s.clip.is_some() || s.object.is_some() || s.click.is_some() || k.shadow.is_some() || k.glow.is_some() || k.soft.is_some() || k.outline.is_some() {
+        return None;
+    }
+    let mut more = String::new();
+    if let Some(l) = s.line.as_ref().filter(|l| l.color.is_some()) {
+        let c = l.color.filter(|c| c.alpha >= 1. && l.dash == Default::default())?;
+        let _ = write!(more, " fo:border=\"{} solid #{:06x}\"", pt((l.width as f64 / PT).max(0.05) as f32), c.rgb & 0xFF_FFFF);
+    }
+    if clip.iter().any(|c| *c != 0.) {
+        let (w, h) = crate::sheets::natural(&media.get(*middle)?.1)?;
+        let [l, t, r, b] = *clip;
+        let v = [t * h, r * w, b * h, l * w].map(|v| pt(v as f32));
+        let _ = write!(more, " fo:clip=\"rect({}, {}, {}, {})\"", v[0], v[1], v[2], v[3]);
+    }
+    match (s.bbox.fh, s.bbox.fv) {
+        (true, true) => more.push_str(" style:mirror=\"horizontal vertical\""),
+        (true, false) => more.push_str(" style:mirror=\"horizontal\""),
+        (false, true) => more.push_str(" style:mirror=\"vertical\""),
+        _ => {}
+    }
+    if f.anchor.is_none() && f.room != [0.; 4] {
+        let [t, r, b, l] = f.room.map(pt);
+        let _ = write!(more, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");
+    }
+    let (width, height) = f.size();
+    let turn = s.bbox.rot.rem_euclid(360.);
+    let im = Image { middle: *middle, width, height, anchor: f.anchor.clone(), name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept: f.kept.clone() };
+    Some((im, more, if turn < 0.01 || turn > 359.99 { 0. } else { turn }))
+}
+
+impl Figure {
+    /// Width and height, in points.
+    pub fn size(&self) -> (f32, f32) {
+        ((self.shape.bbox.w as f64 / PT) as f32, (self.shape.bbox.h as f64 / PT) as f32)
+    }
+}
+
 impl OdtWriter<'_> {
     pub(super) fn figure(&mut self, f: &Figure, o: &mut String) {
+        let d = self.d;
+        if let Some((im, more, turn)) = plain_picture(f, &d.media) {
+            self.picture(&im, &more, turn, o);
+            return;
+        }
         let mut all = std::mem::take(&mut self.drawings);
         if all.media.paths.is_empty() {
             all.media.paths = self.d.media.iter().map(|m| format!("Pictures/{}", m.0)).collect();
@@ -111,7 +159,7 @@ impl OdtWriter<'_> {
         let to = |v: f32| (v as f64 * PT).round() as Emu;
         let (dx, dy) = (to(x).saturating_sub(shape.bbox.x), to(y).saturating_sub(shape.bbox.y));
         move_by(&mut shape, dx, dy);
-        let (mut around, mut attrs) = Self::placement(f.anchor.as_ref());
+        let (mut around, mut attrs) = super::placement(f.anchor.as_ref());
         if f.anchor.is_none() && f.room != [0.; 4] {
             let [t, r, b, l] = f.room.map(pt);
             let _ = write!(around, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");
