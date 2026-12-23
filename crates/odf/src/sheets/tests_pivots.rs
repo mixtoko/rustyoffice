@@ -263,7 +263,10 @@ fn hidden_dates_and_numbers_through_ods() {
 #[test]
 #[ignore]
 fn groups_for_other_apps() {
-    for f in std::fs::read_dir(std::env::var("GRUPOS").unwrap()).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "xlsx")) {
+    let Ok(folder) = std::env::var("GRUPOS") else {
+        return eprintln!("nothing written: GRUPOS has to be a folder with workbooks in XLSX");
+    };
+    for f in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "xlsx")) {
         std::fs::write(f.with_extension("ods"), from_xlsx(&std::fs::read(&f).unwrap()).unwrap().bytes).unwrap();
     }
 }

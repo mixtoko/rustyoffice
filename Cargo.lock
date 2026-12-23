@@ -202,6 +202,7 @@ dependencies = [
 name = "app"
 version = "0.6.0"
 dependencies = [
+ "accessibility",
  "accesskit",
  "accesskit_consumer",
  "accesskit_unix",
@@ -2303,6 +2304,7 @@ dependencies = [
 name = "presentation"
 version = "0.6.0"
 dependencies = [
+ "accessibility",
  "document",
  "fontfile",
  "layout",
@@ -2876,6 +2878,7 @@ dependencies = [
 name = "spreadsheet"
 version = "0.6.0"
 dependencies = [
+ "accessibility",
  "flate2",
  "memchr",
  "odf",

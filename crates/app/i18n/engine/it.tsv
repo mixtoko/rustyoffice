@@ -1186,6 +1186,7 @@ los cambios de formato registrados se dan por aceptados	le modifiche di formatta
 los párrafos dentro de un marco quedan en su sitio del texto	i paragrafi in una cornice restano al loro posto nel testo
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Un carattere contenuto nel documento è danneggiato o troppo grande: non viene salvato con esso.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Un carattere contenuto nel documento non può essere incorporato: non viene salvato con esso.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Troppi collegamenti in una volta: incolla solo le formule o i valori
 Elige una opción	Scegli un'opzione
 Elige una fecha	Scegli una data
 los cambios registrados no se guardan	le modifiche registrate non vengono salvate
@@ -1202,3 +1203,19 @@ Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un 
 Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Le celle spostate o quelle di origine sono cambiate dopo: annulla prima quelle modifiche
 Son demasiados cambios de una vez: acéptalos o recházalos por partes	Troppe modifiche in una volta: accettale o rifiutale a parti
 Ya no hay cambios registrados	Non ci sono più modifiche registrate
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	cambiando l'ordine, alcune forme ne coprirebbero altre: usa Disponi
+escribe el título	scrivi il titolo
+el espacio de firma ya no está en el documento	la riga della firma non è più nel documento
+el documento no tiene texto	il documento non ha testo
+no hay más capítulos	non ci sono altri capitoli
+El documento maestro ha cambiado.	Il documento master è cambiato.
+El documento no tiene texto.	Il documento non ha testo.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Le aree con collegamento delle immagini non vengono salvate in RTF.
+Esta versión no se puede leer.	Questa versione non si può leggere.
+La lista de versiones del documento está dañada.	L'elenco delle versioni del documento è danneggiato.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Le versioni precedenti del documento si conservano solo nel suo stesso formato OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Non è stato possibile conservare le versioni del documento.
+No se ha podido escribir la imagen	Non è stato possibile scrivere l'immagine
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Si cambiano solo i colori delle immagini a punti, come PNG o JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	alcune aree con collegamento di un'immagine non si conservano: sono troppe o non si capiscono
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Alcune aree con collegamento di un'immagine non si conservano: sono troppe o non si capiscono.

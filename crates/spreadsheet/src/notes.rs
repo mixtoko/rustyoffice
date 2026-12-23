@@ -78,7 +78,7 @@ impl Editor {
             return Err("Un CSV no guarda comentarios: guárdalo como Excel".into());
         }
         let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
-        if h.protected {
+        if h.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let text = text.map(|t| t.map(|t| t.trim_end().chars().filter(|c| *c == '\n' || !c.is_control()).take(MAX_TEXT).collect::<String>()).filter(|t| !t.trim().is_empty()));

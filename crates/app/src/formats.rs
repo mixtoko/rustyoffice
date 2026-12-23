@@ -421,6 +421,17 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 // The file they were in is another one now, or is gone.
                 warnings.push(odf::macros::LOST.into());
             }
+            // And so do the versions it keeps.
+            if let Some(f) = with_versions(own) {
+                if odf(own) == Some(t) {
+                    match odf::versions::carry(f, &b) {
+                        Ok(c) => b = c,
+                        Err(e) => warnings.push(e),
+                    }
+                } else {
+                    warnings.push(odf::versions::NOTICE.into());
+                }
+            }
             Ok((b, warnings))
         }
         // What was translated on opening is stored uncompressed, to open fast; on disk, compressed.
@@ -432,6 +443,9 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             }
             if odf(own) == Some(odf::Kind::Sheet) && ::spreadsheet::changes::in_file(&ooxml) {
                 warnings.push("en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial".into());
+            }
+            if with_versions(own).is_some() {
+                warnings.push(odf::versions::NOTICE.into());
             }
             let (ooxml, moved) = document::edit::for_word(ooxml)?;
             if moved {
@@ -460,18 +474,39 @@ fn inside_for_office(b: Vec<u8>, lost: &mut Vec<String>) -> Vec<u8> {
     new.unwrap_or_else(|| std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
 }
 
+/// An OpenDocument file as it is, without its password.
+pub fn opendocument(p: &Path) -> Result<Vec<u8>, String> {
+    crate::encrypted::open_odf(p, std::fs::read(p).map_err(|e| e.to_string())?)
+}
+/// One that is not in the disk, like the version another keeps, as OOXML and with the extension that says its kind.
+pub fn from_opendocument(b: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
+    let (c, ext) = match odf::kind(b).ok_or("No se reconoce el contenido de este archivo.")? {
+        odf::Kind::Text => (odf::text::to_docx(b), "docx"),
+        odf::Kind::Sheet => (odf::sheets::to_xlsx(b), "xlsx"),
+        odf::Kind::Presentation => (odf::slides::to_pptx(b), "pptx"),
+        odf::Kind::Drawing => (odf::slides::to_pptx(b), "odg"),
+    };
+    c.map(|c| (c.bytes, ext))
+}
+
 /// The OpenDocument file a tab comes from, without its password, if it has macros.
 pub fn with_macros(own: &Path) -> Option<Box<dyn ooxml::Font>> {
-    use odf::macros::any;
+    with_any(own, |f| odf::macros::any(f))
+}
+/// The same if it keeps versions of itself.
+pub fn with_versions(own: &Path) -> Option<Box<dyn ooxml::Font>> {
+    with_any(own, |f| odf::versions::any(f))
+}
+fn with_any(own: &Path, any: fn(Box<dyn ooxml::Font + '_>) -> bool) -> Option<Box<dyn ooxml::Font>> {
     odf(own)?;
     if crate::encrypted::is_known(own) {
         // The password takes long to try: only if its names say so, or do not let themselves be seen.
         let b = std::fs::read(own).ok()?;
-        if !any(std::io::Cursor::new(&b)) && !odf::macros::is_sealed(&b) {
+        if !any(Box::new(std::io::Cursor::new(&b[..]))) && !odf::macros::is_sealed(&b) {
             return None;
         }
         let b = crate::encrypted::open_odf(own, b).ok()?;
-        return any(std::io::Cursor::new(&b)).then(|| Box::new(std::io::Cursor::new(b)) as Box<dyn ooxml::Font>);
+        return any(Box::new(std::io::Cursor::new(&b[..]))).then(|| Box::new(std::io::Cursor::new(b)) as Box<dyn ooxml::Font>);
     }
     let open = || Some(Box::new(std::io::BufReader::new(std::fs::File::open(own).ok()?)) as Box<dyn ooxml::Font>);
     any(open()?).then(open)?

@@ -268,6 +268,13 @@ impl WriterLayout {
     fn right_from(&mut self) -> Option<&mut usize> {
         self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from)).or(self.check.as_mut().map(|p| &mut p.from))
     }
+    /// The panel that checks the accessibility, that takes the place of the others.
+    pub(super) fn checks(&self) -> bool {
+        self.check.is_some()
+    }
+    pub(super) fn leave_check(&mut self) {
+        self.check = None;
+    }
     fn toggle_marks(&mut self) {
         let on = !self.marks();
         self.marks = Some(on);
@@ -293,6 +300,10 @@ impl App {
     /// Before laying out the window: the side panels take their room from the document.
     pub(super) fn reserve_layout(&mut self) {
         if !self.is_word_layout() {
+            // Of these panels, the others only have the one that checks, and sheets that of their changes.
+            if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] > PANEL_WIDTH + 200. {
+                self.content[2] -= PANEL_WIDTH;
+            }
             return self.reserve_changes();
         }
         let c = &mut self.content;
@@ -314,6 +325,9 @@ impl App {
     pub(super) fn paint_layout(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         if !self.is_word_layout() {
             self.writer_layout.object = None;
+            if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
+                self.paint_accessibility(o, self.panel_box(true, ah), t);
+            }
             return self.paint_changes_panel(o, aw, ah, t);
         }
         self.paint_object(o, t);
@@ -438,12 +452,15 @@ impl App {
             d.scroll((dy / 20.).round() as i64);
             return true;
         }
-        if !self.is_word_layout() {
-            return self.changes_wheel(dy);
-        }
         let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
         let height = self.content[1] + self.content[3] + 200.;
+        if !self.is_word_layout() {
+            let over = self.can_be_checked() && inside(self.panel_box(true, height), x, y);
+            let Some(p) = self.writer_layout.check.as_mut().filter(|_| over) else { return self.changes_wheel(dy) };
+            p.from = (p.from as i32 + n).max(0) as usize;
+            return true;
+        }
         if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] >= PANEL_WIDTH {
             if let Some(p) = &mut self.writer_layout.nav {
                 p.from = (p.from as i32 + n).max(0) as usize;

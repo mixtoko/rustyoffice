@@ -1166,6 +1166,7 @@ los cambios de formato registrados se dan por aceptados	erregistratutako formatu
 los párrafos dentro de un marco quedan en su sitio del texto	marko baten barruko paragrafoak testuko beren lekuan geratzen dira
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen bat hondatuta dago edo handiegia da: ez da harekin gordetzen.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Dokumentuak barruan daraman letra-tiporen batek ez du kapsulatzea onartzen: ez da harekin gordetzen.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Esteka gehiegi dira aldi berean: itsatsi formulak edo balioak bakarrik
 Elige una opción	Aukeratu bat
 Elige una fecha	Aukeratu data bat
 los cambios registrados no se guardan	erregistratutako aldaketak ez dira gordetzen
@@ -1182,3 +1183,19 @@ Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	CSV
 Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Lekuz aldatutako gelaxkak edo jatorrikoak gero aldatu dira: desegin lehenago aldaketa horiek
 Son demasiados cambios de una vez: acéptalos o recházalos por partes	Aldaketa gehiegi dira aldi berean: onartu edo baztertu zatika
 Ya no hay cambios registrados	Jada ez dago erregistratutako aldaketarik
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ordena aldatzean, forma batzuek beste batzuk estaliko lituzkete: egin Antolatu erabiliz
+escribe el título	idatzi izenburua
+el espacio de firma ya no está en el documento	sinadura-lerroa ez dago jada dokumentuan
+el documento no tiene texto	dokumentuak ez du testurik
+no hay más capítulos	ez dago kapitulu gehiagorik
+El documento maestro ha cambiado.	Dokumentu maisua aldatu da.
+El documento no tiene texto.	Dokumentuak ez du testurik.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Irudien estekadun eremuak ez dira RTFn gordetzen.
+Esta versión no se puede leer.	Bertsio hau ezin da irakurri.
+La lista de versiones del documento está dañada.	Dokumentuaren bertsioen zerrenda hondatuta dago.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Dokumentuak gordetzen dituen aurreko bertsioak bere OpenDocument formatuan bakarrik mantentzen dira.
+Las versiones que guarda el documento no se han podido conservar.	Dokumentuak gordetzen dituen bertsioak ezin izan dira mantendu.
+No se ha podido escribir la imagen	Ezin izan da irudia idatzi
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Puntuzko irudien koloreak bakarrik aldatzen dira, hala nola PNG edo JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen.

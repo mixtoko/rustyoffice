@@ -1186,6 +1186,7 @@ los cambios de formato registrados se dan por aceptados	aufgezeichnete Formatän
 los párrafos dentro de un marco quedan en su sitio del texto	Absätze in einem Rahmen bleiben an ihrer Stelle im Text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Eine Schriftart im Dokument ist beschädigt oder zu groß: Sie wird nicht mitgespeichert.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Eine Schriftart im Dokument darf nicht eingebettet werden: Sie wird nicht mitgespeichert.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Zu viele Links auf einmal: Füge nur die Formeln oder die Werte ein
 Elige una opción	Option wählen
 Elige una fecha	Datum wählen
 los cambios registrados no se guardan	die nachverfolgten Änderungen werden nicht gespeichert
@@ -1202,3 +1203,19 @@ Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Ein
 Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Die verschobenen Zellen oder die an ihrem Ursprung haben sich danach geändert: Machen Sie zuerst diese Änderungen rückgängig
 Son demasiados cambios de una vez: acéptalos o recházalos por partes	Zu viele Änderungen auf einmal: Nehmen Sie sie in Teilen an oder lehnen Sie sie in Teilen ab
 Ya no hay cambios registrados	Es gibt keine nachverfolgten Änderungen mehr
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	mit anderer Reihenfolge würden Formen andere verdecken: bitte mit Anordnen erledigen
+escribe el título	bitte den Titel eingeben
+el espacio de firma ya no está en el documento	die Signaturzeile ist nicht mehr im Dokument
+el documento no tiene texto	das Dokument hat keinen Text
+no hay más capítulos	es gibt keine weiteren Kapitel
+El documento maestro ha cambiado.	Das Masterdokument hat sich geändert.
+El documento no tiene texto.	Das Dokument hat keinen Text.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Die Bereiche mit Link der Bilder werden in RTF nicht gespeichert.
+Esta versión no se puede leer.	Diese Version kann nicht gelesen werden.
+La lista de versiones del documento está dañada.	Die Versionsliste des Dokuments ist beschädigt.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Die früheren Versionen des Dokuments bleiben nur in seinem eigenen OpenDocument-Format erhalten.
+Las versiones que guarda el documento no se han podido conservar.	Die Versionen des Dokuments konnten nicht erhalten werden.
+No se ha podido escribir la imagen	Das Bild konnte nicht geschrieben werden
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Nur die Farben von Pixelbildern wie PNG oder JPEG lassen sich ändern
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	einige Bereiche mit Link in einem Bild bleiben nicht erhalten: Es sind zu viele oder sie werden nicht verstanden
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Einige Bereiche mit Link in einem Bild bleiben nicht erhalten: Es sind zu viele oder sie werden nicht verstanden.

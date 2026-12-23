@@ -25,6 +25,16 @@ pub fn free_id(rels: &Elem) -> String {
     let used = used_ids(rels);
     (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default()
 }
+/// The number of something new among others that have theirs: after all of them, or the first that
+/// is free if one already has the last that programs take.
+pub fn free_number(used: impl IntoIterator<Item = i64>, first: i64, last: i64) -> i64 {
+    let used: HashSet<i64> = used.into_iter().collect();
+    match used.iter().max() {
+        Some(&n) if n >= last => (first..last).find(|n| !used.contains(n)).unwrap_or(last),
+        Some(&n) => (n + 1).max(first),
+        None => first,
+    }
+}
 /// Says what a part holds. A damaged file may say it already of a part that nothing points to:
 /// twice, other programs would not open it.
 pub fn add_type(q: &mut Package, part: &str, content: &str) -> Result<(), Error> {
@@ -87,4 +97,18 @@ pub fn is_svg(b: &[u8]) -> bool {
 /// Relationship of the SVG that an `a:blip` carries next to its PNG.
 pub fn svg_blip(blip: &crate::xml::Node) -> Option<&str> {
     blip.find("svgBlip")?.rel("embed")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_number_of_something_new() {
+        use super::free_number;
+        assert_eq!(free_number([], 1, 9), 1);
+        assert_eq!(free_number([3, 1], 1, 9), 4);
+        assert_eq!(free_number([-7], 0, 9), 0);
+        assert_eq!(free_number([5], 164, 999), 164);
+        // The last one is taken, or one beyond.
+        assert_eq!((free_number([9, 1], 1, 9), free_number([i64::MAX, 1, 2], 1, 9), free_number([9], 0, 9)), (2, 3, 0));
+    }
 }

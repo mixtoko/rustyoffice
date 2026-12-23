@@ -498,7 +498,7 @@ impl WordView {
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
         let (i, x, y) = self.in_page(x, y)?;
-        self.pages[i].links.iter().find(|e| crate::inside(e.bbox, x, y)).map(|e| e.target.to_string())
+        self.pages[i].links.iter().rev().find(|e| crate::inside(e.bbox, x, y)).map(|e| e.target.to_string())
     }
     pub fn over_text(&self, x: f32, y: f32) -> bool {
         self.in_page(x, y).is_some_and(|(i, x, y)| self.pages[i].texts.iter().any(|t| crate::inside([t.x, t.y, t.w, t.h], x, y)))

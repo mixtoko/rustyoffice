@@ -608,6 +608,8 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// Something over the picture of a dialog.
+    Board,
     /// The thumb of a bar over the cells, held this far from its beginning.
     Control { k: usize, grab: f32 },
 }
@@ -2223,6 +2225,7 @@ impl App {
             Action::SaveSheetAs(ext) => return self.save_sheet_as(ext),
             Action::Cancelled => {
                 self.following = After::Nothing;
+                self.shared.files.version = None;
                 self.forget_export();
             }
             Action::ExportPdf => return self.request_pdf(),
@@ -2394,6 +2397,10 @@ impl App {
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
+            Drag::Board => {
+                self.board_drag(x, y);
+                return (true, Cursor::Cell);
+            }
             Drag::No => {}
         }
         let c = if matches!(now, Some(Action::TextField(_))) {
@@ -2543,6 +2550,10 @@ impl App {
         if a == Some(Action::MenuOff) {
             return None;
         }
+        if self.prompt.is_none() && self.board_press(a, x, y, times) {
+            self.dnd = Drag::Board;
+            return None;
+        }
         if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
             return None;
         }
@@ -2657,6 +2668,7 @@ impl App {
             Drag::Break => self.release_break(x, y),
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
+            Drag::Board => self.board_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
@@ -2901,6 +2913,10 @@ impl App {
         }
         if let Some(r) = self.tools_panel_key(k, m, text) {
             return r;
+        }
+        // A shortcut goes on without the menu, as it does after Esc.
+        if self.menu.is_some() && m.ctrl && !m.alt && matches!(k, Key::Char(_)) {
+            self.menu = None;
         }
         if self.menu.is_some() {
             let a = self.menu_key(k)?;
@@ -3227,6 +3243,8 @@ mod odf_tests;
 mod plain_tests;
 #[cfg(test)]
 mod by_hand_tests;
+#[cfg(test)]
+mod first_gesture_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]

@@ -73,7 +73,8 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 g += &mirror(&f.bbox);
             }
             let st = h.style(&g, "", top, false);
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{description}</draw:frame>", position(&f.bbox), xml_escape(path));
+            let map = map_of(f, ctx);
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{map}{description}</draw:frame>", position(&f.bbox), xml_escape(path));
         }
         Kind::Connector(p) if f.text.is_none() && matches!(p.as_str(), "line" | "straightConnector1") => {
             let st = h.style(&g, "", top, false);

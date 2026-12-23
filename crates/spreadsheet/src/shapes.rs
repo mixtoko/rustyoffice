@@ -5,6 +5,7 @@ use crate::{Anchor, Content, Object, Range, Workbook};
 use ooxml::parts::{add_part, edit};
 use ooxml::shapes::LineJoin;
 use ooxml::theme::{Color, Theme};
+pub use ooxml::word_art::{Shadow, Warp};
 use ooxml::tree::{escape, insert, Child, Elem};
 use ooxml::xml::Node;
 use std::fmt::Write;
@@ -53,6 +54,7 @@ pub struct Shape {
     pub line: bool,
     /// Arrow heads at the start and at the end.
     pub heads: (bool, bool),
+    pub warp: Option<Warp>,
 }
 impl Shape {
     pub fn new(preset: &str) -> Shape {
@@ -76,6 +78,7 @@ impl Shape {
             upright: false,
             line,
             heads: (false, false),
+            warp: None,
         }
     }
     /// Reads `xdr:sp` or `xdr:cxnSp`.
@@ -114,6 +117,8 @@ impl Shape {
         let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
         // A gradient or a picture is shown with its first colour.
         let other = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"]).or(s.path(&["pattFill", "fgClr"]))).and_then(|f| theme.color_dml(f));
+        let color = first.and_then(|r| r.child("solidFill")).and_then(|f| theme.color_dml(f)).or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f))).unwrap_or(0);
+        let warp = box_.and_then(|b| Warp::read(b, first, color, theme));
         Shape {
             outline,
             text: body.map(ooxml::chart::dml_text).unwrap_or_default(),
@@ -121,7 +126,7 @@ impl Shape {
             border: if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) },
             width: ln.and_then(|l| l.num::<f32>("w")).map(|w| w / EMU as f32).or_else(|| Some(theme.line_width(x.path(&["style", "lnRef"]))? * 4. / 3.)).unwrap_or(4. / 3.).clamp(0.25, 100.),
             join: LineJoin::of_shape(ln, x.path(&["style", "lnRef"]).is_some_and(|r| r.attr("idx") != Some("0"))),
-            color: first.and_then(|r| r.child("solidFill")).and_then(|f| theme.color_dml(f)).or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f))).unwrap_or(0),
+            color: warp.as_ref().and_then(|w| w.fill).map_or(color, |f| f.0),
             size: first.and_then(|r| r.num::<f32>("sz")).map_or(11., |s| s / 100.).clamp(1., 400.),
             bold: on("b"),
             italic: on("i"),
@@ -133,6 +138,7 @@ impl Shape {
             upright: box_.is_some_and(|p| matches!(p.attr("upright"), Some("1" | "true"))),
             line,
             heads: (head("headEnd"), head("tailEnd")),
+            warp,
         }
     }
     /// Degrees its letters are turned, clockwise, and whether their lines go along its height.
@@ -170,10 +176,14 @@ impl Shape {
     }
     fn body(&self) -> String {
         let (h, v) = (["l", "ctr", "r"][self.across as usize], ["t", "ctr", "b"][self.down as usize]);
-        let font = |tag: &str| {
-            format!("<a:{tag} sz=\"{}\"{}{}><a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:{tag}>", (self.size * 100.).round() as i64, if self.bold { " b=\"1\"" } else { "" }, if self.italic { " i=\"1\"" } else { "" }, self.color & 0xFFFFFF)
+        let paint = self.warp.as_ref().map_or_else(|| format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", self.color & 0xFFFFFF), Warp::paint);
+        let face = escape(self.warp.as_ref().and_then(|w| w.font.as_deref()).unwrap_or("+mn-lt"));
+        let font = |tag: &str| format!("<a:{tag} sz=\"{}\"{}{}>{paint}<a:latin typeface=\"{face}\"/></a:{tag}>", (self.size * 100.).round() as i64, if self.bold { " b=\"1\"" } else { "" }, if self.italic { " i=\"1\"" } else { "" });
+        let box_ = match &self.warp {
+            Some(w) => format!("<a:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"{v}\">{}<a:noAutofit/></a:bodyPr>", w.xml()),
+            None => format!("<a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" wrap=\"square\" anchor=\"{v}\"/>"),
         };
-        let mut o = format!("<xdr:txBody xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" wrap=\"square\" anchor=\"{v}\"/><a:lstStyle/>");
+        let mut o = format!("<xdr:txBody xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{box_}<a:lstStyle/>");
         for p in self.text.split('\n') {
             let _ = write!(o, "<a:p><a:pPr algn=\"{h}\"/>");
             if p.is_empty() {
@@ -215,7 +225,7 @@ impl Editor {
             return Err("Un CSV no guarda formas: guárdalo como Excel u ODS".into());
         }
         let sheet = l.sheets.get(i).cloned().ok_or("No existe esa hoja")?;
-        if sheet.protected {
+        if sheet.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         if sheet.objects.len() >= 5000 {
@@ -285,7 +295,7 @@ impl Editor {
             if (old.border, old.width, old.heads) != (new.border, new.width, new.heads) {
                 put(sp, &["ln"], new.stroke());
             }
-            let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down);
+            let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down, s.warp.clone());
             if letters(&old) != letters(new) && !new.line {
                 let mut body = a.from_text(&new.body());
                 // WordArt stays bent, and turned letters turned.
@@ -297,8 +307,9 @@ impl Editor {
                         }
                     }
                 }
-                let warp = was.and_then(|b| b.child("prstTxWarp").cloned());
+                let warp = was.and_then(|b| b.child("prstTxWarp").cloned()).filter(|_| new.warp.as_ref().map(|w| &w.preset) == old.warp.as_ref().map(|w| &w.preset));
                 if let (Some(w), Some(b)) = (warp, body.child_mut("bodyPr")) {
+                    b.remove("prstTxWarp");
                     b.children.insert(0, Child::E(w));
                 }
                 x.children.retain(|c| !matches!(c, Child::E(e) if e.is("txBody")));
@@ -373,6 +384,29 @@ mod tests {
         assert!(l.sheets[0].objects.is_empty() && reread(&mut e, &l).sheets[0].objects.is_empty());
     }
 
+    #[test]
+    fn bent_text() {
+        let (mut l, mut e) = workbook(&["1"]);
+        let shadow = Shadow { color: 0, alpha: 0.4, offset: (3., 4.) };
+        let w = Warp { adjust: vec![("adj1".into(), 9000.)], fill: Some((0xFFD320, 0xFF8000)), outline: Some((0x7F4000, 1.)), shadow: Some(shadow), font: Some("A & B".into()), ..Warp::new("textWave1") };
+        let s = Shape { text: "Dos\nlíneas".into(), fill: None, border: None, color: 0xFFD320, size: 36., warp: Some(w.clone()), ..Shape::new("rect") };
+        e.insert_shape(&mut l, 0, [10., 10., 200., 80.], &s).unwrap();
+        testdir::package::check("fontwork", &e.bytes(&l).unwrap());
+        let t = shape(&reread(&mut e, &l), 0);
+        let near = |t: &Warp| t.shadow.is_some_and(|s| (s.offset.0 - 3.).abs() < 0.01 && (s.offset.1 - 4.).abs() < 0.01 && s.alpha == 0.4);
+        assert!(near(t.warp.as_ref().unwrap()), "{t:?}");
+        assert_eq!((t.text.as_str(), t.color, t.size, t.fill, t.border), ("Dos\nlíneas", 0xFFD320, 36., None, None));
+        assert_eq!(t.warp.map(|t| Warp { shadow: w.shadow, ..t }), Some(w.clone()));
+        // Another text keeps its paint, and another colour is that of all its letters.
+        let other = Shape { text: "Otro".into(), ..s.clone() };
+        e.change_shape(&mut l, 0, 0, &other).unwrap();
+        let t = shape(&reread(&mut e, &l), 0);
+        assert_eq!((t.text.as_str(), t.warp.unwrap().fill), ("Otro", w.fill));
+        let other = Shape { warp: Some(Warp { fill: Some((0xFF, 0xFF)), ..w }), ..other };
+        e.change_shape(&mut l, 0, 0, &other).unwrap();
+        let t = shape(&reread(&mut e, &l), 0);
+        assert_eq!((t.color, t.warp.map(|w| (w.preset, w.adjust, w.fill))), (0xFF, Some(("textWave1".into(), vec![("adj1".into(), 9000.)], Some((0xFF, 0xFF))))));
+    }
     /// WordArt of Excel keeps its text warp when its text changes.
     #[test]
     fn turned_letters() {

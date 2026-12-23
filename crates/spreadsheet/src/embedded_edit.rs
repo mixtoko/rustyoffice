@@ -173,7 +173,7 @@ impl Editor {
         let id = add_part(q, sheet, &part, b, kind, content).map_err(err)?;
         Ok((part, id))
     }
-    fn object_picture(&mut self, sheet: &str, b: Vec<u8>) -> R<(String, String)> {
+    pub(crate) fn object_picture(&mut self, sheet: &str, b: Vec<u8>) -> R<(String, String)> {
         let (ext, content) = crate::logos::kind_of(&b).unwrap_or(("emf", "image/x-emf"));
         let q = &mut self.package;
         let part = free(q, "media/object", ext);
@@ -201,7 +201,7 @@ impl Editor {
     }
     /// Takes away the relationships of `from` to those parts that nothing in them uses, and the
     /// parts that nothing else is related to.
-    fn let_go(&mut self, from: &[Option<String>], parts: &[String]) -> R<()> {
+    pub(crate) fn let_go(&mut self, from: &[Option<String>], parts: &[String]) -> R<()> {
         let q = &mut self.package;
         for f in from.iter().flatten() {
             let text = q.part(f).map_err(err)?;

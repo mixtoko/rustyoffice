@@ -373,7 +373,7 @@ pub(crate) fn fix_tokens(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<
     }
     changes.then_some(o)
 }
-use ooxml::parts::{edit, rels_path};
+use ooxml::parts::{edit, free_number, rels_path};
 pub(crate) use ooxml::parts::add_part;
 /// Removes the part, its content type and the relationships that name it from `from`.
 pub(crate) fn remove_part(q: &mut Package, from: &str, part: &str) -> Result<(), Error> {
@@ -430,11 +430,9 @@ pub(crate) fn free_sheet(q: &Package) -> String {
     (1..).map(|i| format!("xl/worksheets/sheet{i}.xml")).find(|p| !q.exists(p) && !q.exists(&rels_path(p))).unwrap_or_default()
 }
 
-/// The number of a new sheet: after those there are, or the first free one if they reach the last.
-pub(crate) fn next_id(v: &[Elem]) -> u32 {
-    let used: std::collections::HashSet<u32> = v.iter().filter_map(|e| e.attr("sheetId")?.parse().ok()).collect();
-    let after = used.iter().max().unwrap_or(&0).checked_add(1);
-    after.or_else(|| (1..).find(|n| !used.contains(n))).unwrap_or(1)
+/// The number of a new sheet. Excel takes no more than 65534.
+pub(crate) fn free_sheet_id(sheets: &[Elem]) -> i64 {
+    free_number(sheets.iter().filter_map(|e| e.attr("sheetId")?.parse().ok()), 1, 65_534)
 }
 
 pub(crate) const WORKBOOK: &[&str] = &[
@@ -1127,7 +1125,7 @@ impl Editor {
                 crate::Anchor::OneCell(a, ..) => point(a),
                 crate::Anchor::Absolute(..) => false,
             };
-            if h.merged.iter().any(|m| moves(*m)) || h.comments.keys().any(|p| moves(Range::single(p.0, p.1))) || h.tables.iter().any(|t| moves(t.range)) || h.filter.as_ref().is_some_and(|g| moves(g.range)) || h.objects.iter().any(|o| object(&o.anchor)) {
+            if h.merged.iter().any(|m| moves(*m)) || h.links.iter().any(|x| moves(x.range)) || h.comments.keys().any(|p| moves(Range::single(p.0, p.1))) || h.tables.iter().any(|t| moves(t.range)) || h.filter.as_ref().is_some_and(|g| moves(g.range)) || h.objects.iter().any(|o| object(&o.anchor)) {
                 return Ok(true);
             }
         }
@@ -1580,7 +1578,7 @@ impl Editor {
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, crate::blank::blank_sheet().into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
             s.sheet_xml(|v, a| {
-                let num = next_id(v);
+                let num = free_sheet_id(v);
                 let pre = a.root.prefix().to_string();
                 let mut e = a.new(&if pre.is_empty() { "sheet".into() } else { format!("{pre}:sheet") });
                 e.set_attr("name", &name);

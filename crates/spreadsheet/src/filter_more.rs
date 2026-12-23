@@ -4,20 +4,18 @@ use crate::edit::{Content, Editor, MAX_CELLS, R};
 use crate::eval::{cell_value, Ctx, Value};
 use crate::filter::{Comparison, Condition, Criterion, Filter};
 use ooxml::theme::Color;
+use crate::edit::Clipboard;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use std::collections::HashSet;
 
 /// Most colours offered for a column.
-const MAX_COLORS: usize = 24;
+pub const MAX_COLORS: usize = 24;
 
 impl Workbook {
     /// The colour a cell shows, its own or the one of a conditional format: background or
     /// letters. `None` is no background, or the automatic colour.
     pub fn shown_color(&self, h: &Sheet, f: u32, c: u32, background: bool) -> Option<Color> {
-        let own = || {
-            let e = self.styles.style(h.style(f, c));
-            if background { e.fill } else { self.styles.font(e).color }
-        };
+        let own = || self.own_color(h, f, c, background);
         if h.conditional.is_empty() {
             return own();
         }
@@ -34,11 +32,30 @@ impl Workbook {
     }
     /// The same for any filter of the sheet.
     pub(crate) fn colors_of(&self, h: &Sheet, g: &Filter, col: u32) -> [Vec<Option<Color>>; 2] {
-        let last = g.range.f1.min(h.used.0.saturating_sub(1));
+        self.colors_in(h, Range { f0: g.range.f0 + 1, c0: col, f1: g.range.f1, c1: col })
+    }
+    /// The same for the cells of a range.
+    pub fn colors_in(&self, h: &Sheet, r: Range) -> [Vec<Option<Color>>; 2] {
+        self.colors_with(h, r, &|f, c, background| self.shown_color(h, f, c, background))
+    }
+    /// Whether there may be colours to choose from, without working out the conditional formats:
+    /// if some reaches there, they may give them.
+    pub fn may_have_colors(&self, h: &Sheet, r: Range) -> [bool; 2] {
+        if h.conditional.iter().any(|c| c.ranges.iter().any(|x| crate::areas::intersect(*x, r).is_some())) {
+            return [true; 2];
+        }
+        self.colors_with(h, r, &|f, c, background| self.own_color(h, f, c, background)).map(|v| !v.is_empty())
+    }
+    fn own_color(&self, h: &Sheet, f: u32, c: u32, background: bool) -> Option<Color> {
+        let e = self.styles.style(h.style(f, c));
+        if background { e.fill } else { self.styles.font(e).color }
+    }
+    fn colors_with(&self, h: &Sheet, r: Range, color: &dyn Fn(u32, u32, bool) -> Option<Color>) -> [Vec<Option<Color>>; 2] {
+        let last = r.f1.min(h.used.0.saturating_sub(1));
         [true, false].map(|background| {
             let mut v: Vec<Option<Color>> = vec![];
-            for f in g.range.f0 + 1..=last {
-                let k = self.shown_color(h, f, col, background);
+            for (f, c) in (r.f0..=last).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))) {
+                let k = color(f, c, background);
                 if v.last() != Some(&k) && !v.contains(&k) {
                     v.push(k);
                     if v.len() >= MAX_COLORS {
@@ -141,6 +158,19 @@ impl Workbook {
     }
 }
 
+/// Whether a copy of `data` can be left in `dest`: not over the data, nor in merged cells, that
+/// would hide a part of it.
+pub(crate) fn landing(l: &Workbook, (i, data): (usize, Range), (j, dest): (usize, Range)) -> R<()> {
+    let over = |r: Range| crate::areas::intersect(r, dest).is_some();
+    if i == j && over(data) {
+        return Err("La copia no puede caer encima de los datos".into());
+    }
+    if l.sheets[j].merged.iter().any(|m| over(*m)) {
+        return Err("Ahí hay una tabla o celdas combinadas: elige otro sitio".into());
+    }
+    Ok(())
+}
+
 impl Editor {
     /// Advanced filter: only the rows of `data` that pass the criteria, hiding the others or
     /// copying them elsewhere. With `unique`, equal rows come out once. Returns how many.
@@ -187,9 +217,7 @@ impl Editor {
             return Err("Son demasiadas celdas de una vez".into());
         }
         let dest = Range { f0, c0, f1: f0 + n as u32, c1: c0 + cols.len() as u32 - 1 };
-        if i == j && dest.f0 <= data.f1 && dest.f1 >= data.f0 && dest.c0 <= data.c1 && dest.c1 >= data.c0 {
-            return Err("La copia no puede caer encima de los datos".into());
-        }
+        landing(l, (i, data), (j, dest))?;
         let mut v = vec![];
         for (k, f) in std::iter::once(&data.f0).chain(rows).enumerate() {
             for (m, c) in cols.iter().enumerate() {
@@ -198,7 +226,23 @@ impl Editor {
                 v.push((f0 + k as u32, c0 + m as u32, Some(x), Some(h.style(*f, *c))));
             }
         }
-        self.change(l, j, v, dest)
+        // The links of what is copied. The rows are in order, and arrive one after another.
+        let kept: Vec<u32> = std::iter::once(&data.f0).chain(rows).copied().collect();
+        let arrive = |a: u32, b: u32| {
+            let (a, end) = (kept.partition_point(|f| *f < a) as u32, kept.partition_point(|f| *f <= b) as u32);
+            (a < end).then(|| (a, end - 1))
+        };
+        let own: Vec<u32> = cols.iter().map(|c| c - data.c0).collect();
+        let links = crate::links::of_columns(crate::links::copied_rows(h, data, &arrive), &own)?;
+        if !self.links_change(l, j, dest, !links.is_empty()) {
+            return self.change(l, j, v, dest);
+        }
+        let what = Clipboard { links, ..Self::copy(l, i, Range { f1: data.f0, ..data }, String::new(), false) };
+        let what = Clipboard { range: Range { f0: 0, c0: 0, f1: dest.f1 - dest.f0, c1: dest.c1 - dest.c0 }, ..what };
+        self.whole(l, (j, dest), |s, l| {
+            s.unrecorded(|s| s.change(l, j, v, dest))?;
+            s.bring_links(l, j, dest, &what, false, false)
+        })
     }
     /// Shows every row of the used part of a sheet again: what a filter hid, and by hand.
     pub fn show_all_rows(&mut self, l: &mut Workbook, i: usize) -> R<()> {

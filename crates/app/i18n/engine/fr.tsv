@@ -1186,6 +1186,7 @@ los cambios de formato registrados se dan por aceptados	les modifications de mis
 los párrafos dentro de un marco quedan en su sitio del texto	les paragraphes dans un cadre restent à leur place dans le texte
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Une police contenue dans le document est endommagée ou trop volumineuse : elle n'est pas enregistrée avec lui.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Une police contenue dans le document n'autorise pas l'incorporation : elle n'est pas enregistrée avec lui.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Trop de liens à la fois : collez seulement les formules ou les valeurs
 Elige una opción	Choisissez une option
 Elige una fecha	Choisissez une date
 los cambios registrados no se guardan	les modifications suivies ne sont pas enregistrées
@@ -1202,3 +1203,19 @@ Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un 
 Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Les cellules déplacées ou celles d’origine ont changé depuis : annulez d’abord ces modifications
 Son demasiados cambios de una vez: acéptalos o recházalos por partes	Trop de modifications à la fois : acceptez-les ou rejetez-les par parties
 Ya no hay cambios registrados	Il n’y a plus de modifications suivies
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	en changeant l'ordre, des formes en cacheraient d'autres : faites-le avec Organiser
+escribe el título	écrivez le titre
+el espacio de firma ya no está en el documento	la ligne de signature n’est plus dans le document
+el documento no tiene texto	le document n’a pas de texte
+no hay más capítulos	il n’y a plus de chapitres
+El documento maestro ha cambiado.	Le document maître a changé.
+El documento no tiene texto.	Le document n’a pas de texte.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Les zones avec un lien des images ne sont pas enregistrées en RTF.
+Esta versión no se puede leer.	Cette version ne peut pas être lue.
+La lista de versiones del documento está dañada.	La liste des versions du document est endommagée.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Les versions antérieures que garde le document ne sont conservées que dans son propre format OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Les versions que garde le document n'ont pas pu être conservées.
+No se ha podido escribir la imagen	L'image n'a pas pu être écrite
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Seules les couleurs des images en pixels, comme PNG ou JPEG, peuvent être changées
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises.

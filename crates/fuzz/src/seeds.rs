@@ -782,6 +782,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(sections().into_iter().chain(frames()).filter_map(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
     v.extend(macros());
     v.push(master());
+    v.extend(with_versions());
     let boxes = linked_boxes().expect("the seed of the linked boxes");
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
@@ -795,6 +796,19 @@ fn object_that_lacks_another() -> Vec<u8> {
     z(&[("mimetype", "application/vnd.oasis.opendocument.presentation".into()), ("content.xml", content.clone()), ("Object 1/content.xml", content)])
 }
 
+/// A text with an area of each kind over a picture, and a version of itself inside.
+fn with_versions() -> Option<Vec<u8>> {
+    use odf::versions::{change, Change, Version};
+    use ooxml::image_map::{Area, ImageMap, Zone};
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    e.insert_image((at, at), pictures().swap_remove(0), "jpg", 40, 24).ok()?;
+    let id = e.object_at(at)?;
+    let zones = [Zone::Rect([0.1, 0.1, 0.3, 0.3]), Zone::Circle([0.6, 0.5, 0.2]), Zone::Polygon(vec![[0.1, 0.9], [0.9, 0.9], [0.5, 0.6]])];
+    e.set_image_map((at, at), id, &ImageMap(zones.into_iter().map(|z| Area::new(z, "https://example.org/")).collect())).ok()?;
+    let b = odf::text::from_docx(&e.bytes().ok()?).ok()?.bytes;
+    change(&b, &Change::Add(Version { comment: "c".into(), date: "2026-01-31T10:20:30".into(), ..Default::default() })).ok()
+}
 /// A master document, with chapters in the text, in a list and inside another section.
 fn master() -> Vec<u8> {
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";

@@ -70,7 +70,7 @@ fn sheet(d: &mut Dice, shape: usize) -> String {
                 s += &if *base.get_or_insert(f) == f { format!("<c r=\"{a}\"><f t=\"shared\" ref=\"{a}:G{rows}\" si=\"0\">A{f}+$B$2+Dos!A1</f>{v}</c>") } else { format!("<c r=\"{a}\"><f t=\"shared\" si=\"0\"/>{v}</c>") };
                 continue;
             }
-            let k = d.roll(20);
+            let k = d.roll(24);
             let style = ["", " s=\"1\"", " s=\"2\"", " s=\"3\""][d.roll(12).min(3)];
             let place = if odd { format!("{style} r=\"{a}\"") } else { format!(" r=\"{a}\"{style}") };
             s += &match k {
@@ -113,7 +113,7 @@ fn sheet(d: &mut Dice, shape: usize) -> String {
         let _ = write!(s, "<dataValidations count=\"1\"><dataValidation type=\"list\" sqref=\"{r}\"><formula1>Dos!$A$1:$A$4</formula1></dataValidation></dataValidations>");
     }
     if d.roll(3) == 0 {
-        s += "<hyperlinks><hyperlink ref=\"B3\" location=\"'Tres hojas'!A2\"/></hyperlinks>";
+        let _ = write!(s, "<hyperlinks><hyperlink ref=\"B3\" location=\"'Tres hojas'!A2\"/><hyperlink ref=\"{}\" location=\"Dos!A1\"/></hyperlinks>", any(d));
     }
     s + "</worksheet>"
 }
@@ -194,10 +194,10 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         v.sort_unstable();
         v
     };
-    let k = d.roll(23);
+    let k = d.roll(27);
     println!("== {k} in {i}, {f} {c} {n} {r:?}");
     // Some cannot be done, and then nothing changes.
-    let _ = match k {
+    let done: Result<(), String> = match k {
         0..=2 => e.insert(l, i, Axis2::Rows, f, n),
         3 | 4 => e.insert(l, i, Axis2::Columns, c, n.clamp(-2, 2)),
         5 => {
@@ -235,16 +235,23 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
             v.push(crate::rules::NewRule { ranges: vec![r], source: crate::rules::RuleSource::New(def, None) });
             e.conditional(l, i, v)
         }
-        20 => {
+        // Notes and links go along with what is sorted, and away with what is repeated.
+        19 | 20 => e.set_comment(l, i, (f, c), Some(format!("nota {n}"))),
+        21 => e.link(l, i, (f, c), Some("#Dos!A3".into()), None),
+        22 => e.remove_duplicates(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, &[c.min(6)], n > 0).map(|_| ()),
+        23 => {
             let on = !l.is_recording();
             e.record_changes(l, on)
         }
-        21 | 22 => {
+        24 | 25 => {
             let ids: Vec<u32> = l.changes.iter().flat_map(|t| t.list()).map(|c| c.id).filter(|_| d.roll(2) == 0).collect();
-            e.decide(l, &ids, k == 21).map(|_| ())
+            e.decide(l, &ids, k == 24).map(|_| ())
         }
         _ => e.validate(l, i, r, Some(crate::validation::Validation { class: crate::validation::Class::Own, f1: format!("B{}>0", f + 1), ..Default::default() })),
     };
+    if let Err(x) = done {
+        println!("   not {k}: {x}");
+    }
     format!("{k} in {i}, {f} {c} {n}")
 }
 fn saved(e: &mut Editor, l: &Workbook) -> Vec<u8> {

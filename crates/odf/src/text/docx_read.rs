@@ -68,6 +68,7 @@ struct L<'b, 'p> {
     clearing: render::look::Clearing,
     charts: crate::chart::Budget,
     objects: crate::objects::Objects,
+    signatures: ooxml::signature_line::Pictures<usize>,
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
@@ -133,6 +134,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         clearing: Default::default(),
         charts: Default::default(),
         objects: Default::default(),
+        signatures: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
         theme: None,
@@ -1385,6 +1387,7 @@ impl L<'_, '_> {
                 None => self.blip(b, look.clear)?,
             };
             let washout = look.washed();
+            let map = crate::image_map::of_word(frame.child("wp:docPr"));
             // Cropped, turned or with a border, it is more than a picture.
             let pic = gd.child("pic:pic")?;
             let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
@@ -1393,12 +1396,15 @@ impl L<'_, '_> {
             let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").is_some());
             if (cut || turned || bordered) && !washout {
                 let name = frame.child("wp:docPr").and_then(|d| d.attr("name")).unwrap_or("").to_string();
-                if let Some(f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
+                if let Some(mut f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
+                    if let Ins::Figure(f) = &mut f {
+                        f.shape.map = map;
+                    }
                     return Some(f);
                 }
             }
             let name = if washout { String::new() } else { super::model::picture_name(&name) };
-            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             let text = w.path(&["wps:txbx", "w:txbxContent"]);
@@ -1432,7 +1438,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default() }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default(), signature: None, map: None }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1522,9 +1528,21 @@ impl L<'_, '_> {
             let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
             return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None })));
         }
-        let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
-        let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default() })))
+        let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
+        let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
+        let middle = match (self.middle(rid), &signature) {
+            (Some(m), _) => m,
+            // LibreOffice may leave it without its picture.
+            (None, Some(l)) => {
+                let media = &mut self.doc.media;
+                self.signatures.of(l, |b| {
+                    media.push((format!("imagen{}.emf", media.len() + 1), b));
+                    media.len() - 1
+                })
+            }
+            _ => return None,
+        };
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" || signature.is_some() { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None })))
     }
 
     // ---------- Tables ----------

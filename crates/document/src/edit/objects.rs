@@ -177,7 +177,7 @@ impl Editor {
         for t in &p.chunks {
             if i == s.i && matches!(t.content, RunContent::Object(_)) {
                 let (_, f) = runs(&p.fonts).find(|(a, y)| *a == i && !y.text && y.len == 1)?;
-                return self.root(s.p).find(f.id).filter(|e| e.is("drawing") || embedded::is_object(e)).map(|e| e.id);
+                return self.root(s.p).find(f.id).filter(|e| e.is("drawing") || embedded::is_framed(e)).map(|e| e.id);
             }
             i += t.content.len() as u32;
             if i > s.i {
@@ -187,7 +187,7 @@ impl Editor {
         None
     }
     /// A drawing. An object with a document inside, as if it were a picture (see `embedded`).
-    fn drawing(&self, id: u32) -> Option<Cow<'_, Elem>> {
+    pub(super) fn drawing(&self, id: u32) -> Option<Cow<'_, Elem>> {
         let e = self.root(id).find(id)?;
         if e.is("drawing") { Some(Cow::Borrowed(e)) } else { embedded::as_drawing(e).map(Cow::Owned) }
     }

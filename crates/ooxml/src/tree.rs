@@ -20,6 +20,14 @@ pub enum Child {
     /// Escaped text, CDATA, comments and processing instructions.
     T(Box<str>),
 }
+impl Child {
+    pub fn weight(&self) -> usize {
+        match self {
+            Child::E(e) => e.weight(),
+            Child::T(t) => std::mem::size_of::<Child>() + t.len(),
+        }
+    }
+}
 #[derive(Clone, Debug)]
 pub struct Tree {
     before: Box<str>,
@@ -120,6 +128,10 @@ impl Mender<'_> {
 }
 
 impl Elem {
+    /// Bytes of memory it takes, more or less, with all it has inside.
+    pub fn weight(&self) -> usize {
+        std::mem::size_of::<Child>() + self.name.len() + self.attrs.len() + self.children.iter().map(Child::weight).sum::<usize>()
+    }
     /// Empty element. The caller answers for the identifier not being repeated.
     pub fn new(id: u32, name: &str) -> Elem {
         Elem { id, name: name.into(), attrs: "".into(), children: vec![] }

@@ -39,7 +39,7 @@ fn doc(kind: usize) -> Document {
     if kind == 4 {
         let Block::Paragraph(mut p) = para(0, 1) else { unreachable!() };
         let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
-        let o = Object { around: [0.; 4], alt: String::new(), drawing: Drawing::Stub("x".into()), width: 60., height: 45., anchor: Some(anchor) };
+        let o = Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 60., height: 45., anchor: Some(anchor) };
         p.chunks.push(Run { prop: p.end.clone(), content: RunContent::Object(Arc::new(o)) });
         (s.header_dist, s.headers[0]) = (5., Some(Arc::new(vec![Block::Paragraph(p)])));
     }

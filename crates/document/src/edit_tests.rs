@@ -1095,6 +1095,19 @@ fn export_what_is_not_plain_letters() {
     };
     crate::export::html_blocks(&[item("a", 0, "3."), item("b", 3, "a)"), item("c", 0, "1.")], &mut o);
     assert_eq!(o.replace('\n', ""), "<ol start=\"3\"><li>a<ol type=\"a\"><li>b</li></ol></li></ol><ol><li>c</li></ol>");
+    // Headings are headings: LibreOffice gives all of them a numbering, that may show nothing.
+    let mut d = Document::default();
+    d.sections.push(Section { blocks: vec![item("One", 0, " "), item("Two", 0, "2."), item("three", 0, "•")], ..Default::default() });
+    for b in &mut d.sections[0].blocks[..2] {
+        if let Block::Paragraph(p) = b {
+            p.prop.outline = Some(0);
+        }
+    }
+    let html = crate::export::html(&d, "").replace('\n', "");
+    assert!(html.contains("<body><h1>One</h1><h1>2. Two</h1><ul><li>three</li></ul>"), "{html}");
+    assert_eq!(crate::export::plain_text(&d), "One\n2. Two\n• three\n");
+    let md = String::from_utf8(crate::plain::from_document(&d, crate::plain::Format::Markdown, None, "").0).unwrap();
+    assert!(md.starts_with("# One\n") && md.contains("Two") && md.contains("- three"), "{md}");
 }
 
 /// Leaves documents with changes, comments, notes and a table of contents in `FOLIO_MUESTRAS` to open them with LibreOffice.
@@ -1853,4 +1866,31 @@ fn a_change_to_all_the_text_does_not_go_over_it_for_each_paragraph() {
     e.format_value(all, &[CharFormat::Bold(true)]).unwrap();
     e.undo(false).unwrap();
     assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+}
+
+#[test]
+fn a_comment_on_a_word_that_begins_with_an_accent() {
+    let mut e = Editor::blank();
+    let at = e.start();
+    let s = e.write((at, at), "Índice de años", &[]).unwrap();
+    e.set_comment((at, at), "ojo").unwrap();
+    let t = e.doc.sections[0].blocks.iter().find_map(|b| if let crate::Block::Paragraph(p) = b { p.chunks.iter().find(|t| t.prop.comment.is_some()) } else { None }).unwrap();
+    assert_eq!(format!("{:?}", t.content), format!("{:?}", crate::RunContent::Text("Índice".into())));
+    // At the end it is the last one.
+    e.set_comment(s, "otro").unwrap();
+    assert_eq!(e.doc.comments.len(), 2);
+}
+/// Twenty tables one inside another, and there is always a cell for the cursor.
+#[test]
+fn tables_inside_tables_end() {
+    let mut e = Editor::blank();
+    let at = e.start();
+    let mut s = (at, at);
+    let mut n = 0;
+    while let Ok(x) = e.insert_table(s, 1, 1) {
+        (s, n) = (x, n + 1);
+        assert!(n < 100);
+    }
+    assert!(n > 5, "{n}");
+    e.write(s, "dentro", &[]).unwrap();
 }

@@ -191,6 +191,10 @@ impl App {
     }
     /// The labels dialog asks for the file with the data: it comes back to it.
     pub(super) fn ask_labels_data(&mut self) {
+        self.ask_dialog_file();
+    }
+    /// A dialog asks for a file, that it receives as a path.
+    pub(in super::super) fn ask_dialog_file(&mut self) {
         self.books.asking = true;
     }
     /// The file dialog that the list, or the headers, have asked for.

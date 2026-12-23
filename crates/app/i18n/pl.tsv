@@ -4692,3 +4692,87 @@ hoja {}	arkusz {}
 {} filas	Wiersze: {}
 {} (ya no se puede rechazar)	{} (nie można już odrzucić)
 Cambios registrados, con su autor y lo que había antes: {}	Zarejestrowane zmiany, z autorem i poprzednią zawartością: {}
+Diapositivas sin título	Slajdy bez tytułu
+Orden de lectura distinto	Inna kolejność czytania
+ese texto ya no está	tego tekstu już nie ma
+Color de fondo, primero	Kolor tła, najpierw
+Color de fondo, al final	Kolor tła, na końcu
+Color de letra, primero	Kolor czcionki, najpierw
+Color de letra, al final	Kolor czcionki, na końcu
+Solo se ofrecen los 24 primeros colores	Dostępne są tylko pierwsze 24 kolory
+Todas las celdas de ahí se ven del mismo color	Wszystkie komórki w tym miejscu mają ten sam kolor
+Espacio de firma…	Wiersz podpisu…
+Editar el espacio de firma…	Edytuj wiersz podpisu…
+Espacio de firma	Wiersz podpisu
+Instrucciones para quien firma	Instrukcje dla podpisującego
+Mostrar la fecha de la firma	Pokaż datę podpisu
+Quien firma puede escribir un comentario	Podpisujący może wpisać komentarz
+El capítulo tiene que estar en la carpeta del documento maestro	Rozdział musi być w folderze dokumentu głównego
+El nombre de ese archivo no se puede escribir en un documento maestro	Nazwy tego pliku nie można zapisać w dokumencie głównym
+Ese archivo no es un documento de texto	Ten plik nie jest dokumentem tekstowym
+No se encuentra ese archivo	Nie znaleziono tego pliku
+Un documento maestro no puede ser un capítulo	Dokument główny nie może być rozdziałem
+el nombre tiene que acabar en .odm	nazwa musi kończyć się na .odm
+no hay carpeta	nie ma folderu
+saldrían {} capítulos, y como mucho puede haber {}	byłoby {} rozdziałów, a może być najwyżej {}
+Capítulos del documento maestro…	Rozdziały dokumentu głównego…
+Crear un documento maestro…	Utwórz dokument główny…
+Acepta antes los cambios	Najpierw zatwierdź zmiany
+Al quitar uno, su archivo se queda donde está.	Po usunięciu rozdziału jego plik zostaje na miejscu.
+Añadir…	Dodaj…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Każdy rozdział jest zapisywany we własnym pliku obok dokumentu głównego.
+Capítulos del documento maestro	Rozdziały dokumentu głównego
+Creando el documento maestro…	Tworzenie dokumentu głównego…
+Crear un documento maestro	Utwórz dokument główny
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Utworzono dokument główny bez rozdziałów: nie ma nagłówków do podziału
+Documento maestro creado, con 1 capítulo	Utworzono dokument główny z 1 rozdziałem
+Documento maestro creado, con {} capítulos	Utworzono dokument główny, liczba rozdziałów: {}
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	Plik się zmienił: zamknij to okno i otwórz je ponownie
+El capítulo no está en la carpeta del documento maestro	Rozdziału nie ma w folderze dokumentu głównego
+Este documento se queda como está.	Ten dokument pozostaje bez zmian.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Najpierw zapisz zmiany w innym dokumencie: po zmianie rozdziałów dokument główny jest wczytywany ponownie
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	Rozdziały są w folderze dokumentu głównego lub w jego podfolderach.
+No se ha creado el documento maestro: {}	Nie utworzono dokumentu głównego: {}
+No se puede leer el documento maestro: {}	Nie można odczytać dokumentu głównego: {}
+Texto del documento maestro	Tekst dokumentu głównego
+Texto: {}	Tekst: {}
+Título 1 y Título 2	Nagłówek 1 i Nagłówek 2
+Título 1, Título 2 y Título 3	Nagłówek 1, Nagłówek 2 i Nagłówek 3
+Un capítulo por cada	Rozdział dla każdego
+no se ha podido crear el documento maestro	nie udało się utworzyć dokumentu głównego
+Documento maestro ODF	Dokument główny ODF
+Mapa de imagen…	Mapa obrazu…
+Mapa de imagen	Mapa obrazu
+Arrastra sobre la imagen de una esquina a la otra.	Przeciągnij po obrazie od jednego rogu do drugiego.
+Arrastra sobre la imagen desde el centro.	Przeciągnij po obrazie od środka.
+Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Każdy obszar wymaga adresu: strony (https://…), e-maila albo # i nazwy
+Como mucho {} zonas	Najwyżej {} obszarów
+El enlace funciona	Łącze działa
+Elige una forma para dibujar una zona, o arrastra las que hay.	Wybierz kształt, aby narysować obszar, lub przeciągnij istniejące.
+En los formatos de Office, las zonas solo las ve esta suite.	W formatach Office obszary widzi tylko ten pakiet.
+Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Klikaj kolejne rogi; aby zamknąć, kliknij ponownie pierwszy lub kliknij dwukrotnie.
+Una web, un correo o # y el nombre de un marcador.	Strona, e-mail albo # i nazwa zakładki.
+Una web, un correo o # y el nombre de una diapositiva.	Strona, e-mail albo # i nazwa slajdu.
+Versión borrada	Usunięto wersję
+Versión guardada	Zapisano wersję
+Reemplazar colores…	Zamień kolory…
+Reemplazar colores	Zamień kolory
+Versiones…	Wersje…
+Versiones	Wersje
+Ahí la imagen es transparente	W tym miejscu obraz jest przezroczysty
+Color {}	Kolor {}
+Elige antes algún color de la imagen	Najpierw wybierz kolor z obrazu
+La imagen no tiene esos colores	Obraz nie ma tych kolorów
+La tolerancia va de 0 a 100	Tolerancja wynosi od 0 do 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Kliknij na obrazie kolor, który chcesz zmienić. Bez nowego koloru stanie się przezroczysty.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Można zmieniać tylko kolory obrazów rastrowych, takich jak PNG lub JPEG
+Tolerancia (%)	Tolerancja (%)
+Borrar…	Usuń…
+Este documento no tiene versiones guardadas.	Ten dokument nie ma zapisanych wersji.
+Guardar versión	Zapisz wersję
+La versión es el documento tal como está ahora. El documento se guarda con ella.	Wersja to dokument w obecnej postaci. Dokument zostanie zapisany razem z nią.
+No se podrá recuperar.	Nie będzie można jej odzyskać.
+No se podrá recuperar. Se guardan también los cambios del documento.	Nie będzie można jej odzyskać. Zapisane zostaną też zmiany w dokumencie.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Wersje przechowują tylko pliki OpenDocument: najpierw zapisz ten jako .odt, .ods, .odp lub .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Pokazano tylko pierwsze {}; pozostałe są nadal w pliku
+¿Borrar la versión del {}?	Usunąć wersję z {}?

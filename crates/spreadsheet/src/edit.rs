@@ -185,6 +185,8 @@ pub struct Clipboard {
     pub(crate) merged: Vec<Range>,
     /// Notes, counted from the corner, and validations with the cell their formulas are seen from.
     pub(crate) notes: Vec<(u32, u32, String)>,
+    /// Links, counted from the corner.
+    pub(crate) links: Vec<crate::Link>,
     pub(crate) rules: Vec<(Range, (u32, u32), crate::validation::Validation)>,
     /// The conditional formats and validations, as the sheet has them.
     pub(crate) carries: crate::carried_rules::CellRules,
@@ -297,7 +299,12 @@ impl Editor {
             What::Several(v) => v.iter().map(|p| p.weight).sum(),
             What::Widths(..) => 100,
             What::Heights(_, v) => v.len() * 8 + 100,
-            What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
+            What::All(e) => {
+                let sheets: usize = e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum();
+                // What is noted of each cell written since the file was opened.
+                let noted: usize = e.k.iter().map(|k| k.cells.len() * 12 + k.rows.len() * 24 + k.cols.len() * 24).sum();
+                sheets + noted + 1000
+            }
         };
         let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, tail: vec![] });
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown });
@@ -934,9 +941,16 @@ impl Editor {
                     _ => runs.push((f, f, k)),
                 }
             }
-            let runs: Vec<_> = runs.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
+            let spans = runs;
+            let runs: Vec<_> = spans.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![], carries, apart };
+            let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|(p, t)| Some((*view.get(&p.0)?, p.1 - r.c0, t.clone()))).collect();
+            let links = crate::links::copied_rows(h, r, &|a, b| {
+                let some = spans.get(spans.partition_point(|s| s.1 < a)..spans.partition_point(|s| s.0 <= b))?;
+                let (x, y) = (some.first()?, some.last()?);
+                Some((x.2 + a.max(x.0) - x.0, y.2 + b.min(y.1) - y.0))
+            });
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], links, notes, rules: vec![], carries, apart };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
@@ -946,7 +960,7 @@ impl Editor {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
             rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
         }
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, links: crate::links::copied(h, r), notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
@@ -998,7 +1012,8 @@ impl Editor {
         if !what.cut {
             let notes = !values && !self.is_csv() && !what.notes.is_empty();
             let rules = if values { Default::default() } else { self.pasted_rules(l, i, what, dest, false) };
-            if brings.is_empty() && !notes && rules.is_empty() {
+            let linked = !values && self.links_change(l, i, dest, !what.links.is_empty());
+            if brings.is_empty() && !notes && !linked && rules.is_empty() {
                 self.change(l, i, v, dest)?;
             } else {
                 self.whole(l, (i, dest), |s, l| {
@@ -1006,6 +1021,9 @@ impl Editor {
                     s.merge_pasted(l, i, dest, brings)?;
                     if notes {
                         s.bring(l, i, dest, what, false, (true, false))?;
+                    }
+                    if linked {
+                        s.bring_links(l, i, dest, what, false, false)?;
                     }
                     s.put_rules(l, i, rules)
                 })?;
@@ -1066,7 +1084,8 @@ impl Editor {
         let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
         // Merged cells that were there would hide what arrives.
         let merges = !brings.is_empty() || l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, dest));
-        if !used && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && l.changes.is_none() {
+        let linked = self.links_change(l, i, dest, !what.links.is_empty());
+        if !used && !linked && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && l.changes.is_none() {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
             return Ok(dest);
@@ -1083,6 +1102,10 @@ impl Editor {
             s.bring(l, i, dest, what, false, (true, false))?;
             s.put_rules(l, i, arrive)?;
             s.put_rules(l, what.sheet, leave)?;
+            if linked {
+                s.put_links(l, what.sheet, &[o], vec![])?;
+                s.bring_links(l, i, dest, what, false, false)?;
+            }
             s.unrecorded(|s| {
                 what.notes.iter().try_for_each(|(f, c, _)| s.set_comment(l, what.sheet, (o.f0 + f, o.c0 + c), None))
             })?;
@@ -1176,36 +1199,7 @@ impl Editor {
     }
     /// Sorts the rows of the range by one column. Numbers go before texts, and empty ones at the end.
     pub fn sort(&mut self, l: &mut Workbook, i: usize, r: Range, col: u32, descending: bool) -> R<()> {
-        let h = &l.sheets[i];
-        if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-            return Err("No se puede ordenar con celdas combinadas".into());
-        }
-        let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-        if h.arrays.wide().any(|a| crate::areas::intersect(a.range, r).is_some_and(|x| x != a.range || x.f0 != x.f1)) {
-            return Err("No se puede ordenar con fórmulas matriciales que ocupan varias filas".into());
-        }
-        // With a filter, what is visible is sorted.
-        let positions: Vec<u32> = (r.f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
-        let mut rows: Vec<(u32, Value)> = positions.iter().copied().map(|f| (f, crate::eval::cell_value(l, h, f, col))).collect();
-        let is_blank = |v: &Value| *v == Value::Empty;
-        rows.light_sort_by(|a, b| {
-            use std::cmp::Ordering::*;
-            match (is_blank(&a.1), is_blank(&b.1)) {
-                (true, true) => return Equal,
-                (true, _) => return Greater,
-                (_, true) => return Less,
-                _ => {}
-            }
-            let o = match (&a.1, &b.1) {
-                (Value::Error(_), Value::Error(_)) => Equal,
-                (Value::Error(_), _) => Greater,
-                (_, Value::Error(_)) => Less,
-                (x, y) => crate::eval::compare(x, y).unwrap_or(Equal),
-            };
-            if descending { o.reverse() } else { o }
-        });
-        let order: Vec<u32> = rows.iter().map(|x| x.0).collect();
-        self.put_back(l, i, r, &positions, &order)
+        self.sort_by(l, i, r, &[(col, descending)], false)
     }
 
     // ---------- Format ----------

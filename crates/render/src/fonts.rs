@@ -177,6 +177,10 @@ pub struct Shape {
     pub look: crate::LetterLook,
 }
 impl Shape {
+    /// Bytes it takes in the cache, its text twice.
+    fn weight(&self) -> usize {
+        160 + 2 * self.text.len() + self.glyphs.capacity() * std::mem::size_of::<Glyph>() + self.faces.capacity() * 8
+    }
     /// Distance from the left to the place before byte `b` (after the end for `b` past it), in ems.
     pub fn x_of(&self, b: usize) -> f32 {
         if self.reordered() {
@@ -372,6 +376,8 @@ pub struct Fonts {
     /// Per face: the glyph of each character of `FAST_CHARS`, if they never affect each other.
     fast: FastMap<u64, Box<Fast>>,
     num_shapes: usize,
+    /// Bytes they take.
+    shapes_weight: usize,
     /// The fonts carried by documents that `shapes` keeps in memory.
     own: Vec<Arc<Face>>,
     of_document: Option<described::OfDocument>,
@@ -395,6 +401,7 @@ impl Default for Fonts {
             shapes: Default::default(),
             fast: Default::default(),
             num_shapes: 0,
+            shapes_weight: 0,
             own: vec![],
             of_document: None,
             substituted: BTreeSet::new(),
@@ -414,6 +421,8 @@ fn fc() -> Option<&'static Fontconfig> {
 const RTL: u64 = 1 << 63;
 /// Families drawn with the bundled fonts, whatever is installed.
 const BUNDLED_FAMILIES: [&str; 4] = ["Calibri", "Cambria", "Carlito", "Caladea"];
+/// Bytes of shaped words that are kept.
+const MAX_SHAPES: usize = 8 << 20;
 /// More families than this are not listed.
 const MAX_FAMILIES: usize = 20_000;
 
@@ -696,28 +705,30 @@ impl Fonts {
     }
 
     fn keep_shape(&mut self, key: u64, face: &Arc<Face>, text: &str, f: &Arc<Shape>) {
-        if self.num_shapes > 20_000 {
+        if self.num_shapes > 20_000 || self.shapes_weight > MAX_SHAPES {
             self.shapes.clear();
             self.own.clear();
-            self.num_shapes = 0;
+            (self.num_shapes, self.shapes_weight) = (0, 0);
         }
         if matches!(face.data, Data::Owned(_)) && !self.own.iter().any(|o| o.key == face.key) {
             self.forget_closed();
             self.own.push(face.clone());
         }
         self.num_shapes += 1;
+        self.shapes_weight += f.weight();
         self.shapes.entry(key).or_default().insert(text.into(), f.clone());
     }
     /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
     /// kept here (one reference each) and by `own`.
     pub fn forget_closed(&mut self) {
-        let Fonts { own, shapes, fast, num_shapes, .. } = self;
+        let Fonts { own, shapes, fast, num_shapes, shapes_weight, .. } = self;
         own.retain(|c| {
             let keys = [c.key, !c.key, c.key ^ RTL, !c.key ^ RTL];
             let kept: usize = keys.iter().filter_map(|k| shapes.get(k)).map(HashMap::len).sum();
             let open = Arc::strong_count(c) > kept + 1;
             if !open {
-                keys.iter().for_each(|k| drop(shapes.remove(k)));
+                let gone: usize = keys.iter().filter_map(|k| shapes.remove(k)).flat_map(HashMap::into_values).map(|f| f.weight()).sum();
+                *shapes_weight = shapes_weight.saturating_sub(gone);
                 fast.remove(&c.key);
                 *num_shapes = num_shapes.saturating_sub(kept);
             }

@@ -1166,6 +1166,7 @@ los cambios de formato registrados se dan por aceptados	os cambios de formato re
 los párrafos dentro de un marco quedan en su sitio del texto	os parágrafos dentro dun marco quedan no seu sitio do texto
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Algunha letra que o documento leva dentro está danada ou é grande de máis: non se garda con el.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Algunha letra que o documento leva dentro non permite ir incrustada: non se garda con el.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Son demasiadas ligazóns dunha vez: pega só as fórmulas ou os valores
 Elige una opción	Escolla unha opción
 Elige una fecha	Escolla unha data
 los cambios registrados no se guardan	os cambios rexistrados non se gardan
@@ -1182,3 +1183,19 @@ Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un 
 Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	As celas movidas ou as da súa orixe cambiaron despois: desfai antes eses cambios
 Son demasiados cambios de una vez: acéptalos o recházalos por partes	Son demasiados cambios dunha vez: acéptaos ou rexéitaos por partes
 Ya no hay cambios registrados	Xa non hai cambios rexistrados
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ao cambiar a orde, unhas formas taparían outras: faino con Organizar
+escribe el título	escribe o título
+el espacio de firma ya no está en el documento	a liña de sinatura xa non está no documento
+el documento no tiene texto	o documento non ten texto
+no hay más capítulos	non hai máis capítulos
+El documento maestro ha cambiado.	O documento mestre cambiou.
+El documento no tiene texto.	O documento non ten texto.
+Las zonas con enlace de las imágenes no se guardan en RTF.	As zonas con ligazón das imaxes non se gardan en RTF.
+Esta versión no se puede leer.	Esta versión non se pode ler.
+La lista de versiones del documento está dañada.	A lista de versións do documento está danada.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	As versións anteriores que garda o documento só se conservan no seu mesmo formato de OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	As versións que garda o documento non se puideron conservar.
+No se ha podido escribir la imagen	Non se puido escribir a imaxe
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Só se cambian as cores das imaxes de puntos, como as PNG ou as JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hai zonas con ligazón nalgunha imaxe que non se conservan: son demasiadas ou non se entenden.

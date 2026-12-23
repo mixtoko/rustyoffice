@@ -243,7 +243,7 @@ impl Editor {
         let new = match start {
             Some(v) => {
                 let v = v.min(99_999);
-                let n = a.root.elems().filter(|x| x.is("num")).filter_map(|x| x.attr("numId")?.parse::<i64>().ok()).max().unwrap_or(0) + 1;
+                let n = ooxml::parts::free_number(a.root.elems().filter(|x| x.is("num")).filter_map(|x| x.attr("numId")?.parse().ok()), 1, i32::MAX as i64);
                 let x = a.from_text(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{n}\"><w:abstractNumId w:val=\"{abs}\"/><w:lvlOverride w:ilvl=\"{level}\"><w:startOverride w:val=\"{v}\"/></w:lvlOverride></w:num>"));
                 insert(&mut a.root, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
                 n

@@ -1186,6 +1186,7 @@ los cambios de formato registrados se dan por aceptados	els canvis de format reg
 los párrafos dentro de un marco quedan en su sitio del texto	els paràgrafs dins d'un marc queden al seu lloc del text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Alguna lletra que el document porta dins està malmesa o és massa gran: no s'hi desa.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Alguna lletra que el document porta dins no permet anar incrustada: no s'hi desa.
+Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Són massa enllaços d'una vegada: enganxa només les fórmules o els valors
 Elige una opción	Trieu una opció
 Elige una fecha	Trieu una data
 los cambios registrados no se guardan	els canvis registrats no es desen
@@ -1202,3 +1203,19 @@ Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un 
 Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Les cel·les mogudes o les del seu origen han canviat després: desfés abans aquests canvis
 Son demasiados cambios de una vez: acéptalos o recházalos por partes	Són massa canvis de cop: accepta'ls o rebutja'ls per parts
 Ya no hay cambios registrados	Ja no hi ha canvis registrats
+al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	en canviar l'ordre, unes formes en taparien d'altres: feu-ho amb Organitza
+escribe el título	escriviu el títol
+el espacio de firma ya no está en el documento	la línia de signatura ja no és al document
+el documento no tiene texto	el document no té text
+no hay más capítulos	no hi ha més capítols
+El documento maestro ha cambiado.	El document mestre ha canviat.
+El documento no tiene texto.	El document no té text.
+Las zonas con enlace de las imágenes no se guardan en RTF.	Les zones amb enllaç de les imatges no es desen en RTF.
+Esta versión no se puede leer.	Aquesta versió no es pot llegir.
+La lista de versiones del documento está dañada.	La llista de versions del document està malmesa.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Les versions anteriors que desa el document només es conserven en el seu mateix format d'OpenDocument.
+Las versiones que guarda el documento no se han podido conservar.	Les versions que desa el document no s'han pogut conservar.
+No se ha podido escribir la imagen	No s'ha pogut escriure la imatge
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Només es canvien els colors de les imatges de punts, com les PNG o les JPEG
+hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen
+Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen.

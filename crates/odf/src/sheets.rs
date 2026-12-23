@@ -7,7 +7,7 @@
 use crate::ConvResult;
 
 /// What a picture measures by itself, in points: `fo:clip` is said in that size.
-fn natural(b: &[u8]) -> Option<(f64, f64)> {
+pub(crate) fn natural(b: &[u8]) -> Option<(f64, f64)> {
     match crate::slides::dimensions(b) {
         Some((w, h, x, y)) => Some((w as f64 / x * 72., h as f64 / y * 72.)),
         None => render::metafile::size(b).map(|(w, h)| (w as f64 * 0.75, h as f64 * 0.75)),
@@ -41,7 +41,7 @@ pub(crate) mod numbers;
 /// Said when a filter has more than what is read or written.
 const TOO_MANY_CONDITIONS: &str = "Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.";
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod regional_tests;
 #[cfg(test)]

@@ -62,7 +62,7 @@ fn change(b: &[u8], g: &Chart, was: &Table, new: &Table) -> Result<(Vec<u8>, Str
     let pre = book.root.prefix().to_string();
     let mut e = book.new(&if pre.is_empty() { "sheet".to_string() } else { format!("{pre}:sheet") });
     let l = book.root.child_mut("sheets").ok_or_else(bad)?;
-    let id = l.elems().filter_map(|s| s.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0).saturating_add(1);
+    let id = crate::parts::free_number(l.elems().filter_map(|s| s.attr("sheetId")?.parse().ok()), 1, 65_534);
     e.set_attr("name", &name);
     e.set_attr("sheetId", &id.to_string());
     e.set_attr(&format!("{r}:id"), &rel);
