@@ -633,6 +633,16 @@ fn dash_name(g: DashStyle) -> &'static str {
     }
 }
 
+/// The fill of a shape: in ODF a gradient neither turns nor is mirrored with it.
+fn fill_of(f: &Fill, b: &Rect, ctx: &mut Ctx) -> String {
+    match f {
+        Fill::Gradient(g) => {
+            let (w, h) = b.around();
+            fill_in(&Fill::Gradient(g.on_page(b)), w as Emu, h as Emu, ctx)
+        }
+        f => fill_attrs(f, ctx),
+    }
+}
 /// The fill of a box of `w` by `h`.
 fn fill_in(f: &Fill, w: Emu, h: Emu, ctx: &mut Ctx) -> String {
     match f {
@@ -1122,7 +1132,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if let Some(r) = &f.fill {
-        g += &fill_in(r, f.bbox.w, f.bbox.h, ctx);
+        g += &fill_of(r, &f.bbox, ctx);
     }
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);

@@ -882,7 +882,13 @@ impl<'a, 'b> Odp<'a, 'b> {
                     p.warnings.insert("los controles no se convierten".into());
                 }
                 n if n.starts_with("draw:") && !matches!(n, "draw:page-thumbnail" | "draw:layer-set") => {
-                    if let Some(f) = self.shape(e, style_scope, p) {
+                    if let Some(mut f) = self.shape(e, style_scope, p) {
+                        if let Some(Fill::Gradient(g)) = &mut f.fill {
+                            // In ODF a gradient neither turns nor is mirrored with its shape.
+                            let (w, h) = f.bbox.around();
+                            g.circle_from_odf(w as Emu, h as Emu);
+                            *g = g.in_shape(&f.bbox);
+                        }
                         o.push(f);
                     }
                 }
@@ -924,9 +930,6 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         f.line = self.line(&custom);
         f.bbox = odf_box(e);
-        if let Some(Fill::Gradient(g)) = &mut f.fill {
-            g.circle_from_odf(f.bbox.w, f.bbox.h);
-        }
         f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
         f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e

@@ -568,6 +568,23 @@ fn inherited<'n>(p: &'n Node, t: &str, idx: Option<&str>, master: bool) -> Optio
     by_idx.or_else(|| v.iter().find(|x| x.1 .0 == t)).or_else(|| v.iter().find(|x| family(x.1 .0) == family(t) && (master || family(t) != "body"))).map(|x| x.0)
 }
 
+/// The box a turned shape takes on the slide.
+fn around(g: &TextPos) -> [f32; 4] {
+    let (s, c) = g.rotation.to_radians().sin_cos();
+    let (w, h) = ((g.w * c).abs() + (g.h * s).abs(), (g.w * s).abs() + (g.h * c).abs());
+    [g.x + (g.w - w) / 2., g.y + (g.h - h) / 2., w, h]
+}
+/// Something painted as the slide is, for a shape that will be turned after being drawn.
+fn unturned(p: Paint, g: &TextPos) -> Paint {
+    if g.rotation == 0. || matches!(p, Paint::Solid(..)) {
+        return p;
+    }
+    let (cx, cy, (s, c)) = (g.x + g.w / 2., g.y + g.h / 2., (-g.rotation).to_radians().sin_cos());
+    let mut f = Figure { contours: vec![], fill: Some(p.clone()), stroke: None };
+    f.transform(&|p| (cx + (p.0 - cx) * c - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * c));
+    f.fill.unwrap_or(p)
+}
+
 impl Slide<'_, '_> {
     fn format(&self, list: &str, i: usize) -> Option<&Node> {
         self.styles.as_ref()?.node.find("fmtScheme")?.child(list)?.children.get(i)
@@ -578,14 +595,7 @@ impl Slide<'_, '_> {
     }
     /// The background as it is seen through a shape: it neither turns nor is mirrored with it.
     fn page_paint(&self, g: &TextPos) -> Option<Paint> {
-        let p = self.page_fill.clone().unwrap_or(Paint::Solid(self.background, 1.));
-        if g.rotation == 0. || matches!(p, Paint::Solid(..)) {
-            return Some(p);
-        }
-        let (cx, cy, (s, c)) = (g.x + g.w / 2., g.y + g.h / 2., (-g.rotation).to_radians().sin_cos());
-        let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
-        f.transform(&|p| (cx + (p.0 - cx) * c - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * c));
-        f.fill
+        Some(unturned(self.page_fill.clone().unwrap_or(Paint::Solid(self.background, 1.)), g))
     }
     fn single_fill(&mut self, f: &Node, ph: Option<Color>, [x, y, w, h]: [f32; 4], rels: &Relationships) -> Option<Option<Paint>> {
         Some(match &*f.name {
@@ -871,6 +881,7 @@ impl Slide<'_, '_> {
         let style = |k: &str| s.path(&["style", k]).map(|r| (r.num::<usize>("idx").unwrap_or(0), r));
         // Fill: image, own, that of the page, inherited or from the style.
         let with_page = is_true(s.attr("useBgFill")) && s.child("blipFill").is_none() && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
+        let (mut still, mut in_group) = (false, false);
         let mut fill = match s.child("blipFill") {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
@@ -883,10 +894,16 @@ impl Slide<'_, '_> {
             },
             None => {
                 let mut r = None;
+                // A gradient turns with its shape unless it says otherwise.
+                let level = |n: &Node| n.is("gradFill") && n.attr("rotWithShape").is_some_and(|v| !is_true(Some(v)));
+                let bbox_of = |n: Option<&Node>| if n.is_some_and(level) { around(&g) } else { bbox };
                 for (i, p) in sp.iter().enumerate() {
                     let own = if i == 0 { rels.clone() } else if i == 1 && h1.is_some() { layout.as_ref().map_or(rels.clone(), |d| d.rels.clone()) } else { master.as_ref().map_or(rels.clone(), |d| d.rels.clone()) };
-                    r = self.fill(p, None, bbox, &own);
+                    let way = p.children.iter().find(|n| n.name.ends_with("Fill"));
+                    r = self.fill(p, None, bbox_of(way), &own);
                     if r.is_some() {
+                        still = way.is_some_and(level);
+                        in_group = way.is_some_and(|n| n.is("grpFill"));
                         break;
                     }
                 }
@@ -896,7 +913,8 @@ impl Slide<'_, '_> {
                     (None, Some((i, n))) if i > 0 => {
                         let c = self.theme.color_dml(n);
                         let f = self.format("fillStyleLst", i - 1).cloned();
-                        f.and_then(|f| self.single_fill(&f, c, bbox, rels)).flatten().or(c.map(|c| Paint::Solid(c, 1.)))
+                        still = f.as_ref().is_some_and(level);
+                        f.and_then(|f| self.single_fill(&f, c, bbox_of(Some(&f)), rels)).flatten().or(c.map(|c| Paint::Solid(c, 1.)))
                     }
                     _ => None,
                 }
@@ -925,7 +943,7 @@ impl Slide<'_, '_> {
         let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
         let shadow = self.shadow(&sp, s, g.rotation);
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
-            q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
+            q.draw(&v, fill.is_some(), stroke, g.rotation, &mut self.m.effects, &mut d.cmds);
             effects.soften(0, &mut self.m.effects, &mut d.cmds);
         }
         let body = d.cmds.len();
@@ -947,6 +965,15 @@ impl Slide<'_, '_> {
                 fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref(), |n| self.theme.color_dml(n)),
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
+        }
+        let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Rectangular { .. }));
+        if let Some(p) = fill.take_if(|_| gradient && !with_page && !in_group) {
+            // It is mirrored with its shape, turned or not.
+            let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
+            if g.fh || g.fv {
+                f.transform(&|p| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 }));
+            }
+            fill = f.fill.map(|p| if still { unturned(p, &g) } else { p });
         }
         let tiled = self.tiled(&sp, fill.as_ref(), [g.x, g.y, g.w, g.h]);
         // Over a pattern or a picture there are no shades to paint.

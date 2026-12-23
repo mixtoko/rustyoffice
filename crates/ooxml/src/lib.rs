@@ -37,6 +37,7 @@ pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;
 pub mod groups;
+pub mod link;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 pub use words::{numbered, set_words, word};

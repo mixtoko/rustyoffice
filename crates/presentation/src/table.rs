@@ -197,7 +197,7 @@ impl Slide<'_, '_> {
             None => back.and_then(|b| b.child("effectRef")).and_then(|r| self.effects_of_theme(r)).and_then(|(l, c)| self.shadow_in(l, c, 0.)),
         };
         if let Some(s) = shadow {
-            s.draw(&[GeomPath { contours: vec![(corners(bbox), true)], fill: true, ..Default::default() }], true, None, 0., &mut o.cmds);
+            s.draw(&[GeomPath { contours: vec![(corners(bbox), true)], fill: true, ..Default::default() }], true, None, 0., &mut self.m.effects, &mut o.cmds);
         }
         o.cmds.push(filled(bbox, fill));
     }

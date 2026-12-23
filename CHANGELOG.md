@@ -19,6 +19,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A picture with a transparent colour, set in Office, is seen without that colour**, in the three programs, in PDF and when saved as
   ODF.
 - The lighter and darker versions of the colours of a theme are those of Office: those of tables and outlines were too pale or too dark.
+- **RustyImpress: the gradient of a mirrored shape is mirrored with it**, and one that does not turn with its shape stays still. Slides made
+  with PowerPoint's Designer showed marked edges. In ODP, gradients of turned or mirrored shapes go and come back as they are seen.
+- RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;
+  text that does not fit in its box goes out by the side opposite to where it is anchored; and links have the colour of the theme for
+  them, as in PowerPoint, unless they are given another one.
+- PDF: gradients that fade out have no dots or lines across them.
 - **Slides made with PowerPoint's Designer are seen with their background**: the shape it puts over the whole slide, filled with the
   background, was painted with the colour of its style. The same when saving them as ODP.
 - `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.

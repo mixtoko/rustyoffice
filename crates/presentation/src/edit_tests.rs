@@ -192,6 +192,26 @@ fn links_set_read_and_removed() {
 }
 
 #[test]
+fn a_link_takes_the_colour_it_is_given() {
+    use crate::text_edit::TextFormat;
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, end) = e.write(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
+    let c = e.link(0, f, c, P0, end, Some(&crate::ClickAction::Web("https://example.org".into()))).unwrap();
+    let ink = |e: &mut Editor| reread(e.bytes().unwrap()).pages[0].commands.iter().find_map(|c| if let Command::Text { color, .. } = c { Some(*color) } else { None }).unwrap();
+    let theirs = ink(&mut e);
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(Some(0x00AA00))).unwrap();
+    assert_eq!(ink(&mut e), 0x00AA00);
+    // Another colour does not say it twice, and it stays when the link goes somewhere else.
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(Some(0xAA0000))).unwrap();
+    e.link(0, f, c, P0, end, Some(&crate::ClickAction::Web("https://example.org/b".into()))).unwrap();
+    let x = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert_eq!((ink(&mut e), x.matches("hlinkClr").count()), (0xAA0000, x.matches("<a:hlinkClick").count()));
+    e.format_value(0, f, c, P0, end, &TextFormat::Color(None)).unwrap();
+    assert!(ink(&mut e) == theirs && !part(&e.bytes().unwrap(), "ppt/slides/slide1.xml").contains("extLst><a:ext uri=\"{A12"));
+}
+
+#[test]
 fn image_and_table() {
     let mut e = Editor::blank();
     // 1×1 PNG.
