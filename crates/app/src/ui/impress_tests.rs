@@ -97,7 +97,7 @@ fn shapes_move_resize_copy_and_delete() {
     let c0 = b.vl().shape(id).unwrap().bbox;
     b.press_key(Key::Right, false, false);
     let c1 = b.vl().shape(id).unwrap().bbox;
-    assert!((c1[0] - c0[0] - 7.2).abs() < 0.1 && c1[1] == c0[1]);
+    assert!((c1[0] - c0[0] - 72. / 25.4).abs() < 0.1 && c1[1] == c0[1]);
     // Dragging, at screen scale.
     let p = b.center_of(id);
     let k = b.vl().position.k;

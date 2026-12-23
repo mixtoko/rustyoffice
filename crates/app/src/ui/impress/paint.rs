@@ -293,9 +293,9 @@ impl SlidesView {
         }
         match self.gesture {
             Gesture::Size { bbox, id, .. } => {
-                let fv = self.shape(id);
+                let now = ShapeView { bbox, rotation: self.shape(id).map_or(0., |f| f.rotation), ..Default::default() };
                 let [x, y, w, h] = bbox;
-                let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.to_screen(fv, *p)).collect();
+                let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.to_screen(Some(&now), *p)).collect();
                 for k in 0..4 {
                     line(o, c[k], c[(k + 1) % 4], t.accent, Dash::Dashed);
                 }

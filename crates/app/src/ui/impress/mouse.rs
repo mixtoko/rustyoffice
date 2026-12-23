@@ -4,10 +4,14 @@ use super::*;
 
 /// The rotation handle, after the eight sizing ones.
 pub(super) const ROTATION_HANDLE: u8 = 8;
-/// Arrow key step, in points: 0.1 inch, or one point with Ctrl or Alt.
-const STEP: f32 = 7.2;
+/// A millimetre, in points: what an arrow key moves; with Shift, ten.
+pub(super) const STEP: f32 = 72. / 25.4;
 
 impl SlidesView {
+    /// Whether a corner of a shape keeps its proportions without Shift, as those of a picture do.
+    fn keeps_ratio(&self, id: u32, handle: u8) -> bool {
+        handle % 2 == 0 && self.shape(id).is_some_and(|f| f.look.keep_ratio)
+    }
     pub(in crate::ui) fn to_slide(&self, x: f32, y: f32) -> (f32, f32) {
         let s = self.position;
         ((x - s.ox) / s.k, (y - s.oy) / s.k)
@@ -31,11 +35,6 @@ impl SlidesView {
         let s = self.position;
         let q = y - s.panel[1] - 10. + self.scroll_off + s.step / 2.;
         ((q / s.step).floor().max(0.) as usize).min(self.num())
-    }
-    /// Topmost shape under a point of the slide.
-    pub(in crate::ui) fn shape_at(&self, sx: f32, sy: f32) -> Option<u32> {
-        let tol = 4. / self.position.k.max(0.01);
-        self.shapes().iter().rev().find(|f| over(f, sx, sy, tol)).map(|f| f.id)
     }
     /// Handle of the selection under the mouse.
     pub(in crate::ui) fn handle_at(&self, x: f32, y: f32) -> Option<(u32, u8)> {
@@ -154,7 +153,7 @@ pub(super) fn over(f: &ShapeView, sx: f32, sy: f32, tol: f32) -> bool {
     let t = if f.line { tol * 1.5 } else { tol };
     x >= a - t && x <= a + w + t && y >= b - t && y <= b + h + t
 }
-/// New box when dragging a handle. With Shift, the corners keep the aspect ratio.
+/// New box when dragging a handle. With Shift it keeps the aspect ratio.
 pub(super) fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -> [f32; 4] {
     let [mut x0, mut y0, w, h] = c;
     let (mut x1, mut y1) = (x0 + w, y0 + h);
@@ -171,7 +170,16 @@ pub(super) fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -
     if bottom {
         y1 += d.1;
     }
-    if shift && handle % 2 == 0 && w > 0. && h > 0. {
+    if shift && handle % 2 == 1 && w > 0. && h > 0. {
+        // From a side, the other two grow evenly.
+        if up || bottom {
+            let more = ((y1 - y0).abs() / h - 1.) * w / 2.;
+            (x0, x1) = (x0 - more, x1 + more);
+        } else {
+            let more = ((x1 - x0).abs() / w - 1.) * h / 2.;
+            (y0, y1) = (y0 - more, y1 + more);
+        }
+    } else if shift && w > 0. && h > 0. {
         let (nw, nh) = ((x1 - x0).abs(), (y1 - y0).abs());
         let k = (nw / w).max(nh / h);
         let (nw, nh) = (w * k, h * k);
@@ -339,7 +347,9 @@ impl App {
                 return None;
             }
             v.leave_text();
+            self.drop_empty_box();
         }
+        let (v, _) = self.slides_view()?;
         if v.extra.beside.is_some() {
             self.put_beside((sx, sy));
             return None;
@@ -360,8 +370,8 @@ impl App {
             }
             let c = v.shape(id).map_or([0.; 4], |f| f.bbox);
             // Pictures and what is set so keep their proportions; Shift does the opposite.
-            let keep = v.shape(id).is_some_and(|f| f.look.keep_ratio);
-            v.gesture = Gesture::Size { id, handle, bbox0: c, bbox: c, from: (sx, sy), shift: m.shift != keep };
+            let keep = v.keeps_ratio(id, handle);
+            v.gesture = Gesture::Size { id, handle, bbox0: c, bbox: c, from: (sx, sy), shift: m.shift != keep, flip: (false, false) };
             return None;
         }
         if let Some(g) = v.guide_grab(x, y).filter(|g| matches!(g, Gesture::Guide { k: None, .. }) || v.shape_at(sx, sy).is_none()) {
@@ -372,16 +382,17 @@ impl App {
             return None;
         }
         let (v, _) = self.slides_view()?;
-        match v.shape_at(sx, sy) {
+        // With Alt, the one behind the chosen one; after the last, the first again.
+        let behind = v.sel.first().copied().filter(|_| m.alt && v.sel.len() == 1).filter(|id| v.shape(*id).is_some_and(|f| over(f, sx, sy, 2.)));
+        match behind.and_then(|id| v.shape_below(sx, sy, Some(id))).or_else(|| v.shape_at(sx, sy)) {
             Some(id) => {
                 if m.shift {
-                    match v.sel.iter().position(|x| *x == id) {
-                        Some(k) => {
-                            v.sel.remove(k);
-                        }
-                        None => v.sel.push(id),
+                    // One already chosen is left out when it is let go without having been moved.
+                    v.extra.unpick = v.sel.contains(&id).then_some(id);
+                    if v.extra.unpick.is_none() {
+                        v.sel.push(id);
                     }
-                    v.gesture = Gesture::Nothing;
+                    v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: true, write: None };
                     return None;
                 }
                 let f = v.shape(id)?;
@@ -402,14 +413,17 @@ impl App {
                     return None;
                 }
                 // The label of a line is typed or asked for with a double click.
-                let write = (already && f.text.is_some() && !f.line).then_some(id);
+                let write = (already && f.text.is_some() && !f.line && v.on_letters(f, (sx, sy))).then_some(id);
                 if !v.sel.contains(&id) {
                     v.sel = vec![id];
                 }
                 v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: false, write };
             }
             None => {
-                v.sel.clear();
+                // With Shift, what the frame takes is added to what was chosen.
+                if !m.shift {
+                    v.sel.clear();
+                }
                 v.gesture = Gesture::Frame { from: (sx, sy), until: (sx, sy) };
             }
         }
@@ -440,9 +454,15 @@ impl App {
                 Cursor::Hand
             }
             Gesture::Size { id, handle, bbox0, from, .. } => {
-                let shift = v.extra.mods.shift != v.shape(id).is_some_and(|f| f.look.keep_ratio);
-                let bbox = v.snap_box(transform::resized(bbox0, handle, (sx - from.0, sy - from.1), shift, v.extra.mods.alt), handle);
-                v.gesture = Gesture::Size { id, handle, bbox0, bbox, from, shift };
+                let shift = v.extra.mods.shift != v.keeps_ratio(id, handle);
+                let (d, alt) = ((sx - from.0, sy - from.1), v.extra.mods.alt);
+                let turned = v.shape(id).filter(|f| f.rotation != 0.);
+                let bbox = match turned {
+                    Some(f) => hit::resized_turned(f, bbox0, handle, d, shift, alt),
+                    None => v.snap_box(transform::resized(bbox0, handle, d, shift, alt), handle),
+                };
+                let flip = v.shape(id).map_or((false, false), |f| hit::crossed(f, bbox0, handle, d, alt));
+                v.gesture = Gesture::Size { id, handle, bbox0, bbox, from, shift, flip };
                 Cursor::Crosshair
             }
             Gesture::Frame { from, .. } => {
@@ -512,7 +532,9 @@ impl App {
     pub(in crate::ui) fn slides_release(&mut self, _x: f32, _y: f32) -> Option<WindowCommand> {
         let (v, _) = self.slides_view()?;
         let g = std::mem::take(&mut v.gesture);
+        let unpick = v.extra.unpick.take();
         match g {
+            Gesture::Move { d: (0., 0.), .. } if unpick.is_some() => v.sel.retain(|id| Some(*id) != unpick),
             Gesture::Move { d: (0., 0.), write: Some(id), from, .. } => {
                 // Second click on a selected shape: the cursor goes where it was clicked.
                 let pos = v.pos_at(id, from.0, from.1);
@@ -527,13 +549,17 @@ impl App {
                 let bbox = v.shape(id).map_or([0.; 4], |f| f.bbox);
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.rotate_shapes(v.current, &[(id, bbox, g)]));
             }
-            Gesture::Size { id, bbox, bbox0, .. } if bbox != bbox0 => {
-                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_boxes(v.current, &[(id, bbox)]));
-            }
+            Gesture::Size { id, bbox, bbox0, flip, .. } if bbox != bbox0 => self.size_release(id, bbox, flip),
             Gesture::Frame { from, until } => {
                 let (x0, y0, x1, y1) = (from.0.min(until.0), from.1.min(until.1), from.0.max(until.0), from.1.max(until.1));
                 if x1 - x0 > 2. || y1 - y0 > 2. {
-                    v.sel = v.shapes().iter().filter(|f| f.bbox[0] >= x0 && f.bbox[1] >= y0 && f.bbox[0] + f.bbox[2] <= x1 && f.bbox[1] + f.bbox[3] <= y1).map(|f| f.id).collect();
+                    // What is seen of a turned one, not the box it would have.
+                    let inside = |f: &ShapeView| {
+                        let [x, y, w, h] = transform::extent(f.bbox, f.rotation);
+                        x >= x0 && y >= y0 && x + w <= x1 && y + h <= y1
+                    };
+                    let taken: Vec<u32> = v.shapes().iter().filter(|f| inside(f) && !v.sel.contains(&f.id)).map(|f| f.id).collect();
+                    v.sel.extend(taken);
                 }
             }
             Gesture::Mini { a, moved: true, .. } if v.picked().len() > 1 => {
@@ -664,7 +690,8 @@ impl App {
             return self.text_key(k, m, text);
         }
         if !v.sel.is_empty() {
-            let step = if m.ctrl || m.alt { 1. } else { STEP };
+            // With Alt, a dot of the screen; with Ctrl, a point.
+            let step = if m.alt { 1. / v.position.k.max(0.01) } else if m.ctrl { 1. } else if m.shift { 10. * STEP } else { STEP };
             let d = match k {
                 Key::Left => Some((-step, 0.)),
                 Key::Right => Some((step, 0.)),
@@ -876,6 +903,7 @@ impl App {
             Key::Esc => {
                 v.leave_text();
                 v.sel = vec![t.shape];
+                self.drop_empty_box();
             }
             Key::Backspace | Key::Delete => {
                 let (d, h) = if a != b {

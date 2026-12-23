@@ -57,6 +57,8 @@ fn only_a_box_that_grows_sideways_does_not_wrap() {
     let grows = boxed(r#" draw:auto-grow-width="true""#);
     assert!(part(&grows, "ppt/slides/slide1.xml").contains("wrap=\"none\""));
     assert!(part(&super::from_pptx(&grows).unwrap().bytes, "content.xml").contains("draw:auto-grow-width=\"true\""));
+    // From the side of its text, not from its middle.
+    assert!(part(&super::from_pptx(&grows).unwrap().bytes, "content.xml").contains("draw:textarea-horizontal-align=\"left\""));
 }
 
 #[test]
