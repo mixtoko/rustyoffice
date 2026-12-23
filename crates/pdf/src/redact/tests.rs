@@ -410,16 +410,27 @@ fn a_repeated_picture_under_it() {
     for (points, copies) in [(4, 60), (100_000, 1)] {
         let (p, o, _) = done(vec![tiled(points)], &[A], false);
         assert!(o.doubtful.is_empty(), "{points}");
-        let places: std::collections::HashSet<_> = p.commands.iter().filter_map(|c| match c {
-            Command::Figure(g) => match &g.fill {
-                Some(Paint::Image { m, .. }) => Some(m.map(f32::to_bits)),
-                Some(Paint::Tiled(_)) => panic!("not taken apart"),
-                _ => None,
-            },
-            _ => None,
-        }).collect();
-        // Those that are whole under the area are gone.
-        assert!(if copies == 1 { places.len() == 1 } else { places.len() > 20 && places.len() < copies }, "{points}: {}", places.len());
+        let (mut places, mut kept) = (std::collections::HashSet::new(), 0);
+        for c in &p.commands {
+            let Command::Figure(g) = c else { continue };
+            let (data, m) = match &g.fill {
+                Some(Paint::Image { data, clip: [0., 0., 0., 0.], m, .. }) => (data, m),
+                Some(Paint::Solid(0, _)) | None => continue,
+                f => panic!("{f:?}"),
+            };
+            places.insert(m.map(f32::to_bits));
+            let im = render::image_read::decode(data).unwrap().into_rgb8();
+            for (x, y, q) in im.enumerate_pixels() {
+                let (u, v) = ((x as f32 + 0.5) / im.width() as f32, (y as f32 + 0.5) / im.height() as f32);
+                let (x, y) = (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+                let under = x > A[0] && x < A[2] && y > A[1] && y < A[3];
+                assert!(!under || q.0 == [0; 3], "{points}: {q:?} at {x}, {y}");
+                kept += usize::from(q.0 == [200, 10, 10]);
+            }
+        }
+        // A copy that is whole under the area stays in its place, all black.
+        assert_eq!(places.len(), copies, "{points}");
+        assert!(kept > 500, "{points}: {kept}");
     }
 }
 #[test]
