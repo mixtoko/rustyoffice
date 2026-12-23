@@ -23,6 +23,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
+- **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.
+  With any doubt (another program's drawing, a script, a text that does not fit) it still does.
 - **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done
   in both, and what was different without a reason is now the same:
   - A shape is chosen by what it draws. A click inside one without fill, or by the empty corner of an oval, takes what is seen there
