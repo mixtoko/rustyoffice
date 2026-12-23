@@ -168,7 +168,7 @@ impl Content for EffectOptions {
         let mut names: Vec<String> = REPEATS.iter().map(|r| r.0.to_string()).collect();
         let k = REPEATS.iter().position(|r| r.1 == self.o.repeat).unwrap_or_else(|| {
             if let Repeat::Times(n) = self.o.repeat {
-                names.push(trf!("{} veces", format!("{}", n as f32 / 1000.).replace('.', ",")));
+                names.push(trf!("{} veces", crate::regional::decimal(format!("{}", n as f32 / 1000.))));
             }
             names.len() - 1
         });

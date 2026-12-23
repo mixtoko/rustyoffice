@@ -163,7 +163,8 @@ fn emu(n: &Node, k: &str) -> f32 {
 }
 
 fn compatible(b: &[u8]) -> bool {
-    b.starts_with(b"\x89PNG")
+    ooxml::stand_in::of(b).is_some() ||
+        b.starts_with(b"\x89PNG")
         || b.starts_with(&[0xFF, 0xD8, 0xFF])
         || b.starts_with(b"GIF8")
         || b.starts_with(b"BM")
@@ -676,7 +677,13 @@ impl DocReader<'_> {
         }
     }
 
+    /// A picture as its box says: turned or mirrored.
     fn pic(&mut self, n: &Node) -> Drawing {
+        let d = self.upright_pic(n);
+        let (turn, flip) = crate::art::placed(n.child("spPr"));
+        if turn == 0. && flip == (false, false) || matches!(d, Drawing::Stub(_)) { d } else { Drawing::Placed(Box::new(d), turn, flip) }
+    }
+    fn upright_pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
         let blip = f.and_then(|f| f.child("blip"));
         let svg = blip.and_then(ooxml::parts::svg_blip);
@@ -733,7 +740,7 @@ impl DocReader<'_> {
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
         let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
-        let art = sp.filter(|s| crate::art::needed(s, &t));
+        let art = sp.filter(|s| crate::art::needed(s, &t, style("lnRef").is_some()));
         let is_line = ooxml::shapes::is_line(geo);
         if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
@@ -784,7 +791,7 @@ impl DocReader<'_> {
                     _ => None,
                 })
             };
-            let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)));
+            let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)), style("lnRef").is_some());
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
             return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
@@ -978,7 +985,19 @@ impl DocReader<'_> {
         let col = |k: &str, d| s.attr(k).and_then(|c| ooxml::theme::hex(c.split(' ').next()?)).unwrap_or(d);
         if let Some(i) = s.child("imagedata") {
             if let Some(id) = i.rel("id") {
-                return Some(crate::watermark::washed_vml(s, i, self.image(id)));
+                let mut d = self.image(id);
+                if let Drawing::Image { clip, .. } = &mut d {
+                    for (c, k) in clip.iter_mut().zip(["cropleft", "croptop", "cropright", "cropbottom"]) {
+                        let v = i.attr(k).and_then(|v| v.strip_suffix('f').map_or_else(|| v.parse().ok(), |v| v.parse::<f32>().ok().map(|v| v / 65_536.)));
+                        *c = v.filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 0.95);
+                    }
+                    // Around those of the objects, a line.
+                    if embedded && matches!(s.attr("stroked"), Some("t" | "true")) {
+                        let g = VmlStyle(HashMap::from([("w", s.attr("strokeweight").unwrap_or("0.75pt"))])).length("w").unwrap_or(0.75).clamp(0.25, 50.);
+                        return Some(Drawing::Figure { geometry: "rect".into(), background: None, border: Some((g, col("strokecolor", 0))), inside: Some(Box::new(d)) });
+                    }
+                }
+                return Some(crate::watermark::washed_vml(s, i, d));
             }
         }
         if let Some(t) = s.find("txbxContent") {
@@ -1456,6 +1475,24 @@ fn set(v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent) {
     v.push(Run { prop: p.clone(), content: c });
 }
 
+/// The line of a separator of notes that is not the usual one: a border, or nothing at all.
+fn line_of_notes(separator: &Node, body: &Node) -> Option<NoteLine> {
+    let p = separator.child("p")?;
+    if p.find("separator").is_some() || p.find("t").is_some() || p.find("drawing").is_some() {
+        return None;
+    }
+    let pp = p.child("pPr");
+    let top = pp.and_then(|x| x.path(&["pBdr", "top"])).filter(|b| !matches!(b.attr("val"), None | Some("nil" | "none")));
+    let Some(top) = top else { return Some(NoteLine::NONE) };
+    let sect = body.children.iter().find_map(|x| if x.is("sectPr") { Some(x) } else { x.path(&["pPr", "sectPr"]) });
+    let of = |k: &str, a: &str| sect.and_then(|s| twips(s.child(k)?, a));
+    let text = of("pgSz", "w").unwrap_or(595.3) - of("pgMar", "left").unwrap_or(72.) - of("pgMar", "right").unwrap_or(72.);
+    let ind = |a: &str, b: &str| pp.and_then(|x| x.child("ind")).and_then(|i| twips(i, a).or(twips(i, b))).unwrap_or(0.);
+    let thickness = top.num::<f32>("sz").map_or(0.5, |v| v / 8.);
+    let color = top.attr("color").and_then(ooxml::theme::hex).unwrap_or(0);
+    Some(NoteLine::between(ind("left", "start"), ind("right", "end"), text, thickness, color))
+}
+
 /// More comments than these on the same word are not shown: they stay in the file.
 const MAX_AT_POINT: usize = 200;
 /// How many pieces back the word of a comment is looked for.
@@ -1586,7 +1623,7 @@ impl Document {
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
-        let mut note_gap = None;
+        let (mut note_gap, mut note_line) = (None, None);
         let mut notes_rels = [Default::default(), Default::default()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
@@ -1594,6 +1631,7 @@ impl Document {
             if i == 0 {
                 let separator = x.children.iter().find(|k| k.attr("type") == Some("separator"));
                 let spacing = separator.and_then(|k| k.path(&["p", "pPr", "spacing"])).filter(|s| s.attr("lineRule") == Some("exact"));
+                note_line = separator.and_then(|k| line_of_notes(k, &body));
                 note_gap = spacing.and_then(|s| twips(s, "line")).filter(|g| (0.0..=200.).contains(g));
             }
             for k in x.children {
@@ -1675,6 +1713,7 @@ impl Document {
             shrink_spaces,
             endnotes_apart: setting("endnotesApart") == Some(1),
             note_gap,
+            note_line,
             note_rules,
             note_place,
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),

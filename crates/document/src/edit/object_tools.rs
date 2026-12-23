@@ -190,6 +190,7 @@ impl Editor {
 
 #[cfg(test)]
 mod tests {
+    use super::objects::{from_emu, ANCHOR_ORDER};
     use super::*;
 
     fn shapes(n: usize) -> (Editor, Vec<u32>) {
@@ -207,6 +208,51 @@ mod tests {
     }
     fn order(e: &Editor, id: u32) -> Vec<u32> {
         e.stack(id).unwrap().iter().map(|x| e.object_info(x.0).unwrap().fill.unwrap()).collect()
+    }
+    /// What `wp:effectExtent` says, in points and rounded, after making the shape 200 × 50.
+    fn effect_after(turn: &str, effect: &str) -> Option<[i32; 4]> {
+        let (mut e, v) = shapes(1);
+        let s = (e.start(), e.start());
+        e.object_size(s, v[0], 100., 50.).unwrap();
+        let read = |e: &Editor| {
+            let x = frame(e.tree.root.find(v[0]).unwrap()).unwrap().child("effectExtent").cloned()?;
+            Some(["l", "t", "r", "b"].map(|k| from_emu(&x, k).round() as i32))
+        };
+        let effect = (!effect.is_empty()).then(|| e.tree.from_text(effect));
+        let m = frame_mut(e.tree.root.find_mut(v[0]).unwrap()).unwrap();
+        m.remove("effectExtent");
+        if let Some(x) = effect {
+            insert(m, x, ANCHOR_ORDER);
+        }
+        figure_mut(m).and_then(sppr_mut).unwrap().child_mut("xfrm").unwrap().set_attr("rot", turn);
+        // What does not change its box does not touch it.
+        let had = read(&e);
+        e.object_fill(s, v[0], Some(7)).unwrap();
+        e.flip_object(s, v[0], false).unwrap();
+        assert_eq!(read(&e), had);
+        e.object_size(s, v[0], 200., 50.).unwrap();
+        let now = read(&e);
+        e.undo(false).unwrap();
+        assert_eq!(read(&e), had);
+        now
+    }
+    #[test]
+    fn what_sticks_out_of_a_turned_object_follows_its_size() {
+        let of = |v: [f32; 4]| format!("<wp:effectExtent l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", emu(v[0]), emu(v[1]), emu(v[2]), emu(v[3]));
+        // Standing: nothing sticks out of the box on its side; measured from the other, half of what is left.
+        assert_eq!(effect_after("5400000", ""), Some([0; 4]));
+        assert_eq!(effect_after("5400000", &of([0., 25., 0., 25.])), Some([0, 75, 0, 75]));
+        // Half a quarter: 177 across and down.
+        assert_eq!(effect_after("2700000", &of([28., 3., 28., 3.])), Some([63, 0, 63, 0]));
+        assert_eq!(effect_after("2700000", &of([3., 28., 3., 28.])), Some([0, 63, 0, 63]));
+        // The shadow it had stays.
+        assert_eq!(effect_after("1800000", &of([5.8, 21.7, 15.8, 31.7])), Some([0, 47, 10, 57]));
+        // One that is not turned is left as it is.
+        assert_eq!(effect_after("0", &of([1., 2., 3., 4.])), Some([1, 2, 3, 4]));
+        assert_eq!(effect_after("0", ""), None);
+        // Nonsense does not grow.
+        let v = effect_after("2700000", "<wp:effectExtent l=\"-99999999999\" t=\"1e30\" r=\"x\" b=\"NaN\"/>").unwrap();
+        assert!(v.iter().all(|x| (0..=600).contains(x)), "{v:?}");
     }
     #[test]
     fn one_over_another() {

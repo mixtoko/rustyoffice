@@ -616,6 +616,11 @@ impl App {
         o.extend(render::frame(xi, y, bw, 26., 1. / self.e, t.line));
         match &file {
             Some((a, _)) => self.clipped(o, a, xi + bw + 8., y + 13., wi - bw - 8., SIZE, t.text),
+            // Below the button if it does not fit beside it.
+            None if self.width("Excel, ODS o CSV", SIZE, false) > wi - bw - 8. => {
+                y += 26.;
+                self.clipped(o, "Excel, ODS o CSV", xi, y + 9., wi, SIZE, t.muted);
+            }
             None => self.clipped(o, "Excel, ODS o CSV", xi + bw + 8., y + 13., wi - bw - 8., SIZE, t.muted),
         }
         y += 30.;
@@ -631,8 +636,12 @@ impl App {
             (Some(d), _) => trf!("{} registros, {} elegidos", d.rows(), n_selected),
             (None, _) => "La primera fila da los nombres de los campos".to_string(),
         };
-        self.clipped(o, &state, xi, y + 9., wi, 13., t.muted);
-        y += 22.;
+        let lines = self.lines(crate::lang::tr(&state), wi, 13., 2);
+        for l in &lines {
+            self.raw_clipped(o, l, xi, y + 9., wi, 13., t.muted);
+            y += 16.;
+        }
+        y += 6.;
         let Some(d) = data.filter(|_| !loading) else {
             self.merge_footer(o, note, xi, wi, y0 + height, t);
             return;

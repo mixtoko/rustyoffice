@@ -6,6 +6,7 @@
 mod chart;
 pub mod macros;
 mod names;
+pub mod objects;
 pub mod sheets;
 pub mod slides;
 pub mod text;

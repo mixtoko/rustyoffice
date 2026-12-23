@@ -4,8 +4,9 @@ use crate::{Color, Command, Dash, Face, Figure, Paint};
 pub use pixels::{greyscale, rgb8, Canvas};
 use pixels::{argb, red, Glyph, Rect, Scaled};
 use ooxml::fast_hash::FastMap;
+use ooxml::stand_in;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Angle, Format, Transform, Vector};
 
@@ -27,13 +28,20 @@ pub struct Painter {
     usage: u64,
     /// For the text of metafiles; made when the first one is painted.
     fonts: Option<Box<crate::Fonts>>,
+    /// Of the letters with a line around, made when the first one is painted.
+    outlines: Option<Box<crate::letter_look::Outlines>>,
     /// Metafiles this one is inside of.
     depth: u8,
+    /// The pictures of embedded objects that have to be painted first are left for another time
+    /// (`ooxml::stand_in::soon`). Otherwise they are waited for.
+    pub later: bool,
+    /// Some were left: what was painted is not to be kept.
+    pub unfinished: bool,
 }
 
 /// Formats that can be shown.
 pub fn is_supported_image(b: &[u8]) -> bool {
-    image::guess_format(b).is_ok_and(|f| f.reading_enabled()) || crate::metafile::is_metafile(b)
+    image::guess_format(b).is_ok_and(|f| f.reading_enabled()) || stand_in::of(b).is_some() || crate::metafile::is_metafile(b)
 }
 /// Width, height and file extension of an image Word can open.
 pub fn image_size(b: &[u8]) -> Option<(u32, u32, &'static str)> {
@@ -150,12 +158,10 @@ impl Painter {
                     if t < 1. || outside {
                         continue;
                     }
-                    let (s, c) = rotation.to_radians().sin_cos();
-                    for g in &shape.glyphs {
-                        let (gx, gy) = (g.x * t, g.y * t);
-                        let px = x + gx * c - gy * s;
-                        let py = y - gx * s - gy * c;
-                        self.glyph(l, &shape.faces[g.face as usize], g.id, t, px, py, *color, *rotation);
+                    if shape.look.is_painted_plain() {
+                        self.letters(l, shape, (x, y), t, *color, *rotation);
+                    } else {
+                        self.dressed(l, shape, (x, y), t, *color, *rotation);
                     }
                 }
                 Command::Image { x, y, w, h, data, clip } => {
@@ -177,9 +183,34 @@ impl Painter {
         }
     }
 
+    fn letters(&mut self, l: &mut Canvas, shape: &crate::Shape, (x, y): (f32, f32), t: f32, color: Color, rotation: f32) {
+        let (s, c) = rotation.to_radians().sin_cos();
+        for g in &shape.glyphs {
+            let (gx, gy) = (g.x * t, g.y * t);
+            let px = x + gx * c - gy * s;
+            let py = y - gx * s - gy * c;
+            self.glyph(l, &shape.faces[g.face as usize], g.id, t, px, py, color, rotation, shape.look.stretch);
+        }
+    }
+    /// Hollow, with a shadow or in relief.
+    #[inline(never)]
+    fn dressed(&mut self, l: &mut Canvas, shape: &crate::Shape, (x, y): (f32, f32), t: f32, color: Color, rotation: f32) {
+        if let Some((d, under)) = shape.look.under(color) {
+            // It is seen however small the letters are.
+            let d = d.signum() * (d.abs() * t).max(1.);
+            self.letters(l, shape, (x + d, y + d), t, under, rotation);
+        }
+        self.letters(l, shape, (x, y), t, shape.look.inside(color), rotation);
+        let Some((color, thickness)) = shape.look.contour(color) else { return };
+        let stroke = crate::Stroke { thickness: thickness * t, color, alpha: 1., dash: crate::Dash::Solid, cap: Default::default(), join: Default::default() };
+        for contours in self.outlines.get_or_insert_with(Default::default).letters(shape, (x, y), t, rotation) {
+            self.figure(l, &Figure { contours, fill: None, stroke: Some(stroke) }, 1., 0., 0.);
+        }
+    }
+
     /// Draws a letter for the first time.
     #[inline(never)]
-    fn new_glyph(&mut self, c: &Face, k: GlyphKey, t: f32, rotation: f32) -> Glyph {
+    fn new_glyph(&mut self, c: &Face, k: GlyphKey, t: f32, rotation: f32, stretch: f32) -> Glyph {
         let (_, id, _, sub, _) = k;
         if self.bits.len() > MAX_GLYPHS {
             self.bits = Vec::new();
@@ -199,6 +230,10 @@ impl Painter {
         let mut tr = None;
         if c.fake_italic {
             tr = Some(Transform::skew(Angle::from_degrees(12.), Angle::from_degrees(0.)));
+        }
+        if stretch != 1. {
+            let g = Transform::scale(stretch, 1.);
+            tr = Some(tr.map_or(g, |s| s.then(&g)));
         }
         if rotation != 0. {
             let g = Transform::rotation(Angle::from_degrees(rotation));
@@ -225,7 +260,7 @@ impl Painter {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn glyph(&mut self, l: &mut Canvas, c: &Arc<Face>, id: u16, t: f32, x: f32, y: f32, color: Color, rotation: f32) {
+    fn glyph(&mut self, l: &mut Canvas, c: &Arc<Face>, id: u16, t: f32, x: f32, y: f32, color: Color, rotation: f32, stretch: f32) {
         if !(x.abs() < 1e6 && y.abs() < 1e6) || t > 2000. {
             return;
         }
@@ -235,10 +270,12 @@ impl Painter {
         } else {
             (x.round() as i32, 0)
         };
-        let k = (c.key, id, (t * 32.).round() as u32, sub, rotation as i16);
+        // Faces are numbered from one: the rest of the key says how wide, nothing for 1.
+        let wide = ((stretch.to_bits() ^ 1f32.to_bits()) as u64) << 32;
+        let k = (c.key ^ wide, id, (t * 32.).round() as u32, sub, rotation as i16);
         let m = match self.glyphs.get(&k) {
             Some(m) => *m,
-            None => self.new_glyph(c, k, t, rotation),
+            None => self.new_glyph(c, k, t, rotation, stretch),
         };
         if m.w > 0 {
             l.blend_mask(&m, &self.bits[m.begin..], fx + m.left, y.round() as i32 - m.up, color);
@@ -310,6 +347,19 @@ impl Painter {
     fn prepare(&mut self, d: &Arc<Vec<u8>>, w: i32, h: i32, r: [f32; 4], look: Filter) -> Option<&Scaled> {
         if w <= 0 || h <= 0 || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELS as i64 {
             return None;
+        }
+        if stand_in::of(d).is_some() {
+            let p = if self.later {
+                let Some(p) = stand_in::soon(d) else {
+                    self.unfinished = true;
+                    static NOTHING: LazyLock<Arc<Vec<u8>>> = LazyLock::new(|| Arc::new(stand_in::NO_PICTURE.to_vec()));
+                    return self.prepare(&NOTHING, w, h, [0.; 4], Filter::default());
+                };
+                p
+            } else {
+                stand_in::now(d)
+            };
+            return self.prepare(&p.filter(|p| stand_in::of(p).is_none())?, w, h, r, look);
         }
         self.usage += 1;
         let drawn = crate::metafile::is_metafile(d);
@@ -489,6 +539,33 @@ mod tests {
         assert_eq!([px[5] & 0xFFFFFF, px[15] & 0xFFFFFF, px[35] & 0xFFFFFF], [0xC86432, y, y]);
         assert!((px[25] & 255).abs_diff(152) < 3, "half of it over white: {:06x}", px[25]);
         assert_eq!(p.images.len(), 3, "the same ones serve the second time");
+    }
+    #[test]
+    fn what_stands_for_an_object_can_wait() {
+        const DATA: &[u8] = b"PK-the object";
+        let red = |b: &[u8], _| (b == DATA).then(|| crate::image_write::png(&[255, 0, 0].repeat(4), 2, 2, image::ExtendedColorType::Rgb8).unwrap());
+        stand_in::PAINT.get_or_init(|| red);
+        let mut q = ooxml::Package::new(&[("[Content_Types].xml", "<Types/>")]);
+        q.set("word/embeddings/a.xlsx", DATA.to_vec());
+        stand_in::open(1, &Arc::new(q.write().unwrap()), &|| false);
+        let d = Arc::new(stand_in::marked(b"VCLMTF", &stand_in::Key::new(stand_in::content(DATA), (10., 10.))));
+        let c = [Command::Image { x: 0., y: 0., w: 10., h: 10., data: d, clip: [0.; 4] }];
+        let mut px = vec![0xFFFFFFu32; 100];
+        let mut p = Painter { later: true, ..Painter::default() };
+        p.paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
+        assert!(p.unfinished);
+        // Other programs have to read it too.
+        let dot = image::load_from_memory(stand_in::NO_PICTURE).unwrap().to_rgba8();
+        assert_eq!((dot.dimensions(), dot.into_raw()), ((1, 1), vec![0; 4]));
+        assert_eq!(px.iter().map(|p| p & 0xFFFFFF).min(), Some(0xFFFFFF), "nothing, not even a cross");
+        // Whoever exports waits.
+        Painter::default().paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
+        assert_eq!(px[55] & 0xFFFFFF, 0xFF0000);
+        px.fill(0xFFFFFF);
+        p.unfinished = false;
+        p.paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
+        assert!(!p.unfinished && px[55] & 0xFFFFFF == 0xFF0000);
+        stand_in::close(1);
     }
 }
 

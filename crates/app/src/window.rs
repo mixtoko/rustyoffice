@@ -199,6 +199,9 @@ impl Screen for App {
         if let Some(r) = self.impress_cmd(s) {
             return r;
         }
+        if s.contains(" > ") {
+            return self.menus_order(s);
+        }
         if self.compare_cmd(s) {
             return None;
         }

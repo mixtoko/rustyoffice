@@ -79,6 +79,8 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
     let em = sender(&proxy, To::Window(1));
+    // Before the first window, which paints them later only if it will be told.
+    crate::embedded::wake_with(sender(&proxy, To::Last));
     let app = create(em.clone(), dark.unwrap_or(false));
     let outside = sender(&proxy, To::Last);
     listen(outside.clone());
@@ -299,6 +301,9 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
     }
     fn user_event(&mut self, e: &ActiveEventLoop, s: Sent) {
         // The dictionaries are of all the windows.
+        if let Event::Painted = s.event {
+            return self.frames.iter_mut().for_each(|f| f.user_event(e, Event::Painted));
+        }
         if let Event::Spelling = s.event {
             return self.frames.iter_mut().for_each(|f| f.user_event(e, Event::Spelling));
         }

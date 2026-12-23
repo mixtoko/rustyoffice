@@ -128,7 +128,7 @@ impl Tiles {
 
 #[cfg(test)]
 mod tests {
-    use super::super::imposition::{Comments, Content, Source, A4};
+    use super::super::imposition::{Comments, Content, Source, sheet};
     use super::super::sheets::{Composed, Sheets};
     use super::*;
     use layout::PageList;
@@ -150,19 +150,19 @@ mod tests {
     fn shares_out_and_repeats_the_strip() {
         let mut f = Fonts::default();
         let p = page(0., 0.);
-        let t = Tiles::new(Poster { wide: 3, overlap: 10, marks: true }, A4, [(p.width, p.height)].into_iter());
+        let t = Tiles::new(Poster { wide: 3, overlap: 10, marks: true }, sheet(), [(p.width, p.height)].into_iter());
         // Three across: the picture ends on the third sheet, or right at its end.
         let ((w, _), (sx, sy)) = t.piece();
         let end = t.grids[0].scale * p.width;
         assert!(end > sx + w && end < 2. * sx + w + 0.01);
         // The proportions of a sheet of paper turn into as many down as across.
-        for paper in [A4, (A4.1, A4.0)] {
+        for paper in [sheet(), (sheet().1, sheet().0)] {
             for wide in 2..=4 {
                 assert_eq!(Tiles::new(Poster { wide, overlap: 10, marks: true }, paper, [paper].into_iter()).count(), wide as usize * wide as usize);
             }
         }
         // One long and narrow is not made smaller for that.
-        let long = Tiles::new(Poster { wide: 2, overlap: 0, marks: false }, A4, [(1000., 300.)].into_iter());
+        let long = Tiles::new(Poster { wide: 2, overlap: 0, marks: false }, sheet(), [(1000., 300.)].into_iter());
         assert_eq!((long.grids[0].cols, long.grids[0].rows), (2, 1));
         assert_eq!((t.grids[0].cols, t.count()), (3, 3 * t.grids[0].rows));
         // What is in the strip is on both sheets, and one step further on the first.
@@ -178,7 +178,7 @@ mod tests {
     }
     #[test]
     fn at_its_size_and_never_without_end() {
-        let one = |poster, p| Tiles::new(poster, A4, [p].into_iter()).count();
+        let one = |poster, p| Tiles::new(poster, sheet(), [p].into_iter()).count();
         let real = Poster { wide: 0, overlap: 0, marks: false };
         // What fits in a sheet takes one, and an A2 with its margins, nine.
         assert_eq!((one(real, (500., 700.)), one(real, (1190.6, 1683.8))), (1, 9));

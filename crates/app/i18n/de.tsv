@@ -14,6 +14,7 @@ Nuevo texto	Neues Dokument
 Presentaciones	Präsentationen
 Procesador de textos	Textverarbeitung
 Textos	Textdokumente
+contenido::Textos	Texte
 Abrir…	Öffnen…
 Aquí saldrán los documentos que abras	Hier erscheinen die Dokumente, die Sie öffnen
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Diese Datei ist nicht mehr vorhanden: Entfernen Sie sie mit × aus der Liste
@@ -4448,6 +4449,8 @@ Título y objetos	Titel und Inhalt
 Encabezado de sección	Abschnittsüberschrift
 Dos objetos	Zwei Inhalte
 Solo el título	Nur Titel
+Este objeto está en un formato antiguo: {}	Dieses Objekt hat ein altes Format: {}
+Si lo cambias y lo guardas, el documento se quedará con un {}.	Wenn Sie es ändern und speichern, behält das Dokument es als {}.
 A pantalla completa	Im Vollbild
 Al abrirlo	Beim Öffnen
 De dos en dos	Je zwei nebeneinander
@@ -4611,4 +4614,46 @@ Comillas y excepciones	Anführungszeichen und Ausnahmen
 Las del idioma ({} {})	Die der Sprache ({} {})
 Palabras con DOs MAyúsculas	Wörter mit ZWei GRoßbuchstaben
 Seguido de	Gefolgt von
+Anchura (%)	Breite (%)
+Relieve	Relief
+Realzado	Erhaben
+Grabado	Vertieft
+La anchura de las letras va del 1 al 600 %	Die Breite der Zeichen liegt zwischen 1 und 600 %
+Línea de las notas al pie…	Fußnotenlinie…
+Línea de las notas al pie	Fußnotenlinie
+Largo (% del texto)	Länge (% des Textes)
+El largo de la línea va del 1 al 100 %	Die Länge der Linie liegt zwischen 1 und 100 %
+El grosor de la línea va de 0,25 a 12 pt	Die Stärke der Linie liegt zwischen 0,25 und 12 pt
+Signo delante del número	Zeichen vor der Nummer
+Signo detrás del número	Zeichen nach der Nummer
+Los signos se escriben en cada nota: pon antes una	Die Zeichen stehen in jeder Fußnote: Fügen Sie zuerst eine ein
+Línea entre párrafos iguales	Linie zwischen gleichen Absätzen
+Separación del texto (pt)	Abstand zum Text (pt)
+Parte {}	Teil {}
+Todo el párrafo	Ganzer Absatz
+Separación entre las partes	Trennzeichen zwischen den Teilen
+El primer párrafo es el encabezado	Der erste Absatz ist die Überschrift
+Barra vertical	Senkrechter Strich
+     Línea de las notas al pie…	     Fußnotenlinie…
+está vacía	ist leer
+no está vacía	ist nicht leer
+Cifras enteras como mínimo	Mindestanzahl Ganzzahlstellen
+Contable	Buchhaltung
+Contable doble	Buchhaltung doppelt
+Ft	Ft
+Los que ya usa el libro	In der Mappe bereits verwendet
+Muy fino	Haarlinie
+Raya y dos puntos	Strich-Punkt-Punkt
+Rayas gruesas	Dicke Striche
+Raya y punto gruesos	Dicker Strich-Punkt
+Raya y dos puntos gruesos	Dicker Strich-Punkt-Punkt
+Raya y punto inclinados	Schräger Strich-Punkt
+Celdas enteras	Ganze Zellen
+En las fórmulas	In Formeln
+Celdas enteras o en las fórmulas	Ganze Zellen oder in Formeln
 relleno::Patrón	Muster
+Palabras parecidas (Alt+P)	Ähnliche Wörter (Alt+P)
+El orden nuevo no queda en el registro de cambios.	Die neue Reihenfolge wird nicht als Änderung aufgezeichnet.
+Encabezado y pie	Kopf- und Fußzeile
+Encuadernación	Bindung
+Márgenes	Seitenränder

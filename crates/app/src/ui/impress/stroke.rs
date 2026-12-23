@@ -449,7 +449,7 @@ impl App {
                 self.open_shape_gallery(group);
             }
             OpD::WidthMenu => {
-                let mut v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Width(k as u8)))).collect());
+                let mut v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", crate::regional::decimal(g.to_string())), od(OpD::Width(k as u8)))).collect());
                 v.extend([rule(), op("Línea…", "", od(OpD::Tool(draw_cmds::DrawCmd::LineDialog)))]);
                 self.menu_op(Op::Drawing(d), v);
             }
@@ -809,7 +809,7 @@ impl App {
             D("S", e.underline, Action::Underline),
             I(Icon::Char(e.color), Action::MenuColor(false)),
             L(e.font.clone(), 96., Action::FontsMenu),
-            L(if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() }, 44., Action::MenuSize),
+            L(if e.size > 0. { crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)) } else { String::new() }, 44., Action::MenuSize),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
         ]);
         v.extend(TAIL.iter().map(|a| match a {

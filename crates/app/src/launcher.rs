@@ -292,10 +292,22 @@ impl Launcher {
         self.clamp_scroll();
         if self.list.is_empty() {
             let s = "Aquí saldrán los documentos que abras";
-            // Smaller if it does not fit, in the narrowest window.
-            let a = self.width(s, 15.);
-            let size = 15. * ((w - 24.) / a).min(1.);
-            self.label(o, s, x0 + (w - a * size / 15.) / 2., LIST_TOP + self.list_height / 2. - 10., size, t.muted, false);
+            // In several lines if it does not fit, in the narrowest window.
+            let mut lines = vec![String::new()];
+            for word in crate::lang::tr(s).split_whitespace() {
+                let last = lines.last_mut().unwrap();
+                let longer = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
+                if !last.is_empty() && self.width(&longer, 15.) > w - 24. {
+                    lines.push(word.to_string());
+                } else {
+                    *last = longer;
+                }
+            }
+            let y = LIST_TOP + self.list_height / 2. - 10. - (lines.len() - 1) as f32 * 11.;
+            for (i, line) in lines.iter().enumerate() {
+                let a = self.width(line, 15.);
+                self.label(o, line, x0 + (w - a) / 2., y + i as f32 * 22., 15., t.muted, false);
+            }
             return;
         }
         o.push(Command::Clip { x: x0, y: LIST_TOP, w, h: self.list_height });

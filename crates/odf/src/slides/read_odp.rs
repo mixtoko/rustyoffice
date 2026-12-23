@@ -34,6 +34,7 @@ struct Odp<'a, 'b> {
     author: Option<String>,
     zip: RefCell<&'a mut Zip<'b>>,
     charts: RefCell<crate::chart::Budget>,
+    objects_inside: RefCell<crate::objects::Objects>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
     ids: RefCell<HashMap<String, u32>>,
     /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
@@ -83,7 +84,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -940,7 +941,14 @@ impl<'a, 'b> Odp<'a, 'b> {
         };
         match &*e.n {
             "draw:frame" => {
-                let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
+                let inside = e.child("draw:object").or_else(|| e.child("draw:object-ole")).and_then(|x| x.attr("xlink:href"));
+                let document = inside.is_some_and(|h| self.objects_inside.borrow_mut().is_document(h, &mut |p| self.zip.borrow_mut().read(p)));
+                let chart = if document { None } else { super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut()) };
+                let has_object = chart.is_none() && (e.child("draw:object").is_some() || e.child("draw:object-ole").is_some());
+                let object = inside.filter(|_| has_object).and_then(|h| {
+                    let mut z = self.zip.borrow_mut();
+                    self.objects_inside.borrow_mut().at(h, &mut |p| z.read(p))
+                });
                 if let Some(tb) = e.child("draw:text-box") {
                     with_text(&mut f, tb);
                     // `fo:wrap-option` is for shapes: a box wraps unless it grows sideways.
@@ -963,10 +971,21 @@ impl<'a, 'b> Odp<'a, 'b> {
                         p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
                         return None;
                     };
-                    if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() {
-                        p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
-                    }
+                    let size = (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.);
+                    // LibreOffice names them after the object.
+                    let stand = has_object.then(|| self.zip.borrow_mut().stand(&h));
+                    let key = object.as_ref().filter(|_| stand.is_some_and(|s| s.nothing)).map(|o| o.key(size));
+                    let marked = key.is_some();
+                    let h = key.map_or(h.clone(), |k| self.zip.borrow_mut().of_object(&k, Some(&h)));
                     let m = p.middle(&h);
+                    if let Some(s) = stand.filter(|_| !marked && !h.contains('.')) {
+                        p.media[m].ext = s.ext.unwrap_or("png").into();
+                    }
+                    match object {
+                        Some(o) => p.set_object(&mut f, o),
+                        None if has_object => drop(p.warnings.insert("los objetos incrustados se convierten en imágenes".into())),
+                        None => {}
+                    }
                     // A video or sound: LibreOffice's plugin next to its poster frame.
                     if let Some((x, c)) = e.child("draw:plugin").and_then(|x| Some((x, internal_part(x.attr("xlink:href")?, &self.zip.borrow().names)?))) {
                         let middle = p.middle(&c);
@@ -982,6 +1001,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.fill = f.fill.filter(|r| *r != Fill::Nothing);
                         f.line = f.line.filter(|l| l.color.is_some());
                     }
+                } else if let Some(o) = object {
+                    let k = o.key((f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.));
+                    let h = self.zip.borrow_mut().of_object(&k, None);
+                    f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
+                    p.set_object(&mut f, o);
                 } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {
                     p.warnings.insert("los objetos y vídeos sin imagen de muestra no se convierten".into());
                     return None;

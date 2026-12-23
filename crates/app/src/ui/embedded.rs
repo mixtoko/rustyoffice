@@ -15,7 +15,24 @@ pub(in crate::ui) enum Op {
     New(Kind),
     File,
     Open,
+    /// The same with one in an old format, once it was said what happens to it.
+    OpenOld,
     Copy,
+}
+/// What an object has inside, with the name to save it as.
+pub(in crate::ui) struct Copy {
+    name: String,
+    bytes: Vec<u8>,
+    /// Its tab and why it could not be put back, if it is nowhere else: it waits again when it
+    /// is not saved.
+    lost: Option<(u64, String)>,
+}
+/// What was saved in an object and could not be put back: the tab, and why.
+pub(in crate::ui) struct Lost {
+    tab: u64,
+    why: String,
+    name: String,
+    bytes: Vec<u8>,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Place {
@@ -70,13 +87,14 @@ impl App {
             Op::New(k) => {
                 let r = embedded::blank(k).and_then(|(b, f)| self.put_object(b, &f));
                 match r {
-                    Ok(()) => return self.open_object(),
+                    Ok(()) => return self.open_object(false),
                     Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
                 }
             }
             Op::File if self.can_edit() => return Some(WindowCommand::Files(self.tabs.get(self.current)?.id, FilesFor::Object)),
             Op::File => {}
-            Op::Open => return self.open_object(),
+            Op::Open => return self.open_object(false),
+            Op::OpenOld => return self.open_object(true),
             Op::Copy => return self.object_copy(),
         }
         None
@@ -92,6 +110,13 @@ impl App {
             return Err("no se puede editar".into());
         }
         let l = embedded::look(&b, f, None, &mut self.fonts)?;
+        self.put_look(b, f, l)
+    }
+    /// The same when it is known how it is seen.
+    pub(super) fn put_look(&mut self, b: Vec<u8>, f: &Format, l: embedded::Look) -> Result<(), String> {
+        if !self.can_edit() {
+            return Err("no se puede editar".into());
+        }
         let done = match self.view() {
             Some(View::Word(_)) => {
                 let before = self.word_objects();
@@ -142,7 +167,7 @@ impl App {
             return false;
         }
         self.dnd = Drag::No;
-        self.open_object();
+        self.open_object(false);
         true
     }
     /// What the object of a tab says and has.
@@ -159,7 +184,7 @@ impl App {
             _ => None,
         }
     }
-    fn open_object(&mut self) -> Option<WindowCommand> {
+    fn open_object(&mut self, told: bool) -> Option<WindowCommand> {
         if !self.can_edit() {
             return None;
         }
@@ -186,7 +211,17 @@ impl App {
             return None;
         }
         match content(data) {
-            Inside::Document(b, f) => {
+            Inside::Old { ext, format, warnings, .. } if !told => {
+                let mut detail = trf!("Si lo cambias y lo guardas, el documento se quedará con un {}.", format.ext.to_uppercase());
+                for w in warnings.iter().take(6) {
+                    detail.push('\n');
+                    detail.push_str(&crate::lang::message(w));
+                }
+                let copy = ("Guardar una copia…", Action::Shared(shared::Cmd::Object(Op::Copy)));
+                let buttons = vec![("Abrir", Action::Shared(shared::Cmd::Object(Op::OpenOld))), copy, ("Cancelar", Action::Cancelled)];
+                self.prompt = Some(Prompt { de: Some(id), text: trf!("Este objeto está en un formato antiguo: {}", ext.to_uppercase()), detail, buttons });
+            }
+            Inside::Document(b, f) | Inside::Old { document: b, format: f, .. } => {
                 let size = embedded::look(&b, &f, None, &mut self.fonts).map(|l| l.size).unwrap_or_default();
                 match embedded::leave(&b, &f, &title, self.suite.component) {
                     Ok(path) => {
@@ -238,27 +273,43 @@ impl App {
         };
         let (name, bytes) = match content(data) {
             Inside::Document(b, f) => (format!("{}.{}", crate::lang::tr("Objeto"), f.ext), b),
+            Inside::Old { ext, bytes, .. } => (format!("{}.{ext}", crate::lang::tr("Objeto")), bytes),
             Inside::File { name, bytes } => (name, bytes),
         };
-        self.ask_object_copy(id, name, bytes)
+        self.ask_object_copy(id, Copy { name, bytes, lost: None })
     }
-    fn ask_object_copy(&mut self, id: u64, name: String, bytes: Vec<u8>) -> Option<WindowCommand> {
+    fn ask_object_copy(&mut self, id: u64, c: Copy) -> Option<WindowCommand> {
         let folder = self.tabs.iter().find(|p| p.id == id).and_then(|p| p.path.parent()).filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        self.shared.object = Some((name.clone(), bytes));
+        self.let_object_go();
+        let name = c.name.clone();
+        self.shared.object = Some(c);
         Some(WindowCommand::SaveAs { id, name, folder, pdf: false, purpose: SavePurpose::Object })
     }
+    /// The copy is not going to be saved.
+    pub(in crate::ui) fn let_object_go(&mut self) {
+        if let Some(Copy { name, bytes, lost: Some((tab, why)) }) = self.shared.object.take() {
+            self.shared.lost.push_front(Lost { tab, why, name, bytes });
+        }
+    }
     pub(in crate::ui) fn save_object_copy(&mut self, id: u64, path: PathBuf) {
-        let Some((name, b)) = self.shared.object.take() else { return };
+        let Some(c) = &self.shared.object else { return };
         let mut path = path;
-        if let (None, Some(e)) = (path.extension(), Path::new(&name).extension()) {
+        if let (None, Some(e)) = (path.extension(), Path::new(&c.name).extension()) {
             path.set_extension(e);
             if path.exists() {
+                self.let_object_go();
                 return self.note_on(id, trf!("No se ha guardado: ya existe {}", path.file_name().unwrap_or_default().to_string_lossy()));
             }
         }
-        let note = match ooxml::save_atomic(&path, &b) {
-            Ok(()) => trf!("Copia guardada en {}", path.file_name().unwrap_or_default().to_string_lossy()),
-            Err(e) => trf!("No se ha guardado: {}", e),
+        let note = match ooxml::save_atomic(&path, &c.bytes) {
+            Ok(()) => {
+                self.shared.object = None;
+                trf!("Copia guardada en {}", path.file_name().unwrap_or_default().to_string_lossy())
+            }
+            Err(e) => {
+                self.let_object_go();
+                trf!("No se ha guardado: {}", e)
+            }
         };
         self.note_on(id, note);
     }
@@ -311,22 +362,37 @@ impl App {
         let r = self.take_object(i, &path);
         self.current = current;
         if let Err(e) = r {
-            if let Ok(b) = std::fs::read(&path) {
-                self.shared.object = Some((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), b));
+            if let Ok(bytes) = std::fs::read(&path) {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.shared.lost.push_back(Lost { tab, why: e, name, bytes });
+                self.tell_lost();
             }
-            self.prompt = Some(Prompt {
-                de: Some(tab),
-                text: "No se ha podido poner en el documento lo que has guardado del objeto".into(),
-                detail: crate::lang::message(&e).into_owned(),
-                buttons: vec![("Guardar una copia…", Action::Shared(shared::Cmd::ObjectLost)), ("Cerrar", Action::Cancelled)],
-            });
+        }
+    }
+    /// Tells of the first one that could not be put back, when nothing else is being asked.
+    pub(in crate::ui) fn tell_lost(&mut self) {
+        if self.prompt.is_some() || self.shared.object.is_some() {
+            return;
+        }
+        let Some(l) = self.shared.lost.front() else { return };
+        self.prompt = Some(Prompt {
+            de: Some(l.tab).filter(|t| self.tabs.iter().any(|p| p.id == *t)),
+            text: "No se ha podido poner en el documento lo que has guardado del objeto".into(),
+            detail: crate::lang::message(&l.why).into_owned(),
+            buttons: vec![("Guardar una copia…", Action::Shared(shared::Cmd::ObjectLost)), ("Cerrar", Action::Cancelled)],
+        });
+    }
+    /// A question was closed: if it was that one, the user does not want it.
+    pub(in crate::ui) fn lost_dismissed(&mut self, p: &Prompt) {
+        if p.buttons.iter().any(|b| b.1 == Action::Shared(shared::Cmd::ObjectLost)) {
+            self.shared.lost.pop_front();
         }
     }
     /// What could not be put back, to a file.
     pub(in crate::ui) fn lost_object(&mut self) -> Option<WindowCommand> {
-        let (name, b) = self.shared.object.take()?;
-        let id = self.tabs.get(self.current)?.id;
-        self.ask_object_copy(id, name, b)
+        let l = self.shared.lost.pop_front()?;
+        let id = self.tabs.get(self.current).map_or(l.tab, |p| p.id);
+        self.ask_object_copy(id, Copy { name: l.name, bytes: l.bytes, lost: Some((l.tab, l.why)) })
     }
     fn take_object(&mut self, tab: usize, path: &Path) -> Result<(), String> {
         let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
@@ -345,26 +411,29 @@ impl App {
         }
         let place = self.find_object(tab, at, &known).ok_or("el objeto ya no está en el documento")?;
         let old = self.object_at(tab, place).and_then(|o| o.1).and_then(|d| match content(d) {
-            Inside::Document(b, _) => Some(b),
-            _ => None,
+            Inside::Document(b, _) | Inside::Old { document: b, .. } => Some(b),
+            Inside::File { .. } => None,
         });
         let l = embedded::look(&b, &f, old.as_deref(), &mut self.fonts)?;
         let now = print(&b);
-        let fit = |shown: (f32, f32), most: f32| new_size(shown, size, l.size, most);
-        let png = l.png;
-        let done = match place {
-            Place::Word(id) => self.in_word(|v, fonts| {
-                v.edit(fonts, |e, s| {
-                    let to = e.object_info(id).and_then(|i| fit((i.width, i.height), 470.));
-                    e.set_embedded(s, id, b, &f, png, to)
-                })
-            }).is_some(),
-            Place::Slide(i, id) => self.with_slides(|v, fonts| {
+        let (shown, most) = match place {
+            Place::Word(id) => (self.in_word(|v, _| v.editor_mut().and_then(|e| e.object_info(id)).map(|i| (i.width, i.height)).ok_or_else(String::new)), 470.),
+            Place::Slide(i, id) => (self.with_slides(|v, fonts| {
                 let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                let shown = e.draw(i, fonts)?.1.into_iter().find(|s| s.id == id).map(|s| (s.bbox[2], s.bbox[3]));
-                let to = shown.and_then(|s| fit(s, 900.));
-                e.set_embedded(i, id, b, &f, png, to)
-            }).is_some(),
+                e.draw(i, fonts)?.1.into_iter().find(|s| s.id == id).map(|s| (s.bbox[2], s.bbox[3])).ok_or_else(|| "el objeto ya no está en el documento".into())
+            }), 900.),
+        };
+        // The frames of LibreOffice show more than what is written: there it goes on as it was seen,
+        // not stretched.
+        let frame = shown.filter(|s| f.is_odf() && !(0.97..1.03).contains(&(s.0 * size.1 / (s.1 * size.0))));
+        let png = match frame {
+            Some(s) => embedded::fitted(&b, &f, s, &mut self.fonts)?,
+            None => l.png,
+        };
+        let to = shown.filter(|_| frame.is_none()).and_then(|s| new_size(s, size, l.size, most));
+        let done = match place {
+            Place::Word(id) => self.in_word(|v, fonts| v.edit(fonts, |e, s| e.set_embedded(s, id, b, &f, png, to))).is_some(),
+            Place::Slide(i, id) => self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_embedded(i, id, b, &f, png, to)).is_some(),
         };
         if !done {
             return Err(self.tabs.get(tab).and_then(|p| p.note.clone()).unwrap_or_default());
