@@ -12,12 +12,15 @@ mod text_edit;
 mod hatch;
 pub mod fontwork;
 mod layers;
+pub mod redact;
 mod measure;
 mod link;
 use ooxml::light_sort::LightSort as _;
 pub use link::{ClickAction, JUMPS};
 mod look;
 pub use look::{FillLook, LineLook};
+mod dates;
+mod effects;
 mod shadow;
 pub use shadow::{Look, Shadow};
 pub use layers::LayerState;
@@ -94,6 +97,8 @@ pub struct ShapeView {
     pub look: Look,
     /// Its own glue points, from 0 to 1 of its box without flips.
     pub glue: Vec<(f32, f32)>,
+    /// What of it is protected.
+    pub lock: edit::Lock,
     /// Its text is bent (fontwork): preset and adjust values.
     pub fontwork: Option<fontwork::Warp>,
     /// Its outline is a preset with adjust handles: preset and the values the file says.
@@ -333,6 +338,8 @@ pub struct Cache {
     default: Option<Node>,
     tables: Option<Node>,
     own_fonts: embedded::Table,
+    /// The glows and soft edges already made.
+    effects: effects::Made,
     /// Some slide drawn says how many there are.
     counted: bool,
     /// Some slide says the name of the file or its author.
@@ -378,14 +385,15 @@ pub(crate) struct Engine<'a> {
     scope: Vec<u32>,
     /// Those of every group are recorded instead.
     every: bool,
+    effects: effects::Made,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
-        (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
+        (c.parts, c.images, c.charts, c.own_fonts, c.effects) = (self.parts, self.images, self.charts, self.own_fonts, self.effects);
         c.counted |= self.counted;
         c.named |= self.named;
         self.warnings
@@ -562,6 +570,12 @@ impl Slide<'_, '_> {
                 Some(if let Some(p) = f.child("path") {
                     let r = |k: &str| p.child("fillToRect").and_then(|r| r.num::<f32>(k)).unwrap_or(0.).clamp(0., 100_000.) / 100_000.;
                     let center = (x + w * (r("l") + 1. - r("r")) / 2., y + h * (r("t") + 1. - r("b")) / 2.);
+                    // One that follows the outline of the shape goes by its box.
+                    if matches!(p.attr("path"), Some("rect" | "shape")) {
+                        let (l, t) = (r("l"), r("t"));
+                        let focus = if p.child("fillToRect").is_some() { [l, t, (1. - r("r")).max(l), (1. - r("b")).max(t)] } else { [0.5; 4] };
+                        return Some(Some(Paint::Rectangular { m: [w, 0., 0., h, x, y], focus, stops: v }));
+                    }
                     let radio = (center.0 - x).max(x + w - center.0).hypot((center.1 - y).max(y + h - center.1));
                     Paint::Radial { center, radio: radio.max(1.), stops: v }
                 } else {
@@ -719,7 +733,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), within: None });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -853,10 +867,14 @@ impl Slide<'_, '_> {
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
         let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let mut d = Batch::default();
+        // Blurred, letters and shapes still show where they were when they are taken out of the page.
+        let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
         let shadow = self.shadow(&sp, s, g.rotation);
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
             q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
+            effects.soften(0, &mut self.m.effects, &mut d.cmds);
         }
+        let body = d.cmds.len();
         let of_group = sp.first().and_then(|p| p.child("grpFill")).and(self.group_fill.as_ref()).map(|g| &g.node).filter(|n| n.is("pattFill"));
         let pattern = sp.first().and_then(|p| p.child("pattFill")).or(of_group).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         if self.m.edit {
@@ -866,7 +884,7 @@ impl Slide<'_, '_> {
                 corner: shadow::corner(geo, g.w, g.h).filter(|_| !s.is("cxnSp")),
                 transparency: fill.as_ref().map(|f| 1. - match f {
                     Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
-                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => stops.first().map_or(1., |s| s.2),
+                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.first().map_or(1., |s| s.2),
                 }),
                 crop: picture.map(shadow::crop),
                 line: look::line(stroke),
@@ -913,6 +931,10 @@ impl Slide<'_, '_> {
         if let (Some(tr), true) = (stroke, measure::is_measure(s)) {
             let (a, b) = ((g.x + if g.fh { g.w } else { 0. }, g.y + if g.fv { g.h } else { 0. }), (g.x + if g.fh { 0. } else { g.w }, g.y + if g.fv { 0. } else { g.h }));
             measure::decorate(a, b, tr.thickness, tr.color, self.m.layers.scale, self.m.fonts, &mut d.cmds);
+        }
+        if effects != effects::Effects::default() && d.cmds.len() > body {
+            effects.soften(body, &mut self.m.effects, &mut d.cmds);
+            effects.glow(body, &mut self.m.effects, &mut d);
         }
         if let Some(target) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| link::target(h, rels)) {
             d.links.push(PageLink { bbox, target });
@@ -991,6 +1013,9 @@ impl Slide<'_, '_> {
             // Without fill or line, the letters are what casts it.
             if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
                 q.of_text(begin, self.background, rotation, &mut d);
+            }
+            if fill.is_none() && stroke.is_none() && d.cmds.len() > begin {
+                effects.glow(begin, &mut self.m.effects, &mut d);
             }
             if editable {
                 recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale, upright, ..Default::default() });
@@ -1414,7 +1439,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
             }
             Some(Paint::Image { data, clip, m, alpha, look }) if alpha >= 1. && look.is_plain() && m[0] > 0. && m[3] > 0. => o.cmds.push(Command::Image { x: m[4], y: m[5], w: m[0], h: m[3], data, clip }),
             Some(f) => {
-                if let Paint::Linear { stops, .. } | Paint::Radial { stops, .. } = &f {
+                if let Some(stops) = f.stops() {
                     l.background = render::figure::color_at(stops, 0.5).0;
                 }
                 o.cmds.push(Command::Figure(Box::new(Figure { contours: vec![(vec![(0., 0.), (page_idx.width, 0.), (page_idx.width, page_idx.height), (0., page_idx.height)], true)], fill: Some(f), stroke: None })));
@@ -1472,10 +1497,18 @@ fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>
     let corner = tile.attr("algn").map_or("tl", |c| if c == "ctr" { "" } else { c });
     let at = |start: char, end: char, room: f32| if corner.contains(end) { room } else if corner.contains(start) { 0. } else { room / 2. };
     let (ox, oy) = (at('l', 'r', w - tw) + n("tx", 0.) / 12700., at('t', 'b', h - th) + n("ty", 0.) / 12700.);
-    let (ox, oy) = (x + ox - (ox / tw).ceil() * tw, y + oy - (oy / th).ceil() * th);
+    // Every other one turned over, counted from the first.
+    let flips = |k: char| tile.attr("flip").is_some_and(|f| f.contains(k));
+    let (fx, fy) = (flips('x'), flips('y'));
+    let (bx, by) = ((ox / tw).ceil(), (oy / th).ceil());
+    let (ox, oy) = (x + ox - bx * tw, y + oy - by * th);
+    let side = move |i: usize, flip: bool, before: f32, from: f32, w: f32| if flip && (i as f32 - before).rem_euclid(2.) >= 1. { (-w, from + (i + 1) as f32 * w) } else { (w, from + i as f32 * w) };
     let count = |from: f32, to: f32, step: f32| ((to - from) / step - 0.001).ceil().max(0.) as usize;
     let (nx, ny) = (count(ox, x + w, tw), count(oy, y + h, th));
-    Some((0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| Paint::Image { data: data.clone(), clip: *clip, m: [tw, 0., 0., th, ox + i as f32 * tw, oy + j as f32 * th], alpha: *alpha, look: *look }).collect())
+    Some((0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| {
+        let ((w, x), (h, y)) = (side(i, fx, bx, ox, tw), side(j, fy, by, oy, th));
+        Paint::Image { data: data.clone(), clip: *clip, m: [w, 0., 0., h, x, y], alpha: *alpha, look: *look }
+    }).collect())
 }
 
 #[cfg(test)]
@@ -1498,11 +1531,14 @@ mod tile_tests {
         assert!(commands("ltUpDiag").len() > commands("solid").len());
     }
     fn drawn(shapes: &str) -> (Vec<Command>, Vec<ShapeView>) {
+        let (p, v) = with(shapes).draw(0, &mut Fonts::default()).unwrap();
+        (p.commands.clone(), v.clone())
+    }
+    fn with(shapes: &str) -> edit::Editor {
         let mut q = template::fresh();
         let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
         q.set("ppt/slides/slide1.xml", x.replacen("</p:spTree>", &format!("{shapes}</p:spTree>"), 1).into_bytes());
-        let (p, v) = edit::Editor::from_package(q).unwrap().draw(0, &mut Fonts::default()).unwrap();
-        (p.commands.clone(), v.clone())
+        edit::Editor::from_package(q).unwrap()
     }
     /// A shape of 200 x 100 points at `x`.
     fn figure(id: u32, x: u32, pr: &str, text: &str) -> String {
@@ -1533,6 +1569,79 @@ mod tile_tests {
         let height = |m: u32| drawn(&figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr marR=\"{m}\"/><a:r><a:t>some words that fit in two lines or so</a:t></a:r></a:p>"))).1.last().unwrap().text.as_ref().unwrap().height;
         assert!(height(1_270_000) > height(0) * 1.4);
     }
+    const GRADIENT: &str = "<a:prstGeom prst=\"rect\"/><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:path path=\"rect\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path></a:gradFill>";
+
+    #[test]
+    fn a_rectangular_gradient_goes_out_to_the_four_sides() {
+        let (c, _) = drawn(&figure(91, 0, GRADIENT, ""));
+        let mut px = vec![0xFFFFFFu32; 200 * 100];
+        render::Painter::default().paint(&mut render::Canvas::new(&mut px, 200, 100), &c, 1., 0., 0.);
+        let blue = |x: usize, y: usize| (px[y * 200 + x] & 255) as i32;
+        // All of a side has the last colour, and half of the way out, half of it, along both axes.
+        for p in [(1, 50), (198, 50), (100, 1), (100, 98), (1, 1), (198, 98)] {
+            assert!(blue(p.0, p.1) > 245, "{p:?}: {}", blue(p.0, p.1));
+        }
+        for p in [(50, 50), (150, 50), (100, 25), (100, 75), (50, 30), (150, 70)] {
+            assert!((blue(p.0, p.1) - 128).abs() < 6, "{p:?}: {}", blue(p.0, p.1));
+        }
+        assert!(blue(100, 50) < 6);
+    }
+    /// A glow is a blurred picture of the letters where they were: a page to be redacted has none.
+    #[test]
+    fn a_page_to_be_redacted_has_no_effects() {
+        let mut f = Fonts::default();
+        let text = "<a:p><a:r><a:t>El contrato de Ana</a:t></a:r></a:p>";
+        let filled = "<a:prstGeom prst=\"ellipse\"/><a:solidFill><a:srgbClr val=\"00AA00\"/></a:solidFill>";
+        for (geo, effect) in [("<a:prstGeom prst=\"rect\"/>", "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>"), (filled, "<a:softEdge rad=\"63500\"/>")] {
+            let mut e = with(&figure(91, 0, &format!("{geo}<a:effectLst>{effect}</a:effectLst>"), text));
+            let pictures = |p: &Page| p.commands.iter().filter(|c| matches!(c, Command::Figure(g) if matches!(g.fill, Some(Paint::Image { .. })))).count();
+            assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "{effect}");
+            let p = e.unmarked(0, &mut f).unwrap();
+            assert_eq!(pictures(&p), 0, "{effect}");
+            assert!(p.commands.iter().any(|c| matches!(c, Command::Text { .. })));
+            assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "only that once");
+        }
+    }
+    #[test]
+    fn effects_go_under_and_in_the_place_of_the_shape() {
+        let effects = |e: &str| drawn(&figure(91, 0, &format!("<a:prstGeom prst=\"ellipse\"/><a:solidFill><a:srgbClr val=\"00AA00\"/></a:solidFill><a:effectLst>{e}</a:effectLst>"), "<a:p><a:r><a:t>a</a:t></a:r></a:p>")).0;
+        let kinds = |c: &[Command]| c.iter().filter_map(|c| match c {
+            Command::Figure(f) => Some(matches!(f.fill, Some(Paint::Image { .. }))),
+            _ => None,
+        }).collect::<Vec<_>>();
+        assert_eq!(kinds(&effects("")), [false]);
+        assert_eq!(kinds(&effects("<a:glow rad=\"127000\"><a:srgbClr val=\"FF0000\"/></a:glow>")), [true, false]);
+        assert_eq!(kinds(&effects("<a:softEdge rad=\"63500\"/>")), [true]);
+        // Of the letters, if there is nothing else.
+        let c = drawn(&figure(91, 0, "<a:prstGeom prst=\"rect\"/><a:noFill/><a:effectLst><a:glow rad=\"63500\"><a:srgbClr val=\"FF0000\"/></a:glow></a:effectLst>", "<a:p><a:r><a:t>a</a:t></a:r></a:p>")).0;
+        assert_eq!(kinds(&c), [true]);
+        assert!(c.iter().position(|c| matches!(c, Command::Text { .. })) > c.iter().position(|c| matches!(c, Command::Figure(_))));
+    }
+    #[test]
+    fn stacked_letters_go_down_and_columns_across() {
+        let read = |way: &str, text: &str| {
+            let s = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", text).replace("<a:bodyPr/>", &format!("<a:bodyPr vert=\"{way}\"/>"));
+            let (c, v) = drawn(&s);
+            let letters: Vec<(String, f32, f32)> = c.iter().filter_map(|c| if let Command::Text { x, y, shape, rotation, .. } = c { assert_eq!(*rotation, 0.); Some((shape.text.to_string(), *x, *y)) } else { None }).collect();
+            (letters, v.last().unwrap().text.clone().unwrap().checkpoints)
+        };
+        let two = "<a:p><a:r><a:t>ab</a:t></a:r></a:p><a:p><a:r><a:t>c</a:t></a:r></a:p>";
+        let (l, points) = read("wordArtVert", two);
+        let names: Vec<&str> = l.iter().map(|l| &*l.0).collect();
+        assert_eq!(names, ["a", "b", "c"]);
+        assert!((l[0].1 - l[1].1).abs() < 3. && l[1].2 > l[0].2 + 15. && l[2].1 > l[0].1 + 15. && l[2].2 == l[0].2, "{l:?}");
+        // The cursor has a place at each one.
+        assert_eq!(points.iter().map(|p| (p.para, p.begin, p.end)).collect::<Vec<_>>(), [(0, 0, 1), (0, 1, 2), (1, 0, 1)]);
+        let (r, _) = read("wordArtVertRtl", two);
+        assert!(r[2].1 < r[0].1 - 15., "{r:?}");
+        // A word that does not fit under another one starts a column; one too long is cut.
+        let (l, _) = read("wordArtVert", "<a:p><a:r><a:t>abc de\u{301}f</a:t></a:r></a:p>");
+        assert_eq!(l.len(), 6);
+        assert!(l[3].2 == l[0].2 && l[3].1 > l[0].1 && l[4].0 == "e\u{301}", "{l:?}");
+        let (l, _) = read("wordArtVert", "<a:p><a:r><a:t>abcdefghi</a:t></a:r></a:p>");
+        assert!(l.iter().all(|l| l.2 < 100.) && l[8].1 > l[0].1);
+        assert_eq!(read("wordArtVert", "<a:p/>").1.len(), 1);
+    }
     #[test]
     fn a_tiled_picture_covers_the_shape() {
         // A BMP of 40 x 20.
@@ -1552,6 +1661,11 @@ mod tile_tests {
         // From the centre, half of what is left at each side.
         let v = places("<tile sx='100000' sy='100000' algn='ctr'/>", [0., 0., 40., 15.]).unwrap();
         assert_eq!(v, [[-25., 0., 30., 15.], [5., 0., 30., 15.], [35., 0., 30., 15.]]);
+        // Every other one turned over, from the first one on.
+        let v = places("<tile sx='100000' sy='100000' algn='ctr' flip='x'/>", [0., 0., 40., 15.]).unwrap();
+        assert_eq!(v, [[5., 0., -30., 15.], [5., 0., 30., 15.], [65., 0., -30., 15.]]);
+        let v = places("<tile sx='100000' sy='100000' algn='tl' flip='xy'/>", [10., 10., 60., 20.]).unwrap();
+        assert_eq!(v, [[10., 10., 30., 15.], [70., 10., -30., 15.], [10., 40., 30., -15.], [70., 40., -30., -15.]]);
         // Too many.
         assert!(places("<tile sx='1000' sy='1000'/>", [0., 0., 500., 500.]).is_none());
     }

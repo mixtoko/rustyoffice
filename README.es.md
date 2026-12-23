@@ -147,6 +147,8 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 
 [Todo lo que comparten los programas](docs/features.es.md#en-todos-los-programas)
 
+**¿Cómo se hace…?** Pulsa F1 en cualquier programa o [lee aquí la guía](docs/guide.es.md).
+
 | Tema oscuro | |
 |---|---|
 | ![RustyWriter con el tema oscuro](docs/images/writer-dark.png) | ![RustyCalc con el tema oscuro](docs/images/calc-dark.png) |

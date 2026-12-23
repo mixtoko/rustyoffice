@@ -115,37 +115,7 @@ impl Editor {
     }
     /// Whether these shapes keep their proportions when resized.
     pub fn set_keep_ratio(&mut self, i: usize, ids: &[u32], on: bool) -> R<()> {
-        self.make(None, |e| {
-            let x = e.touch(i)?;
-            let pa = prefix(&mut x.0.root, A, "a");
-            for id in ids {
-                let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
-                for s in sites_mut(&mut f) {
-                    let (holder, lock) = match s.local() {
-                        "sp" => ("cNvSpPr", "spLocks"),
-                        "pic" => ("cNvPicPr", "picLocks"),
-                        "cxnSp" => ("cNvCxnSpPr", "cxnSpLocks"),
-                        _ => continue,
-                    };
-                    let Some(c) = s.elems_mut().find(|e| e.local().starts_with("nv")).and_then(|n| n.child_mut(holder)) else { continue };
-                    if c.child(lock).is_none() {
-                        if !on {
-                            continue;
-                        }
-                        let l = x.0.new(&format!("{pa}:{lock}"));
-                        c.children.insert(0, Child::E(l));
-                    }
-                    let l = c.child_mut(lock).expect("bloqueo");
-                    if on {
-                        l.set_attr("noChangeAspect", "1");
-                    } else {
-                        l.remove_attr("noChangeAspect");
-                    }
-                }
-                *Self::shape_mut(&mut x.0, *id)? = f;
-            }
-            Ok(())
-        })
+        self.put_locks(i, ids, &[("noChangeAspect", on)])
     }
     /// After writing in a shape: makes it as tall as its text, or its letters smaller, if that
     /// is how it is set. It belongs to the change just made. True if anything moved.

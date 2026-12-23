@@ -71,10 +71,13 @@ pub struct Options {
     pub tags: Option<Arc<crate::Structure>>,
     /// Fillable fields (`forms::from_fields`); left out of an archive.
     pub forms: Arc<Vec<crate::FormField>>,
+    /// Nothing that is not seen on the pages: no fonts as they were, nor the colours of pixels
+    /// that are not seen. For a redacted file.
+    pub only_seen: bool,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None, tags: None, forms: Arc::default() }
+        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None, tags: None, forms: Arc::default(), only_seen: false }
     }
 }
 impl Options {

@@ -24,6 +24,7 @@ render.workspace=true
 image={version="0.25",default-features=false}
 zip.workspace=true
 pdf_import.workspace=true
+pdf.workspace=true
 signatures.workspace=true
 # The strict check of what is saved.
 testdir.workspace=true

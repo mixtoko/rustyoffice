@@ -48,10 +48,12 @@ fn table<'a>(f: &FontRef<'a>, t: &[u8; 4]) -> Option<&'a [u8]> {
 const COLOR_TABLES: [&[u8; 4]; 4] = [b"COLR", b"CBDT", b"sbix", b"SVG "];
 
 impl Font {
-    pub fn fresh(c: &Arc<Face>, w: &mut Writer) -> Font {
+    /// With `redrawn`, nothing of the font itself goes in the file: which glyphs it has, their
+    /// numbers and their widths tell the letters of the document it was made for.
+    pub fn fresh(c: &Arc<Face>, w: &mut Writer, redrawn: bool) -> Font {
         let f = c.font();
         let tt = [b"glyf", b"loca", b"head", b"hhea", b"hmtx", b"maxp"].iter().all(|t| table(&f, t).is_some());
-        let class = if tt && table(&f, b"fvar").is_none() && COLOR_TABLES.iter().all(|t| table(&f, t).is_none()) { Class::TrueType } else { Class::Drawn { order: vec![], codes: HashMap::new() } };
+        let class = if !redrawn && tt && table(&f, b"fvar").is_none() && COLOR_TABLES.iter().all(|t| table(&f, t).is_none()) { Class::TrueType } else { Class::Drawn { order: vec![], codes: HashMap::new() } };
         let objects = if matches!(class, Class::TrueType) { vec![w.reserve()] } else { vec![] };
         Font { face: c.clone(), class, used: BTreeMap::new(), with_text: vec![], widths: vec![], objects }
     }
@@ -134,9 +136,14 @@ impl Font {
         let mut p = self.face.key;
         let pre: String = (0..6).map(|_| { let c = (b'A' + (p % 26) as u8) as char; p /= 26; c }).collect();
         let family: String = self.face.family.chars().filter(char::is_ascii_alphanumeric).collect();
-        let name = format!("{pre}+{}", if family.is_empty() { "Fuente" } else { &family });
+        // Its style too: readers that edit the PDF tell the fonts of a family apart by it.
+        let at = f.attributes();
+        let (bold, italic) = (at.weight().0 >= 600, at.style() != swash::Style::Normal);
+        let style = ["", "-Bold", "-Italic", "-BoldItalic"][usize::from(bold) + 2 * usize::from(italic)];
+        let name = format!("{pre}+{}{style}", if family.is_empty() { "Fuente" } else { &family });
+        let (flags, slant, stem) = (if italic { 68 } else { 4 }, if italic { -12 } else { 0 }, if bold { 140 } else { 80 });
         let desc = w.object(&format!(
-            "<</Type/FontDescriptor/FontName/{name}/Flags 4/FontBBox[{} {} {} {}]/ItalicAngle 0/Ascent {}/Descent {}/CapHeight {}/StemV 80/FontFile2 {file} 0 R>>",
+            "<</Type/FontDescriptor/FontName/{name}/Flags {flags}/FontBBox[{} {} {} {}]/ItalicAngle {slant}/Ascent {}/Descent {}/CapHeight {}/StemV {stem}/FontFile2 {file} 0 R>>",
             -500, n(-m.descent * k), 1500, n(m.ascent * k), n(m.ascent * k), n(-m.descent * k), n(m.cap_height * k)
         ));
         let mut widths = String::new();

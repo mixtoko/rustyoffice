@@ -15,6 +15,10 @@ pub fn png_with(px: &[u8], w: u32, h: u32, kind: ExtendedColorType, compression:
     PngEncoder::new_with_quality(&mut o, compression, filter).write_image(px, w, h, kind).ok()?;
     Some(o)
 }
+/// PNG of these pixels (red, green, blue and opacity) for a picture that is only drawn: fast.
+pub fn fast_png(px: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
+    png_with(px, w, h, ExtendedColorType::Rgba8, CompressionType::Fast, FilterType::Sub)
+}
 /// JPEG of these pixels, without transparency.
 pub fn jpeg(px: &[u8], w: u32, h: u32, kind: ExtendedColorType, quality: u8) -> Option<Vec<u8>> {
     let mut o = vec![];

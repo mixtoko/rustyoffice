@@ -402,6 +402,7 @@ impl Editor {
         if !valid(a) || !valid(b) {
             return Err("ese sitio no vale".into());
         }
+        self.free(i, &[id])?;
         let ids: Vec<u32> = joins.iter().flatten().map(|u| u.shape).collect();
         let cnvs = self.cnv_of(i, &ids)?;
         let mut k = cnvs.into_iter();
@@ -474,6 +475,7 @@ impl Editor {
     }
     /// Flips shapes horizontally or vertically.
     pub fn flip_shapes(&mut self, i: usize, ids: &[u32], horizontal: bool) -> R<()> {
+        self.free(i, ids)?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -560,6 +562,7 @@ impl Editor {
         if shapes.len() < 2 {
             return Err("para agrupar hacen falta dos formas o más".into());
         }
+        self.free(i, &shapes.iter().map(|s| s.0).collect::<Vec<_>>())?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();
@@ -616,6 +619,7 @@ impl Editor {
     }
     /// Takes the shapes out of a group, where the group showed them. Returns them.
     pub fn ungroup(&mut self, i: usize, id: u32) -> R<Vec<u32>> {
+        self.free(i, &[id])?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");

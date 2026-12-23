@@ -27,6 +27,12 @@ fn limit(input: usize, max: usize) -> usize {
     input.saturating_mul(2000).max(4 << 20).min(max)
 }
 
+/// The same for contents, fonts and tables, all the filters together: a page of real ones is
+/// never packed to a two-hundredth, and a small file does not grow to hundreds of megabytes.
+pub fn plain_limit(input: usize) -> usize {
+    input.saturating_mul(200).clamp(24 << 20, MAX_OUTPUT)
+}
+
 /// The filters and their parameters, as arrays of the same length.
 fn chain(d: &Dict) -> Vec<(Vec<u8>, Option<&Dict>)> {
     let names: Vec<&Obj> = match d.get(b"Filter").or(d.get(b"F")) {

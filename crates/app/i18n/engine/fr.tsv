@@ -1044,6 +1044,8 @@ tiene un valor de un campo que no existe	a une valeur d'un champ qui n'existe pa
 usa una función que no se conoce aquí	utilise une fonction inconnue ici
 Una tabla dinámica admite 256 valores como mucho	Un tableau croisé dynamique admet 256 valeurs au plus
 tiene más de 256 valores	a plus de 256 valeurs
+ahí no se puede marcar	impossible de marquer à cet endroit
+hay una marca de censura cuyo sitio no se sabe	l’emplacement d’une marque de caviardage est inconnu
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Certaines images des en-têtes n’ont pas été enregistrées : ensemble, elles sont trop volumineuses.
 El espacio entre las celdas de una tabla no se guarda en ODT.	L'espace entre les cellules d'un tableau n'est pas enregistré en ODT.
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les tableaux entourés de texte sont enregistrés à leur place dans le texte, sans habillage.
@@ -1067,7 +1069,22 @@ Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icônes choisies une à une dans une mise en forme conditionnelle sont enregistrées en ODS comme celles de leur jeu.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Les plages autorisées d'une feuille protégée ne sont pas enregistrées en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ce qui est permis dans une feuille protégée n'est enregistré en ODS qu'en partie : ni le tri, ni la mise en forme, ni les plages autorisées.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	certaines lettres du PDF sont visibles, mais le fichier n’indique pas lesquelles : elles ne peuvent être ni recherchées ni corrigées
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	des lettres du PDF manquent : le fichier ne contient ni leur dessin ni l’indication de ce qu’elles sont
 la selección coge solo una parte de una sección con nombre: selecciónala entera	la sélection ne prend qu'une partie d'une section nommée : sélectionnez-la en entier
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
 la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la position est protégée : cela se retire dans Position, taille et effets (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la taille est protégée : cela se retire dans Position, taille et effets (F4)
+Un campo calculado solo puede ir en los valores	Un champ calculé ne peut aller que dans les valeurs
+Escribe el nombre del campo	Saisissez le nom du champ
+Ese campo no es calculado	Ce champ n’est pas calculé
+La fórmula de un campo calculado no está bien escrita	La formule d’un champ calculé est mal écrite
+La fórmula de un campo calculado se usa a sí misma	La formule d’un champ calculé s’utilise elle-même
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	La formule d’un champ calculé utilise quelque chose qui n’est pas un champ du tableau
+La tabla dinámica tiene demasiados campos	Le tableau croisé dynamique a trop de champs
+Otro campo calculado usa este: quita antes el otro	Un autre champ calculé utilise celui-ci : supprimez d’abord l’autre
+Un campo calculado no puede usar los grupos de otro	Un champ calculé ne peut pas utiliser les groupes d’un autre
+Ya hay un campo que se llama así	Il existe déjà un champ de ce nom
+tiene un campo calculado en el sitio de una columna	il a un champ calculé à la place d’une colonne

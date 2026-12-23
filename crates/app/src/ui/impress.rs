@@ -17,6 +17,7 @@ mod sorter;
 pub(super) mod deck;
 pub(super) mod pdf_form;
 mod shape_search;
+pub(super) mod redact;
 mod slide_page;
 pub(super) mod rich;
 mod notes_text;
@@ -62,6 +63,7 @@ pub(super) mod units;
 mod beside;
 mod fontwork;
 mod transform;
+mod protect;
 use objects::obj;
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
@@ -719,6 +721,14 @@ impl App {
         match r {
             Ok(x) => {
                 p.note = None;
+                if let Some(s) = v.editor.as_mut().and_then(|e| e.swapped_fonts()) {
+                    let told = trf!("la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece", s.from, s.lacking, s.to);
+                    // The note goes with the next key: it also stays in the list.
+                    if !p.warnings.contains(&told) {
+                        p.warnings.push(told.clone());
+                    }
+                    p.note = Some(told);
+                }
                 Some(x)
             }
             Err(e) => {
@@ -1185,6 +1195,14 @@ impl App {
         None
     }
     fn copy_slides(&mut self, cut: bool) -> Option<WindowCommand> {
+        let marked = self.copies_marks();
+        let r = self.copy_what_is_chosen(cut);
+        if marked && r.is_some() {
+            self.copied_marks();
+        }
+        r
+    }
+    fn copy_what_is_chosen(&mut self, cut: bool) -> Option<WindowCommand> {
         let f = &mut self.fonts;
         let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Slides(v)) => v,
@@ -1319,14 +1337,10 @@ impl App {
                         v.leave_text();
                         v.sel = vec![id];
                     }
+                    let group = v.shape(id).is_some_and(|f| f.group);
                     let cell = v.cell_at(id, sx, sy).map(|c| (c.row, c.col));
                     v.extra.menu_cell = cell;
                     let multiline = v.sel.len() > 1;
-                    let group = if multiline {
-                        Some(op("Agrupar", "", Action::Impress(Op::Group)))
-                    } else {
-                        v.shape(id).filter(|f| f.group).map(|_| op("Desagrupar", "", Action::Impress(Op::Ungroup)))
-                    };
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
                     if cell.is_some() {
                         o.extend(self.table_options());
@@ -1335,7 +1349,11 @@ impl App {
                     }
                     o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", obj(OpO::Beside(true))), op("Detrás de un objeto…", "", obj(OpO::Beside(false)))]);
                     o.extend(self.shape_options(id));
-                    o.extend(group);
+                    if multiline {
+                        o.push(op("Agrupar", "", Action::Impress(Op::Group)));
+                    } else if group {
+                        o.push(op("Desagrupar", "", Action::Impress(Op::Ungroup)));
+                    }
                     o.extend([op("Animación…", "", Action::Impress(Op::AnimationMenu)), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
@@ -1383,6 +1401,9 @@ fn kind_of(k: u8) -> Kind {
 #[cfg(test)]
 #[path = "impress_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "impress/pdf_text_tests.rs"]
+mod pdf_text_tests;
 #[cfg(test)]
 #[path = "drawing_tests.rs"]
 mod drawing_tests;

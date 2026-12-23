@@ -62,6 +62,9 @@ fn small_files_ask_for_little() {
         ("fields with long lists and texts", heavy_fields(20_000, 5000, 190_000), false),
         ("empty cells", empty_tiles(100_000), false),
         ("many pages", many_pages(2000, 300_000), true),
+        ("letters that are drawn", drawn_font(&b"0 0 9 9 re f ".repeat(1000), &b"BT /F 9 Tf 50 700 Td (bbbbbbbbbbbbbbbb) Tj ET ".repeat(5000)), true),
+        ("packed twice", packed_twice(250), true),
+        ("the same content again and again", same_content(600, 512), true),
     ];
     cases.extend(jpx_large().into_iter().map(|(n, b)| (n, b, true)));
     cases.extend(slow_annotations(8 << 20, 10, 10_000).into_iter().map(|(n, b)| (n, b, false)));
@@ -83,7 +86,11 @@ fn small_files_ask_for_little() {
         let (t, mb) = (t.elapsed().as_secs_f64(), (PEAK.load(Relaxed) - base) >> 20);
         println!("{name}: {size} bytes, {t:.2} s, {mb} MB, {w:?}, {} fields", form.map_or(0, |f| f.fields.len()));
         // As many shapes as are taken from a file.
-        let room = if name == "many pages" { 450 } else { 300 };
+        let room = match name {
+            "many pages" => 450,
+            "packed twice" | "the same content again and again" => 80,
+            _ => 300,
+        };
         if t > most || mb > room || (warned && w.is_empty()) {
             bad.push(format!("{name}: {t:.2} s, {mb} MB, {w:?}"));
         }

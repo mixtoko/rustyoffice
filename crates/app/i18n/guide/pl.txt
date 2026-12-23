@@ -1,0 +1,158 @@
+= writer
+* Wstaw papier firmowy | nagłówek, logo
+Wpisz nazwę i adres.
+Jeśli ma być tylko na pierwszej stronie, zaznacz {}.
+* Ponumeruj strony | numer strony, stopka
+Wybierz {} lub {}.
+* Numeruj od drugiej strony | okładka bez numeru, przesunięcie strony
+Wstaw numer w stopce.
+Zaznacz {}: okładka zostanie bez numeru.
+Aby druga strona miała numer 1, wpisz 0 w polu {}.
+* Zrób spis treści | indeks
+Nadaj każdemu nagłówkowi jego styl: {} 1, {} 2…
+Ustaw kursor w tym miejscu i wybierz {}.
+Po zmianie nagłówków zaktualizuj go.
+* Ponumeruj nagłówki | numeracja rozdziałów, lista wielopoziomowa, 1.1
+Nadaj każdemu nagłówkowi jego styl: {} 1, {} 2…
+* Ustaw jedną stronę poziomo | orientacja, styl strony
+Zaznacz to, co ma być na tej stronie.
+Wybierz {}.
+* Pisz w kolumnach | gazeta, biuletyn
+Aby przejść do następnej kolumny:
+* Napisz list do wielu osób | korespondencja seryjna, pola bazy danych
+Naciśnij {} i znajdź arkusz z danymi.
+Ustaw kursor w tekście i naciskaj potrzebne pola.
+W części {} wybierz dokument albo PDF.
+* Drukuj etykiety lub karty | naklejki, wizytówki
+* Poprawiaj tekst z innymi | śledzenie zmian, recenzja, komentarze
+Od tej chwili każda zmiana jest zaznaczana.
+Aby coś dopisać bez zmiany tekstu:
+Zaakceptuj lub odrzuć każdą zmianę.
+* Porównaj dwie wersje | różnice między dokumentami
+Otwórz nową wersję, a potem wybierz starą.
+* Dodaj przypis dolny | przypis końcowy, odnośnik
+Ustaw kursor za słowem.
+Aby zmienić numery lub miejsce:
+* Powtarzaj nagłówki tabeli | wiersz nagłówka na każdej stronie
+Ustaw kursor w tabeli.
+Zaznacz {}.
+* Otocz obraz tekstem | opływanie, zawijanie tekstu, zakotwiczenie
+Kliknij obraz prawym przyciskiem i wybierz {}.
+Wybierz {} i przeciągnij obraz na miejsce.
+* Wklej bez kolorów i czcionek | wyczyść formatowanie bezpośrednie, tekst niesformatowany
+Jeśli tekst jest już wklejony, zaznacz go.
+* Zakryj dane przed wysłaniem | cenzura, redakcja, anonimizacja
+Zaznacz dane i wybierz {}.
+W tym samym menu wybierz {}.
+= calc
+* Zablokuj wiersz nagłówków | zablokuj okienka, zamroź
+Aby zablokować więcej, przejdź do pierwszej komórki, która ma się przesuwać.
+* Wydrukuj na jednej stronie | dopasuj, skala, zmniejsz
+Wybierz {} i wpisz 1 w polu {}.
+Zostaw {} puste, jeśli lista jest długa.
+* Powtarzaj nagłówki na wydruku | powtarzane wiersze, tytuły wydruku
+W polu {} wpisz 1:1.
+* Wydrukuj tylko część | obszar wydruku, zakres
+Zaznacz komórki.
+* Pokaż tylko niektóre wiersze | autofiltr
+Przejdź do listy.
+Naciśnij strzałkę kolumny i zostaw zaznaczone to, co chcesz widzieć.
+* Posortuj listę | alfabetycznie, według daty
+Przejdź do listy.
+Zaznacz {} i wybierz kolumnę.
+* Koloruj według wartości | formatowanie warunkowe, światła
+Zaznacz komórki.
+Wybierz warunek i kolor.
+* Wybieraj z listy w komórce | lista rozwijana, poprawność danych
+Zaznacz komórki.
+W polu {} wybierz {}.
+W polu {} wpisz wartości lub zakres, w którym są.
+* Znajdź dane w innej tabeli | {}, {}, {}
+Znajdź {}: pyta o daną, kolumnę do przeszukania i kolumnę z wynikiem.
+* Podsumuj listę | tabela przestawna
+Przejdź do listy.
+Przeciągnij pola do {}, {} i {}.
+* Zrób wykres | diagram, słupki, linie
+Zaznacz dane razem z nagłówkami.
+Kliknij wykres dwukrotnie, aby go zmienić.
+* Zachowaj zera na początku | kod pocztowy, telefon, format tekstowy
+Zaznacz komórki, zanim zaczniesz pisać.
+Wybierz {}.
+* Rozdziel imię i nazwisko | tekst jako kolumny, podziel
+Zaznacz kolumnę.
+Zaznacz to, co je rozdziela.
+* Usuń powtórzone wiersze | duplikaty, unikatowe
+Przejdź do listy.
+* Chroń formuły | blokowanie komórek, hasło arkusza
+Zaznacz komórki, które wolno zmieniać.
+W części {} odznacz {}.
+= impress
+* Napisz notatki dla prowadzącego | notatki prelegenta, strona notatek
+Pisz pod slajdem.
+Aby je wydrukować, wybierz {} w polu {}.
+* Czytaj notatki podczas pokazu | widok prezentera, konsola prezentera, dwa ekrany
+Naciśnij C: zobaczysz notatki, zegar i następny slajd.
+* Ponumeruj slajdy | numer, data, stopka
+Zaznacz {} i naciśnij {}.
+* Zmień wygląd wszystkich slajdów | motyw, szablon, tło
+Aby zmienić tylko kolory lub czcionki:
+* Umieść logo na wszystkich slajdach | wzorzec slajdów
+Aby wrócić do slajdów:
+* Pokaż coś po kliknięciu | animacja, efekt wejścia
+Zaznacz obiekt i wybierz efekt.
+* Animuj zmianę slajdu | przejście, zanikanie
+Wybierz efekt, a potem {}.
+* Niech pokaz idzie sam | automatyczny, kiosk, pętla, chronometraż
+Przejdź slajdy we własnym tempie: czas każdego zostanie zapisany.
+Zaznacz {}.
+* Dodaj wideo lub muzykę | dźwięk, multimedia, film
+Przy zaznaczonym obiekcie określ, kiedy się zaczyna i kończy.
+* Przenieś slajdy z innej prezentacji | importuj, użyj ponownie
+Wybierz {}.
+* Przeskocz do innego slajdu | przycisk, interakcja, hiperłącze
+Zaznacz obiekt, który będzie przyciskiem.
+Wybierz {}.
+* Zmień 16:9 na 4:3 | rozmiar, format slajdu
+Wybierz rozmiar i zaznacz {}.
+* Drukuj kilka na kartce | materiały informacyjne
+W polu {} wybierz, ile ma być na stronie.
+* Pomiń niektóre slajdy | ukryj, pokaz niestandardowy
+Aby mieć kilka wersji:
+* Zmień kolejność | przenoszenie slajdów, sortowanie slajdów
+Przeciągnij je na miejsce.
+= draw
+* Połącz dwa kształty linią | łącznik, schemat organizacyjny, schemat blokowy
+Przeciągnij od jednego kształtu do drugiego: linia podąża za nimi, gdy się przesuwają.
+* Wypełnij PDF | formularz
+* Połącz pliki PDF lub usuń strony | scal, podziel
+Otwórz pierwszy.
+Aby usunąć widoczną stronę:
+* Podpisz PDF | podpis cyfrowy, certyfikat
+* Zapisz jako obraz | PNG, JPG, SVG
+* Wyrównaj i rozmieść kształty | odstępy
+Zaznacz kilka, klikając z Shift.
+* Umieść coś z przodu lub z tyłu | kolejność, przesuń na wierzch
+* Przesuwaj kilka kształtów naraz | grupuj
+Zaznacz je, klikając z Shift.
+Aby zmienić tylko jeden:
+* Pisz w kształcie | tekst, etykieta
+Kliknij kształt dwukrotnie i pisz.
+* Wypełnij gradientem lub obrazem | obszar, kreskowanie, przezroczystość
+Zaznacz kształt.
+* Rysuj w skali | wymiary, pomiary, plan
+W polu {} wpisz na przykład 1 : 100.
+Przeciągnij, aby zmierzyć.
+* Zmień papier | rozmiar, A3, poziomo
+* Pracuj z warstwami | ukryj, zablokuj
+* Ustaw dokładnie | siatka, prowadnice, pozycja i rozmiar
+* Dodawaj lub wycinaj kształty | scal, suma, odejmij, część wspólna
+Zaznacz dwa i wybierz {} lub {}.
+= writer calc impress draw
+* Zapisz jako PDF | eksportuj, PDF/A
+Wybierz strony i naciśnij {}.
+* Znajdź i zamień | podmień
+* Ustaw hasło | szyfrowanie, ochrona pliku
+Zapisz je: bez niego pliku nie da się otworzyć.
+* Sprawdź pisownię | ortografia, słownik, język
+Jeśli brakuje języka, pobierz go.
+* Znajdź polecenie lub zmień jego skrót | dostosuj klawiaturę

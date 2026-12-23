@@ -4033,6 +4033,21 @@ Fecha (MDA)	Data (MDR)
 ese archivo está abierto en otra ventana	ten plik jest otwarty w innym oknie
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Przeciągnij po tym, co trzeba ocenzurować; Esc kończy
+El texto de las imágenes no se busca: márcalo arrastrando	Tekst w obrazach nie jest wyszukiwany: zaznacz go, przeciągając
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Na wzorcu są znaczniki cenzury: usuń je stamtąd i umieść na stronach
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Obszary zaznaczone do ocenzurowania niczego nie zasłaniają: to, co pod nimi, widać i można skopiować
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Zasłonięty tekst nadal widać w innych wierszach lub łączach: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Strony zapisane jako obraz, bo czegoś nie dało się usunąć z pewnością: {}
+Zona marcada para censurar: no tapa nada	Obszar zaznaczony do ocenzurowania: niczego nie zasłania
+no se puede censurar	nie można ocenzurować
+Censurar	Cenzuruj
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Eksportuj ocenzurowany PDF, zaznaczone strony jako obraz…
+Marcar zonas arrastrando	Zaznaczaj obszary, przeciągając
+Ese archivo está abierto: elige otro para el PDF censurado	Ten plik jest otwarty: wybierz inny dla ocenzurowanego PDF
+En el archivo se ve y se puede copiar.	W pliku to widać i można skopiować.
+Enviar igualmente	Wyślij mimo to
+Hay zonas marcadas para censurar	Są obszary zaznaczone do ocenzurowania
 Cambiar…	Zmień…
 Asignar	Przypisz
 Cambiar los atajos de teclado	Zmień skróty klawiaturowe
@@ -4063,6 +4078,11 @@ tecla::Espacio	Spacja
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
 Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	czcionka {} z pliku PDF nie zawiera „{}”: ten wiersz jest pisany podobną czcionką {}
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Oryginał się nie zmienia. Nowy PDF zawiera poprawki; rysunek ODG można ponadto dalej edytować.
+Guardar como ODG…	Zapisz jako ODG…
+{} corregido	{} poprawiony
+¿Cómo quieres guardar este PDF?	Jak chcesz zapisać ten plik PDF?
 Apellidos	Nazwisko
 Código postal	Kod pocztowy
 Elegir archivo…	Wybierz plik…
@@ -4118,7 +4138,22 @@ Este objeto solo se puede copiar como imagen: no se ha cortado	Ten obiekt można
 1 imagen	1 obraz
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Każdy będzie mógł przeczytać kopię. Plik PDF zabezpiecza się własnym hasłem na karcie Bezpieczeństwo podczas eksportu.
 Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.
+Proteger el tamaño	Chroń rozmiar
+Proteger la posición	Chroń pozycję
+Posición y tamaño protegidos	Pozycja i rozmiar chronione
+Posición y tamaño sin proteger	Pozycja i rozmiar bez ochrony
+Quitar la protección de posición y tamaño	Usuń ochronę pozycji i rozmiaru
+Proteger posición y tamaño	Chroń pozycję i rozmiar
+Campo calculado…	Pole obliczeniowe…
+Campo calculado	Pole obliczeniowe
+Cambiar la fórmula…	Zmień formułę…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Jest obliczane z sum pozostałych pól w każdej komórce tabeli. Nazwę ze spacjami można ująć w pojedyncze cudzysłowy.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} już istnieje i jest plikiem innego rodzaju: nie zostanie zastąpiony. Najpierw podaje się dokument, a potem wynik.
+Guía de uso	Przewodnik
+No hay ningún tema con esas palabras	Brak tematu z tymi słowami
+Cierra antes el cuadro que hay debajo	Najpierw zamknij okno pod spodem
+Abre antes un documento de {}	Najpierw otwórz dokument {}
+Ahora no se puede: haz antes lo que dicen los pasos	Teraz nie można: najpierw zrób to, co mówią kroki
 Suprarrayado	Nadkreślenie
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word nie ma nadkreślenia i go nie pokaże. W ODT widać je także w LibreOffice.
 movimiento::Dirección	Kierunek

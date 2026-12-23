@@ -1,0 +1,158 @@
+= writer
+* Poñer un membrete | cabeceira, logotipo
+Escribe o nome e o enderezo.
+Se é só para a primeira páxina, marca {}.
+* Numerar as páxinas | número de páxina, pé de páxina
+Escolle {} ou {}.
+* Numerar desde a segunda páxina | portada sen número, desprazamento de páxina
+Pon o número no pé.
+Marca {}: a portada queda sen número.
+Para que a segunda sexa a 1, escribe 0 en {}.
+* Facer un índice | táboa de contidos, sumario
+Dálle a cada título o seu estilo: {} 1, {} 2…
+Pon o cursor onde vai e escolle {}.
+Cando cambies os títulos, actualízao.
+* Numerar os títulos | esquema de numeración, lista multinivel, 1.1
+Dálle a cada título o seu estilo: {} 1, {} 2…
+* Poñer unha páxina en horizontal | apaisada, orientación, estilo de páxina
+Selecciona o que vai nesa páxina.
+Escolle {}.
+* Escribir en columnas | xornal, boletín
+Para seguir na columna seguinte:
+* Facer cartas para moitas persoas | combinar correspondencia, circular, campos de base de datos
+Preme {} e busca a folla de cálculo cos datos.
+Pon o cursor no texto e preme os campos que leva.
+En {}, escolle se queres un documento ou PDF.
+* Imprimir etiquetas ou tarxetas | adhesivos, tarxetas de visita
+* Corrixir entre varias persoas | control de cambios, revisión, comentarios
+Desde aquí, o que se cambia queda marcado.
+Para dicir algo sen cambiar o texto:
+Acepta ou rexeita cada cambio.
+* Comparar dúas versións | diferenzas entre documentos
+Abre a versión nova e escolle despois a antiga.
+* Poñer unha nota ao pé | nota final, referencia
+Pon o cursor detrás da palabra.
+Para cambiar os números ou o sitio:
+* Repetir os títulos dunha táboa | cabeceira de táboa en cada páxina
+Pon o cursor na táboa.
+Marca {}.
+* Rodear unha imaxe con texto | axuste de liña, ancoraxe, deseño
+Preme a imaxe co botón dereito e escolle {}.
+Escolle {} e arrastra a imaxe ao seu sitio.
+* Pegar sen cores nin tipos de letra | quitar o formato directo, texto sen formato
+Se xa está pegado, selecciónao.
+* Tapar datos antes de enviar | censura, anonimizar
+Selecciona o dato e escolle {}.
+No mesmo menú, escolle {}.
+= calc
+* Fixar a fila de títulos | inmobilizar paneis, conxelar
+Para fixar máis, ponte na primeira cela que se move.
+* Imprimir nunha páxina | axustar, escala, reducir
+Escolle {} e escribe 1 en {}.
+Deixa {} baleiro se a lista é longa.
+* Repetir os títulos ao imprimir | filas para repetir, imprimir títulos
+En {} escribe 1:1.
+* Imprimir só unha parte | área, intervalo de impresión
+Selecciona as celas.
+* Ver só algunhas filas | filtro automático, autofiltro
+Ponte na lista.
+Preme a frecha dunha columna e deixa marcado o que queres ver.
+* Ordenar unha lista | alfabeticamente, por data
+Ponte na lista.
+Marca {} e escolle a columna.
+* Colorear segundo o valor | formato condicional, semáforos
+Selecciona as celas.
+Escolle a condición e a cor.
+* Escoller dunha lista na cela | despregable, validez, validación
+Selecciona as celas.
+En {} escolle {}.
+En {} escribe os valores ou o intervalo onde están.
+* Buscar un dato noutra táboa | {}, {}, {}
+Busca {}: pide o dato, a columna onde buscalo e a columna do resultado.
+* Resumir unha lista | táboa dinámica, piloto de datos
+Ponte na lista.
+Arrastra os campos a {}, {} e {}.
+* Facer un gráfico | diagrama, barras, liñas
+Selecciona os datos cos seus títulos.
+Preme dúas veces o gráfico para cambialo.
+* Conservar os ceros de diante | código postal, teléfono, formato de texto
+Selecciona as celas antes de escribir.
+Escolle {}.
+* Separar nome e apelidos | texto en columnas, dividir
+Selecciona a columna.
+Marca o que os separa.
+* Quitar as filas repetidas | duplicados, únicos
+Ponte na lista.
+* Protexer as fórmulas | bloquear celas, contrasinal de folla
+Selecciona as celas que si se poden cambiar.
+En {}, desmarca {}.
+= impress
+* Escribir notas para quen presenta | notas do orador, páxina de notas
+Escribe debaixo da diapositiva.
+Para imprimilas, escolle {} en {}.
+* Ler as notas mentres se presenta | consola do presentador, dúas pantallas
+Preme C: vense as notas, o reloxo e a diapositiva que vén.
+* Numerar as diapositivas | número, data, pé de páxina
+Marca {} e preme {}.
+* Cambiar o aspecto de todas | tema, modelo, fondo
+Para cambiar só as cores ou a letra:
+* Poñer o logotipo en todas | patrón, diapositiva mestra
+Para volver ás diapositivas:
+* Facer que algo apareza ao premer | animación, efecto de entrada
+Selecciona o obxecto e escolle o efecto.
+* Animar o paso dunha a outra | transición, esvaecemento
+Escolle o efecto e despois {}.
+* Presentar sen tocar nada | automática, quiosco, bucle, temporizador
+Pasa as diapositivas ao teu ritmo: gárdase o tempo de cada unha.
+Marca {}.
+* Poñer un vídeo ou música | audio, multimedia, película
+Co obxecto escollido, di cando comeza e cando se para.
+* Traer diapositivas doutra presentación | importar, reutilizar
+Escolle {}.
+* Saltar a outra diapositiva | botón, interacción, hiperligazón
+Selecciona o obxecto que fará de botón.
+Escolle {}.
+* Cambiar de 16:9 a 4:3 | tamaño, formato de diapositiva
+Escolle o tamaño e marca {}.
+* Imprimir varias en cada folla | folletos, documentos
+En {} escolle cantas van en cada páxina.
+* Saltar algunhas diapositivas | agochar, presentación personalizada
+Para ter varias versións da mesma:
+* Cambiar a orde | mover diapositivas, vista xeral
+Arrástraas ao seu sitio.
+= draw
+* Unir dúas formas cunha liña | conector, organigrama, diagrama de fluxo
+Arrastra dunha forma á outra: a liña ségueas cando se moven.
+* Encher un PDF | formulario
+* Unir varios PDF ou quitar páxinas | combinar, fusionar, dividir
+Abre o primeiro.
+Para quitar a que se ve:
+* Asinar un PDF | sinatura dixital, certificado
+* Gardar como imaxe | PNG, JPG, SVG
+* Aliñar e repartir formas | distribuír, espazado
+Selecciona varias, premendo con Maiús.
+* Poñer algo diante ou detrás | orde, traer á fronte
+* Mover varias formas á vez | agrupar
+Selecciónaas, premendo con Maiús.
+Para cambiar unha soa:
+* Escribir nunha forma | texto, etiqueta
+Preme dúas veces a forma e escribe.
+* Encher cun degradado ou unha imaxe | área, trama, transparencia
+Selecciona a forma.
+* Debuxar a escala | cotas, medidas, plano
+En {} escribe, por exemplo, 1 : 100.
+Arrastra para medir.
+* Cambiar o papel | tamaño, A3, horizontal
+* Traballar con capas | agochar, bloquear
+* Colocar con precisión | grade, guías, posición e tamaño
+* Sumar ou recortar formas | unir, restar, intersecar
+Selecciona dúas e escolle {} ou {}.
+= writer calc impress draw
+* Gardar como PDF | exportar, PDF/A
+Escolle as páxinas e preme {}.
+* Buscar e substituír | cambiar
+* Poñer un contrasinal | cifrar, protexer o ficheiro
+Apúntao: se se esquece, o ficheiro non se pode abrir.
+* Revisar a ortografía | corrector, dicionario, idioma
+Se falta o idioma, descárgao.
+* Atopar unha orde ou cambiar o seu atallo | comandos, personalizar o teclado

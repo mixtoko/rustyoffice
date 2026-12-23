@@ -4033,6 +4033,21 @@ Fecha (MDA)	Datum (MDJ)
 ese archivo está abierto en otra ventana	dat bestand is in een ander venster geopend
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Sleep over wat gecensureerd moet worden; Esc om te stoppen
+El texto de las imágenes no se busca: márcalo arrastrando	Tekst in afbeeldingen wordt niet doorzocht: markeer die door te slepen
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Er staan censuurmarkeringen op een model: verwijder ze daar en zet ze op de pagina’s
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	De gemarkeerde gebieden verbergen niets: wat eronder staat is zichtbaar en kan worden gekopieerd
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Wat is afgedekt staat nog in andere regels of koppelingen: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pagina’s die als afbeelding gaan, omdat iets niet met zekerheid kon worden verwijderd: {}
+Zona marcada para censurar: no tapa nada	Gebied gemarkeerd om te censureren: verbergt niets
+no se puede censurar	kan niet worden gecensureerd
+Censurar	Censureren
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Gecensureerde PDF exporteren, gemarkeerde pagina’s als afbeelding…
+Marcar zonas arrastrando	Gebieden markeren door te slepen
+Ese archivo está abierto: elige otro para el PDF censurado	Dat bestand is geopend: kies een ander voor de gecensureerde PDF
+En el archivo se ve y se puede copiar.	In het bestand is het zichtbaar en te kopiëren.
+Enviar igualmente	Toch verzenden
+Hay zonas marcadas para censurar	Er zijn gebieden gemarkeerd om te censureren
 Cambiar…	Wijzigen…
 Asignar	Toewijzen
 Cambiar los atajos de teclado	Sneltoetsen wijzigen
@@ -4063,6 +4078,11 @@ tecla::Espacio	Spatie
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	het lettertype {} van de PDF heeft geen ‘{}’: die regel wordt geschreven met {}, dat erop lijkt
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Het origineel wordt niet gewijzigd. Een nieuwe PDF bevat uw correcties; een ODG-tekening kunt u bovendien later verder bewerken.
+Guardar como ODG…	Opslaan als ODG…
+{} corregido	{} gecorrigeerd
+¿Cómo quieres guardar este PDF?	Hoe wilt u deze PDF opslaan?
 Apellidos	Achternaam
 Código postal	Postcode
 Elegir archivo…	Bestand kiezen…
@@ -4118,7 +4138,22 @@ Este objeto solo se puede copiar como imagen: no se ha cortado	Dit object kan al
 1 imagen	1 afbeelding
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Iedereen kan de kopie lezen. Een pdf beveilig je met een eigen wachtwoord op het tabblad Beveiliging, bij het exporteren.
 Cualquiera podrá leerlos.	Iedereen kan ze lezen.
+Proteger el tamaño	Grootte beschermen
+Proteger la posición	Positie beschermen
+Posición y tamaño protegidos	Positie en grootte beschermd
+Posición y tamaño sin proteger	Positie en grootte niet meer beschermd
+Quitar la protección de posición y tamaño	Bescherming van positie en grootte opheffen
+Proteger posición y tamaño	Positie en grootte beschermen
+Campo calculado…	Berekend veld…
+Campo calculado	Berekend veld
+Cambiar la fórmula…	Formule wijzigen…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Het wordt berekend met de sommen van de andere velden in elke cel van de tabel. Een naam met spaties mag tussen enkele aanhalingstekens staan.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} bestaat al en is een ander soort bestand: het wordt niet overschreven. Eerst komt het document en daarna het resultaat.
+Guía de uso	Gebruikershandleiding
+No hay ningún tema con esas palabras	Geen onderwerp met die woorden
+Cierra antes el cuadro que hay debajo	Sluit eerst het venster eronder
+Abre antes un documento de {}	Open eerst een document van {}
+Ahora no se puede: haz antes lo que dicen los pasos	Dat kan nu niet: doe eerst wat de stappen zeggen
 Suprarrayado	Bovenstrepen
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word kent geen bovenstreping en laat die niet zien. In ODT toont LibreOffice die ook.
 movimiento::Dirección	Richting

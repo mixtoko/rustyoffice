@@ -76,6 +76,29 @@ pub fn streams_without_end(n: usize) -> Vec<u8> {
     b
 }
 
+/// A content that grows to `mb` megabytes, packed twice: a few kilobytes.
+pub fn packed_twice(mb: usize) -> Vec<u8> {
+    let data = zlib(&zlib(&b"0 0 1 1 re f\n".repeat((mb << 20) / 13)));
+    let objects = [
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".to_vec(),
+        stream("/Filter[/FlateDecode/FlateDecode]", &data),
+    ];
+    assemble(&objects, "")
+}
+
+/// A page whose content is the same stream, of `kb` kilobytes, `n` times.
+pub fn same_content(n: usize, kb: usize) -> Vec<u8> {
+    let objects = [
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+        format!("<</Type/Page/Parent 2 0 R/Contents[{}]>>", "4 0 R ".repeat(n)).into_bytes(),
+        stream("/Filter/FlateDecode", &zlib(&vec![b' '; kb << 10])),
+    ];
+    assemble(&objects, "")
+}
+
 /// Object streams of 16 MB each once decompressed, found by rebuilding the cross-reference.
 pub fn object_streams(n: usize) -> Vec<u8> {
     let mut o = vec![b"<</Type/Catalog/Pages 2 0 R>>".to_vec(), b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(), b"<</Type/Page/Parent 2 0 R>>".to_vec()];
@@ -240,6 +263,15 @@ pub fn tint_images(images: usize, side: usize) -> Vec<u8> {
         more.push(stream(&format!("/Type/XObject/Subtype/Image/Width {side}/Height {side}/BitsPerComponent 1/ColorSpace[/Separation/Spot/DeviceRGB 5 0 R]/Filter/FlateDecode"), &zlib(&data)));
     }
     page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
+}
+
+/// A page that writes `content` with a Type 3 font: `a` is drawn by `letter`, `b` too but its name
+/// says nothing, and `c` has no drawing.
+pub fn drawn_font(letter: &[u8], content: &[u8]) -> Vec<u8> {
+    page("0 0 612 792", "/Font<</F 5 0 R>>", content, vec![
+        b"<</Type/Font/Subtype/Type3/FontBBox[0 0 10 10]/FontMatrix[0.1 0 0 0.1 0 0]/FirstChar 97/LastChar 99/Widths[10 10 10]/Encoding<</Differences[97/a/g2/g3]>>/CharProcs<</a 6 0 R/g2 6 0 R>>/Resources<</Font<</F 5 0 R>>>>>>".to_vec(),
+        stream("/Filter/FlateDecode", &zlib(letter)),
+    ])
 }
 
 /// A font of squares, each as big as its number says: `a`, `b`... and the last one for nothing.
@@ -830,6 +862,11 @@ pub fn all() -> Vec<Vec<u8>> {
         through_a_zigzag(6000, 20, "0 0 612 792 re f 0 300 m 612 310 l S\n"),
         empty_tiles(2000),
         missing_cids(4),
+        drawn_font(b"10 0 0 0 10 10 d1 1 0 0 rg 0 0 9 9 re f", b"BT 0 0 1 rg /F 20 Tf 50 700 Td (abcab) Tj ET"),
+        // Letters written with themselves, and a drawing used again and again.
+        drawn_font(b"10 0 d0 BT /F 5 Tf (bbbb) Tj ET", &b"BT /F 20 Tf 50 700 Td (bbbbbbbb) Tj ET ".repeat(200)),
+        packed_twice(40),
+        same_content(600, 512),
     ]
     .into_iter()
     .chain(jpx_large().into_iter().map(|(_, b)| b))
