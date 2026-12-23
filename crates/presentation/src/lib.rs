@@ -147,6 +147,28 @@ pub struct TextView {
     /// It stays level when its shape turns.
     pub upright: bool,
 }
+impl TextView {
+    /// The line the cursor is seen in at a place of the text: where one ends and the next begins,
+    /// that is the next.
+    fn line_at(&self, para: usize, i: usize) -> Option<usize> {
+        let all = || self.checkpoints.iter().filter(|h| h.para == para);
+        all().find(|h| h.begin <= i && i < h.end).or_else(|| all().filter(|h| h.end <= i).max_by_key(|h| h.end)).map(|h| h.line)
+    }
+    /// From where to where the cursor goes in a line. If the text goes on in the next one, its end
+    /// is before the space they part at: after it, the cursor would be in the next.
+    pub fn line_ends(&self, para: usize, line: usize) -> Option<(usize, usize)> {
+        let all = || self.checkpoints.iter().filter(|h| h.para == para);
+        let begin = all().filter(|h| h.line == line).map(|h| h.begin).min()?;
+        let last = all().filter(|h| h.line == line).max_by_key(|h| h.end)?;
+        let goes_on = all().any(|h| h.line != line && h.begin == last.end && h.end > h.begin);
+        let space = last.log.chars().next_back().filter(|c| goes_on && c.is_whitespace());
+        Some((begin, last.end - space.map_or(0, char::len_utf8)))
+    }
+    /// The same of the line that has the cursor.
+    pub fn line_around(&self, para: usize, i: usize) -> Option<(usize, usize)> {
+        self.line_ends(para, self.line_at(para, i)?)
+    }
+}
 /// Piece of a line with a single format.
 #[derive(Clone, Debug)]
 pub struct Checkpoint {

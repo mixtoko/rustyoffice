@@ -18,6 +18,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   away another row. After inserting or deleting rows and columns, typing goes on in the same cell, and not in the first one.
 - RustyImpress: typing in a PowerPoint text box with an equation changed only the picture it keeps for other programs, and PowerPoint did not
   see it. The box can be moved, but not written in.
+- **RustyImpress and RustyDraw: End, and a click past the end of a line that goes on in the next one, leave the cursor in that line.** What was
+  typed there went to the beginning of the next, and Home and End did nothing at the first letter of a line.
+- ODG and ODP: shapes with a graphic style that has no parent and does not say whether it has a fill or a line are painted with both, as in
+  LibreOffice. They were not seen.
 - RustyDraw: tables have the row, column and cell commands in their context menu.
 - ODG and ODP: the length of a dimension line has a space before its unit in LibreOffice.
 

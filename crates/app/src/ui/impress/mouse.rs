@@ -108,7 +108,8 @@ impl SlidesView {
         let row: Vec<&presentation::Checkpoint> = tv.checkpoints.iter().filter(|h| h.para == m.para && h.line == m.line).collect();
         // Past the ends of the line, its start or its end, by the direction of the paragraph.
         let rtl = tv.paragraphs.get(m.para).is_some_and(|q| q.rtl);
-        let side = |last: bool| if last { row.iter().map(|h| h.end).max() } else { row.iter().map(|h| h.begin).min() }.unwrap_or(0);
+        let (first, last) = tv.line_ends(m.para, m.line).unwrap_or_default();
+        let side = |end: bool| if end { last } else { first };
         for (k, h) in row.iter().enumerate() {
             if sx < h.x + h.shape.width * h.size {
                 let i = match sx <= h.x {
@@ -116,7 +117,7 @@ impl SlidesView {
                     true => if h.shape.rtl { h.end } else { h.begin },
                     false => h.byte_at(sx - h.x).min(h.end),
                 };
-                return BodyPos { p: h.para, i };
+                return BodyPos { p: h.para, i: i.min(last) };
             }
         }
         BodyPos { p: m.para, i: side(!rtl) }
@@ -871,10 +872,8 @@ impl App {
                     }
                 }
                 Key::Home | Key::End => {
-                    let line = tv.checkpoints.iter().find(|h| h.para == c.p && h.begin <= c.i && c.i <= h.end).map(|h| h.line);
-                    let row = tv.checkpoints.iter().filter(|h| h.para == c.p && Some(h.line) == line);
-                    let x = if k == Key::Home { row.map(|h| h.begin).min() } else { row.map(|h| h.end).max() };
-                    BodyPos { p: c.p, i: x.unwrap_or(c.i) }
+                    let ends = tv.line_around(c.p, c.i);
+                    BodyPos { p: c.p, i: ends.map_or(c.i, |(a, b)| if k == Key::Home { a } else { b }) }
                 }
                 Key::Up | Key::Down => {
                     let Some((x, y, h)) = cursor_pos(&tv, c) else { return true };
