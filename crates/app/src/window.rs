@@ -13,6 +13,7 @@ use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::{Key as WinitKey, NamedKey};
 use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::component::Component;
+use crate::screens::{Preference, ScreenInfo};
 
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
@@ -485,18 +486,25 @@ impl<P: Screen> Frame<P> {
             w.request_redraw();
         }
     }
+    /// The screens there are, as they are told to the user.
+    fn screens(e: &ActiveEventLoop) -> (Vec<winit::monitor::MonitorHandle>, Vec<ScreenInfo>) {
+        let v: Vec<_> = e.available_monitors().collect();
+        let told = v.iter().enumerate().map(|(i, m)| ScreenInfo::new(m.name(), i, m.size().into())).collect();
+        (v, told)
+    }
     /// With a second screen the show opens its own full-screen window there, and the main
-    /// window, full screen where it is, becomes the presenter console.
-    fn open_presenter(&mut self, e: &ActiveEventLoop) {
+    /// window becomes the presenter console; or the show is all there is, if that was chosen.
+    /// Returns the screen for the main window, if it is not to stay on its own.
+    fn open_presenter(&mut self, e: &ActiveEventLoop) -> Option<winit::monitor::MonitorHandle> {
         use winit::window::Fullscreen;
-        let Some((w, _)) = &self.window else { return };
-        let screens: Vec<_> = e.available_monitors().collect();
-        if screens.len() < 2 {
-            return;
-        }
-        let here = w.current_monitor().unwrap_or_else(|| screens[0].clone());
-        let Some(another) = screens.iter().find(|m| **m != here).cloned() else { return };
-        let a = Window::default_attributes().with_title(self.app.title()).with_fullscreen(Some(Fullscreen::Borderless(Some(another))));
+        let (w, _) = self.window.as_ref()?;
+        let (screens, told) = Self::screens(e);
+        let here = w.current_monitor().and_then(|m| screens.iter().position(|x| *x == m)).unwrap_or(0);
+        let places = Preference::current().places(&told, here);
+        let at = |k: Option<usize>| k.and_then(|k| screens.get(k).cloned());
+        let show = at(places.show)?;
+        let Some(console) = at(places.console) else { return Some(show) };
+        let a = Window::default_attributes().with_title(self.app.title()).with_fullscreen(Some(Fullscreen::Borderless(Some(show.clone()))));
         let v = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
             let w = Rc::new(w);
             let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
@@ -506,7 +514,9 @@ impl<P: Screen> Frame<P> {
         if let Ok(v) = v {
             self.separate = Some(v);
             self.app.separate_show(true);
+            return Some(console);
         }
+        Some(show)
     }
     /// Swaps the screens of the show and of the console.
     fn swap_screens(&mut self) {
@@ -638,8 +648,9 @@ impl<P: Screen> Frame<P> {
                 });
             }
             Some(WindowCommand::Fullscreen(b)) => {
+                let mut screen = None;
                 if b && self.separate.is_none() {
-                    self.open_presenter(e);
+                    screen = self.open_presenter(e);
                 } else if !b && self.separate.take().is_some() {
                     self.hidden = false;
                 }
@@ -650,7 +661,7 @@ impl<P: Screen> Frame<P> {
                     if b && self.awake.is_none() {
                         self.awake = crate::platform::awake::keep(w);
                     }
-                    w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
+                    w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(screen)));
                     if !b {
                         w.set_cursor_visible(true);
                     }
@@ -676,6 +687,9 @@ impl<P: Screen> Frame<P> {
         }
         if self.app.take_change() {
             self.swap_screens();
+        }
+        if crate::screens::take_ask() {
+            crate::screens::set_known(Self::screens(e).1);
         }
         self.set_cursor();
         self.redraw();
