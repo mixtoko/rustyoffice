@@ -456,12 +456,13 @@ impl Target {
 pub(crate) struct Home(pub std::path::PathBuf);
 #[cfg(feature = "typing")]
 impl Home {
-    fn new() -> Home {
+    pub(crate) fn new() -> Home {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         // In memory if possible: each document is written to the disk for good.
         let shm = std::path::PathBuf::from("/dev/shm");
         let exe = std::env::current_exe().expect("the fuzzer has a path");
         let base = if shm.is_dir() { &shm } else { exe.parent().unwrap_or(&shm) };
-        let home = base.join(format!("typing-home-{}", std::process::id()));
+        let home = base.join(format!("typing-home-{}-{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
         std::fs::create_dir_all(&home).expect("the home is made");
         for k in ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"] {
             std::env::set_var(k, &home);
@@ -1187,7 +1188,7 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
 /// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
 /// cell: nobody reads it there, and it stays when the table goes. The same with a timeline that the
 /// workbook names out of its extensions.
-fn stray_table(xlsx: &[u8]) -> bool {
+pub(crate) fn stray_table(xlsx: &[u8]) -> bool {
     let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
     testdir::package::parts(xlsx).is_ok_and(|v| {
         let stray_time = |b: &[u8]| place(b, b"timelineCacheRef ").is_some_and(|i| place(b, b"<extLst").is_none_or(|j| i < j));
@@ -1206,6 +1207,25 @@ fn whole_book(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good
             testdir::package::check("an edited XLSX", &b);
         }
     }
+}
+
+/// Saves with each of the first sheets in front, as whoever changes sheet before saving: the file
+/// opens there. Returns the last one.
+pub(crate) fn fronts(xlsx: &[u8], l: &spreadsheet::Workbook, good: bool) -> Option<Vec<u8>> {
+    let mut e = spreadsheet::edit::Editor::from_package(Package::from_bytes(xlsx.to_vec()).ok()?).ok()?;
+    let mut l = l.clone();
+    let mut last = None;
+    for i in (0..l.sheets.len()).filter(|i| !l.sheets[*i].hidden).take(3).collect::<Vec<_>>().into_iter().rev() {
+        l.active = i;
+        let Ok(b) = e.bytes(&l) else { continue };
+        if good {
+            testdir::package::check("an XLSX with another sheet in front", &b);
+            let again = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b.clone()).expect("a package"), &mut |_| {}).expect("a saved workbook is read again");
+            assert_eq!(again.active, i, "it opens on another sheet");
+        }
+        last = Some(b);
+    }
+    last
 }
 
 /// Clicks on the slicers, changes what they filter and removes them.
@@ -1364,6 +1384,7 @@ fn sheets(b: &[u8]) -> bool {
             slicers(&mut e, l.clone(), good);
         }
     }
+    fronts(&xlsx, &l, good);
     if l.sheets.iter().any(|h| !h.objects.is_empty()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
             objects(&mut e, l.clone(), good);

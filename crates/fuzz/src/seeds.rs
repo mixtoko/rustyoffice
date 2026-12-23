@@ -350,7 +350,20 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(pivot_groups());
     v.extend(pivot_values());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
+    v.extend(of_libreoffice());
     v
+}
+/// Three sheets as LibreOffice writes them, with every attribute there is, also the false ones; and
+/// the same with all of them selected.
+fn of_libreoffice() -> Vec<Vec<u8>> {
+    let one = include_bytes!("../fixtures/libreoffice_sheets.xlsx").to_vec();
+    let mut q = ooxml::Package::from_bytes(one.clone()).expect("the workbook of LibreOffice is read");
+    for n in 1..=3 {
+        let part = format!("xl/worksheets/sheet{n}.xml");
+        let x = String::from_utf8(q.part(&part).expect("it has three sheets")).expect("in UTF-8");
+        q.set(&part, x.replace("tabSelected=\"false\"", "tabSelected=\"true\"").into_bytes());
+    }
+    vec![one, q.write().expect("it is written again")]
 }
 
 /// Formulas that fill their neighbours, others over a fixed range, and references to them.
