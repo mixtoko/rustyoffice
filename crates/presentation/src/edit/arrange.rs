@@ -125,22 +125,29 @@ pub(super) fn step_aside(x: &mut Tree, new: &[u32]) {
 }
 
 impl Editor {
-    /// One place up or down in the stack, past the next thing that is not chosen.
-    pub fn z_step(&mut self, i: usize, ids: &[u32], up: bool) -> R<()> {
+    /// Puts the objects of a slide one over another as `order` says, from the bottom to the top. What
+    /// it does not name keeps its place.
+    pub fn stack(&mut self, i: usize, order: &[u32]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
-            let at: Vec<usize> = t.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(f) if !matches!(f.local(), "nvGrpSpPr" | "grpSpPr" | "extLst"))).map(|x| x.0).collect();
-            let chosen = |c: &Child| matches!(c, Child::E(f) if ids.contains(&f.id));
-            let pairs: Vec<(usize, usize)> = at.windows(2).map(|w| (w[0], w[1])).collect();
-            // The first ones in the direction of the move go first, so they do not trip.
-            let mut step = |a: usize, b: usize| {
-                let (from, to) = if up { (a, b) } else { (b, a) };
-                if chosen(&t.children[from]) && !chosen(&t.children[to]) {
-                    t.children.swap(a, b);
-                }
+            let ranks: std::collections::HashMap<u32, usize> = order.iter().enumerate().map(|(k, id)| (*id, k)).collect();
+            let rank = |c: &Child| match c {
+                Child::E(f) => ranks.get(&f.id).copied(),
+                _ => None,
             };
-            if up { pairs.iter().rev().for_each(|p| step(p.0, p.1)) } else { pairs.iter().for_each(|p| step(p.0, p.1)) }
+            let mut named: Vec<Option<Child>> = vec![None; order.len()];
+            for c in &t.children {
+                if let Some(k) = rank(c) {
+                    named[k] = Some(c.clone());
+                }
+            }
+            let mut named = named.into_iter().flatten();
+            for c in t.children.iter_mut().filter(|c| rank(c).is_some()) {
+                if let Some(n) = named.next() {
+                    *c = n;
+                }
+            }
             Ok(())
         })
     }
@@ -297,21 +304,17 @@ mod tests {
         e.draw(0, &mut Fonts::default()).unwrap().1.iter().map(|s| s.id).collect()
     }
     #[test]
-    fn one_step_in_the_stack() {
+    fn a_stack_in_another_order() {
         let mut e = Editor::blank();
         let v: Vec<u32> = (0..4).map(|k| e.insert_shape(0, 0, [10. * k as f32, 0., 10., 10.]).unwrap()).collect();
         let base = order(&mut e);
         let n = base.len() - 4;
         assert_eq!(base[n..], v);
-        e.z_step(0, &[v[0]], true).unwrap();
+        e.stack(0, &[v[3], v[0], v[2], v[1]]).unwrap();
+        assert_eq!(order(&mut e)[n..], [v[3], v[0], v[2], v[1]]);
+        // What is not named stays where it was.
+        e.stack(0, &[v[1], v[3]]).unwrap();
         assert_eq!(order(&mut e)[n..], [v[1], v[0], v[2], v[3]]);
-        // Two together go past the next one, and at the top they stay.
-        e.z_step(0, &[v[0], v[2]], true).unwrap();
-        assert_eq!(order(&mut e)[n..], [v[1], v[3], v[0], v[2]]);
-        e.z_step(0, &[v[0], v[2]], true).unwrap();
-        assert_eq!(order(&mut e)[n..], [v[1], v[3], v[0], v[2]]);
-        e.z_step(0, &[v[2]], false).unwrap();
-        assert_eq!(order(&mut e)[n..], [v[1], v[3], v[2], v[0]]);
     }
     #[test]
     fn copies_set_apart() {

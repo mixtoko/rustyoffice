@@ -220,7 +220,7 @@ fn grouped(prepare: impl FnOnce(&mut Editor, u32, u32)) -> Bench {
         e.set_color(0, &[red], false, Some(0x00FF00)).unwrap();
         let mid = e.insert_shape(0, 0, b).unwrap();
         e.set_color(0, &[mid], false, Some(0xFF0000)).unwrap();
-        e.z_step(0, &[mid], false).unwrap();
+        e.stack(0, &[mid, blue]).unwrap();
         let g = e.group_shapes(0, &[(red, a), (mid, b), (blue, c)]).unwrap();
         prepare(e, g, mid);
     })

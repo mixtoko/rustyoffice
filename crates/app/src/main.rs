@@ -272,7 +272,7 @@ fn help() -> &'static str {
 
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
-/// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
+/// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
@@ -362,11 +362,17 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                 let o = app.press(x, y, Mods { ctrl: true, ..n }, 1);
                 o.or(app.release(x, y))
             }
-            ("a" | "A", _) => {
+            ("l", Some((x, y))) => {
+                app.move_to(x, y);
+                let o = app.press(x, y, Mods { alt: true, ..n }, 1);
+                o.or(app.release(x, y))
+            }
+            ("a" | "A" | "C" | "L" | "M", _) => {
                 let v: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
                 if let [x0, y0, x1, y1] = v[..] {
                     app.move_to(x0, y0);
-                    app.press(x0, y0, Mods { shift: k.trim() == "A", ..n }, 1);
+                    let k = k.trim();
+                    app.press(x0, y0, Mods { shift: matches!(k, "A" | "M"), ctrl: k == "C", alt: matches!(k, "L" | "M") }, 1);
                     for i in 1..=8 {
                         let t = i as f32 / 8.;
                         app.move_to(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
