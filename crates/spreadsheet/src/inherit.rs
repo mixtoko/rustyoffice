@@ -142,6 +142,8 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
             _ => None,
         },
         Expr::F(n, v) => match n.as_str() {
+            // Dates are not added up: with more of them, or with amounts, the total is a number.
+            "SUM" if v.iter().any(|x| matches!(x, Expr::R(r) if several_days(l, i, r))) => None,
             "SUM" | "MIN" | "MAX" | "AVERAGE" | "MEDIAN" | "LARGE" | "SMALL" | "ROUND" | "ROUNDUP" | "ROUNDDOWN" | "ABS" | "IFERROR" | "IFNA" | "SUMIFS" | "AVERAGEIFS" | "MAXIFS" | "MINIFS" => go(v.first()?),
             // Hours that end the next day: `MOD(end-start,1)`.
             "MOD" => go(v.first()?).filter(|f| sort(f) == Sort::Time),
@@ -190,6 +192,13 @@ fn product<'a>(a: Option<&'a Format>, b: Option<&'a Format>) -> Option<&'a Forma
 fn empty(l: &Workbook, i: usize, r: &CellRef) -> bool {
     let i = r.sheet.as_ref().map_or(Some(i), |n| l.sheet_index(n));
     i.and_then(|i| l.sheets.get(i)?.cell(r.a.2, r.a.0)).is_none_or(|x| x.kind == Kind::Blank)
+}
+/// A range that starts with a date and goes on with something that is not a number of days.
+fn several_days(l: &Workbook, i: usize, r: &CellRef) -> bool {
+    let Some(h) = r.sheet.as_ref().map_or(Some(i), |n| l.sheet_index(n)).and_then(|i| l.sheets.get(i)) else { return false };
+    let (f0, f1, c0, c1) = (r.a.2.min(r.b.2), r.a.2.max(r.b.2), r.a.0.min(r.b.0), r.a.0.max(r.b.0));
+    let mut kinds = (f0..=f1.min(f0 + ROWS)).flat_map(|f| (c0..=c1.min(c0 + ROWS)).map(move |c| (f, c))).filter_map(|(f, c)| h.cell(f, c)).filter(|x| x.kind == Kind::Num || x.formula).map(|x| sort(l.styles.format(x.style)));
+    kinds.next() == Some(Sort::Date) && kinds.any(|k| matches!(k, Sort::Date | Sort::Money | Sort::Percent))
 }
 /// The format of the first number of a range, or of one of its columns.
 fn cells<'a>(l: &'a Workbook, i: usize, r: &CellRef, col: Option<u32>, numbers: bool) -> Option<&'a Format> {
