@@ -219,10 +219,12 @@ const PROPERTIES: Row = Do("Propiedades…", Action::Herr(Hr::Properties));
 const LIBREOFFICE: Row = Do("Ver con LibreOffice", Action::Libreoffice);
 const QUIT: Row = Always("Salir", "Ctrl+Q", Action::Menus(Go::Quit));
 
+const MASTER_NEW: Action = Action::Shared(Cmd::Master(crate::ui::shared::master::Op::Create));
+const MASTER_CHAPTERS: Action = Action::Shared(Cmd::Master(crate::ui::shared::master::Op::Chapters));
 const FILE_WRITER: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Do("Nuevas etiquetas…", opens(Open::Labels)), Do("Nuevas tarjetas de visita…", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Line,
+    PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Do("Crear un documento maestro…", MASTER_NEW), Own("Capítulos del documento maestro…", MASTER_CHAPTERS), Line,
     Always("Comparar documento…", "", wr(Wr::Compare(Task::Compare))), Always("Combinar documento…", "", wr(Wr::Compare(Task::Combine))), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,

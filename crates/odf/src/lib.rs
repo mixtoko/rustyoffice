@@ -9,6 +9,7 @@ mod names;
 pub mod objects;
 pub mod sheets;
 pub mod slides;
+pub mod repack;
 pub mod text;
 pub mod vector;
 

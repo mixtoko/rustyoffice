@@ -4739,3 +4739,37 @@ Espacio de firma	Linha de assinatura
 Instrucciones para quien firma	Instruções para quem assina
 Mostrar la fecha de la firma	Mostrar a data da assinatura
 Quien firma puede escribir un comentario	Quem assina pode escrever um comentário
+El capítulo tiene que estar en la carpeta del documento maestro	O capítulo tem de estar na pasta do documento mestre
+El nombre de ese archivo no se puede escribir en un documento maestro	O nome desse ficheiro não pode ser escrito num documento mestre
+Ese archivo no es un documento de texto	Esse ficheiro não é um documento de texto
+No se encuentra ese archivo	Esse ficheiro não foi encontrado
+Un documento maestro no puede ser un capítulo	Um documento mestre não pode ser um capítulo
+el nombre tiene que acabar en .odm	o nome tem de acabar em .odm
+no hay carpeta	não há pasta
+saldrían {} capítulos, y como mucho puede haber {}	seriam {} capítulos, e no máximo pode haver {}
+Capítulos del documento maestro…	Capítulos do documento mestre…
+Crear un documento maestro…	Criar um documento mestre…
+Acepta antes los cambios	Aceite primeiro as alterações
+Al quitar uno, su archivo se queda donde está.	Ao retirar um, o seu ficheiro fica onde está.
+Añadir…	Adicionar…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Cada capítulo é guardado no seu próprio ficheiro, junto ao documento mestre.
+Capítulos del documento maestro	Capítulos do documento mestre
+Creando el documento maestro…	A criar o documento mestre…
+Crear un documento maestro	Criar um documento mestre
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Documento mestre criado sem capítulos: não há títulos por onde cortar
+Documento maestro creado, con 1 capítulo	Documento mestre criado, com 1 capítulo
+Documento maestro creado, con {} capítulos	Documento mestre criado, com {} capítulos
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	O ficheiro mudou: feche esta caixa e abra-a outra vez
+El capítulo no está en la carpeta del documento maestro	O capítulo não está na pasta do documento mestre
+Este documento se queda como está.	Este documento fica como está.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Guarde primeiro as alterações noutro documento: o mestre é lido de novo ao mudar os seus capítulos
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	Os capítulos estão na pasta do documento mestre, ou nas que tem dentro.
+No se ha creado el documento maestro: {}	O documento mestre não foi criado: {}
+No se puede leer el documento maestro: {}	Não é possível ler o documento mestre: {}
+Texto del documento maestro	Texto do documento mestre
+Texto: {}	Texto: {}
+Título 1 y Título 2	Título 1 e Título 2
+Título 1, Título 2 y Título 3	Título 1, Título 2 e Título 3
+Un capítulo por cada	Um capítulo por cada
+no se ha podido crear el documento maestro	não foi possível criar o documento mestre
+Documento maestro ODF	Documento mestre ODF

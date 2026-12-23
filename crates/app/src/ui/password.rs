@@ -65,6 +65,8 @@ pub enum SavePurpose {
     FormCopy,
     /// Write what an object has inside.
     Object,
+    /// Write a master document and its chapters.
+    Master,
 }
 
 impl SavePurpose {
@@ -450,6 +452,10 @@ impl App {
             SavePurpose::FormCopy => self.pdf_form_event(id, super::impress::pdf_form::Message::Target(Some(path))),
             SavePurpose::Object => {
                 self.save_object_copy(id, path);
+                None
+            }
+            SavePurpose::Master => {
+                self.make_master(id, path);
                 None
             }
             SavePurpose::Picture => {

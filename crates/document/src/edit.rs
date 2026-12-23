@@ -56,6 +56,8 @@ mod doc_language;
 mod objects;
 pub mod embedded;
 pub mod signature_line;
+mod split_document;
+pub use split_document::Chapters;
 mod linked;
 mod join;
 pub use linked::BoxLinks;

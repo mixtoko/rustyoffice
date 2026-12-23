@@ -182,6 +182,107 @@ pub fn read(p: &Path, b: &[u8]) -> Result<(Vec<u8>, Vec<String>), String> {
     Ok((e.bytes()?, warnings))
 }
 
+// ---------- Making and changing one ----------
+
+/// What a chapter is called in a list: its place from the folder of the master.
+pub fn shown(href: &str) -> String {
+    let s = decoded(href).unwrap_or_else(|| href.to_string());
+    s.strip_prefix("../").unwrap_or(&s).chars().filter(|c| !c.is_control()).take(120).collect()
+}
+/// The file of a chapter, if it is where one may be opened from.
+pub fn file_of(master: &Path, href: &str) -> Option<PathBuf> {
+    let folder = master.canonicalize().ok()?.parent()?.to_path_buf();
+    let f = folder.join(inside(&folder, href)?).canonicalize().ok()?;
+    (f.starts_with(&folder) && f.is_file()).then_some(f)
+}
+/// The address of a file from inside the package of a master, one folder down.
+fn address(from_folder: &Path) -> Result<String, String> {
+    let mut o = String::from("..");
+    for c in from_folder.components() {
+        let Component::Normal(c) = c else { return Err("El capítulo tiene que estar en la carpeta del documento maestro".into()) };
+        o.push('/');
+        for b in c.to_str().ok_or("El nombre de ese archivo no se puede escribir en un documento maestro")?.bytes() {
+            match b {
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => o.push(b as char),
+                _ => o += &format!("%{b:02X}"),
+            }
+        }
+    }
+    Ok(o)
+}
+/// The same, of a file chosen to be a chapter.
+pub fn href_of(master: &Path, file: &Path) -> Result<String, String> {
+    let bad = || "No se encuentra ese archivo".to_string();
+    let master = master.canonicalize().map_err(|_| bad())?;
+    let file = file.canonicalize().map_err(|_| bad())?;
+    let rest = file.strip_prefix(master.parent().ok_or_else(bad)?).map_err(|_| "El capítulo tiene que estar en la carpeta del documento maestro")?;
+    if file == master || is_master(&file) {
+        return Err("Un documento maestro no puede ser un capítulo".into());
+    }
+    if crate::formats::plain(&file).is_some() || !matches!(crate::ui::class(&file), crate::ui::Class::Word) {
+        return Err("Ese archivo no es un documento de texto".into());
+    }
+    address(rest)
+}
+
+/// Writes a master at `target` and, next to it, a file for each chapter. No file that was there is
+/// touched, but the target. Returns how many chapters there are.
+pub fn make(target: &Path, mut c: document::edit::Chapters) -> Result<usize, String> {
+    let titles: Vec<String> = c.titles().map(String::from).collect();
+    if titles.len() > MAX_CHAPTERS {
+        return Err(trf!("saldrían {} capítulos, y como mucho puede haber {}", titles.len(), MAX_CHAPTERS));
+    }
+    if !target.extension().is_some_and(|e| e.eq_ignore_ascii_case("odm")) {
+        return Err("el nombre tiene que acabar en .odm".into());
+    }
+    let folder = target.parent().ok_or("no hay carpeta")?;
+    let base = target.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let mut written = vec![];
+    let r = write_chapters(folder, &base, &titles, &mut c, &mut written).and_then(|new| {
+        let own = odf::text::from_docx(&c.piece(0)?)?.bytes;
+        // The text before the first heading, if there is any.
+        let keep = odf::text::pieces(&own)?.iter().enumerate().filter(|(_, p)| new.is_empty() || !matches!(p, odf::text::Piece::Text(t) if t.is_empty()) || has_objects(&own)).map(|(i, _)| odf::text::Put::Old(i)).collect::<Vec<_>>();
+        let b = odf::text::arranged(&odf::vector::with_png(own), &keep.into_iter().chain(new).collect::<Vec<_>>())?;
+        ooxml::save_atomic(target, &b).map_err(|e| e.to_string())
+    });
+    if r.is_err() {
+        // Only those made here, that nobody has seen yet.
+        for f in written {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+    r.map(|()| titles.len())
+}
+/// Whether a text has pictures or anything else that is not letters.
+fn has_objects(odt: &[u8]) -> bool {
+    ooxml::Package::from_bytes(odt.to_vec()).and_then(|mut q| q.part("content.xml")).is_ok_and(|b| [&b"<draw:"[..], b"<table:table"].iter().any(|m| memchr::memmem::find(&b, m).is_some()))
+}
+fn write_chapters(folder: &Path, base: &str, titles: &[String], c: &mut document::edit::Chapters, written: &mut Vec<PathBuf>) -> Result<Vec<odf::text::Put>, String> {
+    use std::io::Write;
+    let mut v = vec![];
+    for (i, t) in titles.iter().enumerate() {
+        let b = odf::vector::with_png(odf::text::from_docx(&c.piece(i + 1)?)?.bytes);
+        let short: String = t.chars().take(40).collect();
+        let title = format!("{base} {:02} {}", i + 1, short.trim());
+        let mut n = 1;
+        let (path, mut f) = loop {
+            let name = if n == 1 { format!("{}.odt", title.trim_end()) } else { format!("{} ({n}).odt", title.trim_end()) };
+            // The strictest rules, so that the folder can go to any other system.
+            let path = folder.join(crate::platform::rules::file_name(&name, true));
+            match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+                Ok(f) => break (path, f),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 1000 => n += 1,
+                Err(e) => return Err(ooxml::why_not_written(&e)),
+            }
+        };
+        written.push(path.clone());
+        f.write_all(&b).and_then(|()| f.sync_all()).map_err(|e| ooxml::why_not_written(&e))?;
+        let name = if t.trim().is_empty() { title.trim_end().to_string() } else { t.clone() };
+        v.push(odf::text::Put::New { href: address(Path::new(path.file_name().unwrap_or_default()))?, name });
+    }
+    Ok(v)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,5 +390,40 @@ mod tests {
         let mut read = || matches!(find(&folder, &c, &mut left), Found::Read(_));
         assert_eq!([read(), read(), read()], [true, true, false]);
         assert!((b.len() as u64) < 60_000 && left[0] == MAX_BYTES - 3 * b.len() as u64, "{}", b.len());
+    }
+    #[test]
+    fn made_from_a_text_and_opened() {
+        let d = testdir::TempDir::new("master-made");
+        std::fs::create_dir_all(&d).unwrap();
+        let mut e = Editor::blank();
+        let mut s = (e.start(), e.start());
+        for (i, (l, title)) in [("Cover", false), ("One: a/b?", true), ("text one", false), ("Two", true), ("text two", false)].into_iter().enumerate() {
+            if i > 0 {
+                s = e.split(s).unwrap();
+            }
+            s = e.write(s, l, &[]).unwrap();
+            s = e.paragraph_format(s, &document::edit::ParaChange { outline: Some(title.then_some(0)), ..Default::default() }, None).unwrap();
+        }
+        let p = d.join("book.odm");
+        // A file that was there is not touched.
+        std::fs::write(d.join("book 02 Two.odt"), b"mine").unwrap();
+        assert_eq!(make(&p, e.cut_in_chapters(1).unwrap()).unwrap(), 2);
+        assert_eq!(std::fs::read(d.join("book 02 Two.odt")).unwrap(), b"mine");
+        assert_eq!(testdir::package::problems(&std::fs::read(&p).unwrap()), Vec::<String>::new());
+        let (b, warnings) = crate::formats::read(&p).unwrap();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        let mut texts = vec![];
+        Editor::new(b).unwrap().doc.sections.iter().for_each(|s| document::paragraphs(&s.blocks, &mut |p| texts.push(p.text())));
+        texts.retain(|t| !t.is_empty());
+        assert_eq!(texts, ["Cover", "One: a/b?", "text one", "Two", "text two"]);
+        // Its chapters can be opened from it, and only they.
+        let hrefs: Vec<String> = odf::text::chapters(&std::fs::read(&p).unwrap()).unwrap().into_iter().map(|c| c.href).collect();
+        assert!(hrefs.iter().all(|h| file_of(&p, h).is_some()) && file_of(&p, "../../x.odt").is_none());
+        assert_eq!(href_of(&p, &file_of(&p, &hrefs[0]).unwrap()).unwrap(), hrefs[0]);
+        assert!(href_of(&p, &p).is_err());
+        // With a name that cannot be, nothing is left behind.
+        let n = std::fs::read_dir(&d).unwrap().count();
+        assert!(make(&d.join("missing/x.odm"), e.cut_in_chapters(1).unwrap()).is_err() && make(&d.join("x.odt"), e.cut_in_chapters(1).unwrap()).is_err());
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), n);
     }
 }

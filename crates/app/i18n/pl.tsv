@@ -4675,3 +4675,37 @@ Espacio de firma	Wiersz podpisu
 Instrucciones para quien firma	Instrukcje dla podpisującego
 Mostrar la fecha de la firma	Pokaż datę podpisu
 Quien firma puede escribir un comentario	Podpisujący może wpisać komentarz
+El capítulo tiene que estar en la carpeta del documento maestro	Rozdział musi być w folderze dokumentu głównego
+El nombre de ese archivo no se puede escribir en un documento maestro	Nazwy tego pliku nie można zapisać w dokumencie głównym
+Ese archivo no es un documento de texto	Ten plik nie jest dokumentem tekstowym
+No se encuentra ese archivo	Nie znaleziono tego pliku
+Un documento maestro no puede ser un capítulo	Dokument główny nie może być rozdziałem
+el nombre tiene que acabar en .odm	nazwa musi kończyć się na .odm
+no hay carpeta	nie ma folderu
+saldrían {} capítulos, y como mucho puede haber {}	byłoby {} rozdziałów, a może być najwyżej {}
+Capítulos del documento maestro…	Rozdziały dokumentu głównego…
+Crear un documento maestro…	Utwórz dokument główny…
+Acepta antes los cambios	Najpierw zatwierdź zmiany
+Al quitar uno, su archivo se queda donde está.	Po usunięciu rozdziału jego plik zostaje na miejscu.
+Añadir…	Dodaj…
+Cada capítulo se guarda en su propio archivo, junto al documento maestro.	Każdy rozdział jest zapisywany we własnym pliku obok dokumentu głównego.
+Capítulos del documento maestro	Rozdziały dokumentu głównego
+Creando el documento maestro…	Tworzenie dokumentu głównego…
+Crear un documento maestro	Utwórz dokument główny
+Documento maestro creado sin capítulos: no hay títulos por los que cortar	Utworzono dokument główny bez rozdziałów: nie ma nagłówków do podziału
+Documento maestro creado, con 1 capítulo	Utworzono dokument główny z 1 rozdziałem
+Documento maestro creado, con {} capítulos	Utworzono dokument główny, liczba rozdziałów: {}
+El archivo ha cambiado: cierra este cuadro y ábrelo otra vez	Plik się zmienił: zamknij to okno i otwórz je ponownie
+El capítulo no está en la carpeta del documento maestro	Rozdziału nie ma w folderze dokumentu głównego
+Este documento se queda como está.	Ten dokument pozostaje bez zmian.
+Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos	Najpierw zapisz zmiany w innym dokumencie: po zmianie rozdziałów dokument główny jest wczytywany ponownie
+Los capítulos están en la carpeta del documento maestro, o en las que tiene dentro.	Rozdziały są w folderze dokumentu głównego lub w jego podfolderach.
+No se ha creado el documento maestro: {}	Nie utworzono dokumentu głównego: {}
+No se puede leer el documento maestro: {}	Nie można odczytać dokumentu głównego: {}
+Texto del documento maestro	Tekst dokumentu głównego
+Texto: {}	Tekst: {}
+Título 1 y Título 2	Nagłówek 1 i Nagłówek 2
+Título 1, Título 2 y Título 3	Nagłówek 1, Nagłówek 2 i Nagłówek 3
+Un capítulo por cada	Rozdział dla każdego
+no se ha podido crear el documento maestro	nie udało się utworzyć dokumentu głównego
+Documento maestro ODF	Dokument główny ODF
