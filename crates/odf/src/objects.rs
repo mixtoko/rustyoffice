@@ -190,11 +190,66 @@ impl Objects {
             }
             let _ = write!(entries, "<manifest:file-entry manifest:full-path=\"{0}\" manifest:media-type=\"{1}\"/>", ooxml::tree::escape(p), ooxml::tree::escape(m));
         }
+        // What it uses and the manifest does not say: without it, an object inside this one is lost.
+        let mut known: HashSet<String> = parts.iter().map(|p| p.0.clone()).collect();
+        let mut at = 0;
+        while at < parts.len() && parts.len() < MAX_PARTS {
+            let (name, b) = &parts[at];
+            at += 1;
+            let Some(dir) = name.strip_suffix("content.xml").or_else(|| name.strip_suffix("styles.xml")).filter(|d| d.is_empty() || d.ends_with('/')) else { continue };
+            let (dir, uses) = (dir.to_string(), cited(b));
+            for to in uses {
+                let to = format!("{dir}{to}");
+                let inside = format!("{to}/content.xml");
+                if self.entries == 0 || !safe(&to) || known.contains(&to) || known.contains(&inside) {
+                    continue;
+                }
+                self.entries -= 1;
+                let mut found = vec![];
+                if let Some(b) = read(&format!("{folder}{inside}")) {
+                    let kind = all.get(&format!("{folder}{to}/")).cloned().or_else(|| mime_of(&b)).unwrap_or_default();
+                    if !all.contains_key(&format!("{folder}{to}/")) {
+                        let _ = write!(entries, "<manifest:file-entry manifest:full-path=\"{}/\"{} manifest:media-type=\"{kind}\"/>", ooxml::tree::escape(&to), version(&b));
+                    }
+                    found.push((inside, b));
+                    let styles = format!("{to}/styles.xml");
+                    found.extend(read(&format!("{folder}{styles}")).map(|b| (styles, b)));
+                } else if let Some(b) = read(&format!("{folder}{to}")) {
+                    found.push((to, b));
+                }
+                for (n, b) in found.into_iter().filter(|x| !x.0.starts_with("META-INF/")) {
+                    if !known.insert(n.clone()) {
+                        continue;
+                    }
+                    size += b.len();
+                    if size > MAX_BYTES.min(self.bytes) {
+                        return None;
+                    }
+                    let kind = if n.ends_with(".xml") { "text/xml" } else { "" };
+                    let _ = write!(entries, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", ooxml::tree::escape(&n));
+                    parts.push((n, b));
+                }
+            }
+        }
         let m = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\"{own} manifest:media-type=\"{}\"/>{entries}</manifest:manifest>", ooxml::tree::escape(&mime));
         parts.push(("META-INF/manifest.xml".into(), m.into_bytes()));
         let b = crate::text::zip(parts, true).ok();
         self.file(b, "")
     }
+}
+/// The parts of its own package that the XML of a document says it uses, each once.
+fn cited(b: &[u8]) -> Vec<String> {
+    let (s, mut seen, mut v) = (String::from_utf8_lossy(b), HashSet::new(), vec![]);
+    for t in s.split("href=").skip(1).take(MAX_ENTRIES) {
+        let Some(q) = t.chars().next().filter(|c| matches!(c, '"' | '\'')) else { continue };
+        let Some(t) = t[1..].split(q).next().filter(|t| t.len() < 1000) else { continue };
+        let t = ooxml::xml::unescape(t.as_bytes());
+        let t = t.trim_start_matches("./").trim_end_matches('/');
+        if !t.is_empty() && !t.contains([':', '#', '?']) && !t.starts_with("../") && v.len() < MAX_PARTS && seen.insert(t.to_string()) {
+            v.push(t.to_string());
+        }
+    }
+    v
 }
 /// The version a `content.xml` says, as its entry of the manifest has to repeat it: LibreOffice does
 /// not open an object whose two versions are not the same.

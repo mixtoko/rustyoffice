@@ -71,6 +71,37 @@ fn an_object_of_odf_comes_back_as_it_was() {
     }
 }
 
+/// An object inside another one goes with it, whether the manifest says it or not.
+#[test]
+fn an_object_inside_an_object_is_not_lost() {
+    let deep = |to: &str| content(&format!("<office:spreadsheet><table:table table:name=\"H\"><table:shapes><draw:frame><draw:object xlink:href=\"./{to}\"/><draw:image xlink:href=\"Pictures/a &amp; b.png\"/></draw:frame></table:shapes></table:table></office:spreadsheet>"));
+    let (one, two) = (deep("Object 1"), deep("Object 7").replace("<draw:image xlink:href=\"Pictures/a &amp; b.png\"/>", ""));
+    for said in [true, false] {
+        for (kind, office, back, _) in PAIRS {
+            let b = outer(kind, &[]);
+            let mut q = package(&b);
+            q.set("Object 1/content.xml", one.clone().into_bytes());
+            let extra = [("Object 1/Pictures/a & b.png", "png"), ("Object 1/Object 1/content.xml", two.as_str()), ("Object 1/Object 1/styles.xml", "<x/>"), ("Object 1/Object 1/Object 7/content.xml", "<nested/>")];
+            let mut entries = String::new();
+            for (n, t) in extra {
+                q.set(n, t.into());
+                entries += &format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"text/xml\"/>", n.replace('&', "&amp;"));
+            }
+            if said {
+                let m = String::from_utf8(q.part("META-INF/manifest.xml").unwrap()).unwrap();
+                q.set("META-INF/manifest.xml", m.replace("</manifest:manifest>", &(entries + "</manifest:manifest>")).into_bytes());
+            }
+            let c = office(&q.write().unwrap()).unwrap();
+            let r = back(&c.bytes).unwrap().bytes;
+            testdir::package::check("an object inside an object", &r);
+            let mut r = package(&r);
+            for (n, t) in extra {
+                assert_eq!(r.part(&n.replacen("Object 1/", "Embedded 1/", 1)).ok().as_deref(), Some(t.as_bytes()), "{kind} {said}: {n}");
+            }
+        }
+    }
+}
+
 #[test]
 fn for_office_everything_is_of_office() {
     for (kind, office, back, dir) in PAIRS {
