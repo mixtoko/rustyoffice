@@ -11,6 +11,10 @@ use crate::{Document, Error};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
+#[path = "agreed.rs"]
+mod agreed;
+pub(crate) use agreed::agreed;
+
 /// Deepest fields inside fields, and most fields and widgets looked at.
 const MAX_DEPTH: usize = 16;
 const MAX_VISITS: usize = 1 << 16;
@@ -139,6 +143,8 @@ struct Found {
 struct Read {
     form: Form,
     found: Vec<Found>,
+    /// All the fields, also those that are not seen.
+    every: Vec<Rc<Node>>,
     /// The form in the catalog, or its object.
     acro: Dict,
     acro_at: Option<(u32, u16)>,
@@ -177,7 +183,7 @@ const HIDDEN: i64 = 2 | 32;
 impl Read {
     fn new(doc: &Document, b: Option<&[u8]>) -> Read {
         let f = &doc.file;
-        let mut out = Read { form: Form::default(), found: vec![], acro: Dict::default(), acro_at: None };
+        let mut out = Read { form: Form::default(), found: vec![], every: vec![], acro: Dict::default(), acro_at: None };
         let cat = f.catalog();
         let Some(a) = cat.get(b"AcroForm") else { return out };
         if let Obj::Ref(n, g) = a {
@@ -251,6 +257,7 @@ impl Read {
             }
         }
         out.acro = acro;
+        out.every = ends.iter().map(|e| e.0.clone()).collect();
         let mut text_left = MAX_TEXT;
         let mut order = vec![];
         for (n, widgets) in ends {
