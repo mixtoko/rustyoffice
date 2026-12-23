@@ -5,6 +5,8 @@
 //! a path is `flags;its own size;orders`. The flags are `F`, not filled, `S`, not outlined, and
 //! `H`, `I`, `J` or `K`, how dark or light its fill is.
 use crate::geometry::{formula, turn, GeomPath, Pen, Point, DARKER, LESS_DARK, LESS_LIGHT, LIGHTER};
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
 const TABLE: &str = include_str!("presets.txt");
 
@@ -17,7 +19,9 @@ struct Preset {
 }
 impl Preset {
     fn new(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<Preset> {
-        let line = TABLE.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix('|'))?;
+        // Every shape that is drawn asks, and most are not here.
+        static LINES: OnceLock<HashMap<&str, &str>> = OnceLock::new();
+        let line = LINES.get_or_init(|| TABLE.lines().filter_map(|l| l.split_once('|')).collect()).get(name)?;
         let mut t = line.splitn(4, '|');
         let (adjust, formulas, area, paths) = (t.next()?, t.next()?, t.next()?, t.next()?);
         let adjust = adjust.split(',').filter_map(|a| a.split_once(' ')).map(|(k, v)| {
