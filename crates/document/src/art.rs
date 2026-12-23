@@ -182,6 +182,17 @@ pub(crate) fn placed(sp: Option<&Node>) -> (f32, (bool, bool)) {
     (turn % 360., (on(xf, "flipH"), on(xf, "flipV")))
 }
 
+/// The width and height that a box of `w` × `h` takes once turned these degrees over its centre.
+pub fn turned_size(turn: f32, w: f32, h: f32) -> (f32, f32) {
+    let turn = turn.rem_euclid(180.);
+    // Not turned, exactly the same numbers.
+    if turn == 0. || !turn.is_finite() {
+        return (w, h);
+    }
+    let (sin, cos) = turn.to_radians().sin_cos();
+    (w * cos.abs() + h * sin, w * sin + h * cos.abs())
+}
+
 /// `inside` is what the shape carries.
 pub(crate) fn art(sp: &Node, fill: Option<Fill>, line: Option<Line>, inside: Option<Box<Drawing>>) -> Art {
     let geometry = sp.child("custGeom").or_else(|| sp.child("prstGeom")).cloned().unwrap_or_default();

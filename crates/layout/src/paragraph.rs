@@ -334,7 +334,7 @@ impl Engine<'_> {
                     let o = &self.grown(o);
                     let mut a = loose(Kind::Object(o.clone()), &t.prop, c, true);
                     if o.anchor.is_none() {
-                        a.width = o.width;
+                        a.width = o.width + 2. * o.overhang().0;
                         if let Some(u) = v.last_mut() {
                             u.cut = true;
                         }
@@ -378,7 +378,7 @@ impl Engine<'_> {
     /// Natural height: ascent and descent.
     fn metrics(a: &Atom) -> (f32, f32) {
         match &a.kind {
-            Kind::Object(o) if o.anchor.is_none() => ((o.height + a.prop.raise).max(0.), (-a.prop.raise).max(0.)),
+            Kind::Object(o) if o.anchor.is_none() => ((o.height + 2. * o.overhang().1 + a.prop.raise).max(0.), (-a.prop.raise).max(0.)),
             Kind::Equation(e) => (e.height, e.depth),
             Kind::Object(_) | Kind::Anchor => (0., 0.),
             _ => {
@@ -672,8 +672,11 @@ impl Engine<'_> {
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
                     let d = self.object(&o.drawing, o.width, o.height);
-                    l.d.put(d, x, base - o.height - a.prop.raise);
-                    l.d.objects.push(crate::PageObject { bbox: [x, base - o.height - a.prop.raise, o.width, o.height], source: a.source, floating: false });
+                    // The line keeps the place of what is turned; its box is still the one before turning.
+                    let more = o.overhang();
+                    let (left, top) = (x + more.0, base - o.height - a.prop.raise - more.1);
+                    l.d.put(d, left, top);
+                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn() });
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {

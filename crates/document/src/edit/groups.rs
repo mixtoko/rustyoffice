@@ -309,6 +309,7 @@ impl Editor {
             g.children.push(Child::E(f));
         }
         d.children = vec![Child::E(anchor)];
+        super::objects::keep_effect(&mut self.tree, &mut d, None);
         d
     }
 }
