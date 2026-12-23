@@ -469,7 +469,7 @@ impl Editor {
             let width = &mut Arc::make_mut(&mut l.sheets[i]).width;
             if w.is_nan() { width.clear(*a, *b) } else { width.set(*a, *b, *w) }
             if !csv {
-                self.k[i].cols.push((*a, *b, Some(*w), None));
+                self.k[i].column((*a, *b, Some(*w), None));
             }
         }
         was
@@ -1274,9 +1274,14 @@ impl Editor {
                 let mut runs: Vec<(u32, u32, u16)> = vec![];
                 let mut c = r.c0;
                 while c <= r.c1 {
-                    let t = h.col_styles.iter().find(|e| c >= e.0 && c <= e.1);
-                    let end = t.map_or_else(|| h.col_styles.iter().map(|e| e.0).filter(|x| *x > c).min().map_or(r.c1, |x| x - 1), |e| e.1).min(r.c1);
-                    runs.push((c, end, new(s, l, t.map_or(0, |e| e.2), 0, c)?));
+                    let t = h.col_style(c);
+                    let next = h.col_styles.partition_point(|e| e.0 <= c);
+                    let end = t.map_or_else(|| h.col_styles.get(next).map_or(r.c1, |x| x.0 - 1), |e| e.1).min(r.c1);
+                    let x = new(s, l, t.map_or(0, |e| e.2), 0, c)?;
+                    match runs.last_mut() {
+                        Some(u) if u.2 == x => u.1 = end,
+                        _ => runs.push((c, end, x)),
+                    }
                     c = end + 1;
                 }
                 let hm = Arc::make_mut(&mut l.sheets[i]);
@@ -1290,7 +1295,7 @@ impl Editor {
                     }
                 }
                 for t in runs {
-                    s.k[i].cols.push((t.0, t.1, None, Some(t.2)));
+                    s.k[i].column((t.0, t.1, None, Some(t.2)));
                     rest.push(t);
                 }
                 rest.light_sort();
@@ -1336,7 +1341,7 @@ impl Editor {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         self.whole(l, (i, r), |s, l| {
             Arc::make_mut(&mut l.sheets[i]).width.set(c0, c1, w);
-            s.k[i].cols.push((c0, c1, Some(w), None));
+            s.k[i].column((c0, c1, Some(w), None));
             Ok(())
         })
     }
@@ -1661,7 +1666,7 @@ impl Editor {
             h.print = n.sheets[0].print.clone();
         }
         for (a, b, w) in h.width.list() {
-            e.k[0].cols.push((a, b - 1, Some(w), None));
+            e.k[0].column((a, b - 1, Some(w), None));
         }
         n.sheets[0] = h;
         e.fresh = true;

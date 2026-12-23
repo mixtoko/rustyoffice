@@ -37,6 +37,29 @@ pub struct Changes {
     pub drawing: Option<String>,
 }
 impl Changes {
+    /// Notes the width or the style of some columns. What later ones say again is forgotten, so
+    /// that formatting the same columns all day long does not pile up.
+    pub(crate) fn column(&mut self, c: Columns) {
+        if let Some(u) = self.cols.last_mut().filter(|u| u.1.checked_add(1) == Some(c.0) && (u.2.map(f32::to_bits), u.3) == (c.2.map(f32::to_bits), c.3)) {
+            u.1 = c.1;
+            return;
+        }
+        self.cols.push(c);
+        if self.cols.len() >= 64 && self.cols.len().is_power_of_two() {
+            let mut said = [vec![false; MAX_COLS as usize], vec![false; MAX_COLS as usize]];
+            let mut keep: Vec<bool> = self.cols.iter().rev().map(|(a, b, w, s)| {
+                let mut needed = false;
+                for c in *a as usize..(*b as usize + 1).min(MAX_COLS as usize) {
+                    needed |= w.is_some() && !said[0][c] || s.is_some() && !said[1][c];
+                    // A hidden column keeps the width it had.
+                    said[0][c] |= w.is_some_and(|w| w != 0.);
+                    said[1][c] |= s.is_some();
+                }
+                needed
+            }).collect();
+            self.cols.retain(|_| keep.pop().unwrap_or(true));
+        }
+    }
     pub fn empty(&self) -> bool {
         self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none()
     }
@@ -364,8 +387,18 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
     for c in changes {
         change_columns(a, pre, &mut v, *c);
     }
+    // Those side by side that say the same are one, or each command that goes by columns would
+    // leave thousands.
+    let mut whole: Vec<(u32, u32, Elem)> = vec![];
+    for (x, y, mut e) in v {
+        ["min", "max"].iter().for_each(|k| e.remove_attr(k));
+        match whole.last_mut() {
+            Some(u) if u.1 + 1 == x && e.children.is_empty() && u.2.children.is_empty() && e.attr("collapsed").is_none() && u.2.attributes() == e.attributes() => u.1 = y,
+            _ => whole.push((x, y, e)),
+        }
+    }
     let default = a.root.child("sheetFormatPr").and_then(|f| f.attr("defaultColWidth")).unwrap_or_else(|| "9.140625".into());
-    let children: Vec<Child> = v
+    let children: Vec<Child> = whole
         .into_iter()
         .map(|(x, y, mut e)| {
             e.set_attr("min", &(x + 1).to_string());

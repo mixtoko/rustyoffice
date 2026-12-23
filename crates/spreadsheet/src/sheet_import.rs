@@ -135,7 +135,7 @@ impl Editor {
         for (a, b, st) in &h.col_styles {
             let st = styles.get(st).copied().unwrap_or(0);
             Arc::make_mut(&mut l.sheets[to]).col_styles.push((*a, *b, st));
-            self.k[to].cols.push((*a, *b, None, Some(st)));
+            self.k[to].column((*a, *b, None, Some(st)));
         }
         let n = Arc::make_mut(&mut l.sheets[to]);
         (n.rtl, n.gridlines, n.headers, n.zeros) = (h.rtl, h.gridlines, h.headers, h.zeros);

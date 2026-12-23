@@ -62,7 +62,7 @@ impl Sheet {
     /// Style of a cell that does not exist: that of its row or its column.
     fn base_style(&self, f: u32, c: u32) -> u16 {
         let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style());
-        row.or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map(|e| e.2)).unwrap_or(0)
+        row.or_else(|| self.col_style(c).map(|e| e.2)).unwrap_or(0)
     }
     /// The range without the rows and columns after the last one in use.
     pub fn in_use(&self, r: Range) -> Range {
@@ -564,7 +564,7 @@ impl Editor {
             for (a, b, w) in v {
                 let w = w.clamp(0., 1790.);
                 h.width.set(*a, *b, w);
-                s.k[i].cols.push((*a, *b, Some(w), None));
+                s.k[i].column((*a, *b, Some(w), None));
             }
             Ok(())
         })

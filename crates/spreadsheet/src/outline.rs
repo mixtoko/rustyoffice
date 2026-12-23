@@ -193,17 +193,19 @@ impl Editor {
             }
         } else {
             let default = h.width.default.max(8.) as f32;
+            let mut new = vec![];
             for c in a..=b {
                 let w = h.width.size(c) as f32;
                 if show && w == 0. {
-                    let w = h.previous_widths.remove(&c).unwrap_or(default);
-                    h.width.set(c, c, w);
-                    k.cols.push((c, c, Some(w), None));
+                    new.push((c, h.previous_widths.remove(&c).unwrap_or(default)));
                 } else if !show && w > 0. {
                     h.previous_widths.insert(c, w);
-                    h.width.set(c, c, 0.);
-                    k.cols.push((c, c, Some(0.), None));
+                    new.push((c, 0.));
                 }
+            }
+            for (a, b, w) in runs_of(new.into_iter()) {
+                h.width.set(a, b, w);
+                k.column((a, b, Some(w), None));
             }
         }
     }
@@ -408,6 +410,7 @@ pub(crate) fn row_attrs(e: &Outline, f: u32) -> [(&'static str, Option<String>);
 mod tests {
     use super::*;
     use crate::pivot::tests::workbook;
+    use crate::stylize::Restyle;
 
     #[test]
     fn levels_by_runs() {
@@ -424,6 +427,34 @@ mod tests {
         assert!(n.empty());
     }
 
+    /// Hiding, showing and formatting all the columns again and again leaves what doing it once does.
+    #[test]
+    fn columns_do_not_pile_up() {
+        let (mut l, mut e) = workbook(&["a;1", "b;2"]);
+        e.width(&mut l, 0, 3, 5, 200.).unwrap();
+        let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+        let two = Range { c0: 1, c1: 2, ..all };
+        for i in 0..200 {
+            e.show(&mut l, 0, false, 0, MAX_COLS - 1, false);
+            e.show(&mut l, 0, false, 0, MAX_COLS - 1, true);
+            e.style(&mut l, 0, all, &|_, _| vec![Restyle::Bold(i % 2 == 0)]).unwrap();
+            e.style(&mut l, 0, two, &|_, _| vec![Restyle::Italic(true)]).unwrap();
+            e.width(&mut l, 0, 7, 7, 100. + i as f32).unwrap();
+        }
+        assert!(e.k[0].cols.len() < 140, "{}", e.k[0].cols.len());
+        assert!(l.sheets[0].col_styles.len() < 6, "{:?}", l.sheets[0].col_styles);
+        let b = e.bytes(&l).unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let part = q.names().find(|n| n.contains("worksheets/sheet")).unwrap().to_string();
+        let x = String::from_utf8(q.part(&part).unwrap()).unwrap();
+        assert!(x.matches("<col ").count() < 12, "{x}");
+        let r = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        for c in 0..12 {
+            assert_eq!(r.sheets[0].width.size(c), l.sheets[0].width.size(c), "{c}");
+            let look = |l: &Workbook| { let f = l.styles.font(l.styles.style(l.sheets[0].style(5, c))); (f.bold, f.italic) };
+            assert_eq!(look(&r), look(&l), "{c}");
+        }
+    }
     #[test]
     fn group_fold_and_save() {
         let (mut l, mut e) = workbook(&["a;1", "b;2", "c;3", "d;4", "e;5", "f;6", "g;7"]);
