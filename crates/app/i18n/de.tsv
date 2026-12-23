@@ -4655,3 +4655,6 @@ El orden nuevo no queda en el registro de cambios.	Die neue Reihenfolge wird nic
 Encabezado y pie	Kopf- und Fußzeile
 Encuadernación	Bindung
 Márgenes	Seitenränder
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Das Kopierte passt nicht in die Tabelle: Nur ein Teil wurde eingefügt
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	Die Liste hat {} Werte, die ersten {} werden angezeigt: Die übrigen können in die Zelle eingegeben werden
+La de cada hoja	Die jeder Tabelle

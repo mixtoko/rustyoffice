@@ -4591,3 +4591,6 @@ El orden nuevo no queda en el registro de cambios.	Nowa kolejność nie jest rej
 Encabezado y pie	Nagłówek i stopka
 Encuadernación	Oprawa
 Márgenes	Marginesy
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Skopiowana treść nie mieści się w arkuszu: wklejono tylko jej część
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	Liczba wartości listy: {}, widoczne pierwsze: {}. Pozostałe można wpisać w komórce
+La de cada hoja	Osobna dla każdego arkusza

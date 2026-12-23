@@ -777,6 +777,33 @@ fn a_wide_sheet_is_fitted_from_the_dialog() {
     let _ = std::fs::remove_dir_all(cups);
 }
 
+/// The whole workbook showed the scale of its first sheet.
+#[test]
+fn the_scale_of_each_sheet() {
+    let d = dir("escalas");
+    let r = d.join("l.xlsx");
+    let mut q = ooxml::Package::from_bytes(workbook(2)).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/s1.xml").unwrap()).unwrap().replace("</worksheet>", r#"<pageSetup scale="50"/></worksheet>"#);
+    q.set("xl/worksheets/s1.xml", s.into_bytes());
+    std::fs::write(&r, q.write().unwrap()).unwrap();
+    let (cups, prog) = fake_programs("escalas-lp", "", "");
+    let mut b = Bench::new();
+    open(&mut b, &r);
+    b.app.imp.programs = prog;
+    b.app.make(Action::Print);
+    let scale = |b: &mut Bench, what: u8| {
+        b.app.imp.dialog.as_mut().unwrap().what = what;
+        let (v, i) = dialog(b).options(Row::Fit).unwrap();
+        v[i].clone()
+    };
+    assert_eq!(scale(&mut b, 0), "Tamaño real");
+    assert_eq!(scale(&mut b, 2), "La de cada hoja");
+    // One for all of them.
+    b.app.imp.dialog.as_mut().unwrap().lay_out(Row::Fit, 1);
+    assert_eq!(scale(&mut b, 2), "Ajustar las columnas a una página");
+    let _ = (std::fs::remove_dir_all(cups), std::fs::remove_dir_all(d));
+}
+
 #[test]
 fn a_drawing_on_several_sheets() {
     let mut b = Bench::new();

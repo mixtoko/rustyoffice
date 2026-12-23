@@ -492,7 +492,14 @@ impl Dialog {
             Row::Fit => {
                 let p = self.workbook.as_ref().and_then(|w| w.0.sheets.get(if self.what == 2 { 0 } else { w.2 }).map(|h| (h.print.fit, h.print.scale)));
                 let mut v = v(&["Tamaño real", "Ajustar las columnas a una página", "Ajustar la hoja a una página"]);
+                let looks: Vec<_> = self.workbook.iter().flat_map(|w| w.0.sheets.iter().enumerate()).filter(|(i, _)| self.what == 2 || self.what == 0 && self.group.contains(i)).map(|(_, h)| (h.print.fit, h.print.scale)).collect();
+                let several = looks.windows(2).any(|p| p[0] != p[1]);
                 let now = match p {
+                    // Until one is chosen for all of them.
+                    _ if several => {
+                        v.push(crate::lang::tr("La de cada hoja").into());
+                        3
+                    }
                     Some((Some((1, 0)), _)) => 1,
                     Some((Some((1, 1)), _)) => 2,
                     Some((None, 1.)) | None => 0,

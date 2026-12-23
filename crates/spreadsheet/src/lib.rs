@@ -80,7 +80,7 @@ pub mod edit;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
-mod moved_at_random;
+mod moved_at_random_tests;
 #[cfg(test)]
 mod arrays_tests;
 #[cfg(test)]

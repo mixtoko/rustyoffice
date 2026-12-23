@@ -466,6 +466,9 @@ impl<'a> Ctx<'a> {
                 }
             };
         }
+        if matches!(n, "INDEX" | "OFFSET") && a.first().is_some_and(|e| self.on_several(e)) {
+            return Some(Err(REF));
+        }
         if n == "INDIRECT" {
             let t = self.eval(&a[0]);
             if let Error(e) = t {
@@ -547,6 +550,15 @@ impl<'a> Ctx<'a> {
                 }
             }
             _ => None,
+        }
+    }
+    /// Whether it is, or computes with, the cells of several sheets that are there.
+    fn on_several(&self, e: &Expr) -> bool {
+        match e {
+            Expr::R(_) | Expr::Name(_) => matches!(self.several_sheets(e), Some(Some(_))),
+            Expr::Neg(a) | Expr::Pct(a) => self.on_several(a),
+            Expr::Bin(_, a, b) => self.on_several(a) || self.on_several(b),
+            _ => false,
         }
     }
     /// Values of the arguments, and whether they are written in the formula itself.
@@ -1171,6 +1183,10 @@ impl<'a> Ctx<'a> {
         }
     }
     fn function(&self, n: &str, a: &[Expr]) -> Value {
+        // These want one table: with several sheets they are an error in Excel and in LibreOffice too.
+        if matches!(n, "SUMPRODUCT" | "MATCH" | "XMATCH" | "VLOOKUP" | "HLOOKUP" | "LOOKUP" | "XLOOKUP" | "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MMULT") && a.iter().any(|e| self.on_several(e)) {
+            return Error(VALUE);
+        }
         match self.special(n, a) {
             Some(r) => r.unwrap_or_else(Error),
             None => self.scale_cmd(n, &a.iter().map(|e| self.eval(e)).collect::<Vec<_>>()),

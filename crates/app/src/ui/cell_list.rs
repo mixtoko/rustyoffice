@@ -100,6 +100,20 @@ mod tests {
         assert!(b.app.filter.is_some());
     }
     #[test]
+    fn a_list_too_long_for_its_menu_says_it() {
+        for (n, said) in [(500, false), (501, true)] {
+            let names: Vec<String> = (0..n).map(|k| format!("v{k}")).collect();
+            let mut b = sheet(&names.iter().map(String::as_str).collect::<Vec<_>>());
+            let x = ::spreadsheet::validation::Validation { ranges: vec![Range::single(0, 2)], class: ::spreadsheet::validation::Class::List, f1: "$A$1:$A$900".into(), dropdown: true, ..Default::default() };
+            b.app.edit(|e, v| e.validate(&mut v.workbook, 0, Range::single(0, 2), Some(x)));
+            b.paint();
+            b.app.sheet_view().unwrap().go_to_cell(0, 2);
+            b.app.key(Key::Down, ALT, None);
+            assert!(b.app.menu.is_some());
+            assert_eq!(b.app.tabs[0].note.as_ref().is_some_and(|t| t.contains("501")), said);
+        }
+    }
+    #[test]
     fn plus_and_minus_on_whole_rows() {
         let mut b = sheet(&["a", "b", "c"]);
         let zoom = b.app.sheet_view().unwrap().zoom();
