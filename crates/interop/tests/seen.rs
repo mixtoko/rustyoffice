@@ -63,13 +63,21 @@ fn libreoffice(dir: &Path, to: &str, out: &Path, files: &[PathBuf]) {
 fn pages(pdf: &Path, name: &str) -> Vec<Vec<String>> {
     let o = Command::new("pdftotext").args(["-layout"]).arg(pdf).arg("-").output().unwrap().stdout;
     let text = String::from_utf8_lossy(&o).replace(['\u{ad}', '\u{200b}'], "").replace('\u{2011}', "-");
-    let mut v: Vec<Vec<String>> = text.split('\u{c}').map(|p| p.split_whitespace().map(|w| if clock(w) { "0:00".into() } else if let Some(more) = w.strip_prefix(name).and_then(|e| e.strip_prefix('.')) { format!("file{}", more.trim_start_matches(|c: char| c.is_ascii_alphanumeric())) } else { w.to_string() }).collect()).collect();
+    let mut v: Vec<Vec<String>> = text.split('\u{c}').map(|p| p.split_whitespace().map(|w| if w.contains(':') { clock(w) } else if let Some(more) = w.strip_prefix(name).and_then(|e| e.strip_prefix('.')) { format!("file{}", more.trim_start_matches(|c: char| c.is_ascii_alphanumeric())) } else { w.to_string() }).collect()).collect();
     v.pop();
     v
 }
-/// `8:05` or `08:05:59`.
-fn clock(w: &str) -> bool {
-    w.contains(':') && w.split(':').all(|n| (1..=2).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()))
+/// `8:05` or `08:05:59` without its numbers, also with others next to it (`202611:3911`).
+fn clock(w: &str) -> String {
+    let parts: Vec<&str> = w.split(':').collect();
+    let digits = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count().min(2);
+    let last = parts.len() - 1;
+    let of = |(k, p): (usize, &&str)| {
+        let begin = if k > 0 { digits(p) } else { 0 };
+        let end = if k < last { p.bytes().rev().take_while(u8::is_ascii_digit).count().min(2).min(p.len() - begin) } else { 0 };
+        p[begin..p.len() - end].to_string()
+    };
+    parts.iter().enumerate().map(of).collect::<Vec<_>>().join(":")
 }
 /// How many of each letter: turned text comes in pieces, so words are not enough. Dots of a leader
 /// depend on the width of each one, and so do the `#` of a number that does not fit.
@@ -176,23 +184,25 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("text-ways", "odp odg", "text", "turned letters are not found one by one in its PDF"),
     ("watermark", "docx odt rtf", "text look", "nor those of a watermark, which RTF places higher"),
     ("picture-watermark", "rtf", "look", "it is placed higher"),
-    ("report", "docx odt", "text", "some points of difference take a row to the next page"),
+    ("report", "odt", "text", "some points of difference take a row to the next page"),
+    ("report", "rtf", "text look", "RTF has no way to say that the spaces of justified lines may shrink"),
     ("group shapes object-tools", "rtf", "text look pages", "a shape is made as small as its text"),
 ];
 
 /// The same, of what we show once LibreOffice has opened it and saved it again.
 const KNOWN_AGAIN: &[(&str, &str, &str, &str)] = &[
+    ("fields", "pptx", "text", "the author is whoever uses LibreOffice, nobody here"),
     ("everything", "pptx odp odg", "text look", "the lengths and the patterns, as in their own samples"),
     ("dimension", "odg", "text", "a length may change in its last digit"),
     ("more-looks", "pptx", "look", "it has not all the patterns, and puts another"),
+    ("charts", "xlsx", "look", "the columns are saved a little narrower"),
     ("charts pictures", "ods", "text look", "the rows of height fitted again move what goes below"),
     ("pivot pivot-chart-slicers slicers", "xlsx", "text look", "the pivot table is made again and there are no slicers"),
     ("envelope", "docx odt", "pages text look", "the last line of the envelope is no longer the smallest, and does not fit"),
     ("envelope sections page", "rtf", "pages text look", "the columns and the background are lost, and RTF has no paper as large as that envelope"),
     ("shapes group object-tools", "rtf", "pages text look", "the text of a shape is saved as that of a WordArt, with its size"),
-    ("notes report", "rtf", "pages text", "the notes at the end have a page of their own, and the headings of a table are not repeated"),
+    ("notes report", "rtf", "pages text look", "the notes at the end have a page of their own, and the headings of a table are not repeated"),
     ("picture-looks picture-watermark watermark", "rtf", "look", "a picture is no longer washed out or mirrored, and a watermark is in another place"),
-    ("report", "docx", "text", "some points of difference take a row to the next page"),
 ];
 
 /// What LibreOffice shows of what we save or, with `again`, what we show once it has saved it.
