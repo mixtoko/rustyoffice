@@ -4,6 +4,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
+  the index already had.
+- **RustyWriter: a text box, a picture, an equation or a note put beside a list or date of a form went inside it** and spoiled it. Now it goes
+  next to it, and text can be typed before one that starts its paragraph. Lists and dates say what to do: "Choose an option", "Choose a date".
+- **RustyCalc: in a workbook with manual calculation, F9 did nothing after opening it** if its results were out of date.
+- ODT: an envelope saved as ODT had an empty page after it when it was opened again.
+- **Text from right to left in dialogs, comments and speaker notes** is typed, chosen and clicked where it is seen, as in the page. The arrows
+  and Home and End go by rows in the notes of a slide, and a double click selects a word there. Hebrew is no longer marked as misspelt.
+- RustyWriter: the list of styles was empty in a document just opened until something was typed, and undoing the loading of styles from
+  another file left them in the list.
+- RustyCalc: the actions of a pivot table, its charts and its timelines are in the menus, next to the slicers.
+- A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
+  take its protection away.
+
 ## [0.6.0-alpha] - 2026-12-23
 
 ### Fixed first
@@ -61,28 +76,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   without them, of fixed width). The fonts inside go from DOCX to ODT and back, if they allow it.
 - **RustyWriter turns pictures and shapes with the mouse**, by the handle over them (Shift, in steps of 15 degrees). What is turned is
   chosen, moved and sized by where it is seen, with a frame that is turned like it.
-- **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
-  (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
-  are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
-
-### Fixed
-- **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
-  the index already had.
-- **RustyWriter: a text box, a picture, an equation or a note put beside a list or date of a form went inside it** and spoiled it. Now it goes
-  next to it, and text can be typed before one that starts its paragraph. Lists and dates say what to do: "Choose an option", "Choose a date".
-- **RustyCalc: in a workbook with manual calculation, F9 did nothing after opening it** if its results were out of date.
-- ODT: an envelope saved as ODT had an empty page after it when it was opened again.
-- **Text from right to left in dialogs, comments and speaker notes** is typed, chosen and clicked where it is seen, as in the page. The arrows
-  and Home and End go by rows in the notes of a slide, and a double click selects a word there. Hebrew is no longer marked as misspelt.
-- RustyWriter: the list of styles was empty in a document just opened until something was typed, and undoing the loading of styles from
-  another file left them in the list.
-- RustyCalc: the actions of a pivot table, its charts and its timelines are in the menus, next to the slicers.
-- A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
-  take its protection away.
-- An ODP or ODS made to hang the program with charts of thousands of ranges is opened at once.
-- A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.
-- **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
-  one was right here and in Word.
 - **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
   and what was different without a reason is now the same:
   - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
