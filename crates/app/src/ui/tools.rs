@@ -45,8 +45,9 @@ pub(super) struct Tools {
     pub everywhere: bool,
     /// Only the cells that are what is looked for, with nothing else.
     pub whole: bool,
-    /// In the formulas instead of their results.
-    pub formulas: bool,
+    /// In the formulas instead of their results, if it has been chosen: replacing looks in them,
+    /// since a result cannot be changed.
+    pub formulas: Option<bool>,
     /// Why the regular expression being typed is not valid.
     pub failure: Option<RegexError>,
     pub list: Option<List>,
@@ -104,10 +105,13 @@ impl App {
             v.search = o;
             v.format = f;
         }
-        let (everywhere, formulas) = (self.herr.everywhere, self.herr.formulas);
+        let (everywhere, formulas) = (self.herr.everywhere, self.in_formulas());
         if let Some(v) = self.sheet_view() {
             (v.everywhere, v.in_formulas) = (everywhere, formulas);
         }
+    }
+    fn in_formulas(&self) -> bool {
+        self.herr.formulas.unwrap_or(self.replacement.is_some())
     }
     pub(super) fn tools_op(&mut self, h: Hr) -> Option<WindowCommand> {
         match h {
@@ -125,7 +129,7 @@ impl App {
                     0 => o.caps = !o.caps,
                     1 => o.word = !o.word,
                     6 => self.herr.whole = !self.herr.whole,
-                    7 => self.herr.formulas = !self.herr.formulas,
+                    7 => self.herr.formulas = Some(!self.in_formulas()),
                     _ => {
                         o.regex = !o.regex;
                         o.similar &= !o.regex;
@@ -158,7 +162,7 @@ impl App {
     }
     /// The find options of a sheet that are used less.
     fn open_find_menu(&mut self) {
-        let on = [self.herr.whole, self.herr.formulas];
+        let on = [self.herr.whole, self.in_formulas()];
         let items = [("Celdas enteras", "Alt+L"), ("En las fórmulas", "Alt+M")];
         let v = items.iter().zip(on).enumerate().map(|(i, ((s, k), on))| bar::op(format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s)), k, Action::Herr(Hr::Choice(6 + i as u8)))).collect();
         let Some(c) = self.areas.iter().find(|z| z.1 == Action::Herr(Hr::More)).map(|z| z.0) else { return };
@@ -344,7 +348,7 @@ impl App {
             buttons.push((crate::lang::tr("Selección"), on, "Buscar solo en lo elegido (Alt+X)", choice(5)));
         }
         if matches!(self.view(), Some(View::Sheet(_))) {
-            buttons.push(("…", self.herr.whole || self.herr.formulas, "Celdas enteras o en las fórmulas", Action::Herr(Hr::More)));
+            buttons.push(("…", self.herr.whole || self.in_formulas(), "Celdas enteras o en las fórmulas", Action::Herr(Hr::More)));
         }
         let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
         let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
@@ -622,7 +626,7 @@ mod tests {
         b.a("D9");
         find(&mut b, "casa");
         let press = |b: &mut Bench, k: char| b.app.key(Key::Char(k), Mods { alt: true, ..Default::default() }, None);
-        let state = |b: &Bench| (b.app.herr.options.similar, b.app.herr.whole, b.app.herr.formulas);
+        let state = |b: &Bench| (b.app.herr.options.similar, b.app.herr.whole, b.app.in_formulas());
         assert_eq!((state(&b), b.app.match_count().0), ((false, false, false), 2));
         press(&mut b, 'p');
         assert_eq!((state(&b), b.app.match_count().0), ((true, false, false), 3));
@@ -932,6 +936,45 @@ mod tests {
         let mut t = vec![];
         document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| t.push(p.text()));
         t
+    }
+
+    #[test]
+    fn replacing_goes_into_the_formulas() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("1\t5\n1\t=A1+1\n2\t=A2*3\n");
+        b.paint();
+        let got = |b: &Bench| match b.app.view() {
+            Some(View::Sheet(v)) => v.matches.iter().map(|m| (m.1, m.2)).collect::<Vec<_>>(),
+            _ => panic!("not a sheet"),
+        };
+        // Searching looks at what is seen, and replacing at what is written.
+        find(&mut b, "a");
+        assert!(got(&b).is_empty());
+        b.action(Action::ReplaceField);
+        assert_eq!(got(&b), [(1, 1), (2, 1)]);
+        write(&mut b, "$a$");
+        b.action(Action::Replace(true));
+        let text = |b: &Bench| match b.app.view() {
+            Some(View::Sheet(v)) => [1, 2].map(|f| v.workbook.edit_text(&v.workbook.sheets[0], f, 1)),
+            _ => Default::default(),
+        };
+        assert_eq!(text(&b), ["=$A$1+1", "=$A$2*3"]);
+        assert_eq!(b.app.tabs[b.app.current].note.as_deref(), Some("2 celdas cambiadas (2 con fórmula)"));
+        b.action(Action::Undo);
+        assert_eq!(text(&b), ["=A1+1", "=A2*3"]);
+        // What would not be a formula changes nothing, and it is said.
+        b.app.replacement = Some(TextField::new(")"));
+        b.action(Action::Replace(true));
+        assert_eq!(text(&b), ["=A1+1", "=A2*3"]);
+        assert!(b.app.tabs[b.app.current].note.is_some());
+        // Whoever turns it off has it off, and the results stay.
+        b.app.focus = Some(FieldId::Search);
+        alt(&mut b, Key::Char('m'));
+        assert!(got(&b).is_empty());
+        b.action(Action::ReplaceField);
+        b.action(Action::ReplaceField);
+        assert!(got(&b).is_empty());
     }
 
     #[test]

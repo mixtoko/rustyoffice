@@ -3,6 +3,9 @@
 use super::model::*;
 use std::collections::HashMap;
 
+/// How many blocks and rows are looked at to join the deleted ends of a text.
+const MAX_LOOKED_AT: usize = 4_000_000;
+
 /// The end of a paragraph deleted with tracking.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeletedBreak {
@@ -147,11 +150,13 @@ fn cut(p: &Paragraph) -> bool {
 }
 
 /// The last paragraph that is one with what starts at `from`, once what is deleted goes away, if
-/// there is one after it: with the sections that start or end in between whole.
-fn last_one(bs: &[Block], from: usize) -> Option<usize> {
+/// there is one after it: with the sections that start or end in between whole. `left` is what can
+/// still be looked at: nothing joins the tables of a long run, and each one would look at the rest.
+fn last_one(bs: &[Block], from: usize, left: &mut usize) -> Option<usize> {
     let (mut depth, mut last) = (0usize, None);
     let (mut kept, mut before) = (false, None);
     for (k, b) in bs.iter().enumerate().skip(from) {
+        *left = left.checked_sub(1 + if let Block::T(t) = b { t.rows.len() } else { 0 })?;
         match b {
             Block::P(p) => {
                 if cut(p) || kept && before != Some(&p.before) {
@@ -186,7 +191,11 @@ pub fn goes_on(bs: &[Block], k: usize) -> bool {
         Some(Block::P(_)) => true,
         // A section that ends or starts there.
         Some(Block::Open(_) | Block::Close(_)) => bs[k..].iter().any(|b| matches!(b, Block::P(_))),
-        Some(b) => gone(b).is_some() && last_one(bs, k).is_some(),
+        Some(b) => gone(b).is_some() && {
+            // The first one is enough.
+            let end = bs[k..].iter().position(|b| matches!(b, Block::P(_))).map_or(bs.len(), |n| k + n + 1);
+            last_one(&bs[..end], k, &mut { usize::MAX }).is_some()
+        },
         None => false,
     }
 }
@@ -199,10 +208,10 @@ pub fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
         return None;
     }
     let mut v: Vec<Block> = Vec::with_capacity(bs.len());
-    let mut k = 0;
+    let (mut k, mut left) = (0, MAX_LOOKED_AT.max(4 * bs.len()));
     while k < bs.len() {
         let gone = gone(&bs[k]);
-        let end = if gone.is_some() || matches!(&bs[k], Block::P(p) if is_deleted(p)) { last_one(bs, k) } else { None };
+        let end = if gone.is_some() || matches!(&bs[k], Block::P(p) if is_deleted(p)) { last_one(bs, k, &mut left) } else { None };
         let next = |from: usize| (from..=end?).find(|n| matches!(bs[*n], Block::P(_)));
         let mut a = match (&bs[k], &gone, next(k)) {
             (Block::P(p), ..) => p.clone(),
@@ -229,6 +238,7 @@ pub fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
         k += 1;
         let mut last = a.ins.iter().rev().find_map(change);
         let mut kept = stays(&a.ins);
+        let mut alone = !a.ins.iter().any(|i| matches!(i, Ins::DeletedBreak(b) if !b.bare));
         while let Some(n) = next(k) {
             let Block::P(b) = &bs[n] else { break };
             let Some(m) = a.mark.take() else { break };
@@ -241,13 +251,13 @@ pub fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
             // With nothing left of the first one, what stays is as the second.
             let mut was = None;
             if !kept {
-                let first = a.ins.iter().any(|i| matches!(i, Ins::DeletedBreak(b) if !b.bare));
-                was = (!first).then(|| Look::of(&a));
+                was = alone.then(|| Look::of(&a));
                 a = Paragraph { ins: a.ins, mark: None, ..b.clone() };
             }
             let goes_on = b.ins.first().and_then(change).as_ref() == Some(&*m);
             last = b.ins.iter().rev().find_map(change).or_else(|| Some((*m).clone()));
             a.ins.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: *m, next: Some(Look::of(b)), was, between: unmarked(&bs[k..n]), bare: false })));
+            alone = false;
             if !goes_on {
                 a.ins.push(Ins::ChangeEnd(0));
             }
@@ -424,4 +434,35 @@ fn pairs(ins: &[Ins], no_links: bool) -> Vec<bool> {
         }
     }
     whole
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn mark() -> Option<Box<Mark>> {
+        Some(Box::new(Mark { kind: ChangeKind::Deleted, author: "Ana".into(), date: String::new() }))
+    }
+    fn table() -> Block {
+        let row = Row { mark: mark(), cells: vec![Cell::default()], ..Default::default() };
+        Block::T(Table { rows: vec![row], ..Default::default() })
+    }
+    /// Deleted tables with no paragraph after them: each one looks at all the others.
+    #[test]
+    fn many_deleted_tables() {
+        let t = testdir::CpuTimer::start();
+        let n = 60_000;
+        let mut b: Vec<Block> = (0..n).map(|_| table()).collect();
+        assert_eq!(at_deleted_ends(&b).unwrap().len(), n);
+        // With a paragraph after each one, all of them are one.
+        let p = |mark| Block::P(Paragraph { mark, ..Default::default() });
+        b = (0..n).flat_map(|_| [p(mark()), table()]).collect();
+        assert!((0..n).all(|k| k + 1 == n || goes_on(&b, 2 * k + 1)) && !goes_on(&b, 2 * n - 1));
+        b.push(p(None));
+        let v = at_deleted_ends(&b).unwrap();
+        assert_eq!(v.len(), 1);
+        let Block::P(p) = &v[0] else { panic!("not a paragraph") };
+        assert_eq!(p.at_deleted_breaks().unwrap().len(), 2 * n + 1);
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        println!("{:?}", t.elapsed());
+    }
 }

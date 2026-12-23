@@ -1004,7 +1004,7 @@ fn picture(b: &[u8]) -> bool {
         assert!(image_read::decode(&r).is_some(), "a turned picture is decoded");
     } else {
         // With other colours, which reads it whole and writes it again.
-        let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
+        let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5, clear: Some([255; 3]) };
         let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), look.into());
         // Cropped in a slide, and then in a lighter copy.
         let mut e = presentation::edit::Editor::blank();

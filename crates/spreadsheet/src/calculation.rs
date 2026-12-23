@@ -438,8 +438,14 @@ mod tests {
         // Kept, and with what is waiting too.
         let (l2, e2) = open(&e.bytes(&l).unwrap());
         assert!(l2.calculation.manual && num(&l2, "B1") == 20. && !e2.is_late());
+        e.mark_saved();
         e.recalculate(&mut l).unwrap();
         assert!(!e.is_late());
+        // What was saved has the results of before.
+        assert!(e.is_modified());
+        e.mark_saved();
+        e.recalculate_all(&mut l).unwrap();
+        assert!(!e.is_modified());
         assert_eq!((num(&l, "B1"), num(&l, "C1"), num(&l, "D1")), (30., 31., 33.));
         // Undone, what depends on it waits again; also when the rows move.
         e.undo(&mut l, false).unwrap();

@@ -1,0 +1,123 @@
+//! Tables painted with the styles PowerPoint brings, of which a file only says the identifier.
+use super::*;
+
+/// A table of four rows and three columns, of 60 by 20 points each cell, with its corner at (0, 0).
+fn table(style: &str, flags: &str, pr: &str, tc_pr: &str) -> Vec<Command> {
+    let cell = format!("<a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='600'/><a:t>x</a:t></a:r></a:p></a:txBody><a:tcPr>{tc_pr}</a:tcPr></a:tc>");
+    let row = format!("<a:tr h='254000'>{}</a:tr>", cell.repeat(3));
+    let s = format!(
+        "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id='4' name='t'/></p:nvGraphicFramePr><p:xfrm><a:off x='0' y='0'/><a:ext cx='2286000' cy='1016000'/></p:xfrm><a:graphic><a:graphicData><a:tbl><a:tblPr {flags}>{pr}<a:tableStyleId>{style}</a:tableStyleId></a:tblPr><a:tblGrid>{}</a:tblGrid>{}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>",
+        "<a:gridCol w='762000'/>".repeat(3),
+        row.repeat(4)
+    );
+    let mut q = package(&s, "");
+    q.set("ppt/_rels/m.xml.rels", format!("<Relationships><Relationship Id='r0' Type='{RELS}/theme' Target='t.xml'/></Relationships>").into_bytes());
+    q.set("ppt/t.xml", THEME.into());
+    read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands
+}
+/// The fills as they are painted: box, colour and opacity.
+fn fills(v: &[Command]) -> Vec<([f32; 4], u32, f32)> {
+    let mut o = vec![];
+    for c in &v[1..] {
+        match c {
+            Command::Rect { x, y, w, h, color } if *w > 1. => o.push(([*x, *y, *w, *h], *color, 1.)),
+            Command::Figure(f) => {
+                if let Some(Paint::Solid(c, a)) = f.fill {
+                    let p = &f.contours[0].0;
+                    o.push(([p[0].0, p[0].1, p[2].0 - p[0].0, p[2].1 - p[0].1], c, a));
+                }
+            }
+            _ => {}
+        }
+    }
+    o
+}
+/// The lines from one point to another, in the order they are painted: thickness and colour.
+fn lines(v: &[Command], from: (f32, f32), to: (f32, f32)) -> Vec<(f32, u32)> {
+    v.iter().filter_map(|c| match c {
+        Command::Line { x0, y0, x1, y1, thickness, color, .. } if ((*x0, *y0), (*x1, *y1)) == (from, to) => Some((*thickness, *color)),
+        _ => None,
+    }).collect()
+}
+fn inks(v: &[Command]) -> Vec<u32> {
+    v.iter().filter_map(|c| if let Command::Text { color, .. } = c { Some(*color) } else { None }).collect()
+}
+/// Lines of 1, 2 and 3 points, and flat fills, of the colour that asks for them.
+const THEME: &str = "<a:theme xmlns:a='a'><a:themeElements><a:clrScheme name='x'><a:dk1><a:srgbClr val='000000'/></a:dk1><a:lt1><a:srgbClr val='FFFFFF'/></a:lt1><a:accent1><a:srgbClr val='4472C4'/></a:accent1></a:clrScheme><a:fmtScheme name='x'><a:fillStyleLst><a:solidFill><a:schemeClr val='phClr'/></a:solidFill><a:solidFill><a:schemeClr val='phClr'/></a:solidFill><a:solidFill><a:schemeClr val='phClr'/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w='12700'><a:solidFill><a:schemeClr val='phClr'/></a:solidFill></a:ln><a:ln w='25400'><a:solidFill><a:schemeClr val='phClr'/></a:solidFill></a:ln><a:ln w='38100'><a:solidFill><a:schemeClr val='phClr'/></a:solidFill></a:ln></a:lnStyleLst></a:fmtScheme></a:themeElements></a:theme>";
+
+#[test]
+fn a_style_that_is_only_named() {
+    // Themed 2: its colour is behind the whole table, and its bands are a veil over it.
+    let v = table("{d113a9d2-9d6b-4929-aa2d-f23b5ee8cbe7}", "firstRow='1' bandRow='1'", "", "");
+    let f = fills(&v);
+    assert_eq!(f[0], ([0., 0., 180., 80.], 0x4472C4, 1.));
+    // The master of these tests swaps light and dark, but `lt1` is that of the theme.
+    let bands: Vec<_> = f[1..].iter().map(|f| (f.0[1], f.1, f.2)).collect();
+    assert_eq!(bands, [20., 20., 20., 60., 60., 60.].map(|y| (y, 0xFFFFFF, 0.2)));
+    assert_eq!(inks(&v), [0xFFFFFF; 12], "white letters over a dark table");
+    assert_eq!(lines(&v, (0., 20.), (60., 20.)), [(3., 0xFFFFFF)], "a line under the header");
+    assert!(lines(&v, (60., 0.), (60., 20.)).is_empty() && lines(&v, (60., 40.), (60., 60.)).is_empty(), "and none between columns");
+}
+#[test]
+fn the_default_style_has_the_colours_of_office() {
+    let v = table("{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}", "firstRow='1' bandRow='1'", "", "");
+    let of_row = |k: usize| fills(&v)[k * 3].1;
+    assert_eq!([of_row(0), of_row(1), of_row(2), of_row(3)], [0x4472C4, 0xCFD5EA, 0xE9EBF5, 0xCFD5EA]);
+}
+#[test]
+fn the_line_of_the_stronger_part_is_on_top() {
+    // Themed 1: under the header a white line, wider than that of the row below it.
+    let v = table("{3C2FFA5D-87B4-456A-9821-1D502468CF0F}", "firstRow='1' bandRow='1'", "", "");
+    let l = lines(&v, (60., 20.), (120., 20.));
+    assert_eq!(l, [(1., 0x4472C4), (2., 0xFFFFFF)]);
+    // Light 3 ends its rows with a double line above the totals.
+    let v = table("{BC89EF96-8CEA-46FF-86C4-4CE0E7609802}", "firstRow='1' lastRow='1'", "", "");
+    let third = 4. / 3.;
+    for y in [60. - third, 60. + third] {
+        assert_eq!(lines(&v, (0., y), (60., y)), [(third, 0x4472C4)], "{y}");
+    }
+    // `tx1` does go through the map of the master, which swaps light and dark.
+    assert_eq!(inks(&v)[..4], [0x4472C4, 0x4472C4, 0x4472C4, 0xFFFFFF], "the header in its colour");
+}
+#[test]
+fn the_background_of_the_table() {
+    // Its own instead of that of its style; and a cell without fill lets it be seen.
+    let own = "<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>";
+    let v = table("{D113A9D2-9D6B-4929-AA2D-F23B5EE8CBE7}", "", own, "<a:noFill/>");
+    assert_eq!(fills(&v), [([0., 0., 180., 80.], 0x00FF00, 1.)]);
+    // With a shadow, under it.
+    let shadow = format!("{own}<a:effectLst><a:outerShdw dist='127000' dir='0'><a:srgbClr val='0000FF'/></a:outerShdw></a:effectLst>");
+    let v = table("{2D5ABB26-0587-4C30-8999-92F81FD0307C}", "", &shadow, "");
+    let f = fills(&v);
+    assert!(f.len() == 2 && f[0].0[0] == 10. && f[0].1 == 0x0000FF && f[1].1 == 0x00FF00, "{f:?}");
+    // One that nobody knows is painted without any.
+    assert!(fills(&table("{00000000-1111-2222-3333-444444444444}", "firstRow='1'", "", "")).is_empty());
+}
+#[test]
+fn a_picture_with_a_transparent_colour() {
+    use ooxml::picture::Look;
+    let mut e = crate::edit::Editor::blank();
+    let id = e.insert_image(0, render::image_write::fast_png(&[255, 255, 255, 255, 9, 9, 9, 255], 2, 1).unwrap(), "png", 200, 100).unwrap();
+    e.set_picture_look(0, &[id], Look { clear: Some([255; 3]), ..Look::default() }).unwrap();
+    let part = "ppt/slides/slide1.xml";
+    let change = "<a:clrChange><a:clrFrom><a:srgbClr val=\"FFFFFF\"/></a:clrFrom><a:clrTo><a:srgbClr val=\"FFFFFF\"><a:alpha val=\"0\"/></a:srgbClr></a:clrTo></a:clrChange>";
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    assert!(String::from_utf8(q.part(part).unwrap()).unwrap().contains(change));
+    let p = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap();
+    let look = p.pages[0].commands.iter().find_map(|c| match c {
+        Command::Figure(f) => match &f.fill {
+            Some(Paint::Image { look, .. }) => Some(look.look()),
+            _ => None,
+        },
+        _ => None,
+    });
+    assert_eq!(look.unwrap().clear, Some([255; 3]));
+    // Changing something else of the picture leaves it.
+    let mut e = crate::edit::Editor::new(q.write().unwrap()).unwrap();
+    let id = e.draw(0, &mut Fonts::default()).unwrap().1.last().unwrap().id;
+    let l = e.picture_look(0, id).unwrap();
+    assert_eq!(l.clear, Some([255; 3]));
+    e.set_picture_look(0, &[id], Look { bright: 0.2, ..l }).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    assert!(String::from_utf8(q.part(part).unwrap()).unwrap().contains(change));
+}

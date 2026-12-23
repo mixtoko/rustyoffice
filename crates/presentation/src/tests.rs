@@ -1,8 +1,12 @@
 use super::*;
+mod tables;
 
 const RELS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 /// Minimal presentation with one slide, its layout and its master.
 fn make(shapes: &str, more: &str) -> Presentation {
+    read(&mut package(shapes, more), &mut Fonts::default(), &mut |_| {}).unwrap()
+}
+fn package(shapes: &str, more: &str) -> Package {
     let rel = |v: &[(&str, &str)]| {
         let r: String = v.iter().enumerate().map(|(i, (t, d))| format!("<Relationship Id='r{i}' Type='{RELS}/{t}' Target='{d}'/>")).collect();
         format!("<Relationships>{r}</Relationships>")
@@ -15,7 +19,7 @@ fn make(shapes: &str, more: &str) -> Presentation {
         tree(&(ph("title", "", &xfrm(0, 0, 6350000, 1270000)) + &ph("body", "idx='1'", &xfrm(0, 1270000, 6350000, 2540000)) + "<p:sp><p:nvSpPr><p:cNvPr id='9' name='y'/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='12700' cy='12700'/></a:xfrm><a:solidFill><a:schemeClr val='bg1'/></a:solidFill></p:spPr></p:sp>"))
     );
     let layout = format!("<p:sldLayout xmlns:p='p' xmlns:a='a'>{}</p:sldLayout>", tree(&ph("body", "idx='1'", &format!("<p:spPr/><p:txBody><a:bodyPr anchor='b'/><a:p><a:r><a:t>Pulsa aquí</a:t></a:r></a:p></p:txBody>"))));
-    let mut q = Package::new(&[
+    Package::new(&[
         ("_rels/.rels", &rel(&[("officeDocument", "ppt/presentation.xml")])),
         ("ppt/presentation.xml", "<p:presentation xmlns:p='p' xmlns:r='r'><p:sldIdLst><p:sldId id='1' r:id='r0'/></p:sldIdLst><p:sldSz cx='6350000' cy='3810000'/></p:presentation>"),
         ("ppt/_rels/presentation.xml.rels", &rel(&[("slide", "slides/s1.xml")])),
@@ -24,8 +28,7 @@ fn make(shapes: &str, more: &str) -> Presentation {
         ("ppt/d.xml", &layout),
         ("ppt/_rels/d.xml.rels", &rel(&[("slideMaster", "m.xml")])),
         ("ppt/m.xml", &master),
-    ]);
-    read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap()
+    ])
 }
 fn shape(ph: &str, xfrm: &str, text: &str) -> String {
     format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:nvPr>{ph}</p:nvPr></p:nvSpPr><p:spPr>{xfrm}</p:spPr><p:txBody><a:bodyPr/>{text}</p:txBody></p:sp>")

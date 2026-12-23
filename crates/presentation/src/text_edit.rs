@@ -664,8 +664,9 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                     ppr.set_attr("lvl", &n.to_string());
                 }
                 // An indent of the previous level's own no longer applies.
-                if ppr.attr("marL").is_some() && has_bullet > 0 {
-                    ppr.set_attr("marL", &(342_900 + 457_200 * n as i64).to_string());
+                if let Some(left) = ppr.attr("marL").map(|m| m.parse::<i64>().unwrap_or(0)) {
+                    let left = if has_bullet > 0 { 342_900 + 457_200 * n as i64 } else { left.saturating_add(457_200 * (n as i64 - level as i64)).clamp(0, 51_206_400) };
+                    ppr.set_attr("marL", &left.to_string());
                 }
             }
             ParaFormat::Spacing { line, before, after } => {
