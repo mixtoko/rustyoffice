@@ -2,7 +2,7 @@
 //! control is and does, and a `draw:control` where it is seen; in an XLSX it is all in the VML
 //! drawing that the notes use too.
 use super::{escaped, formulas};
-use ooxml::form_controls::{group, shape, Control, Kind, State, MAX};
+use ooxml::form_controls::{group, picks, picks_text, shape, Control, Kind, State, MAX, MAX_PICKED};
 use ooxml::xml::Node;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -52,6 +52,7 @@ pub fn read(forms: &Node) -> Forms {
             value: [number(if n.attr("current-value").is_some() { "current-value" } else { "value" }), number("min-value"), number("max-value")],
             step: [("step-size", 1), ("page-step-size", 10)].map(|(k, usual)| if n.attr(k).is_some() { number(k) } else { usual }),
             multi: yes(n, "multiple"),
+            picked: n.attr("chosen").filter(|_| yes(n, "multiple")).map(picks).unwrap_or_else(|| n.all_items("option").zip(1..).filter(|o| yes(o.0, "current-selected")).map(|o| o.1).take(MAX_PICKED).collect()),
             printed: true,
             group: 0,
             order: 0,
@@ -129,7 +130,9 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
                 if c.multi {
                     put("multiple", "true");
                 }
-                if c.chosen > 0 {
+                if c.multi && !c.picked.is_empty() {
+                    chosen = format!(" ro:chosen=\"{}\"", picks_text(&c.picked));
+                } else if !c.multi && c.chosen > 0 {
                     chosen = format!(" ro:chosen=\"{}\"", c.chosen);
                 }
                 if let Some(a) = address(&c.source) {
@@ -177,10 +180,20 @@ mod tests {
         assert_eq!((one.len(), two.len()), (11, 11));
         for (a, b) in one.iter().zip(two.iter()) {
             let plain = |f: &str| f.replace(['$', '\''], "").trim_start_matches("Hoja1!").replace(":Hoja1!", ":");
-            assert_eq!((a.kind, &a.text, a.state, a.chosen, a.value, a.group, a.order), (b.kind, &b.text, b.state, b.chosen, b.value, b.group, b.order));
+            assert_eq!((a.kind, &a.text, a.state, a.chosen, &a.picked, a.value, a.group, a.order), (b.kind, &b.text, b.state, b.chosen, &b.picked, b.value, b.group, b.order));
             assert_eq!((plain(&a.link), plain(&a.source)), (plain(&b.link), plain(&b.source)));
             assert!(a.anchor.iter().zip(b.anchor).all(|(a, b)| a.abs_diff(b) <= 1), "{:?} {:?}", a.anchor, b.anchor);
         }
+    }
+    #[test]
+    fn several_of_a_list() {
+        let c = Control { kind: Kind::List, multi: true, picked: vec![2, 5], source: "$A$1:$A$9".into(), ..Default::default() };
+        let xml = forms(&mut [c], "Hoja1", "c").replacen("<office:forms", "<office:forms xmlns:office=\"o\" xmlns:form=\"f\" xmlns:ro=\"r\" xmlns:xml2=\"x\"", 1);
+        let v = read(&Node::read(xml.as_bytes()).unwrap());
+        assert!(v["c_1"].multi && v["c_1"].picked == [2, 5]);
+        // As others say it, line by line.
+        let xml = "<f><form:listbox xmlns:form=\"f\" form:id=\"a\" form:multiple=\"true\"><form:option/><form:option form:current-selected=\"true\"/><form:option form:current-selected=\"true\"/></form:listbox></f>";
+        assert_eq!(read(&Node::read(xml.as_bytes()).unwrap())["a"].picked, [2, 3]);
     }
     #[test]
     fn hostile() {

@@ -38,7 +38,11 @@ fn object_type(k: Kind) -> &'static str {
     }
 }
 fn part_xml(c: &Control) -> String {
-    let more = if c.kind == Kind::Drop { " dropStyle=\"combo\"" } else { "" };
+    let more = match c.kind {
+        Kind::Drop => " dropStyle=\"combo\"",
+        Kind::List if c.multi => " selType=\"multi\"",
+        _ => "",
+    };
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<formControlPr xmlns=\"{X14}\" objectType=\"{}\"{more}/>", object_type(c.kind))
 }
 /// What the part of a control says.

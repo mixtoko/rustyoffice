@@ -62,8 +62,10 @@ pub struct Control {
     pub value: [i32; 3],
     /// How much a bar moves with its arrows, and when pressed beside them.
     pub step: [i32; 2],
-    /// A list where several can be chosen: which ones is not known here, so it is left alone.
+    /// A list where several can be chosen, and which ones are, from 1 and in order. Its cell does
+    /// not say them.
     pub multi: bool,
+    pub picked: Vec<u32>,
     pub printed: bool,
     /// Of an option button: the box it is in (its place in the list and one more), or zero, and
     /// its place among those that are with it, from 1. They all have the same link.
@@ -106,7 +108,7 @@ pub fn word(k: Kind) -> &'static str {
 
 impl Default for Control {
     fn default() -> Control {
-        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, printed: true, group: 0, order: 0, id: String::new(), part: None }
+        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, picked: vec![], printed: true, group: 0, order: 0, id: String::new(), part: None }
     }
 }
 impl Control {
@@ -118,6 +120,7 @@ impl Control {
     /// what it is when it is not said, if that can be left out.
     pub fn values(&self) -> Vec<(&'static str, &'static str, String, &'static str)> {
         match self.kind {
+            Kind::List | Kind::Drop if self.multi => vec![("MultiSel", "multiSel", picks_text(&self.picked), "")],
             Kind::List | Kind::Drop => vec![("Sel", "sel", self.chosen.to_string(), "0")],
             Kind::Spin | Kind::Scroll => {
                 let [val, min, max] = self.value.map(|n| n.to_string());
@@ -128,6 +131,16 @@ impl Control {
             _ => vec![],
         }
     }
+}
+/// The most that can be chosen in a list: those that Excel lets it have.
+pub const MAX_PICKED: usize = 32_767;
+/// The ones chosen in a list, as they are written: `1, 3, 4`.
+pub fn picks(s: &str) -> Vec<u32> {
+    let v: std::collections::BTreeSet<u32> = s.split([',', ' ']).filter_map(|x| x.trim().parse().ok()).filter(|n| (1..=1 << 20).contains(n)).take(MAX_PICKED).collect();
+    v.into_iter().collect()
+}
+pub fn picks_text(v: &[u32]) -> String {
+    v.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ")
 }
 /// The kind all the shapes of the controls are of.
 pub const SHAPE_TYPE: &str = "<v:shapetype xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" id=\"_x0000_t201\" coordsize=\"21600,21600\" o:spt=\"201\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/><v:path shadowok=\"f\" o:extrusionok=\"f\" strokeok=\"f\" fillok=\"f\" o:connecttype=\"rect\"/><o:lock v:ext=\"edit\" shapetype=\"t\"/></v:shapetype>";
@@ -244,6 +257,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             value: [number("Val"), number("Min"), number("Max")],
             step: [number_or("Inc", 1), number_or("Page", 10)],
             multi: matches!(&*text("SelType"), "Multi" | "Extend"),
+            picked: d.child("MultiSel").map(|x| picks(&x.text)).unwrap_or_default(),
             printed: !text("PrintObject").eq_ignore_ascii_case("false"),
             group: 0,
             order: 0,
@@ -272,6 +286,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
         c.value = ["val", "min", "max"].map(|k| n.num(k).unwrap_or(0));
         c.step = [n.num("inc").unwrap_or(1), n.num("page").unwrap_or(10)];
         c.multi = matches!(n.attr("selType"), Some("multi" | "extended"));
+        c.picked = n.attr("multiSel").map(picks).unwrap_or_default();
     }
     group(&mut v);
     Ok(v)
