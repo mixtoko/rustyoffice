@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Snap to Shapes also works while drawing and resizing, not only while moving. The context menu offers Ungroup only on a group.
+- Position and size of an object can be protected: Format > Protect Position and Size, its context menu, or F4. It is then not moved, resized or deleted by accident, and what cannot be done says so. Kept in PPTX and ODF, and read from other programs.
+- Glow, soft edges, gradients towards the sides of a rectangle, letters one under another and tiles turned over are drawn as in PowerPoint, also in PDF and SVG. Automatic dates are shown in their own format and in the language of their text, with the local day.
+- Between PPTX and ODP these are kept too: the text of a link under the pointer, the size of bullets in points, the colour and size of numbers, tiles turned over, resolved comments and the kiosk mode.
 - The table styles that a presentation brings can be chosen for its other tables.
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
 - Large presentations and drawings take less memory to open and to save as ODP and ODG.

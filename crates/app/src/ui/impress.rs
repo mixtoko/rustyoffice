@@ -1313,6 +1313,7 @@ impl App {
                         v.leave_text();
                         v.sel = vec![id];
                     }
+                    let group = v.shape(id).is_some_and(|f| f.group);
                     let cell = v.cell_at(id, sx, sy).map(|c| (c.row, c.col));
                     v.extra.menu_cell = cell;
                     let multiline = v.sel.len() > 1;
@@ -1324,7 +1325,11 @@ impl App {
                     }
                     o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", obj(OpO::Beside(true))), op("Detrás de un objeto…", "", obj(OpO::Beside(false)))]);
                     o.extend(self.shape_options(id));
-                    o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
+                    if multiline {
+                        o.push(op("Agrupar", "", Action::Impress(Op::Group)));
+                    } else if group {
+                        o.push(op("Desagrupar", "", Action::Impress(Op::Ungroup)));
+                    }
                     o.extend([op("Animación…", "", Action::Impress(Op::AnimationMenu)), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
