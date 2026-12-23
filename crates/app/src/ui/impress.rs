@@ -42,6 +42,7 @@ mod more;
 mod master;
 mod footer;
 pub(super) mod paint;
+mod hit;
 mod mouse;
 mod svg;
 mod stroke;
@@ -235,8 +236,8 @@ pub(super) enum Gesture {
     /// Moving the selected shapes: from where and by how much, in slide points.
     /// `write`: if released without moving, typing starts in that shape.
     Move { from: (f32, f32), d: (f32, f32), shift: bool, write: Option<u32> },
-    /// Resizing through a handle.
-    Size { id: u32, handle: u8, bbox0: [f32; 4], bbox: [f32; 4], from: (f32, f32), shift: bool },
+    /// Resizing through a handle; `flip`, when it is past the opposite side.
+    Size { id: u32, handle: u8, bbox0: [f32; 4], bbox: [f32; 4], from: (f32, f32), shift: bool, flip: (bool, bool) },
     /// Selecting with a marquee.
     Frame { from: (f32, f32), until: (f32, f32) },
     Text,

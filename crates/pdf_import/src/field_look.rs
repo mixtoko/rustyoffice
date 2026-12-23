@@ -272,9 +272,31 @@ fn mark(o: &mut String, ca: &[u8], w: f64, h: f64) {
     }
 }
 
+/// Whether what is written with that default appearance is seen: dark letters on a light box.
+pub fn legible(f: &File, mk: Option<&Dict>, da: &[u8]) -> bool {
+    let light = |s: &str| {
+        let n: Vec<f64> = s.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+        match n[..] {
+            [g] => Some(g),
+            [r, g, b] => Some(0.3 * r + 0.59 * g + 0.11 * b),
+            [c, m, y, k] => Some((1. - 0.3 * c - 0.59 * m - 0.11 * y) * (1. - k)),
+            _ => None,
+        }
+    };
+    let dark = light(&default_appearance(da).2).is_some_and(|v| v <= 0.5);
+    dark && colour(f, mk, b"BG", false).is_none_or(|c| light(&c).is_some_and(|v| v >= 0.75))
+}
+
 /// The appearance of a field of that rectangle: a form with its font.
 /// `None` if there is no way to write its text.
 pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut Fonts, show: &Show, shapes: Outlines) -> Option<Stream> {
+    look(f, widget, r, da, q, fonts, show, shapes).map(|x| x.0)
+}
+
+/// The same, and whether all of it is surely in sight: written with the letters of a font, and
+/// inside the box.
+#[allow(clippy::too_many_arguments)]
+pub fn look(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut Fonts, show: &Show, shapes: Outlines) -> Option<(Stream, bool)> {
     let (rw, rh) = (r[2] - r[0], r[3] - r[1]);
     if !(rw <= MAX_SIDE && rh <= MAX_SIDE) {
         return None;
@@ -334,7 +356,7 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
         }
     }
     let (font, size, ink) = default_appearance(da);
-    let mut used = None;
+    let (mut used, mut all_seen) = (None, true);
     if let Show::Mark(on, _) = show {
         if *on {
             o += &ink;
@@ -360,6 +382,8 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
             }
             None => Pen::Shapes(shapes, look),
         };
+        let fits = |size: f64, line: f64, room: f64| size >= SMALL && size * 0.9 <= h && line * size <= room + 0.01;
+        all_seen = matches!(pen, Pen::Codes(_));
         let edge = if matches!(style, b"B" | b"I") { 2. * bw } else { bw };
         let pad = (2. * edge).max(2.).min(w / 4.);
         let (tw, top) = ((w - 2. * pad).max(1.), h - (2. * edge).max(1.).min(h / 4.));
@@ -375,12 +399,14 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
             Show::Line(s) => {
                 let line = pen.width(s)?;
                 let size = if size > 0. { size } else { (h * 0.67).min(tw / line.max(1e-3)).max(SMALL) };
+                all_seen &= fits(size, line, tw);
                 pen.draw(&mut o, s, size, place(line * size), (h - 0.7 * size) / 2.)?;
             }
             Show::Comb(s, cells) => {
                 let cell = w / *cells as f64;
                 let size = if size > 0. { size } else { (h * 0.67).min(cell).max(SMALL) };
                 let n = s.chars().count();
+                all_seen &= n <= *cells;
                 let first = match q {
                     1 => cells.saturating_sub(n) / 2,
                     2 => cells.saturating_sub(n),
@@ -388,7 +414,9 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
                 };
                 for (k, c) in s.chars().take(*cells).enumerate() {
                     let c = c.to_string();
-                    let x = (first + k) as f64 * cell + (cell - pen.width(&c)? * size) / 2.;
+                    let line = pen.width(&c)?;
+                    all_seen &= fits(size, line, cell);
+                    let x = (first + k) as f64 * cell + (cell - line * size) / 2.;
                     pen.draw(&mut o, &c, size, x, (h - 0.7 * size) / 2.)?;
                 }
             }
@@ -402,12 +430,15 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
                     }
                 }
                 let (lines, size) = made;
+                all_seen &= lines.len() as f64 * size * LEADING <= top;
                 for (k, l) in lines.iter().enumerate() {
                     let y = top - size * (0.95 + k as f64 * LEADING);
                     if y < -size {
                         break;
                     }
-                    pen.draw(&mut o, l, size, place(pen.width(l.trim_end_matches(' '))? * size), y)?;
+                    let line = pen.width(l.trim_end_matches(' '))?;
+                    all_seen &= fits(size, line, tw);
+                    pen.draw(&mut o, l, size, place(line * size), y)?;
                 }
             }
             Show::List(rows, chosen) => {
@@ -415,6 +446,7 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
                 let row = size * LEADING;
                 let fit = ((top - edge) / row).max(1.) as usize;
                 // From the first one, unless what is chosen would not be seen.
+                all_seen &= rows.len() <= fit;
                 let first = chosen.iter().min().map_or(0, |c| (c + 1).saturating_sub(fit));
                 for (k, s) in rows.iter().enumerate().skip(first).take(fit + 1) {
                     let y = top - row * (k - first + 1) as f64;
@@ -422,6 +454,7 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
                         let _ = writeln!(o, "0.6 0.757 0.855 rg {edge:.3} {y:.3} {:.3} {row:.3} re f", w - 2. * edge);
                         o += &ink;
                     }
+                    all_seen &= fits(size, pen.width(s)?, tw);
                     pen.draw(&mut o, s, size, pad, y + size * 0.25)?;
                 }
             }
@@ -445,7 +478,7 @@ pub fn make(f: &File, widget: &Dict, r: [f64; 4], da: &[u8], q: i64, fonts: &mut
     }
     d.insert(b"Resources", Obj::Dict(res));
     d.insert(b"Length", Obj::Int(o.len() as i64));
-    Some(Stream { dict: d, raw: o.into_bytes() })
+    Some((Stream { dict: d, raw: o.into_bytes() }, all_seen))
 }
 
 /// A text to show: without what cannot be drawn.

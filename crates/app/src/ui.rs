@@ -3187,6 +3187,8 @@ mod cells_tests;
 #[cfg(test)]
 mod calc_more_tests;
 #[cfg(test)]
+mod closing_tests;
+#[cfg(test)]
 mod file_tests;
 #[cfg(test)]
 mod word_tests;

@@ -362,6 +362,34 @@ fn what_an_rtf_would_lose_is_said_before_writing_over_it() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// That it was saved here says nothing of what another program has written in it since.
+#[test]
+fn an_rtf_read_again_is_somebody_elses() {
+    let d = folder("rtf-otra-vez");
+    let data = |s: &str| format!("{{\\rtf1\\ansi{{\\*\\userprops{{\\propname Obra}}\\proptype30{{\\staticval 7}}}}\\pard {s}\\par}}");
+    // Accepted once with a loss, or saved with none.
+    for first in [data("Texto"), "{\\rtf1\\ansi\\pard Texto\\par}".into()] {
+        let (mut b, p) = open(&d, "nota.rtf", first.as_bytes());
+        typed(&mut b, "x");
+        b.action(Action::Save);
+        if b.app.prompt.is_some() {
+            b.paint();
+            b.action(Action::Shared(crate::ui::shared::Cmd::File(crate::ui::shared::files::Op::SavePlain)));
+        }
+        assert!(text_of(&p) == "xTexto" && !b.app.tabs[0].is_modified());
+        let theirs = data("Otro texto");
+        std::fs::write(&p, &theirs).unwrap();
+        b.app.check();
+        b.wait();
+        typed(&mut b, "y");
+        b.action(Action::Save);
+        let q = b.app.prompt.as_ref().expect("asked again");
+        assert!(q.detail.contains("propiedades propias"), "{}", q.detail);
+        assert_eq!(std::fs::read(&p).unwrap(), theirs.as_bytes());
+    }
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 #[test]
 fn rtf_from_the_clipboard_keeps_its_format() {
     use crate::clip::{Memory, Offer, Ready, RTF};

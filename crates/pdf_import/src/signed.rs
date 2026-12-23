@@ -344,7 +344,7 @@ fn same_rect(a: &Obj, b: &Obj) -> bool {
 }
 
 /// Equal but for the keys `skip`; `rects` are rectangles. No key may be there twice.
-fn same_except(a: &Dict, b: &Dict, skip: &[&[u8]], rects: &[&[u8]]) -> bool {
+pub(crate) fn same_except(a: &Dict, b: &Dict, skip: &[&[u8]], rects: &[&[u8]]) -> bool {
     let kept = |d: &Dict| d.0.iter().filter(|(k, _)| !skip.contains(&k.as_slice())).count();
     kept(a) == kept(b)
         && a.0.iter().filter(|(k, _)| !skip.contains(&k.as_slice())).all(|(k, x)| {
@@ -1156,7 +1156,8 @@ fn generation(data: &[u8], off: usize) -> Option<u32> {
 /// drawing: signing it signs those too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Unseen {
-    /// Annotations with an appearance of their own, drawn over the pages.
+    /// Annotations with an appearance of their own, drawn over the pages; not the boxes of a
+    /// form that show, for sure, what their field says (`forms::agreed`).
     Annotations,
     /// Optional content (layers).
     Layers,
@@ -1189,6 +1190,8 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
     let mut seen = HashSet::new();
     let mut first = |x: &Obj| ref_num(Some(x)).is_none_or(|n| seen.insert(n));
     let mut visits = 0;
+    // The boxes of the form that show what their field says, once one is found.
+    let agreed = OnceCell::new();
     while let Some(x) = stack.pop() {
         visits += 1;
         if visits > MAX_COMPARED {
@@ -1213,12 +1216,14 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
             if !first(a) {
                 continue;
             }
+            let n = ref_num(Some(a));
             let a = f.resolve(a);
             let Some(a) = a.as_dict() else { continue };
             // Some readers draw their own when there is no /AP: only links and the windows of
             // comments have nothing to show.
             let plain = a.get(b"AP").is_none() && matches!(name_of(a, b"Subtype"), Some(b"Link" | b"Popup"));
-            if !plain && !hidden(a) && !zero_area(a.get(b"Rect")) {
+            let told = || name_of(a, b"Subtype") == Some(b"Widget") && n.is_some_and(|n| agreed.get_or_init(|| crate::forms::agreed(b)).contains(&n));
+            if !plain && !hidden(a) && !zero_area(a.get(b"Rect")) && !found.contains(&Unseen::Annotations) && !told() {
                 found.insert(Unseen::Annotations);
             }
             if a.get(b"AA").is_some() {
