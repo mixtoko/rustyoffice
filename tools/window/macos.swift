@@ -2,7 +2,14 @@
 // files as the Finder does, types with the keyboard of the system, saves, copies and pastes,
 // resizes, prints and quits; then looks at what was left in the files. Nothing is installed.
 // Every step is tried even if another failed; the failures are listed at the end.
-// Usage: swiftc -O tools/window/macos.swift -o drive && ./drive RustyOffice.app SAMPLES_DIR OUT_DIR [ONLY]
+// ONLY FOR A MACHINE THAT IS THROWN AWAY. Without asking, it
+//   - closes by force the RustyOffice it was given, with what it has unsaved;
+//   - deletes the settings and the recovery copies of RustyOffice;
+//   - changes the clipboard;
+//   - adds a printer, "Window_test", makes it the default one and then removes it;
+//   - moves the mouse and types.
+// So it only starts on GitHub Actions, or with --this-machine-is-disposable.
+// Usage: swiftc -O tools/window/macos.swift -o drive && ./drive RustyOffice.app SAMPLES_DIR OUT_DIR [ONLY] [--this-machine-is-disposable]
 //   OUT_DIR gets a screenshot of each step. ONLY: just the steps whose name has that text.
 import AppKit
 import ApplicationServices
@@ -10,9 +17,14 @@ import CoreGraphics
 import Foundation
 
 setvbuf(stdout, nil, _IOLBF, 0)
-let args = CommandLine.arguments
+let disposable = "--this-machine-is-disposable"
+let args = CommandLine.arguments.filter { $0 != disposable }
+if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != "true" && !CommandLine.arguments.contains(disposable) {
+    print("This closes programs without saving, deletes the settings of RustyOffice and changes those of the machine (see the top of macos.swift). Nothing was done. On a machine that does not matter: \(disposable)")
+    exit(2)
+}
 guard args.count >= 4 else {
-    print("usage: drive RustyOffice.app SAMPLES_DIR OUT_DIR [ONLY]")
+    print("usage: drive RustyOffice.app SAMPLES_DIR OUT_DIR [ONLY] [\(disposable)]")
     exit(2)
 }
 let files = FileManager.default

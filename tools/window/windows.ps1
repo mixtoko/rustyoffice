@@ -2,9 +2,21 @@
 # the keyboard of the system, saves, copies and pastes with Notepad, resizes, changes the scale of
 # the screen, prints and closes; then looks at what was left in the files. Nothing is installed.
 # Every step is tried even if another failed; the failures are listed at the end.
-# Usage: pwsh tools/window/windows.ps1 -Exe rustyoffice.exe -Samples DIR -Out DIR [-Only text]
+# ONLY FOR A MACHINE THAT IS THROWN AWAY. Without asking, it
+#   - closes by force every RustyOffice, Notepad, WSL and "Open with" there is, with what they have
+#     unsaved, and the first questions of Windows;
+#   - deletes the settings and the recovery copies of RustyOffice;
+#   - changes the clipboard, the keyboard layout, and the size and the scale of the screen;
+#   - adds a printer, "Window test", and leaves it as the default one;
+#   - moves the mouse and types.
+# So it only starts on GitHub Actions, or with -ThisMachineIsDisposable.
+# Usage: pwsh tools/window/windows.ps1 -Exe rustyoffice.exe -Samples DIR -Out DIR [-Only text] [-ThisMachineIsDisposable]
 #   Out gets a screenshot of each step. Only: just the steps whose name has that text.
-param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Samples, [Parameter(Mandatory)][string]$Out, [string]$Only = '')
+param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Samples, [Parameter(Mandatory)][string]$Out, [string]$Only = '', [switch]$ThisMachineIsDisposable)
+if ($env:GITHUB_ACTIONS -ne 'true' -and -not $ThisMachineIsDisposable) {
+    [Console]::Error.WriteLine('This closes programs without saving, deletes the settings of RustyOffice and changes those of the machine (see the top of the script). Nothing was done. On a machine that does not matter: -ThisMachineIsDisposable')
+    exit 2
+}
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
