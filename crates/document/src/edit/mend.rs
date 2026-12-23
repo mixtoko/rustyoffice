@@ -154,7 +154,7 @@ impl Editor {
             self.q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
         }
         let v = ooxml::parts::edit(&mut self.q, &r, |a| {
-            let mut used: HashSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+            let mut used = ooxml::parts::used_ids(&a.root);
             let pre = a.root.prefix().to_string();
             let mut v = vec![];
             for (id, e) in found {

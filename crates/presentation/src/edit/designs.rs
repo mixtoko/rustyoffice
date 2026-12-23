@@ -592,7 +592,7 @@ impl Editor {
         let pdir = dir_of(&self.pres_part);
         let keep: HashSet<&String> = list.iter().map(|d| &d.rid).collect();
         pres_rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| t.ends_with("/slideMaster")) && e.attr("Id").is_some_and(|i| !keep.contains(&i))));
-        let there: HashSet<String> = pres_rels.root.elems().filter_map(|e| e.attr("Id")).collect();
+        let there = ooxml::parts::used_ids(&pres_rels.root);
         let pre = pres_rels.root.prefix().to_string();
         for d in list.iter().filter(|d| !there.contains(&d.rid)) {
             let mut e = pres_rels.new(&if pre.is_empty() { "Relationship".to_string() } else { format!("{pre}:Relationship") });

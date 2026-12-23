@@ -264,3 +264,30 @@ fn the_buttons_of_a_master_lead_somewhere() {
     assert!(e.undo(false));
     assert_eq!(buttons(&e.bytes().unwrap()), (1, 1));
 }
+
+/// Files whose lists are inside of others: the relationships that nobody asked to remove stay,
+/// and the new ones do not take an identifier that is already there.
+#[test]
+fn lists_inside_of_lists() {
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let wrap = |s: &str, name: &str| {
+        let i = s.find(&format!("<{name}")).unwrap();
+        let open = &s[i..=i + s[i..].find('>').unwrap()];
+        format!("{}{open}{}</{name}>", &s[..i], &s[i..])
+    };
+    let file = Editor::blank().bytes().unwrap();
+    let mut q = Package::from_bytes(file.clone()).unwrap();
+    let x = wrap(&text(&mut q, "ppt/presentation.xml"), "p:presentation");
+    q.set("ppt/presentation.xml", x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    testdir::package::check("a list of slides inside of another", &e.bytes().unwrap());
+
+    let mut q = Package::from_bytes(file).unwrap();
+    let n = "ppt/slides/_rels/slide1.xml.rels";
+    let x = wrap(&text(&mut q, n), "Relationships");
+    q.set(n, x.into_bytes());
+    let mut o = Editor::new(q.write().unwrap()).unwrap();
+    let mut e = Editor::blank();
+    e.import_slides(&mut o, &[0], 1, true).unwrap();
+    testdir::package::check("relationships inside of others", &e.bytes().unwrap());
+}
