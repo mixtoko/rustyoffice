@@ -13,7 +13,7 @@ const CLEAN: u8 = 20;
 /// In the order of `LOOK_KINDS`.
 const KINDS: [&str; 6] = ["Cuadrícula y encabezado", "Cuadrícula clara", "Bandas", "Relleno", "Cuadrícula", "Líneas horizontales"];
 
-fn kind_name(k: LookKind, color: usize) -> String {
+pub(in crate::ui) fn kind_name(k: LookKind, color: usize) -> String {
     let i = LOOK_KINDS.iter().position(|x| *x == k).unwrap_or(0);
     let kind = crate::lang::tr(KINDS[i]);
     match color {
@@ -44,7 +44,7 @@ impl Choose {
     }
 }
 /// What a table read from a document looks like.
-fn looks(t: &Table) -> Vec<Vec<CellLook>> {
+pub(in crate::ui) fn looks(t: &Table) -> Vec<Vec<CellLook>> {
     let line = |s: &Option<document::Side>| s.as_ref().map(|s| (s.thickness, s.color));
     let cell = |c: &document::Cell| {
         let letters = c.blocks.iter().find_map(|b| if let Block::Paragraph(p) = b { p.chunks.first() } else { None });

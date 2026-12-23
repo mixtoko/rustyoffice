@@ -33,6 +33,14 @@ impl App {
         }
         self.slides()?.editor.as_mut()?.link_range(i, body, a)
     }
+    /// The address of the link, if it is not to a slide.
+    pub(in crate::ui) fn slide_link_address(&mut self) -> Option<String> {
+        match self.slide_link()?.0 {
+            ClickAction::Web(d) => Some(d.strip_prefix("mailto:").map_or(d.clone(), String::from)),
+            ClickAction::File(f) => Some(f),
+            _ => None,
+        }
+    }
     pub(in crate::ui) fn open_slide_link(&mut self) {
         let Some((i, shape, body, a, b)) = self.text_in_slide() else {
             return self.notify("Para poner un enlace, escribe o elige texto dentro de un cuadro");
@@ -81,7 +89,11 @@ impl App {
         }
         let mut v = vec![bar::rule(), bar::op("Hipervínculo…", "Ctrl+Alt+K", Action::Herr(Hr::Link))];
         if self.slide_link().is_some() {
-            v.extend([bar::op("Abrir hipervínculo", "", Action::Herr(Hr::OpenLink)), bar::op("Quitar hipervínculo", "", Action::Herr(Hr::RemoveLink))]);
+            v.extend([bar::op("Abrir hipervínculo", "", Action::Herr(Hr::OpenLink))]);
+            if self.slide_link_address().is_some() {
+                v.push(bar::op("Copiar la dirección del enlace", "", Action::Herr(Hr::CopyLink)));
+            }
+            v.extend([bar::op("Quitar hipervínculo", "", Action::Herr(Hr::RemoveLink))]);
         }
         v
     }

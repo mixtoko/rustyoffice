@@ -7,6 +7,7 @@ use crate::recalc::Pos;
 use crate::chunks::{with_attrs, children, text, Chunk};
 use crate::dump::{around, insert, Changes};
 use crate::{letters, cell_ref, Workbook, Range, MAX_COLS, MAX_ROWS};
+use ooxml::form_controls::well_formed;
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::{Error, Package};
 use std::collections::BTreeSet;
@@ -34,7 +35,7 @@ pub(crate) enum Op {
 }
 impl Op {
     /// Moves rows or columns of its own sheet.
-    fn moves(&self) -> bool {
+    pub(crate) fn moves(&self) -> bool {
         matches!(self, Op::Shift { .. } | Op::Rows(_) | Op::Gone(_))
     }
     /// Moves some cells of its own sheet and what hangs from them.
@@ -47,6 +48,14 @@ impl Op {
             Axis2::Rows => Range { f0: 0, c0: band.0, f1: MAX_ROWS - 1, c1: band.1 },
             Axis2::Columns => Range { f0: band.0, c0: 0, f1: band.1, c1: MAX_COLS - 1 },
         }
+    }
+}
+/// Whether something in one piece is all in what a change of some cells moves.
+pub(crate) fn inside_strip(r: Range, op: &Op) -> bool {
+    match op {
+        Op::Move { de, .. } => inside(r, *de),
+        Op::Cells { axis, band, .. } => inside(r, Op::strip(*axis, *band)),
+        _ => true,
     }
 }
 fn moved(r: Range, df: i64, dc: i64) -> Range {
@@ -619,7 +628,7 @@ impl Editor {
                 return Ok(true);
             }
         }
-        self.carry_marks(i, &name, op, false)
+        Ok(self.carry_marks(i, &name, op, false)? || self.carry_controls(i, &name, op, false)?)
     }
     /// Validations and conditional formatting of all the sheets. Returns whether anything changes.
     fn carry_marks(&mut self, i: usize, name: &str, op: &Op, set: bool) -> R<bool> {
@@ -742,7 +751,7 @@ impl Editor {
             }
             // Old-style notes repeat their cell in a separate drawing.
             for p in dangling(q, &self.parts[i], "vmlDrawing") {
-                let Ok(mut a) = Tree::read(&q.part(&p).map_err(err)?) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
+                let Ok(mut a) = Tree::read(&well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
                 a.root.walk_mut(&mut |e| {
                     if e.is("ClientData") {
                         let k = if rows { "Row" } else { "Column" };
@@ -765,6 +774,7 @@ impl Editor {
                 q.set(&p, a.write());
             }
         }
+        self.carry_controls(i, name, op, true)?;
         Ok(())
     }
     pub(crate) fn reread(&mut self, l: &mut Workbook) -> R<()> {
@@ -822,7 +832,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "ctrlProp" | "queryTable")) || crate::controls::tied(l, i) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         self.whole(l, (i, focus), |s, l| {
@@ -900,7 +910,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "ctrlProp" | "queryTable")) || crate::controls::tied(l, i) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let focus = if rows { Range { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: en, f1: MAX_ROWS - 1, c1: en + k - 1 } };
@@ -955,7 +965,7 @@ impl Editor {
         if h.arrays.wide().any(|a| !a.is_dynamic() && cut(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "ctrlProp" | "queryTable")) || crate::controls::tied(l, i) {
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);

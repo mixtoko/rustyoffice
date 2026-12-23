@@ -36,6 +36,10 @@ mod references_tests;
 #[cfg(test)]
 mod table_grid_tests;
 #[cfg(test)]
+mod part_columns_tests;
+#[cfg(test)]
+mod overline_tests;
+#[cfg(test)]
 mod sections_tests;
 #[cfg(test)]
 mod named_sections_tests;
@@ -93,6 +97,8 @@ pub struct PropC {
     pub underline: Option<Underline>,
     /// Without one, that of the text.
     pub underline_color: Option<Color>,
+    /// Line above the letters and its own colour. Word has none: here it is an element of our own.
+    pub overline: Option<(Underline, Option<Color>)>,
     pub strike: bool,
     pub double_strike: bool,
     pub color: Option<Color>,
@@ -179,6 +185,7 @@ impl Default for PropC {
             italic: false,
             underline: None,
             underline_color: None,
+            overline: None,
             strike: false,
             double_strike: false,
             color: None,

@@ -69,7 +69,7 @@ impl Content for Print {
             }
             2 => {
                 left.extend([rot("Páginas de ancho"), rot("Páginas de alto")]);
-                right.extend([vec![Control::TextField { id: WIDTH, width: 80. }, Control::Muted("vacío: las que hagan falta".into())], vec![Control::TextField { id: HEIGHT, width: 80. }]]);
+                right.extend([vec![Control::TextField { id: WIDTH, width: 80. }, Control::Muted("vacío: las que hagan falta".into())], vec![Control::TextField { id: HEIGHT, width: 80. }, Control::Muted("vacío: las que hagan falta".into())]]);
             }
             _ => {}
         }
@@ -141,7 +141,7 @@ impl App {
         let (i, Some(h)) = (v.idx, v.sheet()) else { return };
         let im = &h.print;
         let mode = if im.fit.is_some() { 2 } else if im.scale != 1. { 1 } else { 0 };
-        let (an, al) = im.fit.map_or((String::new(), String::new()), |(a, b)| ([a, b].map(|n| if n == 0 { String::new() } else { n.to_string() })).into());
+        let (an, al) = im.fit.map_or(("1".into(), String::new()), |(a, b)| ([a, b].map(|n| if n == 0 { String::new() } else { n.to_string() })).into());
         let rows = v.workbook.print_area(i).1.map_or(String::new(), |(a, b)| format!("{}:{}", a + 1, b + 1));
         let cols = v.workbook.repeated_columns(i).map_or(String::new(), |(a, b)| format!("{}:{}", ::spreadsheet::letters(a), ::spreadsheet::letters(b)));
         let scale = format!("{}", (im.scale * 100.).round());

@@ -54,7 +54,7 @@ opt-level="z"
 [profile.release.package."odf"]
 opt-level="s"
 [profile.release.package."presentation"]
-opt-level="s"
+opt-level="z"
 # Window system, D-Bus and accessibility: a few calls per event, so as small as it gets ("z").
 # Rare image formats stay at "s".
 [profile.release.package."accesskit"]
@@ -157,14 +157,12 @@ opt-level="z"
 [profile.release.package."zvariant_utils"]
 opt-level="z"
 # What is needed to open and draw, without the loops where the time goes: those are in "xml" and
-# "pixels", or in crates that are not here (layout, pdf, swash, spellbook).
+# "pixels", or in crates that are not here (layout, pdf, pdf_import, swash, spellbook, weezl).
 [profile.release.package."spreadsheet"]
 opt-level="s"
 [profile.release.package."ooxml"]
 opt-level="s"
 [profile.release.package."render"]
-opt-level="s"
-[profile.release.package."pdf_import"]
 opt-level="s"
 [profile.release.package."spellcheck"]
 opt-level="s"
@@ -182,11 +180,9 @@ opt-level="s"
 opt-level="s"
 [profile.release.package."yazi"]
 opt-level="s"
-[profile.release.package."weezl"]
-opt-level="s"
 # Signatures: one or a few for each document. The digests (sha1, sha2) are in other crates.
 [profile.release.package."signatures"]
-opt-level="s"
+opt-level="z"
 [profile.release.package."rsa"]
 opt-level="s"
 [profile.release.package."p256"]

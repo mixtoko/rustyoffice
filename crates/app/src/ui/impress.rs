@@ -1143,9 +1143,7 @@ impl App {
                 return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
             Action::Table(f, c) => {
-                if let Some(id) = self.with_slides(|v, l| v.insert_object(l, placing::Fit::Width(presentation::edit::ROW_HEIGHT * f as f32), |e, i, _| e.insert_table(i, f as usize, c as usize))) {
-                    self.type_in(id);
-                }
+                self.table_on_slide(f as usize, c as usize);
             }
             Action::Color(true, c) if self.fill_cells(c) => {}
             Action::Color(true, c) => {
