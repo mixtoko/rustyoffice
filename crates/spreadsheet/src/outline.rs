@@ -448,6 +448,10 @@ mod tests {
         let part = q.names().find(|n| n.contains("worksheets/sheet")).unwrap().to_string();
         let x = String::from_utf8(q.part(&part).unwrap()).unwrap();
         assert!(x.matches("<col ").count() < 12, "{x}");
+        // Side by side but not one after another.
+        [20, 22, 21, 23].iter().for_each(|c| e.width(&mut l, 0, *c, *c, 91.).unwrap());
+        let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part(&part).unwrap()).unwrap();
+        assert!(x.contains("min=\"21\" max=\"24\""), "{x}");
         let r = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         for c in 0..12 {
             assert_eq!(r.sheets[0].width.size(c), l.sheets[0].width.size(c), "{c}");
@@ -570,6 +574,19 @@ mod tests {
         e.paste(&mut l, 0, Range { f1: 8, ..row(7) }, &what, false).unwrap();
         assert_eq!(l.sheets[0].num_cells(), 10);
         assert!(l.sheets[0].cell(7, 5).is_none() && l.sheets[0].cell(8, 1).is_some());
+        // Cut, it takes the place of all the row too, and a column of all the column, in another sheet.
+        assert_eq!(e.add_sheet(&mut l, 0), Ok(1));
+        for (cut, to) in [(row(0), row(3)), (Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 }, Range { f0: 0, c0: 6, f1: MAX_ROWS - 1, c1: 6 })] {
+            let at = if cut.f0 == cut.f1 { (3, 40) } else { (60, 6) };
+            e.write(&mut l, 1, vec![(at.0, at.1, "queda".into()), (at.0 + 1, at.1 + 1, "fuera".into())]).unwrap();
+            let what = Editor::copy(&l, 0, cut, String::new(), true);
+            e.paste(&mut l, 1, to, &what, false).unwrap();
+            assert!(l.visible(&l.sheets[1], at.0, at.1).is_empty(), "{at:?}");
+            assert_eq!(l.visible(&l.sheets[1], at.0 + 1, at.1 + 1), "fuera");
+            assert!(!l.visible(&l.sheets[1], if at.0 == 3 { 3 } else { 1 }, to.c0).is_empty());
+            e.undo(&mut l, false);
+            assert_eq!(l.visible(&l.sheets[1], at.0, at.1), "queda");
+        }
         // One cell does fill the columns that are chosen.
         let one = Editor::copy(&l, 0, Range { f0: 0, c0: 0, f1: 0, c1: 0 }, "a".into(), false);
         e.paste(&mut l, 0, Range { f0: 20, c0: 0, f1: 20, c1: 7 }, &one, false).unwrap();

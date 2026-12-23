@@ -473,8 +473,11 @@ pub fn starting_with(p: &str) -> Vec<String> {
 }
 /// Format that suits the result of a formula, if it is a date or a time.
 pub(crate) fn returns_date(f: &str) -> Option<&'static str> {
-    let n = strip_prefixes(f.split('(').next().unwrap_or("")).to_ascii_uppercase();
-    match n.as_str() {
+    date_code(&strip_prefixes(f.split('(').next().unwrap_or("")).to_ascii_uppercase())
+}
+/// The same, by the name of the function.
+pub(crate) fn date_code(name: &str) -> Option<&'static str> {
+    match name {
         "TODAY" | "DATE" | "EDATE" | "EOMONTH" | "WORKDAY" | "DATEVALUE" | "COUPNCD" | "COUPPCD" | "EASTERSUNDAY" => Some("dd/mm/yyyy"),
         "NOW" => Some("dd/mm/yyyy h:mm"),
         "TIME" | "TIMEVALUE" => Some("h:mm"),

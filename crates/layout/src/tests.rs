@@ -239,6 +239,31 @@ fn floating_does_not_cover_footer() {
     let (y, floor) = bbox(Wrap::Nothing);
     assert!(y > floor, "sin ajuste se respeta la posición: {y} {floor}");
 }
+/// The two lines of its paragraph do not fit at the end of the page: the picture goes with them.
+#[test]
+fn a_picture_goes_with_its_paragraph_to_the_next_page() {
+    let an = Anchor { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let picture = |lines: usize, above: usize, keep_lines: bool| {
+        let mut a = para(&"ancla ".repeat(7 * lines));
+        push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 20., height: 20., anchor: Some(an.clone()), drawing: Drawing::Stub("IMG".into()) })));
+        (a.prop.widow_control, a.prop.keep_lines) = (true, keep_lines);
+        let mut v: Vec<Block> = (0..above).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+        v.push(Block::Paragraph(a));
+        let p = build(&doc(v));
+        let with = |f: &dyn Fn(&Page) -> bool| p.iter().position(f).unwrap();
+        let (of_text, of_picture) = (with(&|p| p.text().contains("ancla")), with(&|p| !p.objects.is_empty()));
+        let y = p[of_text].texts.iter().find(|t| t.shape.text.contains("ancla")).unwrap().y;
+        assert_eq!(p.iter().map(|p| p.objects.len()).sum::<usize>(), 1);
+        (of_text, of_picture, p[of_picture].objects[0].bbox[1] - y)
+    };
+    let fits = (1..200).find(|n| build(&doc((0..*n).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect())).len() > 1).unwrap() - 1;
+    for (lines, above, keep) in [(4, fits - 1, false), (5, fits - 3, true)] {
+        let (text, object, down) = picture(lines, above, keep);
+        assert_eq!((text, object), (1, 1), "{lines} {above}");
+        assert!((0. ..12.).contains(&down), "{down}");
+    }
+    assert_eq!(picture(4, 2, true).0, 0);
+}
 #[test]
 fn footnotes() {
     let mut a = para("texto");

@@ -1,6 +1,6 @@
 //! Drop caps, hyphenation, line numbering and unequal columns as Word stores them.
 use crate::styles::twips;
-use crate::{Place, RelativeTo, Wrap};
+use crate::{Block, Document, Paragraph, Place, RelativeTo, Run, Wrap};
 use ooxml::xml::Node;
 
 /// A drop cap. As in Word, it is a paragraph of its own (a frame with `w:dropCap`) that holds
@@ -25,6 +25,40 @@ pub fn drop_cap(frame: &Node) -> Option<DropCap> {
     let lines = frame.num::<u8>("lines").unwrap_or(3).clamp(1, 10);
     let distance = twips(frame, "hSpace").unwrap_or(0.).clamp(0., 200.);
     Some(DropCap { lines, distance, margin })
+}
+
+/// The document with the letters of its drop caps back at the start of their paragraph, for the
+/// formats that have no such thing: in DOCX they are a paragraph of their own.
+pub(crate) fn without_drop_caps(d: &Document) -> Option<Document> {
+    let is_cap = |b: &Block| matches!(b, Block::Paragraph(p) if p.prop.drop_cap.is_some());
+    if !d.sections.iter().any(|s| s.blocks.iter().any(is_cap)) {
+        return None;
+    }
+    let mut d = d.clone();
+    for s in &mut d.sections {
+        let mut cap: Option<Paragraph> = None;
+        let mut v = Vec::with_capacity(s.blocks.len());
+        for b in std::mem::take(&mut s.blocks) {
+            match (cap.take(), b) {
+                (last, Block::Paragraph(p)) if p.prop.drop_cap.is_some() => {
+                    v.extend(last.map(Block::Paragraph));
+                    cap = Some(p);
+                }
+                (Some(c), Block::Paragraph(mut p)) => {
+                    let prop = p.chunks.first().map_or_else(|| p.end.clone(), |c| c.prop.clone());
+                    p.chunks.splice(0..0, c.chunks.into_iter().map(|c| Run { prop: prop.clone(), ..c }));
+                    v.push(Block::Paragraph(p));
+                }
+                (last, b) => {
+                    v.extend(last.map(Block::Paragraph));
+                    v.push(b);
+                }
+            }
+        }
+        v.extend(cap.map(Block::Paragraph));
+        s.blocks = v;
+    }
+    Some(d)
 }
 
 /// A frame of Word (`w:framePr`): where it goes, against what, and how big it is, in points.

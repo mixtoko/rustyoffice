@@ -1,12 +1,15 @@
 //! System fonts on Windows and macOS, where there is no fontconfig.
 //! It mimics the little of fontconfig that `fonts.rs` uses (finding a family and sorting
 //! the rest) so that nothing changes there. The catalogue is built once, the first time a
-//! font that is not bundled is needed, reading only the name table of each file.
+//! font that is not bundled is needed, reading only the name table of each file, and only of those
+//! that are new since the last time (`font_cache.rs`).
 // On Linux it is only compiled for its tests: not everything is used there.
 #![cfg_attr(all(test, unix, not(target_os = "macos")), allow(dead_code))]
+use crate::font_cache::{self, Fresh, MAX_FONTS};
 use std::ffi::CStr;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use swash::{FontDataRef, StringId};
 
 /// Same shape as `fontconfig::FontconfigError` (0.11): every call is fallible there.
@@ -24,17 +27,17 @@ pub const FC_WEIGHT: &CStr = c"weight";
 pub const FC_SLANT: &CStr = c"slant";
 
 /// More files than this are not system fonts: a cap so the walk does not go on forever.
-const MAX: usize = 20_000;
+pub const MAX: usize = 20_000;
 
-#[derive(Debug)]
-struct Entry {
-    family: String,
+#[derive(Debug, PartialEq)]
+pub struct Entry {
+    pub family: String,
     /// Another name of the same family (the typographic one), in lowercase.
-    alias: Option<String>,
-    path: String,
-    index: u32,
-    weight: i32,
-    italic: bool,
+    pub alias: Option<String>,
+    pub path: String,
+    pub index: u32,
+    pub weight: i32,
+    pub italic: bool,
 }
 
 #[derive(Debug)]
@@ -44,26 +47,62 @@ pub struct Fontconfig {
     preferred: &'static [&'static str],
 }
 
+static CACHE: OnceLock<(PathBuf, bool)> = OnceLock::new();
+/// The folder where what the fonts are called is kept for the next time. Without it, nothing is.
+/// With `wait` it is written at once: for what ends by itself, perhaps before another thread
+/// has done it.
+pub fn remember_in(folder: PathBuf, wait: bool) {
+    let _ = CACHE.set((folder.join("fonts"), wait));
+}
+
 impl Fontconfig {
     pub fn new() -> Option<Self> {
-        let f = Self::from_dirs(&dirs(), files(), PREFERRED);
+        let cache = CACHE.get();
+        let (f, changed) = Self::build(&dirs(), files(), PREFERRED, cache.map(|c| c.0.as_path()));
+        match (cache, changed) {
+            (Some((p, true)), Some(b)) => drop(font_cache::save(p, &b)),
+            // The document does not wait for it, and neither does closing the window.
+            (Some((p, false)), Some(b)) => drop(std::thread::Builder::new().spawn(move || font_cache::save(p, &b))),
+            _ => {}
+        }
         (!f.list.is_empty()).then_some(f)
     }
-    /// `files`: loose ones, besides those in the folders.
-    fn from_dirs(c: &[PathBuf], mut files: Vec<PathBuf>, preferred: &'static [&'static str]) -> Self {
+    /// `files`: loose ones, besides those in the folders. It also gives what to write in `cache`,
+    /// if it changes.
+    fn build(c: &[PathBuf], mut files: Vec<PathBuf>, preferred: &'static [&'static str], cache: Option<&Path>) -> (Self, Option<Vec<u8>>) {
         for d in c {
             walk(d, 0, &mut files);
         }
         files.sort_unstable();
         files.dedup();
+        let old = cache.and_then(font_cache::load).unwrap_or_default();
+        let mut known = font_cache::parse(&old).unwrap_or_default();
+        let mut fresh = Fresh::new();
         // One after another: with several threads the first reading, the slow one, hardly improves
         // on Windows, and the later ones get slower on macOS.
         let mut list = vec![];
-        for a in files {
-            // A broken font can make the font engine panic: only that one is missed.
-            let _ = catch_unwind(AssertUnwindSafe(|| read(&a, &mut list)));
+        for p in files {
+            let Some(path) = p.to_str() else { continue };
+            // Before reading it: if it changes meanwhile, it is read again the next time.
+            let mut stamp = cache.and_then(|_| font_cache::stamp(&p));
+            let found = known.remove(path).filter(|k| Some(k.0) == stamp).map(|k| k.1).unwrap_or_else(|| {
+                let mut v = vec![];
+                // A broken font can make the font engine panic: only that one is missed.
+                if let Ok(false) = catch_unwind(AssertUnwindSafe(|| read(&p, &mut v))) {
+                    stamp = None;
+                }
+                v
+            });
+            if let Some(s) = stamp {
+                fresh.add(path, s, &found);
+            }
+            list.extend(found);
         }
-        Fontconfig { list, preferred }
+        (Fontconfig { list, preferred }, cache.and_then(|_| fresh.end(&old)))
+    }
+    #[cfg(test)]
+    fn from_dirs(c: &[PathBuf], files: Vec<PathBuf>, preferred: &'static [&'static str]) -> Self {
+        Self::build(c, files, preferred, None).0
     }
     pub fn families(&self) -> Vec<String> {
         self.list.iter().map(|e| e.family.clone()).collect()
@@ -174,13 +213,14 @@ fn walk(d: &Path, level: u32, v: &mut Vec<PathBuf>) {
     }
 }
 
-fn read(p: &Path, list: &mut Vec<Entry>) {
-    let Some(path) = p.to_str() else { return };
-    let Ok(f) = std::fs::File::open(p) else { return };
+/// `false` if the file cannot be opened: perhaps the next time.
+fn read(p: &Path, list: &mut Vec<Entry>) -> bool {
+    let Some(path) = p.to_str() else { return false };
+    let Ok(f) = std::fs::File::open(p) else { return false };
     // SAFETY: installed fonts, opened read-only and only while the names are read.
-    let Ok(m) = (unsafe { memmap2::Mmap::map(&f) }) else { return };
-    let Some(data) = FontDataRef::new(&m) else { return };
-    for (index, f) in data.fonts().enumerate().take(256) {
+    let Ok(m) = (unsafe { memmap2::Mmap::map(&f) }) else { return false };
+    let Some(data) = FontDataRef::new(&m) else { return true };
+    for (index, f) in data.fonts().enumerate().take(MAX_FONTS) {
         let s = f.localized_strings();
         let name = |id| s.find_by_id(id, Some("en")).or_else(|| s.find_by_id(id, None)).map(|x| x.to_string()).filter(|x| !x.trim().is_empty());
         let Some(family) = name(StringId::Family) else { continue };
@@ -188,6 +228,7 @@ fn read(p: &Path, list: &mut Vec<Entry>) {
         let a = f.attributes();
         list.push(Entry { family, alias, path: path.into(), index: index as u32, weight: a.weight().0 as i32, italic: a.style() != swash::Style::Normal });
     }
+    true
 }
 
 /// fontconfig weight (80 regular, 200 bold) to OpenType (400, 700).
@@ -329,6 +370,77 @@ mod tests {
         assert!(catch_unwind(|| read(&tmp.join("b.ttf"), &mut vec![])).is_err(), "no longer breaks it: another one is needed here");
         let f = Fontconfig::from_dirs(&[tmp.to_path_buf()], vec![], PREFERRED);
         assert_eq!(f.families(), ["Caladea", "Carlito"]);
+    }
+    #[test]
+    fn the_same_with_the_cache() {
+        let tmp = testdir::TempDir::new("font-cache");
+        let (d, cache) = (tmp.join("fonts"), tmp.join("cache/fonts"));
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts");
+        let copy = |from: &str, to: &str| std::fs::copy(own.join(from), d.join(to)).map(|_| ()).unwrap();
+        // How many files are in the cache as they are now, and whether something is written.
+        let check = |known: usize, written: bool| {
+            let before = font_cache::load(&cache).and_then(|b| font_cache::parse(&b)).unwrap_or_default();
+            let plain = Fontconfig::from_dirs(std::slice::from_ref(&d), vec![], PREFERRED).list;
+            let (f, b) = Fontconfig::build(std::slice::from_ref(&d), vec![], PREFERRED, Some(&cache));
+            assert_eq!(f.list, plain);
+            assert_eq!(b.is_some(), written);
+            let kept = before.iter().filter(|(p, k)| font_cache::stamp(Path::new(p)) == Some(k.0)).count();
+            assert_eq!(kept, known);
+            if let Some(b) = b {
+                font_cache::save(&cache, &b).unwrap();
+            }
+            plain.iter().map(|e| e.family.clone()).collect::<Vec<_>>()
+        };
+        check(0, true);
+        check(0, false);
+        copy("Carlito-Regular.ttf", "m.ttf");
+        copy("Caladea-Regular.ttf", "sub/a.ttf");
+        std::fs::write(d.join("broken.ttf"), broken_name()).unwrap();
+        std::fs::write(d.join("junk.ttf"), b"not a font").unwrap();
+        assert_eq!(check(0, true), ["Carlito", "Caladea"]);
+        check(4, false);
+        // Added before the others, changed with the same size, and removed.
+        copy("Caladea-Bold.ttf", "a.ttf");
+        assert_eq!(check(4, true), ["Caladea", "Carlito", "Caladea"]);
+        let f = std::fs::File::options().write(true).open(d.join("m.ttf")).unwrap();
+        f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::new(1_000_000_000, 100)).unwrap();
+        check(4, true);
+        f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::new(1_000_000_000, 200)).unwrap();
+        check(4, true);
+        copy("Caladea-Italic.ttf", "m.ttf");
+        assert_eq!(check(4, true), ["Caladea", "Caladea", "Caladea"]);
+        std::fs::remove_file(d.join("a.ttf")).unwrap();
+        assert_eq!(check(4, true), ["Caladea", "Caladea"]);
+        check(4, false);
+        // Damaged, it is made again.
+        let good = font_cache::load(&cache).unwrap();
+        std::fs::write(&cache, &good[..good.len() / 2]).unwrap();
+        check(0, true);
+        assert_eq!(font_cache::load(&cache).unwrap(), good);
+    }
+    #[test]
+    fn what_the_cache_says_is_used_only_for_files_that_are_there() {
+        let tmp = testdir::TempDir::new("font-cache-other");
+        let (d, cache) = (tmp.join("fonts"), tmp.join("cache"));
+        std::fs::create_dir_all(&d).unwrap();
+        let (here, other) = (d.join("here.ttf"), tmp.join("other.ttf"));
+        for p in [&here, &other] {
+            std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts/Carlito-Regular.ttf"), p).unwrap();
+        }
+        // Another name for each: it shows which are taken from the cache.
+        let mut f = Fresh::new();
+        for p in [&here, &other] {
+            let path = p.to_str().unwrap();
+            f.add(path, font_cache::stamp(p).unwrap(), &[Entry { family: "Noted".into(), alias: None, path: path.into(), index: 0, weight: 400, italic: false }]);
+        }
+        font_cache::save(&cache, &f.end(&[]).unwrap()).unwrap();
+        let (f, b) = Fontconfig::build(std::slice::from_ref(&d), vec![], PREFERRED, Some(&cache));
+        assert_eq!(f.list.iter().map(|e| (e.family.as_str(), e.path.as_str())).collect::<Vec<_>>(), [("Noted", here.to_str().unwrap())]);
+        // The other one is forgotten.
+        assert_eq!(font_cache::parse(&b.unwrap()).unwrap().into_keys().collect::<Vec<_>>(), [here.to_str().unwrap()]);
+        // Without a cache nothing is looked up nor written.
+        assert!(Fontconfig::build(&[d], vec![], PREFERRED, None).1.is_none());
     }
     #[test]
     fn odd_folders() {

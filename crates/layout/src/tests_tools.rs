@@ -143,3 +143,14 @@ fn envelope_text_is_at_its_position() {
         }
     }
 }
+
+/// The numbers of a list ("ii.", "bb)") are no words to look for in a dictionary.
+#[test]
+fn list_markers_are_not_spell_checked() {
+    let mut p = par_in("texto", document::lang::number("es-ES"));
+    p.id = 7;
+    p.mark = Some(Mark { text: "ii.".into(), number: (0, 2), prop: p.end.clone(), align: Align::Left, tab: true, space: false });
+    let pages = layout(&doc(vec![Block::Paragraph(p)]), &mut Fonts::default());
+    let of = |own: bool| pages[0].texts.iter().filter(|t| !t.shape.text.trim().is_empty() && (t.source.p != 0) == own).map(|t| t.source.lang).collect::<Vec<_>>();
+    assert_eq!((of(false), of(true)), (vec![document::lang::NO_PROOFING], vec![document::lang::number("es-ES")]));
+}

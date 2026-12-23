@@ -379,6 +379,58 @@ pub fn word_to_lo(f: &str, row: usize, col: usize, rows: usize, cols: usize) -> 
     (!o.is_empty()).then_some(o)
 }
 
+/// The decimal separator of a language (`es-ES`); without one, that of the interface.
+pub fn decimal_of(language: &str) -> char {
+    use crate::regional::{current, Regional};
+    match Regional::from_code(language) {
+        Some(r) => r.conventions().decimal,
+        None if language.is_empty() => current().decimal,
+        None => {
+            let l = language.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
+            if matches!(l.as_str(), "ja" | "zh" | "ko" | "he" | "hi" | "th") { '.' } else { ',' }
+        }
+    }
+}
+
+/// The same as [`parse_number`] where decimals go after `decimal`: with a comma `1.200` is one
+/// thousand two hundred, and with a dot `1,200` is.
+pub fn parse_number_in(s: &str, decimal: char) -> Option<f64> {
+    let group = if decimal == ',' { '.' } else { ',' };
+    let digits: String = s.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',')).collect();
+    if let Some((a, b)) = digits.split_once(group) {
+        let whole = (1..=3).contains(&a.len()) && !a.starts_with('0') && b.len() == 3;
+        if whole && a.bytes().chain(b.bytes()).all(|c| c.is_ascii_digit()) {
+            return parse_number(&s.replacen(group, "", 1));
+        }
+    }
+    parse_number(s)
+}
+
+/// A number picture (`\#`) with the dot for decimals and the comma for thousands. Word writes and
+/// reads them as the system does: `#.##0,00` in Spanish is `#,##0.00`.
+pub fn us_picture(p: &str) -> String {
+    let (Some(first), Some(last)) = (p.find(['0', '#']), p.rfind(['0', '#'])) else { return p.into() };
+    let body = &p[first..=last];
+    let swapped = match (body.rfind('.'), body.rfind(',')) {
+        (Some(dot), Some(comma)) => comma > dot,
+        // `#.##0` groups thousands: no decimals are written so.
+        (Some(k), None) => &body[k + 1..] == "##0" || body.matches('.').count() > 1,
+        (None, Some(k)) => body.matches(',').count() == 1 && !matches!(&body[k + 1..], "##0" | "000" | "###"),
+        (None, None) => false,
+    };
+    if swapped { swap_separators(p) } else { p.into() }
+}
+/// A picture with the dot for decimals, as Word writes it where they go after `decimal`.
+pub fn local_picture(p: &str, decimal: char) -> String {
+    if decimal == ',' { swap_separators(p) } else { p.into() }
+}
+/// Changes dots for commas between the first and the last digit, and the other way round.
+fn swap_separators(p: &str) -> String {
+    let (Some(first), Some(last)) = (p.find(['0', '#']), p.rfind(['0', '#'])) else { return p.into() };
+    let body: String = p[first..=last].chars().map(|c| match c { '.' => ',', ',' => '.', c => c }).collect();
+    format!("{}{body}{}", &p[..first], &p[last + 1..])
+}
+
 /// The picture of a date (`dd\/MM`) with each escaped character as it is shown: between quotes
 /// if it is a letter, which would be a part of the date.
 pub fn date_picture(p: &str) -> String {
@@ -398,6 +450,23 @@ pub fn date_picture(p: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn numbers_and_pictures_as_each_language_writes_them() {
+        assert_eq!(parse_number_in("1.200 €", ','), Some(1200.));
+        assert_eq!(parse_number_in("-1.200", ','), Some(-1200.));
+        assert_eq!(parse_number_in("$1,200", '.'), Some(1200.));
+        assert_eq!(parse_number_in("1.200", '.'), Some(1.2));
+        assert_eq!(parse_number_in("0.125", ','), Some(0.125));
+        assert_eq!(parse_number_in("12.50", ','), Some(12.5));
+        assert_eq!(parse_number_in("1.234,56", ','), Some(1234.56));
+        assert_eq!(parse_number_in("1.234.567", ','), Some(1_234_567.));
+        for (es, us) in [("#.##0,00 €", "#,##0.00 €"), ("0,00", "0.00"), ("#.##0", "#,##0"), ("0", "0"), ("#,0", "#.0"), ("€", "€")] {
+            assert_eq!(us_picture(es), us);
+            assert_eq!(us_picture(us), us, "it is already so");
+            assert_eq!(local_picture(us, ','), es);
+        }
+        assert_eq!((decimal_of("es-ES"), decimal_of("en-US"), decimal_of("sv-SE"), decimal_of("ja-JP")), (',', '.', ',', '.'));
+    }
     #[test]
     fn formulas_between_word_and_libreoffice() {
         assert_eq!(lo_to_word("ooow:sum <A1:A3>").as_deref(), Some("SUM(A1:A3)"));

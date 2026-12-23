@@ -528,7 +528,7 @@ impl<'a> RtfWriter<'a> {
             Some(LineRule::AtLeast(v)) if v > 0. => write!(o, "\\sl{}\\slmult0", tw(v)),
             _ => Ok(()),
         };
-        if let Some(n) = p.outline.filter(|n| (1..=9).contains(n)) {
+        if let Some(n) = p.outline.map(|n| if n == 0 { 10 } else { n }).filter(|n| *n <= 10) {
             let _ = write!(o, "\\outlinelevel{}", n - 1);
         }
         o

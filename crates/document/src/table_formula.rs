@@ -8,7 +8,7 @@
 const MAX_DEPTH: usize = 32;
 const MAX_TOKENS: usize = 2000;
 
-pub use ooxml::word_fields::parse_number;
+pub use ooxml::word_fields::{parse_number, parse_number_in};
 
 /// Cell values of a table: row and column (from 0) to the number in the cell, if it has one.
 pub trait Grid {
@@ -298,7 +298,7 @@ pub fn parse_instruction(instr: &str) -> Option<(String, Option<String>)> {
 /// up to two decimals. `comma` uses the comma for decimals (and the dot for thousands).
 pub fn format_number(v: f64, picture: Option<&str>, comma: bool) -> String {
     let (dec_sep, group_sep) = if comma { (',', '.') } else { ('.', ',') };
-    let (decimals, group, prefix, suffix) = match picture {
+    let (decimals, group, prefix, suffix) = match picture.map(ooxml::word_fields::us_picture) {
         Some(p) => {
             let first = p.find(['0', '#']).unwrap_or(p.len());
             let last = p.rfind(['0', '#']).map_or(p.len(), |k| k + 1);

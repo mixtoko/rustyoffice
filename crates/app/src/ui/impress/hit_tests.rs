@@ -299,3 +299,42 @@ fn letters_go_before_a_line_that_passes_near() {
     assert_eq!(v(&mut b).shape_at(x + 8., y + h), Some(line));
     assert_eq!(v(&mut b).shape_at(102., y + h - 3. / k), Some(line));
 }
+
+/// Where a line goes on in the next one, its end is before the space: after it, the cursor and
+/// what is typed would be in the next line.
+#[test]
+fn the_end_of_a_line_that_goes_on() {
+    let mut b = bench();
+    let id = put(&mut b, 0, [100., 100., 200., 200.]);
+    v(&mut b).sel = vec![id];
+    b.type_text(&"palabra ".repeat(8));
+    b.paint();
+    let lines = |b: &mut Bench| {
+        let tv = v(b).current_text_view().unwrap().clone();
+        let n = tv.checkpoints.iter().map(|h| h.line).max().unwrap() + 1;
+        (0..n).map(|k| tv.line_ends(0, k).unwrap()).collect::<Vec<_>>()
+    };
+    let at = lines(&mut b);
+    assert!(at.len() > 2, "{at:?}");
+    assert_eq!(at[0].1 + 1, at[1].0, "the space is between them");
+    // A click past the end of the first line leaves the cursor in it.
+    let h = v(&mut b).current_text_view().unwrap().checkpoints[0].clone();
+    click(&mut b, (h.x + h.shape.width * h.size + 4., h.y + h.h / 2.), Mods::default());
+    assert_eq!(v(&mut b).text.as_ref().unwrap().cur.i, at[0].1);
+    let cur = |b: &mut Bench| v(b).text.as_ref().unwrap().cur.i;
+    b.press_key(Key::Right, false, false);
+    assert_eq!(cur(&mut b), at[1].0);
+    // From the first letter of the second line: its own ends.
+    b.press_key(Key::Home, false, false);
+    assert_eq!(cur(&mut b), at[1].0);
+    b.press_key(Key::End, false, false);
+    assert_eq!(cur(&mut b), at[1].1);
+    b.press_key(Key::End, false, false);
+    assert_eq!(cur(&mut b), at[1].1);
+    b.press_key(Key::Home, false, false);
+    assert_eq!(cur(&mut b), at[1].0);
+    // The last one ends with its space.
+    b.press_key(Key::End, true, false);
+    b.press_key(Key::End, false, false);
+    assert_eq!(cur(&mut b), 64);
+}
