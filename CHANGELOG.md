@@ -101,6 +101,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- The text of a turned shape is drawn turned with it, and also when only the text is turned.
+- A sheet saved as a CSV copy has as many fields in every line, also the empty ones at the end, as in Excel and LibreOffice.
 - Tables saved in ODS come back as tables, with their style, totals row, calculated columns and the formulas that name them; other programs see the same cells as before. A protected sheet with a table, or a table of more than a million cells, can be saved as ODS.
 - Between XLSX and ODS more is kept: distributed and centred-across text, reading order, accounting underlines, `?` and `_x` in number formats, dates and times that follow the system, slanted dashes, very hidden sheets, draft, black and white, comments and errors when printing, page-break and page-layout views, and panes that are split without being frozen.
 - Form controls over the cells (check boxes, options, lists, drop-down lists, bars, buttons): seen, printed and used with the mouse and the keyboard, and they change their cell. Insert > Insert Control makes them, a right click edits or removes them, and rows and columns can be inserted and removed in their sheet: they, their cell and their list follow. Buttons run nothing. Kept in XLSX and ODS.
@@ -177,6 +179,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
 
 ### RustyWriter
+- Tracked changes of format, tables with text around them and the space between cells are kept in ODT. In ODT, the columns at the end of a document are filled one by one, as in Word.
 - A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.
 - A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.
 - DOCX, ODT and RTF keep more of each other: uncommon underlines and list numbers, emphasis marks, embossed and boxed letters, the look of the number of a list, the data of the document and the fields that show it, mirrored margins and gutters, what the old form fields ask, and shapes and pictures that are turned and flipped. What a format has no place for is said on saving. Citations read in LibreOffice as they do here.

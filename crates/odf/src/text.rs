@@ -5,6 +5,7 @@ mod charts;
 mod docx_write;
 mod docx_read;
 pub(crate) mod dom;
+mod floating_tables;
 mod formulas;
 mod frames;
 mod forms;
@@ -67,6 +68,9 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let (before, after) = (doc.shapes(), roundtrip.shapes());
     if after.0 < before.0 {
         doc.warn("Alguna forma de dibujo no se guarda en ODT.");
+    }
+    if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
+        doc.warn(floating_tables::IN_PLACE);
     }
     if roundtrip.texts() != doc.texts() || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());

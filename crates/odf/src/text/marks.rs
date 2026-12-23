@@ -30,7 +30,7 @@ fn whole(ins: &[Ins]) -> Option<&PropC> {
     let mut found = None;
     for i in ins {
         match i {
-            Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) => {}
+            Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd => {}
             Ins::Text { t, .. } if t.is_empty() => {}
             Ins::Text { pc, style: None, .. } if found.is_none() => found = Some(pc),
             _ => return None,

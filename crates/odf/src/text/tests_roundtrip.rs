@@ -179,12 +179,6 @@ fn old_form_fields_keep_what_they_ask() {
 }
 
 #[test]
-fn what_is_left_out_is_said() {
-    let b = r#"<w:p><w:r><w:rPr><w:b/><w:rPrChange w:id="1" w:author="A"><w:rPr/></w:rPrChange></w:rPr><w:t>x</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblpPr w:vertAnchor="text"/></w:tblPr><w:tblGrid><w:gridCol w:w="900"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>"#;
-    assert_eq!(body(b).2.len(), 2);
-}
-
-#[test]
 fn a_numbered_heading_starts_a_section() {
     let page = |w: u32| format!(r#"<w:sectPr><w:pgSz w:w="{w}" w:h="16000"/></w:sectPr>"#);
     let item = |t: &str, more: &str| format!(r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>{more}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>"#);
@@ -226,4 +220,80 @@ fn a_field_of_a_database_keeps_its_source() {
     for x in [field("Name", "Ana &amp; Eva"), field("City", "«City»")] {
         assert!(c.contains(&x), "{x}: {c}");
     }
+}
+
+const ANA: &str = r#"w:author="Ana" w:date="2026-01-02T03:04:05Z""#;
+#[test]
+fn tracked_changes_of_format() {
+    let r = |now: &str, was: &str, t: &str| format!(r#"<w:r><w:rPr>{now}<w:rPrChange w:id="1" {ANA}><w:rPr>{was}</w:rPr></w:rPrChange></w:rPr><w:t xml:space="preserve">{t}</w:t></w:r>"#);
+    let b = format!(r#"<w:p><w:r><w:t xml:space="preserve">Before </w:t></w:r>{}{}{}</w:p><w:p><w:pPr><w:jc w:val="center"/><w:pPrChange w:id="2" {ANA}><w:pPr><w:pStyle w:val="Q"/><w:jc w:val="right"/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>Moved</w:t></w:r></w:p>"#, r("<w:b/>", "", "one "), r("<w:b/>", "", "two"), r("<w:b/>", "<w:i/>", "three"));
+    let b = docx(&b, r#"<w:style w:type="paragraph" w:styleId="Q"><w:name w:val="Quote"/></w:style>"#, "", "", "");
+    let (c, d, w) = round(&b);
+    assert!(w.is_empty(), "{w:?}");
+    // One region for the pieces that Word cuts, another for the next and that of the paragraph.
+    assert_eq!((c.matches("<text:format-change").count(), c.matches("<text:change-start").count(), c.matches("<text:change-end").count()), (3, 3, 3), "{c}");
+    has(&c, &["<text:format-change loext:style-name=\"T", "<text:format-change ro:paragraph-style=\"P", "<dc:creator>Ana</dc:creator><dc:date>2026-01-02T03:04:05</dc:date>"]);
+    let d = part(&d, "word/document.xml");
+    has(&d, &[ANA, "<w:rPr></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">one two</w:t>", "<w:i/><w:iCs/></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">three</w:t>"]);
+    has(&d, &["<w:jc w:val=\"center\"/>", "<w:pPr><w:pStyle w:val=\"Q", "<w:jc w:val=\"right\"/></w:pPr></w:pPrChange></w:pPr>"]);
+    // In a deletion there is no format to change, and a field is not cut in the middle.
+    let (_, d, w) = body(&format!(r#"<w:p><w:del w:id="3" {ANA}><w:r><w:rPr><w:b/><w:rPrChange w:id="1" {ANA}><w:rPr/></w:rPrChange></w:rPr><w:delText>gone</w:delText></w:r></w:del></w:p>"#));
+    assert!(d.contains("<w:delText") && !d.contains("rPrChange") && w.is_empty());
+    // Those of a mark, a table or a section are told.
+    for x in [format!("<w:p><w:pPr><w:rPr><w:b/><w:rPrChange {ANA}/></w:rPr></w:pPr></w:p>"), format!("<w:tbl><w:tblPr><w:tblPrChange {ANA}/></w:tblPr>{CELLS}</w:tbl><w:p/>"), format!("<w:p/><w:sectPr><w:sectPrChange {ANA}/></w:sectPr>")] {
+        assert_eq!(body(&x).2, [super::docx_read::FORMAT_CHANGES], "{x}");
+    }
+    let (_, _, w) = body(&format!(r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#, r("<w:b/>", "", "1")));
+    assert_eq!(w, [super::docx_read::FORMAT_CHANGES]);
+}
+/// LibreOffice does not always say what the format was, and a change may go over several paragraphs.
+#[test]
+fn changes_of_format_of_other_programs() {
+    let odt = from_docx(&docx("<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p>", "", "", "", "")).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(odt).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    let info = "<office:change-info><dc:creator>Eva</dc:creator><dc:date>2026-01-02T03:04:05</dc:date></office:change-info>";
+    let i = c.find("<office:text>").unwrap() + 13;
+    let (k, e) = (c.find("one").unwrap(), c.rfind("two").unwrap());
+    let c = format!("{}<text:tracked-changes><text:changed-region text:id=\"a\"><text:format-change>{info}</text:format-change></text:changed-region></text:tracked-changes>{}<text:change-start text:change-id=\"a\"/>{}two<text:change-end text:change-id=\"a\"/>{}", &c[..i], &c[i..k], &c[k..e], &c[e + 3..]);
+    q.set("content.xml", c.into_bytes());
+    let d = part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/document.xml");
+    assert_eq!(d.matches("<w:rPrChange").count(), 2, "{d}");
+    has(&d, &["w:author=\"Eva\"", "<w:b/><w:bCs/></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">one</w:t>"]);
+}
+const CELLS: &str = "<w:tblGrid><w:gridCol w:w=\"1500\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr>";
+#[test]
+fn tables_with_text_around_and_spaced_cells() {
+    let place = r#"<w:tblpPr w:leftFromText="141" w:rightFromText="141" w:vertAnchor="text" w:horzAnchor="margin" w:tblpX="4000" w:tblpY="200"/>"#;
+    let t = |p: &str| format!("<w:tbl><w:tblPr>{p}</w:tblPr>{CELLS}</w:tbl>");
+    let p = "<w:p><w:r><w:t>around</w:t></w:r></w:p>";
+    let (c, d, w) = body(&format!("<w:p/>{}{p}{}{p}", t(&format!(r#"{place}<w:tblW w:w="2500" w:type="pct"/>"#)), t(r#"<w:tblW w:w="1500" w:type="dxa"/><w:jc w:val="left"/><w:tblCellSpacing w:w="60" w:type="dxa"/>"#)));
+    assert!(w.is_empty(), "{w:?}");
+    has(&c, &["loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\"><table:table", "</draw:frame>around</text:p>", "ro:cell-spacing=\"3pt\""]);
+    has(&d, &[place, "w:w=\"2500\" w:type=\"pct\"", "<w:jc w:val=\"left\"/><w:tblCellSpacing w:w=\"60\" w:type=\"dxa\"/>"]);
+    assert!(d.find("cell").unwrap() < d.find("around").unwrap() && d.matches("<w:p>").count() == 5, "{d}");
+    // With nothing to hang from it stays where it was, and it is said.
+    let (c, d, w) = body(&(t(place) + &t("") + "<w:p/>"));
+    assert!(!c.contains("draw:frame") && d.contains(place));
+    assert_eq!(w, [super::floating_tables::IN_PLACE]);
+    // In a list and in a cell.
+    let item = |t: &str| format!(r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>"#);
+    let b = item("a") + &t(place) + &item("b") + &format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"5000\"/></w:tblGrid><w:tr><w:tc>{}<w:p/></w:tc></w:tr></w:tbl><w:p/>", t(place));
+    let (c, d, w) = round(&docx(&b, "", "", LIST, ""));
+    assert!(w.is_empty() && c.matches("ro:float").count() == 2);
+    assert_eq!(part(&d, "word/document.xml").matches(place).count(), 2);
+    assert!(floating_tables::Float::from_odf("tblpX:1\"/><x> tblpY:9 percent:NaN").is_some_and(|f| f.0.word() == "<w:tblpPr w:tblpY=\"9\"/>" && f.1.is_none()));
+}
+/// Word makes the columns even only when something goes on after them on the same page.
+#[test]
+fn columns_of_the_last_section() {
+    let one = r#"<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:cols w:num="1"/></w:sectPr></w:pPr></w:p>"#;
+    let two = |n: u8| format!(r#"<w:sectPr><w:type w:val="continuous"/><w:cols w:num="{n}" w:space="700"/></w:sectPr>"#);
+    let p = "<w:p><w:r><w:t>two</w:t></w:r></w:p>";
+    let (c, d, _) = body(&format!("{one}{p}{}", two(2)));
+    has(&c, &["text:dont-balance-text-columns=\"true\""]);
+    assert_eq!(d.matches("<w:sectPr").count(), 2, "{d}");
+    let (c, d, _) = body(&format!("{one}{p}<w:p><w:pPr>{}</w:pPr></w:p>{p}{}", two(2), two(1)));
+    has(&c, &["text:dont-balance-text-columns=\"false\""]);
+    assert_eq!(d.matches("<w:sectPr").count(), 3, "{d}");
 }

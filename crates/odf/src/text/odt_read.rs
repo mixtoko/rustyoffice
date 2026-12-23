@@ -183,6 +183,13 @@ struct Reader<'a> {
     answered: Vec<(usize, &'a str)>,
     comment_names: HashMap<&'a str, usize>,
     changes: HashMap<String, &'a E>,
+    /// The tracked change of format that is open, and that of the paragraph being read.
+    formatted: Option<(String, Box<FormatChange>)>,
+    before: Option<Box<ParagraphChange>>,
+    /// Tables with text around them found in the paragraph being read.
+    floating: Vec<Table>,
+    /// The columns of the last section with them are filled one by one.
+    one_by_one: bool,
     next_change: usize,
     /// Frames anchored to the page, waiting for a paragraph.
     loose: Vec<Ins>,
@@ -289,6 +296,10 @@ impl<'a> Reader<'a> {
             answered: vec![],
             comment_names: HashMap::new(),
             changes: HashMap::new(),
+            formatted: None,
+            before: None,
+            floating: vec![],
+            one_by_one: false,
             next_change: 1,
             loose: vec![],
             sections: vec![],
@@ -387,6 +398,10 @@ impl<'a> Reader<'a> {
         }
         for (i, n) in std::mem::take(&mut self.answered) {
             self.doc.comments[i].parent = self.comment_names.get(n).copied().filter(|p| *p != i);
+        }
+        // Word only makes the columns even if another section goes on after them.
+        if self.one_by_one && self.sections.len() > 1 && self.sections.last().is_some_and(|s| s.continuous && s.blocks.is_empty()) {
+            self.sections.pop();
         }
         self.doc.sections = std::mem::take(&mut self.sections);
         super::typography::settle_hyphenation(&mut self.doc);
@@ -986,10 +1001,12 @@ impl<'a> Reader<'a> {
                 self.set(b);
             }
             "text:section" => {
-                let cols = c
+                let props = c
                     .attr("text:style-name")
                     .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
-                    .and_then(|s| s.path(&["style:section-properties", "style:columns"]))
+                    .and_then(|s| s.child("style:section-properties"));
+                let cols = props
+                    .and_then(|s| s.child("style:columns"))
                     .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16)))
                     .filter(|c| c.1 > 1);
                 let outside = self.columns;
@@ -1010,6 +1027,7 @@ impl<'a> Reader<'a> {
                 }
                 self.set(name.into_iter().map(Block::Close).collect());
                 if cols.is_some() {
+                    self.one_by_one = props.is_some_and(|p| p.attr("text:dont-balance-text-columns") == Some("true"));
                     self.columns = outside;
                     self.cut_columns();
                 }
@@ -1044,6 +1062,8 @@ impl<'a> Reader<'a> {
                 let mut v = vec![];
                 self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
+                let t = std::mem::take(&mut self.floating);
+                self.set(t.into_iter().map(Block::T).collect());
             }
             _ => {
                 let b = self.block(c);
@@ -1069,7 +1089,7 @@ impl<'a> Reader<'a> {
 
     fn block(&mut self, c: &'a E) -> Vec<Block> {
         match c.n.as_str() {
-            "text:p" | "text:h" => vec![Block::P(self.paragraph(c, None))],
+            "text:p" | "text:h" => self.with_tables(c, None),
             "text:list" => {
                 let mut v = vec![];
                 self.list(c, 0, None, None, false, &mut v);
@@ -1081,7 +1101,7 @@ impl<'a> Reader<'a> {
                 let level = c.attr("text:level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 10) - 1;
                 for x in c.elems().filter(|x| x.is("text:p") || x.is("text:h")) {
                     let en = l.map(|list| ListRef { list, instance: self.instance(list, false), level, restart: None, unnumbered: is_list_header(x) });
-                    v.push(Block::P(self.paragraph(x, en)));
+                    v.extend(self.with_tables(x, en));
                 }
                 v
             }
@@ -1110,9 +1130,10 @@ impl<'a> Reader<'a> {
             }
             "draw:frame" | "draw:a" => {
                 let mut v = vec![];
+                let outside = std::mem::take(&mut self.floating);
                 self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
-                vec![]
+                std::mem::replace(&mut self.floating, outside).into_iter().map(Block::T).collect()
             }
             "draw:custom-shape" if is_watermark(c) => {
                 let r = self.label(c);
@@ -1192,7 +1213,7 @@ impl<'a> Reader<'a> {
                             self.set(before);
                             self.new_page(x);
                         }
-                        v.push(Block::P(self.paragraph(x, Some(en))));
+                        v.extend(self.with_tables(x, Some(en)));
                     }
                     "text:list" => {
                         first = false;
@@ -1219,6 +1240,32 @@ impl<'a> Reader<'a> {
             return (parent, pp, pc, Some(a));
         }
         (Some(n.to_string()), PropP::default(), PropC::default(), None)
+    }
+
+    /// A paragraph after the tables with text around them that hang from it.
+    fn with_tables(&mut self, e: &'a E, list: Option<ListRef>) -> Vec<Block> {
+        let outside = std::mem::take(&mut self.floating);
+        let p = self.paragraph(e, list);
+        let mut v: Vec<Block> = std::mem::replace(&mut self.floating, outside).into_iter().map(Block::T).collect();
+        v.push(Block::P(p));
+        v
+    }
+    /// The tracked change of format of region `d`, which started at `id`.
+    fn format_change(&mut self, id: &str, d: &'a E, ctx: &Ctx, o: &mut Vec<Ins>) {
+        let (author, date) = who(d);
+        if let Some(n) = d.attr("ro:paragraph-style") {
+            let (style, pp, _, _) = self.para_style(Some(n));
+            self.before = Some(Box::new(ParagraphChange { author, date, style, pp }));
+            return;
+        }
+        // One inside another cannot be told apart in Word.
+        if self.formatted.is_some() {
+            return;
+        }
+        let before = d.attr("loext:style-name").map(|n| self.ctx_span(ctx, Some(n))).map(|c| (c.style, c.pc));
+        let f = Box::new(FormatChange { author, date, before });
+        o.push(Ins::FormatStart(f.clone()));
+        self.formatted = Some((id.to_string(), f));
     }
 
     fn paragraph(&mut self, e: &'a E, list: Option<ListRef>) -> Paragraph {
@@ -1253,7 +1300,18 @@ impl<'a> Reader<'a> {
         let ctx = Ctx { style: None, pc: pc.clone() };
         let mut ins = std::mem::take(&mut self.loose);
         let mut spacing = true;
+        let was = self.before.take();
+        // A change may go over several paragraphs.
+        ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
         self.inline(e, &ctx, &mut ins, &mut spacing);
+        ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
+        let mut before = std::mem::replace(&mut self.before, was);
+        if let (Some(b), Some(i)) = (&mut before, &self.indents) {
+            let pad = i.paragraph(&self.doc, &mut b.pp, b.style.as_deref(), list.as_ref());
+            if !self.absolute_tabs {
+                move_tabs(&mut b.pp, pad);
+            }
+        }
         if let Some(s) = auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-after")) {
             match s {
                 "page" => ins.push(Ins::Break(Break::Page)),
@@ -1280,7 +1338,7 @@ impl<'a> Reader<'a> {
                 }
             }
         }
-        let mut p = Paragraph { style, pp, pc, list, ins };
+        let mut p = Paragraph { style, pp, pc, list, ins, before };
         super::typography::odt_word_letters(&mut p);
         p
     }
@@ -1394,7 +1452,12 @@ impl<'a> Reader<'a> {
                 *spacing = false;
             }
             "draw:frame" => {
-                if let Some(i) = self.frame(x) {
+                if let Some(t) = super::floating_tables::inside(x) {
+                    let outside = std::mem::take(&mut self.loose);
+                    let t = self.table(t);
+                    self.loose = outside;
+                    self.floating.push(t);
+                } else if let Some(i) = self.frame(x) {
                     o.push(i);
                 }
             }
@@ -1442,6 +1505,12 @@ impl<'a> Reader<'a> {
             }
             "text:change-start" | "text:change" => {
                 let Some(r) = x.attr("text:change-id").and_then(|i| self.changes.get(i).copied()) else { return };
+                if let Some(d) = r.child("text:format-change") {
+                    if x.is("text:change-start") {
+                        self.format_change(x.attr("text:change-id").unwrap_or(""), d, ctx, o);
+                    }
+                    return;
+                }
                 let (kind, d) = if let Some(d) = r.child("text:insertion") {
                     (ChangeKind::Insertion, d)
                 } else if let Some(d) = r.child("text:deletion") {
@@ -1449,9 +1518,7 @@ impl<'a> Reader<'a> {
                 } else {
                     return;
                 };
-                let info = d.child("office:change-info");
-                let author = info.and_then(|i| i.child("dc:creator")).map(|t| t.text()).unwrap_or_default();
-                let date = info.and_then(|i| i.child("dc:date")).map(|t| t.text()).unwrap_or_default();
+                let (author, date) = who(d);
                 let id = self.next_change;
                 self.next_change += 1;
                 if x.is("text:change") {
@@ -1480,6 +1547,9 @@ impl<'a> Reader<'a> {
                 if let Some(p) = self.open.iter().position(|a| a.0 == k) {
                     let (_, id) = self.open.remove(p);
                     o.push(Ins::ChangeEnd(id));
+                } else if self.formatted.as_ref().is_some_and(|f| f.0 == k) {
+                    self.formatted = None;
+                    o.push(Ins::FormatEnd);
                 }
             }
             "text:page-number" => field(o, x.attr("style:num-format").filter(|f| !f.is_empty()).map_or(Field::Page, |f| Field::PageAs(super::looks::word_number(f))), x, ctx),
@@ -1836,7 +1906,11 @@ impl<'a> Reader<'a> {
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
             r.space = ["fo:margin-top", "fo:margin-bottom"].map(|k| p.attr(k).or(p.attr("fo:margin")).and_then(length).unwrap_or(0.).clamp(0., 1000.));
+            r.cell_spacing = p.attr("ro:cell-spacing").and_then(length).filter(|v| *v > 0. && *v <= 1000.);
             r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
+        }
+        if let Some((f, percent)) = t.attr("ro:float").and_then(super::floating_tables::Float::from_odf) {
+            (r.float, r.percent) = (Some(f), percent);
         }
         let break_before = ts.and_then(|p| p.attr("fo:break-before")) == Some("page");
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];
@@ -2022,6 +2096,12 @@ fn turn_of(t: &str, width: f32, height: f32) -> Option<(f64, f32, f32)> {
     let (cx, cy) = (width / 2., height / 2.);
     Some(((-(rad as f64)).to_degrees().rem_euclid(360.), tx - cx + (cx * cs + cy * sn), ty - cy + (-cx * sn + cy * cs)))
 }
+/// Author and date of a tracked change.
+fn who(d: &E) -> (String, String) {
+    let info = d.child("office:change-info");
+    let datum = |k: &str| info.and_then(|i| i.child(k)).map(|t| t.text()).unwrap_or_default();
+    (datum("dc:creator"), datum("dc:date"))
+}
 /// The style of the span that covers a whole paragraph, if there is one.
 fn only_span(p: &E) -> Option<&str> {
     let mut found = None;
@@ -2034,6 +2114,7 @@ fn only_span(p: &E) -> Option<&str> {
             }
             H::T(_) => return None,
             H::E(x) if x.is("text:span") && found.is_none() => found = Some(x.attr("text:style-name")?),
+            H::E(x) if x.n.starts_with("text:change") => {}
             H::E(x) if x.n.starts_with("text:bookmark") && !x.n.contains("ref") || x.is("text:soft-page-break") => {}
             H::E(_) => return None,
         }
