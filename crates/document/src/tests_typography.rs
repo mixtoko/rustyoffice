@@ -181,6 +181,8 @@ fn drop_caps_in_books_and_text() {
     assert!(as_text(crate::plain::Format::Text).starts_with("Había una vez"));
     assert!(as_text(crate::plain::Format::Markdown).starts_with("Había una vez"));
     assert!(as_text(crate::plain::Format::Html).contains("Había una vez"));
+    assert!(crate::export::text(&e.doc).0.starts_with("Había una vez"));
+    assert!(crate::export::page(&e.doc, "x").0.contains("Había una vez"));
     let book = crate::epub::write(&e.doc, &Default::default()).unwrap();
     let mut q = ooxml::Package::from_bytes(book).unwrap();
     assert!(String::from_utf8_lossy(&q.part("EPUB/chapter0001.xhtml").unwrap()).contains(">Había una vez</p>"));

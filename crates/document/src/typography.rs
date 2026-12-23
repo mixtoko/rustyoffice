@@ -1,6 +1,6 @@
 //! Drop caps, hyphenation, line numbering and unequal columns as Word stores them.
 use crate::styles::twips;
-use crate::{Block, Document, Place, RelativeTo, Run, Wrap};
+use crate::{Block, Document, Paragraph, Place, RelativeTo, Run, Wrap};
 use ooxml::xml::Node;
 
 /// A drop cap. As in Word, it is a paragraph of its own (a frame with `w:dropCap`) that holds
@@ -36,16 +36,27 @@ pub(crate) fn without_drop_caps(d: &Document) -> Option<Document> {
     }
     let mut d = d.clone();
     for s in &mut d.sections {
-        let mut i = 0;
-        while i + 1 < s.blocks.len() {
-            if is_cap(&s.blocks[i]) && matches!(&s.blocks[i + 1], Block::Paragraph(p) if p.prop.drop_cap.is_none()) {
-                if let (Block::Paragraph(cap), Block::Paragraph(p)) = (s.blocks.remove(i), &mut s.blocks[i]) {
+        let mut cap: Option<Paragraph> = None;
+        let mut v = Vec::with_capacity(s.blocks.len());
+        for b in std::mem::take(&mut s.blocks) {
+            match (cap.take(), b) {
+                (last, Block::Paragraph(p)) if p.prop.drop_cap.is_some() => {
+                    v.extend(last.map(Block::Paragraph));
+                    cap = Some(p);
+                }
+                (Some(c), Block::Paragraph(mut p)) => {
                     let prop = p.chunks.first().map_or_else(|| p.end.clone(), |c| c.prop.clone());
-                    p.chunks.splice(0..0, cap.chunks.into_iter().map(|c| Run { prop: prop.clone(), ..c }));
+                    p.chunks.splice(0..0, c.chunks.into_iter().map(|c| Run { prop: prop.clone(), ..c }));
+                    v.push(Block::Paragraph(p));
+                }
+                (last, b) => {
+                    v.extend(last.map(Block::Paragraph));
+                    v.push(b);
                 }
             }
-            i += 1;
         }
+        v.extend(cap.map(Block::Paragraph));
+        s.blocks = v;
     }
     Some(d)
 }

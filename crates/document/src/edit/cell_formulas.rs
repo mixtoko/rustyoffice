@@ -282,11 +282,13 @@ impl Editor {
         let (mut count, mut changed) = (0, 0);
         let r = self.step(sel, false, |e| {
             for (tbl, paragraphs) in jobs {
+                // Read once: a table may have a formula in each of its rows.
+                let Some(first) = paragraphs.first().copied() else { continue };
+                let Some(t) = e.root(first).find(tbl) else { continue };
+                let mut g = grid_of(t, e.decimal_at(first));
+                let comma = g.comma;
                 for p in paragraphs {
                     let Some((_, row, col)) = e.cell_of(p) else { continue };
-                    let Some(t) = e.root(p).find(tbl) else { continue };
-                    let g = grid_of(t, e.decimal_at(p));
-                    let comma = g.comma;
                     let (pp, i, mut x) = e.place(p)?;
                     let mut value = |instr: &str| {
                         let (f, pic) = parse_instruction(instr)?;
@@ -297,8 +299,12 @@ impl Editor {
                     let old = cell_text(&x);
                     if set_results(e, &mut x, &mut value) && cell_text(&x) != old {
                         changed += 1;
-                        // The next formulas see this result.
                         e.set_paragraph(pp, i, x);
+                        // The next formulas see this result.
+                        let now = e.root(p).find(tbl).and_then(|t| t.elems().filter(|x| x.is("tr")).nth(row)).and_then(|tr| Some(cell_text(row_cells(tr).into_iter().find(|c| c.0 == col)?.1)));
+                        if let Some(x) = g.rows.get_mut(row).and_then(|r| r.get_mut(col)) {
+                            *x = now.and_then(|t| parse_number_in(t.trim(), if comma { ',' } else { '.' }));
+                        }
                     }
                 }
             }
