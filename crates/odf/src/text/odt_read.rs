@@ -215,6 +215,8 @@ struct Reader<'a> {
     auto_c: Option<&'a E>,
     /// Open insertions: the file's identifier and our own.
     open: Vec<(String, usize)>,
+    /// The style and the list of the paragraph being read.
+    here: Option<(Option<&'a str>, Option<ListRef>)>,
     /// How many times each deletion has been read.
     times: HashMap<&'a str, u32>,
     /// Open index marks that span text: identifier, where the text starts and the keys.
@@ -324,6 +326,7 @@ impl<'a> Reader<'a> {
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
+            here: None,
             times: HashMap::new(),
             index_marks: vec![],
             codes: HashMap::new(),
@@ -1363,26 +1366,16 @@ impl<'a> Reader<'a> {
         if list.is_none() && off && style.as_ref().is_some_and(|s| self.in_lists.contains(s)) {
             list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
         }
-        if e.is("text:h") {
-            let n = e.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
-            let from_style = style.as_deref().and_then(|s| self.doc.style(s)).and_then(|s| s.pp.outline);
-            if from_style != Some(n) {
-                pp.outline = Some(n);
-            }
-        }
-        if let Some(i) = &self.indents {
-            let pad = i.paragraph(&self.doc, &mut pp, style.as_deref(), list.as_ref());
-            if !self.absolute_tabs {
-                move_tabs(&mut pp, pad);
-            }
-        }
+        self.settle(e, style.as_deref(), &mut pp, list.as_ref());
         let ctx = Ctx { style: None, pc: pc.clone() };
         let mut ins = std::mem::take(&mut self.loose);
         let mut spacing = true;
         let was = self.before.take();
         // A change may go over several paragraphs.
         ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
+        let around = self.here.replace((e.attr("text:style-name"), list.clone()));
         self.inline(e, &ctx, &mut ins, &mut spacing);
+        self.here = around;
         ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
         let mut before = std::mem::replace(&mut self.before, was);
         if let (Some(b), Some(i)) = (&mut before, &self.indents) {
@@ -1425,6 +1418,31 @@ impl<'a> Reader<'a> {
         let mut p = Paragraph { style, pp, pc, list, ins, before, mark };
         super::typography::odt_word_letters(&mut p);
         p
+    }
+
+    /// The level and the indents of a paragraph.
+    fn settle(&self, e: &E, style: Option<&str>, pp: &mut PropP, list: Option<&ListRef>) {
+        if e.is("text:h") {
+            let n = e.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
+            let from_style = style.and_then(|s| self.doc.style(s)).and_then(|s| s.pp.outline);
+            if from_style != Some(n) {
+                pp.outline = Some(n);
+            }
+        }
+        if let Some(i) = &self.indents {
+            let pad = i.paragraph(&self.doc, pp, style, list);
+            if !self.absolute_tabs {
+                move_tabs(pp, pad);
+            }
+        }
+    }
+    /// How a paragraph of a deletion was, if it was not as the one it is in now.
+    fn look_of(&mut self, e: &'a E) -> Option<Look> {
+        let (name, list) = self.here.clone()?;
+        let n = e.attr("text:style-name").filter(|n| Some(*n) != name)?;
+        let (style, mut pp, ..) = self.para_style(Some(n));
+        self.settle(e, style.as_deref(), &mut pp, list.as_ref());
+        Some(Look { style, pp })
     }
 
     fn inline(&mut self, e: &'a E, ctx: &Ctx, o: &mut Vec<Ins>, spacing: &mut bool) {
@@ -1621,7 +1639,8 @@ impl<'a> Reader<'a> {
                     let mut first = true;
                     for p in d.elems().filter(|p| p.is("text:p") || p.is("text:h")) {
                         if !first {
-                            o.push(Ins::DeletedBreak(Box::new(end.clone())));
+                            let look = self.look_of(p);
+                            o.push(Ins::DeletedBreak(Box::new((end.clone(), look))));
                         }
                         first = false;
                         let mut e2 = true;

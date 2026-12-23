@@ -559,8 +559,9 @@ pub enum Ins {
     CommentEnd(usize),
     ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
     ChangeEnd(usize),
-    /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between.
-    DeletedBreak(Box<Mark>),
+    /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between. With
+    /// how the one after it was, if it is said.
+    DeletedBreak(Box<(Mark, Option<Look>)>),
     /// Text whose format has been changed with tracking, until `FormatEnd`. They do not nest.
     FormatStart(Box<FormatChange>),
     FormatEnd,
@@ -585,6 +586,12 @@ pub struct ParagraphChange {
     pub pp: PropP,
 }
 
+/// The style of a paragraph and what was set by hand.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Look {
+    pub style: Option<String>,
+    pub pp: PropP,
+}
 /// Who inserted or deleted the end of a paragraph.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mark {
@@ -615,10 +622,13 @@ impl Paragraph {
         let mut v = vec![empty.clone()];
         for i in &self.ins {
             let now = v.last_mut().unwrap();
-            if let Ins::DeletedBreak(m) = i {
-                now.mark = Some(m.clone());
+            if let Ins::DeletedBreak(b) = i {
+                now.mark = Some(Box::new(b.0.clone()));
                 let mut next = empty.clone();
                 (next.pp.page_break_before, next.pp.drop_cap) = (None, None);
+                if let Some(l) = &b.1 {
+                    (next.style, next.pp) = (l.style.clone(), l.pp.clone());
+                }
                 next.list.iter_mut().for_each(|l| l.restart = None);
                 v.push(next);
             } else {
@@ -948,6 +958,9 @@ impl Doc {
         }
         None
     }
+    pub fn deleted_breaks(&self) -> usize {
+        self.sections.iter().map(|s| deleted_breaks(&s.blocks)).sum()
+    }
     /// What ODF does not have, made with what it has.
     pub fn fit_odf(&mut self) {
         let mut lost = false;
@@ -1096,6 +1109,27 @@ impl Doc {
         v.light_sort();
         (n, v)
     }
+}
+/// The paragraph breaks marked as deleted.
+fn deleted_breaks(b: &[Block]) -> usize {
+    let deleted = |p: &Paragraph| p.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted);
+    b.iter()
+        .enumerate()
+        .map(|(k, x)| match x {
+            Block::P(p) => {
+                let inside = p.ins.iter().map(|i| match i {
+                    Ins::DeletedBreak(_) => 1,
+                    Ins::Note { body, .. } => deleted_breaks(body),
+                    Ins::TextBox(b) => deleted_breaks(&b.blocks),
+                    _ => 0,
+                });
+                inside.sum::<usize>() + (deleted(p) && matches!(b.get(k + 1), Some(Block::P(_)))) as usize
+            }
+            Block::T(t) => t.rows.iter().flat_map(|r| &r.cells).map(|c| deleted_breaks(&c.blocks)).sum(),
+            Block::Index(x) => deleted_breaks(&x.blocks),
+            Block::Open(_) | Block::Close(_) => 0,
+        })
+        .sum()
 }
 /// Every block, also those inside others. `free` is false for what is `alone` in its cell.
 fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Block, bool), alone: &dyn Fn(&Cell) -> bool) {

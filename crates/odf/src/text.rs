@@ -80,6 +80,9 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
         doc.warn(floating_tables::IN_PLACE);
     }
+    if roundtrip.deleted_breaks() < doc.deleted_breaks() {
+        doc.warn("Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.");
+    }
     if roundtrip.texts() != doc.texts() || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
     }

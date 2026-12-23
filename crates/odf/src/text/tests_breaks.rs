@@ -75,9 +75,12 @@ fn deleted_breaks_after_a_page_break_or_a_drop_cap() {
     for (p, name) in [(page, "page"), (cap, "drop cap")] {
         let style = format!("<style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Standard\">{p}</style:style>");
         let b = odt("", &style, &format!("<text:tracked-changes>{}</text:tracked-changes><text:p>zero</text:p><text:p text:style-name=\"P1\">one{C1}two</text:p>", deleted(1, "Ana", "<text:p>x</text:p><text:p>y</text:p>")), "");
+        // In DOCX the drop cap is a paragraph of its own.
+        let (yes, no): (&[&str], &[&str]) = if name == "page" { (&["zero", "onetwo"], &["zero", "onex", "ytwo"]) } else { (&["zero", "o", "netwo"], &["zero", "o", "nex", "ytwo"]) };
+        check(name, &b, yes, no);
         let twice = saved(&saved(&b));
         let c = String::from_utf8(Package::from_bytes(twice).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
-        assert!(c.contains("<text:p>x</text:p><text:p>y</text:p></text:deletion>") && c.matches("text:change-id").count() == 1, "{name}: {c}");
+        assert!(c.contains(">x</text:p><text:p ") && c.contains(">y</text:p></text:deletion>") && c.matches("text:change-id").count() == 1, "{name}: {c}");
         assert!(c.matches("break-before=\"page\"").count() + c.matches("<style:drop-cap").count() == 1, "{name}: {c}");
     }
 }
@@ -98,6 +101,57 @@ fn breaks_of_several_authors() {
     for who in ["Ana", "Luis"] {
         assert!(d.contains(&format!("w:author=\"{who}\" w:date=\"2026-01-02T03:04:05Z\"/></w:rPr>")), "the end of a paragraph is of {who}: {d}");
     }
+}
+
+fn styles_of(odt: &[u8]) -> Vec<(String, u8)> {
+    let mut e = open(odt);
+    let s = (e.start(), e.start());
+    e.resolve_all_changes(s, false).unwrap();
+    let d = Package::from_bytes(e.bytes().unwrap()).unwrap().part("word/document.xml").unwrap().to_vec();
+    let d = String::from_utf8(d).unwrap();
+    d.split("<w:p>").skip(1).map(|p| (p.split("<w:pStyle w:val=\"").nth(1).map_or(String::new(), |s| s.split('"').next().unwrap().into()), p.matches("<w:jc w:val=\"center\"/>").count() as u8)).collect()
+}
+/// LibreOffice reads how each paragraph of a deletion was, although it writes them all as the one they are in.
+#[test]
+fn deleted_breaks_between_styles() {
+    let own = "<style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Standard\"><style:paragraph-properties fo:text-align=\"center\"/></style:style>";
+    let quote = "<style:style style:name=\"Quote\" style:family=\"paragraph\" style:parent-style-name=\"Standard\"/>";
+    let region = "<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">x</text:h><text:p text:style-name=\"Quote\">cite</text:p><text:p text:style-name=\"P1\"/>";
+    let b = odt(quote, own, &format!("<text:tracked-changes>{}</text:tracked-changes><text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">title{C1}body</text:h>", deleted(1, "Ana", region)), "");
+    check("styles", &b, &["titlebody"], &["titlex", "cite", "body"]);
+    let v = styles_of(&b);
+    assert!(v.len() == 3 && v[0].0.contains("eading") && v[1].0 == "Quote" && !v[2].0.contains("eading") && v[2].1 == 1, "{v:?}");
+    assert_eq!((styles_of(&saved(&b)), styles_of(&saved(&saved(&b)))), (v.clone(), v));
+
+    // From Writer: a heading joined with the text after it.
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "title", &[]).unwrap();
+    let s = e.split(s).unwrap();
+    e.write(s, "body", &[]).unwrap();
+    let a = e.start();
+    e.paragraphs_with((a, a), &document::edit::ParaFormat::Style("+heading 1".into())).unwrap();
+    e.doc.track_changes = true;
+    let c = e.neighbor(a.p, 1).unwrap();
+    e.delete((TextPos { p: a.p, i: 5 }, TextPos { p: c, i: 0 })).unwrap();
+    let r = from_docx(&e.bytes().unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    check("a heading and its text", &r.bytes, &["titlebody"], &["title", "body"]);
+    let v = styles_of(&r.bytes);
+    assert!(v[0].0.contains("eading") && !v[1].0.contains("eading"), "{v:?}");
+}
+/// What cannot be one paragraph stays in two, and it is said.
+#[test]
+fn a_deleted_break_after_a_list_is_told() {
+    let item = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr><w:rPr><w:del w:id=\"1\" w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"/></w:rPr></w:pPr><w:r><w:t>item</w:t></w:r></w:p>";
+    let list = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let of = |next: &str| from_docx(&super::tests_roundtrip::docx(&format!("{item}{next}"), "", "", list, "")).unwrap();
+    let r = of("<w:p><w:r><w:t>text</w:t></w:r></w:p>");
+    assert!(r.warnings.iter().any(|w| w.contains("salto de párrafo eliminado")), "{:?}", r.warnings);
+    assert_eq!(decided(&r.bytes, true), ["item", "text"]);
+    let r = of(item);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(decided(&r.bytes, true), ["itemitem"]);
 }
 
 /// What is deleted in Writer, from the middle of a paragraph to that of another, and a paragraph that is written.
@@ -129,10 +183,10 @@ fn many_regions_and_repeated_ones() {
     let n = 20_000;
     let regions: String = (0..n).map(|i| deleted(i, "Ana", "<text:p>x</text:p><text:p/>")).collect();
     let body: String = (0..n).map(|i| format!("<text:change text:change-id=\"c{i}\"/>")).collect();
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let b = saved(&file(&regions, &format!("<text:p>{body}end</text:p>")));
     let d = to_docx(&b).unwrap().bytes;
-    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
     let e = Editor::new(d).unwrap();
     let mut k = 0;
     document::paragraphs(&e.doc.sections[0].blocks, &mut |_| k += 1);
