@@ -288,7 +288,7 @@ impl App {
                 let i = v.current;
                 let Some(e) = v.editor.as_mut() else { return true };
                 let current = e.layout_of(i);
-                let mut o2: Vec<bar::Choice> = e.layouts().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{n}", if current == Some(k) { "✓ " } else { "     " }), "", Action::Impress(Op::Layout(k as u8)))).collect();
+                let mut o2: Vec<bar::Choice> = e.layouts().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{}", if current == Some(k) { "✓ " } else { "     " }, super::layout_name(&n)), "", Action::Impress(Op::Layout(k as u8)))).collect();
                 o2.extend([
                     rule(),
                     op("Diseños de diapositiva…", "", Action::Impress(Op::Master(super::OpP::Designs))),

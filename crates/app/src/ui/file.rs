@@ -374,7 +374,7 @@ impl App {
                     }
                     v.bytes()?
                 }
-                View::Slides(v) => v.bytes()?,
+                View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
             let ooxml = match lighter.take() {

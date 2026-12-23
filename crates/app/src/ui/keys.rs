@@ -486,12 +486,11 @@ impl App {
                 }
             }
             Do::Heading(n) => {
-                let name = if n == 0 { "Normal".to_string() } else { format!("Título {n}") };
                 let i = match self.view() {
-                    Some(View::Word(v)) => v.styles().iter().position(|s| *s == name)?,
+                    Some(View::Word(v)) => v.heading_style(n as usize)?,
                     _ => return None,
                 };
-                return self.make(Action::Style(i as u8));
+                return self.make(Action::Style(i as u16));
             }
             Do::RemoveList => self.lists_op(lists::Op::Remove),
             Do::Help => self.open_keys_help(),
