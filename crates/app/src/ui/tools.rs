@@ -13,8 +13,10 @@ mod keyboard;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Hr {
     /// Find option: match case (0), whole words (1), regular expression (2), all the sheets (3),
-    /// accents aside (4) or only in what is selected (5).
+    /// accents aside (4), only in what is selected (5), whole cells (6) or in the formulas (7).
     Choice(u8),
+    /// The options that only the sheets have, in a menu.
+    More,
     /// Shows or hides the list of every result.
     FindAll,
     /// Selects everything found.
@@ -41,6 +43,10 @@ pub(super) struct Tools {
     pub options: Options,
     /// Searches all the sheets of a workbook.
     pub everywhere: bool,
+    /// Only the cells that are what is looked for, with nothing else.
+    pub whole: bool,
+    /// In the formulas instead of their results.
+    pub formulas: bool,
     /// Why the regular expression being typed is not valid.
     pub failure: Option<RegexError>,
     pub list: Option<List>,
@@ -79,6 +85,7 @@ impl App {
         match Pattern::new(s, self.herr.options) {
             Ok(p) => {
                 self.herr.failure = None;
+                let p = if self.herr.whole && matches!(self.view(), Some(View::Sheet(_))) { p.whole() } else { p };
                 Some(p.with_format(self.shared.format.clone()))
             }
             Err(f) => {
@@ -97,13 +104,14 @@ impl App {
             v.search = o;
             v.format = f;
         }
-        let everywhere = self.herr.everywhere;
+        let (everywhere, formulas) = (self.herr.everywhere, self.herr.formulas);
         if let Some(v) = self.sheet_view() {
-            v.everywhere = everywhere;
+            (v.everywhere, v.in_formulas) = (everywhere, formulas);
         }
     }
     pub(super) fn tools_op(&mut self, h: Hr) -> Option<WindowCommand> {
         match h {
+            Hr::More => self.open_find_menu(),
             Hr::Choice(i) => {
                 let o = &mut self.herr.options;
                 match i {
@@ -112,6 +120,8 @@ impl App {
                     3 => self.herr.everywhere = !self.herr.everywhere,
                     0 => o.caps = !o.caps,
                     1 => o.word = !o.word,
+                    6 => self.herr.whole = !self.herr.whole,
+                    7 => self.herr.formulas = !self.herr.formulas,
                     _ => o.regex = !o.regex,
                 }
                 self.find_again();
@@ -139,6 +149,14 @@ impl App {
         }
         None
     }
+    /// The find options of a sheet that are used less.
+    fn open_find_menu(&mut self) {
+        let on = [self.herr.whole, self.herr.formulas];
+        let items = [("Celdas enteras", "Alt+L"), ("En las fórmulas", "Alt+M")];
+        let v = items.iter().zip(on).enumerate().map(|(i, ((s, k), on))| bar::op(format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s)), k, Action::Herr(Hr::Choice(6 + i as u8)))).collect();
+        let Some(c) = self.areas.iter().find(|z| z.1 == Action::Herr(Hr::More)).map(|z| z.0) else { return };
+        self.open_menu(c[0], c[1] + c[3] + 1., v);
+    }
     fn several_sheets(&self) -> bool {
         matches!(self.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().filter(|h| !h.hidden).count() > 1)
     }
@@ -146,19 +164,36 @@ impl App {
     fn selection_to_search(&self) -> Option<bool> {
         match self.view() {
             Some(View::Word(v)) if v.slides.is_none() => (v.within().is_some() || v.selects_paragraphs()).then_some(v.within().is_some()),
+            Some(View::Sheet(v)) => {
+                let r = v.selections();
+                // Merged cells are one.
+                let one = |r: &::spreadsheet::Range| (r.f0, r.c0) == (r.f1, r.c1) || v.workbook.sheets.get(v.idx).is_some_and(|h| h.merged.contains(r));
+                let many = r.len() > 1 || r.first().is_some_and(|r| !one(r));
+                (v.only.is_some() || many).then_some(v.only.is_some())
+            }
             _ => None,
         }
     }
-    /// The search opened over several selected paragraphs is only in them.
+    /// The search opened over several selected paragraphs or cells is only in them: going to the
+    /// first result selects another thing.
     pub(super) fn search_what_is_selected(&mut self) {
         if self.selection_to_search() == Some(false) {
             self.only_selected();
         }
     }
     fn only_selected(&mut self) {
-        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            let on = v.within().is_none();
-            v.search_selection(on);
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) => {
+                let on = v.within().is_none();
+                v.search_selection(on);
+            }
+            Some(View::Sheet(v)) => {
+                v.only = match v.only.take() {
+                    Some(_) => None,
+                    None => Some((v.idx, v.selections())),
+                }
+            }
+            _ => {}
         }
     }
     /// Selects all the results at once and leaves the search, so that a format or a key is for them.
@@ -232,6 +267,7 @@ impl App {
     pub(super) fn tools_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
         self.query.as_ref()?;
         if m.alt && !m.ctrl {
+            let sheet = matches!(self.view(), Some(View::Sheet(_)));
             let a = match k {
                 Key::Char('c') => Hr::Choice(0),
                 Key::Char('w') => Hr::Choice(1),
@@ -239,6 +275,8 @@ impl App {
                 Key::Char('q') => Hr::Choice(4),
                 Key::Char('x') if self.selection_to_search().is_some() => Hr::Choice(5),
                 Key::Char('s') if self.several_sheets() => Hr::Choice(3),
+                Key::Char('l') if sheet => Hr::Choice(6),
+                Key::Char('m') if sheet => Hr::Choice(7),
                 Key::Enter => Hr::FindAll,
                 Key::Char('f') => return Some(self.shared_cmd(shared::Cmd::FindFormat)),
                 _ => return None,
@@ -293,6 +331,9 @@ impl App {
         }
         if let Some(on) = self.selection_to_search() {
             buttons.push((crate::lang::tr("Selección"), on, "Buscar solo en lo elegido (Alt+X)", choice(5)));
+        }
+        if matches!(self.view(), Some(View::Sheet(_))) {
+            buttons.push(("…", self.herr.whole || self.herr.formulas, "Celdas enteras o en las fórmulas", Action::Herr(Hr::More)));
         }
         let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
         let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
@@ -505,6 +546,63 @@ mod tests {
         assert_eq!((text(&b, here, "B3"), text(&b, other, "F1")), ("al norte".into(), "Norte lejano".into()));
     }
 
+    #[test]
+    fn whole_cells_formulas_and_the_selection() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("ab\t1\nabc\t2\nab\t=B1+B2\nx\t3\n");
+        b.paint();
+        find(&mut b, "ab");
+        let got = |b: &Bench| match b.app.view() {
+            Some(View::Sheet(v)) => v.matches.iter().map(|m| (m.1, m.2)).collect::<Vec<_>>(),
+            _ => panic!("not a sheet"),
+        };
+        assert_eq!(got(&b), [(0, 0), (1, 0), (2, 0)]);
+        alt(&mut b, Key::Char('l'));
+        assert_eq!(got(&b), [(0, 0), (2, 0)]);
+        alt(&mut b, Key::Char('l'));
+        find(&mut b, "3");
+        assert_eq!(got(&b), [(2, 1), (3, 1)]);
+        find(&mut b, "b1");
+        assert!(got(&b).is_empty());
+        alt(&mut b, Key::Char('m'));
+        assert_eq!(got(&b), [(2, 1)]);
+        // Replaced in the formula itself.
+        b.action(Action::ReplaceField);
+        write(&mut b, "B4");
+        b.action(Action::Replace(true));
+        let text = |b: &Bench, f, c| match b.app.view() {
+            Some(View::Sheet(v)) => v.workbook.visible(&v.workbook.sheets[0], f, c),
+            _ => String::new(),
+        };
+        assert_eq!(text(&b, 2, 1), "5");
+        b.action(Action::CloseSearch);
+        // One cell alone is no place to search in.
+        b.a("A1");
+        find(&mut b, "ab");
+        alt(&mut b, Key::Char('x'));
+        assert_eq!(got(&b).len(), 3);
+        b.action(Action::CloseSearch);
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        find(&mut b, "ab");
+        assert_eq!(got(&b), [(1, 0), (2, 0)]);
+        alt(&mut b, Key::Char('x'));
+        assert_eq!(got(&b).len(), 3);
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A2:A3").unwrap());
+        alt(&mut b, Key::Char('x'));
+        assert_eq!(got(&b), [(1, 0), (2, 0)]);
+        // Going through them does not narrow it, and closing the bar forgets it.
+        b.action(Action::Next(1));
+        b.action(Action::Next(1));
+        assert_eq!(got(&b), [(1, 0), (2, 0)]);
+        b.action(Action::Herr(Hr::More));
+        b.key(Key::Esc, false);
+        b.action(Action::CloseSearch);
+        b.a("A1");
+        find(&mut b, "ab");
+        assert_eq!(got(&b).len(), 3);
+    }
+
     /// Ten sheets of 100,000 rows. SHEETS=1 looks only in the first one, NONE=1 in none.
     /// `cargo test --release -p app time_all_the_sheets -- --ignored --nocapture`
     #[test]
@@ -526,7 +624,7 @@ mod tests {
         write(&mut b, "Cliente 777");
         println!("eleven keys, painted: {:?}", t.elapsed());
         let (l, sheets, p) = match b.app.view() {
-            Some(View::Sheet(v)) => (v.workbook.clone(), v.searched(), b.app.master_of("Cliente 777").unwrap()),
+            Some(View::Sheet(v)) => (v.workbook.clone(), v.scope(), b.app.master_of("Cliente 777").unwrap()),
             _ => panic!("not a sheet"),
         };
         let t = std::time::Instant::now();

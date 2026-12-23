@@ -15,6 +15,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   each chapter; the next one is written as the last. Those of Word and LibreOffice are now renumbered too, and keep it in ODT.
 - Text to table with semicolons, commas or any other separator, and a heading row; table to text with a separator, or with a
   paragraph for each cell.
+- **Facing pages**: inside and outside margins that swap on even pages, and a gutter for the binding, in the page dialog and on the
+  rulers. Those of Word and LibreOffice files are now laid out and kept.
+- Pictures and shapes: a link of their own (right-click > Hyperlink…) and the space to the text on each of the four sides.
+- AutoCorrect: which quotes to use, abbreviations that do not end a sentence and words that keep their two capitals.
+- Character: the language of the text. Custom list: bold, italics, colour and alignment of the number, and a tab, a space or nothing
+  after it.
+
 ### RustyCalc
 - **Charts leave out hidden rows and columns**, also those a filter hides, as Excel and LibreOffice do. An option of the chart
   includes them.
@@ -24,6 +31,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   borders and the direction of the bars that Excel makes. Percentages and percentiles given by a formula work.
 - Sort by up to eight columns.
 - Charts of .xls files that include hidden cells keep doing it.
+- Format Cells: more currencies, the least digits of the whole part (`00123`), the codes the workbook already uses, all the line
+  styles of Excel for the borders (hairline, dash and dot, slanted…), and double and accounting underlines. Before, those lines
+  were drawn as the nearest one, and an accounting format lost its underline.
+- Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their results (the `…` button of the bar).
+- Standard filter: "is empty" and "is not empty".
 
 ### Charts in every app
 - Axes: where their texts go, where they cross the other axis, tick marks, minor interval and colour of the line. An axis that
@@ -32,12 +44,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
 - Changing the colour of the line of an axis keeps its width, dashes and arrows.
 - Charts with numbers close to the largest there is no longer close the program.
-- **Facing pages**: inside and outside margins that swap on even pages, and a gutter for the binding, in the page dialog and on the
-  rulers. Those of Word and LibreOffice files are now laid out and kept.
-- Pictures and shapes: a link of their own (right-click > Hyperlink…) and the space to the text on each of the four sides.
-- AutoCorrect: which quotes to use, abbreviations that do not end a sentence and words that keep their two capitals.
-- Character: the language of the text. Custom list: bold, italics, colour and alignment of the number, and a tab, a space or nothing
-  after it.
 
 ### OpenDocument with a designed page
 - **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.

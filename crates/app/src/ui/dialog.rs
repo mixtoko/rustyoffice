@@ -205,6 +205,7 @@ pub(super) struct Preview {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+    pub double: bool,
     pub strike: bool,
     pub color: Option<u32>,
     pub fill: Option<u32>,
@@ -1261,13 +1262,7 @@ impl App {
         let sides = [((x0, y0), (x0, y1)), ((x1, y0), (x1, y1)), ((x0, y0), (x1, y0)), ((x0, y1), (x1, y1)), ((x0, y0), (x1, y1)), ((x0, y1), (x1, y0)), ((x0, ym), (x1, ym)), ((xm, y0), (xm, y1))];
         for (b, (a, z)) in m.borders.iter().chain(&m.interior).zip(sides) {
             let Some((k, color)) = b else { continue };
-            let (thickness, dash) = match k {
-                Stroke::Medium => (2., render::Dash::Solid),
-                Stroke::Thick => (3., render::Dash::Solid),
-                Stroke::Points => (1., render::Dash::Points),
-                Stroke::Dashed => (1., render::Dash::Dashed),
-                _ => (1., render::Dash::Solid),
-            };
+            let (thickness, dash) = crate::sheet_view::line_look(*k);
             o.push(Command::Line { x0: a.0, y0: a.1, x1: z.0, y1: z.1, thickness, color: *color, dash });
             if *k == Stroke::Double {
                 let (dx, dy) = if a.0 == z.0 { (3., 0.) } else { (0., 3.) };
@@ -1307,6 +1302,9 @@ impl App {
         o.push(Command::Text { x: tx, y: base, size, color, shape, rotation: 0. });
         if m.underline {
             o.push(Command::Rect { x: tx, y: base + size * 0.12, w: tw, h: (size / 16.).max(1.), color });
+            if m.double {
+                o.push(Command::Rect { x: tx, y: base + size * 0.12 + 2. * (size / 16.).max(1.), w: tw, h: (size / 16.).max(1.), color });
+            }
         }
         if m.strike {
             o.push(Command::Rect { x: tx, y: base - face.x_height * size * 0.5, w: tw, h: (size / 16.).max(1.), color });

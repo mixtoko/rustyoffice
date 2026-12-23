@@ -2914,7 +2914,8 @@ fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u3
         } else if let Some(cf) = c.child("customFilters") {
             let mut v = vec![];
             for x in cf.all_items("customFilter") {
-                let t = x.attr("val").unwrap_or("");
+                // Excel writes "is not blank" as different from a space.
+                let t = x.attr("val").filter(|v| !v.trim().is_empty()).unwrap_or("");
                 let (op, val) = match x.attr("operator").unwrap_or("equal") {
                     "notEqual" if t.is_empty() => ("!empty", String::new()),
                     "equal" if t.is_empty() => ("empty", String::new()),

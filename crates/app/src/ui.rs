@@ -1825,13 +1825,13 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            let sheets = v.searched();
-            if !master.empty() && many_cells(v, &sheets) {
+            let scope = v.scope();
+            if !master.empty() && many_cells(v, &scope.sheets) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
-                    let r = crate::sheet_view::found(&l, &sheets, &master, &p);
+                    let r = crate::sheet_view::found(&l, &scope, &master, &p);
                     if !p.load(Relaxed) {
                         em(Event::Found(n, r));
                     }
@@ -1856,11 +1856,11 @@ impl App {
         let master = self.master_of(&s);
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
-                let sheets = v.searched();
-                if many_cells(v, &sheets) {
+                let scope = v.scope();
+                if many_cells(v, &scope.sheets) {
                     self.close_search();
                 } else {
-                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &sheets, &p, &Default::default())).unwrap_or_default();
+                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default())).unwrap_or_default();
                     v.which = v.which.min(v.matches.len().saturating_sub(1));
                 }
             }
@@ -1877,7 +1877,10 @@ impl App {
         self.find_again();
         for p in &mut self.tabs {
             match &mut p.view {
-                View::Sheet(v) => v.matches.clear(),
+                View::Sheet(v) => {
+                    v.matches.clear();
+                    v.only = None;
+                }
                 View::Word(v) => {
                     v.matches.clear();
                     v.search_selection(false);
